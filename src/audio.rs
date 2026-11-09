@@ -1315,7 +1315,7 @@ impl Audio {
             }
         }
     }
-    fn mood(&mut self, assets: &mut Assets, name: &str) -> Result<()> {
+    pub fn mood(&mut self, assets: &mut Assets, name: &str) -> Result<()> {
         let Some(cue) = self.cues.get(name).cloned() else {
             return Ok(());
         };

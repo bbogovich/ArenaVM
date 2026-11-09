@@ -1,5 +1,7 @@
 //! Free-flight map viewer: Phase 1's test tool, and later the game's fly mode.
 use super::movers::{near, Movers};
+use super::script::vm::Vm;
+use super::script::world::{Event, World};
 use super::Args;
 use crate::assets::Assets;
 use crate::collision::{PLAYER_CENTER, PLAYER_HALF};
@@ -38,22 +40,27 @@ fn load(assets: &mut Assets, name: &str) -> Result<Scene> {
 struct Level {
     scene: Scene,
     movers: Movers,
+    world: World,
+    vm: Option<Vm>,
     player: Option<Player>,
 }
 
+fn apply_collision(level: &mut Level) {
+    let mut colliders = level.world.colliders();
+    colliders.extend(level.movers.colliders());
+    level.scene.world.set_dynamic(colliders);
+    level.world.collision_dirty = false;
+}
+
 fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
-    let mut scene = load(assets, name)?;
-    let script_path = format!("maps/{name}.scr");
-    let script = if assets.contains(&script_path) {
-        String::from_utf8_lossy(&assets.read(&script_path)?).into_owned()
-    } else {
-        String::new()
-    };
-    let movers = Movers::load(&scene.map, &script)?;
-    scene.world.set_dynamic(movers.colliders());
-    let (eye, _) = scene.map.spawn();
-    let player = Player::spawn(&scene.world, eye);
-    Ok(Level { scene, movers, player })
+    let scene = load(assets, name)?;
+    let movers = Movers::load(&scene.map)?;
+    let (world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
+    let mut level = Level { scene, movers, world, vm, player: None };
+    apply_collision(&mut level);
+    let (eye, _) = level.scene.map.spawn();
+    level.player = Player::spawn(&level.scene.world, eye);
+    Ok(level)
 }
 
 pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
@@ -128,10 +135,16 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let side = vec2(flat.y, -flat.x);
             let before = player.feet;
             let (was_grounded, jumps, landings) = (player.grounded, player.jumps, player.landings);
-            let wish = flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A);
+            // A scene holds the player still by leaving out every movement input.
+            let frozen = level.world.frozen;
+            let wish = if frozen {
+                Vec2::ZERO
+            } else {
+                flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A)
+            };
             let controls = Controls {
                 wish,
-                jump: is_key_pressed(KeyCode::Space),
+                jump: !frozen && is_key_pressed(KeyCode::Space),
                 // Running is the default, as in a first-person shooter; Shift walks.
                 run: !is_key_down(KeyCode::LeftShift),
                 swim: forward * axis(KeyCode::W, KeyCode::S) + right * axis(KeyCode::D, KeyCode::A),
@@ -147,27 +160,88 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             );
             camera.position = player.feet + Vec3::Z * crate::games::active().eye;
         }
-        // Doors answer whoever is near them, unless a script owns them.
+        // Holding Return hurries a scene along: it runs the script and the world faster.
+        let speed = if is_key_down(KeyCode::Enter) { 8. } else { 1. };
+        let world_dt = dt * speed;
+        let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
+        let using = is_key_pressed(KeyCode::F);
+        if let Some(vm) = &mut level.vm {
+            crate::arena::script::step(vm, &mut level.world, &mut assets, world_dt);
+        }
+        level.world.tick(world_dt, feet, using);
+        for event in std::mem::take(&mut level.world.events) {
+            match event {
+                Event::Sound(path, origin) => audio.world_effect_at(&path, origin),
+                Event::Dialog(path, _) => audio.speak_from(&mut assets, &path, 0.),
+                Event::Music(mood) => {
+                    if let Err(error) = audio.mood(&mut assets, &mood) {
+                        println!("Music {mood}: {error:#}");
+                    }
+                }
+                Event::OpenDoor(model) => {
+                    if let Some(door) = level.movers.door_mut(model) {
+                        door.requested = true;
+                    }
+                }
+                Event::CloseDoor(model) => {
+                    if let Some(door) = level.movers.door_mut(model) {
+                        door.requested = false;
+                        door.position = door.position.max(0.);
+                        if !matches!(door.state, super::movers::State::Closed) {
+                            door.state = super::movers::State::Closing;
+                        }
+                    }
+                }
+                Event::LockDoor(model, locked) => {
+                    if let Some(door) = level.movers.door_mut(model) {
+                        door.locked = locked;
+                    }
+                }
+            }
+        }
+        if let (Some(goal), Some(player)) = (level.world.player_warp.take(), &mut level.player) {
+            player.feet = goal + Vec3::Z;
+            player.velocity = Vec3::ZERO;
+            if !flying {
+                camera.position = player.feet + Vec3::Z * crate::games::active().eye;
+            }
+        }
+        if let Some(next) = level.world.next_level.take() {
+            let next = next.split('$').next().unwrap_or(&next).to_ascii_lowercase();
+            match maps.iter().position(|m| *m == next) {
+                Some(found) => pending = Some(found),
+                None => status = format!("The script asked for a map that isn't there: {next}"),
+            }
+        }
+        // Doors answer whoever is near them, unless locked or waiting to be told.
         let body = level.player.as_ref().filter(|_| !flying).map(|p| p.feet);
         let listener = camera.position;
         let mut changed = false;
         for door in &mut level.movers.doors {
-            let wanted = !door.scripted && near(listener, door.min, door.max, 96.);
+            let center = (door.min + door.max) * 0.5;
+            let close = near(listener, door.min, door.max, 96.);
+            if using && close && !door.locked {
+                door.requested = true;
+            }
+            let wanted = door.requested || (door.auto && !door.locked && close);
+            if door.requested && door.position >= door.travel {
+                door.requested = false;
+            }
             let blocked = body.is_some_and(|feet| {
                 door.collider
                     .translated(door.offset())
                     .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, PLAYER_HALF)
             });
             let was = door.position;
-            let center = (door.min + door.max) * 0.5;
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 audio.world_effect_at(&sound, center);
             }
             changed |= door.position != was;
         }
-        if changed {
-            level.scene.world.set_dynamic(level.movers.colliders());
+        if changed || level.world.collision_dirty {
+            apply_collision(&mut level);
         }
+        audio.prepare(&mut assets, &level.scene.world, listener, false, dt);
         audio.update(dt, listener, camera.yaw, false, false);
         if let Some(feet) = body {
             if let Some((_, _, destination)) = level
@@ -228,27 +302,52 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             flying = level.player.is_none();
             clock = FixedClock::default();
         }
-        let target = camera.position + camera.forward();
+        // A cued scene camera takes over, unless the tester chose to fly free.
+        let scene_view = if flying { None } else { level.world.view() };
+        let (eye, facing, fov) = match scene_view {
+            Some(v) => {
+                let shown = Camera { position: v.position, yaw: v.yaw, pitch: v.pitch };
+                (v.position, shown.forward(), v.fov.clamp(10., 150.))
+            }
+            None => (camera.position, camera.forward(), 75.),
+        };
+        // Script field of view is horizontal, as in the original games; macroquad's is vertical.
+        let aspect = screen_width() / screen_height().max(1.);
+        let fovy = if scene_view.is_some() {
+            2. * ((fov.to_radians() * 0.5).tan() / aspect).atan()
+        } else {
+            fov.to_radians()
+        };
         let view = Camera3D {
-            position: camera.position,
-            target,
+            position: eye,
+            target: eye + facing,
             up: Vec3::Z,
-            fovy: 75f32.to_radians(),
+            fovy,
             z_near: 2.,
             z_far: 60000.,
             ..Default::default()
         };
         clear_background(BLACK);
         set_camera(&view);
-        let transforms = level.movers.transforms();
-        crate::lighting::select(Vec::new(), camera.position, &level.scene.world);
+        let movers = &level.movers;
+        let transforms = level.world.transforms(&|model| movers.slide(model));
+        crate::lighting::select(Vec::new(), eye, &level.scene.world);
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
-        level.scene.draw(camera.position, time, fullbright, false, &transforms);
-        level.scene.draw(camera.position, time, fullbright, true, &transforms);
+        level.scene.draw(eye, time, fullbright, false, &transforms);
+        level.scene.draw(eye, time, fullbright, true, &transforms);
         set_default_camera();
+        // Bars and fades go over the world, under the developer text.
+        let bar = level.world.letterbox() * screen_height();
+        if bar > 0. {
+            draw_rectangle(0., 0., screen_width(), bar, BLACK);
+            draw_rectangle(0., screen_height() - bar, screen_width(), bar, BLACK);
+        }
+        if let Some((amount, colour)) = level.world.fade().filter(|f| f.0 > 0.) {
+            draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(colour.x, colour.y, colour.z, amount));
+        }
         draw_text(
             &format!(
-                "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}   Tab maps  [ ] next  WASD move  Space jump  V walk/fly  Shift walk or fast  F2 fullbright  T material  F6 export",
+                "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}   Tab maps  [ ] next  WASD move  Space jump  F use  V walk/fly  Shift walk or fast  Hold Return hurry  F2 fullbright  T material  F6 export",
                 maps[index], index + 1, maps.len(), camera.position.x, camera.position.y, camera.position.z, get_fps(),
                 if flying { "flying" } else { "walking" },
             ),
@@ -347,15 +446,26 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
     let maps = super::maps(assets);
     let mut failed = Vec::new();
     for name in &maps {
-        let mut scene = match load(assets, name) {
-            Ok(scene) => scene,
+        let mut level = match load_level(assets, name) {
+            Ok(level) => level,
             Err(error) => {
                 println!("FAIL {name}: {error:#}");
                 failed.push(name.clone());
                 continue;
             }
         };
-        let camera = start(&scene);
+        // Let the level script set the stage, as a player would see it.
+        if let Some(vm) = &mut level.vm {
+            for _ in 0..20 {
+                crate::arena::script::step(vm, &mut level.world, assets, 0.05);
+                level.world.tick(0.05, level.player.as_ref().map_or(Vec3::ZERO, |p| p.feet), false);
+                level.world.events.clear();
+            }
+        }
+        let movers = &level.movers;
+        let transforms = level.world.transforms(&|model| movers.slide(model));
+        let scene = &mut level.scene;
+        let camera = start(scene);
         let target = camera.position + camera.forward();
         let view = Camera3D {
             position: camera.position,
@@ -371,8 +481,8 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
             set_camera(&view);
             crate::lighting::select(Vec::new(), camera.position, &scene.world);
             crate::render_fx::begin_view(&view, 1., &scene.atmosphere, false);
-            scene.draw(camera.position, 1., false, false, &[]);
-            scene.draw(camera.position, 1., false, true, &[]);
+            scene.draw(camera.position, 1., false, false, &transforms);
+            scene.draw(camera.position, 1., false, true, &transforms);
             set_default_camera();
             next_frame().await;
         }
@@ -380,8 +490,8 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
         set_camera(&view);
         crate::lighting::select(Vec::new(), camera.position, &scene.world);
         crate::render_fx::begin_view(&view, 1., &scene.atmosphere, false);
-        scene.draw(camera.position, 1., false, false, &[]);
-        scene.draw(camera.position, 1., false, true, &[]);
+        scene.draw(camera.position, 1., false, false, &transforms);
+        scene.draw(camera.position, 1., false, true, &transforms);
         set_default_camera();
         crate::viewer::save_capture(&folder.join(format!("{name}.png")))?;
         next_frame().await;
@@ -466,8 +576,10 @@ pub fn walk_check(assets: &mut Assets) -> Result<()> {
     for name in &names {
         let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
         let mut world = crate::collision::World::from_bsp(&map)?;
-        let movers = Movers::load(&map, "")?;
-        world.set_dynamic(movers.colliders());
+        let movers = Movers::load(&map)?;
+        let mut colliders = World::new(&map).colliders();
+        colliders.extend(movers.colliders());
+        world.set_dynamic(colliders);
         let starts = map.entities.iter().filter(|e| e.get("classname").is_some_and(|c| {
             c == "info_player_start" || c == "info_player_deathmatch"
         })).count();

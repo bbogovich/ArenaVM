@@ -1,6 +1,5 @@
-//! Doors and other brush entities a map defines. Only what the map's own keys state. A door a
-//! level script names is left to that script, once scripts run; opening it on approach would
-//! undo a puzzle or a locked route.
+//! Doors and other brush entities a map defines, from the map's own keys. Level scripts lock,
+//! open and close them through commands; everything else solid is the script world's.
 use crate::bsp::Bsp;
 use crate::collision::Collider;
 use anyhow::Result;
@@ -28,10 +27,17 @@ pub struct Door {
     pub max: Vec3,
     pub sound_move: Option<String>,
     pub sound_stop: Option<String>,
-    /// A script owns this door, so nearby players do not open it.
-    pub scripted: bool,
+    /// Opens when someone comes near. Otherwise it waits for a trigger, a script or the use key.
+    pub auto: bool,
+    pub locked: bool,
+    /// Told to open, by a script or the use key; cleared once it starts.
+    pub requested: bool,
     pub collider: Collider,
 }
+
+/// `spawnflags` bit on doors that open as someone approaches. Inferred: most doors have it,
+/// including ordinary corridor doors no script ever names.
+const DOOR_AUTO_OPEN: u32 = 64;
 
 /// A map angle: yaw in degrees, with -1 up and -2 down.
 pub fn direction(angle: f32) -> Vec3 {
@@ -100,8 +106,6 @@ pub struct Movers {
     pub doors: Vec<Door>,
     pub teleports: Vec<(Vec3, Vec3, Vec3)>,
     pub level_exits: Vec<(Vec3, Vec3, String)>,
-    /// Every solid brush entity that does not move, for collision.
-    pub statics: Vec<Collider>,
 }
 
 fn float(e: &std::collections::BTreeMap<String, String>, key: &str) -> Option<f32> {
@@ -109,9 +113,8 @@ fn float(e: &std::collections::BTreeMap<String, String>, key: &str) -> Option<f3
 }
 
 impl Movers {
-    /// `script` is the map's level script, consulted only for which entities it names.
-    pub fn load(map: &Bsp, script: &str) -> Result<Self> {
-        let mut result = Self { doors: vec![], teleports: vec![], level_exits: vec![], statics: vec![] };
+    pub fn load(map: &Bsp) -> Result<Self> {
+        let mut result = Self { doors: vec![], teleports: vec![], level_exits: vec![] };
         for e in &map.entities {
             let class = e.get("classname").map(String::as_str).unwrap_or("");
             let Some(index) = e
@@ -127,9 +130,7 @@ impl Movers {
             match class {
                 "func_door" => {
                     let direction = direction(float(e, "angle").unwrap_or(0.));
-                    let scripted = e
-                        .get("targetname")
-                        .is_some_and(|name| script.contains(&format!("${name}")));
+                    let flags = e.get("spawnflags").and_then(|f| f.parse::<u32>().ok()).unwrap_or(0);
                     result.doors.push(Door {
                         model: index,
                         direction,
@@ -142,7 +143,9 @@ impl Movers {
                         max,
                         sound_move: e.get("sound_move").cloned(),
                         sound_stop: e.get("sound_stop").cloned(),
-                        scripted,
+                        auto: flags & DOOR_AUTO_OPEN != 0,
+                        locked: e.contains_key("lock"),
+                        requested: false,
                         collider: Collider::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?,
                     });
                 }
@@ -163,26 +166,21 @@ impl Movers {
                         result.teleports.push((min, max, destination));
                     }
                 }
-                c if c.starts_with("trigger_") => {}
-                _ => result.statics.push(Collider::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?),
+                _ => {}
             }
         }
         Ok(result)
     }
-    /// The whole set of moving and fixed brush colliders, as they stand now.
+    /// The doors' solid shapes, as they stand now.
     pub fn colliders(&self) -> Vec<Collider> {
-        let mut all = self.statics.clone();
-        for door in &self.doors {
-            all.push(door.collider.translated(door.offset()));
-        }
-        all
+        self.doors.iter().map(|d| d.collider.translated(d.offset())).collect()
     }
-    pub fn transforms(&self) -> Vec<(usize, Vec3, Quat)> {
-        self.doors
-            .iter()
-            .filter(|d| d.position > 0.)
-            .map(|d| (d.model, d.offset(), Quat::IDENTITY))
-            .collect()
+    /// How far an inline model's door has slid; zero for anything that isn't a door.
+    pub fn slide(&self, model: usize) -> Vec3 {
+        self.doors.iter().find(|d| d.model == model).map_or(Vec3::ZERO, Door::offset)
+    }
+    pub fn door_mut(&mut self, model: usize) -> Option<&mut Door> {
+        self.doors.iter_mut().find(|d| d.model == model)
     }
 }
 
@@ -219,7 +217,9 @@ mod tests {
             max: Vec3::ONE,
             sound_move: Some("move".into()),
             sound_stop: Some("stop".into()),
-            scripted: false,
+            auto: true,
+            locked: false,
+            requested: false,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
         }
     }

@@ -1032,7 +1032,7 @@ impl Scene {
             .enumerate()
             .filter(|(_, b)| b.transparent())
         {
-            let transform = b.model.and_then(|i| transforms.iter().find(|t| t.0 == i));
+            let transform = b.model.and_then(|i| find_transform(transforms, i));
             if b.model.is_some() && transform.is_none() {
                 continue;
             }
@@ -1052,7 +1052,7 @@ impl Scene {
                 particles.draw_one(i, camera, direction);
             } else {
                 let b = &mut self.batches[i];
-                let transform = b.model.and_then(|i| transforms.iter().find(|t| t.0 == i));
+                let transform = b.model.and_then(|i| find_transform(transforms, i));
                 draw_batch(
                     b,
                     &self.materials,
@@ -1700,7 +1700,7 @@ impl Scene {
         context.cluster = cluster;
         context.enabled = self.optimize;
         context.faces = self.map.visibility.faces(cluster);
-        let transform = |b: &Batch| b.model.and_then(|i| transforms.iter().find(|t| t.0 == i));
+        let transform = |b: &Batch| b.model.and_then(|i| find_transform(transforms, i));
         let center = |b: &Batch| transform(b).map_or(b.center, |(_, p, r)| *p + *r * b.center);
         let mut order = (0..self.batches.len())
             .filter(|&i| self.batches[i].transparent() == transparent)
@@ -1739,6 +1739,15 @@ impl Scene {
         self.stats.culled += context.stats.culled;
         self.stats.triangles += context.stats.triangles;
         self.stats.detail_saved += context.stats.detail_saved;
+    }
+}
+
+/// The entry for a batch's model. Games with hundreds of scripted models publish a sorted list.
+fn find_transform(transforms: &[(usize, Vec3, Quat)], id: usize) -> Option<&(usize, Vec3, Quat)> {
+    if crate::games::active().id == crate::games::GameId::Alice {
+        transforms.iter().find(|t| t.0 == id)
+    } else {
+        transforms.binary_search_by_key(&id, |t| t.0).ok().map(|at| &transforms[at])
     }
 }
 

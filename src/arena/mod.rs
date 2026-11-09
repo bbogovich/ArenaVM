@@ -4,6 +4,7 @@ pub mod extract;
 pub mod gltf;
 pub mod models;
 pub mod movers;
+pub mod script;
 pub mod viewer;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
@@ -30,6 +31,7 @@ pub struct Args {
     pub explain: Option<String>,
     /// Drop a player into every map and let them land, with no window.
     pub walk_check: bool,
+    pub script_check: bool,
     /// `--extract map|model|files <name>`: export instead of playing.
     pub extract: Option<(String, String)>,
     pub out: Option<PathBuf>,
@@ -47,6 +49,7 @@ fn parse() -> Result<Option<Args>> {
             "--map" => parsed.map = Some(args.next().context("--map requires a name")?),
             "--arena-check" => parsed.check = true,
             "--arena-walk-check" => parsed.walk_check = true,
+            "--arena-script-check" => parsed.script_check = true,
             "--list" => parsed.list = true,
             "--capture" => parsed.capture = Some(args.next().context("--capture requires a path")?.into()),
             "--frames" => parsed.frames = Some(args.next().context("--frames requires a count")?.parse()?),
@@ -122,6 +125,9 @@ pub fn command() -> Result<bool> {
     }
     if args.check {
         return check(&mut assets).map(|_| true);
+    }
+    if args.script_check {
+        return script::check(&mut assets).map(|_| true);
     }
     if args.walk_check {
         return viewer::walk_check(&mut assets).map(|_| true);

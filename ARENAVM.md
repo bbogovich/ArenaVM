@@ -22,6 +22,8 @@ Open the app and choose a map. You start on foot where the map starts the player
 |---|---|
 | WASD, mouse | Move and look. Click the window to capture the mouse; Esc releases it. |
 | Space | Jump |
+| F | Use: buttons, consoles and doors |
+| Return (hold) | Hurry a scripted scene along |
 | Shift | Walk instead of run (when flying: go faster) |
 | V | Switch between walking and flying (flying: Q and E go down and up) |
 | Tab, `[`, `]` | Map list, previous map, next map |
@@ -47,6 +49,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-check            # every map and model, no window
     arenavm --data <discs> --arena-sweep <folder>   # every map through the GPU, with captures
     arenavm --data <discs> --arena-walk-check       # a player stands and walks on every map
+    arenavm --data <discs> --arena-script-check     # run every level script; lists what's missing
     arenavm --data <alice base> --validate-all      # Alice has not regressed
 
 ## Where the differences between games live
@@ -59,6 +62,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
 | Texture formats | `src/texture.rs`, `src/dds.rs` |
 | Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
 | Game loop | Alice keeps Looking Glass's; everything else is `src/arena/` |
+| Level scripts | `src/arena/script/` (language, VM, and the world they act on) |
 
 `IBSP` v46 is implemented from the published format but has not been run on real data, because
 none is available here yet.
@@ -74,13 +78,20 @@ none is available here yet.
 | 4 Walk | `ArenaVM-ef2-0.5.0` | Done, with the gaps below. A player stands and walks on 83 of 85 maps; terrain draws and collides; doors the scripts don't own open on approach; music and ambient sound load. |
 | 4 fix | `ArenaVM-ef2-0.5.1` | Flicker on chairs and tables fixed: models the map compiler already baked in were being drawn a second time. Baked vertex lighting now gets the same overbright as lightmaps. |
 | 4 fix | `ArenaVM-ef2-0.5.2` | Named characters use their own head meshes (`replacesurface`), which fixes distorted faces. |
-| 5 to 9 | | Not started. |
+| 5 Scripts | `ArenaVM-ef2-0.6.0` | Done for the world. All 245 scripts compile (4 functions in one fail and do nothing), and 84 of 85 levels run theirs. Scripts show and hide things, move them, fire triggers, stage camera scenes with letterbox and fades, play dialogue and change level. Actors don't act yet. |
+| 6 to 9 | | Not started. |
 
 ## Known gaps
 
-- **There is no game yet.** Nothing a level script does happens: no story, no enemies that act,
-  no weapons, no menus or saves. That is Phases 5 to 7. Doors a script owns stay shut, so many
-  routes need V (fly) to get past them.
+- **It isn't playable yet.** Characters stand still: `walkto`, `anim` and AI are accepted and
+  ignored until Phase 6, so a scripted scene shows its cameras and voices while its actors don't
+  move, and scenes that wait for an actor to arrive don't wait. No weapons, HUD, objectives, menus
+  or saves until Phase 7. Script progress can stall where a level needs those; V (fly) gets past.
+- `.cin` armature cinematics (`createcinematic`) are not played, and script-spawned models aren't
+  drawn, so some scenes are missing cast or props.
+- Only one voice line plays at a time, with no subtitles, and sounds don't loop yet.
+- Four functions in `m7l1b-attrexian_colony.scr` don't compile; the cause isn't known yet.
+- `spawnflags` 64 on doors is taken to mean "opens on approach", inferred from how widely it's used.
 - `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
   leaves the player in the air after a short walk. Neither cause is known yet.
 - 63 of 751 doors don't test as blocking when closed. They may be non-solid by design; not checked.

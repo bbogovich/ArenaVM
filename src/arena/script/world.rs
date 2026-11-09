@@ -1,0 +1,1226 @@
+//! What level scripts act on: the map's entities, their motion and triggers, the camera, fades
+//! and dialogue timing. The rest of the game reads this each frame. Commands that belong to
+//! later phases (actor AI, weapons, objectives) are accepted and counted, so a level keeps
+//! running and the check shows what remains.
+use super::lang::Value;
+use super::vm::{float, text, vector, Host, Reply, Wake};
+use crate::assets::Assets;
+use crate::bsp::Bsp;
+use crate::collision::Collider;
+use macroquad::prelude::*;
+use std::collections::{BTreeMap, VecDeque};
+
+/// Batch id for a placed model a script can reach, above any inline model number.
+pub const PLACED_BASE: usize = 1_000_000;
+
+#[derive(Clone, Copy, Debug)]
+pub struct PathNode {
+    pub origin: Vec3,
+    pub angles: Vec3,
+    pub speed: f32,
+}
+
+#[derive(Default)]
+pub struct Ent {
+    pub name: String,
+    pub class: String,
+    pub origin: Vec3,
+    pub rotation: Quat,
+    pub start_origin: Vec3,
+    pub model: Option<usize>,
+    pub map_index: Option<usize>,
+    pub hidden: bool,
+    pub solid: bool,
+    pub removed: bool,
+    pub triggerable: bool,
+    pub volume: Option<(Vec3, Vec3)>,
+    thread: String,
+    on_use: String,
+    on_touch: String,
+    target: String,
+    once: bool,
+    delay: f32,
+    next_fire: f32,
+    inside: bool,
+    vars: BTreeMap<String, Value>,
+    keys: BTreeMap<String, String>,
+    move_time: f32,
+    pending: Option<(Vec3, Quat)>,
+    motion: Option<Motion>,
+    spin: Vec3,
+    bound: Option<(usize, Vec3)>,
+    speaking_until: f32,
+    camera: Option<CameraRig>,
+    path: Vec<PathNode>,
+    fov: f32,
+    fov_blend: Option<(f32, f32, f32, f32)>,
+    weapon: Option<String>,
+    pending_speed: Option<f32>,
+    collider: Option<Collider>,
+}
+
+#[derive(Clone, Copy)]
+struct Motion {
+    from: Vec3,
+    to: Vec3,
+    from_rot: Quat,
+    to_rot: Quat,
+    start: f32,
+    time: f32,
+}
+
+#[derive(Clone, Copy)]
+struct CameraRig {
+    path: usize,
+    start: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fade {
+    pub from: f32,
+    pub to: f32,
+    pub start: f32,
+    pub time: f32,
+    pub colour: Vec3,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub position: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub fov: f32,
+}
+
+pub enum Event {
+    Sound(String, Vec3),
+    Dialog(String, Vec3),
+    OpenDoor(usize),
+    CloseDoor(usize),
+    LockDoor(usize, bool),
+    Music(String),
+}
+
+#[derive(Default)]
+pub struct World {
+    pub ents: Vec<Ent>,
+    by_name: BTreeMap<String, Vec<usize>>,
+    pub player: usize,
+    cam_object: usize,
+    world_object: usize,
+    pub time: f32,
+    pub frozen: bool,
+    pub cinematic: bool,
+    active_camera: Option<usize>,
+    letterbox: (f32, f32, f32, f32),
+    fade: Option<Fade>,
+    pub events: Vec<Event>,
+    pub next_level: Option<String>,
+    pub player_warp: Option<Vec3>,
+    pub collision_dirty: bool,
+    start_threads: Vec<(String, Option<usize>)>,
+    level_vars: BTreeMap<String, Value>,
+    /// How often each command not yet implemented was asked for.
+    pub unknown: BTreeMap<String, u32>,
+    pub deferred: BTreeMap<String, u32>,
+    pub missing_targets: u32,
+    pub centerprint: Option<(String, f32)>,
+    model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
+}
+
+/// Commands that belong to later phases. Scripts expect them to succeed.
+const LATER: &[&str] = &[
+    // Actors: Phase 6.
+    "ai_off", "ai_on", "anim", "animonce", "follow_actor", "walkto", "runto", "headwatch", "headwatchtarget",
+    "resethead", "settendency", "useactorweapon", "giveactorweapon", "attack", "aggressive", "immortal",
+    "setnodeid", "followpath", "morph", "unmorph", "turntowardsentity", "turntowardsplayer", "turntoangle",
+    "settalkwatchmode", "setdialogmode", "setgroupid", "groupnumber", "setactorflag", "archetype", "nouse",
+    "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
+    "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes", "level_ai",
+    "removeactorsnamed", "waitforanimation", "statemap", "fuzzyengine", "maxdist", "enablepain", "disablepain",
+    // Player, weapons, objectives and menus: Phase 7.
+    "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
+    "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "stuffcmd", "sendclientcommand",
+    "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname", "spawntargetname",
+    "setspawnkeyvalue", "forcealpha", "alpha", "scale", "surface", "light_lightstyle", "rendereffects",
+    "entity_fade_dist", "contents", "pushable", "earthquake", "fadein", "fadeout", "modelname", "model",
+    "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
+    "setendthread", "precache", "cache", "force_music", "setplayerusable", "createcinematic",
+];
+
+impl World {
+    pub fn new(map: &Bsp) -> Self {
+        let mut world = Self {
+            letterbox: (0., 0., 0., 0.),
+            model_bounds: std::sync::Arc::new(map.models.iter().map(|m| (m.min, m.max)).collect()),
+            ..Default::default()
+        };
+        for (index, e) in map.entities.iter().enumerate() {
+            world.add_map_entity(map, index, e);
+        }
+        world.player = world.add(Ent { name: "player".into(), class: "player".into(), solid: true, ..Default::default() });
+        world.cam_object = world.add(Ent { name: "cam".into(), class: "cam".into(), ..Default::default() });
+        // Scripts address the map itself as `$world`; the map entity has no target name.
+        world.world_object = world.add(Ent { name: "world".into(), class: "worldspawn".into(), ..Default::default() });
+        world
+    }
+    fn add_map_entity(&mut self, map: &Bsp, index: usize, e: &BTreeMap<String, String>) {
+        let class = e.get("classname").cloned().unwrap_or_default();
+        let origin = e.get("origin").and_then(|s| crate::interaction::vector(s)).unwrap_or(Vec3::ZERO);
+        let model = e
+            .get("model")
+            .and_then(|m| m.strip_prefix('*'))
+            .and_then(|m| m.parse::<usize>().ok())
+            .filter(|&i| i < map.models.len());
+        let trigger = class.starts_with("trigger_");
+        let collider = model
+            .filter(|_| !trigger && class != "func_door")
+            .and_then(|i| Collider::model(map, i, Vec3::ZERO, Quat::IDENTITY, true).ok());
+        let flag = |key: &str| e.get(key).and_then(|v| v.parse::<f32>().ok());
+        let ent = Ent {
+            name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
+            class: class.clone(),
+            origin,
+            rotation: Quat::IDENTITY,
+            start_origin: origin,
+            model,
+            map_index: Some(index),
+            solid: true,
+            triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
+            volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
+            thread: e.get("thread").cloned().unwrap_or_default(),
+            target: e.get("target").map(|t| t.to_ascii_lowercase()).unwrap_or_default(),
+            once: matches!(class.as_str(), "trigger_once" | "trigger_useonce"),
+            delay: flag("wait").unwrap_or(0.5),
+            keys: e.clone(),
+            move_time: 1.,
+            collider,
+            fov: 75.,
+            ..Default::default()
+        };
+        self.add(ent);
+    }
+    fn add(&mut self, ent: Ent) -> usize {
+        let id = self.ents.len();
+        if !ent.name.is_empty() {
+            self.by_name.entry(ent.name.clone()).or_default().push(id);
+        }
+        self.ents.push(ent);
+        id
+    }
+    fn lookup(&self, name: &str) -> Option<usize> {
+        let key = name.trim_start_matches('$').to_ascii_lowercase();
+        self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
+    }
+    fn all_named(&self, name: &str) -> Vec<usize> {
+        let key = name.trim_start_matches('$').to_ascii_lowercase();
+        self.by_name
+            .get(&key)
+            .map(|list| list.iter().copied().filter(|&i| !self.ents[i].removed).collect())
+            .unwrap_or_default()
+    }
+
+    /// What the renderer needs, sorted by id: every inline model that is showing, and every
+    /// placed model a script can reach. Doors add their own slide on top.
+    pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
+        let mut out = Vec::new();
+        for e in &self.ents {
+            if e.hidden || e.removed || e.class.starts_with("trigger_") {
+                continue;
+            }
+            let id = match (e.model, e.map_index) {
+                (Some(model), _) => model,
+                (None, Some(index)) if !e.name.is_empty() => PLACED_BASE + index,
+                _ => continue,
+            };
+            let slide = e.model.map_or(Vec3::ZERO, door_offset);
+            out.push((id, e.origin - e.rotation * e.start_origin + slide, e.rotation));
+        }
+        out.sort_by_key(|t| t.0);
+        out
+    }
+    /// Everything solid and showing, as it stands now, doors excepted.
+    pub fn colliders(&self) -> Vec<Collider> {
+        self.ents
+            .iter()
+            .filter(|e| e.solid && !e.hidden && !e.removed)
+            .filter_map(|e| {
+                let collider = e.collider.as_ref()?;
+                Some(collider.translated(e.origin - e.start_origin))
+            })
+            .collect()
+    }
+
+    fn start_thread(&mut self, name: &str, current: Option<usize>) {
+        if !name.is_empty() {
+            self.start_threads.push((name.to_owned(), current));
+        }
+    }
+    /// A trigger going off, or a script firing an entity: run its thread and fire its targets.
+    pub fn fire(&mut self, id: usize) {
+        let Some(e) = self.ents.get(id) else { return };
+        if e.removed || !e.triggerable {
+            return;
+        }
+        let thread = e.thread.clone();
+        let target = e.target.clone();
+        let class = e.class.clone();
+        let once = e.once;
+        let next = e.keys.get("map").cloned();
+        self.start_thread(&thread, Some(id));
+        if class == "trigger_changelevel" {
+            self.next_level = next.filter(|n| !n.is_empty());
+        }
+        if class == "func_door" {
+            if let Some(model) = self.ents[id].model {
+                self.events.push(Event::OpenDoor(model));
+            }
+        }
+        if once {
+            self.ents[id].removed = true;
+        }
+        if !target.is_empty() {
+            for other in self.all_named(&target) {
+                if other != id {
+                    self.fire(other);
+                }
+            }
+        }
+    }
+
+    /// Advance motion, then test what the player is standing in.
+    pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
+        self.time += dt;
+        self.ents[self.player].origin = feet;
+        let now = self.time;
+        let mut moved = false;
+        let previous = self.ents.iter().map(|e| e.origin).collect::<Vec<_>>();
+        for e in &mut self.ents {
+            if e.motion.is_none() {
+                if let Some((offset, spin)) = e.pending.take() {
+                    if let Some(speed) = e.pending_speed.take() {
+                        e.move_time = offset.length() / speed;
+                    }
+                    e.motion = Some(Motion {
+                        from: e.origin,
+                        to: e.origin + offset,
+                        from_rot: e.rotation,
+                        to_rot: spin * e.rotation,
+                        start: now,
+                        time: e.move_time.max(0.001),
+                    });
+                }
+            }
+            if let Some(m) = e.motion {
+                let t = ((now - m.start) / m.time).clamp(0., 1.);
+                e.origin = m.from.lerp(m.to, t);
+                e.rotation = m.from_rot.slerp(m.to_rot, t);
+                moved = true;
+                if t >= 1. {
+                    e.motion = None;
+                }
+            }
+            if e.spin != Vec3::ZERO {
+                let s = e.spin * dt;
+                e.rotation = (Quat::from_rotation_z(s.y.to_radians())
+                    * Quat::from_rotation_y(s.x.to_radians())
+                    * Quat::from_rotation_x(s.z.to_radians())
+                    * e.rotation)
+                    .normalize();
+            }
+        }
+        // Bound entities keep their offset from what they are bound to.
+        for index in 0..self.ents.len() {
+            if let Some((parent, offset)) = self.ents[index].bound {
+                if parent < self.ents.len() {
+                    let (origin, rotation) = (self.ents[parent].origin, self.ents[parent].rotation);
+                    self.ents[index].origin = origin + rotation * offset;
+                }
+            }
+            if self.ents[index].origin != previous[index] {
+                moved = true;
+            }
+        }
+        if moved {
+            self.collision_dirty = true;
+        }
+        let body = feet + Vec3::Z * 28.;
+        for id in 0..self.ents.len() {
+            let e = &self.ents[id];
+            let Some((min, max)) = e.volume else { continue };
+            if e.removed || !e.triggerable {
+                continue;
+            }
+            let inside = super::super::movers::near(body, min, max, 15.);
+            let was_inside = e.inside;
+            let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
+            let ready = now >= e.next_fire;
+            let fire = inside
+                && ready
+                && if uses { using } else { !matches!(e.class.as_str(), "trigger_hurt" | "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
+            self.ents[id].inside = inside;
+            if inside && !was_inside {
+                let touch = self.ents[id].on_touch.clone();
+                self.start_thread(&touch, Some(id));
+            }
+            if fire {
+                self.ents[id].next_fire = now + self.ents[id].delay.max(0.05);
+                if uses {
+                    let thread = self.ents[id].on_use.clone();
+                    self.start_thread(&thread, Some(id));
+                }
+                self.fire(id);
+            }
+        }
+        // Anything with a use hook, such as a console, answers from close by.
+        if using {
+            for id in 0..self.ents.len() {
+                let e = &self.ents[id];
+                if e.on_use.is_empty() || e.removed || e.volume.is_some() {
+                    continue;
+                }
+                if e.origin.distance(body) < 128. {
+                    let thread = e.on_use.clone();
+                    self.start_thread(&thread, Some(id));
+                }
+            }
+        }
+    }
+
+    pub fn view(&self) -> Option<View> {
+        let camera = &self.ents[self.active_camera?];
+        let (position, angles) = match camera.camera.filter(|_| !camera.path.is_empty() || true) {
+            Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start),
+            None => (camera.origin, camera.keys.get("angles").map_or(Vec3::ZERO, |a| vector(Some(&Value::Str(a.clone()))))),
+        };
+        Some(View {
+            position,
+            yaw: angles.y.to_radians(),
+            pitch: (-angles.x).to_radians(),
+            fov: match camera.fov_blend {
+                Some((from, to, start, time)) if time > 0. => {
+                    from + (to - from) * ((self.time - start) / time).clamp(0., 1.)
+                }
+                Some((_, to, ..)) => to,
+                None => camera.fov,
+            },
+        })
+    }
+    /// Screen darkness now, 0 clear to 1 solid, and its colour.
+    pub fn fade(&self) -> Option<(f32, Vec3)> {
+        let f = self.fade?;
+        let t = if f.time > 0. { ((self.time - f.start) / f.time).clamp(0., 1.) } else { 1. };
+        Some((f.from + (f.to - f.from) * t, f.colour))
+    }
+    /// Letterbox bar height, as a fraction of the screen.
+    pub fn letterbox(&self) -> f32 {
+        let (from, to, start, time) = self.letterbox;
+        let t = if time > 0. { ((self.time - start) / time).clamp(0., 1.) } else { 1. };
+        from + (to - from) * t
+    }
+    pub fn busy(&self, id: usize) -> bool {
+        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some())
+    }
+    fn take_pending(&mut self, id: usize) -> &mut (Vec3, Quat) {
+        self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
+    }
+    pub fn take_threads(&mut self) -> Vec<(String, Option<usize>)> {
+        std::mem::take(&mut self.start_threads)
+    }
+}
+
+/// Position and angles along a camera path, `time` seconds in. Each node's speed gives the
+/// time its segment takes; the path holds at its last node.
+fn sample(nodes: &[PathNode], time: f32) -> (Vec3, Vec3) {
+    let Some(first) = nodes.first() else { return (Vec3::ZERO, Vec3::ZERO) };
+    if nodes.len() == 1 || time <= 0. {
+        return (first.origin, first.angles);
+    }
+    let mut left = time;
+    for i in 0..nodes.len() - 1 {
+        let length = 1. / nodes[i].speed.max(0.01);
+        if left <= length {
+            let t = left / length;
+            let at = |k: i32| nodes[(i as i32 + k).clamp(0, nodes.len() as i32 - 1) as usize];
+            let (p0, p1, p2, p3) = (at(-1).origin, at(0).origin, at(1).origin, at(2).origin);
+            let t2 = t * t;
+            let t3 = t2 * t;
+            let position = 0.5
+                * (2. * p1 + (p2 - p0) * t + (2. * p0 - 5. * p1 + 4. * p2 - p3) * t2 + (3. * p1 - p0 - 3. * p2 + p3) * t3);
+            let a = at(0).angles;
+            let b = at(1).angles;
+            let angle = |x: f32, y: f32| {
+                let delta = (y - x + 180.).rem_euclid(360.) - 180.;
+                x + delta * t
+            };
+            return (position, vec3(angle(a.x, b.x), angle(a.y, b.y), angle(a.z, b.z)));
+        }
+        left -= length;
+    }
+    let last = nodes[nodes.len() - 1];
+    (last.origin, last.angles)
+}
+
+/// The nodes of a `.cam` file: one `spawn SplinePath` line each, already in order.
+pub fn parse_camera_path(text: &str) -> Vec<PathNode> {
+    let mut nodes = Vec::new();
+    for line in text.lines() {
+        if !line.trim_start().starts_with("spawn SplinePath") {
+            continue;
+        }
+        let Ok(tokens) = crate::bsp::tokens(line) else { continue };
+        let value = |key: &str| tokens.iter().position(|t| t == key).and_then(|i| tokens.get(i + 1));
+        let triple = |key: &str| value(key).map_or(Vec3::ZERO, |v| vector(Some(&Value::Str(v.clone()))));
+        nodes.push(PathNode {
+            origin: triple("origin"),
+            angles: triple("angles"),
+            speed: value("speed").and_then(|s| s.parse().ok()).unwrap_or(1.),
+        });
+    }
+    nodes
+}
+
+/// How long a sound file plays, from its header alone, so a long dialogue line never has to be
+/// decoded just to learn when it ends.
+pub fn sound_length(bytes: &[u8]) -> Option<f32> {
+    if bytes.get(..4) == Some(b"RIFF") {
+        let rate = u32::from_le_bytes(bytes.get(28..32)?.try_into().ok()?) as f32;
+        let mut at = 12;
+        while at + 8 <= bytes.len() {
+            let size = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().ok()?) as usize;
+            if &bytes[at..at + 4] == b"data" {
+                return (rate > 0.).then(|| size as f32 / rate);
+            }
+            at += 8 + size + size % 2;
+        }
+        return None;
+    }
+    let mut at = 0;
+    if bytes.get(..3) == Some(b"ID3") {
+        let s = bytes.get(6..10)?;
+        at = 10 + ((s[0] as usize) << 21 | (s[1] as usize) << 14 | (s[2] as usize) << 7 | s[3] as usize);
+    }
+    while at + 4 <= bytes.len() {
+        if bytes[at] == 0xFF && bytes[at + 1] & 0xE0 == 0xE0 {
+            let version = (bytes[at + 1] >> 3) & 3;
+            let layer = (bytes[at + 1] >> 1) & 3;
+            let index = (bytes[at + 2] >> 4) as usize;
+            // Layer III bit rates, for MPEG 1 and for MPEG 2 and 2.5.
+            const V1: [u32; 16] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+            const V2: [u32; 16] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+            let rate = if version == 3 { V1[index] } else { V2[index] };
+            if layer == 1 && rate > 0 {
+                return Some((bytes.len() - at) as f32 * 8. / (rate as f32 * 1000.));
+            }
+        }
+        at += 1;
+    }
+    None
+}
+
+/// Dialogue paths name a language-neutral folder; files live under the localised tree.
+pub fn sound_path(path: &str) -> String {
+    let path = path.replace('\\', "/").to_ascii_lowercase();
+    path.strip_prefix("localization/").map(str::to_owned).unwrap_or(path)
+}
+
+/// `world` for the length of one script step, with the game data at hand.
+pub struct Binding<'a> {
+    pub world: &'a mut World,
+    pub assets: &'a mut Assets,
+}
+
+/// Forward, right and up for pitch-yaw-roll angles, in the engine's Z-up convention.
+fn angle_vectors(angles: Vec3) -> (Vec3, Vec3, Vec3) {
+    rotation_vectors(
+        Quat::from_rotation_z(angles.y.to_radians())
+            * Quat::from_rotation_y(angles.x.to_radians())
+            * Quat::from_rotation_x(angles.z.to_radians()),
+    )
+}
+fn rotation_vectors(rotation: Quat) -> (Vec3, Vec3, Vec3) {
+    (rotation * Vec3::X, rotation * -Vec3::Y, rotation * Vec3::Z)
+}
+
+fn entity_arg(world: &World, value: Option<&Value>) -> Option<usize> {
+    match value {
+        Some(Value::Entity(e)) => Some(*e),
+        Some(Value::Str(s)) => world.lookup(s),
+        _ => None,
+    }
+}
+
+impl Host for Binding<'_> {
+    fn named(&mut self, name: &str) -> Value {
+        self.world.lookup(name).map_or(Value::Null, Value::Entity)
+    }
+    fn waiting(&self, wake: &Wake) -> bool {
+        match wake {
+            Wake::Entity(id) => self.world.busy(*id),
+            Wake::Dialog(id) => self.world.ents.get(*id).is_some_and(|e| e.speaking_until > self.world.time),
+            Wake::Condition(what) if what == "dialog" => {
+                self.world.ents.iter().any(|e| e.speaking_until > self.world.time)
+            }
+            _ => false,
+        }
+    }
+    fn take_threads(&mut self) -> Vec<(String, Option<usize>)> {
+        self.world.take_threads()
+    }
+    fn missing_target(&mut self, _name: &str) {
+        self.world.missing_targets += 1;
+    }
+    fn command(&mut self, current: Option<usize>, target: Option<usize>, name: &str, args: &[Value]) -> Reply {
+        let done = Reply::Value(Value::Float(0.));
+        if let Some(id) = target {
+            return self.method(current, id, name, args);
+        }
+        let world = &mut *self.world;
+        let a = args.first();
+        match name {
+            "waitfor" => match entity_arg(world, a) {
+                Some(id) => Reply::Wait(Wake::Entity(id)),
+                None => done,
+            },
+            "waitfordialog" => match entity_arg(world, a) {
+                Some(id) => Reply::Wait(Wake::Dialog(id)),
+                None => Reply::Wait(Wake::Condition("dialog".into())),
+            },
+            "waitforplayer" | "cinematic" | "noncinematic" if name == "waitforplayer" => done,
+            "cinematic" => {
+                world.cinematic = true;
+                done
+            }
+            "noncinematic" => {
+                world.cinematic = false;
+                done
+            }
+            "freezeplayer" => {
+                world.frozen = true;
+                done
+            }
+            "releaseplayer" => {
+                world.frozen = false;
+                done
+            }
+            "cuecamera" => {
+                world.active_camera = entity_arg(world, a);
+                done
+            }
+            "cueplayer" => {
+                world.active_camera = None;
+                done
+            }
+            "letterbox" => {
+                world.letterbox = (world.letterbox(), 0.14, world.time, float(a));
+                done
+            }
+            "clearletterbox" => {
+                world.letterbox = (world.letterbox(), 0., world.time, float(a));
+                done
+            }
+            "cam_fadeout" | "cam_fadein" => {
+                let colour = vec3(float(args.get(1)), float(args.get(2)), float(args.get(3)));
+                let current = world.fade().map_or(if name == "cam_fadein" { 1. } else { 0. }, |f| f.0);
+                let to = if name == "cam_fadeout" { 1. } else { 0. };
+                world.fade = Some(Fade { from: current, to, start: world.time, time: float(a), colour });
+                done
+            }
+            "trigger" | "triggerentity" => {
+                match a {
+                    Some(Value::Entity(id)) => world.fire(*id),
+                    other => {
+                        for id in world.all_named(&text(other)) {
+                            world.fire(id);
+                        }
+                    }
+                }
+                done
+            }
+            "doesvarexist" => {
+                Reply::Value(Value::Float(world.level_vars.contains_key(&text(a).to_ascii_lowercase()) as i32 as f32))
+            }
+            "runthreadnamed" => {
+                world.start_threads.push((text(a), current));
+                done
+            }
+            "sqrt" => Reply::Value(Value::Float(float(a).max(0.).sqrt())),
+            "vectortostring" => Reply::Value(Value::Str(text(a))),
+            "vectorforward" => {
+                let angles = vector(a);
+                Reply::Value(Value::Vector(angle_vectors(angles).0))
+            }
+            "vectorright" => Reply::Value(Value::Vector(angle_vectors(vector(a)).1)),
+            "vectorup" => Reply::Value(Value::Vector(angle_vectors(vector(a)).2)),
+            "vectorscale" => Reply::Value(Value::Vector(vector(a) * float(args.get(1)))),
+            "vectornormalize" => Reply::Value(Value::Vector(vector(a).normalize_or_zero())),
+            "vectorlength" => Reply::Value(Value::Float(vector(a).length())),
+            "vectordot" => Reply::Value(Value::Float(vector(a).dot(vector(args.get(1))))),
+            "vectorcross" => Reply::Value(Value::Vector(vector(a).cross(vector(args.get(1))))),
+            "getentity" => Reply::Value(world.lookup(&text(a)).map_or(Value::Null, Value::Entity)),
+            "doesentityexist" => {
+                let exists = match a {
+                    Some(Value::Entity(id)) => world.ents.get(*id).is_some_and(|e| !e.removed),
+                    Some(Value::Str(s)) => world.lookup(s).is_some(),
+                    _ => false,
+                };
+                Reply::Value(Value::Float(exists as i32 as f32))
+            }
+            "spawn" => Reply::Value(Value::Entity(world.spawn(args))),
+            "setfloatvar" | "setstringvar" | "setvectorvar" => {
+                world.level_vars.insert(text(a).to_ascii_lowercase(), args.get(1).cloned().unwrap_or(Value::Null));
+                done
+            }
+            "getfloatvar" | "getstringvar" | "getvectorvar" => {
+                let fallback = match name {
+                    "getstringvar" => Value::Str(String::new()),
+                    "getvectorvar" => Value::Vector(Vec3::ZERO),
+                    _ => Value::Float(0.),
+                };
+                Reply::Value(world.level_vars.get(&text(a).to_ascii_lowercase()).cloned().unwrap_or(fallback))
+            }
+            "removevar" => {
+                world.level_vars.remove(&text(a).to_ascii_lowercase());
+                done
+            }
+            "centerprint" => {
+                world.centerprint = Some((text(a), world.time + 4.));
+                done
+            }
+            // The level's soundtrack was chosen when it loaded; these pick a mood within it.
+            "music" | "forcemusic" => {
+                world.events.push(Event::Music(text(a).to_ascii_lowercase()));
+                done
+            }
+            "soundtrack" => done,
+            "waitforanimation" => Reply::Wait(Wake::Time(world.time + ANIMATION_WAIT)),
+            "useactorweapon" => done,
+            "waitdialoglength" => Reply::Wait(Wake::Time(f32::INFINITY.min(world.time + float(a)))),
+            "threadname" => Reply::Value(Value::Str(String::new())),
+            _ => self.other(name),
+        }
+    }
+}
+
+/// How long a script waits on an animation until actors really play them (Phase 6).
+const ANIMATION_WAIT: f32 = 1.5;
+
+impl World {
+    /// A path built in the map editor: entities linked one to the next by `target`.
+    fn chain_nodes(&self, first: usize) -> Vec<PathNode> {
+        let mut nodes = Vec::new();
+        let mut seen = Vec::new();
+        let mut at = Some(first);
+        while let Some(id) = at {
+            if seen.contains(&id) {
+                break;
+            }
+            seen.push(id);
+            let e = &self.ents[id];
+            let angles = e.keys.get("angles").map_or_else(
+                || vec3(0., e.keys.get("angle").and_then(|a| a.parse().ok()).unwrap_or(0.), 0.),
+                |a| vector(Some(&Value::Str(a.clone()))),
+            );
+            nodes.push(PathNode {
+                origin: e.start_origin,
+                angles,
+                speed: e.keys.get("speed").and_then(|s| s.parse().ok()).unwrap_or(1.),
+            });
+            at = if e.target.is_empty() { None } else { self.lookup(&e.target) };
+        }
+        nodes
+    }
+    fn spawn(&mut self, args: &[Value]) -> usize {
+        let mut ent = Ent {
+            class: text(args.first()),
+            solid: true,
+            triggerable: true,
+            move_time: 1.,
+            fov: 75.,
+            delay: 0.5,
+            ..Default::default()
+        };
+        let mut i = 1;
+        while i + 1 < args.len() {
+            let key = text(args.get(i)).to_ascii_lowercase();
+            let value = text(args.get(i + 1));
+            match key.as_str() {
+                "targetname" => ent.name = value.to_ascii_lowercase(),
+                "origin" => {
+                    ent.origin = vector(args.get(i + 1));
+                    ent.start_origin = ent.origin;
+                }
+                "thread" => ent.thread = value.clone(),
+                "target" => ent.target = value.to_ascii_lowercase(),
+                _ => {}
+            }
+            ent.keys.insert(key, value);
+            i += 2;
+        }
+        self.add(ent)
+    }
+}
+
+impl Binding<'_> {
+    fn other(&mut self, name: &str) -> Reply {
+        let bucket = if LATER.contains(&name) { &mut self.world.deferred } else { &mut self.world.unknown };
+        *bucket.entry(name.to_owned()).or_default() += 1;
+        Reply::Value(Value::Float(0.))
+    }
+    fn method(&mut self, current: Option<usize>, id: usize, name: &str, args: &[Value]) -> Reply {
+        let done = Reply::Value(Value::Float(0.));
+        let a = args.first();
+        let now = self.world.time;
+        if id >= self.world.ents.len() {
+            return done;
+        }
+        if id == self.world.cam_object && name == "load" {
+            let file = text(a);
+            let path = format!("cams/{}.cam", file.to_ascii_lowercase());
+            let nodes = self
+                .assets
+                .read(&path)
+                .map(|b| parse_camera_path(&String::from_utf8_lossy(&b)))
+                .unwrap_or_default();
+            if nodes.is_empty() {
+                *self.world.unknown.entry(format!("missing camera path {file}")).or_default() += 1;
+            }
+            let mut ent = Ent { name: file.to_ascii_lowercase(), class: "camera_path".into(), ..Default::default() };
+            ent.path = nodes;
+            self.world.add(ent);
+            return done;
+        }
+        let bounds = self.world.model_bounds.clone();
+        let world = &mut *self.world;
+        let moves = |d: f32, axis: Vec3| axis * d;
+        match name {
+            "hide" => {
+                world.ents[id].hidden = true;
+                world.collision_dirty = true;
+                done
+            }
+            "show" => {
+                world.ents[id].hidden = false;
+                world.collision_dirty = true;
+                done
+            }
+            "remove" => {
+                world.ents[id].removed = true;
+                world.collision_dirty = true;
+                done
+            }
+            "notsolid" => {
+                world.ents[id].solid = false;
+                world.collision_dirty = true;
+                done
+            }
+            "solid" => {
+                world.ents[id].solid = true;
+                world.collision_dirty = true;
+                done
+            }
+            "triggerable" => {
+                world.ents[id].triggerable = true;
+                done
+            }
+            "nottriggerable" => {
+                world.ents[id].triggerable = false;
+                done
+            }
+            "thread" => {
+                world.ents[id].thread = text(a);
+                done
+            }
+            "onuse" => {
+                world.ents[id].on_use = text(a);
+                done
+            }
+            "ontouch" => {
+                world.ents[id].on_touch = text(a);
+                done
+            }
+            "ontrigger" => {
+                world.ents[id].thread = text(a);
+                done
+            }
+            "time" => {
+                world.ents[id].move_time = float(a).max(0.);
+                done
+            }
+            "moveup" | "movedown" | "movenorth" | "movesouth" | "moveeast" | "movewest" => {
+                let axis = match name {
+                    "moveup" => Vec3::Z,
+                    "movedown" => -Vec3::Z,
+                    "movenorth" => Vec3::Y,
+                    "movesouth" => -Vec3::Y,
+                    "moveeast" => Vec3::X,
+                    _ => -Vec3::X,
+                };
+                let distance = float(a);
+                world.take_pending(id).0 += moves(distance, axis);
+                done
+            }
+            "moveforward" | "movebackward" | "moveleft" | "moveright" => {
+                let (forward, right, _) = rotation_vectors(world.ents[id].rotation);
+                let direction = match name {
+                    "moveforward" => forward,
+                    "movebackward" => -forward,
+                    "moveright" => right,
+                    _ => -right,
+                };
+                let distance = float(a);
+                world.take_pending(id).0 += direction * distance;
+                done
+            }
+            "speed" => {
+                // Sets a motion's duration from the distance it is about to cover.
+                let speed = float(a).max(0.001);
+                let distance = world.ents[id].pending.map_or(0., |p| p.0.length());
+                if distance > 0. {
+                    world.ents[id].move_time = distance / speed;
+                } else {
+                    world.ents[id].pending_speed = Some(speed);
+                }
+                done
+            }
+            "doesvarexist" => {
+                Reply::Value(Value::Float(world.ents[id].vars.contains_key(&text(a).to_ascii_lowercase()) as i32 as f32))
+            }
+            "getmins" | "getmaxs" => {
+                let (min, max) = world.ents[id]
+                    .model
+                    .and_then(|m| bounds.get(m).copied())
+                    .unwrap_or((Vec3::splat(-16.), Vec3::splat(16.)));
+                let origin = world.ents[id].start_origin;
+                Reply::Value(Value::Vector(if name == "getmins" { min - origin } else { max - origin }))
+            }
+            "gettarget" => Reply::Value(Value::Str(world.ents[id].target.clone())),
+            "gettargetentity" => {
+                let target = world.ents[id].target.clone();
+                Reply::Value(world.lookup(&target).map_or(Value::Null, Value::Entity))
+            }
+            "interpolatefov" => {
+                world.ents[id].fov_blend = Some((world.ents[id].fov, float(a), now, float(args.get(1)).max(0.)));
+                done
+            }
+            "ondamage" | "ontrigger2" | "onblock" | "notouch" | "setsize" | "mass" | "dmg" | "destructible"
+            | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
+            | "visiondistance" | "blink" | "addrequireddamagemod" | "sendeventtogroup" | "groupdeaththread"
+            | "puzzleobject_solvedthread" | "puzzleobject_itemtouse" | "puzzleobject_itemusedthread"
+            | "puzzleobject_canceledthread" | "addavailableviewmode" | "clearavailableviewmodes"
+            | "farplane_cull" => {
+                *world.deferred.entry(name.to_owned()).or_default() += 1;
+                done
+            }
+            "moveto" | "movetopos" => {
+                let goal = match a {
+                    Some(Value::Entity(other)) => world.ents.get(*other).map_or(Vec3::ZERO, |e| e.origin),
+                    other => vector(other),
+                };
+                let origin = world.ents[id].origin;
+                world.take_pending(id).0 = goal - origin;
+                done
+            }
+            "rotatexup" | "rotatexdown" | "rotateyup" | "rotateydown" | "rotatezup" | "rotatezdown" => {
+                let sign = if name.ends_with("up") { 1. } else { -1. };
+                let degrees = (float(a) * sign).to_radians();
+                let spin = match &name[6..7] {
+                    "x" => Quat::from_rotation_y(degrees),
+                    "y" => Quat::from_rotation_z(degrees),
+                    _ => Quat::from_rotation_x(degrees),
+                };
+                let pending = world.take_pending(id);
+                pending.1 = spin * pending.1;
+                done
+            }
+            "rotatex" => {
+                world.ents[id].spin.x = float(a);
+                done
+            }
+            "rotatey" => {
+                world.ents[id].spin.y = float(a);
+                done
+            }
+            "rotatez" => {
+                world.ents[id].spin.z = float(a);
+                done
+            }
+            "origin" | "warp" => {
+                if name == "origin" && args.is_empty() {
+                    return Reply::Value(Value::Vector(world.ents[id].origin));
+                }
+                let goal = vector(a);
+                if id == world.player {
+                    world.player_warp = Some(goal);
+                } else {
+                    world.ents[id].origin = goal;
+                    world.collision_dirty = true;
+                }
+                done
+            }
+            "warpto" => {
+                if let Some(goal) = entity_arg(world, a).map(|other| world.ents[other].origin) {
+                    if id == world.player {
+                        world.player_warp = Some(goal);
+                    } else {
+                        world.ents[id].origin = goal;
+                        world.collision_dirty = true;
+                    }
+                }
+                done
+            }
+            "angles" | "angle" => {
+                let angles = if name == "angle" { vec3(0., float(a), 0.) } else { vector(a) };
+                if !matches!(world.ents[id].class.as_str(), "player" | "cam") {
+                    world.ents[id].rotation = Quat::from_rotation_z(angles.y.to_radians())
+                        * Quat::from_rotation_y(angles.x.to_radians())
+                        * Quat::from_rotation_x(angles.z.to_radians());
+                }
+                done
+            }
+            "getorigin" => Reply::Value(Value::Vector(world.ents[id].origin)),
+            "getangles" => {
+                let (z, y, x) = world.ents[id].rotation.to_euler(EulerRot::ZYX);
+                Reply::Value(Value::Vector(vec3(y.to_degrees(), z.to_degrees(), x.to_degrees())))
+            }
+            "gettargetname" | "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
+            "targetname" => {
+                let new = text(a).to_ascii_lowercase();
+                let old = std::mem::replace(&mut world.ents[id].name, new.clone());
+                if let Some(list) = world.by_name.get_mut(&old) {
+                    list.retain(|&i| i != id);
+                }
+                world.by_name.entry(new).or_default().push(id);
+                done
+            }
+            "setfloatvar" | "setstringvar" | "setvectorvar" => {
+                world.ents[id].vars.insert(text(a).to_ascii_lowercase(), args.get(1).cloned().unwrap_or(Value::Null));
+                done
+            }
+            "getfloatvar" | "getstringvar" | "getvectorvar" => {
+                let fallback = match name {
+                    "getstringvar" => Value::Str(String::new()),
+                    "getvectorvar" => Value::Vector(Vec3::ZERO),
+                    _ => Value::Float(0.),
+                };
+                Reply::Value(world.ents[id].vars.get(&text(a).to_ascii_lowercase()).cloned().unwrap_or(fallback))
+            }
+            "bind" => {
+                if let Some(parent) = entity_arg(world, a) {
+                    let offset = world.ents[parent].rotation.inverse() * (world.ents[id].origin - world.ents[parent].origin);
+                    world.ents[id].bound = Some((parent, offset));
+                }
+                done
+            }
+            "unbind" => {
+                world.ents[id].bound = None;
+                done
+            }
+            "lock" | "unlock" | "open" | "close" => {
+                if let Some(model) = world.ents[id].model {
+                    world.events.push(match name {
+                        "lock" => Event::LockDoor(model, true),
+                        "unlock" => Event::LockDoor(model, false),
+                        "open" => Event::OpenDoor(model),
+                        _ => Event::CloseDoor(model),
+                    });
+                }
+                done
+            }
+            "playsound" | "loopsound" => {
+                let origin = world.ents[id].origin;
+                world.events.push(Event::Sound(sound_path(&text(a)), origin));
+                done
+            }
+            "stoploopsound" | "createcinematic" => done,
+            "playdialog" => {
+                let path = sound_path(&text(a));
+                let length = self.assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);
+                let world = &mut *self.world;
+                world.ents[id].speaking_until = now + length;
+                let origin = world.ents[id].origin;
+                world.events.push(Event::Dialog(path, origin));
+                done
+            }
+            "follow" => {
+                if let Some(path) = entity_arg(world, a) {
+                    if world.ents[path].path.is_empty() {
+                        world.ents[path].path = world.chain_nodes(path);
+                    }
+                    world.ents[id].camera = Some(CameraRig { path, start: now });
+                }
+                done
+            }
+            "useactorweapon" => {
+                world.ents[id].weapon = Some(text(a));
+                done
+            }
+            "getactiveweaponname" => {
+                Reply::Value(Value::Str(world.ents[id].weapon.clone().unwrap_or_else(|| "None".into())))
+            }
+            "cut" => {
+                if let Some(rig) = &mut world.ents[id].camera {
+                    rig.start = now;
+                }
+                done
+            }
+            "fov" => {
+                world.ents[id].fov = float(a);
+                world.ents[id].fov_blend = None;
+                done
+            }
+            "trigger" => {
+                world.fire(id);
+                done
+            }
+            "killthread" => done,
+            _ => {
+                let _ = current;
+                self.other(name)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn ent(name: &str) -> Ent {
+        Ent { name: name.into(), solid: true, triggerable: true, move_time: 1., rotation: Quat::IDENTITY, ..Default::default() }
+    }
+    fn world() -> World {
+        let mut w = World::default();
+        w.player = w.add(ent("player"));
+        w
+    }
+    #[test]
+    fn queued_moves_add_up_and_take_the_set_time() {
+        let mut w = world();
+        let id = w.add(ent("lift"));
+        w.ents[id].move_time = 2.;
+        w.take_pending(id).0 += Vec3::Z * 10.;
+        w.take_pending(id).0 += Vec3::X * 4.;
+        assert!(w.busy(id));
+        w.tick(0.001, Vec3::ZERO, false);
+        w.tick(1., Vec3::ZERO, false);
+        assert!((w.ents[id].origin - vec3(2., 0., 5.)).length() < 0.1);
+        w.tick(1.1, Vec3::ZERO, false);
+        assert_eq!(w.ents[id].origin, vec3(4., 0., 10.));
+        assert!(!w.busy(id));
+    }
+    #[test]
+    fn a_bound_entity_follows_its_parent() {
+        let mut w = world();
+        let parent = w.add(ent("p"));
+        let child = w.add(ent("c"));
+        w.ents[child].origin = vec3(5., 0., 0.);
+        w.ents[child].bound = Some((parent, vec3(5., 0., 0.)));
+        w.ents[parent].move_time = 0.5;
+        w.take_pending(parent).0 = Vec3::Z * 8.;
+        w.tick(0.001, Vec3::ZERO, false);
+        w.tick(1., Vec3::ZERO, false);
+        assert!((w.ents[child].origin - vec3(5., 0., 8.)).length() < 0.01);
+    }
+    fn volume(w: &mut World, class: &str, thread: &str) -> usize {
+        let mut e = ent("v");
+        e.class = class.into();
+        e.thread = thread.into();
+        e.volume = Some((Vec3::splat(-40.), Vec3::splat(40.)));
+        e.delay = 1.;
+        e.once = class == "trigger_once";
+        w.add(e)
+    }
+    #[test]
+    fn a_once_trigger_fires_once_and_a_multiple_waits_between_firings() {
+        let mut w = world();
+        let once = volume(&mut w, "trigger_once", "first");
+        w.tick(0.1, Vec3::ZERO, false);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.take_threads(), [("first".to_string(), Some(once))]);
+        let many = volume(&mut w, "trigger_multiple", "again");
+        w.ents[once].removed = true;
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.take_threads().len(), 1);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "fired during its wait");
+        w.tick(1., Vec3::ZERO, false);
+        assert_eq!(w.take_threads(), [("again".to_string(), Some(many))]);
+    }
+    #[test]
+    fn a_use_trigger_needs_the_use_key_and_nottriggerable_stops_everything() {
+        let mut w = world();
+        let id = volume(&mut w, "trigger_use", "press");
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty());
+        w.ents[id].triggerable = false;
+        w.tick(0.1, Vec3::ZERO, true);
+        assert!(w.take_threads().is_empty());
+        w.ents[id].triggerable = true;
+        w.tick(0.1, Vec3::ZERO, true);
+        assert_eq!(w.take_threads().len(), 1);
+    }
+    #[test]
+    fn firing_follows_targets_and_a_changelevel_asks_for_its_map() {
+        let mut w = world();
+        let mut a = ent("a");
+        a.target = "b".into();
+        let a = w.add(a);
+        let mut b = ent("b");
+        b.class = "trigger_changelevel".into();
+        b.keys.insert("map".into(), "next".into());
+        w.add(b);
+        w.fire(a);
+        assert_eq!(w.next_level.as_deref(), Some("next"));
+    }
+    #[test]
+    fn a_map_path_follows_its_targets_and_survives_a_loop() {
+        let mut w = world();
+        let node = |name: &str, target: &str, x: f32| {
+            let mut e = ent(name);
+            e.target = target.into();
+            e.start_origin = vec3(x, 0., 0.);
+            e.keys.insert("angles".into(), "10 20 0".into());
+            e
+        };
+        let first = w.add(node("a", "b", 1.));
+        w.add(node("b", "c", 2.));
+        w.add(node("c", "a", 3.));
+        let nodes = w.chain_nodes(first);
+        assert_eq!(nodes.iter().map(|n| n.origin.x).collect::<Vec<_>>(), [1., 2., 3.]);
+        assert_eq!(nodes[0].angles, vec3(10., 20., 0.));
+    }
+    #[test]
+    fn camera_paths_parse_and_interpolate() {
+        let nodes = parse_camera_path(
+            "// Camera Path\nspawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 350 0\" speed 2.0 fadetime -1.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 10 0\" speed 1.0 fadetime -1.0\nend\n",
+        );
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].speed, 2.);
+        let (p, a) = sample(&nodes, 0.25);
+        assert!(p.x > 2. && p.x < 8., "{p}");
+        // Angles take the short way round: 350 to 10 passes through 0, not 180.
+        assert!(a.y.rem_euclid(360.) < 1. || a.y.rem_euclid(360.) > 359., "{a}");
+        assert_eq!(sample(&nodes, 99.).0, vec3(10., 0., 0.));
+    }
+    #[test]
+    fn sound_lengths_come_from_headers() {
+        let mut wav = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 0, 1, 0]);
+        wav.extend_from_slice(&22050u32.to_le_bytes());
+        wav.extend_from_slice(&22050u32.to_le_bytes());
+        wav.extend_from_slice(&[1, 0, 8, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&44100u32.to_le_bytes());
+        assert_eq!(sound_length(&wav), Some(2.));
+        // 128 kbit/s MPEG 1 Layer III, 16,000 bytes: one second.
+        let mut mp3 = vec![0xFF, 0xFB, 0x90, 0x00];
+        mp3.resize(16000, 0);
+        assert!((sound_length(&mp3).unwrap() - 1.).abs() < 0.01);
+    }
+    #[test]
+    fn localised_paths_lose_their_neutral_prefix() {
+        assert_eq!(sound_path("Localization/Sound/Dialog/a.mp3"), "sound/dialog/a.mp3");
+        assert_eq!(sound_path("sound/x.wav"), "sound/x.wav");
+    }
+}
