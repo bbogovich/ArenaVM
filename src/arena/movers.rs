@@ -54,6 +54,25 @@ pub fn travel(min: Vec3, max: Vec3, direction: Vec3, lip: f32) -> f32 {
 }
 
 impl Door {
+    pub fn state_code(&self) -> u8 {
+        match self.state {
+            State::Closed => 0,
+            State::Opening => 1,
+            State::Open { .. } => 2,
+            State::Closing => 3,
+        }
+    }
+    pub fn state_remaining(&self) -> f32 {
+        if let State::Open { remaining } = self.state { remaining } else { 0. }
+    }
+    pub fn set_state(&mut self, code: u8, remaining: f32) {
+        self.state = match code {
+            1 => State::Opening,
+            2 => State::Open { remaining },
+            3 => State::Closing,
+            _ => State::Closed,
+        };
+    }
     pub fn offset(&self) -> Vec3 {
         self.direction * self.position
     }

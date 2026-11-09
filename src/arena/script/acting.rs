@@ -28,6 +28,7 @@ pub struct Weapon {
     pub range: f32,
     pub sound: String,
     pub accuracy: f32,
+    pub projectile: String,
 }
 
 /// The weapon an actor has in hand: one of those given to it, by the name it answers to.
@@ -62,6 +63,7 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
                 match key.to_ascii_lowercase().as_str() {
                     "bulletdamage" => weapon.damage = value.parse().unwrap_or(weapon.damage),
                     "bulletrange" => weapon.range = value.parse().unwrap_or(weapon.range),
+                    "projectile" => weapon.projectile = value.replace('\\', "/").to_ascii_lowercase(),
                     _ => {}
                 }
             }
@@ -228,6 +230,7 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
                 world.events.push(Event::Sound(sound_path(&path), origin));
             }
         }
+        "shoot" => super::arsenal::shoot(world, assets, solid),
         "fire" => {
             let target = actor.brain.as_ref().and_then(|b| b.enemy);
             super::brain::fire(world, assets, solid, id, actor, target);
@@ -297,7 +300,15 @@ pub fn report(world: &World, near: Vec3) -> Vec<String> {
 pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
     for (id, e) in map.entities.iter().enumerate() {
+        if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
+            if world.ents[id].model.is_some() {
+                world.ents[id].durability = Some(health);
+            }
+        }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
+        if crate::arena::models::is_item_class(e) {
+            world.ents[id].pickup = super::arsenal::pickup_of(assets, &path);
+        }
         if crate::arena::models::baked_into_map(e) || !crate::arena::models::is_live(assets, &path, e) {
             continue;
         }
@@ -561,6 +572,8 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
 fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
     tick_cinematic(world, assets);
     run_spawners(world, assets);
+    super::arsenal::tick_flying(world, solid, dt);
+    super::arsenal::tick_pickups(world, assets);
     for (id, clip) in std::mem::take(&mut world.deaths) {
         if let (Some(actor), Some(clip)) = (&mut world.ents[id].actor, clip) {
             actor.play(assets, &clip, false);
@@ -681,22 +694,54 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     events
 }
 
+impl Ent {
+    pub(super) fn damage_bounds(&self, world: &World) -> Option<(Vec3, Vec3)> {
+        world.damage_bounds_of(self)
+    }
+}
+
 impl World {
     /// Harm from a weapon or a blow, and what follows from it.
     pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>) {
+        self.hurt_at(target, amount, from, "", None);
+    }
+    /// With what it was and where it landed, which pain reactions depend on.
+    pub fn hurt_at(&mut self, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
         if target == self.player {
+            if self.arsenal.no_damage || self.mission_failed {
+                return;
+            }
+            let through = self.arsenal.absorb(amount);
             self.damage_taken += amount;
-            self.player_health = (self.player_health - amount).max(0.);
+            self.player_health = (self.player_health - through).max(0.);
+            self.arsenal.flash = 0.35;
             return;
         }
+        let thread = self.ents[target].on_damage.clone();
+        self.start_thread(&thread, Some(target));
         let by_player = from == Some(self.player);
-        let Some(mut actor) = self.ents[target].actor.take() else { return };
+        let Some(mut actor) = self.ents[target].actor.take() else {
+            if let Some(left) = &mut self.ents[target].durability {
+                *left -= amount;
+                if *left <= 0. {
+                    self.ents[target].removed = true;
+                    self.collision_dirty = true;
+                    let thread = self.ents[target].thread.clone();
+                    self.start_thread(&thread, Some(target));
+                }
+            }
+            return;
+        };
         if !actor.immortal {
             actor.health -= amount;
         }
+        let spot = point.map(|p| self.ents[target].rotation.inverse() * (p - self.ents[target].origin));
+        let bone = spot.and_then(|spot| actor.nearest_bone(spot));
         if let Some(brain) = &mut actor.brain {
             brain.hurt = true;
             brain.hurt_by_player |= by_player;
+            brain.hurt_bone = bone.unwrap_or_default();
+            brain.hurt_means = means.to_ascii_lowercase();
             if brain.enemy.is_none() {
                 brain.enemy = from;
             }
@@ -714,6 +759,17 @@ impl World {
             self.start_thread(&thread, Some(target));
         }
         self.ents[target].actor = Some(actor);
+    }
+    /// The box a shot can hit on something that breaks or reacts.
+    pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {
+        if e.durability.is_none() && e.on_damage.is_empty() {
+            return None;
+        }
+        let shift = e.origin - e.start_origin;
+        match e.model.and_then(|m| self.model_bounds.get(m)) {
+            Some((min, max)) => Some((*min + shift, *max + shift)),
+            None => Some((e.origin - Vec3::splat(24.), e.origin + Vec3::splat(24.))),
+        }
     }
     /// Boxes for characters near a point. Only people stop a walker; props have their own hulls.
     pub fn body_colliders(&self, near: Vec3) -> Vec<crate::collision::Collider> {

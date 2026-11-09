@@ -483,6 +483,18 @@ impl Actor {
     pub fn clip_length(&self, assets: &mut Assets, name: &str) -> Option<f32> {
         self.rig.clip(assets, name).map(|a| a.duration())
     }
+    /// The name of the bone nearest a point in the character's own space.
+    pub fn nearest_bone(&self, point: Vec3) -> Option<String> {
+        self.global
+            .iter()
+            .zip(&self.rig.skeleton.bones)
+            .filter(|(_, b)| b.name.starts_with("Bip01"))
+            .min_by(|a, b| {
+                let d = |t: &Transform| (t.translation * self.scale).distance_squared(point);
+                d(a.0).total_cmp(&d(b.0))
+            })
+            .map(|(_, b)| b.name.clone())
+    }
     /// Where a bone is now, in the character's own space.
     pub fn bone(&self, name: &str) -> Option<Transform> {
         let at = self.rig.skeleton.bones.iter().position(|b| b.name.eq_ignore_ascii_case(name))?;

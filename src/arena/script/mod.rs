@@ -1,13 +1,17 @@
 //! Running a game's own level scripts.
 pub mod acting;
+pub mod arsenal;
+pub mod objectives;
+pub mod savestate;
 pub mod brain;
 pub mod lang;
 pub mod vm;
 pub mod world;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::collections::BTreeMap;
+use macroquad::prelude::{vec3, Quat, Vec3};
 use vm::Vm;
 use world::{Binding, World};
 
@@ -176,5 +180,93 @@ pub fn check(assets: &mut Assets) -> Result<()> {
     for (command, count) in later.iter().take(14) {
         println!("  {count:>8}  {command}");
     }
+    Ok(())
+}
+
+/// With no window: save and restore every level part way through its script, and carry on. A
+/// restored level should neither fail nor lose what it had.
+pub fn save_check(assets: &mut Assets) -> Result<()> {
+    let maps = super::maps(assets);
+    let (mut good, mut bad, mut bytes) = (0, 0, 0usize);
+    for name in &maps {
+        let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
+        let (mut world, vm) = start_level(assets, &map, name);
+        let Some(mut vm) = vm else { continue };
+        let solid = crate::collision::World::from_bsp(&map).ok();
+        let (feet, _) = map.spawn();
+        let run = |vm: &mut Vm, world: &mut World, assets: &mut Assets, steps: usize| {
+            for _ in 0..steps {
+                step(vm, world, assets, 0.05);
+                world.tick(0.05, feet, false);
+                acting::tick(world, assets, solid.as_ref(), feet, 0.05);
+                world.new_bodies.clear();
+                world.events.clear();
+                world.collision_dirty = false;
+                world.next_level = None;
+            }
+        };
+        run(&mut vm, &mut world, assets, 400);
+        let save = savestate::capture(&world, Some(&vm), name, feet, 0., 0., Vec::new());
+        let text = serde_json::to_string(&save)?;
+        bytes = bytes.max(text.len());
+        let back: savestate::Save = serde_json::from_str(&text).map_err(|e| {
+            let at = e.column().saturating_sub(120);
+            anyhow::anyhow!("{name}: {e}: {}", &text[at..(at + 160).min(text.len())])
+        })?;
+        let (mut fresh, fresh_vm) = start_level(assets, &map, name);
+        let Some(mut fresh_vm) = fresh_vm else { continue };
+        savestate::apply(&back, &mut fresh, Some(&mut fresh_vm), assets);
+        let same = fresh_vm.threads.len() == vm.threads.len()
+            && fresh.ents.len() >= world.ents.iter().filter(|e| !e.removed).count()
+            && fresh.ents.iter().zip(&world.ents).filter(|(a, b)| !b.removed && !a.removed && a.origin != b.destination_of()).count() == 0;
+        if same {
+            good += 1;
+        } else {
+            bad += 1;
+            println!("  {name}: differs after restoring");
+        }
+        run(&mut fresh_vm, &mut fresh, assets, 200);
+    }
+    println!("{good} levels saved and restored; {bad} differ; largest save {} KB", bytes / 1024);
+    Ok(())
+}
+
+/// With no window: hand the player a real weapon and fire on the nearest enemy of a level, to see
+/// that the whole chain from trigger to death holds together.
+pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> {
+    let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
+    let (mut world, vm) = start_level(assets, &map, name);
+    let mut vm = vm.context("no script")?;
+    let solid = crate::collision::World::from_bsp(&map).ok();
+    let (feet, _) = map.spawn();
+    arsenal::give_weapon(&mut world, assets, weapon);
+    world.arsenal.current = Some(0);
+    let mut seen = None;
+    for tick in 0..2400 {
+        step(&mut vm, &mut world, assets, 0.05);
+        world.tick(0.05, feet, false);
+        let target = world.ents.iter().position(|e| {
+            !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && a.brain.is_some()) && e.origin.distance(feet) < 1500.
+        });
+        if let Some(target) = target {
+            if seen != Some(target) {
+                println!("{:.1} s: firing on entity {target}", tick as f32 * 0.05);
+                seen = Some(target);
+            }
+            // Stands beside it for the test: this is about the chain, not the marksmanship.
+            let eye = world.ents[target].origin + vec3(-120., 0., 56.);
+            world.arsenal.eye = eye;
+            world.arsenal.forward = Vec3::X;
+            world.arsenal.rotation = Quat::IDENTITY;
+            arsenal::pull_trigger(&mut world, assets, None, 0);
+        }
+        arsenal::tick_view(&mut world, assets, 0.05, true);
+        acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
+        world.new_bodies.clear();
+        world.events.clear();
+    }
+    let a = &world.arsenal;
+    let dead = world.ents.iter().filter(|e| e.actor.as_ref().is_some_and(|x| x.actor_type == "enemy" && x.health <= 0.)).count();
+    println!("{name}: {} shots, {} hits, {dead} enemies dead, {} rounds left in clip, player health {:.0}", a.shots, a.hits, a.loaded(), world.player_health);
     Ok(())
 }

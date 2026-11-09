@@ -85,6 +85,9 @@ struct Layer {
 struct Batch {
     /// The surface it draws, for matching it to a clip's frames.
     name: String,
+    /// Drawn over everything else, as hands holding a weapon are.
+    overlay: bool,
+    normals_ready: bool,
     /// A character's surface: vertices and bounds come from the actor layer, in its own space.
     live: Option<crate::arena::actors::LiveHandle>,
     face_side: crate::materials::FaceSide,
@@ -600,6 +603,23 @@ fn draw_batch(
     }
     context.stats.triangles += batch.mesh.indices.len() / 3 * batch.layers.len();
     let posed = live.as_ref().map(|handle| handle.borrow());
+    // A character's normals are worked out once, from its first pose; reflections don't need more.
+    if let Some(surface) = posed.as_ref().filter(|_| !batch.normals_ready) {
+        batch.normals_ready = true;
+        batch.normals.iter_mut().for_each(|n| *n = Vec3::ZERO);
+        for tri in batch.full_indices.chunks_exact(3) {
+            let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            if let (Some(pa), Some(pb), Some(pc)) = (surface.positions.get(a), surface.positions.get(b), surface.positions.get(c)) {
+                let n = (*pb - *pa).cross(*pc - *pa);
+                for i in [a, b, c] {
+                    if let Some(slot) = batch.normals.get_mut(i) {
+                        *slot += n;
+                    }
+                }
+            }
+        }
+        batch.normals.iter_mut().for_each(|n| *n = n.normalize_or_zero());
+    }
     for (j, (v, base)) in batch.mesh.vertices.iter_mut().zip(&batch.base).enumerate() {
         // Billboards use source UV corners to build geometry. Animated layer
         // UVs from the previous frame must not move or rotate those corners.
@@ -1254,6 +1274,8 @@ impl Scene {
                     batches.push(Batch {
                         live: None,
                         name: String::new(),
+                        overlay: false,
+                normals_ready: false,
                         face_side: crate::materials::FaceSide::Both,
                         motion: None,
                         full_indices: Vec::new(),
@@ -1344,6 +1366,8 @@ impl Scene {
             batches.push(Batch {
                 live: None,
                 name: String::new(),
+                overlay: false,
+                normals_ready: false,
                 face_side: crate::materials::FaceSide::Both,
                 motion: None,
                 full_indices: Vec::new(),
@@ -1433,6 +1457,8 @@ impl Scene {
                 let batch = Batch {
                     live: None,
                     name: surface.name.clone(),
+                    overlay: false,
+                normals_ready: false,
                     face_side: if placement.sky {
                         spec.map_or(crate::materials::FaceSide::Front, |s| s.face_side)
                     } else {
@@ -1599,6 +1625,43 @@ impl Scene {
         }
         true
     }
+    /// Mark one entity's surfaces as drawn over everything.
+    pub fn set_overlay(&mut self, id: usize) {
+        let model = Some(crate::arena::script::world::PLACED_BASE + id);
+        for batch in self.batches.iter_mut().filter(|b| b.model == model) {
+            batch.overlay = true;
+        }
+    }
+    /// What goes over the finished view, on a clean depth buffer.
+    pub fn draw_overlay(&mut self, camera: Vec3, time: f32, fullbright: bool, transforms: &[(usize, Vec3, Quat)]) {
+        if !self.batches.iter().any(|b| b.overlay) {
+            return;
+        }
+        clear_view_depth();
+        self.bind_atlas();
+        let cluster = self.map.visibility.cluster(camera, &self.map.planes);
+        let mut context = DrawContext {
+            enabled: false,
+            required_pvs: false,
+            faces: self.map.visibility.faces(cluster),
+            cluster,
+            visibility: &self.map.visibility,
+            stats: DrawStats::default(),
+        };
+        for m in &self.bound_materials {
+            self.atmosphere.apply(m, camera);
+            m.set_uniform("Fullbright", if fullbright { 1_f32 } else { 0. });
+        }
+        for pass in [false, true] {
+            for batch in self.batches.iter_mut().filter(|b| b.overlay && b.transparent() == pass) {
+                let t = batch.model.and_then(|i| find_transform(transforms, i));
+                if t.is_some() {
+                    draw_batch(batch, &self.materials, camera, time, t, Vec3::ZERO, false, &mut context);
+                }
+            }
+        }
+        gl_use_default_material();
+    }
     /// Batches for a character, drawn wherever the world says entity `id` stands. The handles
     /// are for its body to write its vertices into.
     pub fn add_live(
@@ -1670,6 +1733,8 @@ impl Scene {
             }
             self.batches.push(Batch {
                 name: surface.name.clone(),
+                overlay: false,
+                normals_ready: false,
                 live: Some(handle),
                 face_side: crate::materials::FaceSide::Both,
                 motion: None,
@@ -1859,7 +1924,7 @@ impl Scene {
         let transform = |b: &Batch| b.model.and_then(|i| find_transform(transforms, i));
         let center = |b: &Batch| transform(b).map_or(b.center, |(_, p, r)| *p + *r * b.center);
         let mut order = (0..self.batches.len())
-            .filter(|&i| self.batches[i].transparent() == transparent)
+            .filter(|&i| self.batches[i].transparent() == transparent && !self.batches[i].overlay)
             .collect::<Vec<_>>();
         if transparent {
             order.sort_by(|&a, &b| {
@@ -1986,6 +2051,8 @@ pub async fn check_layers(scene: &Scene) -> Result<()> {
         let mut b = Batch {
             live: None,
             name: String::new(),
+            overlay: false,
+                normals_ready: false,
             face_side: crate::materials::FaceSide::Both,
             motion: None,
             full_indices: vec![0, 1, 2, 0, 2, 3],

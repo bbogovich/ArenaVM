@@ -49,6 +49,8 @@ pub struct Brain {
     pub hurt: bool,
     pub hurt_by_player: bool,
     pub stage: i32,
+    pub hurt_bone: String,
+    pub hurt_means: String,
     node: Option<usize>,
     pub vision: f32,
     pub follow_range: (f32, f32),
@@ -603,8 +605,10 @@ impl Context<'_> {
             "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
             "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" | "ACTIVATION_DELAY_DONE" => true,
             "TALKING" => self.world.ents[self.id].speaking_until > now,
-            // What these watch for doesn't happen yet: no bone damage, no fire from the player.
-            "BONE_DAMAGED" | "REGION_DAMAGED" | "MOD" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "IN_THE_WAY" | "PLAYER_IN_CALL_VOLUME" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
+            "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
+            // What these watch for doesn't happen yet.
+            "REGION_DAMAGED" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "IN_THE_WAY" | "PLAYER_IN_CALL_VOLUME" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
@@ -625,6 +629,11 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
     let raise = if target == world.player { HEIGHT } else { HEIGHT };
     let to = world.ents[target].origin + raise;
     if from.distance(to) > weapon.range {
+        return;
+    }
+    if !weapon.projectile.is_empty() {
+        let path = weapon.projectile.clone();
+        super::arsenal::launch(world, assets, &path, from, (to - from).normalize_or_zero(), id);
         return;
     }
     let mut end = to;
@@ -651,5 +660,6 @@ pub fn default_weapon() -> Weapon {
         range: 2000.,
         sound: String::new(),
         accuracy: 0.5,
+        projectile: String::new(),
     }
 }

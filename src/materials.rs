@@ -508,7 +508,8 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
                 _ => {}
             },
             "tcgen" => {
-                stage.environment = arg == "environment";
+                // Elite Force II's variant reflects by angle to the viewer; near enough the same.
+                stage.environment = arg == "environment" || arg == "angle_based_environment";
                 if arg == "vector" {
                     let n = t[2..].iter().filter_map(|s| number(s)).collect::<Vec<_>>();
                     if n.len() == 6 {
@@ -516,7 +517,7 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
                     } else {
                         stage.unsupported = true;
                     }
-                } else if !["base", "texture", "environment", "lightmap"].contains(&arg) {
+                } else if !["base", "texture", "environment", "angle_based_environment", "lightmap"].contains(&arg) {
                     stage.unsupported = true;
                 }
             }
@@ -561,7 +562,8 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
                 if let Some(m) = m {
                     ensure!(stage.mods.len() < 16, "Too many texture transforms");
                     stage.mods.push(m);
-                } else {
+                } else if arg != "parallax" {
+                    // Parallax only shifts a reflection with the viewer; the rest of it still draws.
                     stage.unsupported = true;
                 }
             }

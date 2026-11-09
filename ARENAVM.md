@@ -16,20 +16,26 @@ your copy of the game and is for your own computer only.
 
 ## Use the app
 
-Open the app and choose a map. You start on foot where the map starts the player.
+Open the app and start from the game's main menu. Passing `--map <name>` goes straight to a map.
 
 | Key | Action |
 |---|---|
-| WASD, mouse | Move and look. Click the window to capture the mouse; Esc releases it. |
+| WASD, mouse | Move and look |
+| Left, right mouse | Fire, alternate fire |
+| Wheel, 1 to 9 | Change weapon |
+| R | Reload |
 | Space | Jump |
-| F | Use: buttons, consoles and doors |
-| Return (hold) | Hurry a scripted scene along |
-| Shift | Walk instead of run (when flying: go faster) |
-| V | Switch between walking and flying (flying: Q and E go down and up) |
-| Tab, `[`, `]` | Map list, previous map, next map |
-| F2 | Toggle lighting off and on |
-| T | Print the materials in view to the terminal |
-| F6 | Export this map to `~/Documents/ArenaVM Exports` |
+| Shift | Walk instead of run |
+| F (hold for puzzles) | Use: buttons, consoles, doors and puzzles |
+| Tab (hold) | Objectives |
+| Esc | Game menu |
+| F5, F9 | Quick save, quick load |
+| F1 | Developer mode: position and frame rate, and the keys below |
+
+In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
+Return held to hurry a scene along. At any time: V for flying (Q and E go down and up, Shift goes
+faster), F2 to toggle lighting, T to print the materials in view, F6 to export the map to
+`~/Documents/ArenaVM Exports`.
 
 ## Extract assets
 
@@ -51,6 +57,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-walk-check       # a player stands and walks on every map
     arenavm --data <discs> --arena-script-check     # run every level script; lists what's missing
     ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check   # what one level's characters do
+    arenavm --data <discs> --arena-save-check       # save and restore every level part way through
+    arenavm --data <discs> --arena-fight-check <map> # fire a real weapon at a level's enemies
     arenavm --data <alice base> --validate-all      # Alice has not regressed
 
 ## Where the differences between games live
@@ -81,13 +89,23 @@ none is available here yet.
 | 4 fix | `ArenaVM-ef2-0.5.2` | Named characters use their own head meshes (`replacesurface`), which fixes distorted faces. |
 | 5 Scripts | `ArenaVM-ef2-0.6.0` | Done for the world. All 245 scripts compile (4 functions in one fail and do nothing), and 84 of 85 levels run theirs. Scripts show and hide things, move them, fire triggers, stage camera scenes with letterbox and fades, play dialogue and change level. Actors don't act yet. |
 | 6 Actors | `ArenaVM-ef2-0.7.0` | First pass done. Characters run on live skeletons: clips with their events, crossfades, walking at the speed each clip travels, facial morphs, lip-sync, blinking and head turns. `.cin` cinematics play with their cast, cameras, cuts and fades. The game's `.st` state machines run: 1,054 characters across the levels have one, and enemies patrol, notice, approach and fire. Spoken lines show as subtitles. |
-| 7 to 9 | | Not started. |
+| 7 Game | `ArenaVM-ef2-0.8.0` | First pass done. The game opens on its own main menu. Player weapons with viewmodels, clips, ammunition pools, hits and projectiles; pickups; armor; death and retry; HUD and menus drawn from the game's `.urc` files; objectives; saves and quick saves that restore running scripts; inventory carried between levels. |
+| 8 to 9 | | Not started. |
 
 ## Known gaps
 
-- **It isn't playable yet.** Enemies fight and the health figure in the top line goes down, but
-  nothing happens at zero and the player can't shoot back: weapons, HUD, objectives, menus and saves
-  are Phase 7. Script progress can stall where a level needs those; V (fly) gets past.
+- **A whole mission has not been played through.** Everything is implemented, but only checked
+  piece by piece and with captures; expect scripts that wait for something not implemented.
+- **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
+  minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, and branching dialogue doesn't either.
+- Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's
+  view modes, muzzle flashes and impact effects, knockback. Pool sizes are one provisional figure,
+  and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
+- Menus: controls, video and audio pages show but their settings do nothing, and turning models
+  behind menus aren't drawn. The save and load screens list saves in their own simple way. Multimatch
+  is not supported.
+- Saves can't be made during a scene. A character's AI restarts from the start of its state machine
+  on load. Moving platforms and script-driven motion in progress finish at once when loaded.
 - **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,
   dodging, alarms, leaps, teleports. Conditions about things that don't exist yet are false: bone
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,

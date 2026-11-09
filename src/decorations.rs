@@ -436,7 +436,7 @@ impl Catalog {
                 scale: scale * model.def.scale,
                 pose,
                 // Named ones can be hidden and moved by scripts, so they take a transform.
-                parent: e.contains_key("targetname").then_some(crate::arena::script::world::PLACED_BASE + id),
+                parent: (e.contains_key("targetname") || models::is_item_class(e)).then_some(crate::arena::script::world::PLACED_BASE + id),
                 sky: false,
                 live: models::is_live(assets, &placement_path, e),
                 model,

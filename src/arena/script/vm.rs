@@ -3,7 +3,7 @@
 use super::lang::{BinOp, Op, Program, Value};
 use macroquad::prelude::{vec3, Vec3};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Wake {
     Ready,
     Time(f32),
@@ -33,18 +33,64 @@ pub trait Host {
     fn missing_target(&mut self, _name: &str) {}
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Frame {
     function: usize,
     pc: usize,
     locals: Vec<Value>,
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Thread {
     pub id: u32,
     frames: Vec<Frame>,
     stack: Vec<Value>,
     pub wake: Wake,
     current: Option<usize>,
+}
+
+/// What a saved game keeps of the running scripts. The program itself comes from the discs.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct VmState {
+    threads: Vec<Thread>,
+    globals: Vec<Value>,
+    next_id: u32,
+    time: f32,
+    rng: u32,
+    finished: Vec<u32>,
+}
+
+impl Vm {
+    pub fn snapshot(&self) -> VmState {
+        let mut threads = self.threads.clone();
+        for thread in &mut threads {
+            if let Wake::Time(t) = &mut thread.wake {
+                if !t.is_finite() {
+                    *t = 1e30;
+                }
+            }
+            thread.stack.iter_mut().for_each(|v| *v = v.finite());
+            for frame in &mut thread.frames {
+                frame.locals.iter_mut().for_each(|v| *v = v.finite());
+            }
+        }
+        VmState {
+            threads,
+            globals: self.globals.iter().map(Value::finite).collect(),
+            next_id: self.next_id,
+            time: self.time,
+            rng: self.rng,
+            finished: self.finished.clone(),
+        }
+    }
+    pub fn restore(&mut self, state: VmState) {
+        self.threads = state.threads;
+        self.globals = state.globals;
+        self.next_id = state.next_id;
+        self.time = state.time;
+        self.rng = state.rng;
+        self.finished = state.finished;
+    }
 }
 
 pub struct Vm {

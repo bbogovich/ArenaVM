@@ -1,0 +1,364 @@
+//! Saved games: the whole state of play, as data. A level's own data rebuilds the rest, so a save
+//! holds no game content beyond names, and a save is only as good as the player's own discs.
+use super::acting;
+use super::lang::Value;
+use super::vm::{Vm, VmState};
+use super::world::{Ent, World};
+use crate::assets::Assets;
+use macroquad::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, VecDeque};
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+pub struct ActorState {
+    pub rig: String,
+    pub scale: f32,
+    pub clip: String,
+    pub clip_time: f32,
+    pub looping: bool,
+    pub facing: f32,
+    pub ai: bool,
+    pub health: f32,
+    pub max_health: f32,
+    pub immortal: bool,
+    pub actor_type: String,
+    pub statemap: String,
+    pub tendencies: BTreeMap<String, f32>,
+    pub weapons: Vec<String>,
+    pub weapon: String,
+    pub head_target: Option<usize>,
+    pub walk: Option<(Vec<Vec3>, String, bool)>,
+    pub enemy: Option<usize>,
+    pub stage: i32,
+    pub vars: BTreeMap<String, f32>,
+    pub thinks: bool,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+pub struct EntState {
+    pub name: String,
+    pub class: String,
+    pub origin: Vec3,
+    pub rotation: Quat,
+    pub start_origin: Vec3,
+    pub hidden: bool,
+    pub solid: bool,
+    pub removed: bool,
+    pub triggerable: bool,
+    pub thread: String,
+    pub on_use: String,
+    pub on_touch: String,
+    pub on_damage: String,
+    pub on_end: String,
+    pub target: String,
+    pub once: bool,
+    pub delay: f32,
+    pub vars: BTreeMap<String, Value>,
+    pub keys: BTreeMap<String, String>,
+    pub move_time: f32,
+    pub spin: Vec3,
+    pub bound: Option<(usize, Vec3)>,
+    pub durability: Option<f32>,
+    pub actor: Option<ActorState>,
+    pub picked: bool,
+    pub carried: bool,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+pub struct Save {
+    pub version: u32,
+    pub map: String,
+    pub label: String,
+    pub time: f32,
+    pub feet: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub health: f32,
+    pub armor: f32,
+    pub weapons: Vec<String>,
+    pub current: Option<usize>,
+    pub ammo: BTreeMap<String, i32>,
+    pub clips: BTreeMap<String, i32>,
+    pub objectives: super::objectives::Objectives,
+    pub level_vars: BTreeMap<String, Value>,
+    pub cinematic: bool,
+    pub frozen: bool,
+    pub vm: Option<VmState>,
+    pub ents: Vec<EntState>,
+    pub doors: Vec<(f32, u8, f32, bool, bool)>,
+    pub map_ents: usize,
+}
+
+const VERSION: u32 = 1;
+
+/// Why a game can't be saved just now: a scene is running a camera whose state isn't saved.
+pub fn blocked(world: &World) -> bool {
+    world.view().is_some() || world.cin_run.is_some()
+}
+
+pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32, doors: Vec<(f32, u8, f32, bool, bool)>) -> Save {
+    let held = world.ents.iter().filter_map(|e| e.actor.as_ref().and_then(|a| a.carried)).collect::<Vec<_>>();
+    let ents = world
+        .ents
+        .iter()
+        .enumerate()
+        .map(|(id, e)| {
+            // Something on its way ends up where it was going.
+            let origin = e.destination();
+            EntState {
+                name: e.name.clone(),
+                class: e.class.clone(),
+                origin,
+                rotation: e.rotation,
+                start_origin: e.start_origin,
+                hidden: e.hidden,
+                solid: e.solid,
+                removed: e.removed || e.class == "viewmodel" || held.contains(&id),
+                triggerable: e.triggerable,
+                thread: e.thread.clone(),
+                on_use: e.on_use.clone(),
+                on_touch: e.on_touch.clone(),
+                on_damage: e.on_damage.clone(),
+                on_end: e.on_end.clone(),
+                target: e.target.clone(),
+                once: e.once,
+                delay: e.delay,
+                vars: e.vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
+                keys: e.keys.clone(),
+                move_time: e.move_time,
+                spin: e.spin,
+                bound: e.bound,
+                durability: e.durability,
+                picked: e.pickup.is_some() && e.removed,
+                carried: held.contains(&id),
+                actor: e.actor.as_ref().filter(|_| e.class != "viewmodel" && !held.contains(&id)).map(|a| ActorState {
+                    rig: a.rig.path.clone(),
+                    scale: a.scale / a.rig.scale.max(0.001),
+                    clip: a.body.as_ref().map(|t| t.name.clone()).unwrap_or_default(),
+                    clip_time: a.body.as_ref().map_or(0., |t| t.time),
+                    looping: a.body.as_ref().is_none_or(|t| t.looping),
+                    facing: a.facing,
+                    ai: a.ai,
+                    health: a.health,
+                    max_health: a.max_health,
+                    immortal: a.immortal,
+                    actor_type: a.actor_type.clone(),
+                    statemap: a.statemap.clone(),
+                    tendencies: a.tendencies.clone(),
+                    weapons: a.weapons.clone(),
+                    weapon: a.weapon.clone(),
+                    head_target: a.head_target,
+                    walk: a.walk.as_ref().map(|w| (w.path.iter().copied().collect(), w.clip.clone(), w.careful)),
+                    enemy: a.brain.as_ref().and_then(|b| b.enemy),
+                    stage: a.brain.as_ref().map_or(0, |b| b.stage),
+                    vars: a.brain.as_ref().map(|b| b.vars.clone()).unwrap_or_default(),
+                    thinks: a.brain.is_some(),
+                }),
+            }
+        })
+        .collect();
+    Save {
+        version: VERSION,
+        map: map.to_owned(),
+        label: map.to_owned(),
+        time: world.time,
+        feet,
+        yaw,
+        pitch,
+        health: world.player_health,
+        armor: world.arsenal.armor,
+        weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
+        current: world.arsenal.current,
+        ammo: world.arsenal.ammo.clone(),
+        clips: world.arsenal.clips.clone(),
+        objectives: world.objectives.clone(),
+        level_vars: world.level_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
+        cinematic: world.cinematic,
+        frozen: world.frozen,
+        vm: vm.map(Vm::snapshot),
+        ents,
+        doors,
+        map_ents: 0,
+    }
+}
+
+/// Put a freshly loaded level into the saved state.
+pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut Assets) {
+    world.time = save.time;
+    world.player_health = save.health;
+    world.cinematic = save.cinematic;
+    world.frozen = save.frozen;
+    world.level_vars = save.level_vars.clone();
+    world.objectives = save.objectives.clone();
+    world.arsenal.armor = save.armor;
+    world.arsenal.ammo = save.ammo.clone();
+    world.arsenal.clips = save.clips.clone();
+    world.arsenal.weapons = save.weapons.iter().filter_map(|p| super::arsenal::read_weapon(assets, p).map(std::rc::Rc::new)).collect();
+    world.arsenal.current = save.current;
+    for (id, state) in save.ents.iter().enumerate() {
+        if id >= world.ents.len() {
+            world.add_named(Ent { name: state.name.clone(), class: state.class.clone(), ..Default::default() });
+        }
+        let e = &mut world.ents[id];
+        e.class.clone_from(&state.class);
+        e.origin = state.origin;
+        e.rotation = state.rotation;
+        e.start_origin = state.start_origin;
+        e.hidden = state.hidden;
+        e.solid = state.solid;
+        e.removed = state.removed;
+        e.triggerable = state.triggerable;
+        e.thread.clone_from(&state.thread);
+        e.on_use.clone_from(&state.on_use);
+        e.on_touch.clone_from(&state.on_touch);
+        e.on_damage.clone_from(&state.on_damage);
+        e.on_end.clone_from(&state.on_end);
+        e.target.clone_from(&state.target);
+        e.once = state.once;
+        e.delay = state.delay;
+        e.vars.clone_from(&state.vars);
+        e.keys.clone_from(&state.keys);
+        e.move_time = state.move_time;
+        e.spin = state.spin;
+        e.bound = state.bound;
+        e.durability = state.durability;
+        if state.carried {
+            e.actor = None;
+        }
+        let Some(saved) = &state.actor else {
+            e.actor = None;
+            continue;
+        };
+        let same = e.actor.as_ref().is_some_and(|a| a.rig.path == saved.rig);
+        if !same {
+            if let Some(rig) = acting::rig_for(world, assets, &saved.rig) {
+                acting::give_body(world, assets, id, rig, saved.scale, None);
+            }
+        }
+        let Some(actor) = world.ents[id].actor.as_mut() else { continue };
+        actor.facing = saved.facing;
+        actor.ai = saved.ai;
+        actor.health = saved.health;
+        actor.max_health = saved.max_health;
+        actor.immortal = saved.immortal;
+        actor.actor_type.clone_from(&saved.actor_type);
+        actor.statemap.clone_from(&saved.statemap);
+        actor.tendencies.clone_from(&saved.tendencies);
+        actor.weapons.clone_from(&saved.weapons);
+        actor.weapon.clone_from(&saved.weapon);
+        actor.carried = None;
+        actor.carried_name.clear();
+        actor.head_target = saved.head_target;
+        if !saved.clip.is_empty() {
+            actor.play(assets, &saved.clip, saved.looping);
+            if let Some(track) = &mut actor.body {
+                track.time = saved.clip_time;
+            }
+        }
+        actor.walk = saved.walk.as_ref().map(|(path, clip, careful)| crate::arena::actors::Walk {
+            path: VecDeque::from(path.clone()),
+            clip: clip.clone(),
+            after: None,
+            careful: *careful,
+            stalled: 0.,
+            failed: false,
+        });
+        if !saved.thinks {
+            actor.brain = None;
+        } else if let Some(brain) = &mut actor.brain {
+            brain.enemy = saved.enemy;
+            brain.stage = saved.stage;
+            brain.vars.clone_from(&saved.vars);
+        }
+    }
+    world.collision_dirty = true;
+    if let (Some(vm), Some(state)) = (vm, &save.vm) {
+        vm.restore(state.clone());
+    }
+}
+
+/// Where saves live for this game, on this computer.
+pub fn folder() -> std::path::PathBuf {
+    let home = std::env::var_os("ARENAVM_HOME").map(std::path::PathBuf::from).or_else(|| {
+        std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support/ArenaVM"))
+    });
+    home.unwrap_or_else(|| std::path::PathBuf::from(".")).join("saves").join(crate::games::active().slug)
+}
+
+pub fn write(save: &Save, name: &str) -> anyhow::Result<std::path::PathBuf> {
+    let dir = folder();
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{name}.json"));
+    let temporary = dir.join(format!("{name}.tmp"));
+    std::fs::write(&temporary, serde_json::to_vec(save)?)?;
+    std::fs::rename(&temporary, &path)?;
+    Ok(path)
+}
+
+pub fn read(name: &str) -> anyhow::Result<Save> {
+    let save: Save = serde_json::from_slice(&std::fs::read(folder().join(format!("{name}.json")))?)?;
+    anyhow::ensure!(save.version == VERSION, "This save is from a different version");
+    Ok(save)
+}
+
+/// Saved games, most recent first: name, and what's in it.
+pub fn list() -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(folder()) else { return Vec::new() };
+    let mut found = entries
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?.strip_suffix(".json")?.to_owned();
+            Some((e.metadata().ok()?.modified().ok()?, name))
+        })
+        .collect::<Vec<_>>();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.into_iter().map(|(_, name)| name).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_save_survives_being_written_out_and_read_back() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), solid: true, ..Default::default() });
+        let mut assets = Assets::fixture();
+        let rig = std::rc::Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4), ("sit", 4)]));
+        let who = world.add_named(Ent { name: "guy".into(), class: "actor".into(), origin: vec3(1., 2., 3.), solid: true, ..Default::default() });
+        acting::give_body(&mut world, &mut assets, who, rig.clone(), 1., None);
+        {
+            let actor = world.ents[who].actor.as_mut().unwrap();
+            actor.play(&mut assets, "sit", true);
+            actor.health = 40.;
+            actor.actor_type = "enemy".into();
+        }
+        world.player_health = 66.;
+        world.arsenal.armor = 12.;
+        world.arsenal.ammo.insert("fed".into(), 77);
+        world.ents[who].hidden = true;
+        let save = capture(&world, None, "m1", vec3(5., 5., 5.), 1., 0.5, vec![]);
+        let text = serde_json::to_string(&save).unwrap();
+        let back: Save = serde_json::from_str(&text).unwrap();
+
+        let mut fresh = World::default();
+        fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        fresh.rigs.insert("models/fixture".into(), Some(rig));
+        apply(&back, &mut fresh, None, &mut assets);
+        assert_eq!(fresh.player_health, 66.);
+        assert_eq!(fresh.arsenal.armor, 12.);
+        assert_eq!(fresh.arsenal.ammo["fed"], 77);
+        assert!(fresh.ents[who].hidden);
+        assert_eq!(fresh.ents[who].origin, vec3(1., 2., 3.));
+        assert_eq!(fresh.ents[who].name, "guy");
+        let actor = fresh.ents[who].actor.as_ref().unwrap();
+        assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
+        assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    #[test]
+    fn with_no_camera_running_saving_is_allowed() {
+        let world = World::default();
+        assert!(!blocked(&world));
+    }
+}

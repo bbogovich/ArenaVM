@@ -60,6 +60,10 @@ pub struct Ent {
     pub actor: Option<Box<crate::arena::actors::Actor>>,
     pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
     pub(super) on_end: String,
+    pub(super) on_damage: String,
+    /// What it can take, for things that break. Characters keep theirs on the actor.
+    pub durability: Option<f32>,
+    pub pickup: Option<(super::arsenal::Pickup, String)>,
 }
 
 #[derive(Clone, Copy)]
@@ -123,13 +127,13 @@ pub struct World {
     pub player_warp: Option<Vec3>,
     pub collision_dirty: bool,
     start_threads: Vec<(String, Option<usize>)>,
-    level_vars: BTreeMap<String, Value>,
+    pub(super) level_vars: BTreeMap<String, Value>,
     /// How often each command not yet implemented was asked for.
     pub unknown: BTreeMap<String, u32>,
     pub deferred: BTreeMap<String, u32>,
     pub missing_targets: u32,
     pub centerprint: Option<(String, f32)>,
-    model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
+    pub(super) model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
     /// Bodies by definition, as characters come and go.
     pub rigs: BTreeMap<String, Option<std::rc::Rc<crate::arena::actors::rig::Rig>>>,
     /// Characters the renderer hasn't heard of yet.
@@ -145,6 +149,15 @@ pub struct World {
     /// Things that spawners have been told to produce: spawner entity ids.
     pub spawn_requests: Vec<usize>,
     pub deaths: Vec<(usize, Option<String>)>,
+    pub arsenal: super::arsenal::Arsenal,
+    pub objectives: super::objectives::Objectives,
+    pub flying: Vec<super::arsenal::Flying>,
+    pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
+    pub mission_failed: bool,
+    pub death_thread: String,
+    /// What scripts asked the interface to do.
+    pub ui_commands: Vec<String>,
+    pub puzzle: Option<(usize, f32)>,
 }
 
 /// Commands that belong to later phases. Scripts expect them to succeed.
@@ -158,13 +171,23 @@ const LATER: &[&str] = &[
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
-    "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "stuffcmd", "sendclientcommand",
+    "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname", "spawntargetname",
     "setspawnkeyvalue", "forcealpha", "alpha", "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "fadein", "fadeout", "modelname", "model",
     "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
+
+impl Ent {
+    /// Where it stands once any motion under way has finished.
+    pub fn destination_of(&self) -> Vec3 {
+        self.destination()
+    }
+    pub(super) fn destination(&self) -> Vec3 {
+        self.motion.map_or(self.origin, |m| m.to)
+    }
+}
 
 impl World {
     pub fn new(map: &Bsp) -> Self {
@@ -255,7 +278,7 @@ impl World {
             }
             let id = match (e.model, e.map_index) {
                 (Some(model), _) => model,
-                (None, Some(index)) if !e.name.is_empty() => PLACED_BASE + index,
+                (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => PLACED_BASE + index,
                 _ => continue,
             };
             let slide = e.model.map_or(Vec3::ZERO, door_offset);
@@ -316,6 +339,44 @@ impl World {
         }
     }
 
+    /// The use key on a puzzle: its item is held to it for its time, and it's solved. A puzzle
+    /// that runs a minigame in the original is solved by holding on all the same, for now.
+    pub fn tick_puzzle(&mut self, dt: f32, feet: Vec3, using: bool, held: bool) {
+        let body = feet + Vec3::Z * 28.;
+        if using && self.puzzle.is_none() {
+            let found = self.ents.iter().position(|e| {
+                e.class == "puzzle_object" && !e.removed && !e.hidden && e.keys.get("puzzle_done").is_none_or(|d| d != "1") && e.origin.distance(body) < 128.
+            });
+            if let Some(id) = found {
+                let thread = self.ents[id].keys.get("puzzle_used").cloned().unwrap_or_default();
+                self.start_thread(&thread, Some(id));
+                self.puzzle = Some((id, 0.));
+            }
+        }
+        let Some((id, mut progress)) = self.puzzle else { return };
+        if !held {
+            let thread = self.ents[id].keys.get("puzzle_canceled").cloned().unwrap_or_default();
+            self.start_thread(&thread, Some(id));
+            self.puzzle = None;
+            return;
+        }
+        progress += dt;
+        let need = self.ents[id].keys.get("puzzle_time").and_then(|t| t.parse::<f32>().ok()).filter(|t| *t > 0.).unwrap_or(3.);
+        if progress >= need {
+            let thread = self.ents[id].keys.get("puzzle_solved").cloned().unwrap_or_default();
+            self.start_thread(&thread, Some(id));
+            self.ents[id].keys.insert("puzzle_done".into(), "1".into());
+            self.puzzle = None;
+        } else {
+            self.puzzle = Some((id, progress));
+        }
+    }
+    /// How far through the current puzzle: 0 to 1.
+    pub fn puzzle_progress(&self) -> Option<f32> {
+        let (id, progress) = self.puzzle?;
+        let need = self.ents[id].keys.get("puzzle_time").and_then(|t| t.parse::<f32>().ok()).filter(|t| *t > 0.).unwrap_or(3.);
+        Some((progress / need).min(1.))
+    }
     /// Advance motion, then test what the player is standing in.
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
         self.time += dt;
@@ -454,6 +515,9 @@ impl World {
     }
     fn take_pending(&mut self, id: usize) -> &mut (Vec3, Quat) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
+    }
+    pub fn run_thread(&mut self, name: &str) {
+        self.start_thread(name, None);
     }
     pub(super) fn add_named(&mut self, ent: Ent) -> usize {
         self.add(ent)
@@ -741,6 +805,14 @@ impl Host for Binding<'_> {
                 done
             }
             "soundtrack" => done,
+            "stuffcmd" => {
+                world.ui_commands.push(text(a));
+                done
+            }
+            "missionfailed" => {
+                world.mission_failed = true;
+                done
+            }
             "waitforanimation" => super::acting::clip_wait(world, self.assets, a, &text(args.get(1))),
             "useactorweapon" => done,
             "waitdialoglength" => Reply::Wait(Wake::Time(f32::INFINITY.min(world.time + float(a)))),
@@ -819,6 +891,9 @@ impl Binding<'_> {
         if id >= self.world.ents.len() {
             return done;
         }
+        if let Some(reply) = super::arsenal::player_command(self, id, name, args) {
+            return reply;
+        }
         if let Some(reply) = super::acting::command(self, id, name, args) {
             return reply;
         }
@@ -841,6 +916,38 @@ impl Binding<'_> {
             }
             "setendthread" => {
                 self.world.ents[id].on_end = text(a);
+                return done;
+            }
+            "puzzleobject_itemtouse" => {
+                self.world.ents[id].keys.insert("puzzle_item".into(), text(a));
+                return done;
+            }
+            "puzzleobject_timetouse" => {
+                self.world.ents[id].keys.insert("puzzle_time".into(), text(a));
+                return done;
+            }
+            "puzzleobject_solvedthread" => {
+                self.world.ents[id].keys.insert("puzzle_solved".into(), text(a));
+                return done;
+            }
+            "puzzleobject_itemusedthread" => {
+                self.world.ents[id].keys.insert("puzzle_used".into(), text(a));
+                return done;
+            }
+            "puzzleobject_canceledthread" => {
+                self.world.ents[id].keys.insert("puzzle_canceled".into(), text(a));
+                return done;
+            }
+            "puzzleobject_failedthread" | "puzzleobject_deactivate" | "puzzleobject_reset" | "puzzleobject_solved" => {
+                self.world.ents[id].keys.insert("puzzle_done".into(), if name == "puzzleobject_reset" { "0".into() } else { "1".into() });
+                return done;
+            }
+            "ondamage" => {
+                self.world.ents[id].on_damage = text(a);
+                return done;
+            }
+            "health" => {
+                self.world.ents[id].durability = Some(float(a));
                 return done;
             }
             _ => {}

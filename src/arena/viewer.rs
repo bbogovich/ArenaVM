@@ -94,6 +94,9 @@ fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
     for id in std::mem::take(&mut level.world.new_bodies) {
         let Some(rig) = level.world.ents[id].actor.as_ref().map(|a| a.rig.clone()) else { continue };
         let handles = level.scene.add_live(assets, id, &rig);
+        if level.world.ents[id].class == "viewmodel" {
+            level.scene.set_overlay(id);
+        }
         if let Some(actor) = &mut level.world.ents[id].actor {
             actor.live = handles;
         }
@@ -124,10 +127,22 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         .as_ref()
         .map(|m| maps.iter().position(|n| n == m).with_context(|| format!("No map named {m}")))
         .transpose()?;
+    let mut ui = crate::arena::ui::Ui::load(&mut assets);
+    let mut start_save = None;
     let mut index = match chosen {
         Some(index) => index,
         None if args.frames.is_some() => 0,
-        None => choose_map(&maps, 0).await,
+        None => match main_menu(&mut ui, &mut assets, &maps).await {
+            MenuChoice::Quit => return Ok(()),
+            MenuChoice::Map(index) => index,
+            MenuChoice::Load(name) => match load_save(&maps, &name) {
+                Some((index, save)) => {
+                    start_save = Some(save);
+                    index
+                }
+                None => 0,
+            },
+        },
     };
     let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
     let mut level = load_level(&mut assets, &maps[index])?;
@@ -147,17 +162,46 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut pending: Option<usize> = None;
     let mut status = String::new();
     let mut subtitles = Subtitles::default();
+    let mut carry: Option<Carry> = None;
+    let mut dead_since: Option<f32> = None;
+    let mut last_save = String::new();
+    let mut notice: Option<(String, f32)> = None;
+    let mut developer = false;
+    ui.huds.push("healthhud".into());
+    // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
+    if let Ok(path) = std::env::var("ARENAVM_GIVE") {
+        crate::arena::script::arsenal::give_weapon(&mut level.world, &mut assets, &path);
+        level.world.arsenal.current = Some(0);
+    }
+    let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
+    if let Ok(menu) = std::env::var("ARENAVM_MENU") {
+        ui.push(&mut assets, &menu);
+    }
+    if let Some(save) = start_save.take() {
+        restore(&mut level, &mut assets, &save, &mut camera);
+    }
     loop {
-        let dt = get_frame_time().min(0.1);
+        let real_dt = get_frame_time().min(0.1);
+        let paused = ui.open() && !ui.stack.iter().all(|m| m.name == "levelexit");
+        let dt = if paused { 0. } else { real_dt };
         time += dt;
-        if is_key_pressed(KeyCode::Escape) {
-            captured = !captured;
+        if is_key_pressed(KeyCode::Escape) && args.frames.is_none() {
+            if ui.open() {
+                if !ui.stack.last().is_some_and(|m| m.no_escape) {
+                    ui.stack.pop();
+                }
+            } else if !ui.push(&mut assets, "ingame_singleplayer") {
+                captured = !captured;
+            }
             look.release();
         }
-        if !captured && is_mouse_button_pressed(MouseButton::Left) && args.frames.is_none() {
+        if !paused && args.frames.is_none() {
             captured = true;
+        } else if paused {
+            captured = false;
         }
         look.update(captured, &mut camera.yaw, &mut camera.pitch);
+        macroquad::input::show_mouse(!captured);
         let forward = camera.forward();
         let right = forward.cross(Vec3::Z).normalize_or_zero();
         let axis = |plus, minus| is_key_down(plus) as i32 as f32 - is_key_down(minus) as i32 as f32;
@@ -181,13 +225,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             camera.position += forward * axis(KeyCode::W, KeyCode::S) * speed
                 + right * axis(KeyCode::D, KeyCode::A) * speed
                 + Vec3::Z * axis(KeyCode::E, KeyCode::Q) * speed;
-        } else if let Some(player) = &mut level.player {
+        } else if let (Some(player), false) = (&mut level.player, paused) {
             let flat = vec2(camera.yaw.cos(), camera.yaw.sin());
             let side = vec2(flat.y, -flat.x);
             let before = player.feet;
             let (was_grounded, jumps, landings) = (player.grounded, player.jumps, player.landings);
             // A scene holds the player still by leaving out every movement input.
-            let frozen = level.world.frozen;
+            let frozen = level.world.frozen || level.world.arsenal.immobile || level.world.player_health <= 0.;
             let wish = if frozen {
                 Vec2::ZERO
             } else {
@@ -212,17 +256,47 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             camera.position = player.feet + Vec3::Z * crate::games::active().eye;
         }
         // Holding Return hurries a scene along: it runs the script and the world faster.
-        let speed = if is_key_down(KeyCode::Enter) { 8. } else { 1. };
+        let speed = if is_key_down(KeyCode::Enter) && developer { 8. } else { 1. };
         let world_dt = dt * speed;
+        level.world.arsenal.flash = (level.world.arsenal.flash - dt).max(0.);
         let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
-        let using = is_key_pressed(KeyCode::F);
-        if let Some(vm) = &mut level.vm {
-            crate::arena::script::step(vm, &mut level.world, &mut assets, world_dt);
+        let using = !paused && is_key_pressed(KeyCode::F);
+        level.world.tick_puzzle(world_dt, feet, using, is_key_down(KeyCode::F));
+        let view_position = level.world.view();
+        level.world.arsenal.eye = camera.position;
+        level.world.arsenal.forward = camera.forward();
+        level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
+        let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
+        if fighting {
+            if is_mouse_button_down(MouseButton::Left) || hold_fire {
+                crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
+            } else if is_mouse_button_down(MouseButton::Right) {
+                crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
+            }
+            let wheel = mouse_wheel().1;
+            if wheel != 0. {
+                level.world.arsenal.cycle(if wheel > 0. { 1 } else { -1 });
+            }
+            const NUMBERS: [KeyCode; 9] = [KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4, KeyCode::Key5, KeyCode::Key6, KeyCode::Key7, KeyCode::Key8, KeyCode::Key9];
+            for (slot, key) in NUMBERS.iter().enumerate() {
+                if is_key_pressed(*key) && slot < level.world.arsenal.weapons.len() {
+                    level.world.arsenal.current = Some(slot);
+                }
+            }
+            if is_key_pressed(KeyCode::R) {
+                level.world.arsenal.reload();
+            }
         }
-        level.world.tick(world_dt, feet, using);
-        dress_new_bodies(&mut level, &mut assets);
-        let viewer = level.world.view().map_or(camera.position, |v| v.position);
-        crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
+        crate::arena::script::arsenal::tick_view(&mut level.world, &mut assets, world_dt, view_position.is_none() && !flying);
+        if !paused {
+            if let Some(vm) = &mut level.vm {
+                crate::arena::script::step(vm, &mut level.world, &mut assets, world_dt);
+            }
+            level.world.tick(world_dt, feet, using);
+            dress_new_bodies(&mut level, &mut assets);
+            let viewer = level.world.view().map_or(camera.position, |v| v.position);
+            crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
+        }
         let bodies = level.world.body_colliders(feet);
         level.scene.world.set_bodies(bodies);
         for event in std::mem::take(&mut level.world.events) {
@@ -271,8 +345,112 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some(next) = level.world.next_level.take() {
             let next = next.split('$').next().unwrap_or(&next).to_ascii_lowercase();
             match maps.iter().position(|m| *m == next) {
-                Some(found) => pending = Some(found),
+                Some(found) => {
+                    carry = Some(Carry::from(&level.world));
+                    pending = Some(found);
+                }
                 None => status = format!("The script asked for a map that isn't there: {next}"),
+            }
+        }
+        // Death and failure end the same way, once the moment has had time to land.
+        let lost = level.world.player_health <= 0. || level.world.mission_failed;
+        if lost && dead_since.is_none() {
+            dead_since = Some(level.world.time);
+            let thread = level.world.death_thread.clone();
+            if !thread.is_empty() && level.world.player_health <= 0. {
+                level.world.run_thread(&thread);
+            }
+        }
+        if let Some(since) = dead_since {
+            if level.world.time - since > 2. && !ui.open() {
+                ui.push(&mut assets, "missionfailure");
+            }
+        }
+        // Words from the scripts and the interface.
+        let mut queue = std::mem::take(&mut level.world.ui_commands);
+        queue.append(&mut ui.commands);
+        let mut asked = Vec::new();
+        for command in queue {
+            ui.run(&mut assets, &command, &mut asked);
+        }
+        let mut quit = false;
+        let mut load_named: Option<String> = None;
+        let mut leave = false;
+        let mut save_named: Option<String> = None;
+        for words in asked {
+            match words[0].to_ascii_lowercase().as_str() {
+                "map" => {
+                    if let Some(found) = words.get(1).and_then(|m| maps.iter().position(|n| n.eq_ignore_ascii_case(m))) {
+                        ui.stack.clear();
+                        pending = Some(found);
+                    }
+                }
+                "quit" => quit = true,
+                "disconnect" => leave = true,
+                "ui_loadlastsave" => load_named = Some(last_save.clone()),
+                "ui_load" => load_named = words.get(1).cloned(),
+                "ui_save" => {
+                    save_named = words.get(1).cloned();
+                    ui.stack.clear();
+                }
+                "ui_savegame" | "ui_autosavegame" => save_named = Some("auto".to_owned()),
+                _ => {}
+            }
+        }
+        if quit {
+            return Ok(());
+        }
+        if is_key_pressed(KeyCode::F5) && !paused {
+            save_named = Some("quick".to_owned());
+        }
+        if is_key_pressed(KeyCode::F9) && !paused {
+            load_named = Some("quick".to_owned());
+        }
+        if let Some(name) = save_named {
+            if crate::arena::script::savestate::blocked(&level.world) {
+                notice = Some(("Can't save during a scene".to_owned(), level.world.time + 2.));
+            } else {
+                match write_save(&level, &maps[index], &camera, flying, &name) {
+                    Ok(()) => {
+                        last_save = name;
+                        notice = Some(("Game saved".to_owned(), level.world.time + 2.));
+                    }
+                    Err(error) => notice = Some((format!("Save failed: {error:#}"), level.world.time + 4.)),
+                }
+            }
+        }
+        if let Some(name) = load_named {
+            let name = if name.is_empty() { crate::arena::script::savestate::list().first().cloned().unwrap_or_default() } else { name };
+            if let Some((found, save)) = load_save(&maps, &name) {
+                ui.stack.clear();
+                index = found;
+                level = load_level(&mut assets, &maps[index])?;
+                audio.load(&mut assets, &maps[index], &level.scene.map);
+                restore(&mut level, &mut assets, &save, &mut camera);
+                flying = level.player.is_none();
+                clock = FixedClock::default();
+                dead_since = None;
+                pending = None;
+            } else {
+                notice = Some(("No saved game to load".to_owned(), level.world.time + 3.));
+            }
+        }
+        if leave {
+            ui.stack.clear();
+            look.release();
+            match main_menu(&mut ui, &mut assets, &maps).await {
+                MenuChoice::Quit => return Ok(()),
+                MenuChoice::Map(found) => pending = Some(found),
+                MenuChoice::Load(name) => {
+                    if let Some((found, save)) = load_save(&maps, &name) {
+                        index = found;
+                        level = load_level(&mut assets, &maps[index])?;
+                        audio.load(&mut assets, &maps[index], &level.scene.map);
+                        restore(&mut level, &mut assets, &save, &mut camera);
+                        flying = level.player.is_none();
+                        dead_since = None;
+                    }
+                }
             }
         }
         // Doors answer whoever is near them, unless locked or waiting to be told.
@@ -345,24 +523,37 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             println!("{status}");
         }
-        if is_key_pressed(KeyCode::Tab) {
-            look.release();
-            captured = false;
-            pending = Some(choose_map(&maps, index).await);
+        if is_key_pressed(KeyCode::F1) {
+            developer = !developer;
         }
-        if is_key_pressed(KeyCode::RightBracket) {
-            pending = Some((index + 1) % maps.len());
-        }
-        if is_key_pressed(KeyCode::LeftBracket) {
-            pending = Some((index + maps.len() - 1) % maps.len());
+        if developer {
+            if is_key_pressed(KeyCode::GraveAccent) {
+                look.release();
+                captured = false;
+                pending = Some(choose_map(&maps, index).await);
+            }
+            if is_key_pressed(KeyCode::RightBracket) {
+                pending = Some((index + 1) % maps.len());
+            }
+            if is_key_pressed(KeyCode::LeftBracket) {
+                pending = Some((index + maps.len() - 1) % maps.len());
+            }
         }
         if let Some(next) = pending.take() {
             index = next;
+            let held = carry.take();
             level = load_level(&mut assets, &maps[index])?;
+            if let Some(held) = held {
+                held.apply(&mut level.world);
+            }
             audio.load(&mut assets, &maps[index], &level.scene.map);
             camera = start(&level.scene);
             flying = level.player.is_none();
             clock = FixedClock::default();
+            dead_since = None;
+            if write_save(&level, &maps[index], &camera, flying, "auto").is_ok() {
+                last_save = "auto".to_owned();
+            }
         }
         // A cued scene camera takes over, unless the tester chose to fly free.
         let scene_view = if flying { None } else { level.world.view() };
@@ -380,7 +571,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         } else {
             fov.to_radians()
         };
-        let view = Camera3D {
+        let mut view = Camera3D {
             position: eye,
             target: eye + facing,
             up: Vec3::Z,
@@ -401,6 +592,15 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         for (from, to, _) in &level.world.tracers {
             draw_line_3d(*from, *to, Color::new(1., 0.8, 0.4, 1.));
         }
+        for shot in &level.world.flying {
+            draw_sphere(shot.at, 3., None, Color::new(1., 0.7, 0.3, 1.));
+        }
+        // Hands get a nearer near plane and a clean depth buffer, so walls can't cut through them.
+        if level.world.arsenal.view_ent.is_some() && scene_view.is_none() {
+            view.z_near = 0.5;
+            set_camera(&view);
+            level.scene.draw_overlay(eye, time, fullbright, &transforms);
+        }
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
         let bar = level.world.letterbox() * screen_height();
@@ -411,15 +611,100 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some((amount, colour)) = level.world.fade().filter(|f| f.0 > 0.) {
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(colour.x, colour.y, colour.z, amount));
         }
-        draw_text(
-            &format!(
-                "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}  health {:.0}   Tab maps  [ ] next  WASD move  Space jump  F use  V walk/fly  Shift walk or fast  Hold Return hurry  F2 fullbright  T material  F6 export",
-                maps[index], index + 1, maps.len(), camera.position.x, camera.position.y, camera.position.z, get_fps(),
-                if flying { "flying" } else { "walking" },
-                level.world.player_health,
-            ),
-            12., 22., 20., WHITE,
-        );
+        if developer {
+            draw_text(
+                &format!(
+                    "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}   ` maps  [ ] next  V walk/fly  Hold Return hurry  F2 fullbright  T material  F6 export",
+                    maps[index], index + 1, maps.len(), camera.position.x, camera.position.y, camera.position.z, get_fps(),
+                    if flying { "flying" } else { "walking" },
+                ),
+                12., 22., 20., WHITE,
+            );
+        }
+        // The interface goes on top, but not over a scene's bars.
+        let in_scene = scene_view.is_some();
+        if !in_scene {
+            let flash = level.world.arsenal.flash;
+            if flash > 0. {
+                draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0.7, 0., 0., flash * 0.6));
+            }
+            if !ui.open() && level.world.arsenal.weapon().is_some() {
+                let (cx, cy) = (screen_width() * 0.5, screen_height() * 0.5);
+                draw_line(cx - 7., cy, cx - 3., cy, 1., WHITE);
+                draw_line(cx + 3., cy, cx + 7., cy, 1., WHITE);
+                draw_line(cx, cy - 7., cx, cy - 3., 1., WHITE);
+                draw_line(cx, cy + 3., cx, cy + 7., 1., WHITE);
+            }
+            let wanted = level.world.arsenal.weapon().and_then(|w| {
+                let ammo = &w.modes[0].ammo;
+                (!ammo.is_empty()).then(|| format!("weaphud{ammo}"))
+            });
+            ui.huds.retain(|h| !h.starts_with("weaphud"));
+            ui.huds.extend(wanted);
+        }
+        let arsenal = &level.world.arsenal;
+        let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
+        let stats = crate::arena::ui::Stats {
+            health: level.world.player_health,
+            armor: arsenal.armor,
+            shots,
+            max_shots: arsenal.weapon().map_or(0., |w| w.modes[0].clip.max(0) as f32),
+            ammo,
+            max_ammo: crate::arena::script::arsenal::MAX_AMMO as f32,
+        };
+        if in_scene {
+            ui.draw_menus_only(&mut assets, &stats);
+        } else {
+            ui.draw(&mut assets, &stats);
+        }
+        for sound in std::mem::take(&mut ui.sounds) {
+            audio.world_effect(&sound);
+        }
+        // The save and load screens: the game's frame, listing what's on this computer.
+        match ui.stack.last().map(|m| m.name.clone()).as_deref() {
+            Some("loadgame") => {
+                if let Some(name) = save_rows(&mut ui, &mut assets, false) {
+                    ui.commands.push(format!("ui_load {name}"));
+                }
+            }
+            Some("savegame") => {
+                if let Some(name) = save_rows(&mut ui, &mut assets, true) {
+                    ui.commands.push(format!("ui_save {name}"));
+                }
+            }
+            _ => {}
+        }
+        if let Some(progress) = level.world.puzzle_progress() {
+            let (w, h) = (screen_width() * 0.3, 10.);
+            let (x, y) = ((screen_width() - w) * 0.5, screen_height() * 0.6);
+            draw_rectangle(x, y, w, h, Color::new(0., 0., 0., 0.6));
+            draw_rectangle(x, y, w * progress, h, Color::new(0.3, 0.7, 1., 0.9));
+        }
+        // Objectives: told when they change, listed while Tab is down.
+        let now = level.world.time;
+        if std::mem::take(&mut level.world.objectives.news) {
+            notice = Some(("Objectives updated  (Tab)".to_owned(), now + 4.));
+        }
+        if is_key_down(KeyCode::Tab) && !paused {
+            let mut y = 90.;
+            draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0., 0., 0., 0.55));
+            ui.draw_line(&mut assets, "Objectives", 60., 60., WHITE);
+            for o in level.world.objectives.list.iter().filter(|o| o.shown) {
+                let mark = if o.failed { "[failed] " } else if o.complete { "[done] " } else { "" };
+                let line = format!("{mark}{}", ui.say(&o.text));
+                let colour = if o.complete { Color::new(0.5, 0.9, 0.5, 1.) } else if o.failed { Color::new(1., 0.4, 0.4, 1.) } else { WHITE };
+                ui.draw_line(&mut assets, &line, 60., y, colour);
+                y += 22.;
+            }
+        }
+        if let Some((text, until)) = &notice {
+            if now < *until {
+                let text = text.clone();
+                ui.draw_line(&mut assets, &text, 20., 20., Color::new(1., 0.85, 0.4, 1.));
+            } else {
+                notice = None;
+            }
+        }
         if !status.is_empty() {
             draw_text(&status, 12., 46., 20., YELLOW);
         }
@@ -571,6 +856,143 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
 }
 
 /// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name.
+/// What travels with the player from one level to the next.
+struct Carry {
+    health: f32,
+    armor: f32,
+    weapons: Vec<std::rc::Rc<crate::arena::script::arsenal::PlayerWeapon>>,
+    current: Option<usize>,
+    ammo: std::collections::BTreeMap<String, i32>,
+    clips: std::collections::BTreeMap<String, i32>,
+}
+impl Carry {
+    fn from(world: &World) -> Self {
+        let a = &world.arsenal;
+        Self { health: world.player_health, armor: a.armor, weapons: a.weapons.clone(), current: a.current, ammo: a.ammo.clone(), clips: a.clips.clone() }
+    }
+    fn apply(self, world: &mut World) {
+        world.player_health = self.health.max(1.);
+        world.arsenal.armor = self.armor;
+        // What the new level's script already gave stays, on top of what's carried.
+        let given = std::mem::replace(&mut world.arsenal.weapons, self.weapons);
+        for weapon in given {
+            world.arsenal.give(weapon);
+        }
+        world.arsenal.current = self.current;
+        for (name, amount) in self.ammo {
+            *world.arsenal.ammo.entry(name).or_default() += amount;
+        }
+        world.arsenal.clips.extend(self.clips);
+    }
+}
+
+fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, name: &str) -> Result<()> {
+    use crate::arena::script::savestate;
+    let feet = level.player.as_ref().filter(|_| !flying).map_or(camera.position, |p| p.feet);
+    let doors = level.movers.doors.iter().map(|d| (d.position, d.state_code(), d.state_remaining(), d.locked, d.requested)).collect();
+    let save = savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors);
+    savestate::write(&save, name)?;
+    Ok(())
+}
+
+fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script::savestate::Save)> {
+    let save = match crate::arena::script::savestate::read(name) {
+        Ok(save) => save,
+        Err(error) => {
+            println!("Save {name}: {error:#}");
+            return None;
+        }
+    };
+    let index = maps.iter().position(|m| *m == save.map)?;
+    Some((index, save))
+}
+
+fn restore(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::savestate::Save, camera: &mut Camera) {
+    crate::arena::script::savestate::apply(save, &mut level.world, level.vm.as_mut(), assets);
+    for (door, state) in level.movers.doors.iter_mut().zip(&save.doors) {
+        door.position = state.0;
+        door.set_state(state.1, state.2);
+        door.locked = state.3;
+        door.requested = state.4;
+    }
+    dress_new_bodies(level, assets);
+    apply_collision(level);
+    camera.yaw = save.yaw;
+    camera.pitch = save.pitch;
+    camera.position = save.feet + Vec3::Z * crate::games::active().eye;
+    if let Some(player) = &mut level.player {
+        player.feet = save.feet + Vec3::Z * 0.5;
+        player.velocity = Vec3::ZERO;
+    }
+}
+
+/// The saved games as a list on the page. Returns the one clicked; when saving, a new one is offered.
+fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, saving: bool) -> Option<String> {
+    let mut rows = crate::arena::script::savestate::list();
+    if saving {
+        let next = (1..).map(|n| format!("save{n:03}")).find(|n| !rows.contains(n)).unwrap_or_default();
+        rows.insert(0, next);
+    }
+    let (sx, sy) = (screen_width() / 640., screen_height() / 480.);
+    let (mx, my) = mouse_position();
+    let mut clicked = None;
+    let mut y = 110.;
+    for (at, name) in rows.iter().take(12).enumerate() {
+        let inside = mx > 60. * sx && mx < 500. * sx && my > y * sy && my < (y + 20.) * sy;
+        let label = if saving && at == 0 { format!("New save: {name}") } else { name.clone() };
+        ui.draw_line(assets, &label, 60., y, if inside { YELLOW } else { WHITE });
+        if inside && is_mouse_button_pressed(MouseButton::Left) {
+            clicked = Some(name.clone());
+        }
+        y += 22.;
+    }
+    clicked
+}
+
+enum MenuChoice {
+    Quit,
+    Map(usize),
+    Load(String),
+}
+
+/// The game's main menu, with no level behind it.
+async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[String]) -> MenuChoice {
+    macroquad::input::show_mouse(true);
+    ui.stack.clear();
+    if !ui.push(assets, "main") {
+        return MenuChoice::Map(choose_map(maps, 0).await);
+    }
+    loop {
+        clear_background(BLACK);
+        ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
+        if ui.stack.last().is_some_and(|m| m.name == "loadgame") {
+            }
+        let mut asked = Vec::new();
+        for command in std::mem::take(&mut ui.commands) {
+            ui.run(assets, &command, &mut asked);
+        }
+        for words in asked {
+            match words[0].to_ascii_lowercase().as_str() {
+                "map" => {
+                    if let Some(found) = words.get(1).and_then(|m| maps.iter().position(|n| n.eq_ignore_ascii_case(m))) {
+                        ui.stack.clear();
+                        return MenuChoice::Map(found);
+                    }
+                }
+                "quit" => return MenuChoice::Quit,
+                _ => {}
+            }
+        }
+        if ui.stack.is_empty() {
+            ui.push(assets, "main");
+        }
+        if is_key_pressed(KeyCode::Escape) && ui.stack.len() > 1 {
+            ui.stack.pop();
+        }
+        next_frame().await;
+    }
+}
+
 async fn choose_map(maps: &[String], start: usize) -> usize {
     let mut selected = start;
     let mut filter = String::new();

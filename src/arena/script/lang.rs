@@ -5,7 +5,7 @@ use anyhow::{anyhow, bail, Result};
 use macroquad::prelude::{vec3, Vec3};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Value {
     Float(f32),
     Str(String),
@@ -814,4 +814,17 @@ pub fn compile(path: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Resu
     parser.declarations().map_err(|e| anyhow!("{path}: {e}"))?;
     parser.compile_bodies().map_err(|e| anyhow!("{path}: {e}"))?;
     Ok(parser.program)
+}
+
+impl Value {
+    /// The same value, with no float the save format can't write. Scripts wait "forever" with
+    /// an infinite time, so very large stands in for that.
+    pub fn finite(&self) -> Self {
+        let fix = |f: f32| if f.is_finite() { f } else { 1e30 };
+        match self {
+            Self::Float(f) => Self::Float(fix(*f)),
+            Self::Vector(v) => Self::Vector(macroquad::prelude::vec3(fix(v.x), fix(v.y), fix(v.z))),
+            other => other.clone(),
+        }
+    }
 }

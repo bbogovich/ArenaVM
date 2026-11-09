@@ -343,12 +343,21 @@ fn replace_surface(
     })
 }
 
+/// An item lying on the map, for picking up. Multiplayer's spawn points hold nothing here.
+pub fn is_item_class(e: &BTreeMap<String, String>) -> bool {
+    let class = e.get("classname").map(String::as_str).unwrap_or("");
+    (class.starts_with("item_") || class.starts_with("weapon_")) && !class.starts_with("item_mp")
+}
+
 /// Whether this placement runs on its skeleton in play: characters always, and any skeletal
 /// model a script can reach, since it may be told to play a clip.
 pub fn is_live(assets: &mut Assets, path: &str, e: &BTreeMap<String, String>) -> bool {
     let Ok(text) = expand(assets, path) else { return false };
     let Ok(parsed) = parse(&text) else { return false };
     if parsed.skeleton.is_none() {
+        return false;
+    }
+    if is_item_class(e) {
         return false;
     }
     e.contains_key("targetname") || crate::arena::actors::rig::sections(&text).server.iter().any(|(c, a)| {
