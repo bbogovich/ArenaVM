@@ -20,7 +20,7 @@ fn reader(assets: &mut Assets) -> impl FnMut(&str) -> Option<String> + '_ {
         if !assets.contains(path) {
             return None;
         }
-        assets.read(path).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+        assets.read(path).ok().map(|b| crate::arena::ui::game_text(&b))
     }
 }
 
@@ -363,13 +363,43 @@ pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
     let mut clock = crate::movement::FixedClock::default();
     let mut jumped = false;
     let mut top = start.z;
-    for _ in 0..240 {
+    // `climb` pushes forward for the given seconds, on a ladder climbing, then lets go for two.
+    let climbing = words[6] == "climb";
+    let pushing = if climbing { (number(7) * 60.) as usize } else { 240 };
+    let mut let_go = None;
+    let (mut hardest, mut landings) = (0f32, player.landings);
+    // `ARENAVM_TRACE=volumes` lists ladders and triggers with their threads, to choose a start.
+    if std::env::var("ARENAVM_TRACE").is_ok_and(|v| v == "volumes") {
+        for e in world.ents.iter().filter(|e| e.volume.is_some()) {
+            let (min, max) = e.volume.unwrap();
+            println!("{} {} {:.0} .. {:.0}", e.class, e.thread, min, max);
+        }
+        for e in world.ents.iter().filter(|e| e.dispenser.is_some()) {
+            println!("{} at {:.0}: {:?}", e.class, e.origin, e.dispenser.as_ref().unwrap());
+        }
+    }
+    for frame in 0..pushing + if climbing { 120 } else { 0 } {
         let along = (player.feet - start).truncate().dot(way);
         let jump = words[6] == "jump" && !jumped && along >= number(7);
         jumped |= jump;
-        let controls = crate::movement::Controls { wish: way, jump, run: !crouching, use_pressed: false, swim: Vec3::ZERO, rise: 0. };
+        let push = frame < pushing;
+        if climbing {
+            player.ladder = world.on_ladder(player.feet, profile.body).then_some(if push { 150. } else { 0. });
+            if !push && let_go.is_none() {
+                let_go = Some(player.feet.z);
+            }
+        }
+        let wish = if push { way } else { macroquad::prelude::Vec2::ZERO };
+        let controls = crate::movement::Controls { wish, jump, run: !crouching, use_pressed: false, swim: Vec3::ZERO, rise: 0. };
         clock.advance(1. / 60., &solid, &mut player, controls);
         top = top.max(player.feet.z);
+        hardest = hardest.max(if player.landings != landings { player.landing_speed } else { 0. });
+        landings = player.landings;
+    }
+    let cost = profile.hard_landing.iter().find(|(speed, _)| hardest > *speed).map_or(0., |&(_, d)| d);
+    println!("hardest landing {hardest:.0} units a second: {cost:.0} damage");
+    if let Some(z) = let_go {
+        println!("let go of the ladder at {z:.0}; two seconds later at {:.0}", player.feet.z);
     }
     println!("{spec}: went {:.0} along, ended at {:.0}, highest feet {top:.0}", (player.feet - start).truncate().dot(way), player.feet);
     Ok(())

@@ -300,6 +300,7 @@ pub fn report(world: &World, near: Vec3) -> Vec<String> {
 pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
     let mut sizes = BTreeMap::<String, Option<(Vec3, Vec3)>>::new();
+    let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
             if world.ents[id].model.is_some() {
@@ -307,6 +308,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
             }
         }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
+        world.ents[id].dispenser = dispensers.entry(path.clone()).or_insert_with(|| super::arsenal::dispenser_of(assets, &path)).clone();
         if crate::arena::models::is_item_class(e) {
             world.ents[id].pickup = super::arsenal::pickup_of(assets, &path);
         } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") {
@@ -741,7 +743,8 @@ impl World {
             if self.arsenal.no_damage || self.mission_failed {
                 return;
             }
-            let through = self.arsenal.absorb(amount);
+            // Armour doesn't soften a fall.
+            let through = if means == "falling" { amount } else { self.arsenal.absorb(amount) };
             self.damage_taken += amount;
             self.player_health = (self.player_health - through).max(0.);
             self.arsenal.flash = 0.35;

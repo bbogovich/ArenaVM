@@ -368,6 +368,10 @@ impl Input {
             }
         }
     }
+    /// A key or mouse button by its name, as bindings store it: held, or pressed this frame.
+    pub fn named(&self, name: &str, edge: bool) -> bool {
+        self.focused && !self.blocked.contains(name) && physical(name, edge)
+    }
     pub fn connected(&self) -> bool {
         self.pad.connected
     }

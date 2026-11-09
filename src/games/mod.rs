@@ -32,13 +32,18 @@ pub struct Profile {
     pub crouched_body: f32,
     /// Height of the eye above the feet when walking in first person.
     pub eye: f32,
+    /// Falling damage: landing speeds and what each costs, hardest first. Empty means none here.
+    pub hard_landing: &'static [(f32, f32)],
 }
 
 static ACTIVE: OnceLock<Profile> = OnceLock::new();
 
-const ALICE: Profile = Profile { id: GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., body: 56., crouched_body: 56., eye: crate::movement::EYE_HEIGHT };
-const EF2: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., body: 72., crouched_body: 48., eye: 66. };
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., body: 56., crouched_body: 56., eye: 56. };
+const ALICE: Profile = Profile { id: GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., body: 56., crouched_body: 56., eye: crate::movement::EYE_HEIGHT, hard_landing: &[] };
+/// Quake 3 hurts a landing whose speed squared over 10,000 passes 60 or 40. Elite Force II's
+/// data has no setting for it, so it is assumed to keep these.
+const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
+const EF2: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., body: 72., crouched_body: 48., eye: 66., hard_landing: QUAKE3_LANDING };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., body: 56., crouched_body: 56., eye: 56., hard_landing: QUAKE3_LANDING };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {

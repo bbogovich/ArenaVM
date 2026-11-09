@@ -67,6 +67,8 @@ pub struct Ent {
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
+    /// A terminal that hands out health or armour while used.
+    pub dispenser: Option<super::arsenal::Dispenser>,
 }
 
 #[derive(Clone, Copy)]
@@ -485,9 +487,11 @@ impl World {
             }
             // The whole body counts: feet to head, shoulder to shoulder.
             let height = crate::games::active().body;
-            let inside = feet.x + 15. >= min.x && feet.x - 15. <= max.x && feet.y + 15. >= min.y && feet.y - 15. <= max.y && feet.z + height >= min.z && feet.z <= max.z;
-            let was_inside = e.inside;
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
+            // Use triggers sit in walls and consoles, so they answer from arm's length.
+            let reach = if uses { 64. } else { 15. };
+            let inside = feet.x + reach >= min.x && feet.x - reach <= max.x && feet.y + reach >= min.y && feet.y - reach <= max.y && feet.z + height >= min.z && feet.z <= max.z;
+            let was_inside = e.inside;
             let ready = now >= e.next_fire;
             let fire = inside
                 && ready

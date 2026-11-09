@@ -65,7 +65,7 @@ impl Subtitles {
             let files = assets.names().filter(|n| n.ends_with(".dlg")).map(str::to_owned).collect::<Vec<_>>();
             for file in files {
                 if let Ok(bytes) = assets.read(&file) {
-                    all.extend(super::actors::parse_dialogue(&String::from_utf8_lossy(&bytes)));
+                    all.extend(super::actors::parse_dialogue(&super::ui::game_text(&bytes)));
                 }
             }
             all
@@ -147,11 +147,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         .map(|m| maps.iter().position(|n| n == m).with_context(|| format!("No map named {m}")))
         .transpose()?;
     let mut ui = crate::arena::ui::Ui::load(&mut assets);
+    let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
     let mut start_save = None;
     let mut index = match chosen {
         Some(index) => index,
         None if args.frames.is_some() => 0,
-        None => match main_menu(&mut ui, &mut assets, &maps).await {
+        None => match main_menu(&mut ui, &mut assets, &audio, &maps).await {
             MenuChoice::Quit => return Ok(()),
             MenuChoice::Map(index) => index,
             MenuChoice::Load(name) => match load_save(&maps, &name) {
@@ -163,7 +164,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             },
         },
     };
-    let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
     let mut level = load_level(&mut assets, &maps[index])?;
     audio.load(&mut assets, &maps[index], &level.scene.map);
     let mut camera = start(&level.scene);
@@ -193,6 +193,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut was_open = false;
     let mut crouched = false;
     let mut eye_drop = 0f32;
+    let mut ladder_release = 0f32;
     ui.huds.push("healthhud".into());
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
     if let Ok(path) = std::env::var("ARENAVM_GIVE") {
@@ -221,8 +222,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let paused = ui.open() && !ui.stack.iter().all(|m| m.name == "levelexit");
         let dt = if paused { 0. } else { real_dt };
         time += dt;
-        let back = is_key_pressed(KeyCode::Escape) || input.pad_pressed("Start");
-        if (back || (ui.open() && input.pad_pressed("B"))) && args.frames.is_none() {
+        // Choosing a key on the controls screen takes every press until it's chosen.
+        let grabbing = ui.capture(&input);
+        let back = !grabbing && (is_key_pressed(KeyCode::Escape) || input.pad_pressed("Start"));
+        if (back || (!grabbing && ui.open() && input.pad_pressed("B"))) && args.frames.is_none() {
             if ui.open() {
                 if !ui.stack.last().is_some_and(|m| m.no_escape) {
                     ui.stack.pop();
@@ -233,7 +236,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             look.release();
         }
-        if ui.open() {
+        if ui.open() && !grabbing {
             menu_pad(&mut ui, &input);
         }
         // The button that closed a menu shouldn't also act in the game.
@@ -252,6 +255,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let turn = input.look(&prefs) * dt;
             camera.yaw -= turn.x * PAD_YAW;
             camera.pitch = (camera.pitch + turn.y * PAD_PITCH).clamp(-1.5, 1.5);
+            // Turning and looking from the keyboard, at the stick's full speed.
+            camera.yaw -= ui.bindings.axis(&input, "+right", "+left") * PAD_YAW * dt;
+            camera.pitch = (camera.pitch + ui.bindings.axis(&input, "+lookup", "+lookdown") * PAD_PITCH * dt).clamp(-1.5, 1.5);
+            if ui.bindings.pressed(&input, "centerview") {
+                camera.pitch = 0.;
+            }
         }
         macroquad::input::show_mouse(!captured);
         let forward = camera.forward();
@@ -288,13 +297,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 Vec2::ZERO
             } else {
                 let stick = input.movement();
-                let keys = flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A);
+                let keys = flat * ui.bindings.axis(&input, "+forward", "+back") + side * ui.bindings.axis(&input, "+moveright", "+moveleft");
                 keys + flat * stick.y + side * stick.x
             };
             // Crouch: legs come up under the body in the air, knees bend on the ground. Rising
             // again waits for headroom.
             let profile = crate::games::active();
-            let ducking = !frozen && (is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::C) || input.pad_held("B"));
+            let ducking = !frozen && ui.bindings.held(&input, "+movedown");
             let solid = &level.scene.world;
             if ducking && !crouched {
                 crouched = profile.crouched_body < profile.body;
@@ -314,22 +323,36 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             solid.set_body_height(if crouched { profile.crouched_body } else { profile.body });
             // Against a ladder, pushing forward climbs the way the player is looking.
             let height = if crouched { profile.crouched_body } else { profile.body };
-            let push = input.movement().y + axis(KeyCode::W, KeyCode::S);
-            if !frozen && push.abs() > 0.2 && level.world.on_ladder(player.feet, height) {
-                let up = if camera.pitch > -0.35 { push.signum() } else { -push.signum() };
-                player.velocity.z = up * LADDER_SPEED + crate::movement::GRAVITY * dt;
-                player.grounded = false;
+            // Letting go holds the player where they are; jumping lets go of the ladder for a moment.
+            let push = input.movement().y + ui.bindings.axis(&input, "+forward", "+back");
+            let jumping = ui.bindings.pressed(&input, "+moveup");
+            if jumping && player.ladder.is_some() {
+                ladder_release = 0.4;
+                player.velocity = (-flat * 120.).extend(80.);
             }
+            ladder_release = (ladder_release - dt).max(0.);
+            player.ladder = if !frozen && ladder_release <= 0. && level.world.on_ladder(player.feet, height) {
+                let up = if camera.pitch > -0.35 { push.signum() } else { -push.signum() };
+                Some(if push.abs() > 0.2 { up * LADDER_SPEED } else { 0. })
+            } else {
+                None
+            };
             let controls = Controls {
                 wish,
-                jump: !frozen && (is_key_pressed(KeyCode::Space) || input.pad_pressed("A")),
+                jump: !frozen && jumping,
                 // Running is the default, as in a first-person shooter; Shift walks.
-                run: !is_key_down(KeyCode::LeftShift) && !crouched,
-                swim: forward * axis(KeyCode::W, KeyCode::S) + right * axis(KeyCode::D, KeyCode::A),
-                rise: axis(KeyCode::Space, KeyCode::LeftControl),
-                use_pressed: is_key_pressed(KeyCode::F) || input.pad_pressed("X"),
+                run: !ui.bindings.held(&input, "+speed") && !crouched,
+                swim: forward * ui.bindings.axis(&input, "+forward", "+back") + right * ui.bindings.axis(&input, "+moveright", "+moveleft"),
+                rise: ui.bindings.axis(&input, "+moveup", "+movedown"),
+                use_pressed: ui.bindings.pressed(&input, "+use"),
             };
             clock.advance(dt as f64, &level.scene.world, player, controls);
+            if player.landings != landings && !frozen {
+                if let Some(&(_, damage)) = profile.hard_landing.iter().find(|(speed, _)| player.landing_speed > *speed) {
+                    let me = level.world.player;
+                    level.world.hurt_at(me, damage, None, "falling", None);
+                }
+            }
             audio.movement(
                 (player.feet - before).truncate().length(),
                 player.grounded && was_grounded,
@@ -346,8 +369,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let world_dt = dt * speed;
         level.world.arsenal.flash = (level.world.arsenal.flash - dt).max(0.);
         let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
-        let using = !paused && (is_key_pressed(KeyCode::F) || input.pad_pressed("X"));
-        level.world.tick_puzzle(world_dt, feet, using, is_key_down(KeyCode::F) || input.pad_held("X"));
+        let using = !paused && ui.bindings.pressed(&input, "+use");
+        let holding = !paused && ui.bindings.held(&input, "+use");
+        level.world.tick_puzzle(world_dt, feet, using, holding);
+        super::script::arsenal::tick_dispensers(&mut level.world, using, holding, world_dt);
         if let Some(&(at, to)) = teleports.last() {
             if level.world.time >= at {
                 teleports.pop();
@@ -363,28 +388,23 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
         let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
         if fighting {
-            if is_mouse_button_down(MouseButton::Left) || input.pad_held("RT") || hold_fire {
+            if ui.bindings.held(&input, "+attackleft") || hold_fire {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
-            } else if is_mouse_button_down(MouseButton::Right) || input.pad_held("LT") {
+            } else if ui.bindings.held(&input, "+attackright") {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
-            let wheel = mouse_wheel().1;
-            if wheel != 0. {
-                level.world.arsenal.cycle(if wheel > 0. { 1 } else { -1 });
-            }
-            if input.pad_pressed("RB") {
+            if ui.bindings.pressed(&input, "nextinv") {
                 level.world.arsenal.cycle(1);
             }
-            if input.pad_pressed("LB") {
+            if ui.bindings.pressed(&input, "previnv") {
                 level.world.arsenal.cycle(-1);
             }
-            const NUMBERS: [KeyCode; 9] = [KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4, KeyCode::Key5, KeyCode::Key6, KeyCode::Key7, KeyCode::Key8, KeyCode::Key9];
-            for (slot, key) in NUMBERS.iter().enumerate() {
-                if is_key_pressed(*key) && slot < level.world.arsenal.weapons.len() {
+            for slot in 0..6 {
+                if ui.bindings.pressed(&input, &format!("warpinv {}", slot + 1)) && slot < level.world.arsenal.weapons.len() {
                     level.world.arsenal.current = Some(slot);
                 }
             }
-            if is_key_pressed(KeyCode::R) || input.pad_pressed("Y") {
+            if ui.bindings.pressed(&input, "+reload") {
                 level.world.arsenal.reload();
             }
         }
@@ -509,10 +529,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if quit {
             return Ok(());
         }
-        if is_key_pressed(KeyCode::F5) && !paused {
+        if ui.bindings.pressed(&input, "ui_quicksave") && !paused {
             save_named = Some("quick".to_owned());
         }
-        if is_key_pressed(KeyCode::F9) && !paused {
+        if ui.bindings.pressed(&input, "ui_quickload") && !paused {
             load_named = Some("quick".to_owned());
         }
         if let Some(name) = save_named {
@@ -547,7 +567,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if leave {
             ui.stack.clear();
             look.release();
-            match main_menu(&mut ui, &mut assets, &maps).await {
+            match main_menu(&mut ui, &mut assets, &audio, &maps).await {
                 MenuChoice::Quit => return Ok(()),
                 MenuChoice::Map(found) => pending = Some(found),
                 MenuChoice::Load(name) => {
@@ -769,9 +789,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         } else {
             ui.draw(&mut assets, &stats);
         }
-        for sound in std::mem::take(&mut ui.sounds) {
-            audio.world_effect(&sound);
-        }
+        menu_sounds(&mut ui, &mut assets, &audio);
         // The save and load screens: the game's frame, listing what's on this computer.
         match ui.stack.last().map(|m| m.name.clone()).as_deref() {
             Some("loadgame") => {
@@ -797,7 +815,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if std::mem::take(&mut level.world.objectives.news) {
             notice = Some(("Objectives updated  (Tab)".to_owned(), now + 4.));
         }
-        if (is_key_down(KeyCode::Tab) || input.pad_held("Back")) && !paused {
+        if ui.bindings.held(&input, "+objectives_score") && !paused {
             let mut y = 90.;
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0., 0., 0., 0.55));
             ui.draw_line(&mut assets, "Objectives", 60., 60., WHITE);
@@ -1109,7 +1127,19 @@ enum MenuChoice {
 }
 
 /// The game's main menu, with no level behind it.
-async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[String]) -> MenuChoice {
+/// Clicks and hovers on the game's screens. They play while the game is paused.
+fn menu_sounds(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio) {
+    for sound in std::mem::take(&mut ui.sounds) {
+        let path = crate::arena::script::world::sound_path(&sound);
+        match assets.read(&path).map(std::sync::Arc::<[u8]>::from).and_then(|bytes| audio.menu_sound(bytes)) {
+            Ok(Some(sink)) => sink.detach(),
+            Ok(None) => {}
+            Err(error) => eprintln!("Menu sound {path}: {error:#}"),
+        }
+    }
+}
+
+async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String]) -> MenuChoice {
     macroquad::input::show_mouse(true);
     ui.stack.clear();
     ui.clear_focus();
@@ -1121,8 +1151,12 @@ async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[S
     loop {
         clear_background(BLACK);
         input.update(&prefs, crate::platform::window_focused());
-        menu_pad(ui, &input);
+        let grabbing = ui.capture(&input);
+        if !grabbing {
+            menu_pad(ui, &input);
+        }
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
+        menu_sounds(ui, assets, audio);
         if ui.stack.last().is_some_and(|m| m.name == "loadgame") {
             }
         let mut asked = Vec::new();
@@ -1144,7 +1178,7 @@ async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[S
         if ui.stack.is_empty() {
             ui.push(assets, "main");
         }
-        if (is_key_pressed(KeyCode::Escape) || input.pad_pressed("B")) && ui.stack.len() > 1 {
+        if !grabbing && (is_key_pressed(KeyCode::Escape) || input.pad_pressed("B")) && ui.stack.len() > 1 {
             ui.stack.pop();
             ui.clear_focus();
         }

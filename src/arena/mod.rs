@@ -6,6 +6,7 @@ pub mod gltf;
 pub mod models;
 pub mod movers;
 pub mod script;
+pub mod bindings;
 pub mod ui;
 pub mod viewer;
 use crate::assets::Assets;

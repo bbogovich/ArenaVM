@@ -17,21 +17,25 @@ your copy of the game and is for your own computer only.
 ## Use the app
 
 Open the app and start from the game's main menu. Passing `--map <name>` goes straight to a map.
+The keys below are the defaults; change them under Configure (the game's controls screen). Each
+command takes a primary and an alternate key and a controller button, saved in
+`~/Library/Application Support/ArenaVM/ef2/bindings.cfg`. Backspace clears a key, Esc cancels.
 
 | Key | Action |
 |---|---|
 | WASD, mouse | Move and look |
 | Left, right mouse | Fire, alternate fire |
-| Wheel, 1 to 9 | Change weapon |
+| Wheel, 1 to 6 | Change weapon |
 | R | Reload |
 | Space | Jump |
 | Shift | Walk instead of run |
 | Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
-| F (hold for puzzles) | Use: buttons, consoles, doors and puzzles |
+| F or E (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
 | Tab (hold) | Objectives |
 | Esc | Game menu |
 | F5, F9 | Quick save, quick load |
 | Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
+| Arrow keys, Page Up/Down, End | Move (up, down), turn (left, right), look up and down, centre the view |
 | F1 | Developer mode: position and frame rate, and the keys below |
 
 In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
@@ -97,6 +101,7 @@ none is available here yet.
 | 7 update | `ArenaVM-ef2-0.8.1` | Xbox controller for play and menus, using the controller code from Looking Glass. |
 | 7 update | `ArenaVM-ef2-0.8.2` | Hand-test fixes. Inline models (doors, triggers, movers) now sit where the map puts them; they were all near the map's centre, so doors were out of place and most triggers unreachable. Transparent surfaces now draw (badges, rank pips, glass, glows), which had been silently dropped since Phase 1. Dialog text shows. Crouch, ladders and script fades added. |
 | 7 update | `ArenaVM-ef2-0.8.3` | Hand-test fixes. A command to a name reaches every entity with that name, so scripts stage whole groups. Props are solid. Triggers test the whole body. Speech said twice for face and sound plays once, and scripts can stop it. |
+| 7 update | `ArenaVM-ef2-0.8.4` | Ladders hold the player when the keys are released; jump lets go. Falling damage (Quake 3's rule, assumed). Health and armour terminals (TIKI `Dispenser`). Use triggers answer from arm's length. Game text is read as Windows-1252, so apostrophes show. Rebindable keys and controller buttons on the game's own controls screen. Menu sounds play, on the main menu too. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps
@@ -115,7 +120,11 @@ none is available here yet.
 - Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's
   view modes, muzzle flashes and impact effects, knockback. Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
-- Menus: controls, video and audio pages show but their settings do nothing, and turning models
+- Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
+  II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to
+  mean one press runs it until the player is full.
+- Menus: video and audio pages show but their settings do nothing; the controls page works, with
+  movement and look sticks fixed to the left and right stick, and turning models
   behind menus aren't drawn. The save and load screens list saves in their own simple way. Multimatch
   is not supported.
 - Saves can't be made during a scene. A character's AI restarts from the start of its state machine

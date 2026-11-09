@@ -71,6 +71,9 @@ pub struct Player {
     pub script_rope_length: Option<f32>,
     #[serde(default)]
     pub script_facing: f32,
+    /// On a ladder: the climbing speed (zero holds the player in place), with no gravity.
+    #[serde(skip)]
+    pub ladder: Option<f32>,
     pub steam: bool,
     pub feet: Vec3,
     pub velocity: Vec3,
@@ -159,6 +162,7 @@ impl Player {
             jumps: 0,
             landings: 0,
             landing_speed: 0.,
+            ladder: None,
             immersion: Immersion::default(),
             swimming: false,
             liquid_damage: 0.,
@@ -475,7 +479,10 @@ impl Player {
             * if self.tea { 2. } else { 1. }
             * if self.immersion.level > 0 { 0.7 } else { 1. };
         let mut horizontal = self.velocity.truncate();
-        if self.knockback_time <= 0. && (self.grounded || wish.length_squared() > 0.) {
+        if self.ladder.is_some() && !self.grounded {
+            // On a ladder the player stays where they let go, sideways as well as up.
+            horizontal = target;
+        } else if self.knockback_time <= 0. && (self.grounded || wish.length_squared() > 0.) {
             let acceleration = if self.grounded { 1800. } else { 420. };
             horizontal += (target - horizontal).clamp_length_max(acceleration * FIXED_DT);
         }
@@ -487,6 +494,9 @@ impl Player {
             self.velocity.z = (profile.jump_speed + bonus) * if self.tea { 1.5 } else { 1. };
             self.grounded = false;
             self.jumps += 1;
+        } else if let Some(climb) = self.ladder.filter(|&c| !self.grounded || c > 0.) {
+            self.velocity.z = climb;
+            self.grounded = false;
         } else if self.grounded {
             self.velocity.z = -(self.ground_normal.x * self.velocity.x
                 + self.ground_normal.y * self.velocity.y)
@@ -502,7 +512,8 @@ impl Player {
             self.grounded = false;
         }
         let was_ground = self.grounded;
-        if !self.grounded {
+        let held = self.ladder.is_some() && !jump;
+        if !self.grounded && !held {
             self.velocity.z -= gravity * FIXED_DT * 0.5;
         }
         let start = self.feet;
@@ -529,6 +540,7 @@ impl Player {
         self.feet = next;
         self.velocity = next_velocity;
         if !was_ground
+            && !held
             && self.ledge_cooldown <= 0.
             && self.knockback_time <= 0.
             && self.immersion.level < 2
@@ -550,7 +562,7 @@ impl Player {
                 return;
             }
         }
-        if !was_ground {
+        if !was_ground && !held {
             self.velocity.z -= gravity * FIXED_DT * 0.5;
         }
         // Only supported walking follows small downward steps; airborne players keep their arc.

@@ -33,6 +33,10 @@ pub struct Widget {
     pub click_sound: String,
     pub hover_sound: String,
     pub linked_title: String,
+    /// A table's rows, as (words, command), and its line heights. Bind tables list commands.
+    pub rows: Vec<(String, String)>,
+    pub header_height: f32,
+    pub item_height: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -176,6 +180,9 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "ordernumber" => widget.order = number(&parts, 1) as i32,
             "clicksound" => widget.click_sound = value.to_ascii_lowercase(),
             "hoversound" => widget.hover_sound = value.to_ascii_lowercase(),
+            "addrow" => widget.rows.push((value, parts.get(2).cloned().unwrap_or_default().to_ascii_lowercase())),
+            "headerheight" => widget.header_height = number(&parts, 1),
+            "itemheight" => widget.item_height = number(&parts, 1),
             _ => {}
         }
     }
@@ -288,15 +295,25 @@ pub struct Ui {
     last_mouse: (f32, f32),
     /// The row a controller is on in a list of saves.
     pub row: usize,
+    /// Widgets switched off by name, as the controls screen does with its four tables.
+    disabled: std::collections::BTreeSet<String>,
+    /// The table cell chosen, by row and slot, and one waiting for a key.
+    cell: (usize, usize),
+    capturing: Option<(String, usize)>,
+    pub bindings: super::bindings::Bindings,
 }
 
 impl Ui {
     pub fn load(assets: &mut Assets) -> Self {
-        let mut ui = Self { specs: crate::texture::read_materials(assets).unwrap_or_default(), ..Self::default() };
+        let mut ui = Self {
+            specs: crate::texture::read_materials(assets).unwrap_or_default(),
+            bindings: super::bindings::Bindings::load(),
+            ..Self::default()
+        };
         let files = assets.names().filter(|n| n.ends_with(".loc")).map(str::to_owned).collect::<Vec<_>>();
         for file in files {
             if let Ok(bytes) = assets.read(&file) {
-                parse_strings(&String::from_utf8_lossy(&bytes), &mut ui.strings);
+                parse_strings(&game_text(&bytes), &mut ui.strings);
             }
         }
         ui
@@ -355,8 +372,8 @@ impl Ui {
         }
         let path = [format!("ui/menu_{key}.urc"), format!("ui/{key}.urc")].into_iter().find(|p| assets.contains(p));
         let menu = path.and_then(|path| assets.read(&path).ok()).map(|bytes| {
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            let mut read = |p: &str| assets.read(p).ok().map(|b| String::from_utf8_lossy(&b).into_owned());
+            let text = game_text(&bytes);
+            let mut read = |p: &str| assets.read(p).ok().map(|b| game_text(&b));
             Rc::new(parse(&text, &mut read))
         });
         self.menus.insert(key, menu.clone());
@@ -375,12 +392,31 @@ impl Ui {
     /// A controller moves between buttons: to the nearest one that way. The first move, or a
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
-        let Some(menu) = self.stack.last() else { return };
-        let (from, others) = buttons(menu, self.focus);
-        self.focus = match from {
+        let Some(menu) = self.stack.last().cloned() else { return };
+        let (from, others) = buttons(&menu, self.focus, &self.disabled);
+        // Within a table, a move goes cell to cell, and leaves from its edge.
+        let table = self.focus.and_then(|f| menu.widgets.get(f)).filter(|w| !w.rows.is_empty());
+        let mut from = from;
+        if let Some(w) = table {
+            let (r, c) = self.cell;
+            let (nr, nc) = (r as i32 + dy.signum() as i32, c as i32 + dx.signum() as i32);
+            if (0..w.rows.len() as i32).contains(&nr) && (1..4).contains(&nc) {
+                self.cell = (nr as usize, nc as usize);
+                return;
+            }
+            let edge = vec2(w.rect[0] + w.rect[2] * 0.5 * (1. + dx.signum()), w.rect[1] + w.rect[3] * 0.5 * (1. + dy.signum()));
+            from = Some(if dx != 0. { vec2(edge.x, w.rect[1] + w.rect[3] * 0.5) } else { vec2(w.rect[0] + w.rect[2] * 0.5, edge.y) });
+        }
+        let next = match from {
             None => others.first().map(|o| o.0),
             Some(here) => nearest(here, &others, dx, dy).or(self.focus),
         };
+        if next != self.focus {
+            if let Some(w) = next.and_then(|n| menu.widgets.get(n)).filter(|w| !w.rows.is_empty()) {
+                self.cell = (if dy < 0. { w.rows.len() - 1 } else { 0 }, 1);
+            }
+        }
+        self.focus = next;
     }
     pub fn press(&mut self) {
         match self.focus {
@@ -422,6 +458,22 @@ impl Ui {
                     }
                 }
                 "ui_removehud" => self.huds.retain(|h| *h != arg),
+                "globalwidgetcommand" if parts.get(2).is_some_and(|p| p.eq_ignore_ascii_case("enable")) => {
+                    self.disabled.remove(&arg.to_ascii_lowercase());
+                }
+                "globalwidgetcommand" if parts.get(2).is_some_and(|p| p.eq_ignore_ascii_case("disable")) => {
+                    self.disabled.insert(arg.to_ascii_lowercase());
+                    if self.focus.is_some_and(|f| self.stack.last().and_then(|m| m.widgets.get(f)).is_some_and(|w| w.name.eq_ignore_ascii_case(&arg))) {
+                        self.focus = None;
+                    }
+                }
+                // Restoring the default controls runs a file the discs don't have.
+                "exec" if arg.to_ascii_lowercase().contains("defaultcontrols") => {
+                    self.bindings = super::bindings::Bindings::default();
+                    if let Err(error) = self.bindings.save() {
+                        println!("Couldn't save the controls: {error:#}");
+                    }
+                }
                 "globalwidgetcommand" => {
                     if parts.len() > 3 && parts[2].eq_ignore_ascii_case("title") {
                         self.titles.insert(arg.to_ascii_lowercase(), parts[3].clone());
@@ -507,9 +559,16 @@ impl Ui {
         let focus = if depth.is_some() { self.focus } else { None };
         let mut hovered = None;
         for (index, w) in menu.widgets.iter().enumerate() {
+            if !w.name.is_empty() && self.disabled.contains(&w.name) {
+                continue;
+            }
             let x = (ox + w.rect[0]) * sx;
             let y = (oy + w.rect[1]) * sy;
             let (width, height) = (w.rect[2] * sx, w.rect[3] * sy);
+            if !w.rows.is_empty() {
+                self.draw_table(assets, w, (x, y, width, height), depth.is_some(), focus == Some(index));
+                continue;
+            }
             let inside = focus == Some(index) || (focus.is_none() && depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height);
             if inside && !w.commands.is_empty() {
                 hovered = Some(index);
@@ -596,6 +655,93 @@ impl Ui {
             }
         }
     }
+    /// A table of commands with their keys, as on the controls screen. Choosing a key cell waits
+    /// for the next key, or controller button in the controller column.
+    fn draw_table(&mut self, assets: &mut Assets, w: &Widget, (x, y, width, _height): (f32, f32, f32, f32), live: bool, focused: bool) {
+        let (_, sy) = self.page();
+        let header = if w.header_height > 0. { w.header_height } else { 18. } * sy;
+        let line = if w.item_height > 0. { w.item_height } else { 16. } * sy;
+        // The command takes its column; the primary, alternate and controller keys share the rest.
+        let first = width * 115. / 325.;
+        let column = |c: usize| if c == 0 { x } else { x + first + (width - first) / 3. * (c - 1) as f32 };
+        let colour = Color::new(w.fg[0], w.fg[1], w.fg[2], w.fg[3].max(0.6));
+        // The cells take the column templates' small font; the table itself names none.
+        let font = if w.font.is_empty() { "serpentinemedium-8".to_owned() } else { w.font.clone() };
+        let headers = [self.say("$$Command$$"), self.say("$$Primary$$"), self.say("$$Alternate$$"), "Controller".to_owned()];
+        for (c, text) in headers.iter().enumerate() {
+            let room = if c == 3 { x + width } else { column(c + 1) } - column(c) - 6.;
+            let text = self.fit(assets, &font, text, room);
+            self.draw_text_at(assets, &font, &text, column(c) + 4., y + 2., colour);
+        }
+        draw_line(x, y + header - 1., x + width, y + header - 1., 1., Color::new(colour.r, colour.g, colour.b, 0.5));
+        let (mx, my) = mouse_position();
+        let mut pointed = None;
+        for (r, (words, command)) in w.rows.iter().enumerate() {
+            let top = y + header + line * r as f32;
+            for c in 0..4 {
+                let left = column(c);
+                let right = if c == 3 { x + width } else { column(c + 1) };
+                let waiting = c > 0 && self.capturing.as_ref().is_some_and(|(cmd, slot)| cmd == command && *slot == c - 1);
+                let chosen = if focused { self.cell == (r, c) } else { live && self.focus.is_none() && mx >= left && mx < right && my >= top && my < top + line };
+                if c > 0 && chosen {
+                    pointed = Some((r, c));
+                }
+                if c > 0 && (chosen || waiting) {
+                    draw_rectangle(left, top, right - left - 2., line, Color::new(0.35, 0.5, 0.9, if waiting { 0.55 } else { 0.3 }));
+                }
+                let text = match c {
+                    0 => self.say(words),
+                    _ if waiting => "...".to_owned(),
+                    _ => self.bindings.label(command, c - 1),
+                };
+                let text = self.fit(assets, &font, &text, right - left - 6.);
+                self.draw_text_at(assets, &font, &text, left + 4., top + 1., colour);
+            }
+        }
+        let click = live && self.capturing.is_none() && (is_mouse_button_pressed(MouseButton::Left) && pointed.is_some() || focused && std::mem::take(&mut self.press));
+        if let (true, Some((r, c))) = (click, pointed) {
+            self.capturing = Some((w.rows[r].1.clone(), c - 1));
+            self.disabled.remove("presskey");
+            self.sounds.push("sound/misc/menu/click.wav".into());
+        }
+    }
+    /// Text cut short, with a dot, to fit a width in pixels.
+    fn fit(&mut self, assets: &mut Assets, font: &str, text: &str, room: f32) -> String {
+        if self.measure(assets, font, text) <= room {
+            return text.to_owned();
+        }
+        let mut cut = text.to_owned();
+        while !cut.is_empty() && self.measure(assets, font, &format!("{cut}.")) > room {
+            cut.pop();
+        }
+        format!("{}.", cut.trim_end())
+    }
+    /// While a key is being chosen for a command, everything pressed goes to that. True while
+    /// waiting and on the frame it ends, so that key does nothing else.
+    pub fn capture(&mut self, input: &crate::input::Input) -> bool {
+        let Some((command, slot)) = self.capturing.clone() else { return false };
+        let pad = slot == super::bindings::PAD;
+        let chosen = if is_key_pressed(KeyCode::Escape) || pad && input.pad_pressed("Start") {
+            Some(None)
+        } else if is_key_pressed(KeyCode::Backspace) || is_key_pressed(KeyCode::Delete) {
+            Some(Some(String::new()))
+        } else if pad {
+            input.capture_pad().map(|b| Some(b.to_owned()))
+        } else {
+            crate::input::capture_binding().filter(|k| crate::input::valid_binding(k)).map(Some)
+        };
+        if let Some(choice) = chosen {
+            if let Some(name) = choice {
+                self.bindings.set(&command, slot, &name);
+                if let Err(error) = self.bindings.save() {
+                    println!("Couldn't save the controls: {error:#}");
+                }
+            }
+            self.capturing = None;
+            self.disabled.insert("presskey".into());
+        }
+        true
+    }
     pub fn draw_menus_only(&mut self, assets: &mut Assets, stats: &Stats) {
         let count = self.stack.len();
         for (depth, menu) in self.stack.clone().iter().enumerate() {
@@ -618,13 +764,13 @@ impl Ui {
     }
 }
 
-/// The menu's buttons as (widget, centre), with the chosen one's centre if there is one.
-fn buttons(menu: &Menu, chosen: Option<usize>) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
+/// The menu's buttons and tables as (widget, centre), with the chosen one's centre if there is one.
+fn buttons(menu: &Menu, chosen: Option<usize>, disabled: &std::collections::BTreeSet<String>) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
     let list = menu
         .widgets
         .iter()
         .enumerate()
-        .filter(|(_, w)| !w.commands.is_empty())
+        .filter(|(_, w)| (!w.commands.is_empty() || !w.rows.is_empty()) && !disabled.contains(&w.name))
         .map(|(i, w)| (i, vec2(w.rect[0] + w.rect[2] * 0.5, w.rect[1] + w.rect[3] * 0.5)))
         .collect::<Vec<_>>();
     let here = chosen.and_then(|c| list.iter().find(|b| b.0 == c)).map(|b| b.1);
@@ -724,5 +870,40 @@ mod tests {
         assert!(!ui.open());
         ui.run(&mut assets, "map ent-training1", &mut out);
         assert_eq!(out, [vec!["map".to_owned(), "ent-training1".to_owned()]]);
+    }
+}
+
+/// Text the player reads, from the game's files. They are Windows-1252, not UTF-8: the apostrophe
+/// in "let's" is byte 0x92. Typographic quotes and dashes become the plain ones the fonts have.
+pub fn game_text(bytes: &[u8]) -> String {
+    let plain = |c: char| match c {
+        '\u{2018}' | '\u{2019}' => "'".to_string(),
+        '\u{201C}' | '\u{201D}' => "\"".to_string(),
+        '\u{2013}' | '\u{2014}' => "-".to_string(),
+        '\u{2026}' => "...".to_string(),
+        c => c.to_string(),
+    };
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.chars().map(plain).collect();
+    }
+    bytes
+        .iter()
+        .map(|&b| match b {
+            0x91 | 0x92 => "'".to_string(),
+            0x93 | 0x94 => "\"".to_string(),
+            0x96 | 0x97 => "-".to_string(),
+            0x85 => "...".to_string(),
+            0x80..=0x9f => "?".to_string(),
+            b => char::from(b).to_string(),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod game_text_tests {
+    #[test]
+    fn windows_quotes_become_plain() {
+        assert_eq!(super::game_text(b"let\x92s go \x93now\x94"), "let's go \"now\"");
+        assert_eq!(super::game_text("it\u{2019}s".as_bytes()), "it's");
     }
 }

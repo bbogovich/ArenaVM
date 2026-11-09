@@ -65,7 +65,7 @@ pub fn parse_list(text: &str, level: &str) -> Vec<Objective> {
 impl Objectives {
     pub fn load(&mut self, assets: &mut Assets, level: &str) {
         if let Ok(bytes) = assets.read("global/objectiveslist.txt") {
-            self.list = parse_list(&String::from_utf8_lossy(&bytes), level);
+            self.list = parse_list(&crate::arena::ui::game_text(&bytes), level);
         }
     }
     fn find(&mut self, name: &str) -> Option<&mut Objective> {

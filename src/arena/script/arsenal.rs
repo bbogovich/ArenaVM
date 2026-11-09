@@ -631,6 +631,73 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
     Some((pickup, sound.trim_matches('"').to_owned()))
 }
 
+/// A wall terminal, `classname Dispenser` in its definition: so much health or armour, given at
+/// a rate while the player uses it. With `dispenser_instant` one press runs it until the player is
+/// full or it's empty (inferred from the training's "until your life signs are normal or the
+/// energy in the terminal is exhausted").
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dispenser {
+    pub kind: String,
+    pub left: f32,
+    pub rate: f32,
+    pub instant: bool,
+    pub sound: String,
+    pub running: bool,
+}
+
+pub fn dispenser_of(assets: &mut Assets, path: &str) -> Option<Dispenser> {
+    let text = crate::arena::models::expand(assets, path).ok()?;
+    let found = sections(&text);
+    let server = |key: &str| found.server.iter().rev().find(|(c, _)| c.eq_ignore_ascii_case(key)).map(|(_, a)| a.first().cloned().unwrap_or_default());
+    if !server("classname")?.eq_ignore_ascii_case("dispenser") {
+        return None;
+    }
+    let number = |key: &str, or: f32| server(key).and_then(|v| v.parse::<f32>().ok()).unwrap_or(or);
+    Some(Dispenser {
+        kind: server("dispenser_type").unwrap_or_else(|| "health".into()).to_ascii_lowercase(),
+        left: number("dispenser_maxamount", 100.),
+        rate: number("dispenser_rate", 20.).max(1.),
+        instant: server("dispenser_instant").is_some(),
+        sound: server("dispenser_soundname").unwrap_or_default().trim_matches('"').to_owned(),
+        running: false,
+    })
+}
+
+/// The use key on a terminal within reach starts it; it gives while running.
+pub fn tick_dispensers(world: &mut World, using: bool, held: bool, dt: f32) {
+    let body = world.ents[world.player].origin + Vec3::Z * 40.;
+    for id in 0..world.ents.len() {
+        let e = &world.ents[id];
+        let Some(mut d) = e.dispenser.clone() else { continue };
+        if e.removed || e.hidden {
+            continue;
+        }
+        let near = e.origin.distance(body) < 96.;
+        let (have, full) = match d.kind.as_str() {
+            "armor" => (world.arsenal.armor, 100.),
+            _ => (world.player_health, 100.),
+        };
+        if using && near && !d.running && d.left > 0. && have < full {
+            d.running = true;
+            if !d.sound.is_empty() {
+                world.events.push(Event::Sound(super::world::sound_path(&d.sound), e.origin));
+            }
+        }
+        if d.running {
+            let give = (d.rate * dt).min(d.left).min(full - have);
+            d.left -= give;
+            match d.kind.as_str() {
+                "armor" => world.arsenal.armor += give,
+                _ => world.player_health += give,
+            }
+            if d.left <= 0. || have + give >= full || !near || (!d.instant && !held) {
+                d.running = false;
+            }
+        }
+        world.ents[id].dispenser = Some(d);
+    }
+}
+
 /// Walking over something useful picks it up, unless there's no room for it.
 pub fn tick_pickups(world: &mut World, assets: &mut Assets) {
     let feet = world.ents[world.player].origin;
@@ -678,6 +745,22 @@ pub fn tick_pickups(world: &mut World, assets: &mut Assets) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_heals_until_full() {
+        let mut w = World::default();
+        w.player = w.ents.len();
+        w.ents.push(Ent::default());
+        w.player_health = 90.;
+        w.ents.push(Ent { origin: vec3(40., 0., 40.), dispenser: Some(Dispenser { kind: "health".into(), left: 200., rate: 40., instant: true, sound: String::new(), running: false }), ..Default::default() });
+        tick_dispensers(&mut w, true, false, 0.1);
+        for _ in 0..10 {
+            tick_dispensers(&mut w, false, false, 0.1);
+        }
+        assert_eq!(w.player_health, 100.);
+        let d = w.ents[1].dispenser.as_ref().unwrap();
+        assert!(!d.running && (d.left - 190.).abs() < 1e-3);
+    }
 
     fn rifle() -> Rc<PlayerWeapon> {
         Rc::new(PlayerWeapon {

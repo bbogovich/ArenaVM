@@ -281,12 +281,17 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     }
 }
 
-/// Where saves live for this game, on this computer.
-pub fn folder() -> std::path::PathBuf {
+/// ArenaVM's own folder on this computer: saves and settings.
+pub fn home() -> std::path::PathBuf {
     let home = std::env::var_os("ARENAVM_HOME").map(std::path::PathBuf::from).or_else(|| {
         std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support/ArenaVM"))
     });
-    home.unwrap_or_else(|| std::path::PathBuf::from(".")).join("saves").join(crate::games::active().slug)
+    home.unwrap_or_else(|| std::path::PathBuf::from("."))
+}
+
+/// Where saves live for this game, on this computer.
+pub fn folder() -> std::path::PathBuf {
+    home().join("saves").join(crate::games::active().slug)
 }
 
 pub fn write(save: &Save, name: &str) -> anyhow::Result<std::path::PathBuf> {
