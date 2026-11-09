@@ -34,29 +34,32 @@ pub struct Ent {
     pub removed: bool,
     pub triggerable: bool,
     pub volume: Option<(Vec3, Vec3)>,
-    thread: String,
-    on_use: String,
-    on_touch: String,
-    target: String,
-    once: bool,
-    delay: f32,
-    next_fire: f32,
-    inside: bool,
-    vars: BTreeMap<String, Value>,
-    keys: BTreeMap<String, String>,
-    move_time: f32,
-    pending: Option<(Vec3, Quat)>,
-    motion: Option<Motion>,
-    spin: Vec3,
-    bound: Option<(usize, Vec3)>,
-    speaking_until: f32,
-    camera: Option<CameraRig>,
-    path: Vec<PathNode>,
-    fov: f32,
-    fov_blend: Option<(f32, f32, f32, f32)>,
-    weapon: Option<String>,
-    pending_speed: Option<f32>,
-    collider: Option<Collider>,
+    pub(super) thread: String,
+    pub(super) on_use: String,
+    pub(super) on_touch: String,
+    pub(super) target: String,
+    pub(super) once: bool,
+    pub(super) delay: f32,
+    pub(super) next_fire: f32,
+    pub(super) inside: bool,
+    pub(super) vars: BTreeMap<String, Value>,
+    pub(super) keys: BTreeMap<String, String>,
+    pub(super) move_time: f32,
+    pub(super) pending: Option<(Vec3, Quat)>,
+    pub(super) motion: Option<Motion>,
+    pub(super) spin: Vec3,
+    pub(super) bound: Option<(usize, Vec3)>,
+    pub(super) speaking_until: f32,
+    pub(super) camera: Option<CameraRig>,
+    pub(super) path: Vec<PathNode>,
+    pub(super) fov: f32,
+    pub(super) fov_blend: Option<(f32, f32, f32, f32)>,
+    pub(super) weapon: Option<String>,
+    pub(super) pending_speed: Option<f32>,
+    pub(super) collider: Option<Collider>,
+    pub actor: Option<Box<crate::arena::actors::Actor>>,
+    pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
+    pub(super) on_end: String,
 }
 
 #[derive(Clone, Copy)]
@@ -99,6 +102,7 @@ pub enum Event {
     CloseDoor(usize),
     LockDoor(usize, bool),
     Music(String),
+    VertexClip(usize, String, bool),
 }
 
 #[derive(Default)]
@@ -126,18 +130,32 @@ pub struct World {
     pub missing_targets: u32,
     pub centerprint: Option<(String, f32)>,
     model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
+    /// Bodies by definition, as characters come and go.
+    pub rigs: BTreeMap<String, Option<std::rc::Rc<crate::arena::actors::rig::Rig>>>,
+    /// Characters the renderer hasn't heard of yet.
+    pub new_bodies: Vec<usize>,
+    pub cin_run: Option<super::acting::CinRun>,
+    pub library: super::brain::Library,
+    pub nav: crate::arena::actors::nav::Nav,
+    pub weapons: BTreeMap<String, Option<std::rc::Rc<super::acting::Weapon>>>,
+    /// Shots in the air: from, to, and when they vanish.
+    pub tracers: Vec<(Vec3, Vec3, f32)>,
+    pub player_health: f32,
+    pub damage_taken: f32,
+    /// Things that spawners have been told to produce: spawner entity ids.
+    pub spawn_requests: Vec<usize>,
+    pub deaths: Vec<(usize, Option<String>)>,
 }
 
 /// Commands that belong to later phases. Scripts expect them to succeed.
 const LATER: &[&str] = &[
     // Actors: Phase 6.
-    "ai_off", "ai_on", "anim", "animonce", "follow_actor", "walkto", "runto", "headwatch", "headwatchtarget",
-    "resethead", "settendency", "useactorweapon", "giveactorweapon", "attack", "aggressive", "immortal",
-    "setnodeid", "followpath", "morph", "unmorph", "turntowardsentity", "turntowardsplayer", "turntoangle",
+    "follow_actor", "attack", "aggressive", "immortal",
+    "setnodeid", "followpath",
     "settalkwatchmode", "setdialogmode", "setgroupid", "groupnumber", "setactorflag", "archetype", "nouse",
     "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
     "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes", "level_ai",
-    "removeactorsnamed", "waitforanimation", "statemap", "fuzzyengine", "maxdist", "enablepain", "disablepain",
+    "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "stuffcmd", "sendclientcommand",
@@ -145,12 +163,14 @@ const LATER: &[&str] = &[
     "setspawnkeyvalue", "forcealpha", "alpha", "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "fadein", "fadeout", "modelname", "model",
     "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
-    "setendthread", "precache", "cache", "force_music", "setplayerusable", "createcinematic",
+    "precache", "cache", "force_music", "setplayerusable",
 ];
 
 impl World {
     pub fn new(map: &Bsp) -> Self {
         let mut world = Self {
+            nav: crate::arena::actors::nav::Nav::from_entities(&map.entities),
+            player_health: 100.,
             letterbox: (0., 0., 0., 0.),
             model_bounds: std::sync::Arc::new(map.models.iter().map(|m| (m.min, m.max)).collect()),
             ..Default::default()
@@ -224,8 +244,13 @@ impl World {
     /// placed model a script can reach. Doors add their own slide on top.
     pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
         let mut out = Vec::new();
-        for e in &self.ents {
+        for (index, e) in self.ents.iter().enumerate() {
             if e.hidden || e.removed || e.class.starts_with("trigger_") {
+                continue;
+            }
+            // A character's vertices are in its own space, so this is where it stands.
+            if e.actor.is_some() {
+                out.push((PLACED_BASE + index, e.origin, e.rotation));
                 continue;
             }
             let id = match (e.model, e.map_index) {
@@ -251,7 +276,7 @@ impl World {
             .collect()
     }
 
-    fn start_thread(&mut self, name: &str, current: Option<usize>) {
+    pub(super) fn start_thread(&mut self, name: &str, current: Option<usize>) {
         if !name.is_empty() {
             self.start_threads.push((name.to_owned(), current));
         }
@@ -270,6 +295,9 @@ impl World {
         self.start_thread(&thread, Some(id));
         if class == "trigger_changelevel" {
             self.next_level = next.filter(|n| !n.is_empty());
+        }
+        if class == "func_spawn" || class == "func_spawnoutofsight" {
+            self.spawn_requests.push(id);
         }
         if class == "func_door" {
             if let Some(model) = self.ents[id].model {
@@ -388,6 +416,9 @@ impl World {
     }
 
     pub fn view(&self) -> Option<View> {
+        if let Some(view) = self.cin_run.as_ref().and_then(|run| run.view(self.time)) {
+            return Some(view);
+        }
         let camera = &self.ents[self.active_camera?];
         let (position, angles) = match camera.camera.filter(|_| !camera.path.is_empty() || true) {
             Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start),
@@ -419,10 +450,22 @@ impl World {
         from + (to - from) * t
     }
     pub fn busy(&self, id: usize) -> bool {
-        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some())
+        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || super::acting::busy(e))
     }
     fn take_pending(&mut self, id: usize) -> &mut (Vec3, Quat) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
+    }
+    pub(super) fn add_named(&mut self, ent: Ent) -> usize {
+        self.add(ent)
+    }
+    pub(super) fn lookup_public(&self, name: &str) -> Option<usize> {
+        self.lookup(name)
+    }
+    pub(super) fn entity_arg(&self, value: Option<&Value>) -> Option<usize> {
+        entity_arg(self, value)
+    }
+    pub(super) fn set_fade(&mut self, fade: Option<Fade>) {
+        self.fade = fade;
     }
     pub fn take_threads(&mut self) -> Vec<(String, Option<usize>)> {
         std::mem::take(&mut self.start_threads)
@@ -666,7 +709,12 @@ impl Host for Binding<'_> {
                 };
                 Reply::Value(Value::Float(exists as i32 as f32))
             }
-            "spawn" => Reply::Value(Value::Entity(world.spawn(args))),
+            "spawn" => {
+                let id = world.spawn(args);
+                super::acting::spawned(world, self.assets, id);
+                Reply::Value(Value::Entity(id))
+            }
+            "createcinematic" => Reply::Value(Value::Entity(world.create_cinematic(self.assets, &text(a)))),
             "setfloatvar" | "setstringvar" | "setvectorvar" => {
                 world.level_vars.insert(text(a).to_ascii_lowercase(), args.get(1).cloned().unwrap_or(Value::Null));
                 done
@@ -693,7 +741,7 @@ impl Host for Binding<'_> {
                 done
             }
             "soundtrack" => done,
-            "waitforanimation" => Reply::Wait(Wake::Time(world.time + ANIMATION_WAIT)),
+            "waitforanimation" => super::acting::clip_wait(world, self.assets, a, &text(args.get(1))),
             "useactorweapon" => done,
             "waitdialoglength" => Reply::Wait(Wake::Time(f32::INFINITY.min(world.time + float(a)))),
             "threadname" => Reply::Value(Value::Str(String::new())),
@@ -701,9 +749,6 @@ impl Host for Binding<'_> {
         }
     }
 }
-
-/// How long a script waits on an animation until actors really play them (Phase 6).
-const ANIMATION_WAIT: f32 = 1.5;
 
 impl World {
     /// A path built in the map editor: entities linked one to the next by `target`.
@@ -773,6 +818,32 @@ impl Binding<'_> {
         let now = self.world.time;
         if id >= self.world.ents.len() {
             return done;
+        }
+        if let Some(reply) = super::acting::command(self, id, name, args) {
+            return reply;
+        }
+        match name {
+            "anim" | "animonce" => {
+                self.world.events.push(Event::VertexClip(id, text(a), name == "anim"));
+                return done;
+            }
+            "simpleplaydialog" => {
+                super::acting::say_from(self.world, self.assets, id, &text(a));
+                return done;
+            }
+            "begincinematic" => {
+                self.world.begin_cinematic(self.assets, id, &text(a));
+                return done;
+            }
+            "endcinematic" => {
+                self.world.end_cinematic(false);
+                return done;
+            }
+            "setendthread" => {
+                self.world.ents[id].on_end = text(a);
+                return done;
+            }
+            _ => {}
         }
         if id == self.world.cam_object && name == "load" {
             let file = text(a);
@@ -1032,7 +1103,7 @@ impl Binding<'_> {
                 world.events.push(Event::Sound(sound_path(&text(a)), origin));
                 done
             }
-            "stoploopsound" | "createcinematic" => done,
+            "stoploopsound" => done,
             "playdialog" => {
                 let path = sound_path(&text(a));
                 let length = self.assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);

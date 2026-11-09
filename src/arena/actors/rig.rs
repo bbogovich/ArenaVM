@@ -1,0 +1,463 @@
+//! A character as data: its skeleton, every clip it may play and the events on them, facial
+//! morph targets and what its definition asks for when it spawns. Clips load on first use.
+use crate::arena::models;
+use crate::assets::Assets;
+use crate::skeletal::{Animation, Skeleton};
+use anyhow::{ensure, Context, Result};
+use macroquad::prelude::*;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+/// When an event on a clip goes off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum When {
+    First,
+    Last,
+    Every,
+    Frame(u32),
+}
+
+#[derive(Clone, Debug)]
+pub struct ClipEvent {
+    pub when: When,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Clip {
+    pub file: String,
+    pub events: Vec<ClipEvent>,
+    /// `deltadriven`-style clips move the actor by the travel stored in their frames.
+    pub crossblend: Option<f32>,
+}
+
+/// One `.skm`: for each vertex of the mesh file its morph vertex, and each target's offsets.
+#[derive(Default)]
+pub struct Morphs {
+    pub vertex: Vec<u32>,
+    pub count: usize,
+    pub targets: BTreeMap<String, Vec<(u32, Vec3)>>,
+}
+
+impl Morphs {
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        let int = |at: usize| -> Result<usize> {
+            let bytes = data.get(at..at + 4).context("Morph file is cut short")?;
+            let value = i32::from_le_bytes(bytes.try_into()?);
+            ensure!(value >= 0, "Negative value in morph file");
+            Ok(value as usize)
+        };
+        let float = |at: usize| -> Result<f32> {
+            let bytes = data.get(at..at + 4).context("Morph file is cut short")?;
+            Ok(f32::from_le_bytes(bytes.try_into()?))
+        };
+        ensure!(data.get(0..4) == Some(b"MRPH".as_slice()), "Expected a morph file");
+        let (vertices, targets, table, headers) = (int(72)?, int(76)?, int(80)?, int(84)?);
+        ensure!(vertices < 200_000 && targets < 1024, "Implausible morph counts");
+        let mut result = Self::default();
+        for v in 0..vertices {
+            let id = int(table + v * 4)? as u32;
+            result.count = result.count.max(id as usize + 1);
+            result.vertex.push(id);
+        }
+        for t in 0..targets {
+            let header = headers + t * 72;
+            let name = data.get(header..header + 64).context("Morph target header")?;
+            let end = name.iter().position(|b| *b == 0).unwrap_or(64);
+            let name = String::from_utf8_lossy(&name[..end]).to_ascii_lowercase();
+            let (rows, start) = (int(header + 64)?, int(header + 68)?);
+            ensure!(rows < 200_000, "Implausible morph rows");
+            let mut list = Vec::with_capacity(rows);
+            for r in 0..rows {
+                let p = start + r * 16;
+                let id = int(p)? as u32;
+                ensure!((id as usize) < result.count.max(1), "Morph row out of range");
+                list.push((id, vec3(float(p + 4)?, float(p + 8)?, float(p + 12)?)));
+            }
+            result.targets.insert(name, list);
+        }
+        Ok(result)
+    }
+}
+
+pub struct Rig {
+    pub path: String,
+    pub dir: String,
+    pub skeleton: Skeleton,
+    pub scale: f32,
+    pub skins: BTreeMap<String, String>,
+    pub clips: BTreeMap<String, Clip>,
+    /// Indexes into the skeleton's surfaces that are drawn.
+    pub drawn: Vec<usize>,
+    /// For each skeleton surface: which morph file, and where its vertices start in that file.
+    pub surface_morphs: Vec<Option<(usize, usize)>>,
+    pub morphs: Vec<Morphs>,
+    pub expressions: BTreeMap<String, Vec<(String, f32)>>,
+    pub aliases: BTreeMap<String, Vec<String>>,
+    /// `init { server { ... } }`, in order, for the spawn to run like commands.
+    pub server: Vec<(String, Vec<String>)>,
+    pub classname: String,
+    pub offset: Vec3,
+    /// Bones the torso may drive on its own: the spine and all it carries.
+    pub upper: Vec<bool>,
+    pub head: Option<usize>,
+    loaded: RefCell<BTreeMap<String, Option<Rc<Animation>>>>,
+}
+
+/// What the line-based sections of a definition say. The tokeniser behind `models::parse` loses
+/// line ends, and these sections need them: arguments run to the end of the line.
+#[derive(Default)]
+pub struct Sections {
+    pub clips: BTreeMap<String, Clip>,
+    pub expressions: BTreeMap<String, Vec<(String, f32)>>,
+    pub aliases: BTreeMap<String, Vec<String>>,
+    pub server: Vec<(String, Vec<String>)>,
+    pub morphfile: Option<String>,
+    pub replacement_morphs: BTreeMap<String, String>,
+    pub path: String,
+}
+
+fn words(line: &str) -> Vec<String> {
+    let line = line.split("//").next().unwrap_or("");
+    crate::bsp::tokens(line).unwrap_or_default()
+}
+
+fn clean(path: &str) -> String {
+    path.replace('\\', "/").trim_start_matches('/').to_ascii_lowercase()
+}
+
+/// Lines are read with a stack of block names, as a block's name sits on the line before its
+/// brace and a brace may share a line with neither.
+pub fn sections(text: &str) -> Sections {
+    let mut out = Sections::default();
+    let mut stack: Vec<String> = Vec::new();
+    let mut last = String::new();
+    let mut clip: Option<String> = None;
+    let mut expression: Option<String> = None;
+    for raw in text.lines() {
+        let tokens = words(raw);
+        if tokens.is_empty() {
+            continue;
+        }
+        let (mut body, mut opens, mut closes) = (Vec::new(), 0, 0);
+        for t in tokens {
+            match t.as_str() {
+                "{" => opens += 1,
+                "}" => closes += 1,
+                _ => body.push(t),
+            }
+        }
+        let top = stack.first().map(String::as_str).unwrap_or("");
+        let depth = stack.len();
+        if !body.is_empty() {
+            let word = body[0].to_ascii_lowercase();
+            match top {
+                "setup" if depth == 1 => match word.as_str() {
+                    "path" if body.len() > 1 => out.path = clean(&body[1]),
+                    "morphfile" if body.len() > 1 => out.morphfile = Some(clean(&body[1])),
+                    "replacesurface" if body.len() > 4 => {
+                        out.replacement_morphs.insert(body[2].to_ascii_lowercase(), clean(&body[4]));
+                    }
+                    _ => {}
+                },
+                "init" if stack.get(1).is_some_and(|s| s == "server") => {
+                    out.server.push((word.clone(), body[1..].to_vec()));
+                }
+                "init" if stack.get(1).is_some_and(|s| s == "client") => {
+                    if word == "aliascache" || word == "alias" {
+                        if body.len() > 2 {
+                            out.aliases.entry(body[1].to_ascii_lowercase()).or_default().push(clean(&body[2]));
+                        }
+                    }
+                }
+                "animations" if depth == 1 && body.len() >= 2 => {
+                    let lower = body[1].to_ascii_lowercase();
+                    if lower.ends_with(".ska") || lower.ends_with(".tan") {
+                        let name = word.clone();
+                        let crossblend = body
+                            .iter()
+                            .position(|w| w.eq_ignore_ascii_case("crossblend"))
+                            .and_then(|i| body.get(i + 1))
+                            .and_then(|v| v.parse().ok());
+                        out.clips.insert(name.clone(), Clip { file: clean(&body[1]), events: Vec::new(), crossblend });
+                        clip = Some(name);
+                    }
+                }
+                "animations" if depth >= 3 && body.len() >= 2 => {
+                    let when = match word.as_str() {
+                        "first" | "entry" | "start" => Some(When::First),
+                        "last" | "exit" | "end" => Some(When::Last),
+                        "every" => Some(When::Every),
+                        w => w.parse().ok().map(When::Frame),
+                    };
+                    if let (Some(when), Some(slot)) = (when, clip.as_ref().and_then(|c| out.clips.get_mut(c))) {
+                        slot.events.push(ClipEvent {
+                            when,
+                            command: body[1].to_ascii_lowercase(),
+                            args: body[2..].to_vec(),
+                        });
+                    }
+                }
+                "expressions" if depth == 1 => expression = Some(word.clone()),
+                "expressions" if depth == 2 && body.len() >= 2 => {
+                    if let Some(name) = &expression {
+                        out.expressions
+                            .entry(name.clone())
+                            .or_default()
+                            .push((word.clone(), body[1].parse::<f32>().unwrap_or(100.) / 100.));
+                    }
+                }
+                _ => {}
+            }
+            last = body[0].to_ascii_lowercase();
+        }
+        for _ in 0..opens {
+            stack.push(std::mem::take(&mut last));
+        }
+        for _ in 0..closes {
+            stack.pop();
+        }
+    }
+    out
+}
+
+impl Rig {
+    /// `None` when the definition has no skeleton, or draws nothing of its own.
+    pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Self>> {
+        let text = models::expand(assets, path)?;
+        let parsed = models::parse(&text).with_context(|| format!("Definition {path}"))?;
+        let Some(file) = parsed.skeleton.clone() else { return Ok(None) };
+        let facts = crate::decorations::model_facts(&text).ok();
+        if facts.as_ref().is_some_and(|f| f.invisible) {
+            return Ok(None);
+        }
+        let skeleton = models::skeleton_for(assets, &parsed, &file)?;
+        let found = sections(&text);
+        let hidden = facts.as_ref().map(|f| f.hidden.clone()).unwrap_or_default();
+        let drawn = skeleton
+            .surfaces
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| !hidden.contains("all") && !hidden.contains(&s.name))
+            .filter(|(_, s)| parsed.skins.contains_key(&s.name) || parsed.skins.contains_key("all"))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        if drawn.is_empty() {
+            return Ok(None);
+        }
+        let mut morphs = Vec::new();
+        let mut surface_morphs = vec![None; skeleton.surfaces.len()];
+        let read = |assets: &mut Assets, file: &str| -> Option<Morphs> {
+            let path = if file.contains('/') { file.to_owned() } else { format!("{}/{file}", parsed.path) };
+            assets.read(&path).ok().and_then(|d| Morphs::parse(&d).ok())
+        };
+        // The base morph file numbers the vertices of the base mesh file, surface after surface.
+        if let Some(set) = found.morphfile.as_deref().and_then(|f| read(assets, f)) {
+            let base = models::read_any(assets, &parsed.path, &file).ok().and_then(|d| Skeleton::parse(&d).ok());
+            if let Some(base) = base {
+                let mut start = 0;
+                for s in &base.surfaces {
+                    if let Some(at) = skeleton.surfaces.iter().position(|x| x.name == s.name) {
+                        if skeleton.surfaces[at].vertices.len() == s.vertices.len() {
+                            surface_morphs[at] = Some((morphs.len(), start));
+                        }
+                    }
+                    start += s.vertices.len();
+                }
+                morphs.push(set);
+            }
+        }
+        // A replaced mesh brings its own morph file, numbered by its own mesh file.
+        for (old, new, source) in &parsed.replacements {
+            let Some(morph) = found.replacement_morphs.get(new) else { continue };
+            let Some(at) = skeleton.surfaces.iter().position(|s| s.name == *old) else { continue };
+            let Some(set) = read(assets, morph) else {
+                surface_morphs[at] = None;
+                continue;
+            };
+            let Some(mesh) = assets.read(source).ok().and_then(|d| Skeleton::parse(&d).ok()) else { continue };
+            let mut start = 0;
+            for s in &mesh.surfaces {
+                if s.name == *new {
+                    surface_morphs[at] = Some((morphs.len(), start));
+                    break;
+                }
+                start += s.vertices.len();
+            }
+            morphs.push(set);
+        }
+        // A clip file is relative to its block's folder, already resolved by the first parser.
+        let mut clips = found.clips;
+        for (name, file) in &parsed.animations {
+            clips.entry(name.clone()).or_default().file = file.clone();
+        }
+        clips.retain(|_, c| !c.file.is_empty() && c.file.ends_with(".ska"));
+        let mut upper = vec![false; skeleton.bones.len()];
+        for (i, bone) in skeleton.bones.iter().enumerate() {
+            upper[i] = bone.name.eq_ignore_ascii_case("Bip01 Spine1") || bone.parent.is_some_and(|p| upper[p]);
+        }
+        let head = skeleton.bones.iter().position(|b| b.name.eq_ignore_ascii_case("Bip01 Head"));
+        let classname = found
+            .server
+            .iter()
+            .rev()
+            .find(|(c, a)| c == "classname" && !a.is_empty())
+            .map(|(_, a)| a[0].to_ascii_lowercase())
+            .unwrap_or_default();
+        Ok(Some(Self {
+            path: path.to_owned(),
+            dir: parsed.path.clone(),
+            scale: parsed.scale,
+            skins: parsed.skins,
+            clips,
+            drawn,
+            surface_morphs,
+            morphs,
+            expressions: found.expressions,
+            aliases: found.aliases,
+            server: found.server,
+            classname,
+            offset: facts.map_or(Vec3::ZERO, |f| f.offset),
+            upper,
+            head,
+            skeleton,
+            loaded: RefCell::default(),
+        }))
+    }
+    /// A clip's frames, read the first time anything asks. A name that isn't there, or a file
+    /// that can't be read, is remembered, so it costs one attempt.
+    pub fn clip(&self, assets: &mut Assets, name: &str) -> Option<Rc<Animation>> {
+        let key = name.to_ascii_lowercase();
+        if let Some(found) = self.loaded.borrow().get(&key) {
+            return found.clone();
+        }
+        let found = self.clips.get(&key).and_then(|clip| {
+            let bytes = models::read_any(assets, &self.dir, &clip.file).ok()?;
+            let parsed = if bytes.get(4..8) == Some(&4i32.to_le_bytes()) {
+                Animation::parse_named(&bytes, &self.skeleton.bones)
+            } else {
+                Animation::parse(&bytes, self.skeleton.bones.len())
+            };
+            parsed.ok().filter(|a| !a.frames.is_empty()).map(Rc::new)
+        });
+        self.loaded.borrow_mut().insert(key, found.clone());
+        found
+    }
+    pub fn is_actor(&self) -> bool {
+        self.classname == "actor"
+    }
+}
+
+#[cfg(test)]
+impl Rig {
+    /// One bone, one triangle on it at height 1, and clips of a given length by name.
+    pub fn fixture(clips: &[(&str, usize)]) -> Self {
+        use crate::skeletal::{Bone, Frame, SkinVertex, Surface, Transform, Weight};
+        let bone = Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO };
+        let vertex = |x: f32| SkinVertex {
+            uv: Vec2::ZERO,
+            weights: vec![Weight { bone: 0, amount: 1., offset: vec3(x, 0., 1.) }],
+        };
+        let mut rig = Self {
+            path: "fixture".into(),
+            dir: String::new(),
+            skeleton: Skeleton {
+                bones: vec![Bone { parent: None, name: "Bip01 Head".into() }],
+                surfaces: vec![Surface { name: "s".into(), vertices: vec![vertex(0.), vertex(1.), vertex(2.)], indices: vec![0, 1, 2] }],
+            },
+            scale: 1.,
+            skins: BTreeMap::new(),
+            clips: BTreeMap::new(),
+            drawn: vec![0],
+            surface_morphs: vec![None],
+            morphs: Vec::new(),
+            expressions: BTreeMap::new(),
+            aliases: BTreeMap::new(),
+            server: Vec::new(),
+            classname: "actor".into(),
+            offset: Vec3::ZERO,
+            upper: vec![false],
+            head: None,
+            loaded: RefCell::default(),
+        };
+        for (name, frames) in clips {
+            let animation = Animation {
+                frames: (0..*frames)
+                    .map(|_| Frame { pose: vec![bone], delta: Vec3::X * 5., min: Vec3::ZERO, max: Vec3::ZERO })
+                    .collect(),
+                frame_time: 0.05,
+                distance: 0.,
+            };
+            rig.clips.insert((*name).to_owned(), Clip { file: format!("{name}.ska"), ..Clip::default() });
+            rig.loaded.borrow_mut().insert((*name).to_owned(), Some(Rc::new(animation)));
+        }
+        rig
+    }
+}
+
+/// Units a second a clip's own stored travel moves it.
+pub fn travel_speed(animation: &Animation) -> f32 {
+    let travel: f32 = animation.frames.iter().map(|f| f.delta.length()).sum();
+    travel / animation.duration().max(0.001)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sections_keep_clip_events_and_spawn_commands() {
+        let text = "init\n{\n server\n {\n classname Actor\n health 50 // comment\n }\n client\n {\n aliascache sndx sound/a.wav\n }\n}\n\
+animations models/x\n{\n walk walk.ska crossblend 0.5\n {\n client\n {\n 6 footstepsound 1 0.5 200\n first sound sndx\n }\n }\n run run.ska\n}\n\
+expressions\n{\n exp_a\n {\n MORPH_B 50\n }\n}\n";
+        let s = sections(text);
+        assert_eq!(s.server[0], ("classname".to_owned(), vec!["Actor".to_owned()]));
+        assert_eq!(s.server[1], ("health".to_owned(), vec!["50".to_owned()]));
+        assert_eq!(s.aliases["sndx"], ["sound/a.wav"]);
+        let walk = &s.clips["walk"];
+        assert_eq!(walk.crossblend, Some(0.5));
+        assert_eq!(walk.events[0].when, When::Frame(6));
+        assert_eq!(walk.events[0].command, "footstepsound");
+        assert_eq!(walk.events[1].when, When::First);
+        assert!(s.clips["run"].events.is_empty());
+        assert_eq!(s.expressions["exp_a"], [("morph_b".to_owned(), 0.5)]);
+    }
+
+    #[test]
+    fn a_morph_file_gives_vertex_ids_and_target_offsets() {
+        let mut d = vec![0u8; 72];
+        d[..4].copy_from_slice(b"MRPH");
+        let push = |d: &mut Vec<u8>, v: i32| d.extend_from_slice(&v.to_le_bytes());
+        push(&mut d, 2); // vertices
+        push(&mut d, 1); // targets
+        push(&mut d, 88);
+        push(&mut d, 96);
+        push(&mut d, 1); // table: vertex 0 is morph vertex 1
+        push(&mut d, 0);
+        let mut name = [0u8; 64];
+        name[..5].copy_from_slice(b"MORPH");
+        d.extend_from_slice(&name);
+        push(&mut d, 1);
+        push(&mut d, 168);
+        push(&mut d, 1);
+        for f in [1f32, 2., 3.] {
+            d.extend_from_slice(&f.to_le_bytes());
+        }
+        let m = Morphs::parse(&d).unwrap();
+        assert_eq!(m.vertex, [1, 0]);
+        assert_eq!(m.count, 2);
+        assert_eq!(m.targets["morph"], [(1, vec3(1., 2., 3.))]);
+    }
+
+    #[test]
+    fn a_broken_morph_file_is_refused_not_trusted() {
+        assert!(Morphs::parse(b"NOPE").is_err());
+        let mut d = vec![0u8; 88];
+        d[..4].copy_from_slice(b"MRPH");
+        d[72..76].copy_from_slice(&5i32.to_le_bytes());
+        d[80..84].copy_from_slice(&80000i32.to_le_bytes());
+        assert!(Morphs::parse(&d).is_err());
+    }
+}

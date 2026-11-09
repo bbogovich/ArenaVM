@@ -52,6 +52,54 @@ fn apply_collision(level: &mut Level) {
     level.world.collision_dirty = false;
 }
 
+/// Text of spoken lines, from the `.dlg` files, shown while they play.
+#[derive(Default)]
+struct Subtitles {
+    lines: Option<std::collections::BTreeMap<String, String>>,
+    shown: Vec<(String, f32)>,
+}
+impl Subtitles {
+    fn show(&mut self, assets: &mut Assets, path: &str, now: f32) {
+        let lines = self.lines.get_or_insert_with(|| {
+            let mut all = std::collections::BTreeMap::new();
+            let files = assets.names().filter(|n| n.ends_with(".dlg")).map(str::to_owned).collect::<Vec<_>>();
+            for file in files {
+                if let Ok(bytes) = assets.read(&file) {
+                    all.extend(super::actors::parse_dialogue(&String::from_utf8_lossy(&bytes)));
+                }
+            }
+            all
+        });
+        if let Some(text) = lines.get(path) {
+            let length = assets.read(path).ok().and_then(|b| super::script::world::sound_length(&b)).unwrap_or(3.);
+            self.shown.retain(|(t, _)| t != text);
+            self.shown.push((text.clone(), now + length.max(1.5)));
+        }
+    }
+    fn draw(&mut self, now: f32) {
+        self.shown.retain(|s| s.1 > now);
+        let mut y = screen_height() - 28. * self.shown.len() as f32 - 8.;
+        for (text, _) in &self.shown {
+            let size = measure_text(text, None, 24, 1.);
+            let x = ((screen_width() - size.width) * 0.5).max(8.);
+            draw_text(text, x + 1., y + 1., 24., BLACK);
+            draw_text(text, x, y, 24., WHITE);
+            y += 28.;
+        }
+    }
+}
+
+/// Characters who appeared since last time get their surfaces in the scene.
+fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
+    for id in std::mem::take(&mut level.world.new_bodies) {
+        let Some(rig) = level.world.ents[id].actor.as_ref().map(|a| a.rig.clone()) else { continue };
+        let handles = level.scene.add_live(assets, id, &rig);
+        if let Some(actor) = &mut level.world.ents[id].actor {
+            actor.live = handles;
+        }
+    }
+}
+
 fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let scene = load(assets, name)?;
     let movers = Movers::load(&scene.map)?;
@@ -60,6 +108,8 @@ fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     apply_collision(&mut level);
     let (eye, _) = level.scene.map.spawn();
     level.player = Player::spawn(&level.scene.world, eye);
+    dress_new_bodies(&mut level, assets);
+    crate::arena::script::acting::tick(&mut level.world, assets, Some(&level.scene.world), eye, 0.);
     Ok(level)
 }
 
@@ -96,6 +146,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut fullbright = false;
     let mut pending: Option<usize> = None;
     let mut status = String::new();
+    let mut subtitles = Subtitles::default();
     loop {
         let dt = get_frame_time().min(0.1);
         time += dt;
@@ -169,10 +220,21 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             crate::arena::script::step(vm, &mut level.world, &mut assets, world_dt);
         }
         level.world.tick(world_dt, feet, using);
+        dress_new_bodies(&mut level, &mut assets);
+        let viewer = level.world.view().map_or(camera.position, |v| v.position);
+        crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
+        let bodies = level.world.body_colliders(feet);
+        level.scene.world.set_bodies(bodies);
         for event in std::mem::take(&mut level.world.events) {
             match event {
                 Event::Sound(path, origin) => audio.world_effect_at(&path, origin),
-                Event::Dialog(path, _) => audio.speak_from(&mut assets, &path, 0.),
+                Event::Dialog(path, _) => {
+                    subtitles.show(&mut assets, &path, level.world.time);
+                    audio.speak_over(&mut assets, &path);
+                }
+                Event::VertexClip(id, clip, looping) => {
+                    level.scene.play_vertex_clip(&mut assets, id, &clip, time, looping);
+                }
                 Event::Music(mood) => {
                     if let Err(error) = audio.mood(&mut assets, &mood) {
                         println!("Music {mood}: {error:#}");
@@ -219,7 +281,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let mut changed = false;
         for door in &mut level.movers.doors {
             let center = (door.min + door.max) * 0.5;
-            let close = near(listener, door.min, door.max, 96.);
+            let close = near(listener, door.min, door.max, 96.) || level.world.walker_near(door.min, door.max);
             if using && close && !door.locked {
                 door.requested = true;
             }
@@ -335,6 +397,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);
         level.scene.draw(eye, time, fullbright, true, &transforms);
+        gl_use_default_material();
+        for (from, to, _) in &level.world.tracers {
+            draw_line_3d(*from, *to, Color::new(1., 0.8, 0.4, 1.));
+        }
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
         let bar = level.world.letterbox() * screen_height();
@@ -347,15 +413,17 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         draw_text(
             &format!(
-                "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}   Tab maps  [ ] next  WASD move  Space jump  F use  V walk/fly  Shift walk or fast  Hold Return hurry  F2 fullbright  T material  F6 export",
+                "{}  ({}/{})  {:.0} {:.0} {:.0}  {} fps  {}  health {:.0}   Tab maps  [ ] next  WASD move  Space jump  F use  V walk/fly  Shift walk or fast  Hold Return hurry  F2 fullbright  T material  F6 export",
                 maps[index], index + 1, maps.len(), camera.position.x, camera.position.y, camera.position.z, get_fps(),
                 if flying { "flying" } else { "walking" },
+                level.world.player_health,
             ),
             12., 22., 20., WHITE,
         );
         if !status.is_empty() {
             draw_text(&status, 12., 46., 20., YELLOW);
         }
+        subtitles.draw(level.world.time);
         frame += 1;
         if is_key_pressed(KeyCode::T) || args.frames.is_some_and(|limit| frame >= limit) {
             let dirs = probes(&camera);

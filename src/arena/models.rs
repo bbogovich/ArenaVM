@@ -279,7 +279,7 @@ fn relative(path: &str, file: &str) -> String {
     }
 }
 
-fn read_any(assets: &mut Assets, path: &str, file: &str) -> Result<Vec<u8>> {
+pub fn read_any(assets: &mut Assets, path: &str, file: &str) -> Result<Vec<u8>> {
     if assets.contains(file) {
         return assets.read(file);
     }
@@ -341,6 +341,29 @@ fn replace_surface(
         vertices,
         indices: found.indices.clone(),
     })
+}
+
+/// Whether this placement runs on its skeleton in play: characters always, and any skeletal
+/// model a script can reach, since it may be told to play a clip.
+pub fn is_live(assets: &mut Assets, path: &str, e: &BTreeMap<String, String>) -> bool {
+    let Ok(text) = expand(assets, path) else { return false };
+    let Ok(parsed) = parse(&text) else { return false };
+    if parsed.skeleton.is_none() {
+        return false;
+    }
+    e.contains_key("targetname") || crate::arena::actors::rig::sections(&text).server.iter().any(|(c, a)| {
+        c == "classname" && a.first().is_some_and(|v| v.eq_ignore_ascii_case("actor"))
+    })
+}
+
+/// The frames of one vertex clip of a definition, for a prop to play in place of its resting one.
+pub fn vertex_clip(assets: &mut Assets, path: &str, clip: &str) -> Option<tan::Model> {
+    let text = expand(assets, path).ok()?;
+    let parsed = parse(&text).ok()?;
+    let wanted = clip.to_ascii_lowercase();
+    let (_, file) = parsed.animations.iter().find(|(name, file)| *name == wanted && file.ends_with(".tan"))?;
+    let bytes = read_any(assets, &parsed.path, file).ok()?;
+    tan::Model::parse(&bytes).ok()
 }
 
 /// A model ready to place, or `None` when the definition draws nothing (an effect emitter, an

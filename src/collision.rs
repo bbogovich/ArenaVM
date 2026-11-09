@@ -466,6 +466,9 @@ impl Default for Trace {
 pub struct World {
     pub traversal: crate::traversal::Traversal,
     dynamic: Vec<Collider>,
+    /// People in the way of the player, who don't get in each other's way or their own.
+    bodies: Vec<Collider>,
+    pub bodies_off: std::cell::Cell<bool>,
     settled_supports: Vec<Collider>,
     weapon_obstacles: Vec<(usize, Collider)>,
     camera_obstacles: Vec<Collider>,
@@ -566,6 +569,8 @@ impl World {
         Ok(Self {
             traversal: crate::traversal::Traversal::load(map)?,
             dynamic: Vec::new(),
+            bodies: Vec::new(),
+            bodies_off: std::cell::Cell::new(false),
             settled_supports: Vec::new(),
             weapon_obstacles: Vec::new(),
             camera_obstacles: Vec::new(),
@@ -630,7 +635,8 @@ impl World {
     }
     pub fn sweep_geometry(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut result = self.ledge_trace(start, end, half);
-        for collider in &self.dynamic {
+        let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
+        for collider in self.dynamic.iter().chain(bodies) {
             let t = collider.trace(start, end, half);
             result.start_solid |= t.start_solid;
             result.all_solid |= t.all_solid;
@@ -640,6 +646,9 @@ impl World {
             }
         }
         result
+    }
+    pub fn set_bodies(&mut self, bodies: Vec<Collider>) {
+        self.bodies = bodies;
     }
     /// Static support probes for hanging; moving/rotating entities are excluded.
     pub fn ledge_trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
@@ -809,6 +818,8 @@ impl World {
         };
         Self {
             dynamic: Vec::new(),
+            bodies: Vec::new(),
+            bodies_off: std::cell::Cell::new(false),
             settled_supports: Vec::new(),
             weapon_obstacles: Vec::new(),
             camera_obstacles: Vec::new(),

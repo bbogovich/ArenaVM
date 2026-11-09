@@ -50,6 +50,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-sweep <folder>   # every map through the GPU, with captures
     arenavm --data <discs> --arena-walk-check       # a player stands and walks on every map
     arenavm --data <discs> --arena-script-check     # run every level script; lists what's missing
+    ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check   # what one level's characters do
     arenavm --data <alice base> --validate-all      # Alice has not regressed
 
 ## Where the differences between games live
@@ -79,17 +80,28 @@ none is available here yet.
 | 4 fix | `ArenaVM-ef2-0.5.1` | Flicker on chairs and tables fixed: models the map compiler already baked in were being drawn a second time. Baked vertex lighting now gets the same overbright as lightmaps. |
 | 4 fix | `ArenaVM-ef2-0.5.2` | Named characters use their own head meshes (`replacesurface`), which fixes distorted faces. |
 | 5 Scripts | `ArenaVM-ef2-0.6.0` | Done for the world. All 245 scripts compile (4 functions in one fail and do nothing), and 84 of 85 levels run theirs. Scripts show and hide things, move them, fire triggers, stage camera scenes with letterbox and fades, play dialogue and change level. Actors don't act yet. |
-| 6 to 9 | | Not started. |
+| 6 Actors | `ArenaVM-ef2-0.7.0` | First pass done. Characters run on live skeletons: clips with their events, crossfades, walking at the speed each clip travels, facial morphs, lip-sync, blinking and head turns. `.cin` cinematics play with their cast, cameras, cuts and fades. The game's `.st` state machines run: 1,054 characters across the levels have one, and enemies patrol, notice, approach and fire. Spoken lines show as subtitles. |
+| 7 to 9 | | Not started. |
 
 ## Known gaps
 
-- **It isn't playable yet.** Characters stand still: `walkto`, `anim` and AI are accepted and
-  ignored until Phase 6, so a scripted scene shows its cameras and voices while its actors don't
-  move, and scenes that wait for an actor to arrive don't wait. No weapons, HUD, objectives, menus
-  or saves until Phase 7. Script progress can stall where a level needs those; V (fly) gets past.
-- `.cin` armature cinematics (`createcinematic`) are not played, and script-spawned models aren't
-  drawn, so some scenes are missing cast or props.
-- Only one voice line plays at a time, with no subtitles, and sounds don't loop yet.
+- **It isn't playable yet.** Enemies fight and the health figure in the top line goes down, but
+  nothing happens at zero and the player can't shoot back: weapons, HUD, objectives, menus and saves
+  are Phase 7. Script progress can stall where a level needs those; V (fly) gets past.
+- **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,
+  dodging, alarms, leaps, teleports. Conditions about things that don't exist yet are false: bone
+  damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,
+  characters don't take cover, and bosses that depend on those won't behave. All shots are instant
+  lines from about chest height, whatever the weapon: no projectiles, grenades, beams or muzzle
+  effects. Tuning such as accuracy (a fixed 50%) and vision range is provisional.
+- Character aiming turns the whole body and head; arms don't aim up or down.
+- Effects on clips (emitters, tag spawns, attached models, render effects) aren't run, so only
+  sounds, speech, morphs, weapon changes, shots and blows take effect.
+- Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
+- Sounds don't loop yet, and speech isn't positioned in the room.
+- Only skeletal models and characters switch clips with full events; vertex-animated props switch
+  clips with no events.
+- Scripts that were counted as doing nothing are listed by `--arena-script-check`.
 - Four functions in `m7l1b-attrexian_colony.scr` don't compile; the cause isn't known yet.
 - `spawnflags` 64 on doors is taken to mean "opens on approach", inferred from how widely it's used.
 - `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
@@ -102,10 +114,7 @@ none is available here yet.
 - The Windows build has not been compiled or run since the fork; no Windows setup is available.
 - Multitexture stages (`nextBundle`) use the single-texture path the game's shaders provide for
   older hardware, so a few decorative scrolling layers are missing.
-- `.skm` facial morphs are not applied. Characters' faces are at rest.
 - Placed models are lit at full brightness; the map's light grid is not read yet.
-- Until scripts run (Phase 5), every placed character shows at once, including those meant to
-  appear later. Some maps therefore look crowded, and cutscene maps start in empty boxes.
 - Viewer frame rate is about 30 fps on the heaviest maps at Retina resolution.
 - Two of Elite Force II's maps have more fog volumes than the renderer's limit of two; the
   largest two are drawn.

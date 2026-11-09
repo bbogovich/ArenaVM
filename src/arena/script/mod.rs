@@ -1,4 +1,6 @@
 //! Running a game's own level scripts.
+pub mod acting;
+pub mod brain;
 pub mod lang;
 pub mod vm;
 pub mod world;
@@ -26,6 +28,7 @@ pub fn compile_script(assets: &mut Assets, path: &str) -> Result<lang::Program> 
 /// A level's script, ready to run: global values set and `main` started.
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>) {
     let mut world = World::new(map);
+    acting::place_cast(&mut world, assets, map);
     let path = format!("maps/{name}.scr");
     let vm = if assets.contains(&path) {
         match compile_script(assets, &path) {
@@ -49,7 +52,6 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     } else {
         None
     };
-    let _ = &mut world;
     (world, vm)
 }
 
@@ -83,29 +85,61 @@ pub fn check(assets: &mut Assets) -> Result<()> {
         println!("  {failure}");
     }
     let (mut ran, mut cameras, mut alive, mut runaway, mut missing) = (0, 0, 0, 0, 0);
+    let (mut actors, mut minds, mut fighting, mut hurt, mut cinematics) = (0, 0, 0, 0f32, 0);
     let mut unknown = BTreeMap::<String, (u32, u32)>::new();
     let mut deferred = BTreeMap::<String, u32>::new();
     let mut spinners = BTreeMap::<String, u32>::new();
     let maps = super::maps(assets);
-    for name in &maps {
+    // ARENAVM_TRACE=<map> runs one level and says what its characters are up to.
+    let trace = std::env::var("ARENAVM_TRACE").ok();
+    for name in maps.iter().filter(|n| trace.as_ref().is_none_or(|t| t == *n)) {
         let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
         let (mut world, vm) = start_level(assets, &map, name);
         let Some(mut vm) = vm else { continue };
         ran += 1;
         let (feet, _) = map.spawn();
         let mut saw_camera = false;
+        let mut saw_cinematic = false;
+        let mut first_cinematic = 0f32;
+        let solid = crate::collision::World::from_bsp(&map).ok();
         // Ninety seconds at 20 steps a second, with the player standing at the start.
-        for _ in 0..1800 {
+        for tick in 0..1800 {
+            if trace.is_some() && tick % 100 == 0 {
+                println!("--- {} s, player health {:.0}", tick / 20, world.player_health);
+                for line in acting::report(&world, feet) {
+                    println!("{line}");
+                }
+            }
             step(&mut vm, &mut world, assets, 0.05);
             world.tick(0.05, feet, false);
+            acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
+            world.new_bodies.clear();
             world.events.clear();
             world.collision_dirty = false;
             saw_camera |= world.view().is_some();
+            if world.cin_run.is_some() && !saw_cinematic {
+                saw_cinematic = true;
+                first_cinematic = world.time;
+            }
+            if saw_cinematic && trace.is_some() && tick % 100 == 0 {
+                println!("cinematic at {} of {:.0} s", tick / 20, world.cin_run.as_ref().map_or(0., |r| r.length));
+            }
             if world.next_level.is_some() {
                 break;
             }
         }
         cameras += saw_camera as u32;
+        cinematics += saw_cinematic as u32;
+        if saw_cinematic {
+            println!("  {name}: played a cinematic, first at {first_cinematic:.0} s");
+        }
+        actors += world.ents.iter().filter(|e| e.actor.is_some()).count() as u32;
+        minds += world.ents.iter().filter(|e| e.actor.as_ref().is_some_and(|a| a.brain.is_some())).count() as u32;
+        fighting += world.ents.iter().filter(|e| e.actor.as_ref().and_then(|a| a.brain.as_ref()).is_some_and(|b| b.enemy.is_some())).count() as u32;
+        hurt += world.damage_taken;
+        if world.damage_taken > 0. {
+            println!("  {name}: the standing player took {:.0} damage", world.damage_taken);
+        }
         alive += vm.threads.len();
         runaway += vm.runaway;
         for (function, count) in &vm.spinners {
@@ -125,6 +159,7 @@ pub fn check(assets: &mut Assets) -> Result<()> {
         "{ran} of {} levels ran 90 s: {cameras} cued a camera, {alive} threads still waiting, {runaway} cut short for spinning, {missing} commands aimed at absent entities",
         maps.len()
     );
+    println!("{actors} characters and animated props, {minds} with state machines, {fighting} fighting at the end, {cinematics} levels played a cinematic; the standing player took {hurt:.0} damage");
     for (function, count) in spinners.iter().take(12) {
         println!("  spinning {count:>6}  {function}");
     }

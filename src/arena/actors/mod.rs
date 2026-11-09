@@ -1,0 +1,585 @@
+//! Characters and animated props in play: what each is doing, posed and skinned each frame.
+pub mod cin;
+pub mod fsm;
+pub mod nav;
+pub mod rig;
+use crate::assets::Assets;
+use crate::skeletal::{Animation, Transform};
+use macroquad::prelude::*;
+use rig::{ClipEvent, Rig, When};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
+
+/// Where the renderer finds a surface's vertices, in the character's own space.
+pub struct LiveSurface {
+    pub positions: Vec<Vec3>,
+    pub min: Vec3,
+    pub max: Vec3,
+}
+pub type LiveHandle = Rc<RefCell<LiveSurface>>;
+
+/// Seconds to blend between clips when the definition doesn't say.
+const CROSSFADE: f32 = 0.2;
+/// How fast a facial shape reaches what is asked of it, per second.
+const MORPH_RATE: f32 = 14.;
+/// Lip-sync files hold one row for each twentieth of a second.
+const LIP_RATE: f32 = 20.;
+/// Degrees a second a character turns to face where it's going.
+const TURN_RATE: f32 = 360.;
+
+pub struct Track {
+    pub name: String,
+    pub animation: Rc<Animation>,
+    pub events: Vec<ClipEvent>,
+    pub time: f32,
+    pub looping: bool,
+    started: bool,
+    pub finished: bool,
+}
+
+impl Track {
+    fn new(rig: &Rig, name: &str, animation: Rc<Animation>, looping: bool) -> Self {
+        let key = name.to_ascii_lowercase();
+        Self {
+            events: rig.clips.get(&key).map(|c| c.events.clone()).unwrap_or_default(),
+            name: key,
+            animation,
+            time: 0.,
+            looping,
+            started: false,
+            finished: false,
+        }
+    }
+    /// Move on by `dt`, handing back the events it passed. A clip's first frame counts as passed
+    /// when it starts, so an event on frame 0 goes off once for each play.
+    pub fn advance(&mut self, dt: f32, out: &mut Vec<ClipEvent>) {
+        let frame_time = self.animation.frame_time;
+        let frames = self.animation.frames.len() as f32;
+        let before = self.time / frame_time;
+        let first = !self.started;
+        self.started = true;
+        if !self.finished {
+            self.time += dt;
+        }
+        let duration = self.animation.duration();
+        if !self.looping && self.time >= duration {
+            self.time = duration;
+        }
+        let after = self.time / frame_time;
+        for event in &self.events {
+            let fire = match event.when {
+                // A looping clip starts again each cycle, and so does what's on its first frame.
+                When::First => {
+                    first || (self.looping && (after / frames).floor() > (before / frames).floor())
+                }
+                When::Every => after.floor() > before.floor() || first,
+                When::Last => !self.finished && after >= frames && !first,
+                When::Frame(n) => {
+                    let n = n as f32;
+                    (first && n == 0.) || {
+                        // A looping clip passes its frames again on every cycle.
+                        let cycle = |t: f32| if self.looping { (t / frames).floor() } else { 0. };
+                        let at = |t: f32| if self.looping { t.rem_euclid(frames) } else { t };
+                        if cycle(after) > cycle(before) {
+                            n > at(before) || n <= at(after)
+                        } else {
+                            n > at(before) && n <= at(after)
+                        }
+                    }
+                }
+            };
+            if fire {
+                out.push(event.clone());
+            }
+        }
+        if !self.looping && self.time >= duration {
+            self.finished = true;
+        }
+    }
+    pub fn pose(&self) -> Vec<Transform> {
+        self.animation.sample(self.time, self.looping)
+    }
+    /// True once it has played through at least once.
+    pub fn done(&self) -> bool {
+        self.finished || self.time >= self.animation.duration()
+    }
+}
+
+/// A `.lip` file: which mouth, brow and face shapes each row of a spoken line asks for.
+#[derive(Default)]
+pub struct Lip {
+    pub rows: Vec<Vec<String>>,
+    next: usize,
+    time: f32,
+}
+
+pub fn parse_lip(text: &str) -> Lip {
+    let mut rows = Vec::new();
+    for line in text.lines().skip(1) {
+        let mut words = line.split_whitespace();
+        if words.next().and_then(|w| w.parse::<u32>().ok()).is_none() {
+            continue;
+        }
+        rows.push(words.map(str::to_ascii_lowercase).collect());
+    }
+    Lip { rows, next: 0, time: 0. }
+}
+
+/// The lines of a `.dlg`: sound file to the words said, under the same name as played.
+pub fn parse_dialogue(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let mut parts = line.trim().splitn(2, char::is_whitespace);
+        let (Some(_), Some(rest)) = (parts.next(), parts.next()) else { continue };
+        let rest = rest.trim_start();
+        let Some((file, words)) = rest.split_once(char::is_whitespace) else { continue };
+        if file.contains('/') && file.contains('.') {
+            let path = crate::arena::script::world::sound_path(file);
+            out.push((path, words.trim().to_owned()));
+        }
+    }
+    out
+}
+
+/// A shape that moves the lips. Only one shows at a time, unlike brows and lids.
+fn is_mouth(name: &str) -> bool {
+    matches!(
+        name,
+        "morph_a-i" | "morph_m-b-p" | "morph_o" | "morph_c-t" | "morph_e" | "morph_f-v" | "morph_l-th" | "morph_q-w" | "morph_u"
+    )
+}
+
+/// Somewhere to walk to, over a list of points.
+pub struct Walk {
+    pub path: VecDeque<Vec3>,
+    pub clip: String,
+    /// Clip to go back to on arrival.
+    pub after: Option<String>,
+    /// Careful walkers check for walls; a scripted walk is trusted to be clear.
+    pub careful: bool,
+    pub stalled: f32,
+    pub failed: bool,
+}
+
+pub struct Actor {
+    pub rig: Rc<Rig>,
+    pub scale: f32,
+    pub live: Vec<LiveHandle>,
+    pub body: Option<Track>,
+    fading: Option<(Track, f32, f32)>,
+    pub torso: Option<Track>,
+    pub walk: Option<Walk>,
+    pub turn: Option<f32>,
+    pub head_target: Option<usize>,
+    head: (f32, f32),
+    pub facing: f32,
+    /// What the face is asked to do, and what it shows now.
+    targets: BTreeMap<String, f32>,
+    weights: BTreeMap<String, f32>,
+    pub lip: Option<Lip>,
+    mouth: Option<String>,
+    next_blink: f32,
+    blink: f32,
+    /// World pose of every bone, from the last time it was skinned, in the character's space.
+    pub global: Vec<Transform>,
+    deltas: Vec<Vec<Vec3>>,
+    pub ai: bool,
+    pub health: f32,
+    pub max_health: f32,
+    pub immortal: bool,
+    pub actor_type: String,
+    pub statemap: String,
+    pub tendencies: BTreeMap<String, f32>,
+    pub weapons: Vec<String>,
+    pub weapon: String,
+    pub hold: Option<String>,
+    pub brain: Option<Box<crate::arena::script::brain::Brain>>,
+    /// A script gave it a clip to play: its own machine waits until then.
+    pub scripted_until: f32,
+    /// The carried weapon's entity.
+    pub carried: Option<usize>,
+    pub carried_name: String,
+}
+
+impl Actor {
+    pub fn new(rig: Rc<Rig>, scale: f32) -> Self {
+        let bones = rig.skeleton.bones.len();
+        Self {
+            scale: rig.scale * scale,
+            live: Vec::new(),
+            body: None,
+            fading: None,
+            torso: None,
+            walk: None,
+            turn: None,
+            head_target: None,
+            head: (0., 0.),
+            facing: 0.,
+            targets: BTreeMap::new(),
+            weights: BTreeMap::new(),
+            lip: None,
+            mouth: None,
+            next_blink: 2. + macroquad::rand::gen_range(0., 4.),
+            blink: 0.,
+            global: vec![Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO }; bones],
+            deltas: Vec::new(),
+            ai: false,
+            health: 100.,
+            max_health: 100.,
+            immortal: false,
+            actor_type: String::new(),
+            statemap: String::new(),
+            tendencies: BTreeMap::new(),
+            weapons: Vec::new(),
+            weapon: String::new(),
+            hold: None,
+            brain: None,
+            scripted_until: 0.,
+            carried: None,
+            carried_name: String::new(),
+            rig,
+        }
+    }
+    /// The clip a character rests in: its own `idle`, or the nearest it has.
+    pub fn rest_clip(&self) -> Option<String> {
+        let clips = &self.rig.clips;
+        if clips.contains_key("idle") {
+            return Some("idle".into());
+        }
+        clips
+            .keys()
+            .find(|name| name.starts_with("idle"))
+            .or_else(|| clips.keys().next())
+            .cloned()
+    }
+    /// Start a clip on the whole body, blending from whatever was playing. False if it has no
+    /// such clip, and then what it's doing doesn't change.
+    pub fn play(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool {
+        let Some(animation) = self.rig.clip(assets, name) else { return false };
+        let key = name.to_ascii_lowercase();
+        let blend = self.rig.clips.get(&key).and_then(|c| c.crossblend).unwrap_or(CROSSFADE);
+        let next = Track::new(&self.rig, name, animation, looping);
+        if let Some(previous) = self.body.replace(next) {
+            self.fading = (blend > 0.).then_some((previous, 0., blend));
+        }
+        true
+    }
+    pub fn play_torso(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool {
+        let Some(animation) = self.rig.clip(assets, name) else { return false };
+        self.torso = Some(Track::new(&self.rig, name, animation, looping));
+        true
+    }
+    pub fn rest(&mut self, assets: &mut Assets) {
+        let clip = self.hold.clone().or_else(|| self.rest_clip());
+        if let Some(clip) = clip {
+            self.play(assets, &clip, true);
+        }
+    }
+    /// A named shape or expression, or all of them if `name` is empty.
+    pub fn morph(&mut self, name: &str, amount: Option<f32>) {
+        let key = name.to_ascii_lowercase();
+        if let Some(list) = self.rig.expressions.get(&key) {
+            for (shape, weight) in list.clone() {
+                self.targets.insert(shape, weight * amount.unwrap_or(1.));
+            }
+        } else if key.starts_with("morph_") {
+            self.targets.insert(key, amount.unwrap_or(1.));
+        }
+    }
+    pub fn unmorph(&mut self, name: &str) {
+        if name.is_empty() {
+            self.targets.clear();
+            return;
+        }
+        let key = name.to_ascii_lowercase();
+        if let Some(list) = self.rig.expressions.get(&key) {
+            for (shape, _) in list.clone() {
+                self.targets.remove(&shape);
+            }
+        } else {
+            self.targets.remove(&key);
+        }
+    }
+    pub fn speak(&mut self, lip: Option<Lip>) {
+        self.clear_mouth();
+        self.lip = lip;
+    }
+    fn clear_mouth(&mut self) {
+        if let Some(mouth) = self.mouth.take() {
+            self.targets.remove(&mouth);
+        }
+    }
+    fn face(&mut self, dt: f32) {
+        if let Some(mut lip) = self.lip.take() {
+            lip.time += dt;
+            while lip.next < lip.rows.len() && lip.next as f32 / LIP_RATE <= lip.time {
+                for word in lip.rows[lip.next].clone() {
+                    match word.as_str() {
+                        "morph_mouth_base" => self.clear_mouth(),
+                        "morph_eyes_base" => {
+                            self.targets.retain(|k, _| !k.contains("brow") && !k.contains("lid"));
+                        }
+                        w if is_mouth(w) => {
+                            self.clear_mouth();
+                            self.targets.insert(w.to_owned(), 1.);
+                            self.mouth = Some(w.to_owned());
+                        }
+                        w => self.morph(w, None),
+                    }
+                }
+                lip.next += 1;
+            }
+            if lip.next >= lip.rows.len() {
+                self.clear_mouth();
+            } else {
+                self.lip = Some(lip);
+            }
+        }
+        // People blink, whatever else their face is doing.
+        self.next_blink -= dt;
+        if self.next_blink <= 0. {
+            self.blink = 0.18;
+            self.next_blink = 2. + macroquad::rand::gen_range(0., 5.);
+        }
+        self.blink = (self.blink - dt).max(0.);
+        let blinking = self.blink > 0.;
+        for key in ["morph_lid-lshut", "morph_lid-rshut"] {
+            let asked = self.targets.get(key).copied().unwrap_or(0.);
+            let shown = self.weights.entry(key.to_owned()).or_default();
+            *shown += ((if blinking { 1f32 } else { asked }) - *shown) * (dt * 30.).min(1.);
+        }
+        let rate = (dt * MORPH_RATE).min(1.);
+        for (key, value) in &self.targets {
+            if !key.contains("lid-") {
+                let shown = self.weights.entry(key.clone()).or_default();
+                *shown += (*value - *shown) * rate;
+            }
+        }
+        for (key, shown) in &mut self.weights {
+            if !self.targets.contains_key(key) && !key.contains("lid-") {
+                *shown -= *shown * rate;
+            }
+        }
+        self.weights.retain(|_, v| v.abs() > 0.002);
+    }
+    /// Run the clock on the clips and face, and hand back what their events asked for.
+    pub fn advance(&mut self, dt: f32) -> Vec<ClipEvent> {
+        let mut events = Vec::new();
+        if let Some(track) = &mut self.body {
+            track.advance(dt, &mut events);
+        }
+        if let Some(track) = &mut self.torso {
+            track.advance(dt, &mut events);
+        }
+        if let Some((track, age, time)) = &mut self.fading {
+            let mut ignored = Vec::new();
+            track.advance(dt, &mut ignored);
+            *age += dt;
+            if *age >= *time {
+                self.fading = None;
+            }
+        }
+        self.face(dt);
+        events
+    }
+    fn local_pose(&self) -> Vec<Transform> {
+        let bones = self.rig.skeleton.bones.len();
+        let mut pose = match &self.body {
+            Some(track) => track.pose(),
+            None => vec![Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO }; bones],
+        };
+        if let Some((track, age, time)) = &self.fading {
+            let t = (age / time).clamp(0., 1.);
+            for (now, then) in pose.iter_mut().zip(track.pose()) {
+                *now = then.blend(*now, t);
+            }
+        }
+        if let Some(track) = &self.torso {
+            for ((now, over), upper) in pose.iter_mut().zip(track.pose()).zip(&self.rig.upper) {
+                if *upper {
+                    *now = over;
+                }
+            }
+        }
+        pose
+    }
+    /// Turn the head towards a point, in the character's space, within what a neck can do.
+    fn aim_head(&mut self, pose: &mut [Transform], look: Option<Vec3>, dt: f32) {
+        let Some(head) = self.rig.head else { return };
+        let global = self.rig.skeleton.global_pose(pose);
+        let at = global[head].translation * self.scale;
+        let wanted = look.map_or((0., 0.), |p| {
+            let d = p - at;
+            let yaw = d.y.atan2(d.x);
+            let pitch = d.z.atan2(d.truncate().length());
+            if yaw.abs() > 2.4 {
+                (0., 0.)
+            } else {
+                (yaw.clamp(-1.1, 1.1), pitch.clamp(-0.5, 0.5))
+            }
+        });
+        let rate = (dt * 6.).min(1.);
+        self.head.0 += (wanted.0 - self.head.0) * rate;
+        self.head.1 += (wanted.1 - self.head.1) * rate;
+        if self.head.0.abs() + self.head.1.abs() < 0.001 {
+            return;
+        }
+        let turn = Quat::from_rotation_z(self.head.0) * Quat::from_rotation_y(-self.head.1);
+        let r = global[head].rotation;
+        pose[head].rotation = (pose[head].rotation * (r.inverse() * turn * r)).normalize();
+    }
+    /// Pose every bone, then write out the vertices of what is drawn. `look` is in the
+    /// character's own space.
+    pub fn skin(&mut self, look: Option<Vec3>, dt: f32, draw: bool) {
+        let mut pose = self.local_pose();
+        self.aim_head(&mut pose, look, dt);
+        self.global = self.rig.skeleton.global_pose(&pose);
+        if !draw || self.live.is_empty() {
+            return;
+        }
+        let rig = self.rig.clone();
+        self.deltas.resize_with(rig.morphs.len(), Vec::new);
+        for (set, morphs) in rig.morphs.iter().enumerate() {
+            let deltas = &mut self.deltas[set];
+            deltas.clear();
+            deltas.resize(morphs.count, Vec3::ZERO);
+            for (name, weight) in &self.weights {
+                if let Some(rows) = morphs.targets.get(name) {
+                    for (id, delta) in rows {
+                        deltas[*id as usize] += *delta * *weight;
+                    }
+                }
+            }
+        }
+        let offset = rig.offset * self.scale;
+        for (&index, handle) in rig.drawn.iter().zip(&self.live) {
+            let surface = &rig.skeleton.surfaces[index];
+            let morph = rig.surface_morphs[index];
+            let mut live = handle.borrow_mut();
+            live.positions.resize(surface.vertices.len(), Vec3::ZERO);
+            let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+            for (j, vertex) in surface.vertices.iter().enumerate() {
+                let delta = morph
+                    .and_then(|(set, start)| {
+                        let id = *rig.morphs[set].vertex.get(start + j)? as usize;
+                        self.deltas[set].get(id).copied()
+                    })
+                    .unwrap_or(Vec3::ZERO);
+                let p: Vec3 = vertex
+                    .weights
+                    .iter()
+                    .map(|w| self.global[w.bone].point(w.offset + delta) * w.amount)
+                    .sum();
+                let p = p * self.scale + offset;
+                live.positions[j] = p;
+                lo = lo.min(p);
+                hi = hi.max(p);
+            }
+            live.min = lo;
+            live.max = hi;
+        }
+    }
+    pub fn clip_length(&self, assets: &mut Assets, name: &str) -> Option<f32> {
+        self.rig.clip(assets, name).map(|a| a.duration())
+    }
+    /// Where a bone is now, in the character's own space.
+    pub fn bone(&self, name: &str) -> Option<Transform> {
+        let at = self.rig.skeleton.bones.iter().position(|b| b.name.eq_ignore_ascii_case(name))?;
+        let mut t = *self.global.get(at)?;
+        t.translation *= self.scale;
+        Some(t)
+    }
+}
+
+/// Turn from `from` towards `to`, in degrees, by up to `step`.
+pub fn turn_towards(from: f32, to: f32, step: f32) -> f32 {
+    let delta = (to - from + 180.).rem_euclid(360.) - 180.;
+    from + delta.clamp(-step, step)
+}
+pub const fn turn_rate() -> f32 {
+    TURN_RATE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::skeletal::Frame;
+
+    fn clip(frames: usize) -> Rc<Animation> {
+        Rc::new(Animation {
+            frames: (0..frames)
+                .map(|_| Frame { pose: vec![], delta: Vec3::X, min: Vec3::ZERO, max: Vec3::ZERO })
+                .collect(),
+            frame_time: 0.05,
+            distance: 0.,
+        })
+    }
+    fn track(frames: usize, looping: bool, when: Vec<When>) -> Track {
+        Track {
+            name: "t".into(),
+            animation: clip(frames),
+            events: when.into_iter().map(|when| ClipEvent { when, command: "x".into(), args: vec![] }).collect(),
+            time: 0.,
+            looping,
+            started: false,
+            finished: false,
+        }
+    }
+    fn count(t: &mut Track, dt: f32) -> usize {
+        let mut out = Vec::new();
+        t.advance(dt, &mut out);
+        out.len()
+    }
+
+    #[test]
+    fn events_go_off_once_as_the_clip_passes_them() {
+        let mut t = track(10, false, vec![When::Frame(0), When::Frame(5)]);
+        assert_eq!(count(&mut t, 0.05), 1, "frame 0 on the first step");
+        assert_eq!(count(&mut t, 0.1), 0);
+        assert_eq!(count(&mut t, 0.1), 1, "frame 5 passed");
+        assert_eq!(count(&mut t, 0.1), 0);
+    }
+
+    #[test]
+    fn a_looping_clip_fires_its_events_each_cycle() {
+        let mut t = track(10, true, vec![When::Frame(5)]);
+        let mut fired = 0;
+        for _ in 0..200 {
+            fired += count(&mut t, 0.05);
+        }
+        assert_eq!(fired, 20, "200 frames of a ten frame loop");
+    }
+
+    #[test]
+    fn a_clip_played_once_ends_and_says_so() {
+        let mut t = track(4, false, vec![When::First, When::Last]);
+        assert_eq!(count(&mut t, 0.01), 1, "first");
+        assert!(!t.done());
+        assert_eq!(count(&mut t, 1.), 1, "last");
+        assert!(t.done());
+        assert_eq!(count(&mut t, 1.), 0, "nothing after the end");
+    }
+
+    #[test]
+    fn lip_rows_keep_their_shapes_in_lower_case() {
+        let lip = parse_lip("Frame# heading\r\n0 MORPH_A-I   \r\n1 \r\n2 MORPH_C-T   exp_Serious\r\nnot a row\r\n");
+        assert_eq!(lip.rows.len(), 3);
+        assert_eq!(lip.rows[0], ["morph_a-i"]);
+        assert!(lip.rows[1].is_empty());
+        assert_eq!(lip.rows[2], ["morph_c-t", "exp_serious"]);
+    }
+
+    #[test]
+    fn dialogue_files_give_words_by_sound() {
+        let d = parse_dialogue("DIALOG\n70\tlocalization/sound/dialog/a/b.mp3 Hull breach on deck 15.\r\nbad\n");
+        assert_eq!(d, [("sound/dialog/a/b.mp3".to_owned(), "Hull breach on deck 15.".to_owned())]);
+    }
+
+    #[test]
+    fn turning_takes_the_short_way_round() {
+        assert_eq!(turn_towards(350., 10., 5.), 355.);
+        assert_eq!(turn_towards(10., 350., 5.), 5.);
+        assert_eq!(turn_towards(0., 2., 5.), 2.);
+    }
+}

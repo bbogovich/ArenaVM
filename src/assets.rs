@@ -18,6 +18,11 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// No data at all, for tests of what doesn't need any.
+    #[cfg(test)]
+    pub fn fixture() -> Self {
+        Self { packs: Vec::new(), paths: Vec::new(), entries: BTreeMap::new(), base: PathBuf::new() }
+    }
     /// Stable identity of the mounted, override-resolved corpus, independent of its folder.
     /// Central-directory CRC/size metadata avoids decoding every asset at startup.
     pub fn fingerprint(&mut self) -> Result<String> {

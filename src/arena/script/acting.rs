@@ -1,0 +1,1052 @@
+//! Commands that act on a character or an animated prop, and the running of them each frame:
+//! clips, walking, facing, speech and faces, and armature cinematics.
+use super::lang::Value;
+use super::vm::{float, text, Reply, Wake};
+use super::world::{sound_length, sound_path, Binding, Ent, Event, Fade, View, World};
+use crate::arena::actors::cin::{self, Cin};
+use crate::arena::actors::rig::{ClipEvent, Rig};
+use crate::arena::actors::{self, parse_lip, Actor, Walk};
+use crate::assets::Assets;
+use crate::collision::World as Solid;
+use macroquad::prelude::*;
+use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
+
+/// Where a skinned character is checked against the floor.
+const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
+const BODY_HALF: Vec3 = vec3(14., 14., 38.);
+/// Beyond this a character is not worth skinning.
+const DRAW_DISTANCE: f32 = 6000.;
+/// Cinematic frames a second.
+const CIN_RATE: f32 = 20.;
+
+/// What a carried weapon does, from its own definition.
+pub struct Weapon {
+    pub name: String,
+    pub path: String,
+    pub damage: f32,
+    pub range: f32,
+    pub sound: String,
+    pub accuracy: f32,
+}
+
+/// The weapon an actor has in hand: one of those given to it, by the name it answers to.
+pub fn weapon_info(world: &mut World, assets: &mut Assets, actor: &Actor) -> Option<Rc<Weapon>> {
+    let wanted = actor.weapon.clone();
+    if wanted.is_empty() || wanted == "none" {
+        return None;
+    }
+    for path in &actor.weapons {
+        let key = path.replace('\\', "/").to_ascii_lowercase();
+        let key = if key.starts_with("models/") { key } else { format!("models/{key}") };
+        let found = world.weapons.entry(key.clone()).or_insert_with(|| read_weapon(assets, &key).map(Rc::new)).clone();
+        if let Some(weapon) = found {
+            if weapon.name == wanted {
+                return Some(weapon);
+            }
+        }
+    }
+    None
+}
+
+fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
+    let text = crate::arena::models::expand(assets, path).ok()?;
+    let found = crate::arena::actors::rig::sections(&text);
+    let mut weapon = super::brain::default_weapon();
+    weapon.path = path.to_owned();
+    for (command, args) in &found.server {
+        match (command.as_str(), args.as_slice()) {
+            ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
+            ("maxrange", [range, ..]) => weapon.range = range.parse().unwrap_or(weapon.range),
+            ("modeset", [mode, key, value, ..]) if mode.eq_ignore_ascii_case("mode1") => {
+                match key.to_ascii_lowercase().as_str() {
+                    "bulletdamage" => weapon.damage = value.parse().unwrap_or(weapon.damage),
+                    "bulletrange" => weapon.range = value.parse().unwrap_or(weapon.range),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    // Its sound comes with its firing clip.
+    let sound = found
+        .clips
+        .iter()
+        .filter(|(name, _)| name.contains("fire"))
+        .flat_map(|(_, clip)| &clip.events)
+        .find(|e| e.command == "sound" && e.args.first().is_some_and(|a| a.contains('/')));
+    if let Some(event) = sound {
+        weapon.sound = sound_path(&event.args[0]);
+    }
+    (!weapon.name.is_empty()).then_some(weapon)
+}
+
+/// Cinematic in progress.
+pub struct CinRun {
+    pub ent: usize,
+    pub start: f32,
+    pub length: f32,
+    pub origin: Vec3,
+    pub yaw: f32,
+    pub cast: Vec<(usize, bool)>,
+    pub cuts: Vec<(u32, Rc<Vec<cin::Sample>>)>,
+    pub fades: Vec<(u32, f32, f32)>,
+    pub next_fade: usize,
+}
+
+impl CinRun {
+    fn frame(&self, now: f32) -> f32 {
+        (now - self.start) * CIN_RATE
+    }
+    pub fn view(&self, now: f32) -> Option<View> {
+        let frame = self.frame(now);
+        let (_, path) = self.cuts.iter().rev().find(|(at, _)| *at as f32 <= frame).or(self.cuts.first())?;
+        let s = cin::sample(path, frame)?;
+        let turn = Quat::from_rotation_z(self.yaw.to_radians());
+        // Stored inverted: across all the game's cinematics, this is the sense in which the
+        // cameras point at their actors (within 15 degrees, against 50 for the other).
+        let forward = turn * (s.rotation.inverse() * Vec3::X);
+        Some(View {
+            position: self.origin + turn * s.position,
+            yaw: forward.y.atan2(forward.x),
+            pitch: forward.z.atan2(forward.truncate().length()),
+            fov: s.fov,
+        })
+    }
+}
+
+/// The body for a definition, from memory if anyone has used it this level.
+pub fn rig_for(world: &mut World, assets: &mut Assets, path: &str) -> Option<Rc<Rig>> {
+    let key = path.replace('\\', "/").to_ascii_lowercase();
+    let key = if key.starts_with("models/") { key } else { format!("models/{key}") };
+    if let Some(found) = world.rigs.get(&key) {
+        return found.clone();
+    }
+    let rig = match Rig::load(assets, &key) {
+        Ok(rig) => rig.map(Rc::new),
+        Err(error) => {
+            println!("Model {key}: {error:#}");
+            None
+        }
+    };
+    world.rigs.insert(key, rig.clone());
+    rig
+}
+
+/// Make an entity a character, wearing `rig`, and ask for what its definition says on spawning.
+pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>, scale: f32, clip: Option<&str>) {
+    let mut actor = Actor::new(rig.clone(), scale);
+    let rotation = world.ents[id].rotation;
+    let forward = rotation * Vec3::X;
+    actor.facing = forward.y.atan2(forward.x).to_degrees();
+    for (command, args) in &rig.server {
+        let number = args.first().and_then(|a| a.parse::<f32>().ok());
+        match command.as_str() {
+            "health" => {
+                if let Some(v) = number {
+                    actor.health = v;
+                    actor.max_health = v;
+                }
+            }
+            "immortal" => actor.immortal = number.unwrap_or(1.) != 0.,
+            "actortype" => actor.actor_type = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
+            "masterstatemap" | "statemap" => {
+                actor.statemap = args.first().cloned().unwrap_or_default().replace('\\', "/").to_ascii_lowercase();
+            }
+            "settendency" => {
+                if let (Some(name), Some(v)) = (args.first(), args.get(1).and_then(|a| a.parse().ok())) {
+                    actor.tendencies.insert(name.to_ascii_lowercase(), v);
+                }
+            }
+            "giveactorweapon" => actor.weapons.extend(args.first().cloned()),
+            "useactorweapon" => actor.weapon = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
+            _ => {}
+        }
+    }
+    let rest = clip.map(str::to_owned).filter(|c| rig.clips.contains_key(&c.to_ascii_lowercase()));
+    let rest = rest.or_else(|| actor.rest_clip());
+    actor.hold = None;
+    if let Some(clip) = rest {
+        actor.play(assets, &clip, true);
+    }
+    if rig.is_actor() && !actor.statemap.is_empty() {
+        actor.ai = true;
+        actor.brain = Some(Box::new(super::brain::Brain::new()));
+        for (command, args) in &rig.server {
+            let number = args.first().and_then(|a| a.parse::<f32>().ok());
+            let brain = actor.brain.as_mut().expect("just made");
+            match (command.as_str(), number) {
+                ("followrange", Some(v)) => brain.follow_range.0 = v,
+                ("followrangemin", Some(v)) => brain.follow_range.1 = v,
+                ("visiondistance", Some(v)) => brain.vision = v,
+                _ => {}
+            }
+        }
+    }
+    actor.skin(None, 0., false);
+    world.ents[id].actor = Some(Box::new(actor));
+    world.new_bodies.push(id);
+}
+
+/// A spoken line: the sound, how long the speaker is busy, and the mouth to go with it.
+fn say(world: &mut World, assets: &mut Assets, id: usize, actor: Option<&mut Actor>, line: &str) {
+    let path = sound_path(line);
+    let length = assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);
+    let now = world.time;
+    world.ents[id].speaking_until = now + length;
+    let origin = world.ents[id].origin;
+    world.events.push(Event::Dialog(path.clone(), origin));
+    if let Some(actor) = actor {
+        let stem = path.rsplit_once('.').map_or(path.as_str(), |(s, _)| s);
+        let lip = format!("{stem}.lip");
+        let found = assets.contains(&lip).then(|| assets.read(&lip).ok()).flatten();
+        actor.speak(found.map(|b| parse_lip(&String::from_utf8_lossy(&b))));
+    }
+}
+
+/// A line from something with no face, such as a computer or the player.
+pub fn say_from(world: &mut World, assets: &mut Assets, id: usize, line: &str) {
+    say(world, assets, id, None, line);
+}
+
+/// What a clip's event asks for, at the moment it goes off.
+fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, solid: Option<&Solid>, event: &ClipEvent) {
+    let first = event.args.first().map(String::as_str).unwrap_or("");
+    let number = |i: usize| event.args.get(i).and_then(|a| a.trim_end_matches(',').parse::<f32>().ok());
+    match event.command.as_str() {
+        "playdialog" => say(world, assets, id, Some(actor), first),
+        "sound" | "loopsound" | "stopsound" if event.command == "sound" => {
+            let key = first.to_ascii_lowercase();
+            let path = match actor.rig.aliases.get(&key) {
+                Some(list) if !list.is_empty() => {
+                    list[macroquad::rand::gen_range(0, list.len())].clone()
+                }
+                _ => key,
+            };
+            if path.contains('/') {
+                let origin = world.ents[id].origin;
+                world.events.push(Event::Sound(sound_path(&path), origin));
+            }
+        }
+        "fire" => {
+            let target = actor.brain.as_ref().and_then(|b| b.enemy);
+            super::brain::fire(world, assets, solid, id, actor, target);
+        }
+        "melee" => {
+            if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy) {
+                if world.ents[target].origin.distance(world.ents[id].origin) < 128. {
+                    world.hurt(target, number(0).unwrap_or(5.), Some(id));
+                }
+            }
+        }
+        "morph" => actor.morph(first, number(1).map(|v| v / 100.)),
+        "unmorph" => actor.unmorph(first),
+        "useactorweapon" => actor.weapon = first.to_ascii_lowercase(),
+        "giveactorweapon" => actor.weapons.push(first.to_owned()),
+        _ => {}
+    }
+}
+
+fn walk_to(actor: &mut Actor, assets: &mut Assets, goal: Vec3, clip: &str) {
+    let clip = if clip.is_empty() { "walk" } else { clip };
+    actor.play(assets, clip, true);
+    actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: clip.to_owned(), after: None, careful: false, stalled: 0., failed: false });
+    actor.turn = None;
+}
+
+pub fn busy(e: &Ent) -> bool {
+    e.actor.as_ref().is_some_and(|a| a.walk.is_some() || a.turn.is_some())
+}
+
+/// One line for each character near a point: for reading what the AI is doing.
+pub fn report(world: &World, near: Vec3) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (id, e) in world.ents.iter().enumerate() {
+        let Some(actor) = &e.actor else { continue };
+        if e.removed || !actor.rig.is_actor() || e.origin.distance(near) > 2000. {
+            continue;
+        }
+        let clip = actor.body.as_ref().map_or("-", |t| t.name.as_str());
+        let torso = actor.torso.as_ref().map_or("-", |t| t.name.as_str());
+        let enemy = actor.brain.as_ref().and_then(|b| b.enemy);
+        let state = actor.brain.as_ref().map_or(String::new(), |b| {
+            let name = |l: &Option<super::brain::Layer>| -> String {
+                l.as_ref().map_or("-".into(), |l| l.map.states[l.state].name.clone())
+            };
+            format!("{}/{}", name(&b.master), name(&b.package))
+        });
+        lines.push(format!(
+            "{id:>4} {:<20} {:<8} hp {:>4.0} {} ai {} {:>6.0} {:>6.0} {:>5.0} body {clip} torso {torso} state {state} enemy {:?} weapon {}{}",
+            e.name,
+            actor.actor_type,
+            actor.health,
+            if e.hidden { "hidden" } else { "shown " },
+            actor.ai,
+            e.origin.x,
+            e.origin.y,
+            e.origin.z,
+            enemy,
+            actor.weapon,
+            if actor.walk.is_some() { " walking" } else { "" },
+        ));
+    }
+    lines
+}
+
+/// Everything the map places that lives by its skeleton gets a body before the scripts start.
+pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
+    let Ok(classes) = crate::arena::models::class_index(assets) else { return };
+    for (id, e) in map.entities.iter().enumerate() {
+        let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
+        if crate::arena::models::baked_into_map(e) || !crate::arena::models::is_live(assets, &path, e) {
+            continue;
+        }
+        let Some(rig) = rig_for(world, assets, &path) else { continue };
+        let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite() && *s > 0. && *s <= 100.);
+        world.ents[id].rotation = crate::decorations::rotation(e);
+        give_body(world, assets, id, rig, scale.unwrap_or(1.), e.get("anim").map(String::as_str));
+        // A map entity's keys may be commands to it, as if a script had said them on spawning.
+        let on = |key: &str| e.iter().any(|(k, v)| k.eq_ignore_ascii_case(key) && v != "0");
+        if on("hide") {
+            world.ents[id].hidden = true;
+        }
+        if on("notsolid") {
+            world.ents[id].solid = false;
+        }
+        if let Some(actor) = &mut world.ents[id].actor {
+            if on("ai_off") {
+                actor.ai = false;
+            }
+            for (key, value) in e {
+                match key.to_ascii_lowercase().as_str() {
+                    "health" => {
+                        if let Ok(v) = value.parse() {
+                            actor.health = v;
+                            actor.max_health = v;
+                        }
+                    }
+                    "actortype" => actor.actor_type = value.to_ascii_lowercase(),
+                    "useactorweapon" => actor.weapon = value.to_ascii_lowercase(),
+                    "statemap" | "masterstatemap" => actor.statemap = value.replace('\\', "/").to_ascii_lowercase(),
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+/// A spawner has been told to go: what it holds appears, with the name it was given.
+fn run_spawners(world: &mut World, assets: &mut Assets) {
+    for spawner in std::mem::take(&mut world.spawn_requests) {
+        let keys = world.ents[spawner].keys.clone();
+        let Some(model) = keys.get("modelname") else { continue };
+        let Some(rig) = rig_for(world, assets, model) else { continue };
+        let origin = world.ents[spawner].origin;
+        let rotation = world.ents[spawner].keys.get("angle").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
+        let id = world.add_named(Ent {
+            name: keys.get("spawntargetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
+            class: "actor".into(),
+            origin,
+            start_origin: origin,
+            rotation: Quat::from_rotation_z(rotation.to_radians()),
+            solid: true,
+            triggerable: true,
+            ..Default::default()
+        });
+        give_body(world, assets, id, rig, 1., None);
+    }
+}
+
+/// A script's `spawn` of something with a model gets a body too.
+pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
+    let Some(model) = world.ents[id].keys.get("model").cloned() else { return };
+    if !model.to_ascii_lowercase().ends_with(".tik") {
+        return;
+    }
+    let Some(rig) = rig_for(world, assets, &model) else { return };
+    give_body(world, assets, id, rig, 1., None);
+}
+
+/// Answer a command aimed at a character; `None` if it's not an actor's business.
+pub fn command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value]) -> Option<Reply> {
+    let world = &mut *binding.world;
+    let assets = &mut *binding.assets;
+    let mut actor = world.ents[id].actor.take()?;
+    let reply = run(world, assets, id, &mut actor, name, args);
+    world.ents[id].actor = Some(actor);
+    reply
+}
+
+fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, name: &str, args: &[Value]) -> Option<Reply> {
+    let done = Some(Reply::Value(Value::Float(0.)));
+    let a = args.first();
+    let place = |world: &World, value: Option<&Value>| -> Option<Vec3> {
+        match value {
+            Some(Value::Vector(v)) => Some(*v),
+            other => world.entity_arg(other).map(|e| world.ents[e].origin),
+        }
+    };
+    match name {
+        "anim" | "animonce" => {
+            actor.walk = None;
+            let clip = text(a);
+            if actor.play(assets, &clip, name == "anim") {
+                actor.scripted_until = world.time + actor.clip_length(assets, &clip).unwrap_or(0.);
+            }
+            done
+        }
+        "setanim" => {
+            actor.play(assets, &text(a), true);
+            done
+        }
+        "walkto" | "runto" => {
+            let clip = match args.get(1) {
+                Some(c) => text(Some(c)),
+                None if name == "runto" => "run".to_owned(),
+                None => "walk".to_owned(),
+            };
+            if let Some(goal) = place(world, a) {
+                walk_to(actor, assets, goal, &clip);
+            } else {
+                world.missing_targets += 1;
+            }
+            done
+        }
+        "warpto" | "warp" => {
+            if let Some(goal) = place(world, a) {
+                world.ents[id].origin = goal;
+                actor.walk = None;
+            }
+            done
+        }
+        "turntowardsentity" | "lookat" if name == "turntowardsentity" => {
+            if let Some(goal) = place(world, a) {
+                let d = goal - world.ents[id].origin;
+                actor.turn = Some(d.y.atan2(d.x).to_degrees());
+            }
+            done
+        }
+        "turntowardsplayer" => {
+            let d = world.ents[world.player].origin - world.ents[id].origin;
+            actor.turn = Some(d.y.atan2(d.x).to_degrees());
+            done
+        }
+        "turntoangle" => {
+            actor.turn = Some(float(a));
+            done
+        }
+        "headwatch" | "headwatchtarget" | "lookat" | "watch" => {
+            actor.head_target = world.entity_arg(a);
+            done
+        }
+        "resethead" => {
+            actor.head_target = None;
+            done
+        }
+        "morph" => {
+            actor.morph(&text(a), args.get(1).map(|v| float(Some(v)) / 100.));
+            done
+        }
+        "unmorph" => {
+            actor.unmorph(&text(a));
+            done
+        }
+        "playdialog" | "simpleplaydialog" => {
+            say(world, assets, id, Some(actor), &text(a));
+            done
+        }
+        "stopdialog" => {
+            actor.speak(None);
+            world.ents[id].speaking_until = 0.;
+            done
+        }
+        "followrange" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.follow_range.0 = float(a);
+            }
+            done
+        }
+        "followrangemin" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.follow_range.1 = float(a);
+            }
+            done
+        }
+        "removeactorweapon" => {
+            actor.weapon.clear();
+            done
+        }
+        "attackplayer" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.enemy = Some(world.player);
+            }
+            done
+        }
+        "ai_on" => {
+            actor.ai = true;
+            done
+        }
+        "ai_off" => {
+            actor.ai = false;
+            // What it was in the middle of stops; the script takes over from here.
+            if actor.walk.as_ref().is_some_and(|w| w.careful) {
+                actor.walk = None;
+                actor.rest(assets);
+            }
+            actor.torso = None;
+            if let Some(brain) = &mut actor.brain {
+                brain.master = None;
+                brain.package = None;
+            }
+            done
+        }
+        "immortal" | "nodamage" => {
+            actor.immortal = a.is_none_or(|v| float(Some(v)) != 0.);
+            done
+        }
+        "health" => {
+            actor.health = float(a);
+            actor.max_health = actor.max_health.max(actor.health);
+            done
+        }
+        "gethealth" => Some(Reply::Value(Value::Float(actor.health))),
+        "settendency" => {
+            actor.tendencies.insert(text(a).to_ascii_lowercase(), args.get(1).map_or(1., |v| float(Some(v))));
+            done
+        }
+        "giveactorweapon" => {
+            actor.weapons.push(text(a));
+            done
+        }
+        "ai_think" => done,
+        "useactorweapon" => {
+            actor.weapon = text(a).to_ascii_lowercase();
+            done
+        }
+        "actortype" => {
+            actor.actor_type = text(a).to_ascii_lowercase();
+            done
+        }
+        "statemap" => {
+            actor.statemap = text(a).replace('\\', "/").to_ascii_lowercase();
+            done
+        }
+        _ => None,
+    }
+}
+
+/// How long a script should wait for a clip to play out.
+pub fn clip_wait(world: &World, assets: &mut Assets, value: Option<&Value>, clip: &str) -> Reply {
+    let Some(id) = world.entity_arg(value) else { return Reply::Value(Value::Float(0.)) };
+    let Some(actor) = &world.ents[id].actor else { return Reply::Value(Value::Float(0.)) };
+    let name = clip.to_ascii_lowercase();
+    let remaining = match &actor.body {
+        Some(track) if track.name == name => track.animation.duration() - track.time.min(track.animation.duration()),
+        _ => actor.clip_length(assets, &name).unwrap_or(0.),
+    };
+    Reply::Wait(Wake::Time(world.time + remaining))
+}
+
+/// Move, turn, animate and skin every character.
+pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
+    if let Some(solid) = solid {
+        solid.bodies_off.set(true);
+    }
+    tick_all(world, assets, solid, camera, dt);
+    if let Some(solid) = solid {
+        solid.bodies_off.set(false);
+    }
+}
+
+fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
+    tick_cinematic(world, assets);
+    run_spawners(world, assets);
+    for (id, clip) in std::mem::take(&mut world.deaths) {
+        if let (Some(actor), Some(clip)) = (&mut world.ents[id].actor, clip) {
+            actor.play(assets, &clip, false);
+        }
+    }
+    let now = world.time;
+    world.tracers.retain(|t| t.2 > now);
+    for id in 0..world.ents.len() {
+        let Some(mut actor) = world.ents[id].actor.take() else { continue };
+        if world.ents[id].removed {
+            continue;
+        }
+        super::brain::think(world, assets, solid, id, &mut actor);
+        let events = think(world, assets, solid, id, &mut actor, dt);
+        for event in &events {
+            apply_event(world, assets, id, &mut actor, solid, event);
+        }
+        let e = &world.ents[id];
+        let (origin, rotation, hidden) = (e.origin, e.rotation, e.hidden);
+        let look = actor.head_target.and_then(|t| world.ents.get(t)).map(|target| {
+            let raise = if target.class == "player" { crate::games::active().eye } else { 64. };
+            rotation.inverse() * (target.origin + Vec3::Z * raise - origin)
+        });
+        let draw = !hidden && origin.distance(camera) < DRAW_DISTANCE;
+        actor.skin(look, dt, draw);
+        carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
+        world.ents[id].actor = Some(actor);
+    }
+}
+
+/// The weapon a character holds rides on its hand, and changes when it does.
+#[allow(clippy::too_many_arguments)]
+fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, origin: Vec3, rotation: Quat, hidden: bool, draw: bool) {
+    if actor.carried_name != actor.weapon {
+        if let Some(old) = actor.carried.take() {
+            world.ents[old].removed = true;
+        }
+        actor.carried_name = actor.weapon.clone();
+        if let Some(weapon) = weapon_info(world, assets, actor) {
+            if let Some(rig) = rig_for(world, assets, &weapon.path) {
+                let held = world.add_named(Ent { class: "weapon".into(), solid: false, ..Default::default() });
+                give_body(world, assets, held, rig, 1., None);
+                if let Some(body) = &mut world.ents[held].actor {
+                    // Its own resting clip may be a firing or holstering one; hold it still.
+                    body.body = None;
+                    body.skin(None, 0., true);
+                }
+                actor.carried = Some(held);
+            }
+        }
+    }
+    let Some(held) = actor.carried else { return };
+    let bone = actor.bone("tag_Rhand");
+    let e = &mut world.ents[held];
+    e.hidden = hidden || !draw;
+    if let Some(bone) = bone {
+        e.origin = origin + rotation * bone.translation;
+        e.rotation = rotation * bone.rotation;
+    }
+}
+
+fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, dt: f32) -> Vec<ClipEvent> {
+    let events = if world.ents[id].hidden { Vec::new() } else { actor.advance(dt) };
+    let origin = world.ents[id].origin;
+    let mut arrived = false;
+    let speed = actor.body.as_ref().map_or(0., |t| actors::rig::travel_speed(&t.animation));
+    if let Some(walk) = &mut actor.walk {
+        let speed = if speed > 1. { speed } else { 90. };
+        let step = speed * dt;
+        let careful = walk.careful;
+        while walk.path.front().is_some_and(|p| (*p - origin).truncate().length() <= step.max(4.)) {
+            walk.path.pop_front();
+        }
+        match walk.path.front() {
+            Some(next) => {
+                let d = (*next - origin).truncate();
+                let want = d.y.atan2(d.x).to_degrees();
+                actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
+                let mut moved = origin + (d.normalize_or_zero() * step).extend(0.);
+                if careful {
+                    // Doors take a moment to open, so stop and wait before calling it blocked.
+                    let blocked = solid.is_some_and(|s| {
+                        let lift = BODY_CENTER + Vec3::Z * 16.;
+                        s.sweep(origin + lift, moved + lift, BODY_HALF - Vec3::Z * 16.).fraction < 1.
+                    });
+                    if blocked {
+                        walk.stalled += dt;
+                        walk.failed = walk.stalled > 2.;
+                        moved = origin;
+                    } else {
+                        walk.stalled = 0.;
+                    }
+                }
+                // Scripted walks are trusted to be clear; they only follow the floor.
+                match solid.and_then(|s| s.actor_footing(moved, BODY_CENTER, BODY_HALF, 32.)) {
+                    Some(feet) => moved = feet,
+                    None => moved.z += (next.z - moved.z).clamp(-step, step),
+                }
+                world.ents[id].origin = moved;
+            }
+            None => arrived = true,
+        }
+    }
+    if arrived {
+        actor.walk = None;
+        actor.rest(assets);
+    }
+    if let Some(want) = actor.turn {
+        actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
+        if (actors::turn_towards(actor.facing, want, 1.) - want).abs() < 0.5 {
+            actor.facing = want;
+            actor.turn = None;
+        }
+    }
+    if actor.walk.is_some() || actor.turn.is_some() {
+        world.ents[id].rotation = Quat::from_rotation_z(actor.facing.to_radians());
+    }
+    events
+}
+
+impl World {
+    /// Harm from a weapon or a blow, and what follows from it.
+    pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>) {
+        if target == self.player {
+            self.damage_taken += amount;
+            self.player_health = (self.player_health - amount).max(0.);
+            return;
+        }
+        let by_player = from == Some(self.player);
+        let Some(mut actor) = self.ents[target].actor.take() else { return };
+        if !actor.immortal {
+            actor.health -= amount;
+        }
+        if let Some(brain) = &mut actor.brain {
+            brain.hurt = true;
+            brain.hurt_by_player |= by_player;
+            if brain.enemy.is_none() {
+                brain.enemy = from;
+            }
+        }
+        if actor.health <= 0. && actor.brain.is_some() {
+            actor.brain = None;
+            actor.walk = None;
+            actor.turn = None;
+            actor.torso = None;
+            actor.ai = false;
+            self.ents[target].solid = false;
+            let clip = actor.rig.clips.keys().find(|c| c.starts_with("death")).cloned();
+            self.deaths.push((target, clip));
+            let thread = self.ents[target].keys.get("killthread").cloned().unwrap_or_default();
+            self.start_thread(&thread, Some(target));
+        }
+        self.ents[target].actor = Some(actor);
+    }
+    /// Boxes for characters near a point. Only people stop a walker; props have their own hulls.
+    pub fn body_colliders(&self, near: Vec3) -> Vec<crate::collision::Collider> {
+        self.ents
+            .iter()
+            .filter(|e| e.solid && !e.hidden && !e.removed && e.origin.distance(near) < 256.)
+            .filter(|e| e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
+            .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-12., -12., 0.), e.origin + vec3(12., 12., 80.)))
+            .collect()
+    }
+    /// Is anyone walking close by? Doors open for them too.
+    pub fn walker_near(&self, min: Vec3, max: Vec3) -> bool {
+        self.ents.iter().any(|e| {
+            !e.removed
+                && !e.hidden
+                && e.actor.as_ref().is_some_and(|a| a.walk.is_some())
+                && crate::arena::movers::near(e.origin, min, max, 96.)
+        })
+    }
+    /// `createcinematic`: an object scripts hold on to, and the file behind it.
+    pub fn create_cinematic(&mut self, assets: &mut Assets, name: &str) -> usize {
+        let key = name.to_ascii_lowercase();
+        let path = format!("cins/{key}.cin");
+        let parsed = assets
+            .read(&path)
+            .map(|b| cin::parse(&String::from_utf8_lossy(&b)))
+            .unwrap_or_else(|_| {
+                *self.unknown.entry(format!("missing cinematic {key}")).or_default() += 1;
+                Cin::default()
+            });
+        self.add_named(Ent {
+            name: format!("cinematic:{key}"),
+            class: "cinematic".into(),
+            cin: Some(Rc::new(parsed)),
+            ..Default::default()
+        })
+    }
+    /// `beginCinematic`: the cast takes its marks and the cameras take over.
+    pub fn begin_cinematic(&mut self, assets: &mut Assets, id: usize, origin: &str) {
+        let Some(data) = self.ents[id].cin.clone() else { return };
+        self.end_cinematic(false);
+        let (place, yaw) = data
+            .origins
+            .iter()
+            .find(|(n, ..)| *n == origin.to_ascii_lowercase())
+            .or(data.origins.first())
+            .map_or((Vec3::ZERO, 0.), |(_, p, y)| (*p, *y));
+        let turn = Quat::from_rotation_z(yaw.to_radians());
+        let mut length = 0f32;
+        let mut cast = Vec::new();
+        for member in &data.actors {
+            let at = place + turn * member.origin;
+            let facing = yaw + member.yaw;
+            let existing = (!member.always_spawn).then(|| self.lookup_public(&member.name)).flatten();
+            let who = match existing {
+                Some(who) => who,
+                None => {
+                    let who = self.add_named(Ent {
+                        name: member.name.clone(),
+                        class: "actor".into(),
+                        solid: false,
+                        ..Default::default()
+                    });
+                    let Some(rig) = rig_for(self, assets, &member.tiki) else { continue };
+                    give_body(self, assets, who, rig, 1., None);
+                    who
+                }
+            };
+            let e = &mut self.ents[who];
+            e.origin = at;
+            e.rotation = Quat::from_rotation_z(facing.to_radians());
+            e.hidden = false;
+            if let Some(mut actor) = e.actor.take() {
+                actor.facing = facing;
+                actor.walk = None;
+                actor.ai = false;
+                if actor.play(assets, &member.anim, false) {
+                    length = length.max(actor.clip_length(assets, &member.anim).unwrap_or(0.));
+                }
+                self.ents[who].actor = Some(actor);
+            }
+            cast.push((who, member.remove_after));
+        }
+        let mut paths = BTreeMap::new();
+        for (camera, file) in &data.cameras {
+            let path = format!("cams/{file}.kfc");
+            if let Ok(bytes) = assets.read(&path) {
+                paths.insert(camera.clone(), Rc::new(cin::parse_kfc(&String::from_utf8_lossy(&bytes))));
+            }
+        }
+        let mut cuts = Vec::new();
+        let mut fades = Vec::new();
+        for cut in &data.cuts {
+            if let Some(path) = paths.get(&cut.camera) {
+                cuts.push((cut.frame, path.clone()));
+            }
+            fades.push((cut.frame, cut.fade_out / CIN_RATE, cut.fade_in / CIN_RATE));
+        }
+        cuts.sort_by_key(|c| c.0);
+        fades.sort_by_key(|c| c.0);
+        length = cuts.iter().map(|(_, p)| p.len() as f32 / CIN_RATE).fold(length, f32::max);
+        self.cin_run = Some(CinRun { ent: id, start: self.time, length, origin: place, yaw, cast, cuts, fades, next_fade: 0 });
+    }
+    /// The cinematic is over, by running out or by being told. Its cast leaves as written.
+    pub fn end_cinematic(&mut self, run_thread: bool) {
+        let Some(run) = self.cin_run.take() else { return };
+        for (who, remove) in run.cast {
+            if remove {
+                self.ents[who].removed = true;
+            }
+        }
+        if run_thread {
+            let thread = self.ents[run.ent].on_end.clone();
+            self.start_thread(&thread, None);
+        }
+    }
+}
+
+fn tick_cinematic(world: &mut World, _assets: &mut Assets) {
+    let now = world.time;
+    let Some(run) = &mut world.cin_run else { return };
+    let frame = run.frame(now);
+    if now - run.start >= run.length {
+        world.end_cinematic(true);
+        return;
+    }
+    let mut fade = None;
+    while let Some(&(at, out, into)) = run.fades.get(run.next_fade) {
+        if at as f32 > frame {
+            break;
+        }
+        run.next_fade += 1;
+        if into > 0. {
+            fade = Some(Fade { from: 1., to: 0., start: now, time: into, colour: Vec3::ZERO });
+        } else if out > 0. {
+            fade = Some(Fade { from: 0., to: 1., start: now, time: out, colour: Vec3::ZERO });
+        }
+    }
+    if fade.is_some() {
+        world.set_fade(fade);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::actors::fsm::{expand, StateMap};
+
+    fn world() -> (World, Assets) {
+        let mut world = World::default();
+        world.player_health = 100.;
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        (world, Assets::fixture())
+    }
+
+    fn cast(world: &mut World, assets: &mut Assets, clips: &[(&str, usize)], actor_type: &str, map: Option<&str>) -> usize {
+        let id = world.add_named(Ent { name: "who".into(), class: "actor".into(), solid: true, ..Default::default() });
+        let rig = Rc::new(Rig::fixture(clips));
+        give_body(world, assets, id, rig, 1., None);
+        let actor = world.ents[id].actor.as_mut().unwrap();
+        actor.actor_type = actor_type.to_owned();
+        if let Some(text) = map {
+            let mut none = |_: &str| None;
+            world.library.insert("test.st", StateMap::parse(&expand(text, &mut none, 0)));
+            let actor = world.ents[id].actor.as_mut().unwrap();
+            actor.statemap = "test.st".into();
+            actor.ai = true;
+            actor.brain = Some(Box::new(crate::arena::script::brain::Brain::new()));
+        }
+        id
+    }
+
+    fn run(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, seconds: f32) {
+        for _ in 0..(seconds * 20.) as usize {
+            world.time += 0.05;
+            tick(world, assets, solid, Vec3::ZERO, 0.05);
+        }
+    }
+
+    #[test]
+    fn a_scripted_walk_ends_at_its_goal_and_waiters_are_released() {
+        let (mut world, mut assets) = world();
+        let id = cast(&mut world, &mut assets, &[("idle", 10), ("walk", 10)], "", None);
+        let goal = vec3(100., 0., 0.);
+        let mut actor = world.ents[id].actor.take().unwrap();
+        walk_to(&mut actor, &mut assets, goal, "walk");
+        world.ents[id].actor = Some(actor);
+        assert!(world.busy(id), "scripts wait on a walker");
+        run(&mut world, &mut assets, None, 5.);
+        assert!(!world.busy(id));
+        assert!(world.ents[id].origin.distance(goal) < 8., "{:?}", world.ents[id].origin);
+        assert_eq!(world.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "idle", "rests on arrival");
+    }
+
+    #[test]
+    fn a_walker_goes_at_the_speed_its_clip_travels() {
+        let (mut world, mut assets) = world();
+        let id = cast(&mut world, &mut assets, &[("walk", 10)], "", None);
+        let mut actor = world.ents[id].actor.take().unwrap();
+        walk_to(&mut actor, &mut assets, vec3(1000., 0., 0.), "walk");
+        world.ents[id].actor = Some(actor);
+        run(&mut world, &mut assets, None, 1.);
+        // The fixture's frames each travel 5 units, 20 frames a second.
+        assert!((world.ents[id].origin.x - 100.).abs() < 6., "{:?}", world.ents[id].origin);
+    }
+
+    #[test]
+    fn the_skin_follows_the_character_scale() {
+        let rig = Rc::new(Rig::fixture(&[("idle", 4)]));
+        let mut actor = Actor::new(rig, 2.);
+        let handle = Rc::new(std::cell::RefCell::new(actors::LiveSurface { positions: vec![], min: Vec3::ZERO, max: Vec3::ZERO }));
+        actor.live = vec![handle.clone()];
+        actor.skin(None, 0., true);
+        let surface = handle.borrow();
+        assert_eq!(surface.positions, [vec3(0., 0., 2.), vec3(2., 0., 2.), vec3(4., 0., 2.)]);
+        assert_eq!((surface.min, surface.max), (vec3(0., 0., 2.), vec3(4., 0., 2.)));
+    }
+
+    const MACHINE: &str = "state START\n{\n states\n {\n FIGHT : HAVE_ENEMY\n WAIT : default\n }\n}\nstate WAIT\n{\n states\n {\n FIGHT : HAVE_ENEMY\n }\n}\nstate FIGHT\n{\n states\n {\n WAIT : !HAVE_ENEMY\n }\n}\n";
+
+    fn master_state(world: &World, id: usize) -> String {
+        let brain = world.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
+        let layer = brain.master.as_ref().unwrap();
+        layer.map.states[layer.state].name.clone()
+    }
+
+    #[test]
+    fn an_enemy_notices_the_player_only_when_it_can_see_them() {
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+        w.ents[0].origin = vec3(500., 0., 0.);
+        run(&mut w, &mut assets, Some(&open), 1.);
+        assert_eq!(master_state(&w, id), "FIGHT");
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy, Some(0));
+
+        let wall = Solid::fixture(&[(vec3(200., -500., -100.), vec3(220., 500., 500.))]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+        w.ents[0].origin = vec3(500., 0., 0.);
+        run(&mut w, &mut assets, Some(&wall), 1.);
+        assert_eq!(master_state(&w, id), "WAIT", "the wall hides the player");
+    }
+
+    #[test]
+    fn a_friend_does_not_fight_the_player() {
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(MACHINE));
+        w.ents[0].origin = vec3(100., 0., 0.);
+        run(&mut w, &mut assets, Some(&open), 1.);
+        assert_eq!(master_state(&w, id), "WAIT");
+    }
+
+    #[test]
+    fn a_character_with_ai_off_keeps_the_clip_a_script_gave_it() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n legs\n {\n idle : default\n }\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("sit", 4)], "friend", Some(machine));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        command(&mut binding, id, "ai_off", &[]);
+        command(&mut binding, id, "anim", &[Value::Str("sit".into())]);
+        run(&mut w, &mut assets, Some(&open), 1.);
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "sit");
+    }
+
+    #[test]
+    fn a_script_clip_holds_off_a_working_machine_until_it_has_played() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n legs\n {\n idle : default\n }\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("wave", 40)], "friend", Some(machine));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        command(&mut binding, id, "anim", &[Value::Str("wave".into())]);
+        run(&mut w, &mut assets, Some(&open), 1.);
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "wave", "1 s into a 2 s clip");
+        run(&mut w, &mut assets, Some(&open), 1.5);
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "idle", "the machine resumes");
+    }
+
+    #[test]
+    fn enough_harm_kills_and_an_immortal_shrugs_it_off() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("death1", 4)], "enemy", Some(MACHINE));
+        w.ents[id].keys.insert("killthread".into(), "after".into());
+        w.hurt(id, 30., Some(0));
+        let actor = w.ents[id].actor.as_ref().unwrap();
+        assert_eq!(actor.health, 70.);
+        assert!(actor.brain.as_ref().unwrap().hurt, "it felt that");
+        w.hurt(id, 100., Some(0));
+        assert!(w.ents[id].actor.as_ref().unwrap().brain.is_none(), "no more thinking");
+        assert!(!w.ents[id].solid);
+        assert_eq!(w.take_threads(), [("after".to_owned(), Some(id))]);
+        run(&mut w, &mut assets, None, 0.1);
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "death1");
+
+        let other = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(MACHINE));
+        w.ents[other].actor.as_mut().unwrap().immortal = true;
+        w.hurt(other, 1000., Some(id));
+        assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 100.);
+    }
+
+    #[test]
+    fn harm_to_the_player_is_counted_and_stops_at_zero() {
+        let (mut w, _) = world();
+        w.hurt(0, 30., None);
+        assert_eq!(w.player_health, 70.);
+        w.hurt(0, 300., None);
+        assert_eq!(w.player_health, 0.);
+        assert_eq!(w.damage_taken, 330.);
+    }
+
+    #[test]
+    fn a_cinematic_camera_cuts_on_its_frames_and_looks_the_stored_way() {
+        // Camera 1 looks along +X; camera 2's stored turn is a quarter round, so it looks to -Y.
+        let still = |p: Vec3, r: Quat| Rc::new(vec![cin::Sample { position: p, rotation: r, fov: 40. }; 100]);
+        let run = CinRun {
+            ent: 0,
+            start: 0.,
+            length: 5.,
+            origin: vec3(1000., 0., 0.),
+            yaw: 0.,
+            cast: Vec::new(),
+            cuts: vec![(0, still(Vec3::X, Quat::IDENTITY)), (20, still(Vec3::Y, Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)))],
+            fades: Vec::new(),
+            next_fade: 0,
+        };
+        let first = run.view(0.5).unwrap();
+        assert_eq!(first.position, vec3(1001., 0., 0.));
+        assert!(first.yaw.abs() < 0.001);
+        let second = run.view(2.).unwrap();
+        assert_eq!(second.position, vec3(1000., 1., 0.));
+        assert!((second.yaw + std::f32::consts::FRAC_PI_2).abs() < 0.001, "{}", second.yaw);
+    }
+}

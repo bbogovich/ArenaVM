@@ -83,6 +83,10 @@ struct Layer {
     lit: bool,
 }
 struct Batch {
+    /// The surface it draws, for matching it to a clip's frames.
+    name: String,
+    /// A character's surface: vertices and bounds come from the actor layer, in its own space.
+    live: Option<crate::arena::actors::LiveHandle>,
     face_side: crate::materials::FaceSide,
     motion: Option<crate::sky_sequence::Motion>,
     full_indices: Vec<u16>,
@@ -121,6 +125,16 @@ pub struct Scene {
     sky_motion: Option<crate::sky_sequence::Motion>,
     sky_props: Vec<Batch>,
     sky_backdrop: Option<Texture2D>,
+    bank: Option<Bank>,
+    /// Definitions of placed models scripts can reach, for playing their clips.
+    clip_models: BTreeMap<usize, String>,
+}
+/// What it takes to dress something new during play.
+struct Bank {
+    specs: BTreeMap<String, texture::MaterialSpec>,
+    cache: BTreeMap<String, Texture2D>,
+    fallback: Texture2D,
+    white: Texture2D,
 }
 #[derive(Default, Clone, Copy, serde::Serialize)]
 pub struct DrawStats {
@@ -519,6 +533,14 @@ fn draw_batch(
     context: &mut DrawContext<'_>,
 ) {
     context.stats.batches += 1;
+    let live = batch.live.clone();
+    if let Some(handle) = &live {
+        let surface = handle.borrow();
+        if surface.positions.is_empty() {
+            return;
+        }
+        batch.bounds = (surface.min, surface.max);
+    }
     let (min, max) = transform_bounds(batch.bounds.0, batch.bounds.1, transform, offset);
     // Visibility is about where a thing really is; in a sky pass `min` and `max` have been moved
     // to where the sky room appears to the viewer.
@@ -547,7 +569,7 @@ fn draw_batch(
     } else {
         // Inline movers and animated props are never culled from stale leaf membership.
         if can_cull
-            && batch.model.is_none()
+            && (batch.model.is_none() || live.is_some())
             // Bounds of a placed model cover all its frames, and it stays where the map put it.
             && (batch.animation.is_none() || crate::games::active().id != crate::games::GameId::Alice)
             && batch.parts.is_empty()
@@ -577,14 +599,18 @@ fn draw_batch(
         }
     }
     context.stats.triangles += batch.mesh.indices.len() / 3 * batch.layers.len();
+    let posed = live.as_ref().map(|handle| handle.borrow());
     for (j, (v, base)) in batch.mesh.vertices.iter_mut().zip(&batch.base).enumerate() {
         // Billboards use source UV corners to build geometry. Animated layer
         // UVs from the previous frame must not move or rotate those corners.
         v.uv = base.uv;
-        let mut p = batch
-            .animation
-            .as_ref()
-            .map_or(base.position, |animation| animation.position(j, time));
+        let mut p = match &posed {
+            Some(surface) => surface.positions.get(j).copied().unwrap_or(Vec3::ZERO),
+            None => batch
+                .animation
+                .as_ref()
+                .map_or(base.position, |animation| animation.position(j, time)),
+        };
         for deform in &batch.deforms {
             p = deform.position(p, batch.normals[j], base.uv, time);
         }
@@ -1226,6 +1252,8 @@ impl Scene {
                     }
                     let i = batches.len();
                     batches.push(Batch {
+                        live: None,
+                        name: String::new(),
                         face_side: crate::materials::FaceSide::Both,
                         motion: None,
                         full_indices: Vec::new(),
@@ -1314,6 +1342,8 @@ impl Scene {
             let vertices = shape.vertices(rope.origin, Quat::IDENTITY);
             let count = vertices.len();
             batches.push(Batch {
+                live: None,
+                name: String::new(),
                 face_side: crate::materials::FaceSide::Both,
                 motion: None,
                 full_indices: Vec::new(),
@@ -1342,10 +1372,11 @@ impl Scene {
             });
         }
         let mut sky_props = Vec::new();
+        let mut clip_models = BTreeMap::new();
         let decoration_start = batches.len();
         let decorations = crate::decorations::Catalog::load(assets, &map, name)?;
         println!("Decorations {name}: {} placements, {} baked duplicates avoided, {} scripted props deferred", decorations.placements.len(), decorations.baked, decorations.deferred.len());
-        for placement in &decorations.placements {
+        for placement in decorations.placements.iter().filter(|p| !p.live) {
             let def = &placement.model.def;
             for surface in &placement.model.surfaces {
                 let skin = def
@@ -1396,7 +1427,12 @@ impl Scene {
                 for n in &mut normals {
                     *n = n.normalize_or_zero();
                 }
+                if let Some(id) = placement.parent {
+                    clip_models.insert(id, placement.name.clone());
+                }
                 let batch = Batch {
+                    live: None,
+                    name: surface.name.clone(),
                     face_side: if placement.sky {
                         spec.map_or(crate::materials::FaceSide::Front, |s| s.face_side)
                     } else {
@@ -1431,6 +1467,8 @@ impl Scene {
                             frame_time: placement.model.frame_time,
                             transform: placement.pose,
                             scale: placement.scale,
+                            start: 0.,
+                            looping: true,
                         }
                     }),
                     center: placement.pose.translation,
@@ -1536,7 +1574,125 @@ impl Scene {
             sky_props,
             sky_backdrop: (name == "fortress1")
                 .then(|| Texture2D::from_rgba8(1, 1, &[0, 0, 0, 255])),
+            bank: Some(Bank { specs, cache, fallback, white }),
+            clip_models,
         })
+    }
+    /// A script told a prop with vertex animation to play a clip.
+    pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool {
+        let batch_id = crate::arena::script::world::PLACED_BASE + id;
+        let Some(path) = self.clip_models.get(&batch_id).cloned() else { return false };
+        let Some(model) = crate::arena::models::vertex_clip(assets, &path, clip) else { return false };
+        for surface in model.surfaces {
+            let frames = Rc::new(surface.frames);
+            for batch in self.batches.iter_mut().filter(|b| b.model == Some(batch_id)) {
+                let Some(animation) = &mut batch.animation else {
+                    continue;
+                };
+                if batch.name == surface.name && frames.first().is_some_and(|f| f.len() == animation.positions[0].len()) {
+                    animation.positions = frames.clone();
+                    animation.frame_time = model.frame_time;
+                    animation.start = time;
+                    animation.looping = looping;
+                }
+            }
+        }
+        true
+    }
+    /// Batches for a character, drawn wherever the world says entity `id` stands. The handles
+    /// are for its body to write its vertices into.
+    pub fn add_live(
+        &mut self,
+        assets: &mut Assets,
+        id: usize,
+        rig: &crate::arena::actors::rig::Rig,
+    ) -> Vec<crate::arena::actors::LiveHandle> {
+        let mut handles = Vec::new();
+        let mut fresh_material = false;
+        let Some(bank) = &mut self.bank else { return handles };
+        for &index in &rig.drawn {
+            let surface = &rig.skeleton.surfaces[index];
+            let handle = Rc::new(std::cell::RefCell::new(crate::arena::actors::LiveSurface {
+                positions: Vec::new(),
+                min: Vec3::ZERO,
+                max: Vec3::ZERO,
+            }));
+            handles.push(handle.clone());
+            let Some(skin) = rig.skins.get(&surface.name).or_else(|| rig.skins.get("all")) else { continue };
+            let skin = skin.to_ascii_lowercase();
+            let name = if bank.specs.contains_key(&skin) || skin.contains('/') {
+                skin
+            } else {
+                format!("{}/{skin}", rig.dir)
+            };
+            let spec = bank
+                .specs
+                .get(&name)
+                .or_else(|| bank.specs.get(name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s)))
+                .cloned();
+            let layers = match load_layers(
+                assets,
+                &name,
+                spec.as_ref(),
+                &bank.specs,
+                &mut bank.cache,
+                &bank.fallback,
+                &bank.white,
+                &mut self.missing,
+            ) {
+                Ok(layers) => layers,
+                Err(error) => {
+                    println!("Skin {name}: {error:#}");
+                    continue;
+                }
+            };
+            let vertices = surface
+                .vertices
+                .iter()
+                .map(|v| Vertex { position: Vec3::ZERO, uv: v.uv, color: [255; 4], normal: Vec4::ZERO })
+                .collect::<Vec<_>>();
+            // Each blend takes a pipeline, and only so many are allowed, so a level builds just
+            // the ones it uses. A character can bring one the level had no use for.
+            for layer in &layers {
+                let slot = layer.material;
+                let base = slot % BLEND_COUNT;
+                let stand_in = if slot >= BLEND_COUNT { base } else { 0 };
+                if slot != stand_in && Rc::ptr_eq(&self.materials[slot], &self.materials[stand_in]) {
+                    match world_material(slot) {
+                        Ok(material) => {
+                            self.bound_materials.push(material.clone());
+                            self.materials[slot] = material;
+                            fresh_material = true;
+                        }
+                        Err(error) => println!("Blend {slot}: {error:#}"),
+                    }
+                }
+            }
+            self.batches.push(Batch {
+                name: surface.name.clone(),
+                live: Some(handle),
+                face_side: crate::materials::FaceSide::Both,
+                motion: None,
+                full_indices: surface.indices.clone(),
+                parts: Vec::new(),
+                bounds: (Vec3::ZERO, Vec3::ZERO),
+                detail: Vec::new(),
+                animation: None,
+                base: vertices.clone(),
+                normals: vec![Vec3::Z; vertices.len()],
+                mesh: Mesh { vertices, indices: surface.indices.clone(), texture: None },
+                deforms: spec.map(|s| s.deforms).unwrap_or_default(),
+                sky: false,
+                portal: false,
+                layers,
+                center: Vec3::ZERO,
+                model: Some(crate::arena::script::world::PLACED_BASE + id),
+            });
+        }
+        if fresh_material {
+            self.bind_atlas();
+        }
+        handles
     }
     pub fn update_ropes(
         &mut self,
@@ -1828,6 +1984,8 @@ pub async fn check_layers(scene: &Scene) -> Result<()> {
         })
         .collect::<Vec<_>>();
         let mut b = Batch {
+            live: None,
+            name: String::new(),
             face_side: crate::materials::FaceSide::Both,
             motion: None,
             full_indices: vec![0, 1, 2, 0, 2, 3],

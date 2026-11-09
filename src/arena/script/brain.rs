@@ -1,0 +1,655 @@
+//! Running a character's state machines: which state it is in, what its conditions see, and its
+//! behaviours. The machines themselves are the game's; this is what their words mean.
+use super::acting::Weapon;
+use super::world::{Event, World};
+use crate::arena::actors::fsm::{Call, Cond, Rule, StateMap};
+use crate::arena::actors::nav::{kind, Nav};
+use crate::arena::actors::{Actor, Walk};
+use crate::assets::Assets;
+use crate::collision::World as Solid;
+use macroquad::prelude::*;
+use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
+
+/// How often a character reconsiders, in seconds.
+const THINK: f32 = 0.1;
+/// How often it looks round for someone to fight.
+const LOOK: f32 = 0.5;
+/// How far it can notice an enemy if nothing sets otherwise.
+const VISION: f32 = 1500.;
+/// Past this from the player, a character waits.
+const ACTIVE_RANGE: f32 = 4000.;
+const HEIGHT: Vec3 = vec3(0., 0., 56.);
+
+pub struct Layer {
+    pub map: Rc<StateMap>,
+    pub state: usize,
+    entered: f32,
+    limit: Option<f32>,
+}
+
+struct Running {
+    call: Call,
+    start: f32,
+    moving: bool,
+}
+
+#[derive(Default)]
+pub struct Brain {
+    pub master: Option<Layer>,
+    pub package: Option<Layer>,
+    behavior: Option<Running>,
+    result: Option<bool>,
+    torso: Option<Running>,
+    torso_result: Option<bool>,
+    pub enemy: Option<usize>,
+    pub vars: BTreeMap<String, f32>,
+    next_think: f32,
+    next_look: f32,
+    pub hurt: bool,
+    pub hurt_by_player: bool,
+    pub stage: i32,
+    node: Option<usize>,
+    pub vision: f32,
+    pub follow_range: (f32, f32),
+    next_shot: f32,
+    pub was_stalled: f32,
+}
+
+impl Brain {
+    pub fn new() -> Self {
+        Self { vision: VISION, follow_range: (384., 256.), ..Self::default() }
+    }
+}
+
+/// The files of behaviour on disc, read once for each level.
+#[derive(Default)]
+pub struct Library {
+    pub packages: Option<BTreeMap<String, String>>,
+    maps: BTreeMap<String, Option<Rc<StateMap>>>,
+}
+
+#[cfg(test)]
+impl Library {
+    pub fn insert(&mut self, path: &str, map: StateMap) {
+        self.maps.insert(path.to_owned(), Some(Rc::new(map)));
+    }
+}
+
+pub fn state_map(world: &mut World, assets: &mut Assets, path: &str) -> Option<Rc<StateMap>> {
+    let key = path.replace('\\', "/").to_ascii_lowercase();
+    if let Some(found) = world.library.maps.get(&key) {
+        return found.clone();
+    }
+    let map = assets.read(&key).ok().map(|bytes| {
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let mut read = |p: &str| {
+            let p = p.to_ascii_lowercase();
+            assets.read(&p).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+        };
+        Rc::new(StateMap::parse(&crate::arena::actors::fsm::expand(&text, &mut read, 0)))
+    });
+    world.library.maps.insert(key, map.clone());
+    map
+}
+
+fn package(world: &mut World, assets: &mut Assets, name: &str) -> Option<Rc<StateMap>> {
+    if world.library.packages.is_none() {
+        let list = assets.read("global/behaviorpackages.txt").ok().map_or_else(BTreeMap::new, |b| {
+            crate::arena::actors::fsm::parse_packages(&String::from_utf8_lossy(&b))
+        });
+        world.library.packages = Some(list);
+    }
+    let path = world.library.packages.as_ref()?.get(&name.to_ascii_lowercase())?.clone();
+    state_map(world, assets, &path)
+}
+
+struct Context<'a> {
+    world: &'a mut World,
+    assets: &'a mut Assets,
+    solid: Option<&'a Solid>,
+    id: usize,
+    actor: &'a mut Actor,
+    brain: &'a mut Brain,
+}
+
+/// One step of a character's mind, for those who have one.
+pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor) {
+    // With AI off a character is the script's: its machine must not pose it or move it.
+    if !actor.ai || world.time < actor.scripted_until {
+        return;
+    }
+    let Some(mut brain) = actor.brain.take() else { return };
+    let now = world.time;
+    let near = world.ents[world.player].origin.distance(world.ents[id].origin) < ACTIVE_RANGE;
+    if now >= brain.next_think && near && !world.ents[id].hidden && world.cin_run.is_none() {
+        brain.next_think = now + THINK;
+        let mut cx = Context { world, assets, solid, id, actor, brain: &mut brain };
+        cx.step();
+    }
+    actor.brain = Some(brain);
+}
+
+impl Context<'_> {
+    fn step(&mut self) {
+        let now = self.world.time;
+        if now >= self.brain.next_look {
+            self.brain.next_look = now + LOOK;
+            self.look_round();
+        }
+        if self.brain.master.is_none() {
+            let path = self.actor.statemap.clone();
+            if let Some(map) = state_map(self.world, self.assets, &path) {
+                self.enter(true, map, "START");
+            }
+        }
+        self.run_behaviors();
+        let ignoring = self
+            .brain
+            .package
+            .as_ref()
+            .is_some_and(|l| l.map.states[l.state].ignore_global);
+        if !ignoring {
+            self.transitions(true);
+        }
+        self.transitions(false);
+    }
+    fn distance_to(&self, other: usize) -> f32 {
+        self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
+    }
+    fn sees(&self, other: usize) -> bool {
+        let Some(solid) = self.solid else { return false };
+        let a = self.world.ents[self.id].origin + HEIGHT;
+        let b = self.world.ents[other].origin + HEIGHT;
+        let trace = solid.sweep(a, b, Vec3::splat(1.));
+        !trace.start_solid && trace.fraction >= 1.
+    }
+    fn alive(&self, other: usize) -> bool {
+        let e = &self.world.ents[other];
+        !e.removed && !e.hidden && e.actor.as_ref().is_none_or(|a| a.health > 0.)
+    }
+    fn is_enemy_of_mine(&self, other: usize) -> bool {
+        if other == self.world.player {
+            return self.actor.actor_type == "enemy";
+        }
+        let Some(them) = self.world.ents[other].actor.as_ref() else { return false };
+        match self.actor.actor_type.as_str() {
+            "enemy" => matches!(them.actor_type.as_str(), "teammate" | "friend"),
+            "teammate" | "friend" => them.actor_type == "enemy",
+            _ => false,
+        }
+    }
+    fn look_round(&mut self) {
+        if let Some(enemy) = self.brain.enemy {
+            if self.alive(enemy) && self.distance_to(enemy) < self.brain.vision * 1.5 {
+                return;
+            }
+            self.brain.enemy = None;
+        }
+        if !self.actor.ai {
+            return;
+        }
+        let mut best: Option<(f32, usize)> = None;
+        for other in 0..self.world.ents.len() {
+            if other == self.id || !self.is_enemy_of_mine(other) || !self.alive(other) {
+                continue;
+            }
+            let d = self.distance_to(other);
+            if d <= self.brain.vision && best.is_none_or(|(b, _)| d < b) && self.sees(other) {
+                best = Some((d, other));
+            }
+        }
+        self.brain.enemy = best.map(|(_, e)| e);
+    }
+    fn rule_passes(&mut self, rule: &Rule) -> bool {
+        rule.conds.iter().all(|c| {
+            let value = self.condition(c);
+            value != c.negate
+        })
+    }
+    fn first_passing(&mut self, rules: &[Rule]) -> Option<String> {
+        rules.iter().find(|r| self.rule_passes(r)).map(|r| r.target.clone())
+    }
+    fn transitions(&mut self, master: bool) {
+        for _ in 0..8 {
+            let layer = if master { &self.brain.master } else { &self.brain.package };
+            let Some(layer) = layer else { return };
+            let map = layer.map.clone();
+            let state = &map.states[layer.state];
+            let Some(target) = self.first_passing(&state.rules) else { return };
+            self.leave(master);
+            self.enter(master, map.clone(), &target);
+        }
+    }
+    fn leave(&mut self, master: bool) {
+        let layer = if master { &self.brain.master } else { &self.brain.package };
+        let Some(layer) = layer else { return };
+        let exit = layer.map.states[layer.state].exit.clone();
+        for call in &exit {
+            self.command(call);
+        }
+    }
+    fn enter(&mut self, master: bool, map: Rc<StateMap>, name: &str) {
+        // A machine with no START begins at its first state.
+        let Some(state) = map.find(name).or_else(|| (name == "START" && !map.states.is_empty()).then_some(0)) else {
+            let path = self.actor.statemap.clone();
+            *self.world.unknown.entry(format!("ai: no state {name} ({path})")).or_default() += 1;
+            return;
+        };
+        let now = self.world.time;
+        let data = map.states[state].clone();
+        let limit = data.time.map(|(a, b)| {
+            now + if b > a { macroquad::rand::gen_range(a, b) } else { a }
+        });
+        let layer = Layer { map, state, entered: now, limit };
+        if master {
+            self.brain.master = Some(layer);
+        } else {
+            self.brain.package = Some(layer);
+            self.brain.hurt = false;
+        }
+        if !master {
+            self.brain.result = None;
+            self.brain.torso_result = None;
+            self.brain.behavior = None;
+            self.brain.torso = None;
+        }
+        if let Some(clip) = self.first_passing(&data.legs) {
+            let same = self.actor.body.as_ref().is_some_and(|t| t.name == clip.to_ascii_lowercase());
+            if !same {
+                self.actor.play(self.assets, &clip, true);
+            }
+            self.actor.walk = None;
+        }
+        if let Some(clip) = self.first_passing(&data.torso) {
+            self.actor.play_torso(self.assets, &clip, true);
+        }
+        for call in &data.entry {
+            self.command(call);
+        }
+        if let Some(call) = data.behavior {
+            self.start_behavior(call);
+        }
+        if let Some(call) = data.torso_behavior {
+            self.brain.torso = Some(Running { call, start: now, moving: false });
+        }
+    }
+    fn number(args: &[String], i: usize, or: f32) -> f32 {
+        args.get(i).and_then(|a| a.parse().ok()).unwrap_or(or)
+    }
+    fn counted(&mut self, kind: &str, name: &str) {
+        *self.world.unknown.entry(format!("ai {kind}: {name}")).or_default() += 1;
+    }
+    fn command(&mut self, call: &Call) {
+        let now = self.world.time;
+        let a = call.args.first().map(String::as_str).unwrap_or("");
+        match call.name.as_str() {
+            "usebehaviorpackage" | "childusebehaviorpackage" => {
+                if let Some(map) = package(self.world, self.assets, a) {
+                    self.leave(false);
+                    self.enter(false, map, "START");
+                } else {
+                    self.counted("package", a);
+                }
+            }
+            "setvartime" => {
+                self.brain.vars.insert(a.to_ascii_lowercase(), now);
+            }
+            "setvar" => {
+                self.brain.vars.insert(a.to_ascii_lowercase(), Self::number(&call.args, 1, 0.));
+            }
+            "selectclosestenemy" | "evaluateenemies" => self.look_round(),
+            "clearcurrentenemy" | "forgetenemies" => self.brain.enemy = None,
+            "attackplayer" => self.brain.enemy = Some(self.world.player),
+            "turntowardsenemy" => {
+                if let Some(enemy) = self.brain.enemy {
+                    self.face(self.world.ents[enemy].origin);
+                }
+            }
+            "turntowardsplayer" => self.face(self.world.ents[self.world.player].origin),
+            "gotonextstage" => self.brain.stage += 1,
+            "gotostage" => self.brain.stage = Self::number(&call.args, 0, 0.) as i32,
+            "runthread" => self.world.start_thread(a, Some(self.id)),
+            "playsound" => {
+                let origin = self.world.ents[self.id].origin;
+                self.world.events.push(Event::Sound(super::world::sound_path(a), origin));
+            }
+            "visiondistance" => self.brain.vision = Self::number(&call.args, 0, VISION),
+            "actortype" => self.actor.actor_type = a.to_ascii_lowercase(),
+            "setmasterstate" => {
+                if let Some(map) = self.brain.master.as_ref().map(|l| l.map.clone()) {
+                    self.leave(true);
+                    self.enter(true, map, a);
+                }
+            }
+            "useactorweapon" => self.actor.weapon = a.to_ascii_lowercase(),
+            "cleartorsoanim" | "resettorso" => self.actor.torso = None,
+            "headwatchtarget" => {
+                self.actor.head_target = match a.to_ascii_lowercase().as_str() {
+                    "enemy" => self.brain.enemy,
+                    "player" => Some(self.world.player),
+                    _ => None,
+                };
+            }
+            // Bookkeeping that nothing else reads yet; they change nothing a player would see.
+            "incontext" | "setposturestate" | "printmessage" | "groupattack" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "setactorflag" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
+            other => self.counted("command", other),
+        }
+    }
+    fn face(&mut self, point: Vec3) {
+        let d = point - self.world.ents[self.id].origin;
+        if d.truncate().length() > 1. {
+            self.actor.turn = Some(d.y.atan2(d.x).to_degrees());
+        }
+    }
+    fn enemy_point(&self) -> Option<Vec3> {
+        self.brain.enemy.map(|e| self.world.ents[e].origin)
+    }
+    fn go(&mut self, point: Vec3, clip: &str) -> bool {
+        let Some(solid) = self.solid else { return false };
+        let from = self.world.ents[self.id].origin;
+        let Some(path) = self.world.nav.route(solid, from, point) else { return false };
+        self.walk_path(path, clip);
+        true
+    }
+    fn walk_path(&mut self, path: VecDeque<Vec3>, clip: &str) {
+        let clip = if clip.is_empty() { "walk" } else { clip };
+        if self.actor.play(self.assets, clip, true) || self.actor.body.is_some() {
+            self.actor.walk = Some(Walk { path, clip: clip.to_owned(), after: None, careful: true, stalled: 0., failed: false });
+        }
+    }
+    /// A place to walk towards in a random direction, as far as is clear.
+    fn random_point(&self, far: f32, near: f32) -> Option<Vec3> {
+        let solid = self.solid?;
+        let from = self.world.ents[self.id].origin;
+        for _ in 0..6 {
+            let angle = macroquad::rand::gen_range(0., std::f32::consts::TAU);
+            let distance = macroquad::rand::gen_range(near.min(far), far.max(near));
+            let goal = from + vec3(angle.cos(), angle.sin(), 0.) * distance;
+            if Nav::clear(solid, from, goal) {
+                return Some(goal);
+            }
+        }
+        None
+    }
+    fn start_behavior(&mut self, call: Call) {
+        let now = self.world.time;
+        let clip = call.args.first().cloned().unwrap_or_default();
+        let number = |i: usize, or: f32| Self::number(&call.args, i, or);
+        let mut moving = false;
+        match call.name.as_str() {
+            "closeinonenemy" => {
+                if let Some(point) = self.enemy_point() {
+                    moving = self.go(point, &clip);
+                }
+                if !moving {
+                    self.brain.result = Some(false);
+                }
+            }
+            "closeinonplayer" | "groupfollow" => {
+                let point = self.world.ents[self.world.player].origin;
+                let clip = if call.name == "groupfollow" { "run".to_owned() } else { clip.clone() };
+                moving = self.go(point, &clip);
+                if !moving {
+                    self.brain.result = Some(false);
+                }
+            }
+            "moverandomdirection" | "wander" => {
+                match self.random_point(number(1, 256.), number(2, 96.)) {
+                    Some(point) => {
+                        self.walk_path(VecDeque::from([point]), &clip);
+                        moving = true;
+                    }
+                    None => self.brain.result = Some(false),
+                }
+            }
+            "backawayfromenemy" => {
+                let from = self.world.ents[self.id].origin;
+                let goal = self.enemy_point().map(|e| from + (from - e).normalize_or_zero() * number(1, 96.));
+                match (goal, self.solid) {
+                    (Some(goal), Some(solid)) if Nav::clear(solid, from, goal) => {
+                        self.walk_path(VecDeque::from([goal]), &clip);
+                        moving = true;
+                    }
+                    _ => self.brain.result = Some(false),
+                }
+            }
+            "gotocurrenthelpernode" | "gotohelpernode" | "patrol" | "work" | "gotoliftposition" => {
+                if call.name == "patrol" {
+                    self.next_patrol_node();
+                } else if call.name == "work" && self.brain.node.is_none() {
+                    let from = self.world.ents[self.id].origin;
+                    self.brain.node = self.world.nav.helper(from, 512., 0, true, self.id);
+                }
+                let point = self.brain.node.map(|n| self.world.nav.nodes[n].origin);
+                match point {
+                    Some(point) => {
+                        moving = self.go(point, &clip);
+                        if !moving {
+                            self.brain.result = Some(false);
+                        }
+                    }
+                    None => self.brain.result = Some(false),
+                }
+            }
+            "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" => {
+                if let Some(point) = self.enemy_point() {
+                    self.face(point);
+                }
+                let weapon_clip = format!("{}_fire", self.actor.weapon);
+                let chosen = if clip.is_empty() { weapon_clip } else { clip.clone() };
+                if !self.actor.play(self.assets, &chosen, false) {
+                    self.shoot_now();
+                    self.brain.result = Some(true);
+                }
+            }
+            "playanim" => {
+                self.actor.play(self.assets, &clip, false);
+            }
+            "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "movefromconeoffire" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
+            other => self.counted("behavior", other),
+        }
+        self.brain.behavior = Some(Running { call, start: now, moving });
+    }
+    /// On along a patrol route: its node's target, or the nearest one to start from.
+    fn next_patrol_node(&mut self) {
+        let from = self.world.ents[self.id].origin;
+        let next = self.brain.node.and_then(|n| {
+            let target = self.world.nav.nodes[n].target.clone();
+            self.world.nav.by_name(&target)
+        });
+        self.brain.node = next.or_else(|| self.world.nav.helper(from, 1024., kind::PATROL, false, self.id));
+    }
+    fn run_behaviors(&mut self) {
+        let now = self.world.time;
+        if let Some(running) = &self.brain.behavior {
+            let (name, args, start, moving) = (running.call.name.clone(), running.call.args.clone(), running.start, running.moving);
+            let number = |i: usize, or: f32| Self::number(&args, i, or);
+            if self.brain.result.is_none() {
+                match name.as_str() {
+                    _ if moving => {
+                        if self.actor.walk.as_ref().is_some_and(|w| w.failed) {
+                            self.actor.walk = None;
+                            self.brain.result = Some(false);
+                        } else if self.actor.walk.is_none() {
+                            self.brain.result = Some(true);
+                        } else if name == "closeinonenemy" {
+                            let close = self.brain.enemy.is_some_and(|e| self.distance_to(e) <= number(1, 256.));
+                            if close {
+                                self.actor.walk = None;
+                                self.actor.rest(self.assets);
+                                self.brain.result = Some(true);
+                            }
+                        } else if name == "closeinonplayer" || name == "groupfollow" {
+                            let wanted = if name == "groupfollow" { number(0, 256.) } else { number(1, 256.) };
+                            if self.distance_to(self.world.player) <= wanted {
+                                self.actor.walk = None;
+                                self.actor.rest(self.assets);
+                                self.brain.result = Some(true);
+                            }
+                        }
+                    }
+                    "watchentity" | "rotatetoentity" => {
+                        if let Some(point) = self.enemy_point() {
+                            self.face(point);
+                        }
+                        if now - start >= number(0, 1.) {
+                            self.brain.result = Some(true);
+                        }
+                    }
+                    "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" | "playanim" => {
+                        if self.actor.body.as_ref().is_none_or(|t| t.done()) {
+                            self.brain.result = Some(true);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some(torso) = &self.brain.torso {
+            if torso.call.name == "torsoaimandfireweapon" && self.brain.torso_result.is_none() {
+                let target = self.brain.enemy.filter(|e| self.sees(*e));
+                match target {
+                    Some(enemy) => {
+                        self.face(self.world.ents[enemy].origin);
+                        let clip = format!("{}_fire", self.actor.weapon);
+                        let playing = self.actor.torso.as_ref().is_some_and(|t| t.name == clip);
+                        if !playing && !self.actor.play_torso(self.assets, &clip, true) && now >= self.brain.next_shot {
+                            self.shoot_now();
+                        }
+                    }
+                    None => {
+                        self.actor.torso = None;
+                        self.brain.torso_result = Some(false);
+                    }
+                }
+            }
+        }
+    }
+    /// A shot for a character with no firing clip to say when.
+    fn shoot_now(&mut self) {
+        self.brain.next_shot = self.world.time + 1.;
+        if self.actor.weapon.is_empty() || self.actor.weapon == "none" {
+            return;
+        }
+        let enemy = self.brain.enemy;
+        fire(self.world, self.assets, self.solid, self.id, self.actor, enemy);
+    }
+    fn have_path_to_enemy(&mut self) -> bool {
+        let Some(point) = self.enemy_point() else { return false };
+        let Some(solid) = self.solid else { return false };
+        let from = self.world.ents[self.id].origin;
+        self.world.nav.route(solid, from, point).is_some()
+    }
+    fn helper_in_range(&mut self, range: f32, kind_flag: u32, work: bool) -> bool {
+        let from = self.world.ents[self.id].origin;
+        let found = self.world.nav.helper(from, range, kind_flag, work, self.id);
+        if found.is_some() {
+            self.brain.node = found;
+        }
+        found.is_some()
+    }
+    fn condition(&mut self, c: &Cond) -> bool {
+        let now = self.world.time;
+        let number = |i: usize, or: f32| Self::number(&c.args, i, or);
+        let first = c.args.first().map(String::as_str).unwrap_or("");
+        let enemy_range = self.brain.enemy.map(|e| self.distance_to(e));
+        match c.name.as_str() {
+            "IN_AI_MODE" => self.actor.ai,
+            "HAVE_ENEMY" => self.brain.enemy.is_some(),
+            "TIME_DONE" => self
+                .brain
+                .package
+                .as_ref()
+                .and_then(|l| l.limit)
+                .is_none_or(|t| now >= t),
+            "ANIM_DONE" => self.actor.body.as_ref().is_none_or(|t| t.done()),
+            "POSTURE_ANIM_DONE" | "TORSO_ANIM_DONE" => true,
+            "BEHAVIOR_SUCCESS" => self.brain.result == Some(true),
+            "BEHAVIOR_FAILED" => self.brain.result == Some(false),
+            "BEHAVIOR_DONE" => self.brain.result.is_some(),
+            "TORSO_BEHAVIOR_DONE" => self.brain.torso_result.is_some(),
+            "TORSO_BEHAVIOR_FAILED" => self.brain.torso_result == Some(false),
+            "CHANCE" => macroquad::rand::gen_range(0f32, 1.) < number(0, 0.5),
+            "RANGE" | "ENEMY_WITHIN_RANGE" | "ANY_ENEMY_IN_RANGE" => enemy_range.is_some_and(|d| d <= number(0, 256.)),
+            "PLAYER_RANGE" => self.distance_to(self.world.player) <= number(0, 256.),
+            "PLAYER_NEAR_ME" => self.distance_to(self.world.player) <= 128.,
+            "FOLLOW_TARGET_OUT_OF_RANGE" => self.distance_to(self.world.player) > self.brain.follow_range.0,
+            "WITHIN_FOLLOW_TARGET_MIN_RANGE" => self.distance_to(self.world.player) <= self.brain.follow_range.1,
+            "SHOW_PAIN" | "PAIN" | "SMALL_PAIN" | "ATTACKED" => self.brain.hurt,
+            "ATTACKED_BY_PLAYER" => self.brain.hurt_by_player,
+            "ACTORTYPE" => self.actor.actor_type.eq_ignore_ascii_case(first),
+            "SHOULD_DO_ACTION" => {
+                let chance = self.actor.tendencies.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.);
+                chance > 0. && macroquad::rand::gen_range(0f32, 1.) < chance
+            }
+            "HAVE_PATH_TO_ENEMY" => self.have_path_to_enemy(),
+            "CAN_ATTACK_ENEMY" | "CAN_SHOOT_ENEMY" | "CAN_SEE_ENEMY" | "ALLOWED_TO_MELEE_ENEMY" => {
+                self.brain.enemy.is_some_and(|e| self.sees(e))
+            }
+            "CAN_SEE_PLAYER" => self.sees(self.world.player),
+            "HAVE_ACTIVE_WEAPON" => !self.actor.weapon.is_empty() && self.actor.weapon != "none",
+            "HEALTH" => self.actor.health < number(0, 0.),
+            "HEALTH_PERCENT_LESS_THAN" => self.actor.health / self.actor.max_health.max(1.) * 100. < number(0, 0.),
+            "STAGE" => self.brain.stage == number(0, 0.) as i32,
+            "VALID_WORK_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), 0, true),
+            "VALID_PATROL_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::PATROL, false),
+            "VALID_COMBAT_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COMBAT, false),
+            "VALID_COVER_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COVER, false),
+            "VALID_CUSTOM_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::CUSTOM, false),
+            "CHECK_VAR_TIME_DIFFERENCE" => {
+                now - self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) > number(1, 0.)
+            }
+            "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
+            "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" | "ACTIVATION_DELAY_DONE" => true,
+            "TALKING" => self.world.ents[self.id].speaking_until > now,
+            // What these watch for doesn't happen yet: no bone damage, no fire from the player.
+            "BONE_DAMAGED" | "REGION_DAMAGED" | "MOD" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "IN_THE_WAY" | "PLAYER_IN_CALL_VOLUME" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            other => {
+                self.counted("condition", other);
+                false
+            }
+        }
+    }
+}
+
+/// The weapon's shot, from what its definition says: a line to the target and its damage.
+pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>) {
+    let Some(weapon) = super::acting::weapon_info(world, assets, actor) else { return };
+    let origin = world.ents[id].origin;
+    if !weapon.sound.is_empty() {
+        world.events.push(Event::Sound(weapon.sound.clone(), origin));
+    }
+    let Some(target) = target else { return };
+    let from = origin + HEIGHT;
+    let raise = if target == world.player { HEIGHT } else { HEIGHT };
+    let to = world.ents[target].origin + raise;
+    if from.distance(to) > weapon.range {
+        return;
+    }
+    let mut end = to;
+    let mut clear = true;
+    if let Some(solid) = solid {
+        let trace = solid.sweep(from, to, Vec3::splat(1.));
+        if trace.fraction < 1. {
+            end = from.lerp(to, trace.fraction);
+            clear = false;
+        }
+    }
+    world.tracers.push((from, end, world.time + 0.08));
+    if clear && macroquad::rand::gen_range(0f32, 1.) < weapon.accuracy {
+        world.hurt(target, weapon.damage, Some(id));
+    }
+}
+
+/// A plain weapon when the definition is silent; every firing weapon in the data says.
+pub fn default_weapon() -> Weapon {
+    Weapon {
+        name: String::new(),
+        path: String::new(),
+        damage: 5.,
+        range: 2000.,
+        sound: String::new(),
+        accuracy: 0.5,
+    }
+}

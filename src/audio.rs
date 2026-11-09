@@ -648,6 +648,7 @@ struct FadingMusic {
 pub struct Audio {
     playback: Option<Playback>,
     voice: Option<Sink>,
+    voices_over: Vec<Sink>,
     music: Option<(Sink, Music)>,
     emitters: Vec<Emitter>,
     effects: Vec<Effect>,
@@ -701,6 +702,7 @@ impl Audio {
         Self {
             playback,
             voice: None,
+            voices_over: Vec::new(),
             music: None,
             emitters: Vec::new(),
             effects: Vec::new(),
@@ -1378,6 +1380,20 @@ impl Audio {
         });
         sink.append(Decoder::new(Cursor::new(bytes))?);
         Ok(Some(sink))
+    }
+    /// A line that plays over any other speech, as characters don't wait for each other.
+    pub fn speak_over(&mut self, assets: &mut Assets, path: &str) {
+        self.voices_over.retain(|sink| !sink.empty());
+        let Some(playback) = &self.playback else { return };
+        match assets.read(path).and_then(|b| Ok(Decoder::new(Cursor::new(b))?)) {
+            Ok(clip) => {
+                let sink = playback.sink();
+                sink.set_volume(if self.settings.muted { 0. } else { self.settings.effects });
+                sink.append(clip);
+                self.voices_over.push(sink);
+            }
+            Err(error) => eprintln!("Dialogue voice unavailable: {error:#}"),
+        }
     }
     pub fn speak_from(&mut self, assets: &mut Assets, path: &str, seconds: f32) {
         self.stop_voice();

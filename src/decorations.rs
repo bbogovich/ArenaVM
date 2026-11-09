@@ -36,6 +36,8 @@ pub struct Placement {
     pub scale: f32,
     pub parent: Option<usize>,
     pub sky: bool,
+    /// Posed in play by the game, not baked: the renderer leaves it to the actor layer.
+    pub live: bool,
 }
 impl Placement {
     pub fn point(&self, p: Vec3) -> Vec3 {
@@ -427,6 +429,7 @@ impl Catalog {
                 .filter(|s| s.is_finite() && *s > 0. && *s <= 100.).unwrap_or(1.);
             let mut pose = Transform { translation: origin, rotation: rotation(e) };
             pose.translation += pose.rotation * (model.offset * scale);
+            let placement_path = path.clone();
             let placement = Placement {
                 entity: id,
                 name: path,
@@ -435,6 +438,7 @@ impl Catalog {
                 // Named ones can be hidden and moved by scripts, so they take a transform.
                 parent: e.contains_key("targetname").then_some(crate::arena::script::world::PLACED_BASE + id),
                 sky: false,
+                live: models::is_live(assets, &placement_path, e),
                 model,
             };
             // The key is not always there, so also compare with the map's own vertices.
@@ -647,6 +651,7 @@ impl Catalog {
                 parent,
                 sky,
                 model: model_data,
+                live: false,
             };
             let baked_model = parent.unwrap_or(0);
             if baked

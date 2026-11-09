@@ -1,0 +1,250 @@
+//! Getting around: the map's path nodes as a graph, with edges tested the first time they are
+//! needed, and routes over it.
+use crate::collision::World as Solid;
+use macroquad::prelude::*;
+use std::collections::{BTreeMap, BinaryHeap, VecDeque};
+
+const REACH: f32 = 520.;
+const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
+const BODY_HALF: Vec3 = vec3(12., 12., 30.);
+/// Most nodes a search looks at before giving up for this tick.
+const SEARCH_LIMIT: usize = 800;
+
+#[derive(Clone, Debug, Default)]
+pub struct Node {
+    pub origin: Vec3,
+    pub name: String,
+    pub flags: u32,
+    pub helper: bool,
+    pub id: i32,
+    pub target: String,
+    pub anim: String,
+    pub angle: Option<f32>,
+}
+
+#[derive(Default)]
+pub struct Nav {
+    pub nodes: Vec<Node>,
+    edges: BTreeMap<usize, Vec<usize>>,
+    grid: BTreeMap<(i32, i32), Vec<usize>>,
+    /// Which helper nodes a character holds, so two don't crowd onto one.
+    pub reserved: BTreeMap<usize, usize>,
+}
+
+fn cell(p: Vec3) -> (i32, i32) {
+    ((p.x / REACH).floor() as i32, (p.y / REACH).floor() as i32)
+}
+
+/// Helper node kinds, from the flag each carries in the map: the flag agrees throughout with what
+/// the rest of the node holds (a chain of targets, a cover type, a node id).
+pub mod kind {
+    pub const COVER: u32 = 8;
+    pub const PATROL: u32 = 16;
+    pub const CUSTOM: u32 = 64;
+    pub const COMBAT: u32 = 128;
+}
+
+impl Nav {
+    pub fn from_entities(entities: &[BTreeMap<String, String>]) -> Self {
+        let mut nav = Self::default();
+        for e in entities {
+            let class = e.get("classname").map(String::as_str).unwrap_or("");
+            let helper = class == "info_helpernode";
+            if !helper && class != "info_pathnode" {
+                continue;
+            }
+            let Some(origin) = e.get("origin").and_then(|s| crate::interaction::vector(s)) else { continue };
+            let lookup = |key: &str| {
+                e.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.clone())
+            };
+            nav.add(Node {
+                origin,
+                name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
+                flags: lookup("spawnflags").and_then(|v| v.parse().ok()).unwrap_or(0),
+                helper,
+                id: lookup("nodeid").or_else(|| lookup("setnodeid")).and_then(|v| v.parse().ok()).unwrap_or(0),
+                target: lookup("target").map(|v| v.to_ascii_lowercase()).unwrap_or_default(),
+                anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
+                angle: lookup("angle").and_then(|v| v.parse().ok()),
+            });
+        }
+        nav
+    }
+    fn add(&mut self, node: Node) {
+        let at = self.nodes.len();
+        self.grid.entry(cell(node.origin)).or_default().push(at);
+        self.nodes.push(node);
+    }
+    fn around(&self, p: Vec3) -> impl Iterator<Item = usize> + '_ {
+        let (x, y) = cell(p);
+        (-1..=1).flat_map(move |dx| {
+            (-1..=1).flat_map(move |dy| {
+                self.grid.get(&(x + dx, y + dy)).into_iter().flatten().copied()
+            })
+        })
+    }
+    /// Can a body go in a straight line? Doors don't count: they open for those who come.
+    pub fn clear(solid: &Solid, a: Vec3, b: Vec3) -> bool {
+        let lift = Vec3::Z * 18.;
+        let trace = solid.ledge_trace(a + BODY_CENTER + lift, b + BODY_CENTER + lift, BODY_HALF);
+        !trace.start_solid && trace.fraction >= 1.
+    }
+    fn neighbours(&mut self, solid: &Solid, at: usize) -> Vec<usize> {
+        if let Some(found) = self.edges.get(&at) {
+            return found.clone();
+        }
+        let from = self.nodes[at].origin;
+        let near = self.around(from).filter(|&n| n != at).collect::<Vec<_>>();
+        let found = near
+            .into_iter()
+            .filter(|&n| {
+                let to = self.nodes[n].origin;
+                from.distance(to) <= REACH && (to.z - from.z).abs() < 200. && Self::clear(solid, from, to)
+            })
+            .collect::<Vec<_>>();
+        self.edges.insert(at, found.clone());
+        found
+    }
+    /// The nearest node a body at `p` can walk straight to.
+    pub fn nearest(&self, solid: &Solid, p: Vec3) -> Option<usize> {
+        let mut near = self.around(p).collect::<Vec<_>>();
+        near.sort_by(|a, b| {
+            self.nodes[*a].origin.distance_squared(p).total_cmp(&self.nodes[*b].origin.distance_squared(p))
+        });
+        near.into_iter().take(12).find(|&n| {
+            let to = self.nodes[n].origin;
+            (to.z - p.z).abs() < 200. && Self::clear(solid, p, to)
+        })
+    }
+    /// Points to walk through to get from `from` to `to`, or `None` if no way is known.
+    pub fn route(&mut self, solid: &Solid, from: Vec3, to: Vec3) -> Option<VecDeque<Vec3>> {
+        if from.distance(to) < 1024. && Self::clear(solid, from, to) {
+            return Some(VecDeque::from([to]));
+        }
+        let start = self.nearest(solid, from)?;
+        let goal = self.nearest(solid, to)?;
+        #[derive(PartialEq)]
+        struct Open(f32, usize);
+        impl Eq for Open {}
+        impl PartialOrd for Open {
+            fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+        impl Ord for Open {
+            fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+                other.0.total_cmp(&self.0)
+            }
+        }
+        let mut open = BinaryHeap::from([Open(0., start)]);
+        let mut cost = BTreeMap::from([(start, 0f32)]);
+        let mut came = BTreeMap::<usize, usize>::new();
+        let mut looked = 0;
+        let mut found = start == goal;
+        while let Some(Open(_, at)) = open.pop() {
+            if at == goal {
+                found = true;
+                break;
+            }
+            looked += 1;
+            if looked > SEARCH_LIMIT {
+                break;
+            }
+            let here = cost[&at];
+            for next in self.neighbours(solid, at) {
+                let step = self.nodes[at].origin.distance(self.nodes[next].origin);
+                if cost.get(&next).is_none_or(|c| here + step < *c) {
+                    cost.insert(next, here + step);
+                    came.insert(next, at);
+                    let guess = self.nodes[next].origin.distance(self.nodes[goal].origin);
+                    open.push(Open(here + step + guess, next));
+                }
+            }
+        }
+        if !found {
+            return None;
+        }
+        let mut path = VecDeque::from([to]);
+        let mut at = goal;
+        loop {
+            path.push_front(self.nodes[at].origin);
+            match came.get(&at) {
+                Some(&previous) => at = previous,
+                None => break,
+            }
+        }
+        Some(path)
+    }
+    /// The nearest free helper node of a kind within range. Work nodes are those with an animation.
+    pub fn helper(&self, p: Vec3, range: f32, kind: u32, work: bool, who: usize) -> Option<usize> {
+        self.nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.helper && n.origin.distance(p) <= range)
+            .filter(|(_, n)| if work { !n.anim.is_empty() } else { n.flags & kind != 0 })
+            .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
+            .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
+            .map(|(i, _)| i)
+    }
+    pub fn by_name(&self, name: &str) -> Option<usize> {
+        self.nodes.iter().position(|n| !name.is_empty() && n.name == name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entity(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+    }
+
+    fn sample() -> Nav {
+        Nav::from_entities(&[
+            entity(&[("classname", "info_pathnode"), ("origin", "0 0 0")]),
+            entity(&[("classname", "info_helpernode"), ("origin", "100 0 0"), ("spawnflags", "16"), ("target", "NEXT"), ("targetname", "Here")]),
+            entity(&[("classname", "info_helpernode"), ("origin", "50 0 0"), ("setnodeanim", "Work"), ("nodeID", "7")]),
+            entity(&[("classname", "info_helpernode"), ("origin", "5000 0 0"), ("spawnflags", "16")]),
+            entity(&[("classname", "light"), ("origin", "1 1 1")]),
+        ])
+    }
+
+    #[test]
+    fn nodes_keep_what_the_map_says_of_them() {
+        let nav = sample();
+        assert_eq!(nav.nodes.len(), 4);
+        assert_eq!(nav.nodes[1].flags, 16);
+        assert_eq!(nav.nodes[1].target, "next");
+        assert_eq!(nav.by_name("here"), Some(1));
+        assert_eq!(nav.nodes[2].anim, "work");
+        assert_eq!(nav.nodes[2].id, 7);
+    }
+
+    #[test]
+    fn helpers_are_chosen_by_kind_range_and_who_holds_them() {
+        let mut nav = sample();
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1), Some(1));
+        assert_eq!(nav.helper(Vec3::ZERO, 50., kind::PATROL, false, 1), None, "out of range");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1), Some(2));
+        nav.reserved.insert(1, 9);
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1), None, "held by another");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 9), Some(1), "its own");
+    }
+
+    #[test]
+    fn routes_go_round_walls_by_way_of_nodes() {
+        // A wall between the ends, with a gap the nodes pass through.
+        let solid = Solid::fixture(&[(vec3(90., -500., -100.), vec3(110., 100., 300.))]);
+        let mut nav = Nav::from_entities(&[
+            entity(&[("classname", "info_pathnode"), ("origin", "0 0 0")]),
+            entity(&[("classname", "info_pathnode"), ("origin", "20 300 0")]),
+            entity(&[("classname", "info_pathnode"), ("origin", "180 300 0")]),
+            entity(&[("classname", "info_pathnode"), ("origin", "200 0 0")]),
+        ]);
+        let goal = vec3(200., 0., 0.);
+        let path = nav.route(&solid, vec3(-10., 0., 0.), goal).expect("a way round");
+        assert!(path.len() >= 3, "{path:?}");
+        assert_eq!(*path.back().unwrap(), goal);
+        assert!(path.iter().any(|p| p.y > 200.), "by the gap: {path:?}");
+    }
+}
