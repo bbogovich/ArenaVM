@@ -102,22 +102,114 @@ fn bounded(first: usize, size: usize, total: usize) -> Result<std::ops::Range<us
     Ok(first..end)
 }
 
+/// Where one vertex keeps its fields; position and texture coordinates never move.
+#[derive(Clone, Copy)]
+struct VertexLayout {
+    size: usize,
+    normal: usize,
+    light_uv: usize,
+    color: usize,
+}
+/// One map format of the Quake 3 family. Adding a game with another variant means adding
+/// one entry here. The rest of the engine sees the same `Bsp`.
+#[derive(Clone, Copy)]
+struct Layout {
+    /// Byte offset of the lump table, and how many lumps it holds.
+    table: usize,
+    count: usize,
+    shaders: usize,
+    shader_size: usize,
+    planes: usize,
+    lightmaps: usize,
+    /// A second lightmap bank, chosen by bit 30 of a surface's lightmap index.
+    second_lightmaps: Option<usize>,
+    surfaces: usize,
+    surface_size: usize,
+    vertices: usize,
+    vertex: VertexLayout,
+    indices: usize,
+    leaf_faces: usize,
+    leaves: usize,
+    nodes: usize,
+    sides: usize,
+    side_material_first: bool,
+    brushes: usize,
+    brush_count_first: bool,
+    fogs: Option<usize>,
+    models: usize,
+    entities: usize,
+    visibility: usize,
+}
+const Q3_VERTEX: VertexLayout = VertexLayout { size: 44, normal: 28, light_uv: 20, color: 40 };
+/// Alice (Ritual, 2000).
+const FAKK_42: Layout = Layout {
+    table: 12, count: 20, shaders: 0, shader_size: 76, planes: 1, lightmaps: 2, second_lightmaps: None, surfaces: 3,
+    surface_size: 108, vertices: 4, vertex: Q3_VERTEX, indices: 5, leaf_faces: 7, leaves: 8,
+    nodes: 9, sides: 10, side_material_first: false, brushes: 11, brush_count_first: false,
+    fogs: Some(12), models: 13, entities: 14, visibility: 15,
+};
+/// Elite Force II (Ritual, 2003). Worked out from the map files themselves.
+const EF2_20: Layout = Layout {
+    table: 12, count: 30, shaders: 0, shader_size: 76, planes: 1, lightmaps: 2, second_lightmaps: Some(3), surfaces: 5,
+    surface_size: 132, vertices: 6,
+    vertex: VertexLayout { size: 48, normal: 20, light_uv: 40, color: 32 },
+    indices: 7, leaf_faces: 9, leaves: 10, nodes: 11, sides: 12, side_material_first: true,
+    brushes: 13, brush_count_first: true, fogs: Some(14), models: 15, entities: 16, visibility: 17,
+};
+/// Stock Quake III Arena and close relatives.
+const IBSP_46: Layout = Layout {
+    table: 8, count: 17, shaders: 1, shader_size: 72, planes: 2, lightmaps: 14, second_lightmaps: None, surfaces: 13,
+    surface_size: 104, vertices: 10, vertex: Q3_VERTEX, indices: 11, leaf_faces: 5, leaves: 4,
+    nodes: 3, sides: 9, side_material_first: false, brushes: 8, brush_count_first: false,
+    fogs: Some(12), models: 7, entities: 0, visibility: 16,
+};
+impl Layout {
+    fn detect(b: &[u8]) -> Result<Self> {
+        ensure!(b.len() >= 8, "Truncated BSP header");
+        Ok(match (&b[..4], i32_at(b, 4)?) {
+            (b"FAKK", 42) => FAKK_42,
+            (b"EF2!", 20) => EF2_20,
+            (b"IBSP", 46) => IBSP_46,
+            (magic, version) => bail!(
+                "Unsupported BSP format {} version {version}",
+                String::from_utf8_lossy(magic)
+            ),
+        })
+    }
+}
+
+/// A tile of a terrain surface (Elite Force II): a square grid of vertices, row by row.
+pub const TERRAIN: i32 = 5;
+
+fn terrain_tile(vertices: &[MapVertex]) -> (Vec<MapVertex>, Vec<u16>) {
+    let side = (vertices.len() as f32).sqrt().round() as usize;
+    if side < 2 || side * side != vertices.len() {
+        return (Vec::new(), Vec::new());
+    }
+    let mut indices = Vec::with_capacity((side - 1) * (side - 1) * 6);
+    for y in 0..side - 1 {
+        for x in 0..side - 1 {
+            let at = (y * side + x) as u16;
+            let (right, up, across) = (at + 1, at + side as u16, at + side as u16 + 1);
+            indices.extend_from_slice(&[at, right, across, at, across, up]);
+        }
+    }
+    (vertices.to_vec(), indices)
+}
+
 impl Bsp {
     pub fn parse(b: &[u8]) -> Result<Self> {
-        ensure!(b.len() >= 172, "Truncated FAKK BSP header");
-        ensure!(&b[..4] == b"FAKK", "Expected an Alice FAKK BSP");
-        ensure!(
-            i32_at(b, 4)? == 42,
-            "Unsupported FAKK BSP version (expected 42)"
-        );
+        let layout = Layout::detect(b)?;
         let mut lumps = Vec::new();
         let mut ranges = Vec::new();
-        for i in 0..20 {
-            let offset = count(b, 12 + i * 8)?;
-            let length = count(b, 16 + i * 8)?;
+        let header = layout.table + layout.count * 8;
+        ensure!(b.len() >= header, "Truncated BSP header");
+        for i in 0..layout.count {
+            let offset = count(b, layout.table + i * 8)?;
+            let length = count(b, layout.table + 4 + i * 8)?;
             let range = bounded(offset, length, b.len())?;
             if length > 0 {
-                ensure!(offset >= 172, "Lump overlaps header");
+                ensure!(offset >= header, "Lump overlaps header");
                 ranges.push(range.clone());
             }
             lumps.push(&b[range]);
@@ -127,7 +219,7 @@ impl Bsp {
             ranges.windows(2).all(|w| w[0].end <= w[1].start),
             "Overlapping BSP lumps"
         );
-        let shaders = records(lumps[0], 76)?
+        let shaders = records(lumps[layout.shaders], layout.shader_size)?
             .map(|s| {
                 let n = s[..64].iter().position(|&b| b == 0).unwrap_or(64);
                 Ok(Shader {
@@ -137,26 +229,40 @@ impl Bsp {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let vertices = records(lumps[4], 44)?
+        let vertices = records(lumps[layout.vertices], layout.vertex.size)?
             .map(|s| {
+                let v = layout.vertex;
                 Ok(MapVertex {
                     position: vec_at(s, 0)?,
-                    normal: vec_at(s, 28)?.normalize_or_zero(),
+                    normal: vec_at(s, v.normal)?.normalize_or_zero(),
                     uv: vec2(f32_at(s, 12)?, f32_at(s, 16)?),
-                    light_uv: vec2(f32_at(s, 20)?, f32_at(s, 24)?),
-                    color: s[40..44].try_into()?,
+                    // A few shipped Elite Force II vertices hold NaN here, on surfaces without a lightmap.
+                    light_uv: vec2(
+                        f32::from_bits(i32_at(s, v.light_uv)? as u32),
+                        f32::from_bits(i32_at(s, v.light_uv + 4)? as u32),
+                    )
+                    .is_finite()
+                    .then(|| vec2(f32_at(s, v.light_uv).unwrap_or(0.), f32_at(s, v.light_uv + 4).unwrap_or(0.)))
+                    .unwrap_or(Vec2::ZERO),
+                    color: s[v.color..v.color + 4].try_into()?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let indices = records(lumps[5], 4)?
+        let indices = records(lumps[layout.indices], 4)?
             .map(|s| count(s, 0))
             .collect::<Result<Vec<_>>>()?;
         ensure!(
-            lumps[2].len() % (128 * 128 * 3) == 0,
+            lumps[layout.lightmaps].len() % (128 * 128 * 3) == 0,
             "Invalid lightmap lump"
         );
-        let lightmap_count = lumps[2].len() / (128 * 128 * 3);
-        let surfaces = records(lumps[3], 108)?
+        let mut lightmaps = lumps[layout.lightmaps].to_vec();
+        let first_bank = lightmaps.len() / (128 * 128 * 3);
+        if let Some(second) = layout.second_lightmaps {
+            ensure!(lumps[second].len() % (128 * 128 * 3) == 0, "Invalid lightmap lump");
+            lightmaps.extend_from_slice(lumps[second]);
+        }
+        let lightmap_count = lightmaps.len() / (128 * 128 * 3);
+        let surfaces = records(lumps[layout.surfaces], layout.surface_size)?
             .map(|s| {
                 let surface = Surface {
                     shader: count(s, 0)?,
@@ -165,7 +271,10 @@ impl Bsp {
                     vertex_count: count(s, 16)?,
                     first_index: count(s, 20)?,
                     index_count: count(s, 24)?,
-                    lightmap: i32_at(s, 28)?,
+                    lightmap: match i32_at(s, 28)? {
+                        l if l >= 0 && l & (1 << 30) != 0 => (l & !(1 << 30)) + first_bank as i32,
+                        l => l,
+                    },
                     patch_width: count(s, 96)?,
                     patch_height: count(s, 100)?,
                 };
@@ -204,7 +313,7 @@ impl Bsp {
                 Ok(surface)
             })
             .collect::<Result<Vec<_>>>()?;
-        let planes = records(lumps[1], 16)?
+        let planes = records(lumps[layout.planes], 16)?
             .map(|s| {
                 let normal = vec_at(s, 0)?;
                 let distance = f32_at(s, 12)?;
@@ -216,19 +325,21 @@ impl Bsp {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let side_planes = records(lumps[10], 8)?
+        let side_planes = records(lumps[layout.sides], 8)?
             .map(|s| {
-                let plane = count(s, 0)?;
+                let (plane, material) = if layout.side_material_first { (4, 0) } else { (0, 4) };
+                let plane = count(s, plane)?;
                 ensure!(plane < planes.len(), "Invalid brush side plane");
-                ensure!(count(s, 4)? < shaders.len(), "Invalid brush side material");
+                ensure!(count(s, material)? < shaders.len(), "Invalid brush side material");
                 Ok(plane)
             })
             .collect::<Result<Vec<_>>>()?;
-        let brushes = records(lumps[11], 12)?
+        let brushes = records(lumps[layout.brushes], 12)?
             .map(|s| {
                 let shader = count(s, 8)?;
                 ensure!(shader < shaders.len(), "Invalid brush material");
-                let sides = bounded(count(s, 0)?, count(s, 4)?, side_planes.len())?;
+                let (first, sides) = if layout.brush_count_first { (4, 0) } else { (0, 4) };
+                let sides = bounded(count(s, first)?, count(s, sides)?, side_planes.len())?;
                 ensure!(
                     sides.len() >= 4 && sides.len() <= 256,
                     "Invalid convex brush side count"
@@ -236,7 +347,7 @@ impl Bsp {
                 Ok(MapBrush { sides, shader })
             })
             .collect::<Result<Vec<_>>>()?;
-        let models = records(lumps[13], 40)?
+        let models = records(lumps[layout.models], 40)?
             .map(|m| {
                 let min = vec_at(m, 0)?;
                 let max = vec_at(m, 12)?;
@@ -254,7 +365,7 @@ impl Bsp {
         let world_brushes = world.brushes.clone();
         let world_min = world.min;
         let world_max = world.max;
-        let fogs = records(lumps[12], 72)?
+        let fogs = records(layout.fogs.map_or(&[][..], |i| lumps[i]), 72)?
             .map(|f| {
                 let end = f[..64].iter().position(|&v| v == 0).unwrap_or(64);
                 let brush = count(f, 64)?;
@@ -270,13 +381,14 @@ impl Bsp {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let entity_text = std::str::from_utf8(lumps[14])?.trim_end_matches('\0');
+        let entity_text = String::from_utf8_lossy(lumps[layout.entities]);
+        let entity_text = entity_text.trim_end_matches('\0');
         let entities = parse_entities(entity_text)?;
         let visibility = crate::visibility::Visibility::parse(
-            lumps[9],
-            lumps[8],
-            lumps[7],
-            lumps[15],
+            lumps[layout.nodes],
+            lumps[layout.leaves],
+            lumps[layout.leaf_faces],
+            lumps[layout.visibility],
             planes.len(),
             surfaces.len(),
         )?;
@@ -289,7 +401,7 @@ impl Bsp {
             vertices,
             indices,
             surfaces,
-            lightmaps: lumps[2].to_vec(),
+            lightmaps,
             entities,
             world_surfaces,
             planes,
@@ -337,6 +449,9 @@ impl Bsp {
     pub fn triangulate(&self, surface: &Surface) -> (Vec<MapVertex>, Vec<u16>) {
         let verts =
             &self.vertices[surface.first_vertex..surface.first_vertex + surface.vertex_count];
+        if surface.kind == TERRAIN {
+            return terrain_tile(verts);
+        }
         if surface.kind != 2 {
             return (
                 verts.to_vec(),
@@ -505,6 +620,25 @@ mod tests {
         b[16 + 12 * 8..20 + 12 * 8].copy_from_slice(&72i32.to_le_bytes());
         b.extend_from_slice(&[0; 72]);
         assert!(Bsp::parse(&b).is_err());
+    }
+    #[test]
+    fn a_terrain_tile_is_a_grid_facing_up() {
+        let vertex = |x: f32, y: f32| MapVertex {
+            position: vec3(x, y, 0.),
+            normal: Vec3::Z,
+            uv: Vec2::ZERO,
+            light_uv: Vec2::ZERO,
+            color: [255; 4],
+        };
+        let vertices = (0..3).flat_map(|y| (0..3).map(move |x| vertex(x as f32, y as f32))).collect::<Vec<_>>();
+        let (out, indices) = terrain_tile(&vertices);
+        assert_eq!(out.len(), 9);
+        assert_eq!(indices.len(), 4 * 6);
+        for t in indices.chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| out[i as usize].position);
+            assert!((b - a).cross(c - a).z > 0., "tile triangle faces down");
+        }
+        assert!(terrain_tile(&vertices[..8]).1.is_empty());
     }
     #[test]
     fn rejects_truncated_bad_version_negative_and_out_of_bounds() {

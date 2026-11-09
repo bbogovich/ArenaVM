@@ -52,6 +52,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "arenavm"
+version = "0.5.1"
+dependencies = [
+ "anyhow",
+ "deunicode",
+ "encoding_rs",
+ "fontdue",
+ "glam",
+ "hound",
+ "image",
+ "macroquad",
+ "rodio",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zip",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -574,25 +593,6 @@ name = "log"
 version = "0.4.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
-
-[[package]]
-name = "looking-glass"
-version = "0.32.0-preview.2"
-dependencies = [
- "anyhow",
- "deunicode",
- "encoding_rs",
- "fontdue",
- "glam",
- "hound",
- "image",
- "macroquad",
- "rodio",
- "serde",
- "serde_json",
- "sha2",
- "zip",
-]
 
 [[package]]
 name = "mach2"

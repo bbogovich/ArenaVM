@@ -67,19 +67,23 @@ impl Skeleton {
     pub fn parse(data: &[u8]) -> Result<Self> {
         let b = Bytes(data);
         ensure!(
-            b.span(0, 4)? == b"SKL " && matches!(b.int(4)?, 2 | 3),
-            "Expected SKL version 2 or 3"
+            b.span(0, 4)? == b"SKL " && matches!(b.int(4)?, 2..=4),
+            "Expected SKL version 2 to 4"
         );
-        b.span(0, 92)?;
+        // Version 4 (Elite Force II) adds one word: where the meshes end, before a trailing
+        // block. The bones and meshes themselves are laid out as in version 3.
+        let version = b.int(4)?;
+        b.span(0, if version == 4 { 96 } else { 92 })?;
         let ns = b.count(72, 256)?;
         let nb = b.count(76, 200)?;
         ensure!(ns > 0 && nb > 0, "Empty skeleton");
         let ob = b.count(80, data.len())?;
         let os = b.count(84, data.len())?;
         ensure!(
-            b.count(88, data.len())? == data.len(),
+            b.count(if version == 4 { 92 } else { 88 }, data.len())? == data.len(),
             "SKL end offset mismatch"
         );
+        let meshes_end = if version == 4 { b.count(88, data.len())? } else { data.len() };
         ensure!(
             ob >= 92 && ob + nb * 72 <= os,
             "Overlapping skeleton ranges"
@@ -169,7 +173,7 @@ impl Skeleton {
             });
             p += end;
         }
-        ensure!(p == data.len(), "Unexpected trailing skeleton data");
+        ensure!(p == meshes_end, "Unexpected trailing skeleton data");
         Ok(Self { bones, surfaces })
     }
     /// Flags bones that are unskinned attachment tags: named `tag_*` and carrying
@@ -263,6 +267,59 @@ pub struct Animation {
 const TAG_NORM_BAND: std::ops::RangeInclusive<f32> = 0.5..=1.5;
 
 impl Animation {
+    /// SKAN version 4 (Elite Force II) names its bones, so a file may cover part of a skeleton
+    /// or list bones in its own order. The pose comes back in `bones` order; a bone the file
+    /// does not mention stays at rest.
+    pub fn parse_named(data: &[u8], bones: &[Bone]) -> Result<Self> {
+        let b = Bytes(data);
+        ensure!(b.span(0, 4)? == b"SKAN" && b.int(4)? == 4, "Expected SKAN version 4");
+        let nf = b.count(76, 10000)?;
+        let count = b.count(80, 512)?;
+        let frame_time = b.float(88)?;
+        ensure!(nf > 0 && count > 0 && (0.001..=1.).contains(&frame_time), "Invalid animation header");
+        let table = b.count(104, data.len())?;
+        let start = b.count(108, data.len())?;
+        let stride = 40 + count * 16;
+        ensure!(
+            table >= 112 && table + count * 36 <= start && start + nf * stride == data.len(),
+            "Animation payload size mismatch"
+        );
+        let mut slot = vec![None; bones.len()];
+        for i in 0..count {
+            let name = b.name(table + i * 36 + 4, 32)?;
+            if let Some(at) = bones.iter().position(|bone| bone.name.eq_ignore_ascii_case(&name)) {
+                slot[at] = Some(i);
+            }
+        }
+        let mut frames = Vec::with_capacity(nf);
+        for f in 0..nf {
+            let p = start + f * stride;
+            let mut pose = Vec::with_capacity(bones.len());
+            for at in &slot {
+                pose.push(match at {
+                    Some(i) => {
+                        let bytes = b.span(p + 40 + i * 16, 16)?;
+                        let v = (0..8)
+                            .map(|j| i16::from_le_bytes([bytes[j * 2], bytes[j * 2 + 1]]) as f32)
+                            .collect::<Vec<_>>();
+                        let q = Quat::from_xyzw(-v[0], -v[1], -v[2], v[3]);
+                        Transform {
+                            rotation: if q.length_squared() > 1. { q.normalize() } else { Quat::IDENTITY },
+                            translation: vec3(v[4], v[5], v[6]) / 64.,
+                        }
+                    }
+                    None => Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO },
+                });
+            }
+            frames.push(Frame {
+                pose,
+                delta: b.vec3(p + 28).unwrap_or(Vec3::ZERO),
+                min: Vec3::ZERO,
+                max: Vec3::ZERO,
+            });
+        }
+        Ok(Self { frames, frame_time, distance: 0. })
+    }
     /// Strict reader: every bone's packed rotation must be unit length.
     pub fn parse(data: &[u8], bones: usize) -> Result<Self> {
         Ok(Self::parse_tags(data, &vec![false; bones])?.0)

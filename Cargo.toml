@@ -1,10 +1,10 @@
 [package]
-name = "looking-glass"
-version = "0.32.0-preview.2"
+name = "arenavm"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.86"
 publish = false
-description = "Local Rust compatibility research for user-supplied Alice game data"
+description = "Engine for Quake 3 family games, using game data the player supplies"
 
 [dependencies]
 anyhow = "1.0"

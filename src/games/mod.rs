@@ -1,0 +1,61 @@
+//! Game profiles: the differences between Quake 3 family games that the engine has to know.
+//! A profile says what a game *is*, never what happens in it. Levels, story and characters
+//! come only from the player's data.
+use crate::assets::Assets;
+use anyhow::{bail, Result};
+use std::sync::OnceLock;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameId {
+    /// Alice runs on the game code Looking Glass already has.
+    Alice,
+    EliteForce2,
+    /// Any other stock-format map set: viewable, not yet playable.
+    Quake3Family,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Profile {
+    pub id: GameId,
+    /// Short name for folders and bundle names.
+    pub slug: &'static str,
+    /// Generic label shown to the player. Not a game's trademark.
+    pub label: &'static str,
+    /// Walking speed in units per second.
+    pub walk_speed: f32,
+    /// Height of the eye above the feet when walking in first person.
+    pub eye: f32,
+}
+
+static ACTIVE: OnceLock<Profile> = OnceLock::new();
+
+const ALICE: Profile = Profile { id: GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, eye: crate::movement::EYE_HEIGHT };
+const EF2: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., eye: 66. };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., eye: 56. };
+
+/// The first map in the data decides the profile, from the map format alone.
+pub fn detect(assets: &mut Assets) -> Result<Profile> {
+    let Some(name) = assets
+        .names()
+        .find(|n| n.starts_with("maps/") && n.ends_with(".bsp"))
+        .map(str::to_owned)
+    else {
+        bail!("The game data contains no maps");
+    };
+    let bytes = assets.read(&name)?;
+    Ok(match bytes.get(..4) {
+        Some(b"FAKK") => ALICE,
+        Some(b"EF2!") => EF2,
+        Some(b"IBSP") => Q3,
+        _ => bail!("{name} is not a map format this engine knows"),
+    })
+}
+
+pub fn activate(profile: Profile) {
+    let _ = ACTIVE.set(profile);
+}
+
+/// The running game. Alice unless a command said otherwise, so the Alice paths are untouched.
+pub fn active() -> Profile {
+    ACTIVE.get().copied().unwrap_or(ALICE)
+}

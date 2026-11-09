@@ -43,6 +43,7 @@ impl Assets {
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|s| s.eq_ignore_ascii_case("pk3")))
             .collect::<Vec<_>>();
+        let paths = if paths.is_empty() { discovered_packs(base) } else { paths };
         Self::open_paths(base, paths)
     }
 
@@ -65,6 +66,7 @@ impl Assets {
             }
             packs.push(pack);
         }
+        localise(&mut entries);
         Ok(Self {
             packs,
             paths,
@@ -172,6 +174,41 @@ impl Assets {
             .collect()
     }
 }
+/// Packs under a folder of raw disc contents: every `base` folder that holds any, found by
+/// a bounded walk. `Disk 1/Setup/Data/base` and `Disk 2/Setup/Data/base` both count, so a
+/// player only has to point at the folder they copied their discs into.
+fn discovered_packs(root: &Path) -> Vec<PathBuf> {
+    fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for path in entries.filter_map(|e| e.ok().map(|e| e.path())) {
+            if path.is_dir() {
+                if depth > 0 {
+                    walk(&path, depth - 1, out);
+                }
+            } else if path.extension().is_some_and(|s| s.eq_ignore_ascii_case("pk3"))
+                && dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("base"))
+            {
+                out.push(path);
+            }
+        }
+    }
+    let mut packs = Vec::new();
+    walk(root, 5, &mut packs);
+    packs
+}
+
+/// Games on Ritual's later branch keep localised files under `loc/<language>/`. Each one also
+/// answers to its plain name, so `sound/x.mp3` finds `loc/eng/sound/x.mp3`. English for now.
+fn localise(entries: &mut BTreeMap<String, (usize, usize)>) {
+    let aliases = entries
+        .iter()
+        .filter_map(|(name, &slot)| Some((name.strip_prefix("loc/eng/")?.to_owned(), slot)))
+        .collect::<Vec<_>>();
+    for (name, slot) in aliases {
+        entries.entry(name).or_insert(slot);
+    }
+}
+
 fn normalize(s: &str) -> String {
     s.replace('\\', "/").to_ascii_lowercase()
 }

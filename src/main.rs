@@ -26,7 +26,10 @@ mod clockwork;
 mod collision;
 mod combat;
 mod console;
+mod arena;
 mod data_setup;
+mod dds;
+mod games;
 mod decorations;
 mod dice;
 mod dismember;
@@ -153,7 +156,7 @@ pub struct Options {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("Looking Glass: {error:#}");
+        eprintln!("ArenaVM: {error:#}");
         std::process::exit(1);
     }
 }
@@ -162,6 +165,9 @@ fn run() -> Result<()> {
     platform::init_working_dir()?;
     if data_setup::command()? {
         return Ok(()); // fork: data check/import commands for the setup helpers
+    }
+    if arena::command()? {
+        return Ok(()); // a game other than Alice; Alice keeps the path below
     }
     let mut o = Options {
         difficulty: Default::default(),

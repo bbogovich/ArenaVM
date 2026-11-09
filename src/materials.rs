@@ -297,6 +297,13 @@ fn wave(t: &[String]) -> Option<Wave> {
     })
 }
 
+/// The renderer features a material can test for. Multitexture answers no, so a material
+/// takes the single-texture path its author provided. That path is the one used on hardware
+/// without it, so nothing is invented here. Real bundles can arrive later as a pure addition.
+fn condition(name: &str) -> bool {
+    matches!(name, "novertexlight" | "detail" | "no_mtex" | "nomtex")
+}
+
 pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
     let lines = lines(text);
     let mut out = BTreeMap::new();
@@ -304,12 +311,39 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
     let mut spec = MaterialSpec::default();
     let mut stage = Stage::default();
     let mut depth = 0;
+    // Conditional blocks (Elite Force II): how many enclosing `if`s failed, and whether the
+    // current stage has moved on to its second texture bundle.
+    let mut skipping = 0usize;
+    let mut second_bundle = false;
     for original in lines {
         let t = original
             .iter()
             .map(|s| s.to_ascii_lowercase())
             .collect::<Vec<_>>();
         let key = t[0].as_str();
+        if depth > 0 && key == "if" {
+            if skipping > 0 || !condition(t.get(1).map_or("", String::as_str)) {
+                skipping += 1;
+            }
+            continue;
+        }
+        if depth > 0 && key == "endif" {
+            skipping = skipping.saturating_sub(1);
+            continue;
+        }
+        if skipping > 0 {
+            continue;
+        }
+        if key == "nextbundle" {
+            second_bundle = true;
+            continue;
+        }
+        if key == "{" || key == "}" {
+            second_bundle = false;
+        }
+        if second_bundle {
+            continue;
+        }
         if key == "{" {
             depth += 1;
             ensure!(depth <= 2, "Material nesting too deep");
@@ -551,6 +585,20 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn conditions_select_the_single_texture_path() {
+        let m = parse("a\n{\nif mtex\n{\nmap one\nnextbundle\nmap two\n}\nendif\nif nomtex\n{\nmap three\n}\nendif\nif vertexlight\nsurfaceparm nodraw\nendif\n{\nmap four\nif vertexlight\nblendfunc add\nendif\n}\n}").unwrap();
+        let images = m["a"].stages.iter().map(|s| s.images[0].as_str()).collect::<Vec<_>>();
+        assert_eq!(images, ["three", "four"]);
+        assert!(!m["a"].hidden);
+        assert_eq!(m["a"].stages[1].blend, Blend::Opaque);
+    }
+    #[test]
+    fn a_second_bundle_never_replaces_the_first() {
+        let m = parse("a\n{\n{\nmap one\nblendfunc add\nnextbundle\nmap two\ntcmod scale 2 2\n}\n}").unwrap();
+        assert_eq!(m["a"].stages[0].images, ["one"]);
+        assert_eq!(m["a"].stages[0].blend, Blend::Add);
+    }
     #[test]
     fn sky_material_sides_and_clockwise_tan_faces() {
         for (directive, expected) in [

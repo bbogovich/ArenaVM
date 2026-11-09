@@ -360,6 +360,18 @@ fn load_layers(
             .iter()
             .any(|p| p.images.iter().any(|i| i == "$lightmap"))
     });
+    // A lightmap stage after other stages multiplies everything drawn so far. Lighting each
+    // earlier layer gives the same result: (a + b) * l = a * l + b * l, and likewise for alpha.
+    let late_lightmap = if crate::games::active().id == crate::games::GameId::Alice {
+        0
+    } else {
+        spec.and_then(|s| {
+            s.stages
+                .iter()
+                .position(|p| p.images.iter().any(|i| i == "$lightmap"))
+        })
+        .unwrap_or(0)
+    };
     let mut stages = world_stages(spec);
     if stages.is_empty() {
         stages.push(Stage {
@@ -413,7 +425,8 @@ fn load_layers(
             };
             textures.push(tex);
         }
-        let lit = index == 0 && !spec.is_some_and(|s| s.unlit) && (lightmapped || !stage.identity);
+        let lit = (index == 0 && !spec.is_some_and(|s| s.unlit) && (lightmapped || !stage.identity))
+            || index < late_lightmap;
         layers.push(Layer {
             material: blend_index(stage.blend)
                 + if stage.depth_equal && index > 0 {
@@ -507,6 +520,9 @@ fn draw_batch(
 ) {
     context.stats.batches += 1;
     let (min, max) = transform_bounds(batch.bounds.0, batch.bounds.1, transform, offset);
+    // Visibility is about where a thing really is; in a sky pass `min` and `max` have been moved
+    // to where the sky room appears to the viewer.
+    let (min_world, max_world) = if backdrop { batch.bounds } else { (min, max) };
     let can_cull = (context.enabled || context.required_pvs)
         && !batch.deforms.iter().any(crate::materials::Deform::moves_vertices)
         && batch.motion.is_none();
@@ -532,10 +548,11 @@ fn draw_batch(
         // Inline movers and animated props are never culled from stale leaf membership.
         if can_cull
             && batch.model.is_none()
-            && batch.animation.is_none()
+            // Bounds of a placed model cover all its frames, and it stays where the map put it.
+            && (batch.animation.is_none() || crate::games::active().id != crate::games::GameId::Alice)
             && batch.parts.is_empty()
-            && !backdrop
-            && !context.visibility.bounds(context.cluster, min, max)
+            && (!backdrop || crate::games::active().id != crate::games::GameId::Alice)
+            && !context.visibility.bounds(context.cluster, min_world, max_world)
         {
             context.stats.culled += 1;
             return;
@@ -691,7 +708,10 @@ fn draw_batch(
         );
         material.set_uniform(
             "Lit",
-            if layer.lit && !batch.sky && !backdrop {
+            if layer.lit
+                && !batch.sky
+                && (!backdrop || crate::games::active().id != crate::games::GameId::Alice)
+            {
                 1_f32
             } else {
                 0.
@@ -1097,6 +1117,10 @@ impl Scene {
         );
         let white = Texture2D::from_rgba8(1, 1, &[255; 4]);
         let mut models = vec![0usize];
+        // Alice draws a map model only once a controller owns it. Other games draw them all.
+        if crate::games::active().id != crate::games::GameId::Alice {
+            models = (0..map.models.len()).collect();
+        }
         for e in &map.entities {
             if e.get("classname")
                 .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door" || c == "func_rope")
@@ -1143,7 +1167,7 @@ impl Scene {
                 let surface = &map.surfaces[si];
                 let shader = &map.shaders[surface.shader];
                 let spec = specs.get(&shader.name.to_ascii_lowercase());
-                if ![1, 2, 3].contains(&surface.kind)
+                if ![1, 2, 3, crate::bsp::TERRAIN].contains(&surface.kind)
                     || shader.flags & 0x80 != 0
                     || spec.is_some_and(|s| s.hidden)
                 {
@@ -1241,10 +1265,19 @@ impl Scene {
                 }
                 let offset = batch.mesh.vertices.len() as u16;
                 batch.normals.extend(vertices.iter().map(|v| v.normal));
+                // Lightmaps are drawn at twice their stored value (the games' overbright). Baked
+                // vertex lighting is stored the same way and needs the same doubling to match.
+                let overbright = surface.lightmap < 0
+                    && crate::games::active().id != crate::games::GameId::Alice;
                 batch.mesh.vertices.extend(vertices.iter().map(|v| Vertex {
                     position: v.position,
                     uv: v.uv,
-                    color: v.color,
+                    color: if overbright {
+                        let [r, g, b, a] = v.color;
+                        [r.saturating_mul(2), g.saturating_mul(2), b.saturating_mul(2), a]
+                    } else {
+                        v.color
+                    },
                     normal: vec4(
                         v.light_uv.x,
                         v.light_uv.y,
@@ -1321,7 +1354,9 @@ impl Scene {
                     .or_else(|| def.skins.get("all"))
                     .context("Environmental model surface skin missing")?
                     .to_ascii_lowercase();
-                let name = if specs.contains_key(&skin) {
+                let full_path = skin.contains('/')
+                    && crate::games::active().id != crate::games::GameId::Alice;
+                let name = if specs.contains_key(&skin) || full_path {
                     skin
                 } else {
                     format!("{}/{skin}", def.path)
@@ -1579,7 +1614,9 @@ impl Scene {
                 let plain = Atmosphere::default();
                 for m in &self.bound_materials {
                     plain.apply(m, camera);
-                    m.set_uniform("Fullbright", 1_f32);
+                    // Alice paints its skies; Elite Force II lights its sky rooms normally.
+                    let unlit = fullbright || crate::games::active().id == crate::games::GameId::Alice;
+                    m.set_uniform("Fullbright", unlit as i32 as f32);
                     m.set_uniform("SkyFade", 0_f32);
                 }
                 for b in self

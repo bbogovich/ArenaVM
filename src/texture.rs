@@ -88,7 +88,7 @@ pub fn resolve(
             .rsplit_once('.')
             .map(|(s, _)| s)
             .unwrap_or(candidate);
-        for ext in ["ftx", "tga", "jpg", "png"] {
+        for ext in ["ftx", "tga", "jpg", "png", "dds"] {
             let path = format!("{stem}.{ext}");
             if assets.contains(&path) {
                 return Some(path);
@@ -102,6 +102,9 @@ pub fn decode(assets: &mut Assets, name: &str) -> Result<RgbaImage> {
     let bytes = assets.read(name)?;
     if name.ends_with(".ftx") {
         return decode_ftx(&bytes).with_context(|| name.to_owned());
+    }
+    if name.ends_with(".dds") {
+        return crate::dds::decode(&bytes).with_context(|| name.to_owned());
     }
     let format = if name.ends_with(".tga") {
         image::ImageFormat::Tga

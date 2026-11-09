@@ -1,0 +1,102 @@
+# ArenaVM status
+
+ArenaVM is a fork of [Looking Glass](README.md), extended into an engine for several games of
+the Quake 3 family. The plan and ground rules are in
+[../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md). The player supplies the game;
+nothing from any game belongs in this repository.
+
+## Build an app
+
+    python3 tools/build_bundle.py --game ef2 --data "../games/Elite Force 2"
+    python3 tools/build_bundle.py --game alice --data ../../LookingGlass-Mac/Alice1
+    python3 tools/build_bundle.py --game ef2 --no-data
+
+The app appears in `ArenaVM/dist/` as `ArenaVM-<game>-<version>.app`. With `--data` it contains
+your copy of the game and is for your own computer only.
+
+## Use the app
+
+Open the app and choose a map. You start on foot where the map starts the player.
+
+| Key | Action |
+|---|---|
+| WASD, mouse | Move and look. Click the window to capture the mouse; Esc releases it. |
+| Space | Jump |
+| Shift | Walk instead of run (when flying: go faster) |
+| V | Switch between walking and flying (flying: Q and E go down and up) |
+| Tab, `[`, `]` | Map list, previous map, next map |
+| F2 | Toggle lighting off and on |
+| T | Print the materials in view to the terminal |
+| F6 | Export this map to `~/Documents/ArenaVM Exports` |
+
+## Extract assets
+
+From inside an app, or from a build:
+
+    arenavm --data <discs> --extract map <name|all> --out <folder> [--lighting relight]
+    arenavm --data <discs> --extract model <path|all> --out <folder> [--anims idle,walk]
+    arenavm --data <discs> --extract files --out <folder>
+
+Maps and models arrive as glTF binary (`.glb`), which Blender and Godot import directly.
+In Blender, install `tools/blender/arenavm_tools.py` (also in the app's Resources) and run
+Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
+
+## Checks
+
+    cargo test --release
+    arenavm --data <discs> --arena-check            # every map and model, no window
+    arenavm --data <discs> --arena-sweep <folder>   # every map through the GPU, with captures
+    arenavm --data <discs> --arena-walk-check       # a player stands and walks on every map
+    arenavm --data <alice base> --validate-all      # Alice has not regressed
+
+## Where the differences between games live
+
+| What differs | Where |
+|---|---|
+| Which game the data is | `src/games/mod.rs`, from the map format |
+| Map formats (`FAKK` v42, `EF2!` v20, `IBSP` v46) | The `Layout` table in `src/bsp.rs` |
+| Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
+| Texture formats | `src/texture.rs`, `src/dds.rs` |
+| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
+| Game loop | Alice keeps Looking Glass's; everything else is `src/arena/` |
+
+`IBSP` v46 is implemented from the published format but has not been run on real data, because
+none is available here yet.
+
+## Phase results
+
+| Phase | App | Result |
+|---|---|---|
+| 0 Fork | `ArenaVM-alice-0.1.0` | Done. Alice validates 36 maps; bundle tool works. |
+| 1 Disc and world | `ArenaVM-ef2-0.2.0` | Done. All 85 maps load and draw from raw disc contents. |
+| 2 Models | `ArenaVM-ef2-0.3.0` | Done. Props and characters are placed and animate. |
+| 3 Extractor | `ArenaVM-ef2-0.4.0` | Done for X1 and X2. Checked in Blender 5.2. Not yet checked in Godot, which isn't installed here. |
+| 4 Walk | `ArenaVM-ef2-0.5.0` | Done, with the gaps below. A player stands and walks on 83 of 85 maps; terrain draws and collides; doors the scripts don't own open on approach; music and ambient sound load. |
+| 4 fix | `ArenaVM-ef2-0.5.1` | Flicker on chairs and tables fixed: models the map compiler already baked in were being drawn a second time. Baked vertex lighting now gets the same overbright as lightmaps. |
+| 5 to 9 | | Not started. |
+
+## Known gaps
+
+- **There is no game yet.** Nothing a level script does happens: no story, no enemies that act,
+  no weapons, no menus or saves. That is Phases 5 to 7. Doors a script owns stay shut, so many
+  routes need V (fly) to get past them.
+- `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
+  leaves the player in the air after a short walk. Neither cause is known yet.
+- 63 of 751 doors don't test as blocking when closed. They may be non-solid by design; not checked.
+- Walking speed, eye height and jump are provisional values, not measured from the original.
+- Exported scenes have no vertex colours yet, so terrain layers don't blend in Blender, and props
+  baked into a map show at full brightness there rather than with their baked shading.
+- The app with no game inside (`--no-data`) has not been tried: its folder chooser is untested.
+- The Windows build has not been compiled or run since the fork; no Windows setup is available.
+- Multitexture stages (`nextBundle`) use the single-texture path the game's shaders provide for
+  older hardware, so a few decorative scrolling layers are missing.
+- `.skm` facial morphs are not applied. Characters' faces are at rest.
+- Placed models are lit at full brightness; the map's light grid is not read yet.
+- Until scripts run (Phase 5), every placed character shows at once, including those meant to
+  appear later. Some maps therefore look crowded, and cutscene maps start in empty boxes.
+- Viewer frame rate is about 30 fps on the heaviest maps at Retina resolution.
+- Two of Elite Force II's maps have more fog volumes than the renderer's limit of two; the
+  largest two are drawn.
+- Exported models show every surface a definition names, including variants a game hides at run
+  time, such as damage versions.
+- The extractor writes no Godot `.tscn` yet, and RoQ video is not exported.

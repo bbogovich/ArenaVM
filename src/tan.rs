@@ -137,14 +137,19 @@ impl Model {
                 positions.push(vertices);
             }
             surfaces.push(Surface {
-                detail: crate::model_detail::levels(
-                    &indices,
-                    &positions,
-                    &(0..nv)
-                        .map(|i| b.count(p + oc + i * 4, nv - 1).map(|v| v as u16))
-                        .collect::<Result<Vec<_>>>()?,
-                    b.count(p + 76, nv)?,
-                ),
+                // Elite Force II stores its collapse data differently; it draws full detail.
+                detail: if crate::games::active().id == crate::games::GameId::Alice {
+                    crate::model_detail::levels(
+                        &indices,
+                        &positions,
+                        &(0..nv)
+                            .map(|i| b.count(p + oc + i * 4, nv - 1).map(|v| v as u16))
+                            .collect::<Result<Vec<_>>>()?,
+                        b.count(p + 76, nv)?,
+                    )
+                } else {
+                    Vec::new()
+                },
                 name,
                 uv,
                 indices,

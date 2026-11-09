@@ -33,7 +33,12 @@ pub fn init_working_dir() -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     {
         use anyhow::Context;
-        let explicit = std::env::var_os("LOOKING_GLASS_HOME").map(PathBuf::from);
+        if arena_bundle()? {
+            return Ok(());
+        }
+        let explicit = std::env::var_os("ARENAVM_HOME")
+            .or_else(|| std::env::var_os("LOOKING_GLASS_HOME"))
+            .map(PathBuf::from);
         let bundled = std::env::current_exe()
             .ok()
             .zip(std::env::var_os("HOME").map(PathBuf::from))
@@ -63,6 +68,55 @@ pub fn init_working_dir() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// An app made by `tools/build_bundle.py` names its game in `Resources/game-id.txt`. Saves and
+/// settings live per game, so every version of a game's app shares them. A plain launch uses
+/// the data inside the app, or asks where the player's copy is when the app has none.
+#[cfg(target_os = "macos")]
+fn arena_bundle() -> anyhow::Result<bool> {
+    use anyhow::Context;
+    let exe = std::env::current_exe()?;
+    let Some(contents) = exe.parent().and_then(Path::parent).map(Path::to_path_buf) else {
+        return Ok(false);
+    };
+    let Ok(game) = std::fs::read_to_string(contents.join("Resources/game-id.txt")) else {
+        return Ok(false);
+    };
+    let home = std::env::var_os("HOME").context("HOME is not set")?;
+    let dir = std::env::var_os("ARENAVM_HOME").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(home).join("Library/Application Support/ArenaVM").join(game.trim())
+    });
+    std::fs::create_dir_all(dir.join("private"))
+        .with_context(|| format!("create game folder {}", dir.display()))?;
+    std::env::set_current_dir(&dir)?;
+    let config = Path::new("private/data-path.txt");
+    let bundled = contents.join("Resources/game-data/base");
+    if bundled.is_dir() {
+        crate::data_setup::save_text(config, &format!("{}\n", bundled.display()))?;
+    } else if std::env::args().len() == 1 && !configured_folder_exists(config) {
+        let folder = choose_game_folder()?;
+        crate::data_setup::save_text(config, &format!("{folder}\n"))?;
+    }
+    Ok(true)
+}
+
+#[cfg(target_os = "macos")]
+fn configured_folder_exists(config: &Path) -> bool {
+    std::fs::read_to_string(config).is_ok_and(|p| Path::new(p.trim()).is_dir())
+}
+
+/// The system's folder chooser. The app is not running yet, so AppleScript is the simple way.
+#[cfg(target_os = "macos")]
+fn choose_game_folder() -> anyhow::Result<String> {
+    let output = std::process::Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            "POSIX path of (choose folder with prompt \"Choose the folder you copied your game discs into\")",
+        ])
+        .output()?;
+    anyhow::ensure!(output.status.success(), "No game folder was chosen.");
+    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
 }
 
 /// Point the game at data built into this app, when there is any and nothing else
@@ -125,7 +179,7 @@ fn bundle_home(exe: &Path, home: &Path) -> Option<PathBuf> {
     let in_bundle = parts.windows(3).any(|w| {
         w[0].to_str().is_some_and(|s| s.ends_with(".app")) && w[1] == "Contents" && w[2] == "MacOS"
     });
-    in_bundle.then(|| home.join("Library/Application Support/Looking Glass"))
+    in_bundle.then(|| home.join("Library/Application Support/ArenaVM"))
 }
 
 /// State of controller `index` (0-based), or `None` when not connected.
@@ -277,7 +331,7 @@ mod tests {
                 home
             ),
             Some(PathBuf::from(
-                "/Users/alice/Library/Application Support/Looking Glass"
+                "/Users/alice/Library/Application Support/ArenaVM"
             ))
         );
     }

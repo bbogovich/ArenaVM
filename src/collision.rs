@@ -84,6 +84,16 @@ impl Hull {
     /// Box sweeps also need world-axis and edge/axis separating planes. Rotating
     /// the BSP's precomputed bevels alone leaves phantom solid corners outside
     /// the model bounds, so a downward trace can report start-solid at clear feet.
+    fn translated(&self, offset: Vec3) -> Self {
+        Self {
+            planes: self
+                .planes
+                .iter()
+                .map(|p| Plane { normal: p.normal, distance: p.distance + p.normal.dot(offset) })
+                .collect(),
+            bounds: Bounds { min: self.bounds.min + offset, max: self.bounds.max + offset },
+        }
+    }
     fn transformed(source: &[Plane], origin: Vec3, rotation: Quat) -> Result<Self> {
         let mut vertices = Vec::<Vec3>::new();
         for (i, a) in source.iter().enumerate() {
@@ -276,6 +286,15 @@ impl Collider {
                 })
                 .collect(),
         )
+    }
+    /// The same solid moved by `offset`. Mover paths use it every frame, so it reuses the
+    /// transformed hull code rather than re-reading the map.
+    pub fn translated(&self, offset: Vec3) -> Self {
+        if offset == Vec3::ZERO {
+            return self.clone();
+        }
+        let hulls = self.hulls.iter().map(|h| h.translated(offset)).collect::<Vec<_>>();
+        Self::from_hulls(hulls)
     }
     pub fn model(
         map: &Bsp,
@@ -518,7 +537,10 @@ impl World {
         for index in map.world_surfaces.clone() {
             let surface = &map.surfaces[index];
             let shader = &map.shaders[surface.shader];
-            if surface.kind != 2 || shader.contents & mask == 0 || shader.flags & 0x4000 != 0 {
+            if !(surface.kind == 2 || surface.kind == crate::bsp::TERRAIN)
+                || shader.contents & mask == 0
+                || shader.flags & 0x4000 != 0
+            {
                 continue;
             }
             let (v, i) = map.triangulate(surface);

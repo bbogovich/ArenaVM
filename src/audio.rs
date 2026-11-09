@@ -380,7 +380,22 @@ fn level_spec(assets: &mut Assets, name: &str, map: &Bsp) -> Result<LevelAudio> 
     let mut level = LevelAudio::default();
     // tower3 explicitly reuses hedge1 in the authored map soundtrack command.
     let soundtrack = if name == "tower3" { "hedge1" } else { name };
-    let mus = format!("sound/music/{soundtrack}.mus");
+    let mut mus = format!("sound/music/{soundtrack}.mus");
+    // Later Ritual games name the soundtrack in the level script.
+    if crate::games::active().id != crate::games::GameId::Alice {
+        let script = format!("maps/{name}.scr");
+        if assets.contains(&script) {
+            let text = String::from_utf8_lossy(&assets.read(&script)?).into_owned();
+            let named = text.lines().filter(|l| !l.trim_start().starts_with("//")).find_map(|l| {
+                let (_, rest) = l.split_once("soundtrack")?;
+                let quoted = rest.split('"').nth(1)?;
+                Some(quoted.replace('\\', "/").to_ascii_lowercase())
+            });
+            if let Some(named) = named {
+                mus = named;
+            }
+        }
+    }
     if assets.contains(&mus) {
         level.music = music_cues(std::str::from_utf8(&assets.read(&mus)?)?)?;
     }
@@ -759,23 +774,41 @@ impl Audio {
         let playback = self.playback.as_ref().unwrap();
         let mut cache: BTreeMap<String, Option<Clip>> = BTreeMap::new();
         let mut cache_samples = 0;
-        let mut alice_sounds = events::Model::load(assets, "models/alice.tik")?;
+        let alice = crate::games::active().id == crate::games::GameId::Alice;
+        let mut alice_sounds = if alice {
+            events::Model::load(assets, "models/alice.tik")?
+        } else {
+            Default::default()
+        };
         alice_sounds.retain(&crate::character::CLIPS.map(crate::character::sound_alias));
+        let own_effects: Vec<&str> = if alice {
+            EFFECTS
+                .iter()
+                .copied()
+                .chain(alice_sounds.paths())
+                .chain(EXTRA_EFFECTS.iter().copied())
+                .chain(WORLD_EFFECTS.iter().copied())
+                .chain(crate::dice::SOUNDS.iter().copied())
+                .chain(crate::beyond::SOUNDS.iter().copied())
+                .chain(crate::ladybug::SOUNDS.iter().copied())
+                .collect()
+        } else {
+            Vec::new()
+        };
         for path in spec
             .speakers
             .iter()
             .map(|s| s.path.as_str())
-            .chain(EFFECTS)
-            .chain(alice_sounds.paths())
-            .chain(EXTRA_EFFECTS.iter().copied())
-            .chain(WORLD_EFFECTS.iter().copied())
-            .chain(crate::dice::SOUNDS)
-            .chain(crate::beyond::SOUNDS)
-            .chain(crate::ladybug::SOUNDS)
+            .chain(own_effects)
             .chain(
                 map.entities
                     .iter()
                     .filter_map(|e| e.get("sound_move").map(String::as_str)),
+            )
+            .chain(
+                map.entities
+                    .iter()
+                    .filter_map(|e| e.get("sound_stop").map(String::as_str)),
             )
         {
             if cache.contains_key(path) {

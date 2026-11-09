@@ -16,7 +16,7 @@ use macroquad::prelude::*;
 pub fn config() -> macroquad::conf::Conf {
     macroquad::conf::Conf {
         miniquad_conf: Conf {
-            window_title: "Looking Glass".into(),
+            window_title: "ArenaVM".into(),
             window_width: 1200,
             window_height: 680,
             high_dpi: true,
@@ -323,6 +323,11 @@ pub(crate) fn save_capture(path: &std::path::Path) -> Result<()> {
     // OpenGL reads rows from the bottom; PNG stores rows from the top.
     let mut pixels = frame.bytes;
     let stride = frame.width as usize * 4;
+    // The window is opaque, but material stages write their texture alpha to the framebuffer.
+    // Saved as-is, those pixels turn transparent and image viewers show the page behind them.
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel[3] = 255;
+    }
     for y in 0..frame.height as usize / 2 {
         let opposite = frame.height as usize - 1 - y;
         let (top, bottom) = pixels.split_at_mut(opposite * stride);

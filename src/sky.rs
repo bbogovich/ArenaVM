@@ -42,8 +42,11 @@ pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>
             }
         }
         for line in crate::materials::lines(&text) {
+            // Scripts differ in spelling (`renderEffects`) and spacing. Only the case changes.
             let line = line.join(" ");
-            if let Some((target, effect)) = line.split_once(".rendereffects") {
+            let lower = line.to_ascii_lowercase();
+            if let Some((target, effect)) = lower.find(".rendereffects").map(|at| line.split_at(at)) {
+                let effect = &effect[".rendereffects".len()..];
                 if effect.to_ascii_lowercase().contains("+skyorigin") {
                     if let Some(target) = target.trim().strip_prefix('$') {
                         names.insert(target.to_owned());

@@ -55,6 +55,16 @@ struct Metadata {
     invisible: bool,
     clip: Option<String>,
 }
+pub(crate) struct ModelFacts {
+    pub offset: Vec3,
+    pub hidden: BTreeSet<String>,
+    pub invisible: bool,
+    pub clip: Option<String>,
+}
+pub(crate) fn model_facts(text: &str) -> Result<ModelFacts> {
+    let m = metadata(text)?;
+    Ok(ModelFacts { offset: m.offset, hidden: m.hidden, invisible: m.invisible, clip: m.clip })
+}
 fn metadata(text: &str) -> Result<Metadata> {
     let t = crate::bsp::tokens(text)?;
     let mut m = Metadata::default();
@@ -371,7 +381,74 @@ impl Baked {
 }
 
 impl Catalog {
+    /// Every entity that names a model, for games without per-map controllers. What a map's
+    /// scripts later hide or move is the script engine's business, not this list's.
+    fn load_placed(assets: &mut Assets, map: &Bsp) -> Result<Self> {
+        use crate::arena::models;
+        let classes = models::class_index(assets)?;
+        let mut cache = BTreeMap::<String, Option<Rc<Model>>>::new();
+        let mut result = Self { placements: vec![], baked: 0, deferred: vec![] };
+        let world = Baked::new(map, 0);
+        for (id, e) in map.entities.iter().enumerate() {
+            let Some(path) = models::entity_model(e, &classes) else { continue };
+            // The map compiler already turned this one into world surfaces. Drawing it again
+            // puts two copies in the same place, and they flicker through each other.
+            if models::baked_into_map(e) {
+                result.baked += 1;
+                continue;
+            }
+            let Some(origin) = e.get("origin").and_then(|s| vector(s)) else { continue };
+            let model = cache.entry(path.clone()).or_insert_with(|| {
+                match models::load(assets, &path) {
+                    Ok(Some(found)) => Some(Rc::new(Model {
+                        def: found.def,
+                        surfaces: found.surfaces.into_iter().map(|s| Surface {
+                            detail: s.detail,
+                            name: s.name,
+                            uv: s.uv,
+                            indices: s.indices,
+                            frames: Rc::new(s.frames),
+                        }).collect(),
+                        frame_time: found.frame_time,
+                        offset: found.offset,
+                    })),
+                    Ok(None) => None,
+                    Err(error) => {
+                        println!("Model {path}: {error:#}");
+                        None
+                    }
+                }
+            });
+            let Some(model) = model.clone() else {
+                result.deferred.push((id, path));
+                continue;
+            };
+            let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok())
+                .filter(|s| s.is_finite() && *s > 0. && *s <= 100.).unwrap_or(1.);
+            let mut pose = Transform { translation: origin, rotation: rotation(e) };
+            pose.translation += pose.rotation * (model.offset * scale);
+            let placement = Placement {
+                entity: id,
+                name: path,
+                scale: scale * model.def.scale,
+                pose,
+                parent: None,
+                sky: false,
+                model,
+            };
+            // The key is not always there, so also compare with the map's own vertices.
+            if world.contains(&placement) {
+                result.baked += 1;
+                continue;
+            }
+            result.placements.push(placement);
+        }
+        Ok(result)
+    }
     pub fn load(assets: &mut Assets, map: &Bsp, name: &str) -> Result<Self> {
+        if crate::games::active().id != crate::games::GameId::Alice {
+            return Self::load_placed(assets, map);
+        }
         let script = format!("maps/{name}.scr");
         let calls = Calls::load(assets, &script)?;
         let mut baked = HashMap::from([(0, Baked::new(map, 0))]);

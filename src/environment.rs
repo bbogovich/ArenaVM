@@ -66,10 +66,14 @@ impl Atmosphere {
                 );
             }
         }
-        anyhow::ensure!(
-            volumes.len() <= 2,
-            "More than two fog volumes are not supported"
-        );
+        if crate::games::active().id == crate::games::GameId::Alice {
+            anyhow::ensure!(volumes.len() <= 2, "More than two fog volumes are not supported");
+        } else if volumes.len() > 2 {
+            // The shader holds two volumes. Keep the largest, which matter most to the view.
+            println!("{name}: {} fog volumes; the largest two are drawn", volumes.len());
+            volumes.sort_by(|a, b| (b.max - b.min).length().total_cmp(&(a.max - a.min).length()));
+            volumes.truncate(2);
+        }
         Ok(Self {
             distance,
             volumes,
