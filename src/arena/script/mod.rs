@@ -337,3 +337,40 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// With no window: run the real player along a line and say how far it got. Takes a map, a start,
+/// a direction, then `walk`, `crouch` or `jump` with where along the line to jump.
+pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
+    let words = spec.split_whitespace().collect::<Vec<_>>();
+    anyhow::ensure!(words.len() >= 7, "map x y z dx dy walk|crouch|jump [distance]");
+    let number = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+    let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", words[0]))?)?;
+    let (mut world, vm) = start_level(assets, &map, words[0]);
+    drop(vm);
+    for e in &mut world.ents {
+        e.clear_alpha();
+    }
+    let mut solid = crate::collision::World::from_bsp(&map)?;
+    let mut colliders = world.colliders();
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    solid.set_dynamic(colliders);
+    let profile = crate::games::active();
+    let start = vec3(number(1), number(2), number(3));
+    let way = macroquad::prelude::vec2(number(4), number(5)).normalize_or_zero();
+    let crouching = words[6] == "crouch";
+    solid.set_body_height(if crouching { profile.crouched_body } else { profile.body });
+    let mut player = crate::movement::Player::new(start);
+    let mut clock = crate::movement::FixedClock::default();
+    let mut jumped = false;
+    let mut top = start.z;
+    for _ in 0..240 {
+        let along = (player.feet - start).truncate().dot(way);
+        let jump = words[6] == "jump" && !jumped && along >= number(7);
+        jumped |= jump;
+        let controls = crate::movement::Controls { wish: way, jump, run: !crouching, use_pressed: false, swim: Vec3::ZERO, rise: 0. };
+        clock.advance(1. / 60., &solid, &mut player, controls);
+        top = top.max(player.feet.z);
+    }
+    println!("{spec}: went {:.0} along, ended at {:.0}, highest feet {top:.0}", (player.feet - start).truncate().dot(way), player.feet);
+    Ok(())
+}

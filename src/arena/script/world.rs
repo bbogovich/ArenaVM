@@ -110,6 +110,7 @@ pub enum Event {
     LockDoor(usize, bool),
     Music(String),
     VertexClip(usize, String, bool),
+    StopVoices,
 }
 
 #[derive(Default)]
@@ -174,7 +175,7 @@ const LATER: &[&str] = &[
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
-    "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "sendclientcommand",
+    "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname", "spawntargetname",
     "setspawnkeyvalue", "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "modelname", "model",
@@ -184,6 +185,10 @@ const LATER: &[&str] = &[
 
 impl Ent {
     /// Where it stands once any motion under way has finished.
+    pub fn clear_alpha(&mut self) {
+        self.alpha = None;
+        self.alpha_fade = None;
+    }
     pub fn destination_of(&self) -> Vec3 {
         self.destination()
     }
@@ -295,7 +300,7 @@ impl World {
     pub fn colliders(&self) -> Vec<Collider> {
         self.ents
             .iter()
-            .filter(|e| e.solid && !e.hidden && !e.removed)
+            .filter(|e| e.solid && !e.hidden && !e.removed && e.alpha.is_none_or(|a| a >= 0.05))
             .filter_map(|e| {
                 let collider = e.collider.as_ref()?;
                 Some(collider.translated(e.origin - e.start_origin))
@@ -416,7 +421,9 @@ impl World {
         for e in &mut self.ents {
             if let Some((from, to, start, time)) = e.alpha_fade {
                 let t = if time > 0. { ((now - start) / time).clamp(0., 1.) } else { 1. };
+                let was_gone = e.alpha.is_some_and(|a| a < 0.05);
                 e.alpha = Some(from + (to - from) * t);
+                moved |= was_gone != e.alpha.is_some_and(|a| a < 0.05);
                 if t >= 1. {
                     e.alpha_fade = None;
                 }
@@ -476,7 +483,9 @@ impl World {
             if e.removed || !e.triggerable {
                 continue;
             }
-            let inside = super::super::movers::near(body, min, max, 15.);
+            // The whole body counts: feet to head, shoulder to shoulder.
+            let height = crate::games::active().body;
+            let inside = feet.x + 15. >= min.x && feet.x - 15. <= max.x && feet.y + 15. >= min.y && feet.y - 15. <= max.y && feet.z + height >= min.z && feet.z <= max.z;
             let was_inside = e.inside;
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
             let ready = now >= e.next_fire;
@@ -716,7 +725,18 @@ impl Host for Binding<'_> {
     fn command(&mut self, current: Option<usize>, target: Option<usize>, name: &str, args: &[Value]) -> Reply {
         let done = Reply::Value(Value::Float(0.));
         if let Some(id) = target {
-            return self.method(current, id, name, args);
+            // Several entities can share a name, and a command to the name is to all of them:
+            // scripts stage whole groups of props this way. What only makes sense once, or asks
+            // a question, stays with the first.
+            let reply = self.method(current, id, name, args);
+            let once = name.starts_with("get") || name.starts_with("is") || matches!(name, "playsound" | "loopsound" | "stoploopsound" | "playdialog" | "simpleplaydialog" | "stopdialog" | "waitforanimation");
+            if !once && !self.world.ents[id].name.is_empty() {
+                let group = self.world.all_named(&self.world.ents[id].name.clone());
+                for other in group.into_iter().filter(|o| *o != id) {
+                    let _ = self.method(current, other, name, args);
+                }
+            }
+            return reply;
         }
         let world = &mut *self.world;
         let a = args.first();
@@ -935,9 +955,17 @@ impl Binding<'_> {
         }
         match name {
             "forcealpha" => return done,
+            "displayeffect" => {
+                // No effect is drawn yet, but it says when a character starts to arrive.
+                if text(a).eq_ignore_ascii_case("transportin") {
+                    self.world.ents[id].alpha_fade = Some((0., 1., now, 0.3));
+                }
+                return done;
+            }
             "alpha" => {
                 self.world.ents[id].alpha = Some(float(a).clamp(0., 1.));
                 self.world.ents[id].alpha_fade = None;
+                self.world.collision_dirty = true;
                 return done;
             }
             "fadein" | "fade" | "fadeout" => {

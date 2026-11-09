@@ -375,6 +375,25 @@ pub fn vertex_clip(assets: &mut Assets, path: &str, clip: &str) -> Option<tan::M
     tan::Model::parse(&bytes).ok()
 }
 
+/// The space a vertex-animated prop's resting frame takes up, before scale. Skeletal props and
+/// characters don't answer: they change shape as they move.
+pub fn vertex_bounds(assets: &mut Assets, path: &str) -> Option<(Vec3, Vec3)> {
+    let text = expand(assets, path).ok()?;
+    let parsed = parse(&text).ok()?;
+    if parsed.skeleton.is_some() {
+        return None;
+    }
+    let (_, file) = parsed.animations.iter().find(|(name, file)| name == "idle" && file.ends_with(".tan")).or_else(|| parsed.animations.first())?;
+    if !file.ends_with(".tan") {
+        return None;
+    }
+    let model = tan::Model::parse(&read_any(assets, &parsed.path, file).ok()?).ok()?;
+    let scale = parsed.scale;
+    let mut points = model.surfaces.iter().filter_map(|s| s.frames.first()).flatten().map(|p| *p * scale).peekable();
+    points.peek()?;
+    Some(points.fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(lo, hi), p| (lo.min(p), hi.max(p))))
+}
+
 /// A model ready to place, or `None` when the definition draws nothing (an effect emitter, an
 /// item of pure data, or a model authored to start hidden).
 pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Loaded>> {

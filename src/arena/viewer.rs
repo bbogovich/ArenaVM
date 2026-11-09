@@ -76,6 +76,9 @@ impl Subtitles {
             self.shown.push((text.clone(), now + length.max(1.5)));
         }
     }
+    fn clear(&mut self) {
+        self.shown.clear();
+    }
     fn draw(&mut self, now: f32) {
         self.shown.retain(|s| s.1 > now);
         let limit = screen_width() * 0.8;
@@ -178,6 +181,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut pending: Option<usize> = None;
     let mut status = String::new();
     let mut subtitles = Subtitles::default();
+    let mut last_voice = (String::new(), -1f32);
     let mut carry: Option<Carry> = None;
     let mut dead_since: Option<f32> = None;
     let mut last_save = String::new();
@@ -196,6 +200,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.current = Some(0);
     }
     let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
+    // "seconds x y z", repeated: put the player places at set times, to look at later stages.
+    let mut teleports = std::env::var("ARENAVM_TELEPORT").ok().map_or_else(Vec::new, |t| {
+        let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
+        v.chunks_exact(4).rev().map(|c| (c[0], vec3(c[1], c[2], c[3]))).collect::<Vec<_>>()
+    });
     if let Ok(menu) = std::env::var("ARENAVM_MENU") {
         ui.push(&mut assets, &menu);
     }
@@ -339,6 +348,15 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
         let using = !paused && (is_key_pressed(KeyCode::F) || input.pad_pressed("X"));
         level.world.tick_puzzle(world_dt, feet, using, is_key_down(KeyCode::F) || input.pad_held("X"));
+        if let Some(&(at, to)) = teleports.last() {
+            if level.world.time >= at {
+                teleports.pop();
+                if let Some(player) = &mut level.player {
+                    player.feet = to;
+                    player.velocity = Vec3::ZERO;
+                }
+            }
+        }
         let view_position = level.world.view();
         level.world.arsenal.eye = camera.position;
         level.world.arsenal.forward = camera.forward();
@@ -387,7 +405,15 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 Event::Sound(path, origin) => audio.world_effect_at(&path, origin),
                 Event::Dialog(path, _) => {
                     subtitles.show(&mut assets, &path, level.world.time);
-                    audio.speak_over(&mut assets, &path);
+                    // Scripts often say a line twice, for the face and for the sound.
+                    if last_voice.0 != path || level.world.time - last_voice.1 > 0.25 {
+                        audio.speak_over(&mut assets, &path);
+                    }
+                    last_voice = (path, level.world.time);
+                }
+                Event::StopVoices => {
+                    audio.stop_over();
+                    subtitles.clear();
                 }
                 Event::VertexClip(id, clip, looping) => {
                     level.scene.play_vertex_clip(&mut assets, id, &clip, time, looping);
@@ -817,6 +843,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         if args.frames.is_some_and(|limit| frame >= limit) {
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
+            println!("At the end: {:.1} s of play, player at {:.0}, objectives {:?}", level.world.time, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {
                 crate::viewer::save_capture(path)?;
             }

@@ -62,6 +62,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-save-check       # save and restore every level part way through
     arenavm --data <discs> --arena-fight-check <map> # fire a real weapon at a level's enemies
     arenavm --data <discs> --arena-visit-check <map> # visit a level's triggers in turn; shows stalls
+    arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
 
 ## Where the differences between games live
@@ -95,17 +96,20 @@ none is available here yet.
 | 7 Game | `ArenaVM-ef2-0.8.0` | First pass done. The game opens on its own main menu. Player weapons with viewmodels, clips, ammunition pools, hits and projectiles; pickups; armor; death and retry; HUD and menus drawn from the game's `.urc` files; objectives; saves and quick saves that restore running scripts; inventory carried between levels. |
 | 7 update | `ArenaVM-ef2-0.8.1` | Xbox controller for play and menus, using the controller code from Looking Glass. |
 | 7 update | `ArenaVM-ef2-0.8.2` | Hand-test fixes. Inline models (doors, triggers, movers) now sit where the map puts them; they were all near the map's centre, so doors were out of place and most triggers unreachable. Transparent surfaces now draw (badges, rank pips, glass, glows), which had been silently dropped since Phase 1. Dialog text shows. Crouch, ladders and script fades added. |
+| 7 update | `ArenaVM-ef2-0.8.3` | Hand-test fixes. A command to a name reaches every entity with that name, so scripts stage whole groups. Props are solid. Triggers test the whole body. Speech said twice for face and sound plays once, and scripts can stop it. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps
 
 - **A whole mission has not been played through.** Everything is implemented, but only checked
   piece by piece and with captures; expect scripts that wait for something not implemented.
-- **Placed props aren't solid**, including crates and pipes the tutorial means to block the way, so
-  those obstacles can be walked through. Only map brushes stop the player.
+- Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
+  than they appear to. Skeletal props aren't solid. Whether a prop should be solid at all isn't read
+  from its definition: its `setsize` doesn't match its mesh.
 - Script fades are on or off: things appear and vanish at the end of a fade rather than blending.
-- Crouched and standing body heights (48, 72) are chosen to fit the tutorial's triggers, not read
-  from the game. Speeds and jump come from its `game.cfg`. Ladder climbing speed is a guess.
+- Crouched and standing body heights (48, 72) are chosen to fit the tutorial's obstacles: the duck
+  pipes leave a 66 unit gap and the jump pipes 38. Speeds and jump come from `game.cfg`. Ladder
+  climbing speed is a guess.
 - **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
   minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, and branching dialogue doesn't either.
 - Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's

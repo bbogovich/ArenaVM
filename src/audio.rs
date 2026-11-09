@@ -1381,6 +1381,9 @@ impl Audio {
         sink.append(Decoder::new(Cursor::new(bytes))?);
         Ok(Some(sink))
     }
+    pub fn stop_over(&mut self) {
+        self.voices_over.clear();
+    }
     /// A line that plays over any other speech, as characters don't wait for each other.
     pub fn speak_over(&mut self, assets: &mut Assets, path: &str) {
         self.voices_over.retain(|sink| !sink.empty());

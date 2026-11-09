@@ -299,6 +299,7 @@ pub fn report(world: &World, near: Vec3) -> Vec<String> {
 /// Everything the map places that lives by its skeleton gets a body before the scripts start.
 pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
+    let mut sizes = BTreeMap::<String, Option<(Vec3, Vec3)>>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
             if world.ents[id].model.is_some() {
@@ -308,6 +309,34 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
         if crate::arena::models::is_item_class(e) {
             world.ents[id].pickup = super::arsenal::pickup_of(assets, &path);
+        } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") {
+            // A prop stops the player by what it looks like. The definitions' own `setsize` boxes
+            // don't match their meshes, or the heights the map's triggers expect.
+            let size = sizes.entry(path.clone()).or_insert_with(|| crate::arena::models::vertex_bounds(assets, &path));
+            if let Some((min, max)) = *size {
+                let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.).unwrap_or(1.);
+                let turn = crate::decorations::rotation(e);
+                let origin = world.ents[id].origin;
+                let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+                for corner in 0..8 {
+                    let p = vec3(
+                        if corner & 1 == 0 { min.x } else { max.x },
+                        if corner & 2 == 0 { min.y } else { max.y },
+                        if corner & 4 == 0 { min.z } else { max.z },
+                    );
+                    let p = origin + turn * (p * scale);
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+                // Too thin or too tall to be something a person would be stopped by as a box.
+                if (hi - lo).min_element() >= 4. && (hi - lo).max_element() <= 512. {
+                    world.ents[id].collider = Some(crate::collision::Collider::box_bounds(lo, hi));
+                    world.ents[id].solid = true;
+                    if std::env::var_os("ARENAVM_PROPS").is_some() {
+                        println!("prop {id} {} {path}: {lo:.0} to {hi:.0}", world.ents[id].name);
+                    }
+                }
+            }
         }
         if crate::arena::models::baked_into_map(e) || !crate::arena::models::is_live(assets, &path, e) {
             continue;
@@ -469,6 +498,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
         "stopdialog" => {
             actor.speak(None);
             world.ents[id].speaking_until = 0.;
+            world.events.push(Event::StopVoices);
             done
         }
         "followrange" => {
@@ -1071,6 +1101,45 @@ mod tests {
         w.ents[other].actor.as_mut().unwrap().immortal = true;
         w.hurt(other, 1000., Some(id));
         assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 100.);
+    }
+
+    #[test]
+    fn a_command_to_a_shared_name_reaches_the_whole_group() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let a = w.add_named(Ent { name: "pipes".into(), ..Default::default() });
+        let b = w.add_named(Ent { name: "pipes".into(), ..Default::default() });
+        let other = w.add_named(Ent { name: "else".into(), ..Default::default() });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(a), "alpha", &[Value::Float(0.)]);
+        assert_eq!(w.ents[a].alpha, Some(0.));
+        assert_eq!(w.ents[b].alpha, Some(0.), "the rest of the group too");
+        assert_eq!(w.ents[other].alpha, None);
+    }
+
+    #[test]
+    fn something_faded_out_stops_blocking_the_way_and_back_again() {
+        let (mut w, _) = world();
+        let box_ = crate::collision::Collider::box_bounds(Vec3::ZERO, Vec3::ONE);
+        let id = w.add_named(Ent { solid: true, collider: Some(box_), ..Default::default() });
+        assert_eq!(w.colliders().len(), 1);
+        w.ents[id].alpha = Some(0.);
+        assert_eq!(w.colliders().len(), 0);
+        w.ents[id].alpha_fade = Some((0., 1., 0., 1.));
+        w.tick(2., Vec3::Z * 500., false);
+        assert_eq!(w.colliders().len(), 1);
+        assert!(w.collision_dirty, "the player's collision is told");
+    }
+
+    #[test]
+    fn a_trigger_notices_the_whole_body_not_just_its_middle() {
+        let (mut w, _) = world();
+        let id = w.add_named(Ent { class: "trigger_multiple".into(), thread: "hit".into(), triggerable: true, volume: Some((vec3(-10., -10., 100.), vec3(10., 10., 120.))), ..Default::default() });
+        w.tick(0.1, vec3(0., 0., 0.), false);
+        assert!(w.take_threads().is_empty(), "head well below it");
+        w.ents[id].next_fire = 0.;
+        w.tick(0.1, vec3(0., 0., 110. - crate::games::active().body), false);
+        assert_eq!(w.take_threads().len(), 1, "head inside it");
     }
 
     #[test]

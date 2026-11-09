@@ -37,6 +37,7 @@ pub struct Args {
     pub save_check: bool,
     pub fight_check: Option<String>,
     pub visit_check: Option<String>,
+    pub path_check: Option<String>,
     /// `--extract map|model|files <name>`: export instead of playing.
     pub extract: Option<(String, String)>,
     pub out: Option<PathBuf>,
@@ -57,6 +58,7 @@ fn parse() -> Result<Option<Args>> {
             "--arena-script-check" => parsed.script_check = true,
             "--arena-save-check" => parsed.save_check = true,
             "--arena-fight-check" => parsed.fight_check = args.next().map(|v| v.to_string()),
+            "--arena-path-check" => parsed.path_check = args.next(),
             "--arena-visit-check" => parsed.visit_check = args.next().map(|v| v.to_string()),
             "--list" => parsed.list = true,
             "--capture" => parsed.capture = Some(args.next().context("--capture requires a path")?.into()),
@@ -136,6 +138,9 @@ pub fn command() -> Result<bool> {
     }
     if args.save_check {
         return script::save_check(&mut assets).map(|_| true);
+    }
+    if let Some(spec) = &args.path_check {
+        return script::path_check(&mut assets, spec).map(|_| true);
     }
     if let Some(map) = &args.visit_check {
         return script::visit_check(&mut assets, map).map(|_| true);
