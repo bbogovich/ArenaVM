@@ -629,8 +629,7 @@ fn export_model(
     let Some(skeleton_path) = skeletal else {
         return export_vertex_model(assets, path, specs, options, &relative, &source_bytes);
     };
-    let data = assets.read(&skeleton_path)?;
-    let skeleton = Skeleton::parse(&data).with_context(|| format!("SKL {skeleton_path}"))?;
+    let skeleton = models::skeleton_for(assets, &parsed, &skeleton_path)?;
     let space = Space { scale: options.scale * parsed.scale };
 
     let mut clips = Vec::new();

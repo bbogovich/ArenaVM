@@ -73,6 +73,7 @@ none is available here yet.
 | 3 Extractor | `ArenaVM-ef2-0.4.0` | Done for X1 and X2. Checked in Blender 5.2. Not yet checked in Godot, which isn't installed here. |
 | 4 Walk | `ArenaVM-ef2-0.5.0` | Done, with the gaps below. A player stands and walks on 83 of 85 maps; terrain draws and collides; doors the scripts don't own open on approach; music and ambient sound load. |
 | 4 fix | `ArenaVM-ef2-0.5.1` | Flicker on chairs and tables fixed: models the map compiler already baked in were being drawn a second time. Baked vertex lighting now gets the same overbright as lightmaps. |
+| 4 fix | `ArenaVM-ef2-0.5.2` | Named characters use their own head meshes (`replacesurface`), which fixes distorted faces. |
 | 5 to 9 | | Not started. |
 
 ## Known gaps

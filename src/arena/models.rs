@@ -138,6 +138,8 @@ pub struct Parsed {
     pub scale: f32,
     pub skins: BTreeMap<String, String>,
     pub animations: Vec<(String, String)>,
+    /// `replacesurface old new file`: this character's own mesh for part of a shared body.
+    pub replacements: Vec<(String, String, String)>,
 }
 
 pub fn parse(text: &str) -> Result<Parsed> {
@@ -209,6 +211,16 @@ pub fn parse(text: &str) -> Result<Parsed> {
                                 j += 1;
                             }
                         }
+                        "replacesurface" => {
+                            if let (Some(old), Some(new), Some(file)) = (get(1), get(2), get(3)) {
+                                parsed.replacements.push((
+                                    old.to_ascii_lowercase(),
+                                    new.to_ascii_lowercase(),
+                                    clean(file),
+                                ));
+                                j += 3;
+                            }
+                        }
                         "surface" => {
                             if let (Some(name), Some(kind), Some(value)) = (get(1), get(2), get(3)) {
                                 if kind.eq_ignore_ascii_case("shader") {
@@ -278,6 +290,59 @@ fn read_any(assets: &mut Assets, path: &str, file: &str) -> Result<Vec<u8>> {
     anyhow::bail!("missing {file}")
 }
 
+/// The definition's skeleton with its surface replacements applied. A replacement file has its
+/// own short bone list, so its weights are moved onto the shared skeleton's bones by name.
+pub fn skeleton_for(assets: &mut Assets, parsed: &Parsed, file: &str) -> Result<Skeleton> {
+    let data = read_any(assets, &parsed.path, file)?;
+    let mut skeleton = Skeleton::parse(&data).with_context(|| format!("SKL {file}"))?;
+    let mut sources = BTreeMap::<String, Option<Skeleton>>::new();
+    for (old, new, source) in &parsed.replacements {
+        let replacement = sources.entry(source.clone()).or_insert_with(|| {
+            assets.read(source).ok().and_then(|data| Skeleton::parse(&data).ok())
+        });
+        let Some(replacement) = replacement else { continue };
+        if let Some(surface) = replace_surface(&skeleton.bones, replacement, new) {
+            match skeleton.surfaces.iter_mut().find(|s| s.name == *old) {
+                Some(slot) => *slot = surface,
+                None => skeleton.surfaces.push(surface),
+            }
+        }
+    }
+    Ok(skeleton)
+}
+
+/// Surface `name` of `source`, bound to `bones`. `None` if the surface is absent or uses a bone
+/// the target has no counterpart for, since such a mesh would tear apart when animated.
+fn replace_surface(
+    bones: &[crate::skeletal::Bone],
+    source: &Skeleton,
+    name: &str,
+) -> Option<crate::skeletal::Surface> {
+    let found = source.surfaces.iter().find(|s| s.name == name)?;
+    let map = source
+        .bones
+        .iter()
+        .map(|b| bones.iter().position(|t| t.name.eq_ignore_ascii_case(&b.name)))
+        .collect::<Vec<_>>();
+    let mut vertices = Vec::with_capacity(found.vertices.len());
+    for vertex in &found.vertices {
+        let mut weights = Vec::with_capacity(vertex.weights.len());
+        for weight in &vertex.weights {
+            weights.push(crate::skeletal::Weight {
+                bone: (*map.get(weight.bone)?)?,
+                amount: weight.amount,
+                offset: weight.offset,
+            });
+        }
+        vertices.push(crate::skeletal::SkinVertex { uv: vertex.uv, weights });
+    }
+    Some(crate::skeletal::Surface {
+        name: found.name.clone(),
+        vertices,
+        indices: found.indices.clone(),
+    })
+}
+
 /// A model ready to place, or `None` when the definition draws nothing (an effect emitter, an
 /// item of pure data, or a model authored to start hidden).
 pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Loaded>> {
@@ -307,8 +372,7 @@ pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Loaded>> {
         (model.surfaces, model.frame_time)
     } else {
         let Some(skeleton) = parsed.skeleton.clone() else { return Ok(None) };
-        let data = read_any(assets, &parsed.path, &skeleton)?;
-        let skeleton = Skeleton::parse(&data).with_context(|| format!("SKL {skeleton}"))?;
+        let skeleton = skeleton_for(assets, &parsed, &skeleton)?;
         let animation = if bytes.get(4..8) == Some(&4i32.to_le_bytes()) {
             Animation::parse_named(&bytes, &skeleton.bones)
         } else {
@@ -447,6 +511,34 @@ mod tests {
         let parsed = parse("setup { path p } animations models/q { idle a.ska { x } walk b.tan }").unwrap();
         assert_eq!(parsed.animations[0], ("idle".to_string(), "models/q/a.ska".to_string()));
         assert_eq!(parsed.animations[1], ("walk".to_string(), "models/q/b.tan".to_string()));
+    }
+    #[test]
+    fn a_replacement_surface_moves_onto_the_shared_bones_by_name() {
+        use crate::skeletal::{Bone, SkinVertex, Surface, Weight};
+        let bone = |name: &str| Bone { parent: None, name: name.into() };
+        let source = Skeleton {
+            bones: vec![bone("head"), bone("neck")],
+            surfaces: vec![Surface {
+                name: "face".into(),
+                indices: vec![],
+                vertices: vec![SkinVertex {
+                    uv: Vec2::ZERO,
+                    weights: vec![Weight { bone: 0, amount: 1., offset: Vec3::X }],
+                }],
+            }],
+        };
+        let shared = [bone("root"), bone("NECK"), bone("Head")];
+        let moved = replace_surface(&shared, &source, "face").unwrap();
+        assert_eq!(moved.vertices[0].weights[0].bone, 2);
+        assert!(replace_surface(&shared, &source, "other").is_none());
+        // A bone the target lacks would tear the mesh apart, so the replacement is refused.
+        assert!(replace_surface(&[bone("root")], &source, "face").is_none());
+    }
+    #[test]
+    fn replacements_are_read_with_their_paths() {
+        let parsed = parse("setup { replacesurface Material1 material1 models\\a\\b.skb models/a/b.skm surface m shader x.tga }").unwrap();
+        assert_eq!(parsed.replacements, [("material1".to_string(), "material1".to_string(), "models/a/b.skb".to_string())]);
+        assert!(parsed.skins.contains_key("m"));
     }
     #[test]
     fn block_comments_vanish_even_when_unterminated() {
