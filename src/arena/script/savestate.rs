@@ -62,6 +62,8 @@ pub struct EntState {
     pub actor: Option<ActorState>,
     pub picked: bool,
     pub carried: bool,
+    #[serde(default)]
+    pub alpha: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -129,6 +131,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 spin: e.spin,
                 bound: e.bound,
                 durability: e.durability,
+                alpha: e.alpha_fade.map_or(e.alpha, |f| Some(f.1)),
                 picked: e.pickup.is_some() && e.removed,
                 carried: held.contains(&id),
                 actor: e.actor.as_ref().filter(|_| e.class != "viewmodel" && !held.contains(&id)).map(|a| ActorState {
@@ -222,6 +225,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.spin = state.spin;
         e.bound = state.bound;
         e.durability = state.durability;
+        e.alpha = state.alpha;
         if state.carried {
             e.actor = None;
         }

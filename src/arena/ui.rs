@@ -179,7 +179,6 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             _ => {}
         }
     }
-    menu.widgets.sort_by_key(|w| w.order);
     menu
 }
 
@@ -675,7 +674,7 @@ mod tests {
         assert!(m.no_escape);
         assert_eq!(m.align, ("bottom".to_owned(), "left".to_owned()));
         assert_eq!(m.widgets.len(), 2, "stops at end.");
-        assert_eq!(m.widgets[0].name, "shared", "ordered");
+        assert_eq!(m.widgets[0].name, "shared", "in file order, so what's included first is behind");
         assert_eq!(m.widgets[0].stat, "health");
         assert_eq!(m.widgets[0].bar, Some((0., 100.)));
         assert_eq!(m.widgets[1].kind, "button");

@@ -26,11 +26,12 @@ Open the app and start from the game's main menu. Passing `--map <name>` goes st
 | R | Reload |
 | Space | Jump |
 | Shift | Walk instead of run |
+| Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
 | F (hold for puzzles) | Use: buttons, consoles, doors and puzzles |
 | Tab (hold) | Objectives |
 | Esc | Game menu |
 | F5, F9 | Quick save, quick load |
-| Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
+| Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
 | F1 | Developer mode: position and frame rate, and the keys below |
 
 In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
@@ -60,6 +61,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check   # what one level's characters do
     arenavm --data <discs> --arena-save-check       # save and restore every level part way through
     arenavm --data <discs> --arena-fight-check <map> # fire a real weapon at a level's enemies
+    arenavm --data <discs> --arena-visit-check <map> # visit a level's triggers in turn; shows stalls
     arenavm --data <alice base> --validate-all      # Alice has not regressed
 
 ## Where the differences between games live
@@ -92,12 +94,18 @@ none is available here yet.
 | 6 Actors | `ArenaVM-ef2-0.7.0` | First pass done. Characters run on live skeletons: clips with their events, crossfades, walking at the speed each clip travels, facial morphs, lip-sync, blinking and head turns. `.cin` cinematics play with their cast, cameras, cuts and fades. The game's `.st` state machines run: 1,054 characters across the levels have one, and enemies patrol, notice, approach and fire. Spoken lines show as subtitles. |
 | 7 Game | `ArenaVM-ef2-0.8.0` | First pass done. The game opens on its own main menu. Player weapons with viewmodels, clips, ammunition pools, hits and projectiles; pickups; armor; death and retry; HUD and menus drawn from the game's `.urc` files; objectives; saves and quick saves that restore running scripts; inventory carried between levels. |
 | 7 update | `ArenaVM-ef2-0.8.1` | Xbox controller for play and menus, using the controller code from Looking Glass. |
+| 7 update | `ArenaVM-ef2-0.8.2` | Hand-test fixes. Inline models (doors, triggers, movers) now sit where the map puts them; they were all near the map's centre, so doors were out of place and most triggers unreachable. Transparent surfaces now draw (badges, rank pips, glass, glows), which had been silently dropped since Phase 1. Dialog text shows. Crouch, ladders and script fades added. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps
 
 - **A whole mission has not been played through.** Everything is implemented, but only checked
   piece by piece and with captures; expect scripts that wait for something not implemented.
+- **Placed props aren't solid**, including crates and pipes the tutorial means to block the way, so
+  those obstacles can be walked through. Only map brushes stop the player.
+- Script fades are on or off: things appear and vanish at the end of a fade rather than blending.
+- Crouched and standing body heights (48, 72) are chosen to fit the tutorial's triggers, not read
+  from the game. Speeds and jump come from its `game.cfg`. Ladder climbing speed is a guess.
 - **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
   minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, and branching dialogue doesn't either.
 - Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's
@@ -127,7 +135,7 @@ none is available here yet.
 - `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
   leaves the player in the air after a short walk. Neither cause is known yet.
 - 63 of 751 doors don't test as blocking when closed. They may be non-solid by design; not checked.
-- Walking speed, eye height and jump are provisional values, not measured from the original.
+- Walk speed and eye height are provisional values, not measured from the original.
 - Exported scenes have no vertex colours yet, so terrain layers don't blend in Blender, and props
   baked into a map show at full brightness there rather than with their baked shading.
 - The app with no game inside (`--no-data`) has not been tried: its folder chooser is untested.

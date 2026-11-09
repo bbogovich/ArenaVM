@@ -270,3 +270,70 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
     println!("{name}: {} shots, {} hits, {dead} enemies dead, {} rounds left in clip, player health {:.0}", a.shots, a.hits, a.loaded(), world.player_health);
     Ok(())
 }
+
+/// With no window: walk a player into each trigger of a level, nearest first, pressing use, as far
+/// as the level allows. Says what it reached, and what's left, to show where a level gets stuck.
+pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
+    let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
+    let (mut world, vm) = start_level(assets, &map, name);
+    let mut vm = vm.context("no script")?;
+    let solid = crate::collision::World::from_bsp(&map).ok();
+    let (mut feet, _) = map.spawn();
+    let mut shown = Vec::new();
+    let mut idle = 0;
+    let mut tick = 0;
+    let mut hold = 0;
+    let mut last = String::new();
+    let mut visited = Vec::new();
+    while tick < 20 * 900 && idle < 20 * 45 {
+        let using = tick % 40 == 0;
+        step(&mut vm, &mut world, assets, 0.05);
+        world.tick(0.05, feet, using);
+        world.tick_puzzle(0.05, feet, using, true);
+        arsenal::tick_view(&mut world, assets, 0.05, false);
+        acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
+        world.new_bodies.clear();
+        world.events.clear();
+        world.ui_commands.clear();
+        world.collision_dirty = false;
+        world.player_health = 100.;
+        tick += 1;
+        idle += 1;
+        for o in &world.objectives.list {
+            let state = format!("{} {}{}", o.name, if o.complete { "done" } else if o.shown { "shown" } else { "" }, if o.failed { " failed" } else { "" });
+            if (o.shown || o.complete) && !shown.contains(&state) {
+                println!("{:>6.1} s  objective {state}", tick as f32 * 0.05);
+                shown.push(state);
+                idle = 0;
+            }
+        }
+        if let Some(next) = world.next_level.take() {
+            println!("{:>6.1} s  level ends: {next}", tick as f32 * 0.05);
+            println!("{name}: reached its exit");
+            return Ok(());
+        }
+        // One trigger at a time, once the player can move and nothing is holding the scene.
+        hold -= 1;
+        if hold <= 0 && !world.arsenal.immobile && !world.frozen {
+            let spots = world.trigger_spots();
+            let fresh = spots.iter().filter(|s| !visited.contains(&s.0)).collect::<Vec<_>>();
+            let pool = if fresh.is_empty() { spots.iter().collect() } else { fresh };
+            if let Some((id, at, thread)) = pool.into_iter().min_by(|a, b| a.1.distance_squared(feet).total_cmp(&b.1.distance_squared(feet))) {
+                visited.push(*id);
+                feet = *at - vec3(0., 0., 28.);
+                let label = if thread.is_empty() { format!("#{id}") } else { thread.clone() };
+                if label != last {
+                    println!("{:>6.1} s  walks into {label}", tick as f32 * 0.05);
+                    last = label;
+                    idle = 0;
+                }
+                hold = 20;
+            }
+        }
+    }
+    println!("{name}: stopped at {:.0} s; {} triggers left, {} threads still waiting", tick as f32 * 0.05, world.trigger_spots().len(), vm.threads.len());
+    for thread in vm.threads.iter().take(8) {
+        println!("  waiting: {}", vm.describe(thread));
+    }
+    Ok(())
+}

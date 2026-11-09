@@ -78,12 +78,28 @@ impl Subtitles {
     }
     fn draw(&mut self, now: f32) {
         self.shown.retain(|s| s.1 > now);
-        let mut y = screen_height() - 28. * self.shown.len() as f32 - 8.;
+        let limit = screen_width() * 0.8;
+        let mut rows = Vec::new();
         for (text, _) in &self.shown {
-            let size = measure_text(text, None, 24, 1.);
-            let x = ((screen_width() - size.width) * 0.5).max(8.);
-            draw_text(text, x + 1., y + 1., 24., BLACK);
-            draw_text(text, x, y, 24., WHITE);
+            let mut row = String::new();
+            for word in text.split_whitespace() {
+                let longer = if row.is_empty() { word.to_owned() } else { format!("{row} {word}") };
+                if measure_text(&longer, None, 24, 1.).width > limit && !row.is_empty() {
+                    rows.push(std::mem::take(&mut row));
+                    row = word.to_owned();
+                } else {
+                    row = longer;
+                }
+            }
+            rows.push(row);
+        }
+        // Above the status panels, which take the bottom of the screen.
+        let mut y = screen_height() * (1. - 72. / 480.) - 28. * rows.len() as f32;
+        for row in &rows {
+            let width = measure_text(row, None, 24, 1.).width;
+            let x = (screen_width() - width) * 0.5;
+            draw_text(row, x + 1., y + 1., 24., BLACK);
+            draw_text(row, x, y, 24., WHITE);
             y += 28.;
         }
     }
@@ -171,6 +187,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut input = crate::input::Input::default();
     let mut had_pad = false;
     let mut was_open = false;
+    let mut crouched = false;
+    let mut eye_drop = 0f32;
     ui.huds.push("healthhud".into());
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
     if let Ok(path) = std::env::var("ARENAVM_GIVE") {
@@ -264,11 +282,40 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 let keys = flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A);
                 keys + flat * stick.y + side * stick.x
             };
+            // Crouch: legs come up under the body in the air, knees bend on the ground. Rising
+            // again waits for headroom.
+            let profile = crate::games::active();
+            let ducking = !frozen && (is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::C) || input.pad_held("B"));
+            let solid = &level.scene.world;
+            if ducking && !crouched {
+                crouched = profile.crouched_body < profile.body;
+                if crouched && !player.grounded {
+                    let lift = Vec3::Z * (profile.body - profile.crouched_body);
+                    if solid.room_for(player.feet + lift, profile.crouched_body) {
+                        player.feet += lift;
+                    }
+                }
+            } else if !ducking && crouched {
+                let feet = if player.grounded { player.feet } else { player.feet - Vec3::Z * (profile.body - profile.crouched_body) };
+                if solid.room_for(feet, profile.body) {
+                    crouched = false;
+                    player.feet = feet;
+                }
+            }
+            solid.set_body_height(if crouched { profile.crouched_body } else { profile.body });
+            // Against a ladder, pushing forward climbs the way the player is looking.
+            let height = if crouched { profile.crouched_body } else { profile.body };
+            let push = input.movement().y + axis(KeyCode::W, KeyCode::S);
+            if !frozen && push.abs() > 0.2 && level.world.on_ladder(player.feet, height) {
+                let up = if camera.pitch > -0.35 { push.signum() } else { -push.signum() };
+                player.velocity.z = up * LADDER_SPEED + crate::movement::GRAVITY * dt;
+                player.grounded = false;
+            }
             let controls = Controls {
                 wish,
                 jump: !frozen && (is_key_pressed(KeyCode::Space) || input.pad_pressed("A")),
                 // Running is the default, as in a first-person shooter; Shift walks.
-                run: !is_key_down(KeyCode::LeftShift),
+                run: !is_key_down(KeyCode::LeftShift) && !crouched,
                 swim: forward * axis(KeyCode::W, KeyCode::S) + right * axis(KeyCode::D, KeyCode::A),
                 rise: axis(KeyCode::Space, KeyCode::LeftControl),
                 use_pressed: is_key_pressed(KeyCode::F) || input.pad_pressed("X"),
@@ -280,7 +327,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 player.jumps != jumps,
                 player.landings != landings,
             );
-            camera.position = player.feet + Vec3::Z * crate::games::active().eye;
+            // The view comes down with the body, over a moment rather than a jump.
+            let wanted = if crouched { profile.body - profile.crouched_body } else { 0. };
+            eye_drop += (wanted - eye_drop) * (dt * 12.).min(1.);
+            camera.position = player.feet + Vec3::Z * (profile.eye - eye_drop);
         }
         // Holding Return hurries a scene along: it runs the script and the world faster.
         let speed = if is_key_down(KeyCode::Enter) && developer { 8. } else { 1. };
@@ -621,6 +671,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);
         level.scene.draw(eye, time, fullbright, true, &transforms);
+        // Transparent surfaces queue up during the pass and are drawn, sorted, here.
+        crate::render_fx::finish();
         gl_use_default_material();
         for (from, to, _) in &level.world.tracers {
             draw_line_3d(*from, *to, Color::new(1., 0.8, 0.4, 1.));
@@ -633,6 +685,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             view.z_near = 0.5;
             set_camera(&view);
             level.scene.draw_overlay(eye, time, fullbright, &transforms);
+            crate::render_fx::finish();
         }
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
@@ -870,6 +923,7 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
             crate::render_fx::begin_view(&view, 1., &scene.atmosphere, false);
             scene.draw(camera.position, 1., false, false, &transforms);
             scene.draw(camera.position, 1., false, true, &transforms);
+            crate::render_fx::finish();
             set_default_camera();
             next_frame().await;
         }
@@ -879,6 +933,7 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
         crate::render_fx::begin_view(&view, 1., &scene.atmosphere, false);
         scene.draw(camera.position, 1., false, false, &transforms);
         scene.draw(camera.position, 1., false, true, &transforms);
+        crate::render_fx::finish();
         set_default_camera();
         crate::viewer::save_capture(&folder.join(format!("{name}.png")))?;
         next_frame().await;
@@ -996,6 +1051,8 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::
     clicked
 }
 
+/// Units a second up a ladder.
+const LADDER_SPEED: f32 = 150.;
 /// Full stick turns this many radians a second.
 const PAD_YAW: f32 = 3.2;
 const PAD_PITCH: f32 = 2.2;

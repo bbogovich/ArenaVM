@@ -61,6 +61,11 @@ pub struct VmState {
 }
 
 impl Vm {
+    /// Which function a thread is in, and what it waits for.
+    pub fn describe(&self, thread: &Thread) -> String {
+        let name = thread.frames.last().map_or("?", |f| self.program.functions[f.function].name.as_str());
+        format!("{name}: {:?}", thread.wake)
+    }
     pub fn snapshot(&self) -> VmState {
         let mut threads = self.threads.clone();
         for thread in &mut threads {

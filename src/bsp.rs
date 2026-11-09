@@ -198,7 +198,51 @@ fn terrain_tile(vertices: &[MapVertex]) -> (Vec<MapVertex>, Vec<u16>) {
 }
 
 impl Bsp {
+    /// Elite Force II stores each inline model around its entity's `origin`, unlike its relatives.
+    /// Bringing them into world space here means nothing else has to know.
+    fn place_inline_models(&mut self) {
+        for index in 0..self.entities.len() {
+            let e = &self.entities[index];
+            let Some(model) = e
+                .get("model")
+                .and_then(|m| m.strip_prefix('*'))
+                .and_then(|m| m.parse::<usize>().ok())
+                .filter(|m| *m > 0 && *m < self.models.len())
+            else {
+                continue;
+            };
+            let Some(origin) = e.get("origin").and_then(|o| crate::interaction::vector(o)) else { continue };
+            self.shift_model(model, origin);
+        }
+    }
+    fn shift_model(&mut self, model: usize, by: Vec3) {
+        let m = &mut self.models[model];
+        m.min += by;
+        m.max += by;
+        let (surfaces, brushes) = (m.surfaces.clone(), m.brushes.clone());
+        for surface in &self.surfaces[surfaces] {
+            for v in &mut self.vertices[surface.first_vertex..surface.first_vertex + surface.vertex_count] {
+                v.position += by;
+            }
+        }
+        // Planes may be shared with other brushes, so each side gets its own moved copy.
+        for brush in &self.brushes[brushes] {
+            for side in brush.sides.clone() {
+                let plane = &self.planes[self.side_planes[side]];
+                let moved = Plane { normal: plane.normal, distance: plane.distance + plane.normal.dot(by) };
+                self.side_planes[side] = self.planes.len();
+                self.planes.push(moved);
+            }
+        }
+    }
     pub fn parse(b: &[u8]) -> Result<Self> {
+        let mut map = Self::parse_lumps(b)?;
+        if b.get(..4) == Some(b"EF2!".as_slice()) {
+            map.place_inline_models();
+        }
+        Ok(map)
+    }
+    fn parse_lumps(b: &[u8]) -> Result<Self> {
         let layout = Layout::detect(b)?;
         let mut lumps = Vec::new();
         let mut ranges = Vec::new();
@@ -590,6 +634,55 @@ fn parse_entities(s: &str) -> Result<Vec<BTreeMap<String, String>>> {
         out.push(entity);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod placing_tests {
+    use super::*;
+
+    impl Bsp {
+        fn parse_for_test() -> Self {
+            let vertex = |p: Vec3| MapVertex { position: p, normal: Vec3::Z, uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4] };
+            let surface = |first: usize| Surface {
+                shader: 0, kind: 1, first_vertex: first, vertex_count: 1, first_index: 0, index_count: 0,
+                lightmap: -1, patch_width: 0, patch_height: 0,
+            };
+            Self {
+                visibility: Default::default(),
+                difficulty: Default::default(),
+                models: vec![
+                    Model { min: Vec3::ZERO, max: Vec3::ZERO, surfaces: 1..2, brushes: 0..0 },
+                    Model { min: Vec3::splat(-10.), max: Vec3::splat(10.), surfaces: 0..1, brushes: 0..1 },
+                ],
+                fogs: vec![],
+                shaders: vec![],
+                vertices: vec![vertex(vec3(1., 2., 3.)), vertex(Vec3::splat(5.))],
+                indices: vec![],
+                surfaces: vec![surface(0), surface(1)],
+                lightmaps: vec![],
+                entities: vec![],
+                world_surfaces: 1..2,
+                planes: vec![Plane { normal: Vec3::X, distance: 10. }],
+                side_planes: vec![0],
+                brushes: vec![MapBrush { sides: 0..1, shader: 0 }],
+                world_brushes: 0..0,
+                world_min: Vec3::ZERO,
+                world_max: Vec3::ZERO,
+            }
+        }
+    }
+
+    #[test]
+    fn an_inline_model_moves_to_its_origin_with_its_own_planes() {
+        let mut map = Bsp::parse_for_test();
+        map.shift_model(1, vec3(100., 0., 0.));
+        assert_eq!((map.models[1].min, map.models[1].max), (vec3(90., -10., -10.), vec3(110., 10., 10.)));
+        assert_eq!(map.vertices[0].position, vec3(101., 2., 3.));
+        assert_eq!(map.vertices[1].position, vec3(5., 5., 5.), "another model's vertex stays");
+        let moved = &map.planes[map.side_planes[0]];
+        assert_eq!((moved.normal, moved.distance), (Vec3::X, 110.));
+        assert_eq!(map.planes[0].distance, 10., "the shared plane is left for others");
+    }
 }
 
 #[cfg(test)]

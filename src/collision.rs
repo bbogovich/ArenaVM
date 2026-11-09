@@ -469,6 +469,8 @@ pub struct World {
     /// People in the way of the player, who don't get in each other's way or their own.
     bodies: Vec<Collider>,
     pub bodies_off: std::cell::Cell<bool>,
+    /// How tall the player's body is just now: crouching changes it.
+    body_height: std::cell::Cell<f32>,
     settled_supports: Vec<Collider>,
     weapon_obstacles: Vec<(usize, Collider)>,
     camera_obstacles: Vec<Collider>,
@@ -571,6 +573,7 @@ impl World {
             dynamic: Vec::new(),
             bodies: Vec::new(),
             bodies_off: std::cell::Cell::new(false),
+            body_height: std::cell::Cell::new(crate::games::active().body),
             settled_supports: Vec::new(),
             weapon_obstacles: Vec::new(),
             camera_obstacles: Vec::new(),
@@ -647,6 +650,19 @@ impl World {
         }
         result
     }
+    pub fn set_body_height(&self, height: f32) {
+        self.body_height.set(height);
+    }
+    pub fn crouched(&self) -> bool {
+        let p = crate::games::active();
+        p.crouched_body < p.body && self.body_height.get() <= p.crouched_body
+    }
+    /// Could a body of this height stand at these feet?
+    pub fn room_for(&self, feet: Vec3, height: f32) -> bool {
+        let half = height * 0.5;
+        let center = feet + Vec3::Z * half;
+        !self.sweep(center, center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
+    }
     pub fn set_bodies(&mut self, bodies: Vec<Collider>) {
         self.bodies = bodies;
     }
@@ -716,7 +732,9 @@ impl World {
         self.liquids.len()
     }
     pub fn body_trace(&self, feet: Vec3, end: Vec3) -> Trace {
-        self.sweep(feet + PLAYER_CENTER, end + PLAYER_CENTER, PLAYER_HALF)
+        let half = self.body_height.get() * 0.5;
+        let center = Vec3::Z * half;
+        self.sweep(feet + center, end + center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half))
     }
     pub fn body_clear(&self, feet: Vec3) -> bool {
         !self.body_trace(feet, feet).start_solid
@@ -820,6 +838,7 @@ impl World {
             dynamic: Vec::new(),
             bodies: Vec::new(),
             bodies_off: std::cell::Cell::new(false),
+            body_height: std::cell::Cell::new(crate::games::active().body),
             settled_supports: Vec::new(),
             weapon_obstacles: Vec::new(),
             camera_obstacles: Vec::new(),

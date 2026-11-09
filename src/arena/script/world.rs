@@ -60,6 +60,9 @@ pub struct Ent {
     pub actor: Option<Box<crate::arena::actors::Actor>>,
     pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
     pub(super) on_end: String,
+    /// How see-through scripts have made it: now, and where it's heading.
+    pub(super) alpha: Option<f32>,
+    pub(super) alpha_fade: Option<(f32, f32, f32, f32)>,
     pub(super) on_damage: String,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
@@ -173,8 +176,8 @@ const LATER: &[&str] = &[
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "displayeffect", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname", "spawntargetname",
-    "setspawnkeyvalue", "forcealpha", "alpha", "scale", "surface", "light_lightstyle", "rendereffects",
-    "entity_fade_dist", "contents", "pushable", "earthquake", "fadein", "fadeout", "modelname", "model",
+    "setspawnkeyvalue", "scale", "surface", "light_lightstyle", "rendereffects",
+    "entity_fade_dist", "contents", "pushable", "earthquake", "modelname", "model",
     "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
@@ -228,7 +231,8 @@ impl World {
             start_origin: origin,
             model,
             map_index: Some(index),
-            solid: true,
+            // Inferred: clips around player starts carry this flag and no script ever clears them.
+            solid: !(class == "script_object" && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0)),
             triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
             thread: e.get("thread").cloned().unwrap_or_default(),
@@ -268,7 +272,7 @@ impl World {
     pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
         let mut out = Vec::new();
         for (index, e) in self.ents.iter().enumerate() {
-            if e.hidden || e.removed || e.class.starts_with("trigger_") {
+            if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
                 continue;
             }
             // A character's vertices are in its own space, so this is where it stands.
@@ -339,6 +343,31 @@ impl World {
         }
     }
 
+    /// A ladder the body is against, if any.
+    pub fn on_ladder(&self, feet: Vec3, height: f32) -> bool {
+        let center = feet + Vec3::Z * height * 0.5;
+        self.ents.iter().any(|e| {
+            e.class == "trigger_ladder"
+                && !e.removed
+                && e.volume.is_some_and(|(min, max)| {
+                    center.x >= min.x - 20. && center.x <= max.x + 20. && center.y >= min.y - 20. && center.y <= max.y + 20. && feet.z <= max.z && feet.z + height >= min.z
+                })
+        })
+    }
+    /// Volumes the player can walk into: for checks that want to go everywhere.
+    pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)> {
+        self.ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && e.triggerable && e.volume.is_some())
+            .filter(|(_, e)| matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_use" | "trigger_useonce"))
+            .map(|(id, e)| {
+                let (min, max) = e.volume.unwrap();
+                let shift = e.origin - e.start_origin;
+                (id, (min + max) * 0.5 + shift, e.thread.clone())
+            })
+            .collect()
+    }
     /// The use key on a puzzle: its item is held to it for its time, and it's solved. A puzzle
     /// that runs a minigame in the original is solved by holding on all the same, for now.
     pub fn tick_puzzle(&mut self, dt: f32, feet: Vec3, using: bool, held: bool) {
@@ -385,6 +414,13 @@ impl World {
         let mut moved = false;
         let previous = self.ents.iter().map(|e| e.origin).collect::<Vec<_>>();
         for e in &mut self.ents {
+            if let Some((from, to, start, time)) = e.alpha_fade {
+                let t = if time > 0. { ((now - start) / time).clamp(0., 1.) } else { 1. };
+                e.alpha = Some(from + (to - from) * t);
+                if t >= 1. {
+                    e.alpha_fade = None;
+                }
+            }
             if e.motion.is_none() {
                 if let Some((offset, spin)) = e.pending.take() {
                     if let Some(speed) = e.pending_speed.take() {
@@ -898,6 +934,23 @@ impl Binding<'_> {
             return reply;
         }
         match name {
+            "forcealpha" => return done,
+            "alpha" => {
+                self.world.ents[id].alpha = Some(float(a).clamp(0., 1.));
+                self.world.ents[id].alpha_fade = None;
+                return done;
+            }
+            "fadein" | "fade" | "fadeout" => {
+                let e = &mut self.world.ents[id];
+                let time = float(a).max(0.);
+                let to = match args.get(1) {
+                    Some(v) => float(Some(v)).clamp(0., 1.),
+                    None if name == "fadein" => 1.,
+                    None => 0.,
+                };
+                e.alpha_fade = Some((e.alpha.unwrap_or(1.), to, now, time));
+                return done;
+            }
             "anim" | "animonce" => {
                 self.world.events.push(Event::VertexClip(id, text(a), name == "anim"));
                 return done;

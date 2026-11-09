@@ -1074,6 +1074,35 @@ mod tests {
     }
 
     #[test]
+    fn a_ladder_is_found_only_when_the_body_is_against_it() {
+        let mut w = World::default();
+        w.add_named(Ent { class: "trigger_ladder".into(), volume: Some((vec3(0., 0., 0.), vec3(10., 40., 300.))), ..Default::default() });
+        assert!(w.on_ladder(vec3(-15., 20., 0.), 72.), "within reach");
+        assert!(!w.on_ladder(vec3(-40., 20., 0.), 72.), "too far off");
+        assert!(!w.on_ladder(vec3(-15., 20., 400.), 72.), "above its top");
+    }
+
+    #[test]
+    fn a_low_gap_fits_a_crouched_body_and_not_a_standing_one() {
+        let bar = Solid::fixture(&[(vec3(-100., -100., 60.), vec3(100., 100., 80.))]);
+        assert!(bar.room_for(Vec3::ZERO, 48.));
+        assert!(!bar.room_for(Vec3::ZERO, 72.));
+    }
+
+    #[test]
+    fn a_script_fade_hides_a_thing_once_it_has_gone() {
+        let mut w = World::default();
+        w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        let id = w.add_named(Ent { map_index: Some(1), name: "wall".into(), alpha: Some(1.), alpha_fade: Some((1., 0., 0., 2.)), ..Default::default() });
+        let shown = |w: &World| w.transforms(&|_| Vec3::ZERO).iter().any(|t| t.0 == crate::arena::script::world::PLACED_BASE + id);
+        assert!(shown(&w));
+        w.tick(1., Vec3::ZERO, false);
+        assert!(shown(&w), "half way");
+        w.tick(1.5, Vec3::ZERO, false);
+        assert!(!shown(&w), "gone");
+    }
+
+    #[test]
     fn harm_to_the_player_is_counted_and_stops_at_zero() {
         let (mut w, _) = world();
         w.hurt(0, 30., None);
