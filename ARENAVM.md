@@ -30,6 +30,7 @@ Open the app and start from the game's main menu. Passing `--map <name>` goes st
 | Tab (hold) | Objectives |
 | Esc | Game menu |
 | F5, F9 | Quick save, quick load |
+| Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
 | F1 | Developer mode: position and frame rate, and the keys below |
 
 In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
@@ -90,6 +91,7 @@ none is available here yet.
 | 5 Scripts | `ArenaVM-ef2-0.6.0` | Done for the world. All 245 scripts compile (4 functions in one fail and do nothing), and 84 of 85 levels run theirs. Scripts show and hide things, move them, fire triggers, stage camera scenes with letterbox and fades, play dialogue and change level. Actors don't act yet. |
 | 6 Actors | `ArenaVM-ef2-0.7.0` | First pass done. Characters run on live skeletons: clips with their events, crossfades, walking at the speed each clip travels, facial morphs, lip-sync, blinking and head turns. `.cin` cinematics play with their cast, cameras, cuts and fades. The game's `.st` state machines run: 1,054 characters across the levels have one, and enemies patrol, notice, approach and fire. Spoken lines show as subtitles. |
 | 7 Game | `ArenaVM-ef2-0.8.0` | First pass done. The game opens on its own main menu. Player weapons with viewmodels, clips, ammunition pools, hits and projectiles; pickups; armor; death and retry; HUD and menus drawn from the game's `.urc` files; objectives; saves and quick saves that restore running scripts; inventory carried between levels. |
+| 7 update | `ArenaVM-ef2-0.8.1` | Xbox controller for play and menus, using the controller code from Looking Glass. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps

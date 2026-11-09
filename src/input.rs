@@ -368,6 +368,9 @@ impl Input {
             }
         }
     }
+    pub fn connected(&self) -> bool {
+        self.pad.connected
+    }
     pub fn capture_pad(&self) -> Option<&'static str> {
         PAD_BUTTONS
             .iter()

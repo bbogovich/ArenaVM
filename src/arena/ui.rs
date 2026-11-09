@@ -283,6 +283,12 @@ pub struct Ui {
     hovered: Option<(usize, usize)>,
     pub commands: Vec<String>,
     pub sounds: Vec<String>,
+    /// The button a controller is on, in the top menu, and whether it was just pressed.
+    focus: Option<usize>,
+    press: bool,
+    last_mouse: (f32, f32),
+    /// The row a controller is on in a list of saves.
+    pub row: usize,
 }
 
 impl Ui {
@@ -366,6 +372,27 @@ impl Ui {
             }
             None => false,
         }
+    }
+    /// A controller moves between buttons: to the nearest one that way. The first move, or a
+    /// press with nothing chosen, lands on the first button.
+    pub fn navigate(&mut self, dx: f32, dy: f32) {
+        let Some(menu) = self.stack.last() else { return };
+        let (from, others) = buttons(menu, self.focus);
+        self.focus = match from {
+            None => others.first().map(|o| o.0),
+            Some(here) => nearest(here, &others, dx, dy).or(self.focus),
+        };
+    }
+    pub fn press(&mut self) {
+        match self.focus {
+            Some(_) => self.press = true,
+            None => self.navigate(0., 0.),
+        }
+    }
+    pub fn clear_focus(&mut self) {
+        self.focus = None;
+        self.press = false;
+        self.row = 0;
     }
     pub fn open(&self) -> bool {
         !self.stack.is_empty()
@@ -473,12 +500,18 @@ impl Ui {
             draw_rectangle(ox * sx, oy * sy, menu.size.0 * sx, menu.size.1 * sy, c);
         }
         let (mx, my) = mouse_position();
+        // A controller's choice stands until the mouse moves.
+        if depth.is_some() && (mx, my) != self.last_mouse {
+            self.last_mouse = (mx, my);
+            self.focus = None;
+        }
+        let focus = if depth.is_some() { self.focus } else { None };
         let mut hovered = None;
         for (index, w) in menu.widgets.iter().enumerate() {
             let x = (ox + w.rect[0]) * sx;
             let y = (oy + w.rect[1]) * sy;
             let (width, height) = (w.rect[2] * sx, w.rect[3] * sy);
-            let inside = depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height;
+            let inside = focus == Some(index) || (focus.is_none() && depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height);
             if inside && !w.commands.is_empty() {
                 hovered = Some(index);
             }
@@ -554,7 +587,8 @@ impl Ui {
             self.hovered = now;
         }
         if let Some(h) = hovered {
-            if is_mouse_button_pressed(MouseButton::Left) {
+            if is_mouse_button_pressed(MouseButton::Left) || std::mem::take(&mut self.press) {
+                self.focus = None;
                 let w = &menu.widgets[h];
                 self.commands.extend(w.commands.iter().cloned());
                 if !w.click_sound.is_empty() {
@@ -585,9 +619,45 @@ impl Ui {
     }
 }
 
+/// The menu's buttons as (widget, centre), with the chosen one's centre if there is one.
+fn buttons(menu: &Menu, chosen: Option<usize>) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
+    let list = menu
+        .widgets
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| !w.commands.is_empty())
+        .map(|(i, w)| (i, vec2(w.rect[0] + w.rect[2] * 0.5, w.rect[1] + w.rect[3] * 0.5)))
+        .collect::<Vec<_>>();
+    let here = chosen.and_then(|c| list.iter().find(|b| b.0 == c)).map(|b| b.1);
+    (here, list)
+}
+
+/// The closest button in a direction, counting sideways distance against it.
+fn nearest(here: Vec2, others: &[(usize, Vec2)], dx: f32, dy: f32) -> Option<usize> {
+    let way = vec2(dx, dy);
+    others
+        .iter()
+        .filter_map(|(i, at)| {
+            let d = *at - here;
+            let along = d.dot(way);
+            (along > 1.).then(|| (*i, along + (d - way * along).length() * 2.))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_controller_moves_to_the_nearest_button_that_way() {
+        let grid = [(0, vec2(100., 100.)), (1, vec2(300., 100.)), (2, vec2(100., 300.)), (3, vec2(300., 300.))];
+        assert_eq!(nearest(grid[0].1, &grid, 1., 0.), Some(1));
+        assert_eq!(nearest(grid[0].1, &grid, 0., 1.), Some(2));
+        assert_eq!(nearest(grid[0].1, &grid, -1., 0.), None, "nothing that way");
+        assert_eq!(nearest(grid[3].1, &grid, -1., 0.), Some(2), "same row before the far corner");
+    }
 
     const SAMPLE: &str = "menu \"Main\" 640 480 NONE 0\nbgcolor 0 0 0 .75\nnoEscape 1\nalign bottom left\nshowcommand \"ui_showmouse\\n\"\ninclude \"a.inc\"\n\nresource\nButton\n{\ntitle \"$$NewGame$$\"\nname \"Default\"\nrect 44 55 138 32\nfgcolor 0.1 0.2 0.3 1.00\nhorizontaljustify center\nhovercommand \"globalwidgetcommand tip title \\\"$$Start$$\\\"\"\nstuffcommand \"pushmenu newgame\"\nordernumber 12\n}\nend.\nresource\nLabel\n{\nname \"after\"\n}\n";
 

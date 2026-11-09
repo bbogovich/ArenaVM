@@ -167,6 +167,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut last_save = String::new();
     let mut notice: Option<(String, f32)> = None;
     let mut developer = false;
+    let prefs = crate::preferences::Preferences::default();
+    let mut input = crate::input::Input::default();
+    let mut had_pad = false;
+    let mut was_open = false;
     ui.huds.push("healthhud".into());
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
     if let Ok(path) = std::env::var("ARENAVM_GIVE") {
@@ -182,25 +186,46 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     }
     loop {
         let real_dt = get_frame_time().min(0.1);
+        input.update(&prefs, crate::platform::window_focused());
+        if input.connected() != had_pad {
+            had_pad = input.connected();
+            notice = Some((if had_pad { "Controller connected" } else { "Controller disconnected" }.to_owned(), level.world.time + 3.));
+        }
         let paused = ui.open() && !ui.stack.iter().all(|m| m.name == "levelexit");
         let dt = if paused { 0. } else { real_dt };
         time += dt;
-        if is_key_pressed(KeyCode::Escape) && args.frames.is_none() {
+        let back = is_key_pressed(KeyCode::Escape) || input.pad_pressed("Start");
+        if (back || (ui.open() && input.pad_pressed("B"))) && args.frames.is_none() {
             if ui.open() {
                 if !ui.stack.last().is_some_and(|m| m.no_escape) {
                     ui.stack.pop();
+                    ui.clear_focus();
                 }
             } else if !ui.push(&mut assets, "ingame_singleplayer") {
                 captured = !captured;
             }
             look.release();
         }
+        if ui.open() {
+            menu_pad(&mut ui, &input);
+        }
+        // The button that closed a menu shouldn't also act in the game.
+        if was_open && !ui.open() {
+            input.suppress();
+        }
+        was_open = ui.open();
         if !paused && args.frames.is_none() {
             captured = true;
         } else if paused {
             captured = false;
         }
         look.update(captured, &mut camera.yaw, &mut camera.pitch);
+        if !paused {
+            // Radians a second at full stick; the player's sensitivity scales it.
+            let turn = input.look(&prefs) * dt;
+            camera.yaw -= turn.x * PAD_YAW;
+            camera.pitch = (camera.pitch + turn.y * PAD_PITCH).clamp(-1.5, 1.5);
+        }
         macroquad::input::show_mouse(!captured);
         let forward = camera.forward();
         let right = forward.cross(Vec3::Z).normalize_or_zero();
@@ -235,16 +260,18 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let wish = if frozen {
                 Vec2::ZERO
             } else {
-                flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A)
+                let stick = input.movement();
+                let keys = flat * axis(KeyCode::W, KeyCode::S) + side * axis(KeyCode::D, KeyCode::A);
+                keys + flat * stick.y + side * stick.x
             };
             let controls = Controls {
                 wish,
-                jump: !frozen && is_key_pressed(KeyCode::Space),
+                jump: !frozen && (is_key_pressed(KeyCode::Space) || input.pad_pressed("A")),
                 // Running is the default, as in a first-person shooter; Shift walks.
                 run: !is_key_down(KeyCode::LeftShift),
                 swim: forward * axis(KeyCode::W, KeyCode::S) + right * axis(KeyCode::D, KeyCode::A),
                 rise: axis(KeyCode::Space, KeyCode::LeftControl),
-                use_pressed: is_key_pressed(KeyCode::F),
+                use_pressed: is_key_pressed(KeyCode::F) || input.pad_pressed("X"),
             };
             clock.advance(dt as f64, &level.scene.world, player, controls);
             audio.movement(
@@ -260,22 +287,28 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let world_dt = dt * speed;
         level.world.arsenal.flash = (level.world.arsenal.flash - dt).max(0.);
         let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
-        let using = !paused && is_key_pressed(KeyCode::F);
-        level.world.tick_puzzle(world_dt, feet, using, is_key_down(KeyCode::F));
+        let using = !paused && (is_key_pressed(KeyCode::F) || input.pad_pressed("X"));
+        level.world.tick_puzzle(world_dt, feet, using, is_key_down(KeyCode::F) || input.pad_held("X"));
         let view_position = level.world.view();
         level.world.arsenal.eye = camera.position;
         level.world.arsenal.forward = camera.forward();
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
         let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
         if fighting {
-            if is_mouse_button_down(MouseButton::Left) || hold_fire {
+            if is_mouse_button_down(MouseButton::Left) || input.pad_held("RT") || hold_fire {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
-            } else if is_mouse_button_down(MouseButton::Right) {
+            } else if is_mouse_button_down(MouseButton::Right) || input.pad_held("LT") {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
             let wheel = mouse_wheel().1;
             if wheel != 0. {
                 level.world.arsenal.cycle(if wheel > 0. { 1 } else { -1 });
+            }
+            if input.pad_pressed("RB") {
+                level.world.arsenal.cycle(1);
+            }
+            if input.pad_pressed("LB") {
+                level.world.arsenal.cycle(-1);
             }
             const NUMBERS: [KeyCode; 9] = [KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4, KeyCode::Key5, KeyCode::Key6, KeyCode::Key7, KeyCode::Key8, KeyCode::Key9];
             for (slot, key) in NUMBERS.iter().enumerate() {
@@ -283,7 +316,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     level.world.arsenal.current = Some(slot);
                 }
             }
-            if is_key_pressed(KeyCode::R) {
+            if is_key_pressed(KeyCode::R) || input.pad_pressed("Y") {
                 level.world.arsenal.reload();
             }
         }
@@ -663,12 +696,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // The save and load screens: the game's frame, listing what's on this computer.
         match ui.stack.last().map(|m| m.name.clone()).as_deref() {
             Some("loadgame") => {
-                if let Some(name) = save_rows(&mut ui, &mut assets, false) {
+                if let Some(name) = save_rows(&mut ui, &mut assets, &input, false) {
                     ui.commands.push(format!("ui_load {name}"));
                 }
             }
             Some("savegame") => {
-                if let Some(name) = save_rows(&mut ui, &mut assets, true) {
+                if let Some(name) = save_rows(&mut ui, &mut assets, &input, true) {
                     ui.commands.push(format!("ui_save {name}"));
                 }
             }
@@ -685,7 +718,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if std::mem::take(&mut level.world.objectives.news) {
             notice = Some(("Objectives updated  (Tab)".to_owned(), now + 4.));
         }
-        if is_key_down(KeyCode::Tab) && !paused {
+        if (is_key_down(KeyCode::Tab) || input.pad_held("Back")) && !paused {
             let mut y = 90.;
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0., 0., 0., 0.55));
             ui.draw_line(&mut assets, "Objectives", 60., 60., WHITE);
@@ -730,6 +763,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         if args.frames.is_some_and(|limit| frame >= limit) {
+            println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
             if let Some(path) = &args.capture {
                 crate::viewer::save_capture(path)?;
             }
@@ -927,7 +961,7 @@ fn restore(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::
 }
 
 /// The saved games as a list on the page. Returns the one clicked; when saving, a new one is offered.
-fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, saving: bool) -> Option<String> {
+fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input, saving: bool) -> Option<String> {
     let mut rows = crate::arena::script::savestate::list();
     if saving {
         let next = (1..).map(|n| format!("save{n:03}")).find(|n| !rows.contains(n)).unwrap_or_default();
@@ -937,16 +971,51 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, saving: bool) -
     let (mx, my) = mouse_position();
     let mut clicked = None;
     let mut y = 110.;
+    let count = rows.len().min(12);
+    if count > 0 {
+        if input.ui(KeyCode::Down) {
+            ui.row = (ui.row + 1) % count;
+        }
+        if input.ui(KeyCode::Up) {
+            ui.row = (ui.row + count - 1) % count;
+        }
+        if input.pad_pressed("A") {
+            clicked = rows.get(ui.row.min(count - 1)).cloned();
+        }
+    }
     for (at, name) in rows.iter().take(12).enumerate() {
-        let inside = mx > 60. * sx && mx < 500. * sx && my > y * sy && my < (y + 20.) * sy;
+        let on_mouse = mx > 60. * sx && mx < 500. * sx && my > y * sy && my < (y + 20.) * sy;
+        let inside = on_mouse || (input.using_pad && at == ui.row);
         let label = if saving && at == 0 { format!("New save: {name}") } else { name.clone() };
         ui.draw_line(assets, &label, 60., y, if inside { YELLOW } else { WHITE });
-        if inside && is_mouse_button_pressed(MouseButton::Left) {
+        if on_mouse && is_mouse_button_pressed(MouseButton::Left) {
             clicked = Some(name.clone());
         }
         y += 22.;
     }
     clicked
+}
+
+/// Full stick turns this many radians a second.
+const PAD_YAW: f32 = 3.2;
+const PAD_PITCH: f32 = 2.2;
+
+/// A controller on the top menu. The lists of saves take their own moves.
+fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Input) {
+    let on_list = ui.stack.last().is_some_and(|m| m.name == "loadgame" || m.name == "savegame");
+    if on_list {
+        return;
+    }
+    let moves = [(KeyCode::Up, 0., -1.), (KeyCode::Down, 0., 1.), (KeyCode::Left, -1., 0.), (KeyCode::Right, 1., 0.)];
+    for (key, dx, dy) in moves {
+        // Arrow keys are the same moves, as the keyboard has them too.
+        if input.ui(key) {
+            ui.navigate(dx, dy);
+        }
+    }
+    if input.pad_pressed("A") {
+        ui.press();
+    }
 }
 
 enum MenuChoice {
@@ -959,11 +1028,16 @@ enum MenuChoice {
 async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[String]) -> MenuChoice {
     macroquad::input::show_mouse(true);
     ui.stack.clear();
+    ui.clear_focus();
     if !ui.push(assets, "main") {
         return MenuChoice::Map(choose_map(maps, 0).await);
     }
+    let prefs = crate::preferences::Preferences::default();
+    let mut input = crate::input::Input::default();
     loop {
         clear_background(BLACK);
+        input.update(&prefs, crate::platform::window_focused());
+        menu_pad(ui, &input);
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
         if ui.stack.last().is_some_and(|m| m.name == "loadgame") {
             }
@@ -986,8 +1060,9 @@ async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[S
         if ui.stack.is_empty() {
             ui.push(assets, "main");
         }
-        if is_key_pressed(KeyCode::Escape) && ui.stack.len() > 1 {
+        if (is_key_pressed(KeyCode::Escape) || input.pad_pressed("B")) && ui.stack.len() > 1 {
             ui.stack.pop();
+            ui.clear_focus();
         }
         next_frame().await;
     }
