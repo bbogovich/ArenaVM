@@ -14,15 +14,31 @@ use std::rc::Rc;
 pub enum When {
     First,
     Last,
+    /// When the clip is left, whether it finished or something else replaced it.
+    Exit,
     Every,
     Frame(u32),
 }
+
+/// The lines of a `( ... )` block that follows a command: a temporary model's or an emitter's
+/// settings, one line each.
+pub type Block = Rc<Vec<Vec<String>>>;
 
 #[derive(Clone, Debug)]
 pub struct ClipEvent {
     pub when: When,
     pub command: String,
     pub args: Vec<String>,
+    pub block: Option<Block>,
+}
+
+/// An emitter a definition sets up in `init { client { ... } }`, such as `tagbeamemitter
+/// tag_barrel phaserbeam ( ... )`: the command, its arguments and its settings.
+#[derive(Clone, Debug)]
+pub struct EmitterDef {
+    pub kind: String,
+    pub args: Vec<String>,
+    pub block: Block,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -103,6 +119,7 @@ pub struct Rig {
     pub aliases: BTreeMap<String, Vec<String>>,
     /// `init { server { ... } }`, in order, for the spawn to run like commands.
     pub server: Vec<(String, Vec<String>)>,
+    pub emitters: Vec<EmitterDef>,
     pub classname: String,
     pub offset: Vec3,
     /// Bones the torso may drive on its own: the spine and all it carries.
@@ -119,6 +136,7 @@ pub struct Sections {
     pub expressions: BTreeMap<String, Vec<(String, f32)>>,
     pub aliases: BTreeMap<String, Vec<String>>,
     pub server: Vec<(String, Vec<String>)>,
+    pub emitters: Vec<EmitterDef>,
     pub morphfile: Option<String>,
     pub replacement_morphs: BTreeMap<String, String>,
     pub path: String,
@@ -141,11 +159,39 @@ pub fn sections(text: &str) -> Sections {
     let mut last = String::new();
     let mut clip: Option<String> = None;
     let mut expression: Option<String> = None;
+    // A `( ... )` block belongs to the event or emitter on the line before it.
+    enum Owner {
+        Event(String, usize),
+        Emitter(usize),
+    }
+    let mut owner: Option<Owner> = None;
+    let mut block: Option<Vec<Vec<String>>> = None;
     for raw in text.lines() {
         let tokens = words(raw);
         if tokens.is_empty() {
             continue;
         }
+        if tokens[0] == "(" || block.is_some() {
+            let lines = block.get_or_insert_with(Vec::new);
+            let line = tokens.iter().filter(|t| *t != "(" && *t != ")").cloned().collect::<Vec<_>>();
+            if !line.is_empty() {
+                lines.push(line);
+            }
+            if tokens.iter().any(|t| t == ")") {
+                let lines = Rc::new(block.take().unwrap_or_default());
+                match owner.take() {
+                    Some(Owner::Event(name, at)) => {
+                        if let Some(event) = out.clips.get_mut(&name).and_then(|c| c.events.get_mut(at)) {
+                            event.block = Some(lines);
+                        }
+                    }
+                    Some(Owner::Emitter(at)) => out.emitters[at].block = lines,
+                    None => {}
+                }
+            }
+            continue;
+        }
+        owner = None;
         let (mut body, mut opens, mut closes) = (Vec::new(), 0, 0);
         for t in tokens {
             match t.as_str() {
@@ -175,6 +221,9 @@ pub fn sections(text: &str) -> Sections {
                         if body.len() > 2 {
                             out.aliases.entry(body[1].to_ascii_lowercase()).or_default().push(clean(&body[2]));
                         }
+                    } else if word.ends_with("emitter") {
+                        out.emitters.push(EmitterDef { kind: word.clone(), args: body[1..].to_vec(), block: Rc::default() });
+                        owner = Some(Owner::Emitter(out.emitters.len() - 1));
                     }
                 }
                 "animations" if depth == 1 && body.len() >= 2 => {
@@ -193,16 +242,21 @@ pub fn sections(text: &str) -> Sections {
                 "animations" if depth >= 3 && body.len() >= 2 => {
                     let when = match word.as_str() {
                         "first" | "entry" | "start" => Some(When::First),
-                        "last" | "exit" | "end" => Some(When::Last),
+                        "last" | "end" => Some(When::Last),
+                        "exit" => Some(When::Exit),
                         "every" => Some(When::Every),
                         w => w.parse().ok().map(When::Frame),
                     };
-                    if let (Some(when), Some(slot)) = (when, clip.as_ref().and_then(|c| out.clips.get_mut(c))) {
-                        slot.events.push(ClipEvent {
-                            when,
-                            command: body[1].to_ascii_lowercase(),
-                            args: body[2..].to_vec(),
-                        });
+                    if let (Some(when), Some(name)) = (when, clip.as_ref()) {
+                        if let Some(slot) = out.clips.get_mut(name) {
+                            slot.events.push(ClipEvent {
+                                when,
+                                command: body[1].to_ascii_lowercase(),
+                                args: body[2..].to_vec(),
+                                block: None,
+                            });
+                            owner = Some(Owner::Event(name.clone(), slot.events.len() - 1));
+                        }
                     }
                 }
                 "expressions" if depth == 1 => expression = Some(word.clone()),
@@ -323,6 +377,7 @@ impl Rig {
             expressions: found.expressions,
             aliases: found.aliases,
             server: found.server,
+            emitters: found.emitters,
             classname,
             offset: facts.map_or(Vec3::ZERO, |f| f.offset),
             upper,
@@ -381,6 +436,7 @@ impl Rig {
             expressions: BTreeMap::new(),
             aliases: BTreeMap::new(),
             server: Vec::new(),
+            emitters: Vec::new(),
             classname: "actor".into(),
             offset: Vec3::ZERO,
             upper: vec![false],

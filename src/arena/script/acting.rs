@@ -230,7 +230,13 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
                 world.events.push(Event::Sound(sound_path(&path), origin));
             }
         }
-        "shoot" => super::arsenal::shoot(world, assets, solid),
+        "shoot" => super::arsenal::shoot(world, assets, solid, event.args.first().map(String::as_str)),
+        // The hands: `raise` says when the weapon can fire.
+        "ready" if world.arsenal.view_ent == Some(id) => world.arsenal.ready_at = world.arsenal.ready_at.min(world.time),
+        // One clip handing on to the next as it ends.
+        "anim" => {
+            actor.play(assets, first, false);
+        }
         "fire" => {
             let target = actor.brain.as_ref().and_then(|b| b.enemy);
             super::brain::fire(world, assets, solid, id, actor, target);

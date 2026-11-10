@@ -223,10 +223,17 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut voice = PlayerVoice::default();
     ui.huds.push("healthhud".into());
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
-    if let Ok(path) = std::env::var("ARENAVM_GIVE") {
-        crate::arena::script::arsenal::give_weapon(&mut level.world, &mut assets, &path);
+    // ARENAVM_GIVE takes several weapons separated by commas; ARENAVM_SWITCH=<seconds> changes
+    // to the next one at that time of play.
+    if let Ok(paths) = std::env::var("ARENAVM_GIVE") {
+        for path in paths.split(',') {
+            crate::arena::script::arsenal::give_weapon(&mut level.world, &mut assets, path.trim());
+        }
         level.world.arsenal.current = Some(0);
     }
+    // ARENAVM_GOD: the player takes no harm, so a check can keep firing.
+    let god = std::env::var_os("ARENAVM_GOD").is_some();
+    let mut switch_at = std::env::var("ARENAVM_SWITCH").ok().and_then(|s| s.trim().parse::<f32>().ok());
     let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
@@ -464,6 +471,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             } else if ui.bindings.held(&input, "+attackright") {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
+            if god {
+                level.world.player_health = 100.;
+            }
+            if switch_at.is_some_and(|t| level.world.time >= t) {
+                switch_at = None;
+                level.world.arsenal.cycle(1);
+            }
             if ui.bindings.pressed(&input, "nextinv") {
                 level.world.arsenal.cycle(1);
             }
@@ -476,7 +490,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 }
             }
             if ui.bindings.pressed(&input, "+reload") {
-                level.world.arsenal.reload();
+                crate::arena::script::arsenal::reload_view(&mut level.world, &mut assets);
             }
         }
         crate::arena::script::arsenal::tick_view(&mut level.world, &mut assets, world_dt, view_position.is_none() && !flying);

@@ -74,7 +74,9 @@ impl Track {
                     first || (self.looping && (after / frames).floor() > (before / frames).floor())
                 }
                 When::Every => after.floor() > before.floor() || first,
+                When::Last if self.looping => (after / frames).floor() > (before / frames).floor(),
                 When::Last => !self.finished && after >= frames && !first,
+                When::Exit => false,
                 When::Frame(n) => {
                     let n = n as f32;
                     (first && n == 0.) || {
@@ -200,6 +202,8 @@ pub struct Actor {
     /// The carried weapon's entity.
     pub carried: Option<usize>,
     pub carried_name: String,
+    /// Events of clips that were left, handed back with the next ones.
+    pending: Vec<ClipEvent>,
 }
 
 impl Actor {
@@ -238,6 +242,7 @@ impl Actor {
             scripted_until: 0.,
             carried: None,
             carried_name: String::new(),
+            pending: Vec::new(),
             rig,
         }
     }
@@ -261,6 +266,7 @@ impl Actor {
         let blend = self.rig.clips.get(&key).and_then(|c| c.crossblend).unwrap_or(CROSSFADE);
         let next = Track::new(&self.rig, name, animation, looping);
         if let Some(previous) = self.body.replace(next) {
+            self.pending.extend(previous.events.iter().filter(|e| e.when == When::Exit).cloned());
             self.fading = (blend > 0.).then_some((previous, 0., blend));
         }
         true
@@ -373,7 +379,7 @@ impl Actor {
     }
     /// Run the clock on the clips and face, and hand back what their events asked for.
     pub fn advance(&mut self, dt: f32) -> Vec<ClipEvent> {
-        let mut events = Vec::new();
+        let mut events = std::mem::take(&mut self.pending);
         if let Some(track) = &mut self.body {
             track.advance(dt, &mut events);
         }
@@ -539,7 +545,7 @@ mod tests {
         Track {
             name: "t".into(),
             animation: clip(frames),
-            events: when.into_iter().map(|when| ClipEvent { when, command: "x".into(), args: vec![] }).collect(),
+            events: when.into_iter().map(|when| ClipEvent { when, command: "x".into(), args: vec![], block: None }).collect(),
             time: 0.,
             looping,
             started: false,

@@ -24,6 +24,10 @@ pub struct Mode {
     pub regen: f32,
     pub means: String,
     pub melee: bool,
+    /// The firing clip keeps playing while the trigger is held, and each shot it lets go pays.
+    pub loopfire: bool,
+    /// Held to charge, let go to fire: the longest charge, in seconds.
+    pub max_charge: f32,
 }
 
 #[derive(Debug, Default)]
@@ -31,7 +35,8 @@ pub struct PlayerWeapon {
     pub name: String,
     pub path: String,
     pub view: String,
-    pub modes: [Mode; 2],
+    /// `MODE1`, `MODE2`, and `MODE3`, the phaser's weak beam when it is out of ammunition.
+    pub modes: [Mode; 3],
     /// Fires nothing: a tool such as the tricorder, or a weapon with no firing mode.
     pub tool: bool,
 }
@@ -50,6 +55,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                 let slot = match mode.to_ascii_lowercase().as_str() {
                     "mode1" => 0,
                     "mode2" => 1,
+                    "mode3" => 2,
                     _ => continue,
                 };
                 let m = &mut weapon.modes[slot];
@@ -71,13 +77,15 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                     "bulletdamage" | "meleedamage" => m.damage = number,
                     "regenamount" => m.regen = number,
                     "meansofdeath" => m.means = value.to_ascii_lowercase(),
+                    "loopfire" => m.loopfire = true,
+                    "maxchargetime" => m.max_charge = number,
                     _ => {}
                 }
             }
             _ => {}
         }
     }
-    let [first, second] = &weapon.modes;
+    let [first, second, _] = &weapon.modes;
     weapon.tool = !first.bullet && !first.melee && first.projectile_path.is_empty() && !second.bullet && second.projectile_path.is_empty();
     (!weapon.name.is_empty()).then_some(weapon)
 }
@@ -158,6 +166,18 @@ pub struct Arsenal {
     pub hits: u32,
     regen: f32,
     pub flash: f32,
+    /// The trigger was held this frame; cleared as the hands are moved.
+    pub held: bool,
+    /// The mode whose firing clip is playing for as long as the trigger is held.
+    pub firing: Option<usize>,
+    /// The mode being charged, and since when.
+    pub charging: Option<(usize, f32)>,
+    /// The hands are being put away before the next weapon comes up.
+    pub lowering: bool,
+    /// A held mode ran out of ammunition part way.
+    dry: bool,
+    /// The hands' clip last frame, for `ARENAVM_TRACE_WEAPON`.
+    traced: String,
 }
 
 /// Pool sizes. Weapons state what they use, not how much a pool holds; these are provisional.
@@ -363,29 +383,46 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
     }
 }
 
-/// Keep the hands on screen in step with the weapon in use and the view.
+/// Keep the hands on screen in step with the weapon in use and the view. A change of weapon puts
+/// the old hands away with their `putaway` clip before the new ones come up with `raise`.
 pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     let wanted = world.arsenal.weapon().map(|w| w.view.clone()).unwrap_or_default();
     let wanted = if show { wanted } else { String::new() };
+    if wanted == world.arsenal.view_name && world.arsenal.lowering {
+        // Changed back before the old weapon was away: bring it up again.
+        world.arsenal.lowering = false;
+        let length = play_view(world, assets, world.arsenal.view_ent, &["raise"], false);
+        world.arsenal.ready_at = world.time + length;
+    }
     if wanted != world.arsenal.view_name {
-        if let Some(old) = world.arsenal.view_ent.take() {
-            world.ents[old].removed = true;
+        let old = world.arsenal.view_ent;
+        if show && !world.arsenal.lowering && old.is_some() {
+            world.arsenal.lowering = true;
+            world.arsenal.firing = None;
+            world.arsenal.charging = None;
+            let length = play_view(world, assets, old, &["putaway"], false);
+            world.arsenal.ready_at = world.time + length;
         }
-        world.arsenal.view_name = wanted.clone();
-        if !wanted.is_empty() {
-            if let Some(rig) = super::acting::rig_for(world, assets, &wanted) {
-                let id = world.add_named(Ent { class: "viewmodel".into(), solid: false, ..Default::default() });
-                super::acting::give_body(world, assets, id, rig, 1., Some("raise"));
-                if let Some(actor) = &mut world.ents[id].actor {
-                    actor.play(assets, "raise", false);
+        if !show || !world.arsenal.lowering || world.time >= world.arsenal.ready_at {
+            world.arsenal.lowering = false;
+            if let Some(old) = world.arsenal.view_ent.take() {
+                world.ents[old].removed = true;
+            }
+            world.arsenal.view_name = wanted.clone();
+            if !wanted.is_empty() {
+                if let Some(rig) = super::acting::rig_for(world, assets, &wanted) {
+                    let id = world.add_named(Ent { class: "viewmodel".into(), solid: false, ..Default::default() });
+                    super::acting::give_body(world, assets, id, rig, 1., Some("raise"));
+                    world.arsenal.view_ent = Some(id);
+                    // Ready when `raise` says so with its `ready` event, or when it ends.
+                    let length = play_view(world, assets, Some(id), &["raise"], false);
+                    world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.5 };
                 }
-                world.arsenal.view_ent = Some(id);
-                world.arsenal.ready_at = world.time + 0.5;
             }
         }
     }
     let regen_per_second = world.arsenal.weapon().map_or(0., |w| w.modes[0].regen);
-    if regen_per_second > 0. {
+    if regen_per_second > 0. && world.arsenal.firing.is_none() {
         world.arsenal.regen += regen_per_second * dt;
         if world.arsenal.regen >= 1. {
             let whole = world.arsenal.regen.floor();
@@ -396,57 +433,166 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
             }
         }
     }
+    let held = std::mem::take(&mut world.arsenal.held);
+    let view = world.arsenal.view_ent;
+    if std::mem::take(&mut world.arsenal.dry) {
+        // Out part way through a held mode: the phaser drops to its weak beam; others reload.
+        if let Some(mode) = world.arsenal.firing.filter(|_| world.arsenal.mode < 2) {
+            let empty = if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" };
+            if play_view(world, assets, view, &[empty], true) > 0. {
+                world.arsenal.mode = 2;
+            } else {
+                world.arsenal.firing = None;
+                if !reload_view(world, assets) {
+                    play_view(world, assets, view, &["idle"], true);
+                }
+            }
+        }
+    }
+    if !held {
+        // Letting go ends a held firing clip, and fires a charged one.
+        if world.arsenal.firing.take().is_some() {
+            play_view(world, assets, view, &["idle"], true);
+        }
+        if let Some((mode, since)) = world.arsenal.charging.take() {
+            release_charge(world, assets, mode, world.time - since);
+        }
+    }
     let Some(id) = world.arsenal.view_ent else { return };
+    // ARENAVM_TRACE_WEAPON: print each clip the hands start, with the ammunition left.
+    if std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
+        let clip = world.ents[id].actor.as_ref().and_then(|a| a.body.as_ref()).map_or(String::new(), |t| t.name.clone());
+        if clip != world.arsenal.traced {
+            println!("weapon {:7.2} {} clip {clip} loaded {}", world.time, world.arsenal.view_name, world.arsenal.loaded());
+            world.arsenal.traced = clip;
+        }
+    }
     let (eye, rotation) = (world.arsenal.eye, world.arsenal.rotation);
+    let charging = world.arsenal.charging.is_some();
     let e = &mut world.ents[id];
     e.origin = eye;
     e.rotation = rotation;
     if let Some(actor) = &mut e.actor {
         if actor.body.as_ref().is_none_or(|t| t.done() && !t.looping) {
-            actor.play(assets, "idle", true);
+            let rest = if charging { "charge_idle" } else { "idle" };
+            if !actor.play(assets, rest, true) {
+                actor.play(assets, "idle", true);
+            }
         }
     }
 }
 
 /// The trigger is held on one mode. Plays the firing clip; the clip's `shoot` event, or this if it
-/// has none, lets the shot go.
+/// has none, lets the shot go. A `loopfire` mode keeps its clip going while the trigger is held;
+/// a mode with a charge time charges until it is let go.
 pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, mode: usize) {
-    if world.time < world.arsenal.ready_at || world.cinematic || world.cin_run.is_some() {
+    if world.cinematic || world.cin_run.is_some() {
+        return;
+    }
+    world.arsenal.held = true;
+    if world.arsenal.firing.is_some() || world.arsenal.charging.is_some() || world.time < world.arsenal.ready_at {
         return;
     }
     let Some(weapon) = world.arsenal.weapon().cloned() else { return };
+    // Not until the hands for this weapon are up.
+    if world.arsenal.lowering || (world.arsenal.view_name != weapon.view && !weapon.view.is_empty()) {
+        return;
+    }
     let spec = &weapon.modes[mode];
     let fires = spec.bullet || spec.melee || !spec.projectile_path.is_empty();
-    if !fires {
+    if !fires && !spec.loopfire {
         return;
     }
     world.arsenal.mode = mode;
     let view = world.arsenal.view_ent;
+    let empty = if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" };
     if !world.arsenal.can_pay(spec) {
-        if world.arsenal.reload() {
-            let length = play_view(world, assets, view, &["reload_normal"]);
-            world.arsenal.ready_at = world.time + length.max(0.5);
+        if reload_view(world, assets) {
+            return;
+        }
+        // The phaser fires a weak beam with no ammunition; others click.
+        if spec.loopfire && play_view(world, assets, view, &[empty], true) > 0. {
+            world.arsenal.firing = Some(mode);
+            world.arsenal.mode = 2;
         } else {
-            play_view(world, assets, view, &[if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" }]);
+            play_view(world, assets, view, &[empty], false);
             world.arsenal.ready_at = world.time + 0.4;
         }
         return;
     }
-    let names: &[&str] = if mode == 0 { &["fire1", "fire"] } else { &["alternatefire", "fire2"] };
-    let length = play_view(world, assets, view, names);
+    if spec.max_charge > 0. && play_view(world, assets, view, &["charge"], false) > 0. {
+        world.arsenal.charging = Some((mode, world.time));
+        return;
+    }
+    let names: &[&str] = if mode == 0 { &["fire1", "fire", "fire-mode1-1"] } else { &["alternatefire", "fire2"] };
+    if spec.loopfire {
+        // A clip that hands on to another when it ends (`last anim ...`) isn't looped itself.
+        let hands_on = clip_hands_on(world, view, names);
+        if play_view(world, assets, view, names, !hands_on) > 0. {
+            world.arsenal.firing = Some(mode);
+        } else {
+            world.arsenal.ready_at = world.time + 0.1;
+        }
+        world.arsenal.shots += 1;
+        if fires && !view_shoots(world) {
+            shoot(world, assets, solid, None);
+        }
+        return;
+    }
+    let length = play_view(world, assets, view, names, false);
     world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.3 };
     world.arsenal.pay(spec);
     world.arsenal.shots += 1;
-    let has_shoot = view.and_then(|v| world.ents[v].actor.as_ref()).and_then(|a| a.body.as_ref()).is_some_and(|t| t.events.iter().any(|e| e.command == "shoot"));
-    if !has_shoot {
-        shoot(world, assets, solid);
+    if !view_shoots(world) {
+        shoot(world, assets, solid, None);
     }
 }
 
-fn play_view(world: &mut World, assets: &mut Assets, view: Option<usize>, names: &[&str]) -> f32 {
+/// A charged mode was let go: fire it, with the clip that goes with it.
+fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, _held_for: f32) {
+    let Some(weapon) = world.arsenal.weapon().cloned() else { return };
+    let view = world.arsenal.view_ent;
+    let names: &[&str] = if mode == 0 { &["fire1", "fire"] } else { &["alternatefire", "fire2"] };
+    let length = play_view(world, assets, view, names, false);
+    world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.3 };
+    world.arsenal.mode = mode;
+    world.arsenal.pay(&weapon.modes[mode]);
+    world.arsenal.shots += 1;
+    if !view_shoots(world) {
+        shoot(world, assets, None, None);
+    }
+}
+
+/// Reload with the hands' `reload_normal` clip. False if there was nothing to reload.
+pub fn reload_view(world: &mut World, assets: &mut Assets) -> bool {
+    if world.arsenal.firing.is_some() || world.arsenal.lowering || !world.arsenal.reload() {
+        return false;
+    }
+    let view = world.arsenal.view_ent;
+    let length = play_view(world, assets, view, &["reload_normal"], false);
+    world.arsenal.ready_at = world.time + length.max(0.5);
+    true
+}
+
+/// The clip now playing on the hands lets shots go by its own `shoot` events.
+fn view_shoots(world: &World) -> bool {
+    let view = world.arsenal.view_ent;
+    view.and_then(|v| world.ents[v].actor.as_ref()).and_then(|a| a.body.as_ref()).is_some_and(|t| t.events.iter().any(|e| e.command == "shoot"))
+}
+
+/// Whether the first of these clips the hands have ends by starting another.
+fn clip_hands_on(world: &World, view: Option<usize>, names: &[&str]) -> bool {
+    let Some(actor) = view.and_then(|v| world.ents[v].actor.as_ref()) else { return false };
+    names
+        .iter()
+        .find_map(|n| actor.rig.clips.get(*n))
+        .is_some_and(|c| c.events.iter().any(|e| e.command == "anim" && e.when == crate::arena::actors::rig::When::Last))
+}
+
+fn play_view(world: &mut World, assets: &mut Assets, view: Option<usize>, names: &[&str], looping: bool) -> f32 {
     let Some(actor) = view.and_then(|v| world.ents[v].actor.as_mut()) else { return 0. };
     for name in names {
-        if actor.play(assets, name, false) {
+        if actor.play(assets, name, looping) {
             return actor.clip_length(assets, name).unwrap_or(0.);
         }
     }
@@ -502,10 +648,29 @@ pub fn ray_box(from: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<f32>
     (near <= far).then_some(near)
 }
 
-/// Let the player's shot go, in the mode last pulled.
-pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>) {
+/// Let the player's shot go, in the mode last pulled or the one a clip's `shoot MODEn` names. A
+/// held (`loopfire`) mode pays for each shot here; one that can't drops to the phaser's
+/// no-ammunition clip and mode, if it has them.
+pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, named: Option<&str>) {
     let Some(weapon) = world.arsenal.weapon().cloned() else { return };
-    let mode = weapon.modes[world.arsenal.mode].clone();
+    let index = match named.map(str::to_ascii_lowercase).as_deref() {
+        Some("mode1") => 0,
+        Some("mode2") => 1,
+        Some("mode3") => 2,
+        _ => world.arsenal.mode,
+    };
+    let mode = weapon.modes[index].clone();
+    if mode.loopfire && index < 2 {
+        if !world.arsenal.can_pay(&mode) {
+            // The hands' clip can't be changed from inside its own event; `tick_view` does it.
+            world.arsenal.dry = true;
+            return;
+        }
+        world.arsenal.pay(&mode);
+    }
+    if !mode.bullet && !mode.melee && mode.projectile_path.is_empty() {
+        return;
+    }
     let (eye, forward) = (world.arsenal.eye, world.arsenal.forward);
     let player = world.player;
     if !mode.projectile_path.is_empty() {
@@ -767,6 +932,7 @@ mod tests {
             name: "rifle".into(),
             modes: [
                 Mode { bullet: true, ammo: "fed".into(), required: 5, clip: 20, start: 50, damage: 10., range: 1000., ..Mode::default() },
+                Mode::default(),
                 Mode::default(),
             ],
             ..PlayerWeapon::default()

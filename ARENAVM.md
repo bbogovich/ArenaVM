@@ -85,6 +85,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # a character's lip-sync row and face shape weights each frame
     ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
                                                     # print the scene camera's position, angles and fov each frame
+    ARENAVM_GOD=1 ARENAVM_GIVE=<tiki>,<tiki> ARENAVM_SWITCH=7 ARENAVM_FIRE=1 ARENAVM_TRACE_WEAPON=1 arenavm --data <discs> --map <map> --frames N
+                                                    # start with these weapons, hold fire, change to the next at 7 s
+                                                    # of play, take no harm; print each clip the hands start
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
                                                     # each frame's time (simulation, world, interface), surfaces,
                                                     # triangles, draw calls and the view's BSP cluster
@@ -155,8 +158,15 @@ none is available here yet.
   minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run.
 - Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
   options from `dialog/*.blg`; the chosen option's thread runs. Choices aren't kept in saves.
-- Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's
-  view modes, muzzle flashes and impact effects, knockback. Pool sizes are one provisional figure,
+- The hands play their weapon's clips: `raise` (ready at its `ready` event), `idle`, the firing
+  clips, `reload_normal`, `putaway` before the next weapon comes up, `charge`/`charge_idle` while a
+  charged mode is held, and clips that hand on with `anim`. A `loopfire` mode keeps its clip going
+  while the trigger is held and pays for each shot its clip lets go; out of ammunition, the phaser
+  drops to its `fire_noammo` beam and other weapons reload. `exit` events go off when a clip is
+  left, `last` ones when it ends.
+- Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
+  multi-shot weapons, zoom, the tricorder's view modes, muzzle flashes and impact effects,
+  knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to
