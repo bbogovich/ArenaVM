@@ -38,11 +38,11 @@ What a drive could not do as a player:
 - `m1l1b-borg_sphere`: played to its exit (`scripts/drives/m1l1b-borg_sphere.drive`) once characters
   could set off triggers flagged for them (Chell's elevator console) and conduits' damage triggers
   with no health answered to shots.
-- `m1l1c-borg_sphere`: driven through the Telsia sequence to the top of the end-of-hallway lift
-  (`scripts/drives/m1l1c-borg_sphere.drive`); the route past `forcefield_green9`/`_10` to the main
-  lift is not yet found (see the level note). Call volumes now wait for everyone their `requiredentity` names, and teammates walk to the
-  lift's helper nodes when the player stands in one (fixed November 2026).
-  Mission 1 past that (m1l2a to m1l3) and mission 2 were not driven.
+- `m1l1c-borg_sphere`, `m1l2a-borg_sphere` and `m1l2b-borg_sphere` (first branch): played to
+  their exits (`scripts/drives/`); `forcefield_green9` turned out to be the way on, not a gate
+  behind the player (see the level note). Call volumes now wait for everyone their
+  `requiredentity` names, and teammates walk to the lift's helper nodes when the player stands in
+  one (fixed November 2026). Mission 1 past that (m1l2c, m1l3) and mission 2 were not driven.
 - Characters were not carried by lifts: one standing on a lift stayed in the air when it moved
   and then sank toward its next path node, and a lift whose call volume fired again on the way
   (`m1l1c`'s start lift) went 16 units past its stop. Both fixed (November 2026): characters ride

@@ -1,10 +1,12 @@
 # m1l1c-borg_sphere played through the real game loop: ARENAVM_DRIVE=@scripts/drives/m1l1c-borg_sphere.drive
-# Rides the start lift down, follows the corridors to Telsia (FindTelsia, then SaveTelsia), goes
-# round by the west corridor to shoot distribution node 1 (Telsia saved), shoots the plasma conduit
-# and crawls its tubes to power coupling 1 (forcefield_green6 down), watches the reunion scene,
-# shoots power coupling 2 (forcefield_green8 down) and rides the end-of-hallway lift up.
-# Not yet driven past the lift: the way to the main lift is shut by forcefield_green9 and 10 (see
-# the level note).
+# Rides the start lift down with Chell, follows the corridors to Telsia (FindTelsia, then
+# SaveTelsia), goes round by the west corridor to shoot distribution node 1 (Telsia saved),
+# shoots the plasma conduit and crawls its tubes to power coupling 1 (forcefield_green6 down),
+# watches the reunion scene, shoots power coupling 2 and waits on the end-of-hallway lift for
+# Chell and Telsia (its call volume needs both). Up top: south and east to power coupling 3
+# (forcefield_green9 down), north through green9 and along the upper corridors to distribution
+# node 3 and power coupling 4 (forcefield_green10 down), east past green10 and round to the
+# bridge to the main lift, which ends the level into m1l2a.
 wait 3
 go 6060 -2656
 wait 8
@@ -69,5 +71,36 @@ go 2550 -2660
 go 1480 -2660
 go 1480 -3300
 go 1130 -3340
-wait 15
-report
+wait 35
+go 1130 -3290
+go 840 -3290
+go 840 -3340
+go 830 -3740
+go 1125 -3948
+face 1033 -3944 193
+fire 3
+wait 2
+go 1970 -3740
+go 1970 -2600
+go 2560 -2600
+go 2560 -1820
+go 3000 -1820
+go 3000 -2300
+go 3623 -2281
+face 3659 -2373 133
+fire 3
+wait 2
+go 3296 -2363
+face 3444 -2391 134
+fire 3
+wait 2
+go 4100 -2300
+go 4120 -1800
+go 4600 -1800
+go 4600 -2600
+go 5050 -2650
+go 5050 -3420
+go 4300 -3420
+go 3612 -3424
+wait 20
+level m1l2a-borg_sphere

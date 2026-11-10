@@ -1,0 +1,110 @@
+# m1l2b-borg_sphere played through the real game loop, as the first branch map:
+# ARENAVM_DRIVE=@scripts/drives/m1l2b-borg_sphere.drive (arriving from m1l2a's west exit)
+# West along the upper deck to the main lift and waits on it for Chell and Telsia (its call
+# volume needs both); down at the generator decks, shoots generator 1's power cup crouched,
+# walks to the generator, waits while Chell starts on it, and holds Use at its panel (generator
+# 1 done, the way to generator 2 opens). East round the deck to shoot generator 2's power cup,
+# then to generator 2 and its panel (generator 2 done, the way to the crossing opens), and back
+# west and north to the crossing into m1l2c.
+wait 2
+weapon 3
+go 96 2336
+go -300 2668
+go -532 2924
+go -800 3104
+go -1152 2912
+go -1408 2656
+go -1704 2336
+go -2144 2368
+go -2340 2032
+wait 30
+go -2340 2040
+go -2452 2220
+go -2532 2272
+go -2652 2332
+go -2506 2728 crouch
+face -2546 2752 -1450
+fire 3 crouch
+wait 4
+go -2652 2332
+go -2684 2128
+go -2748 1752
+go -2788 1500
+go -2860 1280
+go -3108 896
+go -3144 840
+wait 25
+go -3144 700
+wait 4
+face -3144 600 -1488
+hold 12
+wait 8
+wait 4
+go -3108 896
+go -2860 1280
+go -2788 1500
+go -2748 1752
+go -2684 2128
+go -2652 2332
+go -2276 2400
+go -2140 2368
+go -2020 2368
+go -1548 2396
+go -1216 2488
+go -712 2616
+go -524 2524
+go -184 2396
+go 280 2336
+go 704 2288
+go 880 2112
+go 888 1632
+go 888 1312
+go 784 1160
+go 352 1120
+go 32 1120
+go -288 1120
+go -720 1072
+go -822 1030
+face -766 958 -1425
+fire 3
+go -720 1072
+go -288 1120
+go 144 1160
+go 464 1160
+go 784 1160
+go 1296 1160
+go 1548 1388
+wait 20
+go 1724 1564
+go 1756 1816
+go 1792 1850
+wait 4
+face 1792 1960 -1424
+hold 12
+wait 10
+wait 5
+go 1756 1816
+go 1724 1564
+go 1548 1388
+go 1296 1160
+go 1072 1160
+go 968 1312
+go 968 1632
+go 880 2112
+go 704 2288
+go 280 2336
+go -184 2396
+go -524 2524
+go -712 2616
+go -1216 2488
+go -1548 2396
+go -2020 2368
+go -2140 2368
+go -2644 2392
+go -3084 2364
+go -3144 2476
+go -3120 2780
+go -3120 3004
+go -3168 3308
+go -3168 3480
+level m1l2c-borg_sphere

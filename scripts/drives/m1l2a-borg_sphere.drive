@@ -1,0 +1,35 @@
+# m1l2a-borg_sphere played through the real game loop: ARENAVM_DRIVE=@scripts/drives/m1l2a-borg_sphere.drive
+# Skips the opening lift scene, goes south and east to the yellow forcefield and holds Use at its
+# panel, then round to the room with distribution node 1 and shoots its plasma conduit (FindImod
+# done, DisNode1_Field down). Back north through where the field was, through the big room and
+# out by the west exit into m1l2b. Weapon slots are those of a level entered from m1l1c (3 is
+# the compression rifle).
+skip
+free
+wait 2
+weapon 3
+go -900 300
+go -900 -100
+go -900 -600
+go -900 -900
+go -260 -900
+go -320 -1110
+face -380 -1104 372
+hold 9
+go -260 -1250
+go -260 -1400
+go -960 -1440
+face -1055 -1439 410
+fire 3
+wait 2
+go -260 -1250
+go -260 -900
+go 440 -900
+go 440 0
+go 440 800
+go 440 1300
+go 440 1700
+go 440 2340
+go -300 2340
+go -620 2340
+level m1l2b-borg_sphere

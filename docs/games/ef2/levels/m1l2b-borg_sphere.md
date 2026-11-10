@@ -6,7 +6,7 @@
 | Reached from | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md) (west exit), or [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) after its generator is down |
 | Leads to | [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) on a first visit; [`m1l3-borg_boss`](m1l3-borg_boss.md) on a second |
 | Script | `maps/m1l2b-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts |
-| ArenaVM status | With `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS` from `m1l2c` (November 2026), both generators are modulated and the level changes to `m1l3`. Not played through by hand. |
+| ArenaVM status | Played in the real loop as the first branch map, from `m1l2a` to `m1l2c` (`scripts/drives/m1l2b-borg_sphere.drive`, November 2026). |
 
 ## What happens
 
@@ -102,6 +102,13 @@ scripts, so Telsia is always present.
 
 ## ArenaVM status
 
+- November 2026, real game loop as the first branch map (`scripts/drives/m1l2b-borg_sphere.drive`,
+  no teleports, no god mode): the main lift waits for Chell and Telsia and carries all three down
+  1856 units. Generator 1's power cup can only be hit crouched, from (-2506, 2728). Walking into
+  `Generator1Trigger` sends Chell to her waypoint; the panel opens about 25 s later, and holding
+  Use at `Generator1Puzzle` solves it (generator 1 done at 102 s). Generator 2's power cup is shot
+  from (-822, 1030); generator 2 done at 197 s, and the way north-west to the crossing opens into
+  `m1l2c` (about 260 s).
 - November 2026: the generator puzzles now solve. Two engine faults stopped them: setting a
   puzzle's failed thread (`puzzleobject_failedthread`) marked it solved with nothing run, and
   puzzles with no model couldn't be used. After `m1l2c`'s generator, the visit check modulates
@@ -116,7 +123,6 @@ scripts, so Telsia is always present.
   so this map always starts at `m1l2a-to-m1l2b`, even when arriving from `m1l2c`. Start-point
   threads (`initializeObjectives`, `setup_m1l2c_to_m1l2b`) do not appear to run. The
   second-visit path is therefore not reproduced yet.
-- `requiredentity` on the lift's call volume is not implemented.
 - The tricorder modulation puzzle is solved by holding the use key (see
   [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
 

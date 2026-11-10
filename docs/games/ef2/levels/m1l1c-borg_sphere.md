@@ -6,7 +6,7 @@
 | Reached from | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through its `trigger_changelevel` |
 | Leads to | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md); the script spawns and fires a `trigger_changelevel` at the end of `cinematic_ending` |
 | Script | `maps/m1l1c-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts |
-| ArenaVM status | Played in the real loop through the Telsia sequence to the top of the end-of-hallway lift (`scripts/drives/m1l1c-borg_sphere.drive`, November 2026); the way on to the main lift is not yet driven (see below). |
+| ArenaVM status | Played through in the real loop to `m1l2a` (`scripts/drives/m1l1c-borg_sphere.drive`, November 2026). |
 
 ## What happens
 
@@ -80,12 +80,19 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
   plays the reunion scene, SaveTelsia completes and MainLift shows (114 s). Power coupling 2 (by
   Telsia's terminal) drops `forcefield_green8`, which shuts the corridor to the end-of-hallway lift,
   and the lift takes the player up (163 s).
-- Not yet driven: from the top of that lift to the main lift (`seq_ending_events`,
-  `cinematic_ending` at x 3600 to 4100). `forcefield_green9` (x 1856 to 2048, y -3608) and
-  `forcefield_green10` (x 4256) are made solid when Telsia is found; power coupling 3 and
-  distribution node 2, which drop green9, are in sight only from south of it
-  (`--arena-sight-check`), so the route round to them, and to coupling 4 and node 3 for green10,
-  is still to be found. No engine fault is known to block it.
+- Past the end-of-hallway lift (November 2026, same drive): the lift's call volume waits for
+  Chell and Telsia, who take about 20 s to gather on its helper nodes. Green9 is not the way
+  back but the way on: the top of the lift leads west and south into the room where power
+  coupling 3 and distribution node 2 sit on the west wall, both south of green9 (coupling 3
+  is hit from (1125, -3948)). With green9 down the corridor runs north to the upper deck over the
+  corridors already walked; distribution node 3 and power coupling 4 are shot from the upper
+  floor of the room south of Telsia's ((3623, -2281) and (3296, -2363)), green10 drops, and the
+  way east past it leads round to the bridge to the main lift. `seq_ending_events` completes
+  MainLift (231 s) and `cinematic_ending` changes level to `m1l2a`. No engine fault blocked the
+  route; Package 8 had taken green9 for a gate behind the player.
+- At the top of the end lift Chell and Telsia stand on its helper nodes, in the player's way out
+  west; the drive leaves by the north edge. Teammates don't step aside (`IN_THE_WAY` isn't
+  implemented).
 - Call volumes wait for their `requiredentity` (fixed November 2026): the start lift goes down
   with Chell standing on it and carries her, and the end-of-hallway lift waits for Chell and
   Telsia (the script adds both names), who walk to its helper nodes when the player stands in it.
