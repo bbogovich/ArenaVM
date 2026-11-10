@@ -69,7 +69,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_VISIT_LEVELS=5 arenavm --data <discs> --arena-visit-check <map>
                                                     # and follow the next 5 level changes, carrying game variables
     ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check <map>
-                                                    # and kill the nearest enemy in reach once a second
+                                                    # and kill the nearest enemy, or shoot the nearest target, once a second
+    ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map <map> --frames N
+                                                    # real game loop: face the nearest enemy or target in sight, hold fire
     arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
     ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
@@ -79,7 +81,9 @@ A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for 
 to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit
 check also uses the doors and consoles a script hooked a use thread to, counts a script's
 `stuffcmd` of `map` or `disconnect` as the level's exit, and waits up to
-240 s rather than 45 s while a scene is running.
+240 s rather than 45 s while a scene is running; once every trigger is visited it walks into the
+level's `trigger_changelevel`. A `--frames` run that disconnects to the menu prints where it ended
+and stops.
 
 ## Where the differences between games live
 

@@ -51,6 +51,8 @@ pub struct Ent {
     pub(super) bound: Option<(usize, Vec3)>,
     pub(super) speaking_until: f32,
     pub(super) camera: Option<CameraRig>,
+    /// A thing (not a character) travelling a spline path, from `followpath`.
+    pub(super) follow: Option<CameraRig>,
     pub(super) path: Vec<PathNode>,
     pub(super) fov: f32,
     pub(super) fov_blend: Option<(f32, f32, f32, f32)>,
@@ -82,7 +84,7 @@ struct Motion {
 }
 
 #[derive(Clone, Copy)]
-struct CameraRig {
+pub(super) struct CameraRig {
     path: usize,
     start: f32,
 }
@@ -207,6 +209,10 @@ impl World {
 }
 
 impl Ent {
+    /// A trigger that goes off when it is destroyed (`triggerondeath`), not when touched.
+    pub fn triggers_on_death(&self) -> bool {
+        self.key("triggerondeath").is_some_and(|v| v.trim() != "0") && self.durability.is_some()
+    }
     /// A key it was given, by the map or a script; map keys are written in any case.
     pub fn key(&self, name: &str) -> Option<&str> {
         self.keys.get(name).or_else(|| self.keys.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
@@ -449,6 +455,13 @@ impl World {
                 self.fire(other);
             }
         }
+        // `killtarget` removes what it names.
+        if let Some(kill) = self.ents[id].key("killtarget").map(str::to_owned).filter(|k| !k.is_empty()) {
+            for other in self.all_named(&kill) {
+                self.ents[other].removed = true;
+                self.collision_dirty = true;
+            }
+        }
     }
 
     /// A ladder the body is against, if any.
@@ -580,7 +593,7 @@ impl World {
         self.ents
             .iter()
             .enumerate()
-            .filter(|(_, e)| !e.removed && e.triggerable && e.volume.is_some())
+            .filter(|(_, e)| !e.removed && e.triggerable && e.volume.is_some() && !e.triggers_on_death())
             .filter(|(_, e)| matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_use" | "trigger_useonce"))
             .map(|(id, e)| {
                 let (min, max) = e.volume.unwrap();
@@ -589,6 +602,15 @@ impl World {
             })
             // Things a script hooked a use thread to, such as doors and consoles; not characters.
             .chain(self.ents.iter().enumerate().filter(|(_, e)| !e.on_use.is_empty() && !e.removed && !e.hidden && e.volume.is_none() && e.actor.is_none()).map(|(id, e)| (id, e.origin, e.on_use.clone())))
+            .collect()
+    }
+    /// Level exits a player walks into (`trigger_changelevel` volumes), for the visit check.
+    pub fn exit_spots(&self) -> Vec<(usize, Vec3, String)> {
+        self.ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && e.triggerable && e.class == "trigger_changelevel")
+            .filter_map(|(id, e)| e.volume.map(|(min, max)| (id, (min + max) * 0.5 + e.origin - e.start_origin, format!("exit to {}", e.key("map").unwrap_or("")))))
             .collect()
     }
     /// The use key on a puzzle: its item is held to it for its time, and it's solved. A puzzle
@@ -636,6 +658,17 @@ impl World {
         let now = self.time;
         let mut moved = false;
         let previous = self.ents.iter().map(|e| e.origin).collect::<Vec<_>>();
+        // Things following a path move along it, at the speeds its nodes give, and stop at its end.
+        for id in 0..self.ents.len() {
+            let Some(rig) = self.ents[id].follow else { continue };
+            let nodes = &self.ents[rig.path].path;
+            let length: f32 = nodes.iter().take(nodes.len().saturating_sub(1)).map(|n| 1. / n.speed.max(0.01)).sum();
+            let (position, _) = sample(nodes, now - rig.start);
+            self.ents[id].origin = position;
+            if now - rig.start >= length {
+                self.ents[id].follow = None;
+            }
+        }
         for e in &mut self.ents {
             if let Some((from, to, start, time)) = e.alpha_fade {
                 let t = if time > 0. { ((now - start) / time).clamp(0., 1.) } else { 1. };
@@ -711,6 +744,7 @@ impl World {
             let ready = now >= e.next_fire;
             let fire = inside
                 && ready
+                && !e.triggers_on_death()
                 && if uses { using } else { !matches!(e.class.as_str(), "trigger_hurt" | "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
             self.ents[id].inside = inside;
             if inside && !was_inside {
@@ -1544,6 +1578,15 @@ impl Binding<'_> {
                 world.events.push(Event::Dialog(path, origin));
                 done
             }
+            "followpath" if world.ents[id].actor.is_none() => {
+                if let Some(path) = entity_arg(world, a) {
+                    if world.ents[path].path.is_empty() {
+                        world.ents[path].path = world.chain_nodes(path);
+                    }
+                    world.ents[id].follow = Some(CameraRig { path, start: now });
+                }
+                done
+            }
             "follow" => {
                 if let Some(path) = entity_arg(world, a) {
                     if world.ents[path].path.is_empty() {
@@ -1717,6 +1760,39 @@ mod tests {
         assert_eq!(next.take_threads().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["arrived"]);
         assert_eq!(next.arrive("nowhere").unwrap().0.z, 48., "an unknown spot is the default start");
         assert_eq!(next.take_threads()[0].0, "plain");
+    }
+    #[test]
+    fn a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let mut a = ent("a");
+        a.target = "b".into();
+        let a = w.add(a);
+        let mut b = ent("b");
+        b.start_origin = vec3(100., 0., 0.);
+        w.add(b);
+        let skeet = w.add(ent("skeet"));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(skeet), "followpath", &[Value::Entity(a)]);
+        w.tick(0.5, Vec3::ZERO, false);
+        assert!((w.ents[skeet].origin.x - 50.).abs() < 1., "half way at 0.5 s: {}", w.ents[skeet].origin);
+        w.tick(1., Vec3::ZERO, false);
+        assert_eq!(w.ents[skeet].origin, vec3(100., 0., 0.));
+        // A crack: a trigger that goes off when destroyed, removing what it kills.
+        let crack = w.add(ent("crack"));
+        let mut t = ent("");
+        t.class = "trigger_once".into();
+        t.thread = "counted".into();
+        t.volume = Some((Vec3::splat(-10.), Vec3::splat(10.)));
+        t.durability = Some(25.);
+        t.keys.insert("triggerondeath".into(), "1".into());
+        t.keys.insert("killtarget".into(), "crack".into());
+        let t = w.add(t);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "standing in it does nothing");
+        w.hurt(t, 30., Some(0));
+        assert_eq!(w.take_threads()[0].0, "counted");
+        assert!(w.ents[crack].removed && w.ents[t].removed);
     }
     #[test]
     fn a_target_chain_that_loops_back_fires_each_entity_once() {

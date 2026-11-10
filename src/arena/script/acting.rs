@@ -776,10 +776,15 @@ impl World {
             if let Some(left) = &mut self.ents[target].durability {
                 *left -= amount;
                 if *left <= 0. {
-                    self.ents[target].removed = true;
                     self.collision_dirty = true;
-                    let thread = self.ents[target].thread.clone();
-                    self.start_thread(&thread, Some(target));
+                    if self.ents[target].triggers_on_death() {
+                        // A trigger set off by being destroyed, as cracks in a wall are by shots.
+                        self.fire(target);
+                    } else {
+                        let thread = self.ents[target].thread.clone();
+                        self.start_thread(&thread, Some(target));
+                    }
+                    self.ents[target].removed = true;
                 }
             }
             return;
@@ -814,6 +819,27 @@ impl World {
         if died {
             self.died(target);
         }
+    }
+    /// For checks: the point to aim at on the nearest live enemy, or on the nearest thing a script
+    /// waits to see damaged (a target), within `reach` of `eye` and with a clear line from it.
+    pub fn aim_point(&self, solid: Option<&Solid>, eye: Vec3, reach: f32) -> Option<Vec3> {
+        let mut found = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && !e.hidden)
+            .filter_map(|(id, e)| match &e.actor {
+                Some(a) if a.actor_type == "enemy" && a.health > 0. && !a.immortal => Some((id, e.origin + Vec3::Z * 48.)),
+                None if !e.on_damage.is_empty() || e.triggers_on_death() => self.damage_bounds_of(e).map(|(min, max)| (id, (min + max) * 0.5)),
+                _ => None,
+            })
+            .filter(|(_, p)| p.distance(eye) < reach)
+            .collect::<Vec<_>>();
+        found.sort_by(|a, b| a.1.distance_squared(eye).total_cmp(&b.1.distance_squared(eye)));
+        found
+            .into_iter()
+            .find(|(id, p)| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(*id))
+            .map(|(_, p)| p)
     }
     /// The box a shot can hit on something that breaks or reacts.
     pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {

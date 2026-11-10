@@ -13,8 +13,9 @@ ef2="${ARENAVM_EF2:-../games/Elite Force 2}"
 if [ -d "$ef2" ]; then
     "$bin" --data "$ef2" --arena-check
     "$bin" --data "$ef2" --arena-save-check
-    for map in ent-training1 ent-training2 ent-training3; do
-        "$bin" --data "$ef2" --arena-visit-check "$map" | tail -1 | grep -q "reached its exit"
+    # The training levels and the opening run to their exits; the fight hook shoots what must be shot.
+    for map in ent-training1 ent-training2 ent-training3 ent-training4 m0-intro credits; do
+        ARENAVM_VISIT_FIGHT=1 "$bin" --data "$ef2" --arena-visit-check "$map" | tail -1 | grep -q "reached its exit"
     done
 else
     echo "Elite Force II data not found; game checks skipped"

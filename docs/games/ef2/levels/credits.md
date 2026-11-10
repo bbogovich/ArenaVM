@@ -6,7 +6,7 @@
 | Reached from | [`m12-end`](m12-end.md) (`map credits` from its script), or the Credits button on the main menu (`menu_main.urc` runs `map credits`) |
 | Leads to | Nothing: the script ends with the console command `disconnect` |
 | Script | `maps/credits.scr` |
-| ArenaVM status | Runs as a timed menu sequence; the staged check stops part way. Not watched through by hand. |
+| ArenaVM status | Runs to its end: the visit check sees every page and the `disconnect` back to the menu at 267 s (November 2026). Not watched through by hand. |
 
 ## What happens
 
@@ -38,6 +38,9 @@ so this should not matter.
 
 ## ArenaVM status
 
+- November 2026: the visit check counts each command the script sends as progress and a
+  `stuffcmd disconnect` as the exit; it reaches the disconnect at 267 s. The notes below are from
+  before.
 - `--arena-visit-check credits` (a staged check that moves the player trigger to trigger, not a
   play-through): there are no triggers to visit; it stops at 45 s, its limit with nothing
   happening, while `cinematicMain` is still waiting between pages. That is expected for a

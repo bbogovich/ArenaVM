@@ -213,6 +213,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.current = Some(0);
     }
     let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
+    // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
+    let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
     // ARENAVM_TRACE_FEET: print where the player stands every frame.
     let trace_feet = std::env::var_os("ARENAVM_TRACE_FEET").is_some();
@@ -417,6 +419,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         let view_position = level.world.view();
+        if let Some(at) = level.world.aim_point(Some(&level.scene.world), camera.position, 4096.).filter(|_| auto_aim) {
+            let to = at - camera.position;
+            camera.yaw = to.y.atan2(to.x);
+            camera.pitch = to.z.atan2(to.truncate().length());
+        }
         level.world.arsenal.eye = camera.position;
         level.world.arsenal.forward = camera.forward();
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
@@ -629,6 +636,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             } else {
                 notice = Some(("No saved game to load".to_owned(), level.world.time + 3.));
             }
+        }
+        if leave && args.frames.is_some() {
+            // A scripted run has no one to use the menu: say where it ended and stop.
+            println!("At the end: {} at {:.1} s of play, disconnected to the menu", maps[index], level.world.time);
+            return Ok(());
         }
         if leave {
             ui.stack.clear();
@@ -930,7 +942,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         if args.frames.is_some_and(|limit| frame >= limit) {
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
-            println!("At the end: {:.1} s of play, player at {:.0}, objectives {:?}", level.world.time, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
+            println!("At the end: {} at {:.1} s of play, {} shots, {} hits, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {
                 crate::viewer::save_capture(path)?;
             }

@@ -6,7 +6,7 @@
 | Reached from | [`ent-training2`](ent-training2.md), through its thread `area2End` |
 | Leads to | [`ent-training4`](ent-training4.md), through the script thread `area3_End` |
 | Script | `maps/ent-training3.scr`, with `maps/training/global_training.scr` |
-| ArenaVM status | `--arena-visit-check` reaches the exit. Tricorder puzzles are simplified (see Known gaps). Not hand-tested on 0.8.4. |
+| ArenaVM status | `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` reaches the exit, shooting the five cracks. Tricorder puzzles are simplified (see Known gaps). Not hand-tested. |
 
 ## What happens
 
@@ -61,6 +61,11 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026: the cracks are `trigger_once` volumes with `health` and `triggerondeath`; they go
+  off when shot (not when touched), run `incrementRockCounter` and remove their `killtarget`
+  crack. The visit check now needs `ARENAVM_VISIT_FIGHT=1` to shoot them, and then ends to
+  `ent-training4` at 19 s. Not run through in the real game loop: that would need the player moved
+  through every lesson. The notes below are from before.
 - `--arena-visit-check ent-training3` (a staged check, not a play-through) visits the lesson
   triggers and the crack triggers, shows `consoleT3`, completes `integrityT3` and ends to
   `ent-training4` at about 21 seconds. The check walks into the crack triggers; in play they are

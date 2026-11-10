@@ -6,7 +6,7 @@
 | Reached from | [`ent-training4`](ent-training4.md), through its thread `area4End` |
 | Leads to | `m1l1a-borg_sphere`, through the script thread `exitRoutine` |
 | Script | `maps/m0-intro.scr` |
-| ArenaVM status | The script runs to its level change in `--arena-script-check`. `--arena-visit-check` stops at its 45-second idle limit mid-prologue. Not hand-tested on 0.8.4. |
+| ArenaVM status | Reaches `m1l1a-borg_sphere`: in the visit check at 63 s, and in the real game loop continuing from `ent-training4` (November 2026). Not hand-tested. |
 
 ## What happens
 
@@ -36,6 +36,9 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026: the visit check waits up to 240 s while a scene runs, and reaches the level
+  change to `m1l1a-borg_sphere` at 63 s. A real game loop run started at `ent-training4` went on
+  through this level into `m1l1a`. The notes below are from before.
 - `--arena-visit-check m0-intro` (a staged check, not a play-through) has no triggers to visit and
   stops at 45 seconds, its idle limit, with `cinematicMain` still waiting for Picard's third line.
   That limit is shorter than the prologue, so this is not a stall.

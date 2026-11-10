@@ -311,6 +311,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
     let mut last = String::new();
     let mut visited = Vec::new();
     let fight = std::env::var_os("ARENAVM_VISIT_FIGHT").is_some();
+    let mut struck = Vec::new();
     // Scenes hold the player for long fixed waits, so a running scene gets longer before giving up.
     let patience = |world: &World| if world.view().is_some() || world.cin_run.is_some() || world.cinematic { 20 * 240 } else { 20 * 45 };
     while tick < 20 * 900 && idle < patience(&world) {
@@ -328,6 +329,8 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         idle += 1;
         // Console commands the script sends: a level change or a return to the menu ends the level.
         for command in std::mem::take(&mut world.ui_commands) {
+            // A script still sending commands, such as the credits' pages, is making progress.
+            idle = 0;
             let words = command.split_whitespace().collect::<Vec<_>>();
             match words.first().map(|w| w.to_ascii_lowercase()).as_deref() {
                 Some("map") | Some("gamemap") if words.len() > 1 => world.next_level = Some(words[1].to_owned()),
@@ -352,19 +355,28 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
             println!("{name}: reached its exit");
             return Ok((Some(next), world.game_vars));
         }
-        // With ARENAVM_VISIT_FIGHT, the nearest enemy in reach falls once a second, from the player.
+        // With ARENAVM_VISIT_FIGHT, the nearest enemy or target in reach is hit once a second, by the player.
         if fight && tick % 20 == 0 && !world.frozen {
             let foe = world
                 .ents
                 .iter()
                 .enumerate()
                 .filter(|(_, e)| !e.removed && !e.hidden && e.origin.distance(feet) < 2000.)
-                .filter(|(_, e)| e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && !a.immortal))
+                // Enemies, and targets: things a script waits to see damaged.
+                .filter(|(_, e)| match &e.actor {
+                    Some(a) => a.actor_type == "enemy" && a.health > 0. && !a.immortal,
+                    None => !e.on_damage.is_empty() || e.triggers_on_death(),
+                })
+                // A target is shot once; it answers then or not at all.
+                .filter(|(id, e)| e.actor.is_some() || !struck.contains(id))
                 .min_by(|a, b| a.1.origin.distance_squared(feet).total_cmp(&b.1.origin.distance_squared(feet)))
                 .map(|(id, e)| (id, e.name.clone()));
             if let Some((id, label)) = foe {
                 println!("{:>6.1} s  kills {}", tick as f32 * 0.05, if label.is_empty() { format!("#{id}") } else { label });
                 let player = world.player;
+                if world.ents[id].actor.is_none() {
+                    struck.push(id);
+                }
                 world.hurt(id, 100_000., Some(player));
                 idle = 0;
             }
@@ -374,6 +386,9 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         if hold <= 0 && !world.arsenal.immobile && !world.frozen {
             let spots = world.trigger_spots();
             let fresh = spots.iter().filter(|s| !visited.contains(&s.0)).collect::<Vec<_>>();
+            // Once every trigger has been visited, the level's own exits are tried too.
+            let exits = world.exit_spots();
+            let fresh = if fresh.is_empty() { exits.iter().filter(|s| !visited.contains(&s.0)).collect() } else { fresh };
             let pool = if fresh.is_empty() { spots.iter().collect() } else { fresh };
             if let Some((id, at, thread)) = pool.into_iter().min_by(|a, b| a.1.distance_squared(feet).total_cmp(&b.1.distance_squared(feet))) {
                 visited.push(*id);

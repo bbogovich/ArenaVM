@@ -6,7 +6,7 @@
 | Reached from | [`ent-training3`](ent-training3.md), through its thread `area3_End` |
 | Leads to | [`m0-intro`](m0-intro.md), through the script thread `area4End` |
 | Script | `maps/ent-training4.scr`, with `maps/training/global_training.scr` |
-| ArenaVM status | `--arena-visit-check` stalls: the targets have to be shot. Not hand-tested on 0.8.4. |
+| ArenaVM status | Plays through in the real game loop with `ARENAVM_AIM=1 ARENAVM_FIRE=1`: both target waves are shot and the level changes to `m0-intro` (November 2026). Not hand-tested. |
 
 ## What happens
 
@@ -47,6 +47,13 @@ No enemies; the targets are script models.
 
 ## ArenaVM status
 
+- November 2026: the spinning was a `do { } while ( );` loop, which ArenaVM's compiler didn't
+  know, so `do` compiled as a word and the `while` as a loop with an empty body. `do`-`while` now
+  compiles. The second wave's targets ride splines with `followpath`, now run for things that
+  aren't characters. In the real game loop (`ARENAVM_AIM=1 ARENAVM_FIRE=1 --map ent-training4`,
+  aiming at the nearest target in sight and holding the trigger) both the phaser and the rifle
+  waves were shot, and the run went on through `m0-intro` into `m1l1a-borg_sphere`. The staged
+  check also reaches the exit with `ARENAVM_VISIT_FIGHT=1`. The notes below are from before.
 - `--arena-visit-check ent-training4` (a staged check, not a play-through) stops at 79 seconds
   with one trigger left (`triggerGiveMoreAmmo`) and six threads waiting: `spawnWave1` and the
   target threads, which wait for targets to be shot. `phaserT4` is shown at 34 seconds. The check

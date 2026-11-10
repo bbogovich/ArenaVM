@@ -6,7 +6,7 @@
 | Reached from | [`m0-intro`](m0-intro.md), whose script spawns a `trigger_changelevel` to this map when it ends |
 | Leads to | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts (tricorder, loadout, cinematic effects) |
-| ArenaVM status | Not played through. `--arena-visit-check` stops during the opening cutscene (see below). |
+| ArenaVM status | Not played through by hand. `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` gets past the opening scene, shows FindChell and FindTelsia and reaches the exit to `m1l1b` at 138 s (November 2026). |
 
 ## What happens
 
@@ -71,6 +71,13 @@ I-Mod, and the structural-integrity view mode. Health 100, armour 50.
 
 ## ArenaVM status
 
+- November 2026, `ARENAVM_VISIT_FIGHT=1 --arena-visit-check m1l1a-borg_sphere` (staged: it
+  teleports to triggers and kills enemies and targets directly): the opening scene runs to 125 s
+  (the check now waits through a running scene), `FindChell` and `FindTelsia` are shown, the
+  couplings, conduits and nodes are shot, and the check walks into the exit to
+  `m1l1b-borg_sphere` at 138 s. The player start's own thread (`initializeObjectives`) now runs on
+  arrival. `FindChell` is not marked done in this staged run because the check doesn't hold the
+  tricorder to the yellow forcefield panel. The notes below are from before.
 - `--arena-visit-check m1l1a-borg_sphere` (a staged check, not a play-through) stopped at 48 s with
   15 triggers left. It reached four triggers (`activate_borg_1_3_hibernate`, `bossPreview1`,
   `activate_borg_2` and one unnamed) while the intro thread `cinematic_intro` was still running; no
