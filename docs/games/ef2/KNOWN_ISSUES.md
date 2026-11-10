@@ -26,7 +26,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 ## Found driving the real game loop (November 2026)
 
 `ARENAVM_DRIVE` plays a level through the real loop from a list of player actions; the routes
-are in `scripts/drives/`. Training 1 to 3 play to their exits that way, with no teleports.
+are in `scripts/drives/`. Training 1 to 3, m1l1a and m1l1b play to their exits that way, with no teleports.
 What a drive could not do as a player:
 
 - Training 1's crouch-jump crates and training 3's night-vision cave were first teleported over;
@@ -38,6 +38,10 @@ What a drive could not do as a player:
 - `m1l1b-borg_sphere`: played to its exit (`scripts/drives/m1l1b-borg_sphere.drive`) once characters
   could set off triggers flagged for them (Chell's elevator console) and conduits' damage triggers
   with no health answered to shots.
+- `m1l1c-borg_sphere`: driven through the Telsia sequence to the top of the end-of-hallway lift
+  (`scripts/drives/m1l1c-borg_sphere.drive`); the route past `forcefield_green9`/`_10` to the main
+  lift is not yet found (see the level note). Call volumes don't wait for their `requiredentity`.
+  Mission 1 past that (m1l2a to m1l3) and mission 2 were not driven.
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

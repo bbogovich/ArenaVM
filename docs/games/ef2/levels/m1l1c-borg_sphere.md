@@ -6,7 +6,7 @@
 | Reached from | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through its `trigger_changelevel` |
 | Leads to | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md); the script spawns and fires a `trigger_changelevel` at the end of `cinematic_ending` |
 | Script | `maps/m1l1c-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts |
-| ArenaVM status | Not played through. `--arena-visit-check` reaches the exit at 24.6 s, but by a route that skips the Telsia sequence (see below). |
+| ArenaVM status | Played in the real loop through the Telsia sequence to the top of the end-of-hallway lift (`scripts/drives/m1l1c-borg_sphere.drive`, November 2026); the way on to the main lift is not yet driven (see below). |
 
 ## What happens
 
@@ -70,6 +70,24 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
 | Secrets | None found | No `trigger_secret` or golden starship in the entities |
 
 ## ArenaVM status
+
+- November 2026, real game loop (`scripts/drives/m1l1c-borg_sphere.drive`, no teleports, no god
+  mode): the start lift takes the player down, the corridors lead to `seq_telsiaFound` (FindTelsia
+  done, SaveTelsia shown at 40 s) and `forcefield_green6`/`_7` close. Distribution node 1 can only
+  be shot from the west side of Telsia's room, reached round by the west corridor (x 2125); hitting
+  it saves Telsia. The plasma conduit `plasma6` opens a crouch way north to power coupling 1 at the
+  end of its tubes, which drops green6; walking back to `seq_telsia_afterattack_rescued_trigger`
+  plays the reunion scene, SaveTelsia completes and MainLift shows (114 s). Power coupling 2 (by
+  Telsia's terminal) drops `forcefield_green8`, which shuts the corridor to the end-of-hallway lift,
+  and the lift takes the player up (163 s).
+- Not yet driven: from the top of that lift to the main lift (`seq_ending_events`,
+  `cinematic_ending` at x 3600 to 4100). `forcefield_green9` (x 1856 to 2048, y -3608) and
+  `forcefield_green10` (x 4256) are made solid when Telsia is found; power coupling 3 and
+  distribution node 2, which drop green9, are in sight only from south of it
+  (`--arena-sight-check`), so the route round to them, and to coupling 4 and node 3 for green10,
+  is still to be found. No engine fault is known to block it.
+- The start lift went down without Chell in it, though its call volume names her
+  (`requiredentity`); ArenaVM doesn't hold a call volume for its required entity.
 
 - `--arena-visit-check m1l1c-borg_sphere` (staged, not a play-through): showed FindTelsia at 2.8 s
   and ended the level to `m1l2a-borg_sphere` at 24.6 s after visiting 16 triggers. It did **not**
