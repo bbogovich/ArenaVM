@@ -56,6 +56,9 @@ No secrets or golden starships in this map.
   the hallway fights ran. The check stopped at 71 s with 21 triggers left and one thread waiting,
   `globalCommon_OnUse` on the exit lift button. The staged check does not press the button, so this
   is the expected stopping point, not a script fault.
+- With `blindlyfollowpath` implemented (November 2026), `ARENAVM_VISIT_FIGHT=1` and
+  `ARENAVM_TRACE_FACE=omag` show Omag running each path from node to node (path 4 from (21, 2102)
+  to past (-1981, 1666)); the check reached the exit to `m9l2-klingon_base` at 32 s.
 - `--arena-script-check` with `ARENAVM_TRACE`: 59 characters and props, 30 with state machines.
   Only `setactivationdelay` is reported as not implemented, so the staggered starts of the
   `hallway_seq01`, `03` and `05` groups do not apply.

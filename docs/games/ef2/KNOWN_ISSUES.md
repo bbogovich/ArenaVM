@@ -9,7 +9,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 | Gap | Effect | Where |
 |---|---|---|
-| `useentity`, `getstage`, `snipeenemy` missing; `followpath` works for things but not characters | Specific scenes and enemies don't act | m6-exterior, m11l3b, secret2, sniper levels |
+| `useentity`, `getstage`, `snipeenemy` missing | Specific scenes and enemies don't act | m6-exterior, m11l3b, secret2, sniper levels |
 | m7l1b's script has a typo in four functions, which don't compile | The team reunion and the gate after the basher pit | m7l1b |
 
 ## Gameplay

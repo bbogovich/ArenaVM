@@ -1248,7 +1248,7 @@ impl Host for Binding<'_> {
 
 impl World {
     /// A path built in the map editor: entities linked one to the next by `target`.
-    fn chain_nodes(&self, first: usize) -> Vec<PathNode> {
+    pub(super) fn chain_nodes(&self, first: usize) -> Vec<PathNode> {
         let mut nodes = Vec::new();
         let mut seen = Vec::new();
         let mut at = Some(first);

@@ -473,6 +473,25 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
+        // A character runs a chain of nodes: `blindlyfollowpath(clip, flag, path)` or
+        // `followpath(path)`. Waiting for the character waits for the end of the path.
+        "blindlyfollowpath" | "followpath" => {
+            let (clip, path) = match name {
+                "blindlyfollowpath" => (text(a), args.get(2)),
+                _ => (String::new(), a),
+            };
+            match world.entity_arg(path) {
+                Some(first) => {
+                    let nodes = world.chain_nodes(first).into_iter().map(|n| n.origin).collect::<VecDeque<_>>();
+                    let clip = if clip.is_empty() { "walk".to_owned() } else { clip };
+                    actor.play(assets, &clip, true);
+                    actor.walk = Some(Walk { path: nodes, clip, after: None, careful: false, stalled: 0., failed: false });
+                }
+                None if matches!(path, Some(Value::Entity(_) | Value::Str(_))) => world.missing_targets += 1,
+                None => {}
+            }
+            done
+        }
         "warpto" | "warp" => {
             if let Some(goal) = place(world, a) {
                 world.ents[id].origin = goal;
