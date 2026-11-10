@@ -83,6 +83,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # in the real loop it answers them instead of the player
     ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check
                                                     # a character's lip-sync row and face shape weights each frame
+    ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
+                                                    # print the scene camera's position, angles and fov each frame
 
 A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for the visit check)
 to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit
@@ -136,6 +138,9 @@ none is available here yet.
 - Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
   than they appear to. Skeletal props aren't solid. Whether a prop should be solid at all isn't read
   from its definition: its `setsize` doesn't match its mesh.
+- A scene camera's field of view is horizontal across a 4:3 screen, as the games were made; a wider
+  window keeps the 4:3 height and shows more at the sides. The letterbox bars (0.14 of the height
+  each, assumed) then cover what they did on a 4:3 screen.
 - Script fades (`fadein`, `fadeout`, `fade`, `alpha`) blend what an entity draws by its opacity;
   below 0.05 it is gone and stops being solid. The transporter effect is not drawn: `displayeffect TransportIn`/`TransportOut` only fade the
   character, over 1.5 s (assumed).

@@ -310,7 +310,8 @@ impl Actor {
         let lip = self.lip.as_ref().map_or("-".to_owned(), |l| format!("{}/{}", l.next, l.rows.len()));
         let shapes: Vec<String> = self.weights.iter().filter(|(_, w)| **w > 0.05).map(|(k, w)| format!("{k}={w:.2}")).collect();
         let found = self.rig.morphs.iter().map(|m| m.targets.len()).sum::<usize>();
-        format!("lip {lip} shapes in rig {found} shown {}", shapes.join(" "))
+        let (lo, hi) = self.live.iter().map(|h| h.borrow()).fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), l| (lo.min(l.min.z), hi.max(l.max.z)));
+        format!("mesh z {lo:.0}..{hi:.0} lip {lip} shapes in rig {found} shown {}", shapes.join(" "))
     }
     fn clear_mouth(&mut self) {
         if let Some(mouth) = self.mouth.take() {

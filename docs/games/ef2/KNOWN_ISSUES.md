@@ -28,6 +28,11 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 ## Reported by hand testing, not yet investigated
 
+- ent-deck11 visit 3, Telsia's scene (from about 9.6 s, her lines from `cam2`): the shot looked down
+  past the top of Munro's head. Scene cameras were cropped top and bottom on wide windows (fixed:
+  the field of view now keeps the 4:3 height). What remains is the data: `cams/cam_igm3_deck11_2.cam`
+  puts the camera at z 93, about Munro's head height (his mesh reaches 95), and he stands almost on
+  its line to Telsia, so the shot is still over his head. Not compared with the original game.
 - secret1 runs slowly; the other secret maps don't.
 - secret3 doesn't answer movement or look.
 - secret4 (`ef2_minigame2`) starts the player over empty space.

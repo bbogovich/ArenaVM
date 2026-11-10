@@ -793,6 +793,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         // A cued scene camera takes over, unless the tester chose to fly free.
         let scene_view = if flying { None } else { level.world.view() };
+        if std::env::var_os("ARENAVM_TRACE_VIEW").is_some() {
+            if let Some(v) = &scene_view {
+                println!("view {:.2} at {:.1} yaw {:.1} pitch {:.1} fov {:.1}", level.world.time, v.position, v.yaw.to_degrees(), v.pitch.to_degrees(), v.fov);
+            }
+        }
         let (eye, facing, fov) = match scene_view {
             Some(v) => {
                 let shown = Camera { position: v.position, yaw: v.yaw, pitch: v.pitch };
@@ -800,8 +805,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             None => (camera.position, camera.forward(), view_fov),
         };
-        // Script field of view is horizontal, as in the original games; macroquad's is vertical.
-        let aspect = screen_width() / screen_height().max(1.);
+        // Script field of view is horizontal across the original games' 4:3 screen; macroquad's
+        // is vertical. A wider window keeps the 4:3 height and shows more at the sides, so a scene
+        // is framed top to bottom as it was made, letterbox included.
+        let aspect = (screen_width() / screen_height().max(1.)).min(4. / 3.);
         let fovy = if scene_view.is_some() {
             2. * ((fov.to_radians() * 0.5).tan() / aspect).atan()
         } else {
