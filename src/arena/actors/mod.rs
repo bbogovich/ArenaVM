@@ -73,6 +73,7 @@ impl Track {
                 When::First => {
                     first || (self.looping && (after / frames).floor() > (before / frames).floor())
                 }
+                When::Entry => first,
                 When::Every => after.floor() > before.floor() || first,
                 When::Last if self.looping => (after / frames).floor() > (before / frames).floor(),
                 When::Last => !self.finished && after >= frames && !first,

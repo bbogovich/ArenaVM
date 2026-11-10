@@ -13,6 +13,8 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum When {
     First,
+    /// Once, as the clip is entered; not again as a looping clip comes round.
+    Entry,
     Last,
     /// When the clip is left, whether it finished or something else replaced it.
     Exit,
@@ -241,7 +243,8 @@ pub fn sections(text: &str) -> Sections {
                 }
                 "animations" if depth >= 3 && body.len() >= 2 => {
                     let when = match word.as_str() {
-                        "first" | "entry" | "start" => Some(When::First),
+                        "first" | "start" => Some(When::First),
+                        "entry" => Some(When::Entry),
                         "last" | "end" => Some(When::Last),
                         "exit" => Some(When::Exit),
                         "every" => Some(When::Every),

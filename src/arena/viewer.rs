@@ -233,8 +233,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     }
     // ARENAVM_GOD: the player takes no harm, so a check can keep firing.
     let god = std::env::var_os("ARENAVM_GOD").is_some();
+    let trace_sound = std::env::var_os("ARENAVM_TRACE_SOUND").is_some();
     let mut switch_at = std::env::var("ARENAVM_SWITCH").ok().and_then(|s| s.trim().parse::<f32>().ok());
-    let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
+    // ARENAVM_FIRE=2 holds the alternate fire instead.
+    let hold_fire = std::env::var("ARENAVM_FIRE").ok().map(|v| if v.trim() == "2" { 1 } else { 0 });
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
@@ -466,9 +468,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
         let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
         if fighting {
-            if ui.bindings.held(&input, "+attackleft") || hold_fire {
+            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
-            } else if ui.bindings.held(&input, "+attackright") {
+            } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
             if god {
@@ -527,7 +529,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.scene.world.set_bodies(bodies);
         for event in std::mem::take(&mut level.world.events) {
             match event {
-                Event::Sound(path, origin) => audio.world_effect_at(&path, origin),
+                Event::Sound(path, origin) => {
+                    // ARENAVM_TRACE_SOUND: print each sound effect as it is played.
+                    if trace_sound {
+                        println!("sound {:7.2} {path} at {:.0} {:.0} {:.0}", level.world.time, origin.x, origin.y, origin.z);
+                    }
+                    audio.world_effect_at(&path, origin)
+                }
                 Event::Dialog(path, _) => {
                     subtitles.show(&mut assets, &path, level.world.time);
                     // Scripts often say a line twice, for the face and for the sound.

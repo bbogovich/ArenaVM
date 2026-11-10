@@ -1,6 +1,7 @@
 //! Running a game's own level scripts.
 pub mod acting;
 pub mod arsenal;
+pub mod fx;
 pub mod objectives;
 pub mod savestate;
 pub mod brain;

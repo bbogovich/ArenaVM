@@ -99,6 +99,8 @@ pub struct Round {
     pub radius: f32,
     pub gravity: f32,
     pub means: String,
+    /// The definition of what it goes off as.
+    pub explosion: String,
 }
 
 pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
@@ -119,8 +121,8 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
         }
     }
     if let Some(file) = explosion {
-        let file = file.replace('\\', "/").to_ascii_lowercase();
-        let file = if file.starts_with("models/") { file } else { format!("models/{file}") };
+        let file = super::fx::model_path(&file);
+        round.explosion = file.clone();
         if let Some(text) = crate::arena::models::expand(assets, &file).ok() {
             for (command, args) in &sections(&text).server {
                 let number = args.first().and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
@@ -723,7 +725,7 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
 }
 
 /// Move what's in the air, and let it go off when it hits something.
-pub fn tick_flying(world: &mut World, solid: Option<&Solid>, dt: f32) {
+pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
     let mut flying = std::mem::take(&mut world.flying);
     let mut blasts = Vec::new();
@@ -745,7 +747,10 @@ pub fn tick_flying(world: &mut World, solid: Option<&Solid>, dt: f32) {
         if let Some(target) = who {
             world.hurt_at(target, damage, Some(owner), &round.means, Some(at));
         }
-        world.events.push(Event::Sound("sound/weapons/explode/explode_small.wav".into(), at));
+        // What the explosion's definition plays as it starts: its sound and effects.
+        if !round.explosion.is_empty() {
+            super::fx::burst(world, assets, &round.explosion, at);
+        }
         if round.splash > 0. && round.radius > 0. {
             let near = world
                 .ents

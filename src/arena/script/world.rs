@@ -184,6 +184,8 @@ pub struct World {
     pub player_model: String,
     /// A conversation choice waiting for the player, from `branchdialog`.
     pub branch: Option<Branch>,
+    /// Sounds and effects definitions play.
+    pub fx: super::fx::Fx,
 }
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the

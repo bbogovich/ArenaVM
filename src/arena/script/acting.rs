@@ -217,18 +217,9 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
     let number = |i: usize| event.args.get(i).and_then(|a| a.trim_end_matches(',').parse::<f32>().ok());
     match event.command.as_str() {
         "playdialog" => say(world, assets, id, Some(actor), first),
-        "sound" | "loopsound" | "stopsound" if event.command == "sound" => {
-            let key = first.to_ascii_lowercase();
-            let path = match actor.rig.aliases.get(&key) {
-                Some(list) if !list.is_empty() => {
-                    list[macroquad::rand::gen_range(0, list.len())].clone()
-                }
-                _ => key,
-            };
-            if path.contains('/') {
-                let origin = world.ents[id].origin;
-                world.events.push(Event::Sound(sound_path(&path), origin));
-            }
+        "sound" | "loopsound" => {
+            let origin = world.ents[id].origin;
+            super::fx::sound_event(world, &actor.rig.aliases, event, origin);
         }
         "shoot" => super::arsenal::shoot(world, assets, solid, event.args.first().map(String::as_str)),
         // The hands: `raise` says when the weapon can fire.
@@ -648,7 +639,7 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
 fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
     tick_cinematic(world, assets);
     run_spawners(world, assets);
-    super::arsenal::tick_flying(world, solid, dt);
+    super::arsenal::tick_flying(world, assets, solid, dt);
     super::arsenal::tick_pickups(world, assets);
     for (id, clip) in std::mem::take(&mut world.deaths) {
         if let (Some(actor), Some(clip)) = (&mut world.ents[id].actor, clip) {
