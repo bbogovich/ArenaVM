@@ -16,7 +16,9 @@ pub struct View {
     pub model: String,
     /// Where the model stands, in the widget camera's space (x ahead, y left, z up).
     pub offset: Vec3,
-    /// The point of the model it turns about.
+    /// Added to `offset`: the model turns about its own origin and is then raised by this. Assumed:
+    /// the game's menus give "0 0 35" with an offset of z -85, which only centres a figure about
+    /// 98 units tall in the view this way (as a turning point, a vertical value would do nothing).
     pub rotate_offset: Vec3,
     /// Pitch, yaw and roll, in degrees.
     pub angles: Vec3,
@@ -132,7 +134,7 @@ impl Shown {
             if live.positions.len() != part.uvs.len() || part.indices.is_empty() {
                 continue;
             }
-            let positions = live.positions.iter().map(|p| view.offset + view.rotate_offset + turn * (*p - view.rotate_offset)).collect::<Vec<_>>();
+            let positions = live.positions.iter().map(|p| view.offset + view.rotate_offset + turn * *p).collect::<Vec<_>>();
             for (texture, stage) in &part.stages {
                 let vertices = positions
                     .iter()
