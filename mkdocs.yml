@@ -78,6 +78,7 @@ nav:
       - "Developer overlay and debug dump": features/developer-overlay.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
+      - "Pickups": features/pickups.md
       - "Dispensers": features/dispensers.md
       - "Lifts and riders": features/lifts.md
       - "Use selection": features/use-selection.md
@@ -98,6 +99,9 @@ nav:
       - "Weapon sounds": features/weapon-sounds.md
       - "Weapon effects": features/weapon-effects.md
       - "Tricorder view modes": features/tricorder-view-modes.md
+      - "Secrets and the Secrets menu": features/secrets.md
+      - "Gameplay database": features/gameplay-database.md
+      - "Fixed-camera levels": features/fixed-camera-levels.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

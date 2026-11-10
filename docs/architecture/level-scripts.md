@@ -107,6 +107,12 @@ use and fire threads start; `fire` follows `target` names and asks for a map on
 `trigger_changelevel`, as `map$spot` when the trigger names a spawn spot. See
 [use selection](../features/use-selection.md) and [lifts and riders](../features/lifts.md).
 
+Since `bde9ede` a trigger that fires remembers who set it off (`Ent::activator`, the player), and
+`getLastActivatingEntity` answers it. `getTargetName` answers the name with its `$` (`$player`),
+as scripts compare it, and `getRawTargetname` the bare name. Since `1bedc2a` `trigger_secret`
+fires once, like `trigger_once`, and each fire adds one to `World::secret_areas`
+([secrets](../features/secrets.md)).
+
 `fire` keeps the entities a fire is passing through (`World::firing`) and skips any it reaches
 again within the same chain, so entities that target their own name, directly or through
 others, fire once per chain instead of recursing until the stack overflows (`53d498d`). After its
@@ -128,6 +134,19 @@ camera first). `letterbox`/`clearletterbox` move bars to 0.14 of the height each
 and back; `cam_fadeout`/`cam_fadein` darken the screen (`World::fade`). The game loop turns the
 script's horizontal fov into a vertical one at no more than a 4:3 aspect (see
 [game loop](game-loop.md#scene-cameras)). Feature page: [script cameras](../features/script-cameras.md).
+
+Since `bde9ede`, `watch <entity>` on a camera (`Ent::watch`) makes `World::view()` turn it
+towards that entity, at the middle of the body for the player or a character, whatever its path
+or `angles` say. `World::played_through_camera()` is true when a camera is cued with no `.cin`,
+`cinematic` flag, frozen player or letterbox: the level is then played through the camera, the
+player drawn, fighting and with the HUD. Feature page:
+[fixed-camera levels](../features/fixed-camera-levels.md).
+
+### Sounds
+
+`playsound` queues a one-shot `Event::Sound` at the entity. Since `360c147` `loopsound` keeps a
+sound going at the entity (`World::loops`) until `stoploopsound` or `stopsound`, and loops are
+saved; the game loop hands them to the audio each frame ([audio](audio.md#looping-sounds-from-scripts)).
 
 ### Fades
 
@@ -234,6 +253,10 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::sky_origin`, `World::sky_view`, `World::farplane` | `world.rs` | The script's sky camera; distance fog and its colour |
 | `World::view_modes`, `World::view_mode`, `Ent::view_mode` | `world.rs` | Tricorder view modes the scripts made available; the one in use; an entity shown only in one |
 | `World::fx` | `world.rs` | Effects, emitters and the last shot (`fx::Fx`) |
+| `World::map_name`, `secrets`, `secret_areas` | `world.rs` | The level's name; collectibles taken this game; `trigger_secret` areas found (since `1bedc2a`) |
+| `World::loops` | `world.rs` | Sounds entities loop until stopped (since `360c147`) |
+| `World::played_through_camera`, `player_body`, `Ent::watch`, `Ent::activator` | `world.rs` | A camera cued without holding the player; the player's drawn body; what a camera watches; who last set a trigger off (since `bde9ede`) |
+| `World::gameplay` | `world.rs` | The gameplay databases, loaded by `start_level` (since `2c54ed7`) |
 | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
 | `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
@@ -272,7 +295,8 @@ impl World {
     pub fn died(&mut self, id: usize);
     pub fn run_thread(&mut self, name: &str);                  // an option's thread clears the choice
     pub fn choose(&mut self, n: usize) -> Option<String>;      // choice n from 1; the thread started
-    pub fn view(&self) -> Option<View>;
+    pub fn view(&self) -> Option<View>;                        // a watching camera turned to its target
+    pub fn played_through_camera(&self) -> bool;
     pub fn fades(&self) -> Vec<(usize, f32)>;
     pub fn beams(&self) -> Vec<(usize, Vec3, Quat, String, f32)>;   // id, origin, rotation, shader, strength
     pub fn sky_view(&self) -> Option<(Vec3, Option<usize>)>;        // origin, marker's renderer id
@@ -285,6 +309,12 @@ pub struct World {
     pub fx: super::fx::Fx,           // effects and emitters alive, last shot
     pub view_modes: Vec<String>,     // tricorder view modes made available, lower case
     pub view_mode: String,           // the one in use; empty: none
+    pub map_name: String,            // the level's map name, lower case
+    pub secrets: BTreeSet<String>,   // collectibles taken this game, "map x y z"
+    pub secret_areas: u32,           // trigger_secret areas found on this level
+    pub loops: BTreeMap<usize, String>,              // entity → looping sound path
+    pub player_body: Option<(usize, String)>,        // the drawn body and its model
+    pub gameplay: Rc<crate::arena::gameplay::Gameplay>,
 }
 pub struct Ent {
     // …
@@ -321,6 +351,7 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may
 | What is the script waiting for, in play? | Caps Lock overlay: the first eight threads; F8 dump: all of them. |
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |
 | A conversation stalls | Since `ad04fa1` `branchdialog` runs. `Branch dialog <name> isn't in the data` means no `.blg` defines it. In the visit check, look for `chooses n of …`; try another option with `ARENAVM_CHOICE=n`. |
-| A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. |
+| A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. A camera with `watch` set ignores its angles. |
+| A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |
 | A loop freezes nothing but never ends | Over `BUDGET` operations a thread is cut short and counted in `Vm::runaway` and `Vm::spinners`. A `do … while` loop that spins was a compiler gap before `3801d26`. |

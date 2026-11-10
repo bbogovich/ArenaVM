@@ -10,6 +10,7 @@ How a model definition (TIKI) becomes something drawn, posed and animated. Plan 
 | `src/skeletal.rs` | SKL skeletal meshes (versions 2 to 4) and SKAN animations (2 and 3 for Alice, 4 for EF2, which names its bones) |
 | `src/tan.rs` | TAN version 2 vertex-animated meshes (the same in Alice and EF2) |
 | `src/arena/actors/rig.rs` | A character as data: skeleton, clips with events, `.skm` morph targets, expressions, aliases, spawn commands |
+| `src/arena/gameplay.rs` | Gameplay databases (`global/*.gdb`): the objects a definition's `archetype` names (since `2c54ed7`) |
 
 `skeletal.rs`'s module comment still says "version 2 and 3"; the code accepts SKL 2 to 4 and has a
 separate `Animation::parse_named` for SKAN 4.
@@ -61,6 +62,25 @@ replacement file, whose bone list is short, and moves its weights onto the share
 by name. A surface that uses a bone the target lacks is refused (it would tear when animated).
 Added in 0.5.2; it fixed distorted faces.
 
+### Gameplay databases
+
+A definition's `archetype <name>` joins it to an object in the game's gameplay databases.
+`Gameplay::load` reads every `global/*.gdb` in name order: `OBJECT <name> <category>` blocks of
+`float` and `string` values and nested objects, names and keys without case, `N/A` as none, a
+later object of the same name adding to and overriding the earlier. `script::start_level` keeps
+it in `World::gameplay`; characters take their health and vision from it
+([actors](actors.md#health-and-sight-from-the-gameplay-database)). Feature page:
+[gameplay database](../features/gameplay-database.md).
+
+```mermaid
+flowchart LR
+    G[("global/*.gdb")] --> L["Gameplay::load / parse"]
+    L --> O["objects: name → Object<br/>category, values, children"]
+    T["TIKI archetype"] --> Q["Gameplay::object(name)"]
+    O --> Q
+    Q --> N["Object::number / text / child"]
+```
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -80,6 +100,8 @@ Added in 0.5.2; it fixed distorted faces.
 | `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids (`-1`, untouched, kept as `u32::MAX`) and target offsets |
 | `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line) |
 | `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
+| `Gameplay`, `Gameplay::load`, `parse`, `object` | `arena/gameplay.rs` | Every `.gdb` under `global/`, merged by object name |
+| `Object`, `Object::text`, `number`, `child` | `arena/gameplay.rs` | One object: category, values (`N/A` gives `None`), child objects |
 
 ## API Reference
 
@@ -98,6 +120,20 @@ impl Rig {
     pub fn is_actor(&self) -> bool;
 }
 pub fn travel_speed(animation: &Animation) -> f32;
+// arena/gameplay.rs
+pub struct Gameplay { pub objects: BTreeMap<String, Object> }          // by lower-case name
+impl Gameplay {
+    pub fn load(assets: &mut Assets) -> Self;                          // every global/*.gdb, in name order
+    pub fn parse(text: &str) -> Self;
+    pub fn object(&self, name: &str) -> Option<&Object>;               // quotes and case ignored
+}
+pub struct Object { pub category: String, pub values: BTreeMap<String, String>,
+                    pub children: BTreeMap<String, Object> }
+impl Object {
+    pub fn text(&self, key: &str) -> Option<&str>;                     // None for N/A
+    pub fn number(&self, key: &str) -> Option<f32>;
+    pub fn child(&self, name: &str) -> Option<&Object>;
+}
 ```
 
 ## Debugging
@@ -109,4 +145,5 @@ pub fn travel_speed(animation: &Animation) -> f32;
 | A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
 | A face never moves | Its `.skm` didn't load: `ARENAVM_TRACE_FACE` shows `shapes in rig 0`. Before `62df245` every file was refused for its `-1` entries ([lip-sync](../features/lip-sync.md)). |
 | A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |
+| A figure from `gameplay.gdb` isn't used | Is the definition's `archetype` the object's name, and is the value `N/A`? Only `health` and `visiondistance` are applied so far. |
 | Extra surfaces in exports | Exports show every surface a definition names, including variants hidden at run time (known gap). |

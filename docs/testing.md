@@ -28,10 +28,12 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `ca3e78e` (`scripts/check.sh` has not changed since `7e1b76e`). Each
-of `41bf7d0`, `17f8def`, `b03b4dd` and `ca3e78e` passed it; the weapon work was also checked in
-the real game loop with the weapon hooks below, sound traces and captures, which the gate doesn't
-run. Each of the commits from `c5d0a79` to `0404192` passed it too;
+The gate is unchanged at `2419813` (0.8.8; `scripts/check.sh` has not changed since `7e1b76e`).
+Each of `ff7879c` to `360c147` passed it (the save check included for `1bedc2a`); they were also
+checked in the real game loop with the hooks below (`ARENAVM_TELEPORT`, `ARENAVM_USE`,
+`ARENAVM_TRACE_SOUND`, `ARENAVM_WALK`, captures), which the gate doesn't run. Each of
+`41bf7d0`, `17f8def`, `b03b4dd` and `ca3e78e` passed it; the weapon work was also checked in
+the real game loop with the weapon hooks below, sound traces and captures. Each of the commits from `c5d0a79` to `0404192` passed it too;
 the rendering changes were also checked by captures, and `8c969d5` and `daac0ba` by comparing
 Alice skool1 captures before and after (byte-identical for the vendored macroquad change). Changes
 under `vendor/macroquad` are built and tested by the gate like any other code, but nothing in it
@@ -43,9 +45,10 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 810 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 102 of them
-(at `ca3e78e`: `17f8def` added the sound-alias test and `ca3e78e` the view-mode test; the commits
-from `578ec73` to `0404192` added none, and `vendor/macroquad` carries no tests).
+About 815 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 107 of them
+(at `2419813`: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
+condition tests, `2c54ed7` the gameplay database test and `360c147` the loop and target name
+test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 
 | Area | File | What the tests pin down |
 |---|---|---|
@@ -56,12 +59,13 @@ from `578ec73` to `0404192` added none, and `vendor/macroquad` carries no tests)
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
-| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$` |
 | Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera |
-| Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, the tricorder stepping through the view modes it has and was given |
+| Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, energy terminals give ammunition and don't heal, a secret item counted once by where it was, the tricorder stepping through the view modes it has and was given |
+| Gameplay database | `src/arena/gameplay.rs` | Objects, categories, child objects, `N/A` as none, case-insensitive names, later objects overriding |
 | Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
 | Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files (untouched vertices marked `-1` kept), state-machine parsing, vision, friends, AI off |
-| Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves |
+| Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves, `cvarvisibility` and `cvarcheckdisable` tests, secrets counted once into `g_secretCount` |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
 
 ## Checks with game data
@@ -108,7 +112,8 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_SWITCH` | seconds | Changes to the next weapon at that time of play, once (since `41bf7d0`) |
 | `ARENAVM_GOD` | any | The player takes no harm (health kept at 100), so a check can keep firing (since `41bf7d0`) |
 | `ARENAVM_TRACE_WEAPON` | any | Prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the hands start a clip (read in `arsenal::tick_view`; since `41bf7d0`, view modes since `ca3e78e`) |
-| `ARENAVM_TRACE_SOUND` | any | Prints `sound <time> <path> at <x> <y> <z>` for each effect sound played (since `17f8def`) |
+| `ARENAVM_TRACE_SOUND` | any | Prints `sound <time> <path> at <x> <y> <z>` for each effect sound played (since `17f8def`); `dialog <time> <path> at <x> <y> <z>` for each line spoken (since `051c2d7`); `loop <time> <path> at <x> <y> <z>` the first time a script loop of that sound starts in the run (since `360c147`) |
+| `ARENAVM_WALK` | `"seconds [degrees]"` | From that time of play, holds forward and, with a second number, turns that many degrees a second (since `bde9ede`; how the fixed-camera level was walked) |
 | `ARENAVM_AIM` | any | Each frame, turns the view to the nearest live enemy or target in sight within 4096 units (`World::aim_point`); with `ARENAVM_FIRE` it plays shooting galleries |
 | `ARENAVM_LOOK` | targetname | Each frame, turns the view to that entity's origin plus the eye height (`World::origin_of`) |
 | `ARENAVM_FOV` | degrees | The player's vertical field of view (default 75); small values zoom in |
@@ -123,8 +128,9 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 
 `--map name$spot` arrives at the named player start, as a level change with a spawn spot does.
 With `--frames`, the last line reads `At the end: <map> at <t> s of play, <shots> shots, <hits>
-hits, player at …, objectives …`; a run that disconnects to the menu prints where it ended and
-stops.
+hits, health <n>, armour <n>, ammunition {<pool>: <n>, …}, player at …, objectives …` (health and
+armour since `ff7879c`, ammunition since `e26a6f3`); a run that disconnects to the menu prints
+where it ended and stops.
 
 Example from `ARENAVM.md`: stand somewhere, press Use at 2 s, and print the feet every frame.
 
@@ -178,6 +184,26 @@ Use the tricorder's alternate fire from 4 s, to step into a view mode:
 ARENAVM_GIVE=<tricorder tiki> ARENAVM_FIRE=2 ARENAVM_FIRE_AT=4 ARENAVM_TRACE_WEAPON=1 \
   arenavm --data <discs> --map ent-training3 --frames N
 ```
+
+Walk through a level played from fixed cameras, turning, with a capture every 100 frames (how
+`bde9ede` was checked on `ef2_minigame2`):
+
+```sh
+ARENAVM_WALK="2 30" ARENAVM_CAPTURE_EVERY=100 \
+  arenavm --data <discs> --map ef2_minigame2 --frames N --capture out.png
+```
+
+Stand at a terminal or on pickups, use it, and read what was given from the last line (how
+`ff7879c` and `e26a6f3` were checked); `ARENAVM_TRACE_SOUND=1` shows the pickup and terminal
+sounds, the lines spoken and the loops started:
+
+```sh
+ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_SOUND=1 \
+  arenavm --data <discs> --map <map> --frames N
+```
+
+To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
+`<home>/ef2/settings.cfg` ([secrets](features/secrets.md)).
 
 ## Hand tests
 

@@ -19,8 +19,11 @@ death. Inventory and the game's `game.` variables carry from level to level.
   and the player stands at the saved feet. The freshly loaded level's arrival thread (its
   player start's `thread`, see [spawn spots](spawn-spots.md)) is dropped, so only the saved
   threads run.
+- **Also saved** since `1bedc2a` and `360c147`: the secrets taken this game and the level's
+  secret areas found ([secrets](secrets.md)), and the sounds entities loop. The `playerbody`
+  entity of a fixed-camera level is left out, like the viewmodel.
 - **Between levels** (`Carry`): health (at least 1), armour, weapons, the current weapon, ammunition
-  pools, clips and `game.` variables go with the player, on top of whatever the new level's
+  pools, clips, `game.` variables and the secrets taken this game go with the player, on top of whatever the new level's
   script gives. See [game variables](game-variables.md).
 
 ## Where

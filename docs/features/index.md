@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `ca3e78e`; anything inferred or assumed is marked so.
+against `arenavm` at `2419813` (0.8.8); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -13,7 +13,8 @@ against `arenavm` at `ca3e78e`; anything inferred or assumed is marked so.
 | Developer overlay and debug dump | 7 | 0.8.5 | [developer-overlay](developer-overlay.md) |
 | Ladders | 7 | 0.8.2, 0.8.4 | [ladders](ladders.md) |
 | Falling damage | 7 | 0.8.4 | [falling-damage](falling-damage.md) |
-| Dispensers (health and armour terminals) | 7 | 0.8.4 | [dispensers](dispensers.md) |
+| Pickups | 7 | 0.8.0, `ff7879c` | [pickups](pickups.md) |
+| Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
 | Saves | 7 | 0.8.0, `ce446af` | [saves](saves.md) |
@@ -33,6 +34,9 @@ against `arenavm` at `ca3e78e`; anything inferred or assumed is marked so.
 | Weapon sounds | 7 | `17f8def` | [weapon-sounds](weapon-sounds.md) |
 | Weapon effects | 6, 7 | `b03b4dd` | [weapon-effects](weapon-effects.md) |
 | Tricorder view modes | 7 | `ca3e78e` | [tricorder-view-modes](tricorder-view-modes.md) |
+| Secrets and the Secrets menu | 7 | `1bedc2a` | [secrets](secrets.md) |
+| Gameplay database | 6 | `2c54ed7` | [gameplay-database](gameplay-database.md) |
+| Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

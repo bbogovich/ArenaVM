@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.8.7 (current). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.8.8 (current). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -37,6 +37,13 @@ Play a mission start to finish, then the campaign.
 | after 0.8.7 (`17f8def`) | Weapon and explosion sounds from their definitions; `ARENAVM_TRACE_SOUND`, `ARENAVM_FIRE=2` | [weapon sounds](../features/weapon-sounds.md) |
 | after 0.8.7 (`b03b4dd`) | Beams, muzzle flashes, impacts, trails, explosions and marks from the definitions | [weapon effects](../features/weapon-effects.md) |
 | after 0.8.7 (`ca3e78e`) | Tricorder view modes; `viewmode` entities; `ARENAVM_FIRE_AT` | [tricorder view modes](../features/tricorder-view-modes.md) |
+| after 0.8.7 (`ff7879c`) | Shields (`BasicArmor`) picked up | [pickups](../features/pickups.md) |
+| after 0.8.7 (`e26a6f3`) | Energy terminals give ammunition; terminals refill (`dispenser_regenrate`) | [dispensers](../features/dispensers.md) |
+| after 0.8.7 (`1bedc2a`) | Golden starships collected into `g_secretCount`; the Secrets screen opened by its own `cvarvisibility` and `cvarcheckdisable` tests; `trigger_secret` counted | [secrets](../features/secrets.md) |
+| after 0.8.7 (`bde9ede`) | Levels played through fixed cameras: the player drawn, fighting, with the HUD; `watch`; camera switching; `ARENAVM_WALK` | [fixed-camera levels](../features/fixed-camera-levels.md) |
+| after 0.8.7 (`051c2d7`) | Secret maps 4 to 6 checked; `ARENAVM_TRACE_SOUND` prints lines spoken | [implementation status](../implementation-status.md#the-secret-maps) |
+| after 0.8.7 (`360c147`) | Scripts' sound loops last until stopped, and are saved | [audio](../architecture/audio.md#looping-sounds-from-scripts) |
+| 0.8.8 (`2419813`) | Version for the work above; app `ArenaVM-ef2-0.8.8` built locally | [packaging](../build/packaging.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
 piece. As of `7e1b76e` the opening runs without hands from the training levels through

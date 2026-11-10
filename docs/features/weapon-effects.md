@@ -37,8 +37,11 @@ projectile whose definition shows nothing in flight.
     | `tagdlight`, `origindlight`, `originbeamspawn`, `swipeon`, `swipeoff` | Accepted; nothing drawn |
 
     `apply_event` runs for every skeletal model's clips, so these events on a character's or
-    prop's own clips reach `fx::clip_event` too, not only the hands'. `ARENAVM.md` describes the
-    effects as run for weapons, projectiles and explosions only; the code is wider than that.
+    prop's own clips reach `fx::clip_event` too, not only the hands'. `ARENAVM.md` at first
+    described the effects as run for weapons, projectiles and explosions only; `e26a6f3`
+    corrected it to match the code: every model on a skeleton runs its clips' spawn and beam
+    blocks and the emitters its `emitteron` events start, and vertex-animated props run no clip
+    events.
 
 4. **Where the shot went.** The player's `arsenal::shoot` leaves the shot in `Fx::shot` (from the
    eye to where the trace stopped, and whether it hit someone) instead of drawing a line.
@@ -134,5 +137,5 @@ There is no unit test of the effects; `b03b4dd` was checked by captures in the r
 Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): dynamic lights (`tagdlight`), swipes, beam segments
 and jitter, and `uselasttrace` reusing the exact trace aren't done; projectiles that have a model
 (grenades, torpedoes) show only their trails; temporary models that are model definitions are
-drawn as sprites; attached models and render effects on clips aren't run, and `ARENAVM.md` lists
-other models' emitters as not run (see the note under How, step 3).
+drawn as sprites; attached models and render effects on clips aren't run; vertex-animated props
+run no clip events (see How, step 3).

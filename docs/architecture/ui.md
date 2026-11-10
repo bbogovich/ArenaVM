@@ -41,11 +41,12 @@ flowchart LR
     SK --> DR["Ui::draw / draw_menus_only"]
     ST --> DR
     FO --> DR
-    S["Stats (health, armour, ammo, objectives)"] --> DR
+    S["Stats (health, armour, ammo, objectives,<br/>secrets found and total)"] --> DR
     SET["settings.cfg"] <--> SE["Settings (cvars)"]
     BC["bindings.cfg"] <--> BI["Bindings"]
     IN["Input"] --> BI
     SE --> DR
+    SE --> CO["Condition::holds<br/>(cvarvisibility, cvarcheckdisable)"] --> DR
 ```
 
 ### Logic flow: a button press
@@ -96,11 +97,28 @@ choice is **inferred**, the game code holding the real one. `Ui::draw_screen` dr
 itself; the game loop's `show_loading` shows it for one frame before each level load. Feature
 page: [loading screens](../features/loading-screens.md).
 
+### Widgets that test settings
+
+Since `1bedc2a` three widget keys are read. `cvarvisibility <cvar> <value> [op]`
+(`Widget::shown_if`) draws and lets a widget be chosen only while its test holds;
+`cvarcheckdisable <cvar> <value> [op]` (`Widget::disabled_if`) greys it out while its test holds,
+in `disabledfgcolor` (`Widget::disabled_fg`, else the text colour at 35% opacity), with no hover
+and no choosing by mouse or controller (`buttons` skips it). A `Condition` compares the setting
+with the value by `<`, `<=`, `>`, `>=`, `!=` or, with no operator, equality: as numbers when both
+are numbers (an unset setting is 0), otherwise as text without case. A label linked to a setting
+(`linkcvar`) with no title shows the setting's value.
+
+`Settings::add_secrets(taken)`, called by the game loop each frame, merges the collectibles
+taken into `arenavm_secretstaken` (`SECRETS_TAKEN`) and sets `g_secretcount` to how many are
+known, never lowering it. The Secrets screen's own tests on `g_secretCount` then open its maps.
+`Stats::secrets_found` and `secrets_total` answer the `secretsfound` and `secretstotal`
+statistics. Feature page: [secrets and the Secrets menu](../features/secrets.md).
+
 ### Settings and bindings
 
 | Store | Where | Format | Defaults |
 |---|---|---|---|
-| Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1` |
+| Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values; also `g_secretcount` and `arenavm_secretstaken` once a secret is taken | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1` |
 | Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `bindings::DEFAULTS` (see [bindings](../features/bindings.md)) |
 
 `<home>` is `~/Library/Application Support/ArenaVM` or `ARENAVM_HOME`. A setting is written as
@@ -126,7 +144,9 @@ have. Used for every script, menu and string file.
 | `Menu`, `Widget`, `Widget::server_thread`, `parse` | `ui.rs` | A `.urc` screen and its widgets; the level thread a button runs |
 | `parse_strings`, `Ui::say` | `ui.rs` | String table; `$$Key$$` to words |
 | `Settings`, `SETTING_DEFAULTS` | `ui.rs` | Cvars the menus change |
-| `Stats` | `ui.rs` | What the HUD reads |
+| `Settings::add_secrets`, `SECRETS_TAKEN` | `ui.rs` | Collectibles counted once each into `g_secretcount`; the list kept as `arenavm_secretstaken` (since `1bedc2a`) |
+| `Condition`, `Condition::holds`, `Widget::shown_if`, `disabled_if`, `disabled_fg` | `ui.rs` | `cvarvisibility`, `cvarcheckdisable`, `disabledfgcolor` (since `1bedc2a`) |
+| `Stats` | `ui.rs` | What the HUD reads; `secrets_found`, `secrets_total` since `1bedc2a` |
 | `game_text` | `ui.rs` | Windows-1252 decoding |
 | `add_to_controls`, `add_to_game_options` | `ui.rs` | ArenaVM's two additions |
 | `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD` | `bindings.rs` | Key slots |
@@ -148,6 +168,15 @@ impl Ui {
     pub fn draw(&mut self, assets: &mut Assets, stats: &Stats);
     pub fn loading_screen(&mut self, assets: &mut Assets, map: &str) -> Option<Rc<Menu>>;
     pub fn draw_screen(&mut self, assets: &mut Assets, menu: &Menu);
+}
+impl Settings {
+    pub fn get(&self, name: &str) -> String;
+    pub fn set(&mut self, name: &str, value: &str);                      // written at once
+    pub fn add_secrets(&mut self, taken: &BTreeSet<String>);             // "map x y z" entries
+}
+pub struct Condition { pub cvar: String, pub value: String, pub op: String }   // op "==" when none given
+impl Condition {
+    pub fn holds(&self, settings: &Settings) -> bool;
 }
 // ui_model.rs
 pub struct View { pub model: String, pub offset: Vec3, pub rotate_offset: Vec3,
@@ -173,6 +202,8 @@ pub fn game_text(bytes: &[u8]) -> String;
 | Which screens are open? | The overlay's `menus:` line; scripted screens are marked `(script)`. |
 | Settings or keys look wrong | The F8 dump lists every changed setting and every binding. Delete `settings.cfg` or `bindings.cfg` to return to defaults. |
 | A conversation choice shows no screen | Is `branchdialog` in the data (`ARENAVM_MENU=branchdialog`)? Without it, option 1 is taken. A choice the data doesn't define prints `Branch dialog <name> isn't in the data`. |
+| A button never shows, or stays grey | Its `cvarvisibility` or `cvarcheckdisable` test: the F8 dump lists the settings it compares. For the Secrets screen, `g_secretcount` in `settings.cfg`. |
+| The secret count doesn't rise | `arenavm_secretstaken` in `settings.cfg` lists every ship counted; a ship already listed doesn't count again. |
 | Odd characters in text | The file was read as UTF-8 instead of through `game_text`. |
 | A menu model is missing | `Menu model <path> can't be shown` is printed once when its definition doesn't load. Open the screen with `ARENAVM_MENU=<name>` and capture it. |
 | A menu model is black or a solid block | Check its layers' blends in `stage_image`: added layers take brightness as alpha, opaque ones drop alpha. |

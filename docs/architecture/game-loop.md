@@ -35,7 +35,7 @@ flowchart TD
     F --> G["landing → hard_landing damage + sound"]
     E & G --> H["tick_puzzle, tick_dispensers, teleports (hook)"]
     H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
-    AIM --> I["weapons: fire, cycle, warpinv, reload; tick_view"]
+    AIM --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload; tick_view"]
     I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
     J --> K["events → audio, subtitles, doors, music"]
     K --> L["player_warp; next_level → carry inventory and game. variables;<br/>keep the $spot to arrive at"]
@@ -44,11 +44,11 @@ flowchart TD
     CH --> N["interface words: map, quit, disconnect, load, save, serverthreadtorun"]
     N --> O["quick save F5 / quick load F9"]
     O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
-    P --> Q["teleporters, level exits"]
+    P --> Q["teleporters, level exits;<br/>script loops → Audio::loops"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
     R --> S["pending level → show_loading → load_level;<br/>autosave 'auto'"]
     S --> T["camera: script view (fov at 4:3 height) or player;<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
-    T --> U["HUD, menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
+    T --> U["Settings::add_secrets; HUD (also when played<br/>through a camera), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -81,6 +81,12 @@ aspect was used, which cropped every scene top and bottom on a wide window. The 
 view is a vertical 75° (`ARENAVM_FOV` changes it for checks). See
 [script cameras](../features/script-cameras.md).
 
+Since `bde9ede` a cued camera that doesn't hold the player (`World::played_through_camera`) is
+not treated as a scene: the loop calls `acting::tick_player_body` to draw the player in their
+model, lets the player fire (`fighting`), and draws the full interface (`in_scene` is false).
+Movement stays relative to the player's own facing. See
+[fixed-camera levels](../features/fixed-camera-levels.md).
+
 Each frame, before drawing, the loop also hands the scene the entities part way through a fade
 (`level.scene.fades = level.world.fades()`; [fading](../features/fading.md)), and shows any
 waiting conversation choice ([branching dialogue](../features/branching-dialogue.md)).
@@ -103,6 +109,12 @@ projectiles nothing else shows ([weapon effects](../features/weapon-effects.md))
 ([tricorder view modes](../features/tricorder-view-modes.md)). The reload key calls
 `arsenal::reload_view`, so the hands play their reload clip
 ([weapon animations](../features/weapon-animations.md)).
+
+Since `360c147`, after the doors and collision, every entry of `World::loops` whose entity still
+exists becomes a `LoopCue` handed to `Audio::loops` ([audio](audio.md#looping-sounds-from-scripts)).
+Since `1bedc2a` the loop passes `World::secrets` to `Settings::add_secrets` and fills the
+statistics `secrets_found` and `secrets_total` before drawing the interface
+([secrets](../features/secrets.md)).
 
 ### Frame counters
 
@@ -136,12 +148,15 @@ the player walks into a level exit. A `$spot` suffix on the map name is kept in 
 passed to `load_level`, so the player arrives at that named start and its thread runs
 ([spawn spots](../features/spawn-spots.md); until `1ffd7d8` the suffix was dropped). `--map
 name$spot` does the same for the first level. `Carry` takes health, armour, weapons, current
-weapon, ammunition pools, clips and `game.` variables into the new level, on top of what its
+weapon, ammunition pools, clips, `game.` variables and, since `1bedc2a`, the secrets taken this
+game into the new level, on top of what its
 script gives ([game variables](../features/game-variables.md)). Each level change writes the
 `auto` save.
 
-When the loop runs with `--frames` and the game disconnects to the menu, it prints the map and
-time it ended at and returns, as there is no one to use the menu.
+When the loop runs with `--frames`, its last line reads `At the end: <map> at <t> s of play,
+<shots> shots, <hits> hits, health <n>, armour <n>, ammunition {…}, player at …, objectives …`
+(health and armour since `ff7879c`, ammunition since `e26a6f3`). When the game disconnects to the
+menu, it prints the map and time it ended at and returns, as there is no one to use the menu.
 
 ## Key Symbols
 
@@ -152,7 +167,7 @@ time it ended at and returns, as there is no one to use the menu.
 | `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
 | `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
-| `Carry` | `viewer.rs` | What travels between levels |
+| `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue |
 | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer.rs` | Overlay and dump, with the frame counters |
@@ -187,7 +202,8 @@ impl Door {
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |

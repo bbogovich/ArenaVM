@@ -77,5 +77,9 @@ flowchart TD
 | `arenavm --data <discs> --map <map> --frames N --capture out.png` on a wide window, at a scene | Faces whole in frame; the bars cover the same share of the picture as on 4:3 |
 | Hand test: any scene, in a 16:9 and a 4:3 window | The same picture top to bottom; the wide window shows more at the sides |
 
+A camera cued without `cinematic`, `freezeplayer` or a letterbox leaves the player in control,
+and since `bde9ede` the level is played through it, the player drawn and the camera able to
+`watch` them: [fixed-camera levels](fixed-camera-levels.md).
+
 Framing changed in `4650e3f` ("Frame scene cameras on the original 4:3 height"); the cameras
 themselves date from 0.6.0. After 0.8.6.

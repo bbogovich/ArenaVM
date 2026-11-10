@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `ca3e78e`. No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `2419813` (0.8.8). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -91,7 +91,7 @@ sequenceDiagram
 | BSP formats | [bsp](bsp.md) | `src/bsp.rs` |
 | Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs`, `vendor/macroquad/` |
 | Collision and movement | [collision and movement](collision-movement.md) | `src/collision.rs`, `src/movement.rs` |
-| Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs` |
+| Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs`, `src/arena/gameplay.rs` |
 | Actors | [actors](actors.md) | `src/arena/actors/`, `src/arena/script/acting.rs`, `src/arena/script/brain.rs` |
 | Level scripts | [level scripts](level-scripts.md) | `src/arena/script/lang.rs`, `vm.rs`, `world.rs`, `mod.rs` |
 | Player arsenal and items | [arsenal](arsenal.md) | `src/arena/script/arsenal.rs`, `src/arena/script/fx.rs` |

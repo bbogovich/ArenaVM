@@ -1,6 +1,6 @@
 # Implementation status
 
-What is built, per phase, as of `arenavm` at `ca3e78e` (engine version 0.8.7, 2026-11-10). The
+What is built, per phase, as of `arenavm` at `2419813` (engine version 0.8.8, 2026-11-10). The
 source of truth for results is `ARENAVM.md` on the code branch; this page restates it with the
 measured figures and groups the known gaps.
 
@@ -14,8 +14,8 @@ measured figures and groups the known gaps.
 | [3 Extractor](implementation-plan/phase-3-extractor.md) | `ArenaVM-ef2-0.4.0` | Done for X1, X2 | Checked in Blender 5.2; not yet in Godot |
 | [4 Walk](implementation-plan/phase-4-walk.md) | `ArenaVM-ef2-0.5.0` to `0.5.2` | Done, with gaps | Player stands and walks on 83 of 85 maps; terrain; doors; music and ambient sound. 0.5.1: no double-drawn baked props; vertex light overbright. 0.5.2: own head meshes |
 | [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs. After 0.8.6: `do … while`; looping target chains stop |
-| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire. After 0.8.6: every character can die; death and group death threads; `spawnnow`; morph files read, so lip-sync works for every character (`62df245`, confirmed by hand); characters fade (`1473278`); characters follow node paths (`578ec73`); the transporter beam is drawn (`e24fcb9`). After 0.8.7: `entry` and `exit` clip events (`17f8def`, `41bf7d0`); characters' shots shown by their weapon's effects (`b03b4dd`) |
-| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.7` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved; spawn spots and start threads; `triggerondeath`, `killtarget`, `followpath` for things; branching dialogue on the game's choice screen (`ad04fa1`); scene cameras framed at the 4:3 height (`4650e3f`); frame rate and draw counts in the overlay, `ARENAVM_TRACE_FRAME` (`c5d0a79`); models in menus (`07060d2`); loading screens (`0404192`). 0.8.7 (`b1e3ac6`, app `dist/ArenaVM-ef2-0.8.7.app` built locally) packages the above. After 0.8.7: the hands play the weapon's own clips (`41bf7d0`); weapon and explosion sounds from their definitions (`17f8def`); beams, muzzle flashes, impacts, trails, explosions and marks (`b03b4dd`); tricorder view modes (`ca3e78e`) |
+| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire. After 0.8.6: every character can die; death and group death threads; `spawnnow`; morph files read, so lip-sync works for every character (`62df245`, confirmed by hand); characters fade (`1473278`); characters follow node paths (`578ec73`); the transporter beam is drawn (`e24fcb9`). After 0.8.7: `entry` and `exit` clip events (`17f8def`, `41bf7d0`); characters' shots shown by their weapon's effects (`b03b4dd`). After 0.8.7, in 0.8.8: characters take health and vision from their archetype in `global/gameplay.gdb` (`2c54ed7`; the Stalker 1800, not 40) |
+| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.8` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved; spawn spots and start threads; `triggerondeath`, `killtarget`, `followpath` for things; branching dialogue on the game's choice screen (`ad04fa1`); scene cameras framed at the 4:3 height (`4650e3f`); frame rate and draw counts in the overlay, `ARENAVM_TRACE_FRAME` (`c5d0a79`); models in menus (`07060d2`); loading screens (`0404192`). 0.8.7 (`b1e3ac6`, app `dist/ArenaVM-ef2-0.8.7.app` built locally) packages the above. After 0.8.7: the hands play the weapon's own clips (`41bf7d0`); weapon and explosion sounds from their definitions (`17f8def`); beams, muzzle flashes, impacts, trails, explosions and marks (`b03b4dd`); tricorder view modes (`ca3e78e`); shields picked up (`ff7879c`); energy terminals give ammunition and terminals refill (`e26a6f3`); golden starships collected, counted in `g_secretCount`, and the Secrets screen opened by its own `cvarvisibility` and `cvarcheckdisable` tests (`1bedc2a`); levels played through fixed cameras: the player drawn, `watch`, cameras switched (`bde9ede`); secret maps 4 to 6 checked (`051c2d7`); script sound loops (`360c147`). 0.8.8 (`2419813`, app `dist/ArenaVM-ef2-0.8.8.app` built locally) packages them |
 | [8 Modding](implementation-plan/phase-8-modding.md) | — | Not started | Provenance stamp in exports only |
 | [9 More games](implementation-plan/phase-9-more-games.md) | — | Not started | `IBSP` v46 layout implemented, never run on real data |
 
@@ -24,7 +24,7 @@ piece and with captures; expect scripts that wait for something not implemented.
 
 ### Levels that reach their exit without hands
 
-As of `ca3e78e` (unchanged since `578ec73`; `41bf7d0` to `ca3e78e` each passed the gate), from the commit messages on the code branch:
+As of `2419813` (unchanged since `578ec73`; `41bf7d0` to `360c147` each passed the gate), from the commit messages on the code branch:
 
 | Run | Levels | Notes |
 |---|---|---|
@@ -36,6 +36,20 @@ As of `ca3e78e` (unchanged since `578ec73`; `41bf7d0` to `ca3e78e` each passed t
 | `--arena-visit-check m5l1b-drull_ruins1` | Runs to 128 s | Before `53d498d` it overflowed its stack |
 | `--arena-visit-check m9l1b-klingon_base` | `m9l1b` (exit at 32 s) | Since `578ec73`: a character runs its four node paths |
 | `--arena-visit-check ent-deck11`, `m8l2a-drull_ruins2` | Conversation choices answered (at 33 s and 18 s) and the visits go on | Since `ad04fa1`; not stated whether they reach their exits |
+
+### The secret maps
+
+From `ARENAVM.md`, `KNOWN_ISSUES.md` and `OTHER_MAPS.md` at `2419813`, in the Secrets screen's
+order ([secrets](features/secrets.md)):
+
+| Button | Map | State |
+|---|---|---|
+| 1 | `secret1` | Reaches its exit in the visit check with fighting; busy views near 40 fps at Retina resolution |
+| 2 | `secret2` | The visit check stops at 50 s waiting for the first fighter to be hit three times; the level note (`secret2.md`) records the fighters as neither firing nor flying their paths. Not hand-tested recently |
+| 3 | `ef2_minigame2` | Playable in part since `bde9ede`: played through fixed cameras, the player drawn running or standing, fighting, with the HUD; cameras watch the player and switch at the triggers. Movement is relative to the player's facing; its pickups don't appear ([fixed-camera levels](features/fixed-camera-levels.md)) |
+| 4 | `zoo1` | Walks; the "empty space" at the start is the map's own dense fog volume over the floor. The gallery needs the tricorder scan to show its captions (not implemented) |
+| 5 | `secret3` | Reaches its exit in the visit check; the tetryon's muzzle flash, beam and impacts draw (captures, `051c2d7`) |
+| 6 | `testmorph` | Use speaks only for the character faced; eye level 88 is consistent with the characters' size in the data (assumed eye height) |
 
 ## Known gaps
 
@@ -62,7 +76,10 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Weapons | Charge clips play but the charge time doesn't change the shot; no spread patterns, zoom, knockback or rare idle clips (`changeidle`); pool size 400 is provisional; skill level not applied |
 | Weapon effects | Drawn from the definitions since `b03b4dd`; dynamic lights (`tagdlight`), swipes, beam segments and jitter, and `uselasttrace` aren't; model temporary effects are sprites; grenades and torpedoes show only their trails. Sprite size, `scalerate`, `dofade` and the 10 s mark life are assumed |
 | Tricorder | View modes step and tint the view since `ca3e78e` (the tint shader matched by name, inferred); the scan, radar and screen skins do nothing; minigames don't run; view modes aren't saved |
-| Terminals | `dispenser_instant` taken to mean one press runs to full (inferred) |
+| Terminals | Health, armour and, since `e26a6f3`, ammunition; `dispenser_instant` taken to mean one press runs to full (inferred) |
+| Secrets | Collected and counted since `1bedc2a`; counting across every game is **assumed** (the original's rule is in its executable); `secretsfound` taken to mean `trigger_secret` areas (inferred); the concept-art `Secret` objects are shown nowhere |
+| Gameplay database | Only `health` and `visiondistance` are applied; `fov`, `playerhatemodifier`, pain chances, skill damage scales and weapon objects aren't. The burst rifle's bullet does 13 by its definition, 15 by the database; which the original uses is open |
+| Fixed-camera levels | Movement relative to the player's facing, not the camera's (`forceMoveType` not known) |
 | Menus | Video and audio settings do nothing; sticks fixed to left/right; menu models unlit and shown behind every screen that includes them; loading screen chosen by shortening the map name (inferred); simple save and load lists; no multimatch |
 | Saves | Not during scenes; state machines restart on load; motion in progress finishes at once; a thing following a path (`followpath`) is not saved mid-path |
 
@@ -70,12 +87,13 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 
 | Gap | Detail |
 |---|---|
+| Tuning | Health and vision distance from the archetype since `2c54ed7`; accuracy (a fixed 50%) provisional |
 | AI first pass | Strafing, cover, dodging, alarms, leaps and teleports hold position. Conditions about bone damage, damage type, incoming fire or being in the way are false, so pain reactions, cover and some bosses don't work |
 | Shots | Instant, from chest height, fixed 50% accuracy, shown by the weapon's own effects (a line if it has none); no projectiles or grenades |
 | Paths | Characters walk node paths at their clip's pace along node origins; `blindlyfollowpath`'s flag isn't read |
 | Group death thread | When members were told different threads, the last one told wins (inferred) |
 | Aiming | The whole body and head turn; arms don't aim up or down |
-| Clip effects | Effect events run through `fx` since `b03b4dd` (described in `ARENAVM.md` as for weapons, projectiles and explosions only); attached models and render effects on clips don't run |
+| Clip effects | Effect events run through `fx` since `b03b4dd` for every model on a skeleton, characters and props as well as weapons (`ARENAVM.md` corrected to say so in `e26a6f3`); attached models and render effects on clips don't run |
 | Vertex-animated props | Switch clips with no events |
 
 ### Rendering and sound
@@ -89,7 +107,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Scene framing | Fov kept at the 4:3 height; letterbox bars 0.14 each (assumed). One reported shot still looks over a character's head, following from its camera data; not compared with the original |
 | Frame rate | Each layer of each surface in view is its own draw call, its vertices rewritten on the CPU every frame. Views with over a thousand draw calls (parts of secret1) run near 40 fps at Retina resolution; training3 near 90 |
 | Skies | `skyalpha` and other render effects aren't run; the sky room isn't fogged; maps hiding the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black. secret1 and secret2 have no sky in their data |
-| Sound | Sounds don't loop yet (a `loopsound` plays once); `stopsound` does nothing; speech isn't positioned |
+| Sound | A script's `loopsound` loops until stopped since `360c147`, at one volume (assumed; volume and range arguments unused); `stopsound` can't cut short a one-shot sound; a clip's `loopsound` event plays once; speech isn't positioned |
 
 ### Scripts
 

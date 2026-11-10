@@ -144,6 +144,18 @@ marked "assumed" where it is defined.
 | Impact mark life | 10 s, fading over the last 2; a random roll; twice `impactmarkradius` across | `fx::mark`, `src/arena/script/fx.rs` | `b03b4dd` |
 | A character's beam shot | Shown for 0.1 s | `fx::weapon_fire`, `src/arena/script/fx.rs` | `b03b4dd` |
 | How many effects at once | 3,000 sprites (`MAX_PARTICLES`); past that the oldest go | `src/arena/script/fx.rs` | `b03b4dd` |
+| Whose secrets `g_secretCount` counts | Every golden starship taken in any game, each once, kept in `settings.cfg` (`arenavm_secretstaken`); never lowered. The original's rule, per game or for ever, is in its executable | `Settings::add_secrets`, `src/arena/ui.rs` | `1bedc2a` |
+| A script loop's loudness | One level for every loop (0.6 of full, the inherited `Audio::loops` level for its upper ids); `loopsound`'s volume and range arguments aren't used | `Audio::loops`, `src/audio.rs`; the loop cues in `run`, `src/arena/viewer.rs` | `360c147` |
+| Where a watching camera aims | Half the profile's body height above the player's or a character's origin; a thing's origin | `World::view`, `src/arena/script/world.rs` | `bde9ede` |
+| When the player's body runs | Above 20 units a second of the player's speed: `run`, else `idle` | The `moving` test in `run`, `src/arena/viewer.rs` | `bde9ede` |
+
+## Open questions
+
+| Question | What ArenaVM does | Where it is recorded |
+|---|---|---|
+| The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`) | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
+| Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
+| In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -165,10 +177,16 @@ marked "assumed" where it is defined.
 | A `script_skyorigin` is the sky camera until a script chooses one with `rendereffects +skyorigin` | `World::sky_view`, `src/arena/script/world.rs` (`481551e`) |
 | A clip's `entry` event goes off once as the clip is entered; `first` and `start` each time a looping clip comes round; `exit` when the clip is left, however | `When`, `rig::sections`, `Track::advance`, `Actor::pending` (`17f8def`, `41bf7d0`) |
 | A sound alias with no entry of its own means a random one of the aliases that add a number to its name | `fx::alias`, `src/arena/script/fx.rs` (`17f8def`) |
-| A `loopsound` is played once, since effects can't loop yet | `fx::sound_event`, `src/arena/script/fx.rs` (`17f8def`) |
+| A clip event's `loopsound` is played once (a script's `loopsound` loops since `360c147`; a clip's still doesn't) | `fx::sound_event`, `src/arena/script/fx.rs` (`17f8def`) |
 | A projectile's explosion plays what its explosion definition's `idle` clip (or first clip) does at its start | `fx::burst`, `src/arena/script/fx.rs` (`17f8def`, `b03b4dd`) |
 | A temporary model that is a model definition (`.tik`) is drawn as a sprite in its first surface's shader | `model_shader`, `src/arena/script/fx.rs` (`b03b4dd`) |
 | A character's shot is shown by the effects at the start of its weapon's `fire` clip | `fx::weapon_fire`, `src/arena/script/fx.rs` (`b03b4dd`) |
 | Out of ammunition, a held (`loopfire`) mode with a no-ammunition clip fires it in `MODE3`; other weapons reload | `pull_trigger`, `tick_view`, `src/arena/script/arsenal.rs` (`41bf7d0`) |
+| A character's archetype in `global/gameplay.gdb` gives its health and vision distance over its definition's figures (the aidata definitions' `processgameplaydata` suggests so) | `give_body`, `src/arena/script/acting.rs` (`2c54ed7`) |
+| The level-exit and objectives screens' `secretsfound` and `secretstotal` mean `trigger_secret` areas, not golden starships | `Stats`, `src/arena/ui.rs`; `World::secret_areas` (`1bedc2a`) |
+| A golden starship is one secret, identified by its level and place | `tick_pickups`, `src/arena/script/arsenal.rs` (`1bedc2a`) |
+| A camera cued with no `.cin`, `cinematic` flag, frozen player or letterbox leaves the player in control: drawn in their model, fighting, with the HUD | `World::played_through_camera`, `src/arena/script/world.rs`; `run`, `src/arena/viewer.rs` (`bde9ede`) |
+| `getTargetName` answers `$name` and `getRawTargetname` the bare name, as the scripts compare them | `Binding::command`, `src/arena/script/world.rs` (`bde9ede`) |
+| A trigger's last activating entity is the player whenever the trigger fires from touch or Use | `Ent::activator`, `World::tick` (`bde9ede`) |
 | A tricorder view mode tints the view with the longest `hud/<start of the mode's name>` shader; modes with none (`torpedostrike`, `forcevisible`) aren't tinted. The game code holds the real choice | The tint in `run`, `src/arena/viewer.rs` (`ca3e78e`) |
 | The tricorder's alternate fire steps through its `hasmodes` that the scripts made available, in the tricorder's order, then back to none; the mode ends when the tricorder is put away | `change_view_mode`, `tick_view`, `src/arena/script/arsenal.rs` (`ca3e78e`) |

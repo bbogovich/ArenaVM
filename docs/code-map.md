@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `ca3e78e`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `2419813`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -12,10 +12,11 @@ Modules are grouped by who wrote them and who uses them:
 | Module | File | What it does |
 |---|---|---|
 | `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check` |
-| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, weapon effects and the view-mode tint drawn, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`, the weapon and sound hooks; `--arena-sweep`, `--arena-walk-check` |
+| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, weapon effects and the view-mode tint drawn, the player's body and HUD in fixed-camera levels, script sound loops to the audio, secrets counted into the settings, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`, the weapon, sound and walk hooks; `--arena-sweep`, `--arena-walk-check` |
 | `arena::movers` | `src/arena/movers.rs` | Doors, teleporters and level exits from the map's own keys |
+| `arena::gameplay` | `src/arena/gameplay.rs` | Gameplay databases (`global/*.gdb`): objects by name, values, children; characters' archetype figures |
 | `arena::models` | `src/arena/models.rs` | Full TIKI dialect; which model an entity draws; skeletons with surface replacements; vertex clips; `--arena-model` |
-| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, the conversation choice screen (`push_choice`), loading screens (`loading_screen`), `RenderModel` widgets (`draw_model`), bitmap fonts, string table, settings, Windows-1252 text |
+| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, the conversation choice screen (`push_choice`), loading screens (`loading_screen`), `RenderModel` widgets (`draw_model`), widgets that test settings (`cvarvisibility`, `cvarcheckdisable`), bitmap fonts, string table, settings and the secret count (`add_secrets`), Windows-1252 text |
 | `arena::ui_model` | `src/arena/ui_model.rs` | A TIKI model posed, skinned and drawn in a menu widget's own viewport (`View`, `Shown`) |
 | `arena::bindings` | `src/arena/bindings.rs` | Primary, alternate and controller key for each game command; `bindings.cfg` |
 | `arena::extract` | `src/arena/extract.rs` | The asset extractor: glTF scenes, PNG textures, audio, manifest, provenance stamp |
@@ -28,13 +29,13 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check` |
 | `arena::script::lang` | `src/arena/script/lang.rs` | Level-script lexer and parser to bytecode |
 | `arena::script::vm` | `src/arena/script/vm.rs` | Cooperative threads; `Host` trait; save snapshot |
-| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, sky camera and farplane, fades and transporter beams (and what is fading, for drawing), tricorder view modes, dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, events |
-| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; clip events; harm; spawners |
+| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, sky camera and farplane, fades and transporter beams (and what is fading, for drawing), tricorder view modes, dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, secrets taken and secret areas, sound loops, cameras that `watch` and levels played through them, events |
+| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; clip events; harm; spawners; archetype health and vision; the player's body (`tick_player_body`) |
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing |
-| `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), ammunition pools, clips, projectiles, tricorder view modes, pickups, terminals |
+| `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), ammunition pools, clips, projectiles, tricorder view modes, pickups (shields and secrets included), terminals (health, armour, ammunition) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, impact marks; numbered sound aliases |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
-| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data; save folders |
+| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets and sound loops included); save folders |
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 
 ## Shared engine modules

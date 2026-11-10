@@ -20,6 +20,8 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `health`, `armor`, `weapons`, `current`, `ammo`, `clips` | The arsenal (weapons by path) |
 | `objectives` | Shown, complete, failed |
 | `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` (`#[serde(default)]`, so older saves load) |
+| `secrets`, `secret_areas` | Collectibles taken this game (`map x y z`) and `trigger_secret` areas found on this level; since `1bedc2a`, `#[serde(default)]` ([secrets](../features/secrets.md)) |
+| `loops` | Sounds entities loop, by entity (`loopsound` until `stoploopsound` or `stopsound`); since `360c147`, `#[serde(default)]` |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -50,11 +52,11 @@ flowchart LR
 flowchart TD
     Q["F5, a save button, or a level change"] --> B{"blocked?<br/>a script camera or a cinematic"}
     B -->|yes| N["'Can't save during a scene'"]
-    B -->|no| C["capture: moving things saved at<br/>their destination; the viewmodel and<br/>carried weapons left out"]
+    B -->|no| C["capture: moving things saved at<br/>their destination; the viewmodel, the<br/>player's body and carried weapons left out"]
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
-    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), threads"]
+    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), secrets,<br/>sound loops, threads"]
     AP --> D["doors, camera, feet + 0.5"]
 ```
 
@@ -66,6 +68,11 @@ screen. `list` gives saves most recent first.
 already arrived, so only the saved threads run. Script-set death threads and group ids
 (`killthread`, `setgroupid`, `groupdeaththread`) and spawner commands are entity keys, so they are
 saved with `EntState`'s keys.
+
+Since `bde9ede` the `playerbody` entity drawn in fixed-camera levels is, like the viewmodel,
+saved as removed and without its actor; it is made again when needed
+([fixed-camera levels](../features/fixed-camera-levels.md)). The secret count itself
+(`g_secretcount`) is a setting, not part of a save.
 
 ## Key Symbols
 
@@ -100,6 +107,8 @@ pub fn list() -> Vec<String>;
 |---|---|
 | A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. |
 | A level's set-up runs again after loading | `apply` should have cleared `start_threads` (since `1ffd7d8`). |
+| A looping sound missing or stuck after loading | The save's `loops` (entity index → sound path); a pre-`360c147` save has none. |
+| Secrets taken this game lost after loading | The save's `secrets`; the overall count is in `settings.cfg`, not the save. |
 | Story state lost after loading | Check the save's `game_vars`; a pre-`ce446af` save has them in `level_vars` under `game.` names, sorted on load. |
 | "This save is from a different version" | `version` is not 1. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |

@@ -32,6 +32,10 @@ too.
   player on the controls screen) since `07060d2`: [menu models](menu-models.md).
 - Each level's `loading-*` screen is shown while it loads, since `0404192`:
   [loading screens](loading-screens.md).
+- Since `1bedc2a` widgets with `cvarvisibility` show only while their setting test holds, and
+  those with `cvarcheckdisable` are greyed (in `disabledfgcolor`) and can't be chosen while it
+  holds; a label linked to a setting shows its value. That is how the main menu's Secrets button
+  and the Secrets screen follow `g_secretCount`: [secrets](secrets.md).
 
 | Setting | Default | Used for |
 |---|---|---|
