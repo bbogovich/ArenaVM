@@ -317,23 +317,32 @@ impl World {
         self.ents.iter().enumerate().filter(|(_, e)| e.solid && !e.removed && !e.hidden && e.collider.is_some()).map(|(i, e)| (i, e.origin)).collect()
     }
     /// How far the thing the player stands on moved since `before`: lifts and platforms carry
-    /// whoever is on top. Standing means feet within a few units of its top, over it.
+    /// whoever is on top. Standing means solid just under the feet before it moved, or solid that
+    /// has risen into them since. Its real shape is tested, not its box: a lift is often a cage.
     pub fn carried(&self, before: &[(usize, Vec3)], feet: Vec3) -> Vec3 {
+        // The centre of the feet and four points round them, as a body stands on its whole base.
+        let base = [vec2(0., 0.), vec2(12., 0.), vec2(-12., 0.), vec2(0., 12.), vec2(0., -12.)];
         for &(id, was) in before {
             let Some(e) = self.ents.get(id) else { continue };
             let moved = e.origin - was;
             if moved.length_squared() < 1e-6 || e.removed || !e.solid {
                 continue;
             }
-            let Some((lo, hi)) = e.collider.as_ref().and_then(|c| c.extent()) else { continue };
-            let shift = was - e.start_origin;
-            let (lo, hi) = (lo + shift, hi + shift);
-            let over = feet.x > lo.x - 8. && feet.x < hi.x + 8. && feet.y > lo.y - 8. && feet.y < hi.y + 8.;
-            // A rising floor may already have come up past the feet by the time this looks.
-            let on = feet.z > hi.z - 4. - moved.z.max(0.) && feet.z < hi.z + 6.;
-            if over && on {
-                return vec3(moved.x, moved.y, moved.z + (hi.z - feet.z).max(0.));
+            let Some(shape) = e.collider.as_ref() else { continue };
+            let then = shape.translated(was - e.start_origin);
+            let now = shape.translated(e.origin - e.start_origin);
+            let at = |c: &crate::collision::Collider, dz: f32| base.iter().any(|o| c.contains(feet + o.extend(dz)));
+            if !(at(&then, -2.) || at(&now, 0.5)) {
+                continue;
             }
+            // Ride along, then come up out of anything that rose faster than that.
+            let mut lift = moved;
+            let mut steps = 0;
+            while steps < 64 && base.iter().any(|o| now.contains(feet + lift + o.extend(0.5))) {
+                lift.z += 1.;
+                steps += 1;
+            }
+            return lift;
         }
         Vec3::ZERO
     }

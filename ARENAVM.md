@@ -68,6 +68,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-visit-check <map> # visit a level's triggers in turn; shows stalls
     arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
+    ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
+                                                    # stand somewhere, press Use at 2 s, print the feet every frame
 
 ## Where the differences between games live
 
@@ -103,6 +105,7 @@ none is available here yet.
 | 7 update | `ArenaVM-ef2-0.8.3` | Hand-test fixes. A command to a name reaches every entity with that name, so scripts stage whole groups. Props are solid. Triggers test the whole body. Speech said twice for face and sound plays once, and scripts can stop it. |
 | 7 update | `ArenaVM-ef2-0.8.4` | Ladders hold the player when the keys are released; jump lets go. Falling damage (Quake 3's rule, assumed). Health and armour terminals (TIKI `Dispenser`). Use triggers answer from arm's length. Game text is read as Windows-1252, so apostrophes show. Rebindable keys and controller buttons on the game's own controls screen. Menu sounds play, on the main menu too. |
 | 7 update | `ArenaVM-ef2-0.8.5` | Hand-test fixes. Menus: screens found by their own name (Game Options, Exit), the chosen tab lit, text wrapped, checkboxes and sliders that change the game's settings, an Invert Look option, credits pages that run, and a black New Game screen. Lifts carry the player. Pain and landing sounds from the player's model. Use answers only what the player faces. Player height raised to 92 (eye 88, crouched 54), assumed. Leaving to the menu stops the level's music. Developer overlay (Caps Lock) and a debug dump (F8). Per-game docs under `docs/games/`. |
+| 7 update | `ArenaVM-ef2-0.8.6` | Lifts carry the player by their real shape, not their box: the training lift is a cage taller than its floor, so the player was left behind part way up. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps

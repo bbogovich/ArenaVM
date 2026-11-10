@@ -203,6 +203,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.current = Some(0);
     }
     let hold_fire = std::env::var_os("ARENAVM_FIRE").is_some();
+    let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
+    // ARENAVM_TRACE_FEET: print where the player stands every frame.
+    let trace_feet = std::env::var_os("ARENAVM_TRACE_FEET").is_some();
     // "seconds x y z", repeated: put the player places at set times, to look at later stages.
     let mut teleports = std::env::var("ARENAVM_TELEPORT").ok().map_or_else(Vec::new, |t| {
         let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
@@ -380,7 +383,17 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let world_dt = dt * speed;
         level.world.arsenal.flash = (level.world.arsenal.flash - dt).max(0.);
         let feet = level.player.as_ref().map_or(camera.position, |p| p.feet);
-        let using = !paused && ui.bindings.pressed(&input, "+use");
+        // ARENAVM_USE="seconds": press Use once at that time, for checks with no hands on the keys.
+        let scripted_use = use_at.is_some_and(|at| level.world.time >= at);
+        if scripted_use {
+            use_at = None;
+        }
+        let using = !paused && (ui.bindings.pressed(&input, "+use") || scripted_use);
+        if trace_feet {
+            if let Some(p) = &level.player {
+                println!("feet {:.2} {:.1} {:.1} {:.1} vz {:.0} {}", level.world.time, p.feet.x, p.feet.y, p.feet.z, p.velocity.z, if p.grounded { "ground" } else { "air" });
+            }
+        }
         let holding = !paused && ui.bindings.held(&input, "+use");
         level.world.tick_puzzle(world_dt, feet, using, holding);
         super::script::arsenal::tick_dispensers(&mut level.world, using, holding, world_dt);
