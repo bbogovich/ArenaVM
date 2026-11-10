@@ -842,18 +842,24 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
     Some((pickup, sound.trim_matches('"').to_owned()))
 }
 
-/// A wall terminal, `classname Dispenser` in its definition: so much health or armour, given at
-/// a rate while the player uses it. With `dispenser_instant` one press runs it until the player is
-/// full or it's empty (inferred from the training's "until your life signs are normal or the
-/// energy in the terminal is exhausted").
-#[derive(Clone, Debug, PartialEq)]
+/// A wall terminal, `classname Dispenser` in its definition: so much health, armour or ammunition
+/// (`dispenser_type ammo`, of the pool its `dispenser_subtype` names), given at a rate while the
+/// player uses it. With `dispenser_instant` one press runs it until the player is full or it's
+/// empty (inferred from the training's "until your life signs are normal or the energy in the
+/// terminal is exhausted"). `dispenser_regenrate` refills it by so much a second.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dispenser {
     pub kind: String,
+    pub subtype: String,
     pub left: f32,
+    pub most: f32,
     pub rate: f32,
+    pub regen: f32,
     pub instant: bool,
     pub sound: String,
     pub running: bool,
+    /// Ammunition given but not yet a whole round.
+    pub owed: f32,
 }
 
 pub fn dispenser_of(assets: &mut Assets, path: &str) -> Option<Dispenser> {
@@ -864,13 +870,17 @@ pub fn dispenser_of(assets: &mut Assets, path: &str) -> Option<Dispenser> {
         return None;
     }
     let number = |key: &str, or: f32| server(key).and_then(|v| v.parse::<f32>().ok()).unwrap_or(or);
+    let most = number("dispenser_maxamount", 100.);
     Some(Dispenser {
         kind: server("dispenser_type").unwrap_or_else(|| "health".into()).to_ascii_lowercase(),
-        left: number("dispenser_maxamount", 100.),
+        subtype: server("dispenser_subtype").unwrap_or_default().to_ascii_lowercase(),
+        left: most,
+        most,
         rate: number("dispenser_rate", 20.).max(1.),
+        regen: number("dispenser_regenrate", 0.),
         instant: server("dispenser_instant").is_some(),
         sound: server("dispenser_soundname").unwrap_or_default().trim_matches('"').to_owned(),
-        running: false,
+        ..Dispenser::default()
     })
 }
 
@@ -884,8 +894,12 @@ pub fn tick_dispensers(world: &mut World, using: bool, held: bool, dt: f32) {
             continue;
         }
         let near = e.origin.distance(body) < 96.;
+        if !d.running && d.regen > 0. {
+            d.left = (d.left + d.regen * dt).min(d.most);
+        }
         let (have, full) = match d.kind.as_str() {
             "armor" => (world.arsenal.armor, 100.),
+            "ammo" => (*world.arsenal.ammo.get(&d.subtype).unwrap_or(&0) as f32 + d.owed, MAX_AMMO as f32),
             _ => (world.player_health, 100.),
         };
         if using && near && !d.running && d.left > 0. && have < full {
@@ -899,6 +913,12 @@ pub fn tick_dispensers(world: &mut World, using: bool, held: bool, dt: f32) {
             d.left -= give;
             match d.kind.as_str() {
                 "armor" => world.arsenal.armor += give,
+                "ammo" => {
+                    d.owed += give;
+                    let whole = d.owed.floor();
+                    d.owed -= whole;
+                    *world.arsenal.ammo.entry(d.subtype.clone()).or_default() += whole as i32;
+                }
                 _ => world.player_health += give,
             }
             if d.left <= 0. || have + give >= full || !near || (!d.instant && !held) {
@@ -963,7 +983,7 @@ mod tests {
         w.player = w.ents.len();
         w.ents.push(Ent::default());
         w.player_health = 90.;
-        w.ents.push(Ent { origin: vec3(40., 0., 40.), dispenser: Some(Dispenser { kind: "health".into(), left: 200., rate: 40., instant: true, sound: String::new(), running: false }), ..Default::default() });
+        w.ents.push(Ent { origin: vec3(40., 0., 40.), dispenser: Some(Dispenser { kind: "health".into(), left: 200., most: 200., rate: 40., instant: true, ..Dispenser::default() }), ..Default::default() });
         tick_dispensers(&mut w, true, false, 0.1);
         for _ in 0..10 {
             tick_dispensers(&mut w, false, false, 0.1);
@@ -971,6 +991,24 @@ mod tests {
         assert_eq!(w.player_health, 100.);
         let d = w.ents[1].dispenser.as_ref().unwrap();
         assert!(!d.running && (d.left - 190.).abs() < 1e-3);
+    }
+
+    #[test]
+    fn energy_terminal_gives_its_ammunition() {
+        let mut w = World::default();
+        w.player = w.ents.len();
+        w.ents.push(Ent::default());
+        w.player_health = 50.;
+        w.arsenal.ammo.insert("plasma".into(), MAX_AMMO - 30);
+        let terminal = Dispenser { kind: "ammo".into(), subtype: "plasma".into(), left: 200., most: 200., rate: 40., instant: true, ..Dispenser::default() };
+        w.ents.push(Ent { origin: vec3(40., 0., 40.), dispenser: Some(terminal), ..Default::default() });
+        tick_dispensers(&mut w, true, false, 0.1);
+        for _ in 0..20 {
+            tick_dispensers(&mut w, false, false, 0.1);
+        }
+        assert_eq!(w.arsenal.ammo["plasma"], MAX_AMMO);
+        assert_eq!(w.player_health, 50., "an energy terminal doesn't heal");
+        assert!(!w.ents[1].dispenser.as_ref().unwrap().running);
     }
 
     fn rifle() -> Rc<PlayerWeapon> {
