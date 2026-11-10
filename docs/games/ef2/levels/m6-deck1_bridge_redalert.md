@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck16_engineering`](m6-deck16_engineering.md), by turbolift |
 | Leads to | [`m6-exterior`](m6-exterior.md), when the closing cinematic ends or is skipped |
 | Script | `maps/m6-deck1_bridge_redalert.scr`, with `global_spawnWave`, `global_array` and `global_cinematicFX` |
-| ArenaVM status | Stalls in the bridge fight: the Idryll waves are spawned with `spawnnow`, which ArenaVM does not implement. |
+| ArenaVM status | Ends: with `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` (staged) the Idryll waves spawn with `spawnnow`, die, `RepelInvaders` completes and the level changes to `m6-exterior` at 126 s (November 2026). Not hand-tested. |
 
 ## What happens
 
@@ -51,6 +51,7 @@ Enemies: Idryll beamed in by the script.
 
 ## ArenaVM status
 
+- `ARENAVM_VISIT_FIGHT=1 --arena-visit-check m6-deck1_bridge_redalert` (November 2026, after `spawnnow` and spawner commands were implemented): the waves spawn and are killed, `RepelInvaders` completes at 22 s and the level changes to `m6-exterior` at 126 s. The bullets below are from before.
 - `--arena-visit-check m6-deck1_bridge_redalert` (a staged check, not a play-through) showed
   **RepelInvaders** and **GetToBridge**, completed **GetToBridge** at 10 s, and stopped at 55 s with
   one trigger left (the turbolift trigger, still not triggerable) and 11 threads waiting. The thread

@@ -176,16 +176,16 @@ const LATER: &[&str] = &[
     // Actors: Phase 6.
     "follow_actor", "attack", "aggressive", "immortal",
     "setnodeid", "followpath",
-    "settalkwatchmode", "setdialogmode", "setgroupid", "groupnumber", "setactorflag", "archetype", "nouse",
+    "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
     "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
     "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes", "level_ai",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
-    "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname", "spawntargetname",
-    "setspawnkeyvalue", "scale", "surface", "light_lightstyle", "rendereffects",
-    "entity_fade_dist", "contents", "pushable", "earthquake", "modelname", "model",
+    "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
+    "scale", "surface", "light_lightstyle", "rendereffects",
+    "entity_fade_dist", "contents", "pushable", "earthquake", "model",
     "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
@@ -205,6 +205,10 @@ impl World {
 }
 
 impl Ent {
+    /// A key it was given, by the map or a script; map keys are written in any case.
+    pub fn key(&self, name: &str) -> Option<&str> {
+        self.keys.get(name).or_else(|| self.keys.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
+    }
     /// Where it stands once any motion under way has finished.
     pub fn clear_alpha(&mut self) {
         self.alpha = None;
@@ -362,6 +366,20 @@ impl World {
             return lift;
         }
         Vec3::ZERO
+    }
+    /// A character has just died: its own death thread runs (`killthread`), and when it was the
+    /// last of its group alive (`setgroupid`), the group's (`groupdeaththread`).
+    pub fn died(&mut self, id: usize) {
+        let thread = self.ents[id].key("killthread").unwrap_or_default().to_owned();
+        self.start_thread(&thread, Some(id));
+        let Some(group) = self.ents[id].key("setgroupid").map(str::to_owned).filter(|g| !g.is_empty()) else { return };
+        let members = self.ents.iter().filter(|e| e.key("setgroupid") == Some(group.as_str()) && e.actor.is_some()).collect::<Vec<_>>();
+        if members.iter().any(|e| !e.removed && e.actor.as_ref().is_some_and(|a| a.health > 0.)) {
+            return;
+        }
+        // Any member may have been told the group's thread; the last told wins.
+        let thread = members.iter().rev().find_map(|e| e.key("groupdeaththread").filter(|t| !t.is_empty())).unwrap_or_default().to_owned();
+        self.start_thread(&thread, Some(id));
     }
     /// The player arriving: at the `info_player_start` named `spot` when there is one, otherwise
     /// at the map's default start (the one with no name, as `Bsp::spawn` picks). The start's own
@@ -561,6 +579,8 @@ impl World {
                 let shift = e.origin - e.start_origin;
                 (id, (min + max) * 0.5 + shift, e.thread.clone())
             })
+            // Things a script hooked a use thread to, such as doors and consoles; not characters.
+            .chain(self.ents.iter().enumerate().filter(|(_, e)| !e.on_use.is_empty() && !e.removed && !e.hidden && e.volume.is_none() && e.actor.is_none()).map(|(id, e)| (id, e.origin, e.on_use.clone())))
             .collect()
     }
     /// The use key on a puzzle: its item is held to it for its time, and it's solved. A puzzle
@@ -1300,6 +1320,10 @@ impl Binding<'_> {
                 world.ents[id].on_use = text(a);
                 done
             }
+            "nouse" => {
+                world.ents[id].on_use.clear();
+                done
+            }
             "ontouch" => {
                 world.ents[id].on_touch = text(a);
                 done
@@ -1370,7 +1394,7 @@ impl Binding<'_> {
             }
             "ondamage" | "ontrigger2" | "onblock" | "notouch" | "setsize" | "mass" | "dmg" | "destructible"
             | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
-            | "visiondistance" | "blink" | "addrequireddamagemod" | "sendeventtogroup" | "groupdeaththread"
+            | "visiondistance" | "blink" | "addrequireddamagemod" | "sendeventtogroup"
             | "puzzleobject_solvedthread" | "puzzleobject_itemtouse" | "puzzleobject_itemusedthread"
             | "puzzleobject_canceledthread" | "addavailableviewmode" | "clearavailableviewmodes"
             | "farplane_cull" => {
@@ -1543,7 +1567,28 @@ impl Binding<'_> {
                 world.fire(id);
                 done
             }
-            "killthread" => done,
+            // What a character's death sets off, kept as keys as the map would give them.
+            "killthread" | "groupdeaththread" | "setgroupid" => {
+                let value = if name == "setgroupid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
+                world.ents[id].keys.insert(name.to_owned(), value);
+                done
+            }
+            // A spawner is told what to spawn and what to say to it on spawning.
+            "modelname" | "spawntargetname" => {
+                world.ents[id].keys.insert(name.to_owned(), text(a));
+                done
+            }
+            "setspawnkeyvalue" | "setspawngroupid" | "setspawngroupdeaththread" | "setspawnmasterstatemap" => {
+                let (key, value) = match name {
+                    "setspawnkeyvalue" => (text(a).to_ascii_lowercase(), text(args.get(1))),
+                    "setspawngroupid" => ("setgroupid".to_owned(), text(a)),
+                    "setspawngroupdeaththread" => ("groupdeaththread".to_owned(), text(a)),
+                    _ => ("statemap".to_owned(), text(a)),
+                };
+                world.ents[id].keys.insert(format!("{}{key}", super::acting::SPAWN_KEY), value);
+                done
+            }
+            "spawnnow" => Reply::Value(super::acting::spawn_from(world, self.assets, id).map_or(Value::Null, Value::Entity)),
             "spawnspot" => {
                 world.ents[id].keys.insert("spawnspot".into(), text(a));
                 done

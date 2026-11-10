@@ -6,7 +6,7 @@
 | Reached from | `ent-deck8`: taking the grenade launcher from the holodeck weapon stand (`maps/igm4/holodeck_IGM4.scr`) |
 | Leads to | `ent-deck1_bridge`, through the script thread `IGM4IsOver` |
 | Script | `maps/ent-training_weap2.scr` |
-| ArenaVM status | Can't end yet: the enemies' group death thread isn't implemented. `--arena-visit-check` stops waiting for the enemies. Not hand-tested on 0.8.4. |
+| ArenaVM status | Ends: killing the six enemies runs the group death thread and the level changes to `ent-deck1_bridge` (fight check, November 2026). Not hand-tested. |
 
 ## How the player gets here
 
@@ -57,6 +57,7 @@ the level to end; whether it fights back was not checked.
 
 ## ArenaVM status
 
+- `--arena-fight-check ent-training_weap2` (November 2026, after `setgroupid` and `groupdeaththread` were implemented) killed all six and the level changed to `ent-deck1_bridge` at 22 s. The bullets below are from before.
 - **The level can't end in ArenaVM as it stands.** `groupdeaththread` is accepted but only
   counted as deferred, and `setgroupid` is left for a later phase
   (`src/arena/script/world.rs`), so killing every enemy does not run `IGM4IsOver`. Found by reading

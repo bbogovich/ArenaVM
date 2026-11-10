@@ -6,7 +6,7 @@
 | Reached from | `ent-deck8`: taking the photon burst from the holodeck weapon stand (`maps/igm6/holodeck_IGM6.scr`) |
 | Leads to | `ent-deck8`, at `spawnSpotHoloDeck`, through the script thread `IGM6IsOver` |
 | Script | `maps/ent-training_weap3.scr` |
-| ArenaVM status | Can't end yet: the enemies' group death thread isn't implemented. `--arena-visit-check` stops waiting for the enemies. Not hand-tested on 0.8.4. |
+| ArenaVM status | Ends: killing the six enemies runs the group death thread and the level changes to `ent-deck8` at `spawnSpotHoloDeck` (fight check, November 2026). Not hand-tested. |
 
 ## How the player gets here
 
@@ -54,6 +54,7 @@ it takes the photon burst back, sets health to 100, raises the room count to 6 a
 
 ## ArenaVM status
 
+- `--arena-fight-check ent-training_weap3` (November 2026, after `setgroupid` and `groupdeaththread` were implemented) killed all six and the level changed to `ent-deck8$spawnSpotHoloDeck` at 16 s. The bullets below are from before.
 - **The level can't end in ArenaVM as it stands.** `groupdeaththread` is accepted but only
   counted as deferred, and `setgroupid` is left for a later phase
   (`src/arena/script/world.rs`), so killing every enemy does not run `IGM6IsOver`. Found by reading

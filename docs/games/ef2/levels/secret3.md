@@ -6,7 +6,7 @@
 | Reached from | Main menu, Secrets, "Secret Map 5" (not 3): enabled once `g_secretCount` is 60 or more. See [`secret1`](secret1.md#how-it-is-reached) |
 | Leads to | Back to the main menu: the script fires a level change with no map, then `disconnect` |
 | Script | `maps/secret3.scr` |
-| ArenaVM status | Appears unable to end: the basher chain uses a death-thread command ArenaVM ignores. `--arena-visit-check` stalls on the dragged body. Not hand-tested on 0.8.4. |
+| ArenaVM status | Ends: with `ARENAVM_VISIT_FIGHT=1 --arena-visit-check secret3` (staged) the bashers and lurkers die, the objective completes and the level disconnects to the menu at 32 s (November 2026). Not hand-tested. |
 
 ## What happens
 
@@ -53,6 +53,7 @@ Two Romulan health consoles and two Romulan energy consoles (`Dispenser` TIKIs) 
 
 ## ArenaVM status
 
+- `ARENAVM_VISIT_FIGHT=1 --arena-visit-check secret3` (November 2026, after the `killthread` command): the enemies are killed, `secretObjectiveS3` completes at 20 s and the script disconnects to the menu at 32 s. The bullets below are from before.
 - **Appears unable to end.** The chain from `basher2` to `levelComplete` is set with the entity
   command `killthread`, which ArenaVM accepts and does nothing with
   (`src/arena/script/world.rs`). Found by reading ArenaVM's source, not by a run.

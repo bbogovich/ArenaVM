@@ -246,7 +246,7 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
         step(&mut vm, &mut world, assets, 0.05);
         world.tick(0.05, feet, false);
         let target = world.ents.iter().position(|e| {
-            !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && a.brain.is_some()) && e.origin.distance(feet) < 1500.
+            !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && !a.immortal)
         });
         if let Some(target) = target {
             if seen != Some(target) {
@@ -254,16 +254,23 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
                 seen = Some(target);
             }
             // Stands beside it for the test: this is about the chain, not the marksmanship.
-            let eye = world.ents[target].origin + vec3(-120., 0., 56.);
+            // It comes round from each side in turn, in case a wall is in the way of one.
+            let side = Quat::from_rotation_z((tick / 20) as f32 * std::f32::consts::FRAC_PI_2);
+            let chest = world.ents[target].origin + vec3(0., 0., 48.);
+            let eye = chest + side * vec3(-80., 0., 8.);
             world.arsenal.eye = eye;
-            world.arsenal.forward = Vec3::X;
-            world.arsenal.rotation = Quat::IDENTITY;
+            world.arsenal.forward = (chest - eye).normalize();
+            world.arsenal.rotation = side;
             arsenal::pull_trigger(&mut world, assets, None, 0);
         }
         arsenal::tick_view(&mut world, assets, 0.05, true);
         acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
         world.new_bodies.clear();
         world.events.clear();
+        if let Some(next) = world.next_level.take() {
+            println!("{:.1} s: level ends: {next}", tick as f32 * 0.05);
+            break;
+        }
     }
     let a = &world.arsenal;
     let dead = world.ents.iter().filter(|e| e.actor.as_ref().is_some_and(|x| x.actor_type == "enemy" && x.health <= 0.)).count();
@@ -303,6 +310,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
     let mut hold = 0;
     let mut last = String::new();
     let mut visited = Vec::new();
+    let fight = std::env::var_os("ARENAVM_VISIT_FIGHT").is_some();
     // Scenes hold the player for long fixed waits, so a running scene gets longer before giving up.
     let patience = |world: &World| if world.view().is_some() || world.cin_run.is_some() || world.cinematic { 20 * 240 } else { 20 * 45 };
     while tick < 20 * 900 && idle < patience(&world) {
@@ -343,6 +351,23 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
             println!("{:>6.1} s  level ends: {next}", tick as f32 * 0.05);
             println!("{name}: reached its exit");
             return Ok((Some(next), world.game_vars));
+        }
+        // With ARENAVM_VISIT_FIGHT, the nearest enemy in reach falls once a second, from the player.
+        if fight && tick % 20 == 0 && !world.frozen {
+            let foe = world
+                .ents
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| !e.removed && !e.hidden && e.origin.distance(feet) < 2000.)
+                .filter(|(_, e)| e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && !a.immortal))
+                .min_by(|a, b| a.1.origin.distance_squared(feet).total_cmp(&b.1.origin.distance_squared(feet)))
+                .map(|(id, e)| (id, e.name.clone()));
+            if let Some((id, label)) = foe {
+                println!("{:>6.1} s  kills {}", tick as f32 * 0.05, if label.is_empty() { format!("#{id}") } else { label });
+                let player = world.player;
+                world.hurt(id, 100_000., Some(player));
+                idle = 0;
+            }
         }
         // One trigger at a time, once the player can move and nothing is holding the scene.
         hold -= 1;

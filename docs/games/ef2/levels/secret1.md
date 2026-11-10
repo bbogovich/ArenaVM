@@ -6,7 +6,7 @@
 | Reached from | Main menu, Secrets, "Secret Map 1": enabled once `g_secretCount` is 10 or more (`loc/Eng/ui/menu_secrets.urc`) |
 | Leads to | Back to the main menu: the script fires a level change with no map, then `disconnect` |
 | Script | `maps/secret1.scr` |
-| ArenaVM status | Appears unable to end: the lurkers' death thread is set by a command ArenaVM ignores. `--arena-visit-check` stops at its 900-second limit. Not hand-tested on 0.8.4. |
+| ArenaVM status | Ends: with `ARENAVM_VISIT_FIGHT=1 --arena-visit-check secret1` (staged) all five lurkers spawn and die, the objective completes and the level disconnects to the menu at 43 s (November 2026). Not hand-tested. |
 
 ## How it is reached
 
@@ -72,6 +72,7 @@ door (`counterDoor`) can be opened with Use.
 
 ## ArenaVM status
 
+- `ARENAVM_VISIT_FIGHT=1 --arena-visit-check secret1` (November 2026, after the `killthread` command and use hooks in the check): the check uses the counter and both lurker doors, all five lurkers spawn and are killed, `secretObjectiveS1` completes at 31 s and the script disconnects to the menu at 43 s. The bullets below are from before.
 - **Appears unable to end.** The script sets each lurker's death thread with the entity command
   `killthread`, which ArenaVM accepts and does nothing with (`src/arena/script/world.rs`); only a
   `killthread` key placed in the map runs on death. So the dead count wouldn't rise. Found by

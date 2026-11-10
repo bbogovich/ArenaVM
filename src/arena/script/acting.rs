@@ -1,7 +1,7 @@
 //! Commands that act on a character or an animated prop, and the running of them each frame:
 //! clips, walking, facing, speech and faces, and armature cinematics.
 use super::lang::Value;
-use super::vm::{float, text, Reply, Wake};
+use super::vm::{float, text, Host, Reply, Wake};
 use super::world::{sound_length, sound_path, Binding, Ent, Event, Fade, View, World};
 use crate::arena::actors::cin::{self, Cin};
 use crate::arena::actors::rig::{ClipEvent, Rig};
@@ -377,27 +377,46 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     }
 }
 
-/// A spawner has been told to go: what it holds appears, with the name it was given.
+/// Spawners a trigger has told to go.
 fn run_spawners(world: &mut World, assets: &mut Assets) {
     for spawner in std::mem::take(&mut world.spawn_requests) {
-        let keys = world.ents[spawner].keys.clone();
-        let Some(model) = keys.get("modelname") else { continue };
-        let Some(rig) = rig_for(world, assets, model) else { continue };
-        let origin = world.ents[spawner].origin;
-        let rotation = world.ents[spawner].keys.get("angle").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
-        let id = world.add_named(Ent {
-            name: keys.get("spawntargetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
-            class: "actor".into(),
-            origin,
-            start_origin: origin,
-            rotation: Quat::from_rotation_z(rotation.to_radians()),
-            solid: true,
-            triggerable: true,
-            ..Default::default()
-        });
-        give_body(world, assets, id, rig, 1., None);
+        spawn_from(world, assets, spawner);
     }
 }
+
+/// A spawner (`func_spawn`) produces what it holds: the model it was given, with the name it was
+/// given, then the commands set with `setspawnkeyvalue` and its kind, as if a script had said them
+/// to the new character. Gives the new entity, or nothing when the model can't be loaded.
+pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize> {
+    let model = world.ents[spawner].key("modelname")?.to_owned();
+    let rig = rig_for(world, assets, &model)?;
+    let origin = world.ents[spawner].origin;
+    let rotation = world.ents[spawner].key("angle").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
+    let id = world.add_named(Ent {
+        name: world.ents[spawner].key("spawntargetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
+        class: "actor".into(),
+        origin,
+        start_origin: origin,
+        rotation: Quat::from_rotation_z(rotation.to_radians()),
+        solid: true,
+        triggerable: true,
+        ..Default::default()
+    });
+    give_body(world, assets, id, rig, 1., None);
+    let commands = world.ents[spawner]
+        .keys
+        .iter()
+        .filter_map(|(k, v)| Some((k.strip_prefix(SPAWN_KEY)?.to_owned(), v.clone())))
+        .collect::<Vec<_>>();
+    let mut binding = Binding { world, assets };
+    for (command, value) in commands {
+        let _ = binding.command(None, Some(id), &command, &[Value::Str(value)]);
+    }
+    Some(id)
+}
+
+/// How a spawner keeps the commands it will give what it spawns, among its keys.
+pub const SPAWN_KEY: &str = "spawnkey:";
 
 /// A script's `spawn` of something with a model gets a body too.
 pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
@@ -765,6 +784,7 @@ impl World {
             }
             return;
         };
+        let was_alive = actor.health > 0.;
         if !actor.immortal {
             actor.health -= amount;
         }
@@ -779,7 +799,8 @@ impl World {
                 brain.enemy = from;
             }
         }
-        if actor.health <= 0. && actor.brain.is_some() {
+        let died = actor.health <= 0. && was_alive;
+        if died {
             actor.brain = None;
             actor.walk = None;
             actor.turn = None;
@@ -788,10 +809,11 @@ impl World {
             self.ents[target].solid = false;
             let clip = actor.rig.clips.keys().find(|c| c.starts_with("death")).cloned();
             self.deaths.push((target, clip));
-            let thread = self.ents[target].keys.get("killthread").cloned().unwrap_or_default();
-            self.start_thread(&thread, Some(target));
         }
         self.ents[target].actor = Some(actor);
+        if died {
+            self.died(target);
+        }
     }
     /// The box a shot can hit on something that breaks or reacts.
     pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {
@@ -1104,6 +1126,49 @@ mod tests {
         w.ents[other].actor.as_mut().unwrap().immortal = true;
         w.hurt(other, 1000., Some(id));
         assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 100.);
+    }
+
+    #[test]
+    fn a_script_sets_death_threads_and_the_last_of_a_group_runs_the_groups() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let a = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let b = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        w.ents[a].name = "a".into();
+        w.ents[b].name = "b".into();
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        for id in [a, b] {
+            binding.command(None, Some(id), "setgroupid", &[Value::Float(123.)]);
+            binding.command(None, Some(id), "groupdeaththread", &[Value::Str("allGone".into())]);
+        }
+        binding.command(None, Some(a), "killthread", &[Value::Str("aDied".into())]);
+        w.hurt(a, 500., Some(0));
+        assert_eq!(w.take_threads(), [("aDied".to_owned(), Some(a))], "one left alive: no group thread");
+        w.hurt(a, 500., Some(0));
+        assert!(w.take_threads().is_empty(), "the dead don't die twice");
+        w.hurt(b, 500., Some(0));
+        assert_eq!(w.take_threads(), [("allGone".to_owned(), Some(b))]);
+    }
+
+    #[test]
+    fn spawnnow_gives_the_spawner_s_character_with_its_name_and_commands() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        w.rigs.insert("models/char/x.tik".into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        let spawner = w.add_named(Ent { name: "spawner".into(), class: "func_spawn".into(), origin: vec3(5., 6., 7.), ..Default::default() });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let words = |list: &[&str]| list.iter().map(|s| Value::Str((*s).into())).collect::<Vec<_>>();
+        assert!(matches!(binding.command(None, Some(spawner), "spawnnow", &[]), Reply::Value(Value::Null)), "nothing to spawn yet");
+        binding.command(None, Some(spawner), "modelname", &words(&["char/x.tik"]));
+        binding.command(None, Some(spawner), "spawntargetname", &words(&["Bug"]));
+        binding.command(None, Some(spawner), "setspawnkeyvalue", &words(&["killthread", "bugDead"]));
+        binding.command(None, Some(spawner), "setspawngroupid", &[Value::Float(4.)]);
+        let Reply::Value(Value::Entity(id)) = binding.command(None, Some(spawner), "spawnnow", &[]) else { panic!("no entity") };
+        assert_eq!(w.ents[id].name, "bug");
+        assert_eq!(w.ents[id].origin, vec3(5., 6., 7.));
+        assert_eq!(w.ents[id].key("killthread"), Some("bugDead"));
+        assert_eq!(w.ents[id].key("setgroupid"), Some("4"));
+        assert!(w.ents[id].actor.is_some());
     }
 
     #[test]

@@ -6,7 +6,7 @@
 | Reached from | `ent-deck8`: taking the field assault rifle from the holodeck weapon stand (`maps/igm1/holodeck_IGM1.scr`) |
 | Leads to | `ent-deck8`, at `spawnSpotHoloDeck`, through the script thread `IGM1IsOver` |
 | Script | `maps/ent-training_weap1.scr` |
-| ArenaVM status | Can't end yet: the enemies' group death thread isn't implemented. `--arena-visit-check` stops waiting for the enemies. Not hand-tested on 0.8.4. |
+| ArenaVM status | Ends: killing the six enemies runs the group death thread and the level changes to `ent-deck8` at `spawnSpotHoloDeck` (fight check, November 2026). Not hand-tested. |
 
 ## How the player gets here
 
@@ -56,6 +56,7 @@ teleporters.
 
 ## ArenaVM status
 
+- `--arena-fight-check ent-training_weap1` (November 2026, after `setgroupid` and `groupdeaththread` were implemented) killed all six and the level changed to `ent-deck8$spawnSpotHoloDeck` at 16 s. The bullets below are from before.
 - **The level can't end in ArenaVM as it stands.** `groupdeaththread` is accepted but only
   counted as deferred, and `setgroupid` is left for a later phase
   (`src/arena/script/world.rs`), so killing every enemy does not run `IGM1IsOver`. Found by reading
