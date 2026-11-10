@@ -30,7 +30,12 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
   the field of view now keeps the 4:3 height). What remains is the data: `cams/cam_igm3_deck11_2.cam`
   puts the camera at z 93, about Munro's head height (his mesh reaches 95), and he stands almost on
   its line to Telsia, so the shot is still over his head. Not compared with the original game.
-- secret3 doesn't answer movement or look.
-- secret4 (`ef2_minigame2`) starts the player over empty space.
+- Secret map 3 (`ef2_minigame2`, the third button on the Secrets screen) didn't answer movement
+  or look. The player did move: the level is played through fixed cameras that the script cues
+  without freezing the player, and ArenaVM drew no player body, didn't turn the camera to `watch`
+  the player, and didn't switch cameras because `getLastActivatingEntity` and `getTargetName`
+  (which scripts compare with `"$player"`) didn't answer. Fixed (see OTHER_MAPS.md); its pickups
+  still don't beam in (`spawnnow`).
+- Secret map 4 (`zoo1`) starts the player over empty space.
 
 Each level note has its own status section with what its staged check showed.

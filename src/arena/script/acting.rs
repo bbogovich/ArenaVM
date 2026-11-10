@@ -391,6 +391,43 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     }
 }
 
+/// The player's own body, in the model the script gave them (`$player.model`), drawn while they
+/// play through a scene camera: `run` while moving, else `idle`. Hidden otherwise.
+pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw: f32, moving: bool) {
+    let model = world.player_model.clone();
+    if world.player_body.as_ref().is_some_and(|(_, m)| *m != model) {
+        if let Some((old, _)) = world.player_body.take() {
+            world.ents[old].removed = true;
+        }
+    }
+    if !show || model.is_empty() {
+        if let Some((id, _)) = &world.player_body {
+            world.ents[*id].hidden = true;
+        }
+        return;
+    }
+    if world.player_body.is_none() {
+        let Some(rig) = rig_for(world, assets, &model) else { return };
+        let id = world.add_named(Ent { class: "playerbody".into(), solid: false, ..Default::default() });
+        give_body(world, assets, id, rig, 1., Some("idle"));
+        if let Some(actor) = &mut world.ents[id].actor {
+            actor.ai = false;
+        }
+        world.player_body = Some((id, model));
+    }
+    let Some((id, _)) = world.player_body.clone() else { return };
+    world.ents[id].hidden = false;
+    world.ents[id].origin = world.ents[world.player].origin;
+    world.ents[id].rotation = Quat::from_rotation_z(yaw);
+    if let Some(actor) = &mut world.ents[id].actor {
+        actor.facing = yaw.to_degrees();
+        let clip = if moving { "run" } else { "idle" };
+        if actor.body.as_ref().is_none_or(|t| t.name != clip) {
+            actor.play(assets, clip, true);
+        }
+    }
+}
+
 /// Spawners a trigger has told to go.
 fn run_spawners(world: &mut World, assets: &mut Assets) {
     for spawner in std::mem::take(&mut world.spawn_requests) {

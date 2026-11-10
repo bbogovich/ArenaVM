@@ -90,6 +90,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # of play, take no harm; print each clip the hands start
                                                     # (ARENAVM_FIRE=2 holds the alternate fire, and
                                                     # ARENAVM_FIRE_AT=<seconds> waits until then)
+    ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
+                                                    # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
                                                     # print each sound effect played, with where
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
@@ -229,6 +231,11 @@ none is available here yet.
   testing, put `g_secretcount<TAB>70` in `<home>/ef2/settings.cfg`. Menus test settings with
   `cvarvisibility` and `cvarcheckdisable` (greyed in `disabledfgcolor`); a label linked to a
   setting shows its value. `trigger_secret` areas are counted per level for the objectives screen.
+- A camera a script cues without `cinematic`, `freezeplayer` or a letterbox leaves the player in
+  control (a level played from fixed cameras): the player is drawn in the model the script gave
+  (`run` or `idle`), fights and has the HUD, and moves relative to their own facing. A camera's
+  `watch` keeps it turned to the middle of what it watches. `getTargetName` answers `$name`, as
+  the scripts compare it; `getRawTargetname` the bare name.
 - Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
 - Sounds don't loop yet (a `loopsound` plays once), `stopsound` does nothing, and speech isn't
   positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip

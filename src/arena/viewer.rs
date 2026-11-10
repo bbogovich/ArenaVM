@@ -241,6 +241,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let fire_at = std::env::var("ARENAVM_FIRE_AT").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.);
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
+    // ARENAVM_WALK="seconds [turn]": hold forward from then, turning so many degrees a second.
+    let walk_hook = std::env::var("ARENAVM_WALK").ok().map(|s| s.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
     // ARENAVM_LOOK=<targetname>: keep the view on that entity's face; ARENAVM_FOV=<degrees>
     // narrows the view to zoom in. ARENAVM_CAPTURE_EVERY=<frames> saves a capture that often.
@@ -318,6 +320,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             camera.pitch = (camera.pitch + turn.y * PAD_PITCH).clamp(-1.5, 1.5);
             // Turning and looking from the keyboard, at the stick's full speed.
             camera.yaw -= ui.bindings.axis(&input, "+right", "+left") * PAD_YAW * dt;
+            if let Some([at, turn, ..]) = walk_hook.as_deref().filter(|w| w.len() > 1) {
+                if level.world.time >= *at {
+                    camera.yaw += turn.to_radians() * dt;
+                }
+            }
             camera.pitch = (camera.pitch + ui.bindings.axis(&input, "+lookup", "+lookdown") * PAD_PITCH * dt).clamp(-1.5, 1.5);
             if ui.bindings.pressed(&input, "centerview") {
                 camera.pitch = 0.;
@@ -358,7 +365,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 Vec2::ZERO
             } else {
                 let stick = input.movement();
-                let keys = flat * ui.bindings.axis(&input, "+forward", "+back") + side * ui.bindings.axis(&input, "+moveright", "+moveleft");
+                let walking = walk_hook.as_ref().and_then(|w| w.first()).is_some_and(|t| level.world.time >= *t);
+                let keys = flat * (ui.bindings.axis(&input, "+forward", "+back") + if walking { 1. } else { 0. }) + side * ui.bindings.axis(&input, "+moveright", "+moveleft");
                 keys + flat * stick.y + side * stick.x
             };
             // Crouch: legs come up under the body in the air, knees bend on the ground. Rising
@@ -468,7 +476,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.eye = camera.position;
         level.world.arsenal.forward = camera.forward();
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
-        let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
+        // Played through a cued camera, the player still fights and is drawn in their model.
+        let played = level.world.played_through_camera() && !flying;
+        let moving = level.player.as_ref().is_some_and(|p| p.velocity.truncate().length() > 20.);
+        crate::arena::script::acting::tick_player_body(&mut level.world, &mut assets, played, camera.yaw, moving);
+        let fighting = (view_position.is_none() || played) && !flying && !paused && level.world.player_health > 0.;
         let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
         if fighting {
             if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) {
@@ -954,7 +966,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             );
         }
         // The interface goes on top, but not over a scene's bars.
-        let in_scene = scene_view.is_some();
+        let in_scene = scene_view.is_some() && !level.world.played_through_camera();
         if !in_scene {
             let flash = level.world.arsenal.flash;
             if flash > 0. {

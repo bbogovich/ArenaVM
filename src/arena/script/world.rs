@@ -45,6 +45,8 @@ pub struct Ent {
     pub(super) delay: f32,
     pub(super) next_fire: f32,
     pub(super) inside: bool,
+    /// Who last set this trigger off (`getlastactivatingentity`).
+    pub(super) activator: Option<usize>,
     pub(super) vars: BTreeMap<String, Value>,
     pub(super) keys: BTreeMap<String, String>,
     pub(super) move_time: f32,
@@ -54,6 +56,8 @@ pub struct Ent {
     pub(super) bound: Option<(usize, Vec3)>,
     pub(super) speaking_until: f32,
     pub(super) camera: Option<CameraRig>,
+    /// What a camera keeps turned towards (`watch`), whatever its path says.
+    pub(super) watch: Option<usize>,
     /// A thing (not a character) travelling a spline path, from `followpath`.
     pub(super) follow: Option<CameraRig>,
     pub(super) path: Vec<PathNode>,
@@ -198,6 +202,8 @@ pub struct World {
     pub secrets: std::collections::BTreeSet<String>,
     /// Secret areas (`trigger_secret`) found on this level.
     pub secret_areas: u32,
+    /// The player's own body, drawn while they play through a scene camera, and its model.
+    pub player_body: Option<(usize, String)>,
     /// The gameplay database, which characters' `archetype` names their health and sight from.
     pub gameplay: std::rc::Rc<crate::arena::gameplay::Gameplay>,
 }
@@ -908,6 +914,7 @@ impl World {
             }
             if fire {
                 self.ents[id].next_fire = now + self.ents[id].delay.max(0.05);
+                self.ents[id].activator = Some(self.player);
                 if uses {
                     let thread = self.ents[id].on_use.clone();
                     self.start_thread(&thread, Some(id));
@@ -949,10 +956,19 @@ impl World {
             Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start),
             None => (camera.origin, camera.keys.get("angles").map_or(Vec3::ZERO, |a| vector(Some(&Value::Str(a.clone()))))),
         };
+        let (yaw, pitch) = match camera.watch.and_then(|t| self.ents.get(t)) {
+            Some(target) => {
+                // Towards the middle of a body, or the thing itself.
+                let middle = if camera.watch == Some(self.player) || target.actor.is_some() { crate::games::active().body * 0.5 } else { 0. };
+                let to = target.origin + Vec3::Z * middle - position;
+                (to.y.atan2(to.x), to.z.atan2(to.truncate().length()))
+            }
+            None => (angles.y.to_radians(), (-angles.x).to_radians()),
+        };
         Some(View {
             position,
-            yaw: angles.y.to_radians(),
-            pitch: (-angles.x).to_radians(),
+            yaw,
+            pitch,
             fov: match camera.fov_blend {
                 Some((from, to, start, time)) if time > 0. => {
                     from + (to - from) * ((self.time - start) / time).clamp(0., 1.)
@@ -961,6 +977,12 @@ impl World {
                 None => camera.fov,
             },
         })
+    }
+    /// A camera is cued but the player still has control: no cinematic, no freeze, no letterbox,
+    /// no `.cin` running. A level played from fixed cameras (`ef2_minigame2`) works this way; the
+    /// player is then drawn, and fights, as in first person.
+    pub fn played_through_camera(&self) -> bool {
+        self.active_camera.is_some() && self.cin_run.is_none() && !self.cinematic && !self.frozen && self.letterbox() <= 0.
     }
     /// Screen darkness now, 0 clear to 1 solid, and its colour.
     pub fn fade(&self) -> Option<(f32, Vec3)> {
@@ -1742,7 +1764,10 @@ impl Binding<'_> {
                 let (z, y, x) = world.ents[id].rotation.to_euler(EulerRot::ZYX);
                 Reply::Value(Value::Vector(vec3(y.to_degrees(), z.to_degrees(), x.to_degrees())))
             }
-            "gettargetname" | "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
+            // Scripts compare `getTargetName()` with "$name"; the raw form has no `$`.
+            "gettargetname" => Reply::Value(Value::Str(format!("${}", world.ents[id].name))),
+            "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
+            "getlastactivatingentity" => Reply::Value(world.ents[id].activator.map_or(Value::Null, Value::Entity)),
             "targetname" => {
                 let new = text(a).to_ascii_lowercase();
                 let old = std::mem::replace(&mut world.ents[id].name, new.clone());
@@ -1813,6 +1838,10 @@ impl Binding<'_> {
                     }
                     world.ents[id].follow = Some(CameraRig { path, start: now });
                 }
+                done
+            }
+            "watch" => {
+                world.ents[id].watch = entity_arg(world, a);
                 done
             }
             "follow" => {
