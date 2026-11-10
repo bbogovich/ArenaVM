@@ -1,0 +1,120 @@
+# Collision and movement
+
+How the player stands, walks, climbs and lands. Both modules are Looking Glass's (written for
+Alice), made profile-aware so EF2's body, speeds, crouch, ladders and falling damage use the same
+code. Plan phase: [4 Walk](../implementation-plan/phase-4-walk.md), with ladders, crouch and
+falling damage added in [7 Game](../implementation-plan/phase-7-game.md). Files:
+
+| File | Role |
+|---|---|
+| `src/collision.rs` | Continuous box sweeps against convex brush hulls and patch facets, plus dynamic colliders (doors, script-moved entities, characters) |
+| `src/movement.rs` | The player body: fixed 120 Hz steps, ground detection, stepping, sliding, jumping, swimming, ladders, landing speed |
+
+## Architecture Overview
+
+`collision::World::from_bsp` builds a static tree of hulls from the map's solid brushes and
+tessellated patches. Each frame the game loop adds what moves:
+
+| Layer | Set by | Contents |
+|---|---|---|
+| Static | `World::from_bsp` | World brushes and patch facets |
+| Dynamic | `set_dynamic` (from `apply_collision` in the game loop) | Door hulls (`Movers::colliders`) and solid script entities (`script::world::World::colliders`): inline models, solid props |
+| Bodies | `set_bodies` | Characters near the player (`World::body_colliders`) |
+| Body height | `set_body_height` | The player's current height: `profile.body` or `profile.crouched_body` |
+
+The player is an axis-aligned box: 30 by 30 across (`PLAYER_HALF` x and y = 15), with its height
+from the profile through `body_height`. `room_for(feet, height)` asks whether a body of that height
+fits, which is how crouch decides when standing up is allowed.
+
+### Data flow
+
+```mermaid
+flowchart LR
+    B["Bsp brushes, patches"] --> W["collision::World::from_bsp"]
+    MV["Movers::colliders (doors)"] --> D["set_dynamic"]
+    SW["script World::colliders<br/>(inline models, solid props)"] --> D
+    D --> W
+    BC["World::body_colliders<br/>(nearby characters)"] --> SB["set_bodies"] --> W
+    PR["Profile body / crouched_body"] --> BH["set_body_height"] --> W
+    W --> T["sweep / body_trace / room_for"]
+    T --> P["movement::Player::tick"]
+    C["Controls: wish, jump, run, use, swim, rise"] --> P
+    P --> O["feet, velocity, grounded,<br/>landings, landing_speed"]
+```
+
+### Logic flow: one fixed step
+
+```mermaid
+flowchart TD
+    A["FixedClock::advance(dt)<br/>steps of 1/120 s"] --> B["Player::tick"]
+    B --> C{"swimming?"}
+    C -->|yes| SW["swim (immersion)"]
+    C -->|no| D["target speed = wish × run_speed or walk_speed"]
+    D --> E{"on a ladder and airborne?"}
+    E -->|yes| F["horizontal = target (no drift)"]
+    E -->|no| G["accelerate: 1800 ground, 420 air"]
+    F & G --> H{"jump and grounded?"}
+    H -->|yes| I["vz = jump_speed (+ crouch_jump if crouched)"]
+    H -->|no| J{"ladder speed set?"}
+    J -->|yes| K["vz = climb speed (0 holds)"]
+    J -->|no| L["follow the ground plane"]
+    I & K & L --> M["gravity unless held on a ladder"]
+    M --> N["slide; try a step up of 18 units"]
+    N --> O["ground test: normal.z ≥ 0.65"]
+    O --> P{"just landed?"}
+    P -->|yes| Q["landings += 1<br/>landing_speed = downward speed<br/>(halved in water)"]
+```
+
+The game loop, not `movement.rs`, turns `landings` and `landing_speed` into damage using the
+profile's `hard_landing` table ([falling damage](../features/falling-damage.md)), and decides
+when the player is on a ladder ([ladders](../features/ladders.md)).
+
+## Key Symbols
+
+| Symbol | File | Role |
+|---|---|---|
+| `World` | `collision.rs` | Static tree plus dynamic layers |
+| `World::from_bsp`, `actor_world` | `collision.rs` | Build from a map (`actor_world` for characters) |
+| `World::sweep`, `sweep_except`, `body_trace`, `body_clear` | `collision.rs` | Box traces |
+| `World::set_dynamic`, `set_bodies`, `set_body_height`, `crouched`, `room_for` | `collision.rs` | Per-frame layers and the body |
+| `Collider` | `collision.rs` | One movable shape: `model`, `triangles`, `box_bounds`, `translated`, `contains`, `touches`, `rider_feet` |
+| `Trace` | `collision.rs` | Fraction, end, normal, start/all solid |
+| `PLAYER_HALF`, `PLAYER_CENTER`, `SKIN` | `collision.rs` | Body box constants (Alice's 56-unit body; EF2 overrides the height) |
+| `Player` | `movement.rs` | Feet, velocity, grounded, `ladder: Option<f32>`, `landings`, `landing_speed`, swimming |
+| `Player::tick`, `Player::spawn`, `Player::new` | `movement.rs` | Step the body; place it |
+| `Controls` | `movement.rs` | `wish`, `jump`, `run`, `use_pressed`, `swim`, `rise` |
+| `FixedClock` | `movement.rs` | Runs `tick` at `FIXED_DT` = 1/120 s regardless of frame rate |
+| `STEP_HEIGHT` (18), `GROUND_Z` (0.65), `GRAVITY` (800) | `movement.rs` | Movement constants |
+
+## API Reference
+
+```rust
+// collision.rs
+impl World {
+    pub fn from_bsp(map: &Bsp) -> Result<Self>;
+    pub fn sweep(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace;
+    pub fn set_dynamic(&mut self, colliders: Vec<Collider>);
+    pub fn set_bodies(&mut self, bodies: Vec<Collider>);
+    pub fn set_body_height(&self, height: f32);       // a Cell: callable through &World
+    pub fn crouched(&self) -> bool;
+    pub fn room_for(&self, feet: Vec3, height: f32) -> bool;
+}
+// movement.rs
+impl Player {
+    pub fn spawn(world: &World, eye: Vec3) -> Option<Self>;   // None: no room to stand
+    pub fn tick(&mut self, world: &World, input: Controls);
+}
+impl FixedClock {
+    pub fn advance(&mut self, seconds: f64, world: &World, player: &mut Player, input: Controls);
+}
+```
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
+| A gap or jump seems wrong | `--arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` runs the real physics and prints distance, end point, highest feet and the hardest landing. |
+| Where exactly am I? | `ARENAVM_TRACE_FEET=1` prints feet, vertical speed and ground/air every frame. The overlay shows feet, velocity, grounded, crouched and ladder speed. |
+| A door doesn't block | `--arena-walk-check` tests every door closed and open: 63 of 751 don't test as blocking when closed (not yet checked whether by design). |
+| A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). |

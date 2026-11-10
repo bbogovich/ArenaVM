@@ -1,0 +1,111 @@
+# Models
+
+How a model definition (TIKI) becomes something drawn, posed and animated. Plan phase:
+[2 Models](../implementation-plan/phase-2-models.md); live skeletons came in
+[6 Actors](../implementation-plan/phase-6-actors.md). Files:
+
+| File | Role |
+|---|---|
+| `src/arena/models.rs` | The full TIKI dialect: `$include`, `$define`, `texturepath`, block comments; which TIKI an entity draws; skeletons with surface replacements; vertex clips |
+| `src/skeletal.rs` | SKL skeletal meshes (versions 2 to 4) and SKAN animations (2 and 3 for Alice, 4 for EF2, which names its bones) |
+| `src/tan.rs` | TAN version 2 vertex-animated meshes (the same in Alice and EF2) |
+| `src/arena/actors/rig.rs` | A character as data: skeleton, clips with events, `.skm` morph targets, expressions, aliases, spawn commands |
+
+`skeletal.rs`'s module comment still says "version 2 and 3"; the code accepts SKL 2 to 4 and has a
+separate `Animation::parse_named` for SKAN 4.
+
+## Architecture Overview
+
+### Which model an entity draws
+
+`models::entity_model` uses the entity's `model` key when it names a `.tik` (an inline `*N` model
+is the map's, not a TIKI). Otherwise it looks the `classname` up in `models::class_index`, built
+from the `/*QUAKED <class> ...*/` comments the data's TIKI files carry for their map editor. An
+entity with `make_static 1` was already merged into the world by the map compiler
+(`baked_into_map`) and is not drawn again.
+
+### Data flow
+
+```mermaid
+flowchart LR
+    E["map entity"] --> EM["entity_model<br/>model key, or class_index (QUAKED)"]
+    EM --> X["models::expand<br/>$include, $define, comments"]
+    X --> P["models::parse → Parsed<br/>path, skeleton, scale, skins, animations"]
+    P --> K{"mesh kind"}
+    K -->|".skb/.skl"| S["skeleton_for: Skeleton::parse<br/>+ replacesurface surfaces moved<br/>onto shared bones by name"]
+    K -->|".tan"| T["tan::Model::parse"]
+    S --> R["Rig::load: sections()<br/>clips + events, .skm morphs,<br/>expressions, aliases, init server cmds"]
+    R --> A["actors::Actor (live)"]
+    S --> D["static pose (decorations)"]
+    T --> V["vertex clip (play_vertex_clip)"]
+    A --> SK["Actor::skin → render::Scene live handles"]
+```
+
+### Logic flow: playing a clip on a character
+
+```mermaid
+flowchart TD
+    A["Actor::play(name)"] --> B["Rig::clip(name)<br/>loads on first use, cached"]
+    B --> C{"file is SKAN v4?"}
+    C -->|yes| D["Animation::parse_named(bones)<br/>may cover part of the skeleton"]
+    C -->|"v2/3"| E["Animation::parse"]
+    D & E --> F["Track: crossfade 0.2 s"]
+    F --> G["Track::advance → ClipEvents<br/>(first, last, every, frame N)"]
+    G --> H["Actor::skin → global pose → skinned mesh"]
+```
+
+### Head meshes (`replacesurface`)
+
+Named EF2 characters swap in their own head mesh from another file. `skeleton_for` reads the
+replacement file, whose bone list is short, and moves its weights onto the shared skeleton's bones
+by name. A surface that uses a bone the target lacks is refused (it would tear when animated).
+Added in 0.5.2; it fixed distorted faces.
+
+## Key Symbols
+
+| Symbol | File | Role |
+|---|---|---|
+| `class_index` | `arena/models.rs` | Entity class → TIKI path, from `/*QUAKED` comments |
+| `entity_model`, `baked_into_map`, `is_item_class`, `is_live` | `arena/models.rs` | What an entity draws and how |
+| `expand`, `parse`, `Parsed` | `arena/models.rs` | TIKI text to facts; last statement wins |
+| `skeleton_for` | `arena/models.rs` | Skeleton with surface replacements |
+| `vertex_clip`, `vertex_bounds` | `arena/models.rs` | TAN clips for props; resting bounds (used for prop solidity) |
+| `load`, `census`, `explain` | `arena/models.rs` | Load one; load all (`--arena-check`); explain one (`--arena-model`) |
+| `Skeleton`, `Bone`, `Surface`, `Weight` | `skeletal.rs` | SKL mesh |
+| `Animation::parse`, `parse_named`, `sample`, `duration`, `advance_distance` | `skeletal.rs` | SKAN clips |
+| `Transform` | `skeletal.rs` | Rotation + translation; `blend` for crossfades |
+| `tan::Model::parse` | `tan.rs` | Vertex-animated mesh |
+| `Rig`, `Rig::load`, `Rig::clip` | `arena/actors/rig.rs` | Character data; clips on first use |
+| `Clip`, `ClipEvent`, `When` | `arena/actors/rig.rs` | Clip with timed commands |
+| `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids and target offsets |
+| `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line) |
+| `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
+
+## API Reference
+
+```rust
+// arena/models.rs
+pub fn class_index(assets: &mut Assets) -> Result<BTreeMap<String, String>>;
+pub fn entity_model(e: &BTreeMap<String, String>, classes: &BTreeMap<String, String>) -> Option<String>;
+pub fn expand(assets: &mut Assets, path: &str) -> Result<String>;
+pub fn parse(text: &str) -> Result<Parsed>;
+pub fn skeleton_for(assets: &mut Assets, parsed: &Parsed, file: &str) -> Result<Skeleton>;
+pub fn explain(assets: &mut Assets, path: &str) -> Result<()>;
+// arena/actors/rig.rs
+impl Rig {
+    pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Self>>;  // None: draws nothing
+    pub fn clip(&self, assets: &mut Assets, name: &str) -> Option<Rc<Animation>>;
+    pub fn is_actor(&self) -> bool;
+}
+pub fn travel_speed(animation: &Animation) -> f32;
+```
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| A model fails or draws nothing | `arenavm --data <discs> --arena-model <path.tik>` explains it: skeleton, scale, first clips, hidden surfaces. `--arena-check` ends with the model census. |
+| Distorted or exploded face | A replacement surface's bones didn't map by name (`skeleton_for`). |
+| A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
+| A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |
+| Extra surfaces in exports | Exports show every surface a definition names, including variants hidden at run time (known gap). |

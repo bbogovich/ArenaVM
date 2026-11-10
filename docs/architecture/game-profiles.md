@@ -1,0 +1,111 @@
+# Game profiles
+
+A profile records what a game *is*, as far as the engine has to know: body sizes, speeds, falling
+damage. It never records what happens in a game; levels, story and characters come only from the
+player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). File:
+`src/games/mod.rs`. Feature page: [per-game profiles](../features/game-profiles.md).
+
+## Architecture Overview
+
+The first map in the data decides the game, from its first four bytes. The profile is set once,
+in a process-wide `OnceLock`, and read with `games::active()`. Until it is set, `active()` returns
+Alice's profile, so the inherited Alice code runs exactly as before without ever calling it.
+
+### Data flow
+
+```mermaid
+flowchart LR
+    A["Assets"] --> N["first name matching maps/*.bsp"]
+    N --> R["read 4 bytes"]
+    R -->|FAKK| AL["ALICE"]
+    R -->|"EF2!"| EF["EF2"]
+    R -->|IBSP| Q3["Q3"]
+    R -->|other| X["error"]
+    AL & EF & Q3 --> ACT["activate → ACTIVE (OnceLock)"]
+    ACT --> U["games::active() in movement.rs, collision.rs,<br/>render.rs, audio.rs, tan.rs, decorations.rs,<br/>environment.rs and src/arena/"]
+```
+
+### Logic flow
+
+```mermaid
+flowchart TD
+    C["arena::command"] --> D["games::detect"]
+    D --> E{"Alice and not --extract?"}
+    E -->|yes| F["return false: Looking Glass path<br/>(profile never activated)"]
+    E -->|no| G["games::activate(profile)"]
+    G --> H["arena path"]
+```
+
+### The profiles
+
+| Field | Alice | EF2 | Quake 3 family |
+|---|---|---|---|
+| `id` | `GameId::Alice` | `GameId::EliteForce2` | `GameId::Quake3Family` |
+| `slug` | `alice` | `ef2` | `q3` |
+| `walk_speed` | 104 (`movement::WALK_SPEED`) | 160 | 160 |
+| `run_speed` | 320 | 300 | 320 |
+| `jump_speed` | 400 (`GRAVITY * 0.5`) | 325 | 270 |
+| `crouch_jump` | 0 | 45 | 0 |
+| `body` / `crouched_body` | 56 / 56 (no crouch) | 92 / 54 | 56 / 56 |
+| `eye` | 48 (`movement::EYE_HEIGHT`) | 88 | 56 |
+| `hard_landing` | none | Quake 3's | Quake 3's |
+
+EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`. The body heights, the eye
+height and the falling damage are **assumed**, not measured from the original: see
+[falling damage](../features/falling-damage.md) and the known gaps in
+[implementation status](../implementation-status.md).
+
+### Where games differ outside the profile
+
+A profile holds tunable numbers. Format differences live with their readers:
+
+| What differs | Where |
+|---|---|
+| Map format | `Layout` table in `src/bsp.rs` |
+| Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
+| Texture formats | `src/texture.rs`, `src/dds.rs` |
+| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
+| Game loop | Alice: Looking Glass's; others: `src/arena/` |
+| Level scripts | `src/arena/script/` |
+
+Shared modules that test `games::active().id`: `render.rs` (late lightmap stages, which map models
+draw, lighting of placed models), `audio.rs` (soundtrack named in the level script; Alice-only
+effect sets), `decorations.rs` (EF2 places models from entities via `load_placed`),
+`environment.rs` (more than two fog volumes keeps the largest two), `tan.rs` (EF2 draws full
+detail), `collision.rs` and `movement.rs` (body height and speeds).
+
+## Key Symbols
+
+| Symbol | Role |
+|---|---|
+| `GameId` | `Alice`, `EliteForce2`, `Quake3Family` |
+| `Profile` | The record above |
+| `ALICE`, `EF2`, `Q3` | The three profiles (constants) |
+| `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
+| `detect` | Profile from the map magic |
+| `activate`, `active` | Set once; read anywhere |
+
+## API Reference
+
+```rust
+pub enum GameId { Alice, EliteForce2, Quake3Family }
+pub struct Profile {
+    pub id: GameId, pub slug: &'static str, pub label: &'static str,
+    pub walk_speed: f32, pub run_speed: f32, pub jump_speed: f32, pub crouch_jump: f32,
+    pub body: f32, pub crouched_body: f32, pub eye: f32,
+    pub hard_landing: &'static [(f32, f32)],
+}
+pub fn detect(assets: &mut Assets) -> Result<Profile>;
+pub fn activate(profile: Profile);
+pub fn active() -> Profile;
+```
+
+`label` is a generic name shown to the player ("EF2 data"), never a trademark.
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| Wrong game detected | The first `maps/*.bsp` in name order decides. A stray map from another game in the data changes it. |
+| Player height or speeds look wrong | The developer overlay shows feet, velocity, crouch; `--arena-path-check` measures a run or jump with the real physics. |
+| An Alice regression after a profile change | `--validate-all`; Alice never calls `activate`, so any `active()` read on its path returns `ALICE`. |
