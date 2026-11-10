@@ -78,6 +78,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # stand somewhere, press Use at 2 s, print the feet every frame
     ARENAVM_LOOK=tuvok ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400 arenavm --data <discs> --map <map> --frames N --capture out.png
                                                     # keep the view on a named entity, zoomed in; out-<frame>.png every 400 frames
+    ARENAVM_CHOICE=2 arenavm --data <discs> --arena-visit-check <map>
+                                                    # answer conversation choices with option 2 (default 1);
+                                                    # in the real loop it answers them instead of the player
     ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check
                                                     # a character's lip-sync row and face shape weights each frame
 
@@ -140,7 +143,9 @@ none is available here yet.
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
 - **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
-  minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, and branching dialogue doesn't either.
+  minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run.
+- Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
+  options from `dialog/*.blg`; the chosen option's thread runs. Choices aren't kept in saves.
 - Weapon details not done: charge-up, spread patterns on multi-shot weapons, zoom, the tricorder's
   view modes, muzzle flashes and impact effects, knockback. Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.

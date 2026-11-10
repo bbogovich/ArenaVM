@@ -176,6 +176,61 @@ pub struct World {
     pub puzzle: Option<(usize, f32)>,
     /// The model the script gave the player, whose definition names their sounds.
     pub player_model: String,
+    /// A conversation choice waiting for the player, from `branchdialog`.
+    pub branch: Option<Branch>,
+}
+
+/// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the
+/// level thread it runs. Texts are usually `$$Key$$` strings.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Branch {
+    pub name: String,
+    pub question: String,
+    pub options: Vec<(String, String)>,
+}
+
+/// Every `branchdialog` block in a `.blg` file, by lower-case name.
+pub fn parse_branches(text: &str) -> BTreeMap<String, Branch> {
+    let mut out = BTreeMap::new();
+    let mut current: Option<Branch> = None;
+    for line in text.lines() {
+        let line = line.split("//").next().unwrap_or("");
+        let words = crate::bsp::tokens(line).unwrap_or_default();
+        let Some(first) = words.first() else { continue };
+        match first.to_ascii_lowercase().as_str() {
+            "branchdialog" if words.len() > 1 => {
+                current = Some(Branch { name: words[1].to_ascii_lowercase(), ..Default::default() });
+            }
+            "question" if words.len() > 1 => {
+                if let Some(b) = &mut current {
+                    b.question = words[1].clone();
+                }
+            }
+            "option" if words.len() > 2 => {
+                if let Some(b) = &mut current {
+                    b.options.push((words[1].clone(), words[2].clone()));
+                }
+            }
+            "}" => {
+                if let Some(b) = current.take() {
+                    out.insert(b.name.clone(), b);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A branch dialog by name, from whichever `dialog/*.blg` defines it: visits to a deck share the
+/// deck's file, so the level's own name isn't enough.
+fn find_branch(assets: &mut Assets, name: &str) -> Option<Branch> {
+    let key = name.to_ascii_lowercase();
+    let files = assets.names().filter(|n| n.starts_with("dialog/") && n.ends_with(".blg")).map(str::to_owned).collect::<Vec<_>>();
+    files.into_iter().find_map(|file| {
+        let text = String::from_utf8_lossy(&assets.read(&file).ok()?).into_owned();
+        parse_branches(&text).remove(&key)
+    })
 }
 
 /// Commands that belong to later phases. Scripts expect them to succeed.
@@ -860,7 +915,18 @@ impl World {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
     }
     pub fn run_thread(&mut self, name: &str) {
+        // Running one of a waiting choice's threads is making that choice.
+        if self.branch.as_ref().is_some_and(|b| b.options.iter().any(|o| o.1.eq_ignore_ascii_case(name))) {
+            self.branch = None;
+        }
         self.start_thread(name, None);
+    }
+    /// Make choice `n` (from 1) of the waiting conversation choice: run its thread.
+    pub fn choose(&mut self, n: usize) -> Option<String> {
+        let branch = self.branch.take()?;
+        let (_, thread) = branch.options.get(n.clamp(1, branch.options.len().max(1)) - 1)?.clone();
+        self.start_thread(&thread, None);
+        Some(thread)
     }
     pub(super) fn add_named(&mut self, ent: Ent) -> usize {
         self.add(ent)
@@ -1257,6 +1323,14 @@ impl Binding<'_> {
         }
         match name {
             "forcealpha" => return done,
+            "branchdialog" => {
+                let name = text(a);
+                match find_branch(self.assets, &name) {
+                    Some(branch) => self.world.branch = Some(branch),
+                    None => println!("Branch dialog {name} isn't in the data"),
+                }
+                return done;
+            }
             "displayeffect" => {
                 // No beam is drawn yet; the character fades in or out over the effect's time.
                 let e = &mut self.world.ents[id];
@@ -1693,6 +1767,21 @@ impl Binding<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn branch_dialogs_give_their_question_and_options_and_a_choice_clears_them() {
+        let text = "BRANCHDIALOG\r\n// option \"x\" y\r\nbranchdialog Talk\r\n{\r\n\tquestion \"$$Q$$\"\r\n\toption \"$$A$$\"  threadA\r\n\toption\t\"$$B$$\" threadB // note\r\n}\r\n";
+        let found = parse_branches(text);
+        let b = &found["talk"];
+        assert_eq!(b.question, "$$Q$$");
+        assert_eq!(b.options, [("$$A$$".to_owned(), "threadA".to_owned()), ("$$B$$".to_owned(), "threadB".to_owned())]);
+        let mut w = World { branch: Some(b.clone()), ..Default::default() };
+        assert_eq!(w.choose(2).as_deref(), Some("threadB"));
+        assert!(w.branch.is_none());
+        w.branch = Some(b.clone());
+        w.run_thread("threada");
+        assert!(w.branch.is_none(), "the player's click runs the thread, which makes the choice");
+    }
     fn ent(name: &str) -> Ent {
         Ent { name: name.into(), solid: true, triggerable: true, move_time: 1., rotation: Quat::IDENTITY, ..Default::default() }
     }

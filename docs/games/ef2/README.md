@@ -64,5 +64,4 @@ the `secret1` to `secret3` notes.
 
 The training levels and parts of each mission run. **No mission can yet be played through**: the
 level notes say where each one stops, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) groups the causes.
-The biggest are that branching dialogue doesn't run and several commands that count enemy deaths
-do nothing.
+The biggest is that several commands that count enemy deaths do nothing.

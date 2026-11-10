@@ -163,7 +163,7 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | `trigger_secret` | Treated as an ordinary touch trigger: it fires its thread or target, nothing is counted (source). |
 | Puzzle objects | Simplified: holding the use key on one solves it after its time (3 s if none is set). |
 | Tricorder minigames | `tri_keypad`, `tri_route` and `tri_mod` don't run; the puzzle is solved by holding instead. |
-| Branching dialogue | Doesn't run. |
+| Branching dialogue | Runs: the game's choice screen, and the chosen option's thread. |
 | Secret levels | Load with `--map`; how the original reaches them is not established. |
 
 ## Sources

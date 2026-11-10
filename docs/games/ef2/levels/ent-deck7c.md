@@ -54,8 +54,7 @@ No enemies.
   68 s with 23 triggers left and 6 threads waiting (turbolift button, crew idle animations, crew
   waiting to be talked to). No level change was expected.
 - The scenes that matter here (visits 4, 6, 8) have not been checked. Visits 4 and 6 depend on
-  branching dialogue, which ArenaVM does not run yet
-  ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
+  branching dialogue, which now runs but hasn't been checked here.
 
 ## Sources
 

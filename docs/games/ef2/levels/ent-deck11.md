@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 3, 4 and 8); [`ent-deck7c`](ent-deck7c.md) directly (visit 4, if Munro chooses Kleeya) |
 | Leads to | [`ent-deck7a`](ent-deck7a.md) directly (visit 8), other decks by turbolift |
 | Script | `maps/ent-deck11.scr`, with `maps/igm1..igm8/ent-deck11-mission<N>.scr` and `maps/igm_common/igm_turbolift.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 3) stalls on Telsia's branching dialogue. |
+| ArenaVM status | Not played through. `--arena-visit-check` (visit 3) answers Telsia's branching dialogue and goes on to the library; it stops later. |
 
 The ship's library and the astrometrics lab. The astrometrics dome can show planets: the base script
 spawns models for Earth, the Moon, a sun and Vazbaj (Kleeya's world, by the model name
@@ -51,9 +51,11 @@ No enemies.
 
 - `--arena-visit-check ent-deck11` runs visit 3 (mission number unset). It walked into
   `queTelsiaForIGM3Cinematic` at 2 s, which starts the Telsia scene, then stopped at 48 s with 24
-  triggers left and 7 threads waiting. `cinematicTelsiaGreetsMunro` waits for ever: it is paused on
-  Telsia's branching dialogue, which ArenaVM does not run yet
-  ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)). The rest of visit 3 hangs on that choice.
+  triggers left and 7 threads waiting, held by Telsia's branching dialogue. With `branchdialog`
+  running, the check answers at 33 s (`ARENAVM_CHOICE=1` runs `entDeck8IGM3Option1`, `=2`
+  `entDeck8IGM3Option2`), walks to the library terminals and stops at about 105 s with 21 to 24
+  triggers left and the lift waiting (`turboliftDeckChangeWait`). In the real loop the game's
+  choice screen shows the question and both answers.
 - The library pages are HUD menus added with `addhud`; whether they show and page has not been
   checked.
 

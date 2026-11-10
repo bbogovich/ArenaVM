@@ -68,8 +68,8 @@ No secrets.
 - The visit check doesn't act on `stuffcmd`, so it can't show the move to `credits`. The game
   window does: it runs `map <name>` from a script's `stuffcmd` (read from ArenaVM's source,
   `src/arena/viewer.rs`); not watched through.
-- ArenaVM doesn't run branching dialogue, so the relationship scores are probably never added
-  to, and the Kleeya scene would play. Inferred from the scripts; not run.
+- Branching dialogue now runs, so the relationship scores can be added to; which closing scene
+  plays after a full campaign hasn't been checked.
 
 ## Sources
 

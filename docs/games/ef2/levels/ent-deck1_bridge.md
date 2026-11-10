@@ -70,8 +70,7 @@ No secret on this deck.
   waits). The `igm2_debrief` cutscene is 72 s long (per the `--arena-script-check` trace) and holds
   the player longer than the check's 45-second idle limit.
 - Nothing after the opening scene has been checked. Visit 4's Telsia conversation and visit 8's
-  deck choice are branching dialogue, which ArenaVM does not run yet
-  ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)); visit 8 cannot leave the bridge without it.
+  deck choice are branching dialogue, which now runs but hasn't been checked here.
 - Viewscreens that show another camera stay black (known gap).
 
 ## Sources

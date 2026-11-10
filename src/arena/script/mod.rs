@@ -327,6 +327,14 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         world.player_health = 100.;
         tick += 1;
         idle += 1;
+        // A conversation choice is answered with ARENAVM_CHOICE's option, or the first.
+        if let Some(name) = world.branch.as_ref().map(|b| b.name.clone()) {
+            let n = std::env::var("ARENAVM_CHOICE").ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(1);
+            if let Some(thread) = world.choose(n) {
+                println!("{:>6.1} s  chooses {n} of {name}: {thread}", tick as f32 * 0.05);
+                idle = 0;
+            }
+        }
         // Console commands the script sends: a level change or a return to the menu ends the level.
         for command in std::mem::take(&mut world.ui_commands) {
             // A script still sending commands, such as the credits' pages, is making progress.

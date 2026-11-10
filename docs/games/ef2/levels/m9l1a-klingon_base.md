@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck7b`](ent-deck7b.md) during the sixth Enterprise visit: `maps/igm6/ent-deck7b-mission6.scr` (`cinematicDepartForMissionIGM6End`) changes level here and sets `game.globalMissionEnterprise` to 7 |
 | Leads to | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), through the map's `trigger_changelevel` at (1376, 2848, 352) with spawn spot `m9l1a-to-m9l1b` |
 | Script | `maps/m9l1a-klingon_base.scr`, with `maps/m9/m9l1a_dialog.scr` and global scripts |
-| ArenaVM status | Opening cinematic plays; the bar and its conversations run. Not played through: the meeting with Omag leads into branching dialogue, which ArenaVM does not run yet. |
+| ArenaVM status | Opening cinematic plays; the bar and its conversations run. Not played through: the meeting with Omag leads into branching dialogue, which now runs but hasn't been checked here. |
 
 ## What happens
 

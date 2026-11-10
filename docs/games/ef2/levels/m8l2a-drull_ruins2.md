@@ -6,7 +6,7 @@
 | Reached from | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), after Munro is captured |
 | Leads to | [`m8l2b-drull_ruins2`](m8l2b-drull_ruins2.md), through the map's `trigger_changelevel` at (-8648, 3104, 128) with spawn spot `m8l2a-to-m8l2b` |
 | Script | `maps/m8l2a-drull_ruins2.scr`, with `maps/m8/m8_drullDoors.scr`, `m8_alienCombat.scr`, `m8_forcefields.scr` and global scripts |
-| ArenaVM status | Stops at the opening: the level starts with a branching dialogue, which ArenaVM does not run yet. Not played through. |
+| ArenaVM status | The opening branching dialogue runs: the staged check answered `m8l2bHostageChoice` at 18 s (option 1, `failedBranch`) and stopped at 258 s with 29 triggers left. Not played through. |
 
 ## What happens
 

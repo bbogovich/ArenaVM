@@ -6,7 +6,7 @@
 | Reached from | [`m2l0-sfa`](m2l0-sfa.md), after its closing cinematic |
 | Leads to | [`m2l2-sfa`](m2l2-sfa.md), after the Telsia scene at the end |
 | Script | `maps/m2l1-sfa.scr`, with `maps/m2/m2l1_dialog.scr`, `maps/m2/m2_turbolift.scr` and `maps/m2/m2_objectiveFinder.scr` |
-| ArenaVM status | The first half runs. The ending needs branching dialogue, which ArenaVM does not run yet, so the exit is not reachable. |
+| ArenaVM status | The first half runs. The ending's branching dialogue now runs, but the staged check doesn't reach the Telsia scene. |
 
 ## What happens
 
@@ -91,10 +91,10 @@ No `trigger_secret` or golden starship collectible in the entity lump.
 - `--arena-script-check` with `ARENAVM_TRACE` (90 s, player standing): the opening conversation
   runs with walking and gestures, Telsia hides as scripted, nothing is aimed at absent entities.
   The +use conversations (`dialog`, `setdialogmode`) are left for later phases.
-- **The exit is not reachable yet.** The Telsia scene waits on `branchdialog`, and ArenaVM does not
-  run branching dialogue ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)), so none of the three
-  choice threads that lead to the level change is called. This is read from the script and the
-  known gap; it has not been seen in a hand test.
+- **The exit is not checked yet.** `branchdialog` now runs (shown on `ent-deck11` and `m8l2a`), so
+  the Telsia choice should call one of the three threads that lead to the level change. With
+  `ARENAVM_CHOICE=2` the staged check still stopped at 144 s, before the Telsia scene, with 28
+  triggers left.
 
 ## Sources
 

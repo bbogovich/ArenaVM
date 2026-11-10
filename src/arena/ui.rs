@@ -534,6 +534,34 @@ impl Ui {
             None => false,
         }
     }
+    /// The game's `branchdialog` screen filled with a conversation choice: the question on its
+    /// label, each option on a button that runs the option's thread. Buttons past the last option
+    /// are left out. The level keeps running while it shows.
+    pub fn push_choice(&mut self, assets: &mut Assets, question: &str, options: &[(String, String)]) -> bool {
+        let Some(base) = self.menu(assets, "branchdialog") else { return false };
+        let mut menu = (*base).clone();
+        menu.widgets.retain_mut(|w| {
+            let name = w.name.to_ascii_lowercase();
+            if name == "branchquestion" {
+                w.title = question.to_owned();
+                return true;
+            }
+            let Some(n) = name.strip_prefix("branchoption").and_then(|n| n.parse::<usize>().ok()) else { return true };
+            match options.get(n.wrapping_sub(1)) {
+                Some((text, thread)) => {
+                    w.title = text.clone();
+                    w.server_thread = thread.clone();
+                    true
+                }
+                None => false,
+            }
+        });
+        self.scripted.insert(menu.name.clone());
+        self.opened.insert(menu.name.clone(), clock());
+        self.commands.extend(menu.on_show.iter().cloned());
+        self.stack.push(Rc::new(menu));
+        true
+    }
     /// A controller moves between buttons: to the nearest one that way. The first move, or a
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
