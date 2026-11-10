@@ -210,6 +210,10 @@ none is available here yet.
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
   its brush model, or 32 units round a placed model (16 round a puzzle with neither; both
   assumed). Not done: radar and the screen skins (`surface all +skin1`).
+- Touch triggers (`trigger_once`, `trigger_multiple`) read two spawnflags, inferred from how the
+  maps use them: 1 keeps the player from setting one off (the damage triggers on couplings and
+  conduits carry it) and 8 lets characters set it off (a console a teammate walks to, small doors
+  creatures open). The other bits (4, 16, 32) aren't read.
 - Shots, beams, scans and characters' sight pass through player and monster clips that aren't also
   solid, as Quake 3's shot mask does (an inline model's clip brushes, such as a forcefield's, still
   stop them).

@@ -954,6 +954,14 @@ impl World {
             self.collision_dirty = true;
         }
         let body = feet + Vec3::Z * 28.;
+        // Characters on their feet, for the triggers that answer to them.
+        let walkers = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
+            .map(|(id, e)| (id, e.origin))
+            .collect::<Vec<_>>();
         for id in 0..self.ents.len() {
             let e = &self.ents[id];
             let Some((min, max)) = e.volume else { continue };
@@ -965,7 +973,15 @@ impl World {
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
             // Use triggers sit in walls and consoles, so they answer from arm's length.
             let reach = if uses { 64. } else { 15. };
-            let inside = feet.x + reach >= min.x && feet.x - reach <= max.x && feet.y + reach >= min.y && feet.y - reach <= max.y && feet.z + height >= min.z && feet.z <= max.z;
+            let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
+            // Inferred from the maps: a touch trigger's spawnflag 1 keeps the player out (the
+            // damage triggers on couplings and conduits carry it), and 8 lets characters set it
+            // off (consoles a teammate walks to, small doors creatures open).
+            let flags = e.key("spawnflags").and_then(|f| f.trim().parse::<i32>().ok()).unwrap_or(0);
+            let touch = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple");
+            let player_in = !(touch && flags & 1 != 0) && within(feet, reach);
+            let walker = if touch && flags & 8 != 0 { walkers.iter().find(|(_, at)| within(*at, 0.)).map(|(w, _)| *w) } else { None };
+            let inside = player_in || walker.is_some();
             let was_inside = e.inside;
             let ready = now >= e.next_fire;
             let fire = inside
@@ -979,7 +995,7 @@ impl World {
             }
             if fire {
                 self.ents[id].next_fire = now + self.ents[id].delay.max(0.05);
-                self.ents[id].activator = Some(self.player);
+                self.ents[id].activator = Some(if player_in { self.player } else { walker.unwrap_or(self.player) });
                 if uses {
                     let thread = self.ents[id].on_use.clone();
                     self.start_thread(&thread, Some(id));

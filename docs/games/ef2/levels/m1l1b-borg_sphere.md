@@ -70,6 +70,15 @@ from `m1l1a`.
 
 ## ArenaVM status
 
+- November 2026, real game loop (being driven; see `scripts/drives/` when it lands): after the
+  opening, the player is shut between the two `forcefield_green3` fields. Shooting the plasma
+  conduit on the east wall (`plasmaConduit1`) opens a crouch-high way behind its pipes to the room
+  with distribution node 1 and `powerCoupling3`, which drops both fields. The yellow field falls to
+  the tricorder on `forceFieldPanel_1`, and the elevator now descends with Chell at the console:
+  her console trigger (`seq_chang_elevator_chell_console`, spawnflags 12) answers only to
+  characters, and ArenaVM's triggers answered only to the player (fixed: spawnflag 8 lets
+  characters set a touch trigger off, 1 keeps the player out).
+
 - `--arena-visit-check m1l1b-borg_sphere` (staged, not a play-through): the opening cinematic runs
   first, then the check visits the triggers from 43 s. RescueChang is shown at 69 s and
   TakeDownForcefield is completed at 77 s. It stopped at 123 s with 2 triggers left and 8 threads
