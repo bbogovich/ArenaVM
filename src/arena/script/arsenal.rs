@@ -636,7 +636,7 @@ fn play_view(world: &mut World, assets: &mut Assets, view: Option<usize>, names:
 pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, skip: usize) -> (f32, Option<usize>) {
     let mut best = range;
     if let Some(solid) = solid {
-        let hit = solid.sweep(from, from + direction * range, Vec3::splat(0.5));
+        let hit = solid.shot_sweep(from, from + direction * range, Vec3::splat(0.5));
         if hit.fraction < 1. {
             best = range * hit.fraction;
         }
@@ -682,7 +682,7 @@ pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize> {
     }
     let (from, direction) = (world.arsenal.eye, world.arsenal.forward);
     let wall = solid.map_or(SCAN_RANGE, |solid| {
-        let hit = solid.sweep(from, from + direction * SCAN_RANGE, Vec3::splat(0.5));
+        let hit = solid.shot_sweep(from, from + direction * SCAN_RANGE, Vec3::splat(0.5));
         SCAN_RANGE * hit.fraction
     });
     let mut best: Option<((bool, f32), usize)> = None;
@@ -827,7 +827,7 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         let (reach, who) = trace(world, solid, shot.at, direction, length.max(1.), shot.owner);
         if reach < length || who.is_some() {
             // The face it hit, for the explosion's and the mark's orientation.
-            let wall = if who.is_none() { solid.map(|s| s.sweep(shot.at, shot.at + direction * (reach + 2.), Vec3::ZERO)).filter(|t| t.fraction < 1.).map(|t| t.normal) } else { None };
+            let wall = if who.is_none() { solid.map(|s| s.shot_sweep(shot.at, shot.at + direction * (reach + 2.), Vec3::ZERO)).filter(|t| t.fraction < 1.).map(|t| t.normal) } else { None };
             blasts.push((shot.at + direction * reach, who, shot.damage, shot.round.clone(), shot.owner, wall, direction));
             return false;
         }

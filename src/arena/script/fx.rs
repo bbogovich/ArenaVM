@@ -443,7 +443,7 @@ fn shot_end(world: &World, solid: Option<&Solid>, id: usize, from: Vec3, length:
         None => (from, world.ents[id].rotation * Vec3::X, length),
     };
     let end = start + direction * reach.min(length.max(1.));
-    let trace = solid.map(|s| s.sweep(start, end, Vec3::ZERO));
+    let trace = solid.map(|s| s.shot_sweep(start, end, Vec3::ZERO));
     match trace.filter(|t| t.fraction < 1.) {
         Some(t) => Some((start.lerp(end, t.fraction), t.normal, shot.is_some_and(|s| s.hit))),
         None if shot.is_some_and(|s| s.hit) => shot.map(|s| (s.to, -direction, true)),

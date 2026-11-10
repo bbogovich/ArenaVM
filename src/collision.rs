@@ -487,6 +487,8 @@ pub struct World {
     liquids: Vec<(i32, Hull)>,
     dynamic_liquids: Vec<Liquid>,
     hulls: Vec<Hull>,
+    /// Hulls that stop bodies but not shots: player and monster clips with no solid contents.
+    clip_only: Vec<bool>,
     tree: Option<Node>,
     pub brush_count: usize,
     pub patch_count: usize,
@@ -504,6 +506,7 @@ impl World {
     }
     fn from_bsp_mask(map: &Bsp, mask: i32) -> Result<Self> {
         let mut hulls = Vec::new();
+        let mut clip_only = Vec::new();
         let mut liquids = Vec::new();
         for index in map.world_brushes.clone() {
             let brush = &map.brushes[index];
@@ -546,6 +549,7 @@ impl World {
             }
             if contents & mask != 0 {
                 hulls.push(hull);
+                clip_only.push(contents & 1 == 0);
             }
         }
         let brush_count = hulls.len();
@@ -566,6 +570,7 @@ impl World {
                     v[t[2] as usize].position,
                 ) {
                     hulls.push(hull);
+                    clip_only.push(false);
                 }
             }
         }
@@ -593,6 +598,7 @@ impl World {
             tree,
             brush_count,
             patch_count,
+            clip_only,
             min: map.world_min,
             max: map.world_max,
         })
@@ -675,6 +681,31 @@ impl World {
     }
     pub fn set_bodies(&mut self, bodies: Vec<Collider>) {
         self.bodies = bodies;
+    }
+    /// What a shot meets: as `sweep`, but player and monster clips that aren't solid let it
+    /// through, as they do in the Quake 3 family.
+    pub fn shot_sweep(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
+        let query = SweepBounds::new(start, end, half);
+        let mut result = Trace::default();
+        if let Some(tree) = &self.tree {
+            tree.visit(&query, &mut |index| {
+                let hull = &self.hulls[index];
+                if !self.clip_only.get(index).copied().unwrap_or(false) && query.overlaps(hull.bounds) {
+                    clip_hull(hull, start, end, half, &mut result);
+                }
+            });
+        }
+        let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
+        for collider in self.dynamic.iter().chain(bodies) {
+            let t = collider.trace(start, end, half);
+            result.start_solid |= t.start_solid;
+            result.all_solid |= t.all_solid;
+            if t.fraction < result.fraction {
+                result.fraction = t.fraction;
+                result.normal = t.normal;
+            }
+        }
+        result
     }
     /// Static support probes for hanging; moving/rotating entities are excluded.
     pub fn ledge_trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
@@ -857,6 +888,7 @@ impl World {
             traversal: Default::default(),
             brush_count: hulls.len(),
             patch_count: 0,
+            clip_only: vec![false; hulls.len()],
             hulls,
             tree,
             min: Vec3::splat(-10000.),

@@ -205,6 +205,9 @@ none is available here yet.
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
   its brush model, or 32 units round a placed model (16 round a puzzle with neither; both
   assumed). Not done: radar and the screen skins (`surface all +skin1`).
+- Shots, beams, scans and characters' sight pass through player and monster clips that aren't also
+  solid, as Quake 3's shot mask does (an inline model's clip brushes, such as a forcefield's, still
+  stop them).
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
   multi-shot weapons, zoom, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in.

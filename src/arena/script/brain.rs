@@ -163,7 +163,7 @@ impl Context<'_> {
         let Some(solid) = self.solid else { return false };
         let a = self.world.ents[self.id].origin + HEIGHT;
         let b = self.world.ents[other].origin + HEIGHT;
-        let trace = solid.sweep(a, b, Vec3::splat(1.));
+        let trace = solid.shot_sweep(a, b, Vec3::splat(1.));
         !trace.start_solid && trace.fraction >= 1.
     }
     fn alive(&self, other: usize) -> bool {
@@ -639,7 +639,7 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
     let mut end = to;
     let mut clear = true;
     if let Some(solid) = solid {
-        let trace = solid.sweep(from, to, Vec3::splat(1.));
+        let trace = solid.shot_sweep(from, to, Vec3::splat(1.));
         if trace.fraction < 1. {
             end = from.lerp(to, trace.fraction);
             clear = false;
