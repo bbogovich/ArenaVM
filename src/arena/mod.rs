@@ -46,6 +46,8 @@ pub struct Args {
     pub floor_map: Option<String>,
     /// List where a player can stand and shoot a point, to find how a target is reached.
     pub sight_check: Option<String>,
+    /// Print the path-node route between two points, as drive steps.
+    pub route_check: Option<String>,
     /// `--extract map|model|files <name>`: export instead of playing.
     pub extract: Option<(String, String)>,
     pub out: Option<PathBuf>,
@@ -69,6 +71,7 @@ fn parse() -> Result<Option<Args>> {
             "--arena-path-check" => parsed.path_check = args.next(),
             "--arena-floor-map" => parsed.floor_map = args.next(),
             "--arena-sight-check" => parsed.sight_check = args.next(),
+            "--arena-route-check" => parsed.route_check = args.next(),
             "--arena-visit-check" => parsed.visit_check = args.next().map(|v| v.to_string()),
             "--list" => parsed.list = true,
             "--capture" => parsed.capture = Some(args.next().context("--capture requires a path")?.into()),
@@ -151,6 +154,9 @@ pub fn command() -> Result<bool> {
     }
     if let Some(spec) = &args.floor_map {
         return script::floor_map(&mut assets, spec).map(|_| true);
+    }
+    if let Some(spec) = &args.route_check {
+        return script::route_check(&mut assets, spec).map(|_| true);
     }
     if let Some(spec) = &args.sight_check {
         return script::sight_check(&mut assets, spec).map(|_| true);

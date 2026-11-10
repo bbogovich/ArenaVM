@@ -13,7 +13,7 @@
 //! | `hold s` | Hold Use for s seconds |
 //! | `crouch s` | Hold crouch for s seconds |
 //! | `jump` | Press jump once |
-//! | `fire s [2]` | Hold fire (or the alternate fire) for s seconds |
+//! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
@@ -31,7 +31,7 @@ enum Step {
     Hold(f32),
     Crouch(f32),
     Jump,
-    Fire(f32, u8),
+    Fire(f32, u8, bool),
     Weapon(usize),
     Wait(f32),
     Free(f32),
@@ -204,8 +204,9 @@ impl Drive {
                 out.jump = true;
                 true
             }
-            Step::Fire(s, mode) => {
+            Step::Fire(s, mode, crouch) => {
                 out.fire = Some(*mode);
+                out.crouch = *crouch;
                 self.elapsed >= *s
             }
             Step::Weapon(n) => {
@@ -326,7 +327,7 @@ fn parse(line: &str) -> Option<Step> {
         "hold" => Step::Hold(n(1)?),
         "crouch" => Step::Crouch(n(1)?),
         "jump" => Step::Jump,
-        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }),
+        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch")),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
         "skip" => Step::Skip,

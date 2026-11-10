@@ -488,6 +488,38 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()> {
     Ok(())
 }
 
+/// With no window: the way a character would walk between two points over the map's path nodes,
+/// as `go` steps for a drive. Takes a map and the two points.
+pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()> {
+    let words = spec.split_whitespace().collect::<Vec<_>>();
+    anyhow::ensure!(words.len() >= 7, "map x0 y0 z0 x1 y1 z1");
+    let number = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+    let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", words[0]))?)?;
+    let mut solid = crate::collision::World::from_bsp(&map)?;
+    let (mut world, vm) = start_level(assets, &map, words[0]);
+    if let Some(mut vm) = vm {
+        let feet = map.spawn().0;
+        for _ in 0..100 {
+            step(&mut vm, &mut world, assets, 0.05);
+            world.tick(0.05, feet, false);
+        }
+    }
+    let mut colliders = world.colliders();
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    solid.set_dynamic(colliders);
+    let (from, to) = (vec3(number(1), number(2), number(3)), vec3(number(4), number(5), number(6)));
+    match world.nav.route(&solid, from, to) {
+        Some(path) => {
+            println!("route from {from} to {to}, {} steps:", path.len());
+            for p in path {
+                println!("go {:.0} {:.0}  (z {:.0})", p.x, p.y, p.z);
+            }
+        }
+        None => println!("no route from {from} to {to} over the path nodes"),
+    }
+    Ok(())
+}
+
 /// With no window: every place within a radius where the player can stand, standing or crouched,
 /// with a clear shot at a point (or any of the corners of a box around it), nearest first. Takes a
 /// map, the point, the radius, then optionally the box's half size and the cell size.

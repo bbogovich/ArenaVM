@@ -105,13 +105,16 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_DRIVE="free; go 1700 1750; go 1960 1100 jump; face 64 -2199 -40; use; climb 3720 -40 440" arenavm --data <discs> --map <map> --frames 200000
                                                     # play the real loop through these steps as a player would:
                                                     # go (walk, crouching or jumping past what holds it up), face,
-                                                    # use, hold, crouch, jump, climb, fire, weapon, wait, skip (the scene,
+                                                    # use, hold, crouch, jump, climb, fire [crouch], weapon, wait, skip (the scene,
                                                     # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report [lines]; @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step (see src/arena/drive.rs)
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
                                                     # the floor's height over an area, a character a cell, to plan a drive
+    arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1"
+                                                    # the way a character would walk between two points
+                                                    # over the map's path nodes, as drive `go` steps
     arenavm --data <discs> --arena-sight-check "map x y z radius [hx hy hz] [cell]"
                                                     # every place a player can stand or crouch with a clear shot
                                                     # at a point (or a box round it), nearest first
