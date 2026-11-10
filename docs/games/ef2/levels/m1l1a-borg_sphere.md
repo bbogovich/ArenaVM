@@ -6,7 +6,7 @@
 | Reached from | [`m0-intro`](m0-intro.md), whose script spawns a `trigger_changelevel` to this map when it ends |
 | Leads to | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts (tricorder, loadout, cinematic effects) |
-| ArenaVM status | `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` reaches the exit to `m1l1b` (November 2026). In the real loop (`scripts/drives/m1l1a-borg_sphere.drive`, November 2026) the opening is skipped, the node and coupling 2 are shot, the lift is ridden and Chell is freed; the way on is shut by `forcefield_green3`, whose power coupling 1 was not found in sight of anywhere a player can stand (see below). |
+| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/m1l1a-borg_sphere.drive`, November 2026): the opening is skipped, the node and coupling 2 are shot, the lift is ridden, Chell is freed, and power coupling 1 is shot from inside its shaft, reached by crawling through the hole the plasma conduit leaves (see below). |
 
 ## What happens
 
@@ -80,15 +80,17 @@ I-Mod, and the structural-integrity view mode. Health 100, armour 50.
   trigger plays the lift scene and takes the player down; the tricorder held on the panel from
   (1265, -2180) drops the yellow field and completes FindChell at 52 s; the player walks past
   Chell's cell to `seq_chell_letsgo_trigger`.
-- Blocked there: `forcefield_green3` (y -1640, x 1688 to 1864) is removed only by
-  `powercoupling1_destroy`, set off by damaging `powercoupling1_trigger` at (1414, -1477, 173).
-  Read from the map's brushes, the coupling sits in a shaft (x 1384 to 1576, y -1576 to -1400)
-  walled on every side by solid brushes, with only clip brushes over it and over a sealed duct to
-  the north; captures from inside show the coupling on the shaft's west wall. No standing place
-  with a line of sight to it was found. Chell's line says the field is powered from "the next
-  room". Whether ArenaVM misses an opening (a brush or surface it treats as solid that the game
-  doesn't) or the shot is meant to reach it some other way (splash damage, say) is not
-  established. The staged visit check passes it only because it damages targets directly.
+- Power coupling 1 (`powercoupling1_trigger` at (1414, -1477, 173)), which removes
+  `forcefield_green3`, sits in a shaft that no standing place outside has a line of sight to (checked
+  with `--arena-sight-check`). The way in is the player's: shooting the plasma conduit by Chell's
+  cell (`plasma1_trigger`) removes `plasma1_destroy3` and leaves a crouch-high hole into a tunnel;
+  it leads east and north to a tube room (the junction with the structural-integrity crack and the
+  golden starship), whose floor runs west, crouch-high under the corridor, past the grate and along a
+  crawlway into the bottom of the shaft. The coupling is shot from (1490, -1500, 0). ArenaVM blocked
+  the hole: the effect emitters there (`SFX_sparks_*`, shown again when the conduit blows) were solid
+  boxes round their mesh, though their definitions make them `ghost` (fixed: a model whose definition
+  is `ghost` or `notsolid` is not a solid prop). The drive then crawls back, walks through where the
+  green field stood and on to the `trigger_changelevel`, and `m1l1b-borg_sphere` loads.
 
 - November 2026: the forcefield panel is a placed `puzzle_object` whose solved thread is a map
   key; ArenaVM read puzzle threads only from script commands, so nothing ran

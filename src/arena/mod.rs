@@ -44,6 +44,8 @@ pub struct Args {
     pub path_check: Option<String>,
     /// Print a map of floor heights over an area, to plan a drive.
     pub floor_map: Option<String>,
+    /// List where a player can stand and shoot a point, to find how a target is reached.
+    pub sight_check: Option<String>,
     /// `--extract map|model|files <name>`: export instead of playing.
     pub extract: Option<(String, String)>,
     pub out: Option<PathBuf>,
@@ -66,6 +68,7 @@ fn parse() -> Result<Option<Args>> {
             "--arena-fight-check" => parsed.fight_check = args.next().map(|v| v.to_string()),
             "--arena-path-check" => parsed.path_check = args.next(),
             "--arena-floor-map" => parsed.floor_map = args.next(),
+            "--arena-sight-check" => parsed.sight_check = args.next(),
             "--arena-visit-check" => parsed.visit_check = args.next().map(|v| v.to_string()),
             "--list" => parsed.list = true,
             "--capture" => parsed.capture = Some(args.next().context("--capture requires a path")?.into()),
@@ -148,6 +151,9 @@ pub fn command() -> Result<bool> {
     }
     if let Some(spec) = &args.floor_map {
         return script::floor_map(&mut assets, spec).map(|_| true);
+    }
+    if let Some(spec) = &args.sight_check {
+        return script::sight_check(&mut assets, spec).map(|_| true);
     }
     if let Some(spec) = &args.path_check {
         return script::path_check(&mut assets, spec).map(|_| true);

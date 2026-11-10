@@ -104,6 +104,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # after the last step (see src/arena/drive.rs)
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
                                                     # the floor's height over an area, a character a cell, to plan a drive
+    arenavm --data <discs> --arena-sight-check "map x y z radius [hx hy hz] [cell]"
+                                                    # every place a player can stand or crouch with a clear shot
+                                                    # at a point (or a box round it), nearest first
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
                                                     # each frame's time (simulation, world, interface), surfaces,
                                                     # triangles, draw calls and the view's BSP cluster
@@ -158,8 +161,9 @@ none is available here yet.
 - **A whole mission has not been played through.** Everything is implemented, but only checked
   piece by piece and with captures; expect scripts that wait for something not implemented.
 - Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
-  than they appear to. Skeletal props aren't solid. Whether a prop should be solid at all isn't read
-  from its definition: its `setsize` doesn't match its mesh.
+  than they appear to. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
+  `notsolid` on spawning (effect emitters) isn't solid; otherwise its `setsize` isn't used, as it
+  doesn't match its mesh.
 - A scene camera's field of view is horizontal across a 4:3 screen, as the games were made; a wider
   window keeps the 4:3 height and shows more at the sides. The letterbox bars (0.14 of the height
   each, assumed) then cover what they did on a 4:3 screen.

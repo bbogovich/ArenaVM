@@ -307,12 +307,20 @@ pub fn report(world: &World, near: Vec3) -> Vec<String> {
     lines
 }
 
+/// A model whose definition makes it `ghost` or `notsolid` on spawning (effect emitters, most of
+/// them) stops nothing: it gets no prop box.
+fn ghost_model(assets: &mut Assets, path: &str) -> bool {
+    let Ok(text) = crate::arena::models::expand(assets, path) else { return false };
+    crate::arena::actors::rig::sections(&text).server.iter().any(|(command, _)| command.eq_ignore_ascii_case("ghost") || command.eq_ignore_ascii_case("notsolid"))
+}
+
 /// Everything the map places that lives by its skeleton gets a body before the scripts start.
 pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
     let mut sizes = BTreeMap::<String, Option<(Vec3, Vec3)>>::new();
     let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
     let mut pickups = BTreeMap::<String, Option<(super::arsenal::Pickup, String)>>::new();
+    let mut ghosts = BTreeMap::<String, bool>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
             if world.ents[id].model.is_some() {
@@ -325,7 +333,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         // Items, and collectibles under any classname (`secret_goldenstarship_*`).
         if crate::arena::models::is_item_class(e) || pickup.as_ref().is_some_and(|p| matches!(p.0, super::arsenal::Pickup::Secret)) {
             world.ents[id].pickup = pickup;
-        } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") {
+        } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") && !*ghosts.entry(path.clone()).or_insert_with(|| ghost_model(assets, &path)) {
             // A prop stops the player by what it looks like. The definitions' own `setsize` boxes
             // don't match their meshes, or the heights the map's triggers expect.
             let size = sizes.entry(path.clone()).or_insert_with(|| crate::arena::models::vertex_bounds(assets, &path));

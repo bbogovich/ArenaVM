@@ -32,9 +32,9 @@ What a drive could not do as a player:
 - Training 1's crouch-jump crates and training 3's night-vision cave were first teleported over;
   both are now played as a player would (the routes, not the engine, were at fault: see the
   level notes).
-- `m1l1a-borg_sphere`: power coupling 1, which drops `forcefield_green3` after Chell is freed,
-  was not found in sight of anywhere a player can stand, so the drive stops at
-  `seq_chell_letsgo_trigger` (see the level note). Mission 1 past that was not driven.
+- `m1l1a-borg_sphere`: power coupling 1, which drops `forcefield_green3`, sits in a shaft reached
+  only by crawling through the hole the plasma conduit by Chell's cell leaves; effect emitters there
+  were solid and blocked the hole (fixed). The drive now plays the level to its exit into `m1l1b`.
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

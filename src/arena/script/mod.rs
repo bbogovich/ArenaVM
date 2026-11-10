@@ -485,6 +485,85 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()> {
     Ok(())
 }
 
+/// With no window: every place within a radius where the player can stand, standing or crouched,
+/// with a clear shot at a point (or any of the corners of a box around it), nearest first. Takes a
+/// map, the point, the radius, then optionally the box's half size and the cell size.
+pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()> {
+    let words = spec.split_whitespace().collect::<Vec<_>>();
+    anyhow::ensure!(words.len() >= 5, "map x y z radius [hx hy hz] [cell]");
+    let number = |i: usize, or: f32| words.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(or);
+    let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", words[0]))?)?;
+    let mut solid = crate::collision::World::from_bsp(&map)?;
+    let (mut world, vm) = start_level(assets, &map, words[0]);
+    if let Some(mut vm) = vm {
+        let feet = map.spawn().0;
+        for _ in 0..100 {
+            step(&mut vm, &mut world, assets, 0.05);
+            world.tick(0.05, feet, false);
+        }
+    }
+    let mut colliders = world.colliders();
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    solid.set_dynamic(colliders);
+    let target = vec3(number(1, 0.), number(2, 0.), number(3, 0.));
+    let radius = number(4, 512.);
+    let half = vec3(number(5, 0.), number(6, 0.), number(7, 0.));
+    let cell = number(8, 16.).max(4.);
+    let mut aims = vec![target];
+    for corner in 0..8 {
+        let sign = |bit: i32| if corner & bit != 0 { 0.8 } else { -0.8 };
+        aims.push(target + half * vec3(sign(1), sign(2), sign(4)));
+    }
+    let profile = crate::games::active();
+    let crouched_eye = profile.eye - (profile.body - profile.crouched_body);
+    let mut found = Vec::new();
+    let mut floors = 0;
+    let mut y = target.y - radius;
+    while y <= target.y + radius {
+        let mut x = target.x - radius;
+        while x <= target.x + radius {
+            // Each floor in this column, from the top down.
+            let mut z = target.z + radius;
+            while z > target.z - radius {
+                let from = vec3(x, y, z);
+                solid.set_body_height(profile.crouched_body);
+                if !solid.body_clear(from) {
+                    z -= 8.;
+                    continue;
+                }
+                let hit = solid.body_trace(from, from - Vec3::Z * (z - (target.z - radius)));
+                if hit.fraction >= 1. {
+                    break;
+                }
+                let feet = from - Vec3::Z * ((z - (target.z - radius)) * hit.fraction);
+                if hit.normal.z > 0.7 {
+                    solid.set_body_height(profile.body);
+                    let standing = solid.body_clear(feet);
+                    let eye = feet + Vec3::Z * if standing { profile.eye } else { crouched_eye };
+                    floors += 1;
+                    // A shot that ends inside the box reaches it, though a model there stops it.
+                    let reaches = |aim: Vec3| {
+                        let end = eye.lerp(aim, solid.shot_sweep(eye, aim, Vec3::ZERO).fraction);
+                        ((end - target).abs() - half).max_element() <= 8.
+                    };
+                    if eye.distance(target) <= radius && aims.iter().any(|&aim| reaches(aim)) {
+                        found.push((eye.distance(target), feet, standing));
+                    }
+                }
+                z = feet.z - 8.;
+            }
+            x += cell;
+        }
+        y += cell;
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    println!("{} of {floors} places to stand have a clear shot at {target:.0} within {radius}", found.len());
+    for (distance, feet, standing) in found.iter().take(std::env::var("ARENAVM_SIGHT_LIST").ok().and_then(|v| v.parse().ok()).unwrap_or(40)) {
+        println!("  {:.0} {:.0} {:.0}  {:.0} away{}", feet.x, feet.y, feet.z, distance, if *standing { "" } else { ", crouched" });
+    }
+    Ok(())
+}
+
 /// With no window: run the real player along a line and say how far it got. Takes a map, a start,
 /// a direction, then `walk`, `crouch` or `jump` with where along the line to jump.
 pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
