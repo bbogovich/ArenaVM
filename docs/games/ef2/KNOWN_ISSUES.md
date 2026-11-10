@@ -9,7 +9,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 | Gap | Effect | Where |
 |---|---|---|
-| `spawnspot` on level changes is ignored | Second arrivals start at the map's default start | m1l2, m5l2a |
 | `branchdialog` doesn't run | Conversations with choices stall | m2l1, m8l2a, m9l1a, ent-deck11 and most visits |
 | `$actor.killthread(...)` from a script does nothing (only the entity key works) | Fights that count deaths never end | ent-training_weap1–4, secret1, secret3, m6, m7 |
 | `groupdeaththread`, `setgroupid` do nothing | Same | Weapon training, others |

@@ -71,8 +71,8 @@ Lurkers, mostly spawned by script (`globalBioFactorySpawn`), and five or six tur
   frozen by the `m5l2-bioscan` cinematic until the check stopped at 45 s with 20 triggers left and
   126 threads waiting (mostly weld and bridge-blink helpers). `DeactivateTripWires` was not shown,
   so the cinematic's end thread had not run by then.
-- `useConsoleFinalRoom` sets a `game.*` variable that ArenaVM does not carry to the next level, and
-  ArenaVM ignores the spawn spot; see [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md#arenavm-status).
+- `useConsoleFinalRoom` sets a `game.*` variable for `m5l2a`'s second visit; ArenaVM carries it
+  and arrives at the spawn spot; see [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md#arenavm-status).
 
 ## Sources
 

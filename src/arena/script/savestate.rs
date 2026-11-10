@@ -192,6 +192,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
 /// Put a freshly loaded level into the saved state.
 pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut Assets) {
     world.time = save.time;
+    // Only the saved threads run: not the arrival thread of the freshly loaded level.
+    world.start_threads.clear();
     world.player_health = save.health;
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;

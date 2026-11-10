@@ -27,8 +27,8 @@ impl Camera {
     }
 }
 
-fn start(scene: &Scene) -> Camera {
-    let (position, yaw) = scene.map.spawn();
+fn start(level: &Level) -> Camera {
+    let (position, yaw) = level.arrival;
     Camera { position, yaw, pitch: 0. }
 }
 
@@ -43,6 +43,8 @@ struct Level {
     world: World,
     vm: Option<Vm>,
     player: Option<Player>,
+    /// Where the player arrived: eye position and facing.
+    arrival: (Vec3, f32),
 }
 
 fn apply_collision(level: &mut Level) {
@@ -122,13 +124,17 @@ fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
     }
 }
 
+/// Load a level for the player to arrive in. `name` may end in `$spot`, the player start to
+/// arrive at.
 fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
+    let (name, spot) = name.split_once('$').unwrap_or((name, ""));
     let scene = load(assets, name)?;
     let movers = Movers::load(&scene.map)?;
-    let (world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
-    let mut level = Level { scene, movers, world, vm, player: None };
+    let (mut world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
+    let arrival = world.arrive(spot).unwrap_or_else(|| scene.map.spawn());
+    let mut level = Level { scene, movers, world, vm, player: None, arrival };
     apply_collision(&mut level);
-    let (eye, _) = level.scene.map.spawn();
+    let (eye, _) = arrival;
     level.player = Player::spawn(&level.scene.world, eye);
     dress_new_bodies(&mut level, assets);
     crate::arena::script::acting::tick(&mut level.world, assets, Some(&level.scene.world), eye, 0.);
@@ -144,8 +150,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let chosen = args
         .map
         .as_ref()
+        .map(|m| m.split('$').next().unwrap_or(m))
         .map(|m| maps.iter().position(|n| n == m).with_context(|| format!("No map named {m}")))
         .transpose()?;
+    // `--map name$spot` arrives at a named player start, as a level change can.
+    let mut arrive_at = args.map.as_ref().and_then(|m| m.split_once('$')).map(|(_, s)| s.to_owned()).unwrap_or_default();
     let mut ui = crate::arena::ui::Ui::load(&mut assets);
     let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
     let mut start_save = None;
@@ -164,9 +173,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             },
         },
     };
-    let mut level = load_level(&mut assets, &maps[index])?;
+    let first = std::mem::take(&mut arrive_at);
+    let mut level = load_level(&mut assets, &if first.is_empty() { maps[index].clone() } else { format!("{}${first}", maps[index]) })?;
     audio.load(&mut assets, &maps[index], &level.scene.map);
-    let mut camera = start(&level.scene);
+    let mut camera = start(&level);
     let mut flying = level.player.is_none() || args.fly;
     if let Some([x, y, z, yaw, pitch]) = args.at {
         camera = Camera { position: vec3(x, y, z), yaw: yaw.to_radians(), pitch: pitch.to_radians() };
@@ -516,11 +526,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         if let Some(next) = level.world.next_level.take() {
-            let next = next.split('$').next().unwrap_or(&next).to_ascii_lowercase();
-            match maps.iter().position(|m| *m == next) {
+            let (map, spot) = next.split_once('$').unwrap_or((&next, ""));
+            let map = map.to_ascii_lowercase();
+            match maps.iter().position(|m| *m == map) {
                 Some(found) => {
                     carry = Some(Carry::from(&level.world));
                     pending = Some(found);
+                    arrive_at = spot.to_owned();
                 }
                 None => status = format!("The script asked for a map that isn't there: {next}"),
             }
@@ -727,12 +739,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some(next) = pending.take() {
             index = next;
             let held = carry.take();
-            level = load_level(&mut assets, &maps[index])?;
+            let spot = std::mem::take(&mut arrive_at);
+            level = load_level(&mut assets, &if spot.is_empty() { maps[index].clone() } else { format!("{}${spot}", maps[index]) })?;
             if let Some(held) = held {
                 held.apply(&mut level.world);
             }
             audio.load(&mut assets, &maps[index], &level.scene.map);
-            camera = start(&level.scene);
+            camera = start(&level);
             flying = level.player.is_none();
             clock = FixedClock::default();
             dead_since = None;
@@ -1119,8 +1132,8 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
         }
         let movers = &level.movers;
         let transforms = level.world.transforms(&|model| movers.slide(model));
+        let camera = start(&level);
         let scene = &mut level.scene;
-        let camera = start(scene);
         let target = camera.position + camera.forward();
         let view = Camera3D {
             position: camera.position,

@@ -101,7 +101,7 @@ pub fn check(assets: &mut Assets) -> Result<()> {
         let (mut world, vm) = start_level(assets, &map, name);
         let Some(mut vm) = vm else { continue };
         ran += 1;
-        let (feet, _) = map.spawn();
+        let (feet, _) = world.arrive("").unwrap_or_else(|| map.spawn());
         let mut saw_camera = false;
         let mut saw_cinematic = false;
         let mut first_cinematic = 0f32;
@@ -193,7 +193,7 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
         let (mut world, vm) = start_level(assets, &map, name);
         let Some(mut vm) = vm else { continue };
         let solid = crate::collision::World::from_bsp(&map).ok();
-        let (feet, _) = map.spawn();
+        let (feet, _) = world.arrive("").unwrap_or_else(|| map.spawn());
         let run = |vm: &mut Vm, world: &mut World, assets: &mut Assets, steps: usize| {
             for _ in 0..steps {
                 step(vm, world, assets, 0.05);
@@ -273,19 +273,39 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
 
 /// With no window: walk a player into each trigger of a level, nearest first, pressing use, as far
 /// as the level allows. Says what it reached, and what's left, to show where a level gets stuck.
+/// `name` may end in `$spot`, a player start to arrive at. With `ARENAVM_VISIT_LEVELS=n` it follows
+/// the next n level changes too, carrying the game's variables as a real level change does.
 pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
+    let follow = std::env::var("ARENAVM_VISIT_LEVELS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let mut next = Some(name.to_owned());
+    let mut game_vars = BTreeMap::new();
+    for _ in 0..=follow {
+        let Some(name) = next.take() else { break };
+        let (ended, vars) = visit_level(assets, &name, game_vars)?;
+        game_vars = vars;
+        next = ended;
+    }
+    Ok(())
+}
+
+/// One level of `visit_check`. Gives the level it ended into, if any, and the game's variables.
+fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang::Value>) -> Result<(Option<String>, BTreeMap<String, lang::Value>)> {
+    let (name, spot) = full.split_once('$').unwrap_or((full, ""));
     let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
     let (mut world, vm) = start_level(assets, &map, name);
+    world.game_vars = game_vars;
     let mut vm = vm.context("no script")?;
     let solid = crate::collision::World::from_bsp(&map).ok();
-    let (mut feet, _) = map.spawn();
+    let (mut feet, _) = world.arrive(spot).unwrap_or_else(|| map.spawn());
     let mut shown = Vec::new();
     let mut idle = 0;
     let mut tick = 0;
     let mut hold = 0;
     let mut last = String::new();
     let mut visited = Vec::new();
-    while tick < 20 * 900 && idle < 20 * 45 {
+    // Scenes hold the player for long fixed waits, so a running scene gets longer before giving up.
+    let patience = |world: &World| if world.view().is_some() || world.cin_run.is_some() || world.cinematic { 20 * 240 } else { 20 * 45 };
+    while tick < 20 * 900 && idle < patience(&world) {
         let using = tick % 40 == 0;
         step(&mut vm, &mut world, assets, 0.05);
         world.tick(0.05, feet, using);
@@ -294,11 +314,23 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
         acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
         world.new_bodies.clear();
         world.events.clear();
-        world.ui_commands.clear();
         world.collision_dirty = false;
         world.player_health = 100.;
         tick += 1;
         idle += 1;
+        // Console commands the script sends: a level change or a return to the menu ends the level.
+        for command in std::mem::take(&mut world.ui_commands) {
+            let words = command.split_whitespace().collect::<Vec<_>>();
+            match words.first().map(|w| w.to_ascii_lowercase()).as_deref() {
+                Some("map") | Some("gamemap") if words.len() > 1 => world.next_level = Some(words[1].to_owned()),
+                Some("disconnect") => {
+                    println!("{:>6.1} s  disconnects to the menu", tick as f32 * 0.05);
+                    println!("{name}: reached its exit");
+                    return Ok((None, world.game_vars));
+                }
+                _ => {}
+            }
+        }
         for o in &world.objectives.list {
             let state = format!("{} {}{}", o.name, if o.complete { "done" } else if o.shown { "shown" } else { "" }, if o.failed { " failed" } else { "" });
             if (o.shown || o.complete) && !shown.contains(&state) {
@@ -310,7 +342,7 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
         if let Some(next) = world.next_level.take() {
             println!("{:>6.1} s  level ends: {next}", tick as f32 * 0.05);
             println!("{name}: reached its exit");
-            return Ok(());
+            return Ok((Some(next), world.game_vars));
         }
         // One trigger at a time, once the player can move and nothing is holding the scene.
         hold -= 1;
@@ -335,7 +367,7 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
     for thread in vm.threads.iter().take(8) {
         println!("  waiting: {}", vm.describe(thread));
     }
-    Ok(())
+    Ok((None, world.game_vars))
 }
 
 /// With no window: run the real player along a line and say how far it got. Takes a map, a start,

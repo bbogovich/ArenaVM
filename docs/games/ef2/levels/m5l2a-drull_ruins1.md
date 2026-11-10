@@ -79,13 +79,10 @@ script.
   walked through the four turret triggers and completed `DestroyTurrets` at 62 s. It stopped at
   108 s with 14 triggers left and 130 threads waiting, most of them weld helpers: the gas vents
   were not sealed.
-- **The second visit does not happen in ArenaVM.** `game.statusM5L2CUnlocked` is a script
-  variable, and ArenaVM keeps script variables per level: a change of level carries health,
-  armour, weapons and ammo only (`Carry` in `src/arena/viewer.rs`). ArenaVM also takes the
-  `trigger_changelevel` map name but not its `spawnspot`, and starts at the first
-  `info_player_start` by name. So coming back from `m5l2b`, the map would run its first-visit set-up
-  again, with the east exit open and the west door locked, and `m5l2c` could not be reached.
-  Derived from the engine source; not run.
+- The second visit depends on `game.statusM5L2CUnlocked` and on arriving at spawn spot
+  `m5l2b-to-m5l2a`. ArenaVM carries `game.` variables between levels and honours spawn spots
+  (November 2026), so the second visit's set-up should now run; not yet played through, since the
+  first visit's gas vents stall the check before the level's exit.
 
 ## Sources
 

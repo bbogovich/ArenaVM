@@ -132,7 +132,7 @@ pub struct World {
     pub next_level: Option<String>,
     pub player_warp: Option<Vec3>,
     pub collision_dirty: bool,
-    start_threads: Vec<(String, Option<usize>)>,
+    pub(super) start_threads: Vec<(String, Option<usize>)>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
     /// the next level and into saves. The rest (`level.` or no prefix) belong to this level.
     pub(super) level_vars: BTreeMap<String, Value>,
@@ -363,6 +363,23 @@ impl World {
         }
         Vec3::ZERO
     }
+    /// The player arriving: at the `info_player_start` named `spot` when there is one, otherwise
+    /// at the map's default start (the one with no name, as `Bsp::spawn` picks). The start's own
+    /// `thread` runs, as the game runs it when the player appears there. Gives the eye position
+    /// and facing, or nothing when the map has no start.
+    pub fn arrive(&mut self, spot: &str) -> Option<(Vec3, f32)> {
+        let spot = spot.trim().to_ascii_lowercase();
+        let starts = self.ents.iter().enumerate().filter(|(_, e)| e.class == "info_player_start").collect::<Vec<_>>();
+        let (id, e) = starts
+            .iter()
+            .find(|(_, e)| !spot.is_empty() && e.name == spot)
+            .or_else(|| starts.iter().min_by_key(|(_, e)| e.keys.get("targetname").map(String::as_str).unwrap_or("")))
+            .copied()?;
+        let yaw = e.keys.get("angle").and_then(|a| a.parse::<f32>().ok()).filter(|a| a.is_finite()).unwrap_or(0.).to_radians();
+        let (eye, thread) = (e.origin + Vec3::Z * 48., e.thread.clone());
+        self.start_thread(&thread, Some(id));
+        Some((eye, yaw))
+    }
     pub(super) fn start_thread(&mut self, name: &str, current: Option<usize>) {
         if !name.is_empty() {
             self.start_threads.push((name.to_owned(), current));
@@ -378,10 +395,15 @@ impl World {
         let target = e.target.clone();
         let class = e.class.clone();
         let once = e.once;
-        let next = e.keys.get("map").cloned();
+        // A level change can name where the player arrives: `map$spot`, or the `spawnspot` key.
+        let spot = e.keys.get("spawnspot").filter(|s| !s.is_empty());
+        let next = e.keys.get("map").filter(|m| !m.is_empty()).map(|m| match spot {
+            Some(spot) if !m.contains('$') => format!("{m}${spot}"),
+            _ => m.clone(),
+        });
         self.start_thread(&thread, Some(id));
         if class == "trigger_changelevel" {
-            self.next_level = next.filter(|n| !n.is_empty());
+            self.next_level = next;
         }
         if class == "func_spawn" || class == "func_spawnoutofsight" {
             self.spawn_requests.push(id);
@@ -1522,6 +1544,10 @@ impl Binding<'_> {
                 done
             }
             "killthread" => done,
+            "spawnspot" => {
+                world.ents[id].keys.insert("spawnspot".into(), text(a));
+                done
+            }
             _ => {
                 let _ = current;
                 self.other(name)
@@ -1606,6 +1632,38 @@ mod tests {
         w.ents[id].triggerable = true;
         w.tick(0.1, Vec3::ZERO, true);
         assert_eq!(w.take_threads().len(), 1);
+    }
+    #[test]
+    fn a_changelevel_names_its_spawn_spot_and_the_player_arrives_there() {
+        let mut w = world();
+        let mut b = ent("out");
+        b.class = "trigger_changelevel".into();
+        b.keys.insert("map".into(), "m2".into());
+        let b = w.add(b);
+        let mut assets = crate::assets::Assets::fixture();
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(b), "spawnspot", &[Value::Str("fromM1".into())]);
+        w.fire(b);
+        assert_eq!(w.next_level.as_deref(), Some("m2$fromM1"));
+        // The next level: two starts, the default one and a named one with its own thread.
+        let mut next = world();
+        for (name, z, thread) in [("", 0., "plain"), ("fromm1", 100., "arrived")] {
+            let mut s = ent(name);
+            s.class = "info_player_start".into();
+            s.origin = Vec3::Z * z;
+            s.thread = thread.into();
+            s.keys.insert("angle".into(), "90".into());
+            if !name.is_empty() {
+                s.keys.insert("targetname".into(), name.into());
+            }
+            next.add(s);
+        }
+        let (eye, yaw) = next.arrive("fromM1").unwrap();
+        assert_eq!(eye.z, 148.);
+        assert!((yaw - std::f32::consts::FRAC_PI_2).abs() < 1e-5);
+        assert_eq!(next.take_threads().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["arrived"]);
+        assert_eq!(next.arrive("nowhere").unwrap().0.z, 48., "an unknown spot is the default start");
+        assert_eq!(next.take_threads()[0].0, "plain");
     }
     #[test]
     fn firing_follows_targets_and_a_changelevel_asks_for_its_map() {

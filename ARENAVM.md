@@ -66,10 +66,17 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-save-check       # save and restore every level part way through
     arenavm --data <discs> --arena-fight-check <map> # fire a real weapon at a level's enemies
     arenavm --data <discs> --arena-visit-check <map> # visit a level's triggers in turn; shows stalls
+    ARENAVM_VISIT_LEVELS=5 arenavm --data <discs> --arena-visit-check <map>
+                                                    # and follow the next 5 level changes, carrying game variables
     arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
     ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
                                                     # stand somewhere, press Use at 2 s, print the feet every frame
+
+A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for the visit check)
+to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit
+check counts a script's `stuffcmd` of `map` or `disconnect` as the level's exit, and waits up to
+240 s rather than 45 s while a scene is running.
 
 ## Where the differences between games live
 
