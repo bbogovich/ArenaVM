@@ -440,7 +440,12 @@ fn run_spawners(world: &mut World, assets: &mut Assets) {
 /// to the new character. Gives the new entity, or nothing when the model can't be loaded.
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize> {
     let model = world.ents[spawner].key("modelname")?.to_owned();
-    let rig = rig_for(world, assets, &model)?;
+    // A model with no skeleton (an item, say) is spawned all the same, though not drawn yet.
+    let rig = rig_for(world, assets, &model);
+    let pickup = super::arsenal::pickup_of(assets, &model);
+    if rig.is_none() && pickup.is_none() {
+        return None;
+    }
     let origin = world.ents[spawner].origin;
     let rotation = world.ents[spawner].key("angle").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
     let id = world.add_named(Ent {
@@ -453,7 +458,18 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         triggerable: true,
         ..Default::default()
     });
-    give_body(world, assets, id, rig, 1., None);
+    world.ents[id].keys.insert("model".into(), model.clone());
+    if let Some(rig) = rig {
+        give_body(world, assets, id, rig, 1., None);
+    }
+    // An item comes as something to pick up, not to walk into.
+    if let Some(pickup) = pickup {
+        world.ents[id].class = "item".into();
+        world.ents[id].solid = false;
+        world.ents[id].pickup = Some(pickup);
+    }
+    // Its arrival effect (`spawneffectname`), as a script's `displayeffect` would show it.
+    let effect = world.ents[spawner].key("spawneffect").map(str::to_owned);
     let commands = world.ents[spawner]
         .keys
         .iter()
@@ -462,6 +478,10 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
     let mut binding = Binding { world, assets };
     for (command, value) in commands {
         let _ = binding.command(None, Some(id), &command, &[Value::Str(value)]);
+    }
+    if let Some(effect) = effect {
+        let args = effect.split_whitespace().map(|w| Value::Str(w.to_owned())).collect::<Vec<_>>();
+        let _ = binding.command(None, Some(id), "displayeffect", &args);
     }
     Some(id)
 }
@@ -809,7 +829,9 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     }
     if let Some(want) = actor.turn {
         actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
-        if (actors::turn_towards(actor.facing, want, 1.) - want).abs() < 0.5 {
+        // Angles past 180 (`turntoangle 280`) are the same heading as their negative.
+        let off = (actors::turn_towards(actor.facing, want, 1.) - want).rem_euclid(360.);
+        if off.min(360. - off) < 0.5 {
             actor.facing = want;
             actor.turn = None;
         }
@@ -922,9 +944,13 @@ impl World {
             return None;
         }
         let shift = e.origin - e.start_origin;
-        match e.model.and_then(|m| self.model_bounds.get(m)) {
-            Some((min, max)) => Some((*min + shift, *max + shift)),
-            None => Some((e.origin - Vec3::splat(24.), e.origin + Vec3::splat(24.))),
+        // A placed model that is solid is hit where it stops the player, or a shot that meets
+        // its solid box would never reach the smaller one round its origin.
+        let solid = e.collider.as_ref().filter(|_| e.solid).and_then(|c| c.extent());
+        match (e.model.and_then(|m| self.model_bounds.get(m)), solid) {
+            (Some((min, max)), _) => Some((*min + shift, *max + shift)),
+            (None, Some((min, max))) => Some((min + shift, max + shift)),
+            (None, None) => Some((e.origin - Vec3::splat(24.), e.origin + Vec3::splat(24.))),
         }
     }
     /// Boxes for characters near a point. Only people stop a walker; props have their own hulls.

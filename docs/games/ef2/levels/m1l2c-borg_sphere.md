@@ -6,7 +6,7 @@
 | Reached from | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md) (east exit), or [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) after its two generators are down |
 | Leads to | [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) on a first visit; [`m1l3-borg_boss`](m1l3-borg_boss.md) on a second |
 | Script | `maps/m1l2c-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check stalls on several shoot-to-destroy objects; no objective is reached. |
+| ArenaVM status | With `ARENAVM_VISIT_FIGHT=1` (November 2026) the third generator is shut down and the level continues to `m1l2b`. Not played through by hand. |
 
 ## What happens
 
@@ -83,6 +83,10 @@ like editor leftovers.
 
 ## ArenaVM status
 
+- November 2026: `ARENAVM_VISIT_FIGHT=1 --arena-visit-check 'm1l2c-borg_sphere$m1l2a-to-m1l2c'`
+  shoots the field's power cup, waits for Chell's tricorder scene, modulates `Generator3Puzzle`
+  and leaves for `m1l2b`. The visit check now tries a level's exits only after 30 s with nothing
+  new to visit and nothing left for the fight hook to shoot.
 - `--arena-visit-check m1l2c-borg_sphere` (staged, not a play-through): walked the lift and
   group triggers, then stopped at 55 s with 2 triggers left and 7 threads waiting. Five are
   damage waits for things the player must shoot (`generator3fieldpower_wait`, `grate1_wait`,

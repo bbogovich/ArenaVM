@@ -94,6 +94,15 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
                                                     # print each sound effect played, and each line spoken, with where
+    ARENAVM_DRIVE="free; go 1700 1750; go 1960 1100 jump; face 64 -2199 -40; use; climb 3720 -40 440" arenavm --data <discs> --map <map> --frames 200000
+                                                    # play the real loop through these steps as a player would:
+                                                    # go (walk, crouching or jumping past what holds it up), face,
+                                                    # use, hold, crouch, jump, climb, fire, weapon, wait, free (until
+                                                    # no scene holds the player), level, tp, report; @file reads them
+                                                    # from a file. Prints each step, objective and scan; ends 4 s
+                                                    # after the last step (see src/arena/drive.rs)
+    arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
+                                                    # the floor's height over an area, a character a cell, to plan a drive
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
                                                     # each frame's time (simulation, world, interface), surfaces,
                                                     # triangles, draw calls and the view's BSP cluster
@@ -160,8 +169,11 @@ none is available here yet.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
-- **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
-  minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run.
+- **Puzzles are simplified.** A puzzle (`puzzle_object`) is solved by holding its item to it for
+  its `puzzleobject_timetouse`: holding Use within 128 units, or aiming the tricorder and holding
+  its fire. Its keys come from the map or the script alike; it can't be used until it is told its
+  item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run: the hold solves
+  them, and a script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
 - Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
   options from `dialog/*.blg`; the chosen option's thread runs. Choices aren't kept in saves.
 - The hands play their weapon's clips: `raise` (ready at its `ready` event), `idle`, the firing
@@ -186,9 +198,12 @@ none is available here yet.
   that scripts made available (`$world.addAvailableViewMode`), then back to none. A mode tints the
   view with the longest `hud/<name>` shader that starts the mode's name (`hud/structural` for
   `structuralintegrity`; `torpedostrike` and `forcevisible` have none), and entities given a
-  `viewmode` show only in it. A mode lasts while the tricorder is out. Not done: the scan of its
-  primary fire (`scanstart`), radar, the screen skins (`surface all +skin1`), and keeping modes in
-  saves.
+  `viewmode` show only in it. A mode lasts while the tricorder is out; modes aren't kept in saves.
+  Its fire scans (a weapon with `hasscanner`): what it is aimed at within 640 units (assumed) is
+  scanned, an unsolved puzzle first, and a thing with a gameplay `archetype` (from the map or the
+  script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
+  its brush model, or 32 units round a placed model (16 round a puzzle with neither; both
+  assumed). Not done: radar and the screen skins (`surface all +skin1`).
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
   multi-shot weapons, zoom, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
@@ -243,6 +258,8 @@ none is available here yet.
   event plays once. Speech isn't positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip
   comes round; an alias with no entry of its own picks among its numbered ones (`snd_wrist` among
   `snd_wrist1`..`3`). A projectile's explosion plays the sound its explosion definition names.
+- A model with no skeleton that a script or spawner creates at run time (an item from `spawnnow`,
+  say) exists, can be picked up or scanned, but isn't drawn.
 - Only skeletal models and characters switch clips with full events; vertex-animated props switch
   clips with no events.
 - Scripts that were counted as doing nothing are listed by `--arena-script-check`.

@@ -1,0 +1,322 @@
+//! `ARENAVM_DRIVE`: steps that play a level through the real game loop with no hands on the
+//! controls. Each step is a player's action (walk to a point, press Use, crouch, jump, fire), so
+//! the level's triggers, doors, lifts and puzzles answer as they would to a player. Steps run in
+//! order, separated by `;` or new lines; `@file` reads them from a file. `#` starts a comment.
+//!
+//! | Step | Does |
+//! |---|---|
+//! | `go x y [z] [jump\|crouch]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play |
+//! | `face x y z` | Turn to look at the point |
+//! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
+//! | `tp x y z` | Put the player there |
+//! | `use` | Press Use once |
+//! | `hold s` | Hold Use for s seconds |
+//! | `crouch s` | Hold crouch for s seconds |
+//! | `jump` | Press jump once |
+//! | `fire s [2]` | Hold fire (or the alternate fire) for s seconds |
+//! | `weapon n` | Change to the nth weapon carried, counting from 1 |
+//! | `wait s` | Do nothing for s seconds |
+//! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
+//! | `level name` | Wait until that level has loaded (at most 300 s) |
+//! | `report` | Print the debug dump's first lines |
+use macroquad::math::{vec2, Vec2, Vec3};
+
+enum Step {
+    Go(Vec2, Option<f32>, Gait),
+    Face(Vec3),
+    Climb(Vec3),
+    Teleport(Vec3),
+    Use,
+    Hold(f32),
+    Crouch(f32),
+    Jump,
+    Fire(f32, u8),
+    Weapon(usize),
+    Wait(f32),
+    Free(f32),
+    Level(String),
+    Report,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Gait {
+    Walk,
+    Jump,
+    Crouch,
+}
+
+/// What the drive asks of the controls this frame.
+#[derive(Default)]
+pub struct Controls {
+    /// Direction to walk, in the world's x and y.
+    pub wish: Vec2,
+    /// Yaw and pitch to look along, in radians.
+    pub face: Option<(f32, f32)>,
+    pub teleport: Option<Vec3>,
+    pub jump: bool,
+    pub crouch: bool,
+    pub use_pressed: bool,
+    pub use_held: bool,
+    /// 0 for the fire, 1 for the alternate fire.
+    pub fire: Option<u8>,
+    pub weapon: Option<usize>,
+}
+
+/// What the drive needs to know of the game this frame.
+pub struct Seen<'a> {
+    pub map: &'a str,
+    pub eye: Vec3,
+    pub feet: Option<Vec3>,
+    pub grounded: bool,
+    pub frozen: bool,
+    pub world: &'a crate::arena::script::world::World,
+}
+
+pub struct Drive {
+    steps: Vec<(String, Step)>,
+    at: usize,
+    /// Seconds in the current step, and of them the ones the player was free to move.
+    elapsed: f32,
+    free: f32,
+    started: bool,
+    /// Getting past what holds the player up in a `go`.
+    stuck_from: Vec3,
+    stuck_clock: f32,
+    attempt: u32,
+    trying: f32,
+    objectives: Vec<(String, bool, bool)>,
+    scanned: Option<usize>,
+}
+
+impl Drive {
+    /// The drive from `ARENAVM_DRIVE`, if set.
+    pub fn from_env() -> Option<Self> {
+        let text = std::env::var("ARENAVM_DRIVE").ok()?;
+        let text = match text.strip_prefix('@') {
+            Some(path) => std::fs::read_to_string(path.trim()).ok()?,
+            None => text,
+        };
+        let mut steps = Vec::new();
+        for line in text.split(['\n', ';']) {
+            let line = line.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            match parse(line) {
+                Some(step) => steps.push((line.to_owned(), step)),
+                None => println!("drive: can't read step '{line}'"),
+            }
+        }
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None })
+    }
+
+    pub fn finished(&self) -> bool {
+        self.at >= self.steps.len()
+    }
+
+    /// Advance by `dt` and say what the controls do this frame.
+    pub fn tick(&mut self, dt: f32, seen: &Seen) -> Controls {
+        let mut out = Controls::default();
+        self.watch_objectives(seen);
+        let Some((text, step)) = self.steps.get(self.at) else { return out };
+        let where_ = seen.feet.map_or("flying".to_owned(), |f| format!("{:.0} {:.0} {:.0}", f.x, f.y, f.z));
+        if !self.started {
+            self.started = true;
+            println!("drive {:7.2} {} [{}] {text}  (feet {where_})", seen.world.time, seen.map, self.at + 1);
+        }
+        self.elapsed += dt;
+        if !seen.frozen {
+            self.free += dt;
+        }
+        let done = match step {
+            Step::Go(goal, height, gait) => match seen.feet {
+                Some(feet) => {
+                    let to = *goal - feet.truncate();
+                    if to.length() < 20. {
+                        true
+                    } else if self.free > 30. {
+                        println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
+                        let ahead = feet + (to.normalize_or_zero() * 28.).extend(0.);
+                        for name in seen.world.solid_at(&(8..80).step_by(8).map(|z| ahead + Vec3::Z * z as f32).collect::<Vec<_>>()) {
+                            println!("drive:   in the way: {name}");
+                        }
+                        true
+                    } else {
+                        out.wish = to.normalize_or_zero();
+                        // A height given turns the view up or down to it, which is how ladders climb.
+                        let pitch = height.map_or(0., |z| (z - seen.eye.z).atan2(to.length()));
+                        out.face = Some((to.y.atan2(to.x), pitch));
+                        out.crouch = *gait == Gait::Crouch;
+                        out.jump = *gait == Gait::Jump && seen.grounded;
+                        // Held up by something: try what a player would, in turn: crouch under it,
+                        // jump onto it, then jump and pull the legs up.
+                        if !seen.frozen && *gait == Gait::Walk {
+                            self.unstick(dt, feet, seen.grounded, &mut out);
+                        }
+                        false
+                    }
+                }
+                None => true,
+            },
+            Step::Climb(at) => match seen.feet {
+                Some(feet) if (feet.z - at.z).abs() > 12. && self.free <= 30. => {
+                    let to = at.truncate() - feet.truncate();
+                    out.wish = to.normalize_or_zero();
+                    out.face = Some((to.y.atan2(to.x), if at.z > feet.z { 0.6 } else { -0.6 }));
+                    false
+                }
+                Some(feet) => {
+                    if (feet.z - at.z).abs() > 12. {
+                        println!("drive: gave up on '{text}' at {where_}");
+                    }
+                    true
+                }
+                None => true,
+            },
+            Step::Face(at) => {
+                let to = *at - seen.eye;
+                out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                true
+            }
+            Step::Teleport(at) => {
+                out.teleport = Some(*at);
+                true
+            }
+            Step::Use => {
+                out.use_pressed = true;
+                out.use_held = true;
+                true
+            }
+            Step::Hold(s) => {
+                out.use_pressed = self.elapsed <= dt;
+                out.use_held = true;
+                self.elapsed >= *s
+            }
+            Step::Crouch(s) => {
+                out.crouch = true;
+                self.elapsed >= *s
+            }
+            Step::Jump => {
+                out.jump = true;
+                true
+            }
+            Step::Fire(s, mode) => {
+                out.fire = Some(*mode);
+                self.elapsed >= *s
+            }
+            Step::Weapon(n) => {
+                out.weapon = Some(n.saturating_sub(1));
+                true
+            }
+            Step::Wait(s) => self.elapsed >= *s,
+            Step::Free(s) => {
+                let over = self.elapsed >= *s;
+                if over {
+                    println!("drive: still held by a scene after {s} s");
+                }
+                (!seen.frozen && self.elapsed > 0.5) || over
+            }
+            Step::Level(name) => {
+                let over = self.elapsed > 300.;
+                if over {
+                    println!("drive: {name} not reached in 300 s");
+                }
+                seen.map.eq_ignore_ascii_case(name) || over
+            }
+            Step::Report => {
+                for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(12) {
+                    println!("  {line}");
+                }
+                true
+            }
+        };
+        if done {
+            self.at += 1;
+            self.elapsed = 0.;
+            self.free = 0.;
+            self.started = false;
+            self.attempt = 0;
+            self.trying = 0.;
+            if self.finished() {
+                println!("drive {:7.2} {} finished (feet {where_})", seen.world.time, seen.map);
+            }
+        }
+        out
+    }
+
+    /// Held up in a `go`: every half second without progress, try the next way past.
+    fn unstick(&mut self, dt: f32, feet: Vec3, grounded: bool, out: &mut Controls) {
+        self.stuck_clock += dt;
+        if self.stuck_clock >= 0.5 {
+            let moved = (feet - self.stuck_from).truncate().length();
+            self.stuck_from = feet;
+            self.stuck_clock = 0.;
+            if moved < 12. && self.trying <= 0. {
+                self.attempt += 1;
+                self.trying = 1.5;
+            }
+        }
+        if self.trying > 0. {
+            self.trying -= dt;
+            match self.attempt % 3 {
+                1 => out.crouch = true,
+                2 => out.jump = grounded,
+                _ => {
+                    out.jump = grounded;
+                    out.crouch = !grounded;
+                }
+            }
+        }
+    }
+
+    /// Print each objective as it is shown, completed or failed, and what the scan is on.
+    fn watch_objectives(&mut self, seen: &Seen) {
+        if seen.world.scanned != self.scanned {
+            self.scanned = seen.world.scanned;
+            if let Some(e) = self.scanned.and_then(|id| seen.world.ents.get(id)) {
+                println!("scan {:7.2} {} on {} {} {:?}", seen.world.time, seen.map, e.class, e.name, seen.world.scan_lines(self.scanned.unwrap_or(0)));
+            }
+        }
+        let now = seen.world.objectives.list.iter().map(|o| (o.name.clone(), o.shown, o.complete || o.failed)).collect::<Vec<_>>();
+        for (name, shown, done) in &now {
+            let before = self.objectives.iter().find(|(n, ..)| n == name);
+            if *shown && !before.is_some_and(|b| b.1) {
+                println!("objective {:7.2} {} shown {name}", seen.world.time, seen.map);
+            }
+            if *done && !before.is_some_and(|b| b.2) {
+                println!("objective {:7.2} {} done {name}", seen.world.time, seen.map);
+            }
+        }
+        self.objectives = now;
+    }
+}
+
+fn parse(line: &str) -> Option<Step> {
+    let words = line.split_whitespace().collect::<Vec<_>>();
+    let n = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok());
+    let point = |i: usize| Some(Vec3::new(n(i)?, n(i + 1)?, n(i + 2)?));
+    Some(match words.first()?.to_ascii_lowercase().as_str() {
+        "go" => {
+            let gait = match words.last().map(|w| w.to_ascii_lowercase()).as_deref() {
+                Some("jump") => Gait::Jump,
+                Some("crouch") => Gait::Crouch,
+                _ => Gait::Walk,
+            };
+            Step::Go(vec2(n(1)?, n(2)?), n(3), gait)
+        }
+        "face" => Step::Face(point(1)?),
+        "climb" => Step::Climb(point(1)?),
+        "tp" => Step::Teleport(point(1)?),
+        "use" => Step::Use,
+        "hold" => Step::Hold(n(1)?),
+        "crouch" => Step::Crouch(n(1)?),
+        "jump" => Step::Jump,
+        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }),
+        "weapon" => Step::Weapon(n(1)? as usize),
+        "wait" => Step::Wait(n(1)?),
+        "free" => Step::Free(n(1).unwrap_or(240.)),
+        "level" => Step::Level(words.get(1)?.to_string()),
+        "report" => Step::Report,
+        _ => return None,
+    })
+}

@@ -6,7 +6,7 @@
 | Reached from | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md) (west exit), or [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) after its generator is down |
 | Leads to | [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) on a first visit; [`m1l3-borg_boss`](m1l3-borg_boss.md) on a second |
 | Script | `maps/m1l2b-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check completes the first generator objective, then stalls on shoot-to-destroy power cups. |
+| ArenaVM status | With `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS` from `m1l2c` (November 2026), both generators are modulated and the level changes to `m1l3`. Not played through by hand. |
 
 ## What happens
 
@@ -102,6 +102,10 @@ scripts, so Telsia is always present.
 
 ## ArenaVM status
 
+- November 2026: the generator puzzles now solve. Two engine faults stopped them: setting a
+  puzzle's failed thread (`puzzleobject_failedthread`) marked it solved with nothing run, and
+  puzzles with no model couldn't be used. After `m1l2c`'s generator, the visit check modulates
+  both generators here and `LevelEnd` changes level to `m1l3-borg_boss`.
 - `--arena-visit-check m1l2b-borg_sphere` (staged, not a play-through): walked the generator 1
   sequence and held the tricorder to its panel; `findgenerator1` was marked done at 40 s. It
   stopped at 85 s with no triggers left and 4 threads waiting: the two power-cup damage waits

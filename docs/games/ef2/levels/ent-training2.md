@@ -6,7 +6,7 @@
 | Reached from | [`ent-training1`](ent-training1.md), through its exit thread `area1End` |
 | Leads to | [`ent-training3`](ent-training3.md), through the script thread `area2End` |
 | Script | `maps/ent-training2.scr`, with `maps/training/global_training.scr` |
-| ArenaVM status | `--arena-visit-check` reaches the exit, but skips the middle lessons. Falling damage and the health terminal checked with `--arena-path-check`. Not hand-tested on 0.8.4. |
+| ArenaVM status | Plays start to exit in the real game loop (`ARENAVM_DRIVE`, November 2026), with no teleports: the jumps, the fall, the terminal, the power panel, the door and the lift. |
 
 ## What happens
 
@@ -69,6 +69,11 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ent-training2.drive`:
+  the three platform jumps (each a running jump from the edge), the drop, the health terminal
+  (Use), the power panel, the door's panel and the lift all answer as they should, every
+  objective completes, and the level changes to `ent-training3` at 75 s. Doors hold open 3 s, so
+  the player has to walk through promptly; a route that meets a door frame at an angle sticks.
 - `--arena-visit-check ent-training2` (a staged check, not a play-through) reaches the exit to
   `ent-training3` at about 20 seconds. It goes nearest trigger first from the map's spawn point,
   so it visits only `area1WalkAround`, the door button, the power panel, the lift and `area2End`.

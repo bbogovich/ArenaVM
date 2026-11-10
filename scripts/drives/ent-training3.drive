@@ -1,0 +1,64 @@
+# ent-training3 played through the real game loop: ARENAVM_DRIVE=@scripts/drives/ent-training3.drive
+# ARENAVM_GIVE is not needed: the lessons give the tricorder and the phaser.
+free
+go 100 -2230
+face 64 -2199 -40
+use
+wait 1
+free
+wait 8
+go 256 -1700
+go 256 -1480
+free
+weapon 1
+wait 2
+face 392 -1320 -56
+fire 3
+report
+free
+wait 20
+free
+wait 25
+go 264 -620
+go 0 -450
+go -464 -448
+free
+go -832 -384
+wait 3
+tp -2848 -1780 60
+go -2848 -1880
+free
+weapon 1
+go -2700 -2050
+face -2626 -2084 68
+fire 4
+report
+go -2800 -2400
+go -2800 -3000
+go -2792 -3340
+free
+report
+weapon 2
+face -2695 -3632 390
+fire 3
+wait 2
+report
+go -2400 -3500
+go -2010 -3500
+free
+weapon 2
+go -1820 -3650
+face -1785 -3830 337
+fire 1.5
+face -1760 -3863 289
+fire 1.5
+face -1785 -3957 385
+fire 1.5
+face -1931 -3951 353
+fire 1.5
+face -1665 -3903 321
+fire 1.5
+report
+wait 10
+level ent-training4
+report

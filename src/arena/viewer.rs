@@ -260,6 +260,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
         v.chunks_exact(4).rev().map(|c| (c[0], vec3(c[1], c[2], c[3]))).collect::<Vec<_>>()
     });
+    // ARENAVM_DRIVE: play the level through these steps, as a player would (see drive.rs).
+    let mut drive = super::drive::Drive::from_env();
+    let mut drive_done_at: Option<f32> = None;
     if let Ok(menu) = std::env::var("ARENAVM_MENU") {
         ui.push(&mut assets, &menu);
     }
@@ -332,6 +335,35 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 camera.pitch = 0.;
             }
         }
+        let driven = match drive.as_mut().filter(|_| !paused) {
+            Some(drive) => {
+                let seen = super::drive::Seen {
+                    map: &maps[index],
+                    eye: camera.position,
+                    feet: level.player.as_ref().filter(|_| !flying).map(|p| p.feet),
+                    grounded: level.player.as_ref().is_some_and(|p| p.grounded),
+                    frozen: level.world.frozen || level.world.arsenal.immobile || level.world.view().is_some(),
+                    world: &level.world,
+                };
+                let driven = drive.tick(dt, &seen);
+                if let Some((yaw, pitch)) = driven.face {
+                    camera.yaw = yaw;
+                    camera.pitch = pitch;
+                }
+                if let (Some(to), Some(player)) = (driven.teleport, &mut level.player) {
+                    player.feet = to;
+                    player.velocity = Vec3::ZERO;
+                }
+                if let Some(slot) = driven.weapon.filter(|s| *s < level.world.arsenal.weapons.len()) {
+                    level.world.arsenal.current = Some(slot);
+                }
+                if drive.finished() && drive_done_at.is_none() {
+                    drive_done_at = Some(time);
+                }
+                driven
+            }
+            None => super::drive::Controls::default(),
+        };
         macroquad::input::show_mouse(!captured);
         let forward = camera.forward();
         let right = forward.cross(Vec3::Z).normalize_or_zero();
@@ -369,12 +401,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 let stick = input.movement();
                 let walking = walk_hook.as_ref().and_then(|w| w.first()).is_some_and(|t| level.world.time >= *t);
                 let keys = flat * (ui.bindings.axis(&input, "+forward", "+back") + if walking { 1. } else { 0. }) + side * ui.bindings.axis(&input, "+moveright", "+moveleft");
-                keys + flat * stick.y + side * stick.x
+                keys + flat * stick.y + side * stick.x + driven.wish
             };
             // Crouch: legs come up under the body in the air, knees bend on the ground. Rising
             // again waits for headroom.
             let profile = crate::games::active();
-            let ducking = !frozen && ui.bindings.held(&input, "+movedown");
+            let ducking = !frozen && (ui.bindings.held(&input, "+movedown") || driven.crouch);
             let solid = &level.scene.world;
             if ducking && !crouched {
                 crouched = profile.crouched_body < profile.body;
@@ -395,8 +427,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             // Against a ladder, pushing forward climbs the way the player is looking.
             let height = if crouched { profile.crouched_body } else { profile.body };
             // Letting go holds the player where they are; jumping lets go of the ladder for a moment.
-            let push = input.movement().y + ui.bindings.axis(&input, "+forward", "+back");
-            let jumping = ui.bindings.pressed(&input, "+moveup");
+            let push = input.movement().y + ui.bindings.axis(&input, "+forward", "+back") + driven.wish.dot(flat);
+            let jumping = ui.bindings.pressed(&input, "+moveup") || driven.jump;
             if jumping && player.ladder.is_some() {
                 ladder_release = 0.4;
                 player.velocity = (-flat * 120.).extend(80.);
@@ -446,14 +478,18 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if scripted_use {
             use_at = None;
         }
-        let using = !paused && (ui.bindings.pressed(&input, "+use") || scripted_use);
+        let using = !paused && (ui.bindings.pressed(&input, "+use") || scripted_use || driven.use_pressed);
         if trace_feet {
             if let Some(p) = &level.player {
                 println!("feet {:.2} {:.1} {:.1} {:.1} vz {:.0} {}", level.world.time, p.feet.x, p.feet.y, p.feet.z, p.velocity.z, if p.grounded { "ground" } else { "air" });
             }
         }
-        let holding = !paused && ui.bindings.held(&input, "+use");
-        level.world.tick_puzzle(world_dt, feet, using, holding);
+        let holding = !paused && (ui.bindings.held(&input, "+use") || driven.use_held);
+        level.world.player_grounded = !flying && level.player.as_ref().is_some_and(|p| p.grounded);
+        // The tricorder's scan: what it is on solves puzzles held long enough, and shows captions.
+        level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&level.world, Some(&level.scene.world)) };
+        let scanned = level.world.scanned;
+        level.world.tick_puzzle(world_dt, feet, using, holding, scanned);
         super::script::arsenal::tick_dispensers(&mut level.world, using, holding, world_dt);
         if let Some(&(at, to)) = teleports.last() {
             if level.world.time >= at {
@@ -485,9 +521,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let fighting = (view_position.is_none() || played) && !flying && !paused && level.world.player_health > 0.;
         let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
         if fighting {
-            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) {
+            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) || driven.fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
-            } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) {
+            } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) || driven.fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
             if god {
@@ -1037,7 +1073,18 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             _ => {}
         }
-        if let Some(progress) = level.world.puzzle_progress() {
+        if let Some(id) = level.world.scanned {
+            // The scanned thing's descriptions from the gameplay database, in the game's words.
+            let mut y = 300.;
+            for key in level.world.scan_lines(id) {
+                for line in ui.say(&format!("$${key}$$")).replace("\\n", "\n").lines() {
+                    ui.draw_line(&mut assets, line, 340., y, Color::new(0.6, 0.85, 1., 1.));
+                    y += 16.;
+                }
+                y += 6.;
+            }
+        }
+        if let Some(progress) = level.world.puzzle_progress().filter(|_| level.world.puzzle_shows_timer()) {
             let (w, h) = (screen_width() * 0.3, 10.);
             let (x, y) = ((screen_width() - w) * 0.5, screen_height() * 0.6);
             draw_rectangle(x, y, w, h, Color::new(0., 0., 0., 0.6));
@@ -1098,7 +1145,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 }
             }
         }
-        if args.frames.is_some_and(|limit| frame >= limit) {
+        // A finished drive ends a scripted run a few seconds later, as the frame count would.
+        let drive_over = args.frames.is_some() && drive_done_at.is_some_and(|at| time - at > 4.);
+        if args.frames.is_some_and(|limit| frame >= limit) || drive_over {
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
             println!("At the end: {} at {:.1} s of play, {} shots, {} hits, health {:.0}, armour {:.0}, ammunition {:?}, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.world.player_health, level.world.arsenal.armor, level.world.arsenal.ammo, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {

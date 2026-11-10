@@ -6,7 +6,7 @@
 | Reached from | Whichever of [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) and [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) the player finishes second, by script (`LevelEnd`) |
 | Leads to | [`m2l0-sfa`](m2l0-sfa.md), by script after the boss dies |
 | Script | `maps/m1l3-borg_boss.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts. The boss's AI is the state machine `ai/BrgBos/MS_BrgBos.st` with its packages |
-| ArenaVM status | Script runs. The opening scene stalls part way, so the fight never starts. |
+| ArenaVM status | With `ARENAVM_VISIT_FIGHT=1` (November 2026) the opening scene runs, the forcefields drop, `DestroyBoss` completes and the level changes to `m2l0-sfa` at 127 s. Not played through by hand. |
 
 ## What happens
 
@@ -84,6 +84,9 @@ names exist; the terminals above are separate terminal entities.
 
 ## ArenaVM status
 
+- November 2026: the opening scene stalled because a turn to an angle past 180 (`turntoangle
+  280`) never counted as finished; fixed. The staged check now runs the scene, shows and
+  completes `DestroyBoss`, and ends to `m2l0-sfa` at 127 s. The bullets below are from before.
 - `--arena-visit-check m1l3-borg_boss` (staged, not a play-through): stopped at 45 s with no
   triggers left and 4 threads waiting: the three node damage waits and `cinematicintro`, which is
   waiting on entity 9, the stand-in Munro. The script trace shows him walk to the faceoff point

@@ -6,7 +6,7 @@
 | Reached from | New Game on the main menu |
 | Leads to | [`ent-training2`](ent-training2.md), through the level's exit trigger |
 | Script | `maps/ent-training1.scr`, with `maps/training/global_training.scr` |
-| ArenaVM status | Plays start to exit. Checked by hand on 0.8.4 and by `--arena-visit-check`. |
+| ArenaVM status | Plays start to exit in the real game loop (`ARENAVM_DRIVE`, November 2026), with one teleport over the crouch-jump crates. Checked by hand on 0.8.4 and by `--arena-visit-check`. |
 
 ## What happens
 
@@ -49,6 +49,11 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive`:
+  every lesson's trigger, the Jefferies tube (crouched) and both ladders were played as a player
+  would, and the level changed to `ent-training2` at about 115 s, in one run. The ladder at (3690, -40) is climbed
+  through a hatch: at the top the player jumps off backwards onto the floor behind. The drive
+  teleports over the crouch-jump crates (cleared by hand on 0.8.3); its route there was not found.
 - `--arena-visit-check ent-training1` walks the lesson triggers in order: every objective is shown
   and completed, and the level ends to `ent-training2` at about 69 seconds.
 - `--arena-path-check` climbs both ladders and holds height after letting go.

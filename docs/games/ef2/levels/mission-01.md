@@ -5,7 +5,7 @@
 | Maps | 7, with one branch: `m1l2b` and `m1l2c` are both played, in an order the player chooses |
 | Reached from | [`m0-intro`](m0-intro.md), whose script changes level to `m1l1a-borg_sphere` |
 | Leads to | [Mission 2](mission-02.md), starting at [`m2l0-sfa`](m2l0-sfa.md) |
-| ArenaVM status | Not played through. Only `m1l1c` reached its exit in `--arena-visit-check`, and that run skipped the level's main sequence. Every other map stalled, mostly on objects the player has to shoot or on scenes waiting for characters. |
+| ArenaVM status | Every map reaches its exit in `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS=8 --arena-visit-check m1l1a-borg_sphere` (November 2026), through `m1l2c`, `m1l2b` and `m1l3` to `m2l0-sfa`. Not played through by hand or in the real loop beyond FindChell. |
 
 ## Maps in order
 

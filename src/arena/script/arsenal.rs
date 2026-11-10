@@ -41,6 +41,8 @@ pub struct PlayerWeapon {
     pub tool: bool,
     /// The view modes it can show (`hasmodes`), in order.
     pub view_modes: Vec<String>,
+    /// Its fire scans what it is aimed at (`hasscanner`): the tricorder.
+    pub scanner: bool,
 }
 
 /// Parse a weapon's `modeset` lines. Numbers not given are zero, as the game's data gives what it
@@ -53,6 +55,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
         match (command.as_str(), args.as_slice()) {
             ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
             ("weaponviewmodel", [view, ..]) => weapon.view = view.replace('\\', "/").to_ascii_lowercase(),
+            ("hasscanner", _) => weapon.scanner = true,
             ("hasmodes", modes) => weapon.view_modes = modes.iter().map(|m| m.to_ascii_lowercase()).collect(),
             ("modeset", [mode, key, rest @ ..]) => {
                 let slot = match mode.to_ascii_lowercase().as_str() {
@@ -324,6 +327,7 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
             give_weapon(world, binding.assets, &text(a));
             done
         }
+        "isplayeronground" => Some(Reply::Value(Value::Float(world.player_grounded as i32 as f32))),
         "use" => {
             let wanted = text(a);
             world.arsenal.select(&wanted);
@@ -649,14 +653,65 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
                 hull
             }
         };
+        // A solid thing stops the world sweep a hair before its own box; that is a hit on it. A
+        // shootable volume set into a surface (a crack in a wall) is hit by a shot that meets the
+        // surface within 48 units of it (assumed; training3's cracks sit 33 units behind their rock).
+        let margin = if e.volume.is_some() { 48. } else { 2. };
         if let Some(t) = ray_box(from, direction, bounds.0, bounds.1) {
-            if t < best {
+            if t < best + margin && who.is_none_or(|_| t < best) {
                 best = t;
                 who = Some(id);
             }
         }
     }
     (best, who)
+}
+
+/// How far the tricorder's scan reaches. Not in the data; assumed.
+pub const SCAN_RANGE: f32 = 640.;
+
+/// What the player's scan is on: the scanner's fire held (its `scanstart` clip running) and the
+/// nearest unsolved puzzle in its sights, or failing that the nearest thing with a gameplay
+/// archetype. A thing's box is
+/// its `setsize`, its brush model, or 32 units round its origin for a placed model; a puzzle with
+/// neither, 16 units round it (both assumed).
+pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize> {
+    let weapon = world.arsenal.weapon()?;
+    if !weapon.scanner || world.arsenal.firing != Some(0) {
+        return None;
+    }
+    let (from, direction) = (world.arsenal.eye, world.arsenal.forward);
+    let wall = solid.map_or(SCAN_RANGE, |solid| {
+        let hit = solid.sweep(from, from + direction * SCAN_RANGE, Vec3::splat(0.5));
+        SCAN_RANGE * hit.fraction
+    });
+    let mut best: Option<((bool, f32), usize)> = None;
+    for (id, e) in world.ents.iter().enumerate() {
+        if e.removed || e.hidden || id == world.player {
+            continue;
+        }
+        let puzzle = world.puzzle_open(id);
+        let described = e.key("archetype").and_then(|a| world.gameplay.object(a)).is_some_and(|o| o.text("description1").is_some());
+        if !puzzle && !described {
+            continue;
+        }
+        let shift = e.origin - e.start_origin;
+        let bounds = match (e.size, e.model.and_then(|m| world.model_bounds.get(m))) {
+            (Some((min, max)), _) => (e.origin + min, e.origin + max),
+            (None, Some((min, max))) => (*min + shift, *max + shift),
+            (None, None) if e.key("model").is_some() => (e.origin - Vec3::splat(32.), e.origin + Vec3::splat(32.)),
+            (None, None) if puzzle => (e.origin - Vec3::splat(16.), e.origin + Vec3::splat(16.)),
+            _ => continue,
+        };
+        // A puzzle in the sights comes before a description of what stands in front of it.
+        if let Some(t) = ray_box(from, direction, bounds.0, bounds.1).filter(|t| *t <= wall + 1.) {
+            let rank = (!puzzle, t);
+            if best.is_none_or(|(b, _)| rank.0 < b.0 || (rank.0 == b.0 && t < b.1)) {
+                best = Some((rank, id));
+            }
+        }
+    }
+    best.map(|(_, id)| id)
 }
 
 /// Distance along a ray to where it enters a box, if it does.

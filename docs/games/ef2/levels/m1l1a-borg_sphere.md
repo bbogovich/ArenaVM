@@ -6,7 +6,7 @@
 | Reached from | [`m0-intro`](m0-intro.md), whose script spawns a `trigger_changelevel` to this map when it ends |
 | Leads to | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts (tricorder, loadout, cinematic effects) |
-| ArenaVM status | Not played through by hand. `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` gets past the opening scene, shows FindChell and FindTelsia and reaches the exit to `m1l1b` at 138 s (November 2026). |
+| ArenaVM status | `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` reaches the exit to `m1l1b` (November 2026). In the real loop, scanning the forcefield panel with the tricorder completes FindChell. Not played through by hand. |
 
 ## What happens
 
@@ -71,6 +71,10 @@ I-Mod, and the structural-integrity view mode. Health 100, armour 50.
 
 ## ArenaVM status
 
+- November 2026: the forcefield panel is a placed `puzzle_object` whose solved thread is a map
+  key; ArenaVM read puzzle threads only from script commands, so nothing ran
+  `yellowForcefieldDown` and FindChell never completed. Fixed. In the real loop, standing at
+  (1295, -2180) and holding the tricorder's fire on the panel completes FindChell after its 5 s.
 - November 2026, `ARENAVM_VISIT_FIGHT=1 --arena-visit-check m1l1a-borg_sphere` (staged: it
   teleports to triggers and kills enemies and targets directly): the opening scene runs to 125 s
   (the check now waits through a running scene), `FindChell` and `FindTelsia` are shown, the

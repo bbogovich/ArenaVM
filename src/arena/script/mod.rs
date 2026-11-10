@@ -34,6 +34,8 @@ pub fn compile_script(assets: &mut Assets, path: &str) -> Result<lang::Program> 
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>) {
     let mut world = World::new(map);
     world.map_name = name.to_ascii_lowercase();
+    // Checks with no player body stand it on the ground; the game loop says where it really is.
+    world.player_grounded = true;
     world.gameplay = std::rc::Rc::new(crate::arena::gameplay::Gameplay::load(assets));
     acting::place_cast(&mut world, assets, map);
     let path = format!("maps/{name}.scr");
@@ -315,13 +317,17 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
     let mut visited = Vec::new();
     let fight = std::env::var_os("ARENAVM_VISIT_FIGHT").is_some();
     let mut struck = Vec::new();
+    // Visits in a row that found no trigger left to walk into.
+    let mut spent = 0;
+    // When the fight hook last hit something: the exits wait while it still finds targets.
+    let mut last_kill = 0;
     // Scenes hold the player for long fixed waits, so a running scene gets longer before giving up.
     let patience = |world: &World| if world.view().is_some() || world.cin_run.is_some() || world.cinematic { 20 * 240 } else { 20 * 45 };
     while tick < 20 * 900 && idle < patience(&world) {
         let using = tick % 40 == 0;
         step(&mut vm, &mut world, assets, 0.05);
         world.tick(0.05, feet, using);
-        world.tick_puzzle(0.05, feet, using, true);
+        world.tick_puzzle(0.05, feet, using, true, None);
         arsenal::tick_view(&mut world, assets, 0.05, false);
         acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
         world.new_bodies.clear();
@@ -372,7 +378,8 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
                 .ents
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| !e.removed && !e.hidden && e.origin.distance(feet) < 2000.)
+                // Once the triggers run out, targets further off are sought too.
+                .filter(|(_, e)| !e.removed && !e.hidden && e.origin.distance(feet) < if spent > 0 { 6000. } else { 2000. })
                 // Enemies, and targets: things a script waits to see damaged.
                 .filter(|(_, e)| match &e.actor {
                     Some(a) => a.actor_type == "enemy" && a.health > 0. && !a.immortal,
@@ -390,6 +397,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
                 }
                 world.hurt(id, 100_000., Some(player));
                 idle = 0;
+                last_kill = tick;
             }
         }
         // One trigger at a time, once the player can move and nothing is holding the scene.
@@ -397,9 +405,12 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         if hold <= 0 && !world.arsenal.immobile && !world.frozen {
             let spots = world.trigger_spots();
             let fresh = spots.iter().filter(|s| !visited.contains(&s.0)).collect::<Vec<_>>();
-            // Once every trigger has been visited, the level's own exits are tried too.
+            // Once every trigger has been visited, and nothing new has opened for 30 s (scenes
+            // and fights open more), the level's own exits are tried too.
+            spent = if fresh.is_empty() { spent + 1 } else { 0 };
             let exits = world.exit_spots();
-            let fresh = if fresh.is_empty() { exits.iter().filter(|s| !visited.contains(&s.0)).collect() } else { fresh };
+            let fighting = fight && tick - last_kill < 100;
+            let fresh = if fresh.is_empty() && spent > 30 && !fighting { exits.iter().filter(|s| !visited.contains(&s.0)).collect() } else { fresh };
             let pool = if fresh.is_empty() { spots.iter().collect() } else { fresh };
             if let Some((id, at, thread)) = pool.into_iter().min_by(|a, b| a.1.distance_squared(feet).total_cmp(&b.1.distance_squared(feet))) {
                 visited.push(*id);
@@ -419,6 +430,53 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         println!("  waiting: {}", vm.describe(thread));
     }
     Ok((None, world.game_vars))
+}
+
+/// With no window: a map of the floor's height over an area, to plan a drive's route. Takes a
+/// map, the area's corners, the cell size and the height to look down from.
+pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()> {
+    let words = spec.split_whitespace().collect::<Vec<_>>();
+    anyhow::ensure!(words.len() >= 7, "map x0 y0 x1 y1 step ztop");
+    let number = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+    let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", words[0]))?)?;
+    let mut solid = crate::collision::World::from_bsp(&map)?;
+    // The level's script runs its first five seconds, which often removes or adds clips.
+    let (mut world, vm) = start_level(assets, &map, words[0]);
+    if let Some(mut vm) = vm {
+        let feet = map.spawn().0;
+        for _ in 0..100 {
+            step(&mut vm, &mut world, assets, 0.05);
+            world.tick(0.05, feet, false);
+        }
+    }
+    let mut colliders = world.colliders();
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    solid.set_dynamic(colliders);
+    let (x0, y0, x1, y1, step, top) = (number(1), number(2), number(3), number(4), number(5).max(8.), number(6));
+    // Each cell: the floor below `top`, in steps of 32 units down (0-9, then a-z), '#' where `top`
+    // itself is inside something, '.' where there is nothing within 1200 units.
+    println!("floor below z {top}, {step} units a cell; rows from y {y1} down to {y0}, columns from x {x0} to {x1}");
+    let mut y = y1;
+    while y >= y0 {
+        let mut row = String::new();
+        let mut x = x0;
+        while x <= x1 {
+            let from = vec3(x, y, top);
+            let hit = solid.sweep(from, from - Vec3::Z * 1200., vec3(8., 8., 1.));
+            row.push(if hit.start_solid {
+                '#'
+            } else if hit.fraction >= 1. {
+                '.'
+            } else {
+                let band = (hit.fraction * 1200. / 32.) as u32;
+                char::from_digit(band.min(35), 36).unwrap_or('?')
+            });
+            x += step;
+        }
+        println!("{y:6.0} {row}");
+        y -= step;
+    }
+    Ok(())
 }
 
 /// With no window: run the real player along a line and say how far it got. Takes a map, a start,
