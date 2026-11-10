@@ -1629,6 +1629,14 @@ impl Binding<'_> {
                 self.world.ents[id].durability = Some(float(a));
                 return done;
             }
+            // A trigger set off by any damage: one with no health of its own goes at the first hit.
+            "triggerondamage" => {
+                let e = &mut self.world.ents[id];
+                if float(a) != 0. && e.volume.is_some() && e.durability.is_none() {
+                    e.durability = Some(f32::MIN_POSITIVE);
+                }
+                return done;
+            }
             _ => {}
         }
         if id == self.world.cam_object && name == "load" {

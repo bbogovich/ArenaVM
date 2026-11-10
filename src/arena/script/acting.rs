@@ -327,6 +327,11 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
                 world.ents[id].durability = Some(health);
             }
         }
+        // A trigger marked `destructible` or `triggerondamage` with no health goes at the first hit.
+        let marked = |key: &str| e.iter().any(|(k, v)| k.eq_ignore_ascii_case(key) && v.trim() != "0");
+        if world.ents[id].volume.is_some() && world.ents[id].durability.is_none() && (marked("destructible") || marked("triggerondamage")) {
+            world.ents[id].durability = Some(f32::MIN_POSITIVE);
+        }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
         world.ents[id].dispenser = dispensers.entry(path.clone()).or_insert_with(|| super::arsenal::dispenser_of(assets, &path)).clone();
         let pickup = pickups.entry(path.clone()).or_insert_with(|| super::arsenal::pickup_of(assets, &path)).clone();

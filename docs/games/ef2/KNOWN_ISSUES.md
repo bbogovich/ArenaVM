@@ -35,6 +35,9 @@ What a drive could not do as a player:
 - `m1l1a-borg_sphere`: power coupling 1, which drops `forcefield_green3`, sits in a shaft reached
   only by crawling through the hole the plasma conduit by Chell's cell leaves; effect emitters there
   were solid and blocked the hole (fixed). The drive now plays the level to its exit into `m1l1b`.
+- `m1l1b-borg_sphere`: played to its exit (`scripts/drives/m1l1b-borg_sphere.drive`) once characters
+  could set off triggers flagged for them (Chell's elevator console) and conduits' damage triggers
+  with no health answered to shots.
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

@@ -6,7 +6,7 @@
 | Reached from | [`m1l1a-borg_sphere`](m1l1a-borg_sphere.md), through its `trigger_changelevel` |
 | Leads to | [`m1l1c-borg_sphere`](m1l1c-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1b-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts |
-| ArenaVM status | Not played through. `--arena-visit-check` stops with 2 triggers left; the elevator ride waits on Chell (see below). |
+| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/m1l1b-borg_sphere.drive`, November 2026): RescueChang done, `m1l1c` loads at 215 s. |
 
 ## What happens
 
@@ -70,14 +70,21 @@ from `m1l1a`.
 
 ## ArenaVM status
 
-- November 2026, real game loop (being driven; see `scripts/drives/` when it lands): after the
-  opening, the player is shut between the two `forcefield_green3` fields. Shooting the plasma
-  conduit on the east wall (`plasmaConduit1`) opens a crouch-high way behind its pipes to the room
-  with distribution node 1 and `powerCoupling3`, which drops both fields. The yellow field falls to
-  the tricorder on `forceFieldPanel_1`, and the elevator now descends with Chell at the console:
-  her console trigger (`seq_chang_elevator_chell_console`, spawnflags 12) answers only to
-  characters, and ArenaVM's triggers answered only to the player (fixed: spawnflag 8 lets
-  characters set a touch trigger off, 1 keeps the player out).
+- November 2026, real game loop (`scripts/drives/m1l1b-borg_sphere.drive`, no teleports, no god
+  mode): after the opening the player is shut between the two `forcefield_green3` fields.
+  Shooting the plasma conduit on the east wall (`plasmaConduit1`) opens a crouch-high way behind its
+  pipes to the room with distribution node 1 and `powerCoupling3`, which drops both fields. The
+  yellow field falls to the tricorder on `forceFieldPanel_1`; the elevator descends once Chell
+  reaches its console. Below, the drive crosses the electrified pit on a pipe, drops the second
+  yellow field with the tricorder, shoots power coupling 1 (green field into Chang's room down),
+  walks into Chang's room (RescueChang done at 143 s), shoots the plasma conduit by the lift and
+  crawls its tubes to power coupling 2 (the green field up top down), rides the lift back up and
+  walks into the `trigger_changelevel`; `m1l1c-borg_sphere` loads at 215 s.
+- Engine faults fixed on the way: Chell's console trigger (`seq_chang_elevator_chell_console`,
+  spawnflags 12) answers only to characters, and ArenaVM's triggers answered only to the player
+  (now spawnflag 8 lets characters set a touch trigger off, 1 keeps the player out); and the
+  damage triggers on the plasma conduits have no health, only `destructible` or a script's
+  `triggerondamage`, which ArenaVM didn't read, so shots did nothing (now any hit sets them off).
 
 - `--arena-visit-check m1l1b-borg_sphere` (staged, not a play-through): the opening cinematic runs
   first, then the check visits the triggers from 43 s. RescueChang is shown at 69 s and

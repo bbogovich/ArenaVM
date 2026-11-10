@@ -213,7 +213,8 @@ none is available here yet.
 - Touch triggers (`trigger_once`, `trigger_multiple`) read two spawnflags, inferred from how the
   maps use them: 1 keeps the player from setting one off (the damage triggers on couplings and
   conduits carry it) and 8 lets characters set it off (a console a teammate walks to, small doors
-  creatures open). The other bits (4, 16, 32) aren't read.
+  creatures open). The other bits (4, 16, 32) aren't read. A trigger with no health that is
+  marked `destructible` or `triggerondamage` (by the map or a script) goes off at the first hit.
 - Shots, beams, scans and characters' sight pass through player and monster clips that aren't also
   solid, as Quake 3's shot mask does (an inline model's clip brushes, such as a forcefield's, still
   stop them).
