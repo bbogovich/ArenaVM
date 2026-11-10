@@ -46,10 +46,16 @@ Play a mission start to finish, then the campaign.
 | 0.8.8 (`2419813`) | Version for the work above; app `ArenaVM-ef2-0.8.8` built locally | [packaging](../build/packaging.md) |
 | after 0.8.8 (`425d449`) | `ARENAVM_DRIVE` and `--arena-floor-map`: training 1 to 3 played to their exits in the real loop; `isplayeronground`; driven ladder climbing; puzzles from map keys, the failed-thread fix; the tricorder scan and its captions; shot hit margins; `turntoangle` past 180; `spawnnow` of items with no skeleton; the visit check visits puzzles and takes mission 1 to `m2l1` | [drive routes](../features/drive-routes.md), [puzzles and tricorder scanning](../features/puzzles-scanning.md) |
 | after 0.8.8 (`33c204b`) | A waiting conversation choice and the tricorder view modes kept in saves; the skill level scales harm to the player | [saves](../features/saves.md), [skill levels](../features/skill-levels.md) |
+| after 0.8.8 (`f8f4d3a`, `ae0249c`) | Training 1's crouch-jump crates and training 3's night-vision cave driven with no teleport (route faults, not engine faults) | [drive routes](../features/drive-routes.md) |
+| after 0.8.8 (`09d4e3d`) | Items and static models made in play drawn; `ef2_minigame2`'s pickups spawn in the real loop | [rendering](../architecture/rendering.md#models-made-in-play) |
+| after 0.8.8 (`3b6cc31`) | Shots, beams, the scan and sight pass clip brushes that aren't solid | [collision and movement](../architecture/collision-movement.md#shots-and-clip-brushes) |
+| after 0.8.8 (`e212c35`) | Scenes skipped with Esc or the drive's `skip` | [scene skipping](../features/scene-skipping.md) |
+| after 0.8.8 (`ce059f9`) | `m1l1a` driven in the real loop to Chell's release; stops at a forcefield whose coupling wasn't found in sight | [drive routes](../features/drive-routes.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
 piece. As of `7e1b76e` the opening runs without hands from the training levels through
 `m0-intro` into `m1l1a`, and the credits run to their end. Since `425d449` training 1 to 3 are
-played to their exits in the real loop from player actions (with one teleport in each of
-training 1 and 3), and the staged visit check takes mission 1 from `m1l1a` to `m2l1-sfa`. See [implementation status](../implementation-status.md) and
+played to their exits in the real loop from player actions (with no teleports since
+`ae0249c`), and the staged visit check takes mission 1 from `m1l1a` to `m2l1-sfa`. Since
+`ce059f9` the real loop plays `m1l1a` as far as Chell's release. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

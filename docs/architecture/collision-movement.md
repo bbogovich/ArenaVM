@@ -7,7 +7,7 @@ falling damage added in [7 Game](../implementation-plan/phase-7-game.md). Files:
 
 | File | Role |
 |---|---|
-| `src/collision.rs` | Continuous box sweeps against convex brush hulls and patch facets, plus dynamic colliders (doors, script-moved entities, characters) |
+| `src/collision.rs` | Continuous box sweeps against convex brush hulls and patch facets, plus dynamic colliders (doors, script-moved entities, characters); since `3b6cc31` a shot's sweep that passes clip brushes |
 | `src/movement.rs` | The player body: fixed 120 Hz steps, ground detection, stepping, sliding, jumping, swimming, ladders, landing speed |
 
 ## Architecture Overview
@@ -17,7 +17,7 @@ tessellated patches. Each frame the game loop adds what moves:
 
 | Layer | Set by | Contents |
 |---|---|---|
-| Static | `World::from_bsp` | World brushes and patch facets |
+| Static | `World::from_bsp` | World brushes whose contents match the player's mask (solid, or player clip) and patch facets; since `3b6cc31` each hull is marked clip only when its brush isn't solid (`clip_only`) |
 | Dynamic | `set_dynamic` (from `apply_collision` in the game loop) | Door hulls (`Movers::colliders`) and solid script entities (`script::world::World::colliders`): inline models, solid props |
 | Bodies | `set_bodies` | Characters near the player (`World::body_colliders`) |
 | Body height | `set_body_height` | The player's current height: `profile.body` or `profile.crouched_body` |
@@ -84,7 +84,45 @@ checks, with no body, keep it true.
 
 `--arena-floor-map` (`script::floor_map`) sweeps a small box (8 by 8 by 1 half-extents) down from
 a height over a grid with the same `collision::World`, doors and solid script entities included,
-to print floor heights for planning a route.
+to print floor heights for planning a route. Clip brushes are in that collision, so they show in
+the floor map as floor or `#` though nothing is drawn there.
+
+### Shots and clip brushes
+
+The player's collision world holds clip brushes as well as solid ones: brushes that stop bodies
+but have no solid contents, such as a moveclip pillar in front of something the player must
+shoot. Before `3b6cc31` shots were traced with `sweep` against that same world, so a clip stopped
+them: in `m1l1a` the phaser never reached a power coupling behind one, and the way on stayed
+shut.
+
+Since `3b6cc31`, `World::from_bsp_mask` records, for each static hull, whether its brush's
+contents lack the solid bit (`clip_only`; patch facets are never clip only), and
+`World::shot_sweep` is `sweep` with those hulls left out, as the Quake 3 family's shot mask leaves
+clips out (**inferred** for EF2: the original's masks are in its code). Dynamic colliders (doors,
+inline models, solid script entities) and bodies are swept as before, so an inline model's clip
+brushes, such as a forcefield's, still stop a shot. Movement is unchanged: bodies are still swept with
+`sweep`.
+
+| Trace | Caller | Sweep |
+|---|---|---|
+| The player's hitscan shots | `arsenal::trace` | `shot_sweep` |
+| The face a projectile hit | `arsenal::tick_flying` | `shot_sweep` |
+| The tricorder scan's first wall | `arsenal::scan_target` | `shot_sweep` |
+| A beam effect's end | `fx::shot_end` | `shot_sweep` |
+| A character's sight of another | `brain::Context::sees` | `shot_sweep` |
+| A character's shot | `brain::fire` | `shot_sweep` |
+| The player's body, ledges, the floor map | `movement.rs`, `floor_map` | `sweep`, `body_trace`, `ledge_trace` |
+
+```mermaid
+flowchart LR
+    B["map brush"] --> M{"contents & mask"}
+    M -->|"solid bit set"| H["hull, clip_only false"]
+    M -->|"clip, not solid"| C["hull, clip_only true"]
+    H & C --> SW["sweep: bodies, movement"]
+    H --> SS["shot_sweep: shots, beams,<br/>scan, sight"]
+    D["dynamic colliders and bodies<br/>(doors, inline models)"] --> SW
+    D --> SS
+```
 
 ## Key Symbols
 
@@ -93,6 +131,8 @@ to print floor heights for planning a route.
 | `World` | `collision.rs` | Static tree plus dynamic layers |
 | `World::from_bsp`, `actor_world` | `collision.rs` | Build from a map (`actor_world` for characters) |
 | `World::sweep`, `sweep_except`, `body_trace`, `body_clear` | `collision.rs` | Box traces |
+| `World::shot_sweep` | `collision.rs` | A box trace that passes clip hulls with no solid contents: shots, beams, the scan, sight (since `3b6cc31`) |
+| `World::clip_only` (private) | `collision.rs` | Per static hull: a clip brush that isn't solid (since `3b6cc31`) |
 | `World::set_dynamic`, `set_bodies`, `set_body_height`, `crouched`, `room_for` | `collision.rs` | Per-frame layers and the body |
 | `Collider` | `collision.rs` | One movable shape: `model`, `triangles`, `box_bounds`, `translated`, `contains`, `touches`, `rider_feet` |
 | `Trace` | `collision.rs` | Fraction, end, normal, start/all solid |
@@ -113,6 +153,7 @@ to print floor heights for planning a route.
 impl World {
     pub fn from_bsp(map: &Bsp) -> Result<Self>;
     pub fn sweep(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace;
+    pub fn shot_sweep(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace;   // clips that aren't solid let it through (3b6cc31)
     pub fn set_dynamic(&mut self, colliders: Vec<Collider>);
     pub fn set_bodies(&mut self, bodies: Vec<Collider>);
     pub fn set_body_height(&self, height: f32);       // a Cell: callable through &World
@@ -131,7 +172,8 @@ impl FixedClock {
 #[derive(Default)]
 pub struct Controls { pub wish: Vec2, pub face: Option<(f32, f32)>, pub teleport: Option<Vec3>,
                       pub jump: bool, pub crouch: bool, pub use_pressed: bool, pub use_held: bool,
-                      pub fire: Option<u8>, pub weapon: Option<usize> }
+                      pub fire: Option<u8>, pub weapon: Option<usize>,
+                      pub skip: bool }                   // skip since e212c35
 // src/arena/script/mod.rs
 pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
 ```
@@ -141,10 +183,12 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0
 | Symptom | Check |
 |---|---|
 | The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
-| Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. A walkway missing from it may not be solid. |
+| Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. Use cells of about 20 units: narrow beams and walkways fall between 50-unit cells (`ent-training3`'s beam walkway shows at 20 and not at 50). |
 | A level waits on `isplayeronground` | `World::player_grounded` comes from `Player::grounded` each frame (since `425d449`); flying (V) makes it false. |
 | A driven player sticks | The drive prints `gave up on '<step>'` and the solid entities just ahead (`World::solid_at`); `ARENAVM_TRACE_FEET=1` shows where it stopped. Doors close 3 s after opening, so a late arrival meets a closed door. |
 | A gap or jump seems wrong | `--arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` runs the real physics and prints distance, end point, highest feet and the hardest landing. |
 | Where exactly am I? | `ARENAVM_TRACE_FEET=1` prints feet, vertical speed and ground/air every frame. The overlay shows feet, velocity, grounded, crouched and ladder speed. |
 | A door doesn't block | `--arena-walk-check` tests every door closed and open: 63 of 751 don't test as blocking when closed (not yet checked whether by design). |
+| A shot stops in mid-air, or a target behind an invisible wall can't be hit | Since `3b6cc31` shots pass clip brushes that aren't solid. Still stopped: is the blocker a solid brush, or an inline model (a forcefield's clip brushes stop shots)? The floor map shows clips as floor or `#`. |
+| A character sees or shoots through a wall | `brain::Context::sees` and `brain::fire` use `shot_sweep`: a clip with no solid contents doesn't block sight. |
 | A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). |

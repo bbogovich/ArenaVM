@@ -104,6 +104,7 @@ nav:
       - "Gameplay database": features/gameplay-database.md
       - "Fixed-camera levels": features/fixed-camera-levels.md
       - "Skill levels": features/skill-levels.md
+      - "Scene skipping": features/scene-skipping.md
       - "Drive routes": features/drive-routes.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md

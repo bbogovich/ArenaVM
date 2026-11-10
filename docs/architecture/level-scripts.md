@@ -142,6 +142,14 @@ or `angles` say. `World::played_through_camera()` is true when a camera is cued 
 player drawn, fighting and with the HUD. Feature page:
 [fixed-camera levels](../features/fixed-camera-levels.md).
 
+### Skipping scenes
+
+Since `e212c35`, `skipthread <name>` (no longer in `LATER`) keeps the thread a skip runs in
+`World::skip_thread`; `Null` or an empty name clears it. `World::skip_scene` runs it once, and
+only while a scene holds the player (`World::cinematic` or `World::frozen`); the game loop calls it
+for Esc or Start with no menu open (the key **assumed**) and for a drive's `skip` step. It isn't
+saved. Feature page: [scene skipping](../features/scene-skipping.md).
+
 ### Sounds
 
 `playsound` queues a one-shot `Event::Sound` at the entity. Since `360c147` `loopsound` keeps a
@@ -233,8 +241,12 @@ keys (`Ent::key` reads them case-insensitively). `World::hurt` (in `acting.rs`) 
 when no member of its group is left alive, the group's `groupdeaththread`. Spawners keep the
 commands for what they spawn under `spawnkey:` keys (`acting::SPAWN_KEY`); `acting::spawn_from`
 makes the character and replays them, and `spawnnow` returns it. Since `425d449` a model with no
-skeleton that is an item spawns as a pickup (not drawn yet), and `spawneffectname` is kept as the
-spawner's `spawneffect` key and played as a `displayeffect` on what it spawns. Feature page:
+skeleton that is an item spawns as a pickup, and `spawneffectname` is kept as the spawner's
+`spawneffect` key and played as a `displayeffect` on what it spawns. Since `09d4e3d` a spawner's
+`modelname` is read from inside `models/`, and a model with no skeleton made in play, by a spawner
+or a script's `spawn`, is drawn: `acting::show_prop` sets `Ent::prop` and queues it in
+`World::new_props` for the renderer ([rendering](rendering.md#models-made-in-play)). The headless
+checks clear the queue each step, as they do `new_bodies`. Feature page:
 [death threads and spawning](../features/death-threads.md).
 
 ### Headless checks
@@ -284,6 +296,8 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow` | `world.rs` | Death and group death threads; case-insensitive keys; destroyed triggers; things following paths |
 | `World::hurt`, `World::aim_point` | `acting.rs` | Damage and death; the aim hook's target |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
+| `show_prop`, `Ent::prop`, `World::new_props` | `acting.rs`, `world.rs` | A model with no skeleton made in play, to be drawn; those the renderer hasn't built yet (since `09d4e3d`) |
+| `World::skip_thread`, `skip_scene` | `world.rs` | The thread a skip runs (`skipthread`); skipping the scene (since `e212c35`) |
 | `World::colliders`, `solid_places`, `carried`, `transforms`, `render_id`, `fades` | `world.rs` | What collision and drawing need (`render_id` none for hidden, faded-out or other view mode); what is fading, by renderer id |
 | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME` | `world.rs` | Opacity and its fade; the transport effects' 1.5 s |
 | `Ent::beam`, `beam_shader`, `World::beams` | `world.rs` | Transporter beams: shader and start; the kind-to-shader match; beams under way |
@@ -351,6 +365,7 @@ impl World {
     pub fn scan_lines(&self, id: usize) -> Vec<String>;   // Description1..3 string keys
     pub fn set_skill(&mut self, skill: f32);              // 0 easy .. 3 very hard
     pub fn solid_at(&self, points: &[Vec3]) -> Vec<String>;
+    pub fn skip_scene(&mut self) -> bool;                 // false: no skip thread, or no scene (e212c35)
 }
 pub struct World {
     // …
@@ -367,11 +382,14 @@ pub struct World {
     pub player_grounded: bool,       // isplayeronground; kept by the game loop
     pub skill: f32,                  // 0..3, the setting `skill`
     pub player_damage_scale: Option<f32>,   // SkillLevel-PlayerDamage at that level
+    pub skip_thread: String,         // what skipping the scene runs; empty: none (e212c35)
+    pub new_props: Vec<usize>,       // models made in play the renderer hasn't built (09d4e3d)
 }
 pub struct Ent {
     // …
     pub view_mode: Option<String>,   // drawn only in this view mode (`viewmode`)
     pub size: Option<(Vec3, Vec3)>,  // a box round the origin from `setsize`
+    pub prop: bool,                  // made in play with no skeleton; drawn as a placed model (09d4e3d)
 }
 pub struct Branch { pub name: String, pub question: String, pub options: Vec<(String, String)> }
 pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-case name
@@ -381,6 +399,7 @@ impl Ent {
 }
 // acting.rs
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize>;
+pub fn show_prop(world: &mut World, id: usize);   // since 09d4e3d
 pub const SPAWN_KEY: &str = "spawnkey:";
 impl World {
     pub fn aim_point(&self, solid: Option<&Solid>, eye: Vec3, reach: f32) -> Option<Vec3>;
@@ -405,6 +424,8 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0
 | What is the script waiting for, in play? | Caps Lock overlay: the first eight threads; F8 dump: all of them. |
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |
 | A conversation stalls | Since `ad04fa1` `branchdialog` runs. `Branch dialog <name> isn't in the data` means no `.blg` defines it. In the visit check, look for `chooses n of …`; try another option with `ARENAVM_CHOICE=n`. |
+| Esc doesn't skip a scene | Has the script given a `skipthread` (and not cleared it with `Null`)? Is a scene holding the player (`cinematic` or frozen)? Esc is ignored in a `--frames` run; use the drive's `skip`. |
+| A spawner's thread retries for ever | `spawnnow` returned `NULL`: no `modelname`, or a model that is neither skeletal nor an item. Paths are read from inside `models/` since `09d4e3d`. |
 | A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. A camera with `watch` set ignores its angles. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |

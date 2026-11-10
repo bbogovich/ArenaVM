@@ -84,9 +84,11 @@ flowchart TD
 | Hand test: `ef2_minigame2` from the Secrets screen (with `g_secretcount` at least 35) | The player is seen running and fighting; cameras switch at the triggers |
 | `scripts/check.sh` | Passes; ordinary scenes are unchanged |
 
-Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): movement is relative to the player's facing; the
-`ef2_minigame2` pickups aren't drawn. They didn't appear at all until `425d449`: `spawnnow`
-refused a model with no skeleton, and the pickups are such models. They now spawn and can be
-picked up, but nothing draws them yet ([death threads and spawning](death-threads.md)). `bde9ede` ("Play
+Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): movement is relative to the player's facing. The
+`ef2_minigame2` pickups didn't appear at all until `425d449`: `spawnnow` refused a model with no
+skeleton, and the pickups are such models. Since `09d4e3d` they beam in, are drawn in their own
+skin and can be picked up (checked with a capture); in the real loop they had also failed to
+spawn because the spawners name them from inside `models/`
+([death threads and spawning](death-threads.md)). `bde9ede` ("Play
 levels seen through fixed cameras: draw the player, watch, switch cameras"), after 0.8.7; in
 0.8.8.

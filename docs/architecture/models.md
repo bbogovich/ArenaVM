@@ -25,6 +25,14 @@ from the `/*QUAKED <class> ...*/` comments the data's TIKI files carry for their
 entity with `make_static 1` was already merged into the world by the map compiler
 (`baked_into_map`) and is not drawn again.
 
+### Paths from inside `models/`
+
+Scripts and spawners name models from inside `models/` (`item/…tik`), while definitions are read
+by their full path. Since `09d4e3d` a spawner's `modelname` gets `models/` put in front when it
+lacks it (`acting::spawn_from`, backslashes turned to slashes), as does the path
+`Placement::spawned` loads; `fx::model_path` already did the same for effects. Before, a spawner's
+item wasn't found as a pickup, so `spawnnow` returned nothing.
+
 ### Data flow
 
 ```mermaid
@@ -54,6 +62,16 @@ flowchart TD
     F --> G["Track::advance → ClipEvents<br/>(first, last, every, frame N)"]
     G --> H["Actor::skin → global pose → skinned mesh"]
 ```
+
+### Surface skins in a setup block
+
+In `setup { }`, `surface <name> shader <shader>` gives a surface its skin. A definition may name
+the same surface again in the same block to give it further skins (an item's taken state, say),
+used by `surface … +skin1` and the like. Since `09d4e3d`, `parse` keeps the first shader named
+for a surface within one block as its default skin, and ignores later ones in that block; a later
+block, such as the including file's, still overrides it. Before, the last one won, and items made
+in play showed their taken skin. The further skins themselves aren't kept or used (screen skins
+are a known gap).
 
 ### Head meshes (`replacesurface`)
 
@@ -87,7 +105,8 @@ flowchart LR
 |---|---|---|
 | `class_index` | `arena/models.rs` | Entity class → TIKI path, from `/*QUAKED` comments |
 | `entity_model`, `baked_into_map`, `is_item_class`, `is_live` | `arena/models.rs` | What an entity draws and how |
-| `expand`, `parse`, `Parsed` | `arena/models.rs` | TIKI text to facts; last statement wins |
+| `expand`, `parse`, `Parsed` | `arena/models.rs` | TIKI text to facts; last statement wins, except a surface named again in one `setup` block, which keeps its first shader (since `09d4e3d`) |
+| `Placement::spawned`, `Model::load` | `decorations.rs` | A model made in play, its path read from inside `models/`; a definition's resting model, shared with the level load (since `09d4e3d`) |
 | `skeleton_for` | `arena/models.rs` | Skeleton with surface replacements |
 | `vertex_clip`, `vertex_bounds` | `arena/models.rs` | TAN clips for props; resting bounds (used for prop solidity) |
 | `load`, `census`, `explain` | `arena/models.rs` | Load one; load all (`--arena-check`); explain one (`--arena-model`) |
@@ -110,7 +129,7 @@ flowchart LR
 pub fn class_index(assets: &mut Assets) -> Result<BTreeMap<String, String>>;
 pub fn entity_model(e: &BTreeMap<String, String>, classes: &BTreeMap<String, String>) -> Option<String>;
 pub fn expand(assets: &mut Assets, path: &str) -> Result<String>;
-pub fn parse(text: &str) -> Result<Parsed>;
+pub fn parse(text: &str) -> Result<Parsed>;   // Parsed::skins: surface → default shader
 pub fn skeleton_for(assets: &mut Assets, parsed: &Parsed, file: &str) -> Result<Skeleton>;
 pub fn explain(assets: &mut Assets, path: &str) -> Result<()>;
 // arena/actors/rig.rs
@@ -142,6 +161,8 @@ impl Object {
 |---|---|
 | A model fails or draws nothing | `arenavm --data <discs> --arena-model <path.tik>` explains it: skeleton, scale, first clips, hidden surfaces. `--arena-check` ends with the model census. |
 | Distorted or exploded face | A replacement surface's bones didn't map by name (`skeleton_for`). |
+| An item shows the wrong skin (its taken state) | Is the surface named twice in one `setup` block? The first is the default since `09d4e3d`. `--arena-model <path>` lists the surfaces. |
+| A spawner makes nothing, and its thread retries | Its `modelname` is read from inside `models/` since `09d4e3d`; check the path under `models/` with `--arena-model`. |
 | A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
 | A face never moves | Its `.skm` didn't load: `ARENAVM_TRACE_FACE` shows `shapes in rig 0`. Before `62df245` every file was refused for its `-1` entries ([lip-sync](../features/lip-sync.md)). |
 | A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |

@@ -83,6 +83,12 @@ open ([branching dialogue](../features/branching-dialogue.md)). `World::view_mod
 hand ([tricorder view modes](../features/tricorder-view-modes.md)). `Branch` derives `Serialize`
 and `Deserialize` for this.
 
+Since `09d4e3d`, when `apply` re-creates an entity the level didn't have (something made in play)
+whose `model` key names a `.tik` and which has no actor, it calls `acting::show_prop`, so the
+item or static model is drawn again after loading ([rendering](rendering.md#models-made-in-play)).
+The scene's skip thread (`World::skip_thread`, since `e212c35`) isn't saved; saves can't be made
+during a scene.
+
 ## Key Symbols
 
 | Symbol | Role |

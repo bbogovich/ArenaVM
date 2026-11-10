@@ -30,7 +30,9 @@ character. Things that are not characters can also set something off when destro
    `actor` at the spawner's origin and `angle` with the spawn target name, gives it a body when
    the model has a skeleton, then sends it each `spawnkey:` command as if a script had said it.
    Since `425d449` a model with no skeleton that is an item (`pickup_of`) is spawned too: class
-   `item`, not solid, with its pickup, but not drawn yet. A spawner's `spawneffectname` is kept
+   `item`, not solid, with its pickup; since `09d4e3d` it is drawn (`show_prop`;
+   [rendering](../architecture/rendering.md#models-made-in-play)), and `modelname` is read from
+   inside `models/`, as scripts write it. A spawner's `spawneffectname` is kept
    and played on the new entity as a `displayeffect`. `spawnnow` returns the new entity, or
    `NULL` when there is no model, or the model is neither skeletal nor an item.
 6. **Destroyed triggers.** A trigger with `triggerondeath` set (not `0`) and a durability is not
@@ -61,7 +63,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid`, `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow`, `followpath`, `nouse` in `Binding::method`; `killtarget` in `World::fire_one`; path following in `World::tick` |
-| `src/arena/script/acting.rs` | `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY` |
+| `src/arena/script/acting.rs` | `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
 | `src/arena/script/mod.rs` | `fight_check`; `visit_level` with `ARENAVM_VISIT_FIGHT` |
 
 ## Why

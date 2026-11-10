@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `33c204b`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `ce059f9`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -12,7 +12,7 @@ Modules are grouped by who wrote them and who uses them:
 | Module | File | What it does |
 |---|---|---|
 | `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check`, `--arena-floor-map` |
-| `arena::drive` | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the real game loop; prints steps, objectives and scans |
+| `arena::drive` | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the real game loop (`skip` since `e212c35`); prints steps, objectives and scans |
 | `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, weapon effects and the view-mode tint drawn, the player's body and HUD in fixed-camera levels, script sound loops to the audio, secrets counted into the settings, the skill level and the player's footing handed to the world, the tricorder scan and its captions, the drive's controls, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`, the weapon, sound and walk hooks; `--arena-sweep`, `--arena-walk-check` |
 | `arena::movers` | `src/arena/movers.rs` | Doors, teleporters and level exits from the map's own keys |
 | `arena::gameplay` | `src/arena/gameplay.rs` | Gameplay databases (`global/*.gdb`): objects by name, values, children; characters' archetype figures |
@@ -51,13 +51,13 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
+| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |
-| `decorations` | `src/decorations.rs` | Placed models: from Alice's map scripts, or from entities for other games | yes |
+| `decorations` | `src/decorations.rs` | Placed models: from Alice's map scripts, or from entities for other games; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
 | `visibility` | `src/visibility.rs` | Leaf and PVS data; unknown viewpoints fail open | — |
-| `collision` (+ `collision/`) | `src/collision.rs` | Continuous box sweeps against brush and patch hulls and dynamic colliders | yes (body height) |
+| `collision` (+ `collision/`) | `src/collision.rs` | Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`) | yes (body height) |
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
 | `tan` | `src/tan.rs` | TAN version 2 vertex animation | yes (detail) |
@@ -188,7 +188,7 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
-| `scripts/drives/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`) |
+| `scripts/drives/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`; no teleports since `ae0249c`), `m1l1a-borg_sphere` (since `ce059f9`) |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |

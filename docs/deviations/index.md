@@ -152,6 +152,8 @@ marked "assumed" where it is defined.
 | The scan's box round a thing with no shape | 32 units round a placed model's origin; 16 round a puzzle with no model or `setsize` | `scan_target`, `src/arena/script/arsenal.rs` | `425d449` |
 | A shot reaching a shootable volume set into a wall | Hit when the shot meets the wall within 48 units of it (`ent-training3`'s cracks sit 33 units behind their rock); 2 units for anything else | `trace`, `src/arena/script/arsenal.rs` | `425d449` |
 | Falls at other skill levels | Not scaled by `SkillLevel-PlayerDamage`, as armour doesn't soften them; the database names player damage only | `World::hurt_at`, `src/arena/script/acting.rs` | `33c204b` |
+| The key that skips a scene | Esc, or a controller's Start, when no menu is open; the data names no key | The Esc branch in `run`, `src/arena/viewer.rs` | `e212c35` |
+| How `SnipeEnemy` reads its arguments | The first is the aim time in seconds (2 if absent), then one shot; it fails when the enemy leaves sight | `Context` in `src/arena/script/brain.rs` | `9a95dae` |
 
 ## Open questions
 
@@ -160,6 +162,7 @@ marked "assumed" where it is defined.
 | The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`) | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
 | Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
 | In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
+| In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | Nothing: no standing place in sight of it was found, so the drive stops there (`ce059f9`). Whether ArenaVM treats as solid something the game doesn't, or the coupling is destroyed some other way (splash damage, say), isn't established | `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -171,6 +174,10 @@ marked "assumed" where it is defined.
 | The tricorder's scan takes a puzzle in its sights before a described thing in front of it, and shows an archetype's `Description1` to `3` | `scan_target`, `src/arena/script/arsenal.rs`; `World::scan_lines` (`425d449`) |
 | A puzzle whose timer screen is `emptyhud` shows no progress bar | `World::puzzle_shows_timer` (`425d449`) |
 | A spawner's `spawneffectname` plays on what it spawns as a script's `displayeffect` would | `acting::spawn_from` (`425d449`) |
+| A spawner's `modelname`, and a model a script spawns, are paths from inside `models/` (the scripts write them so) | `acting::spawn_from`, `Placement::spawned`, `src/decorations.rs` (`09d4e3d`) |
+| A surface named again in the same `setup` block gives further skins, not a new default: the first shader is the default; a later block still overrides | `models::parse`, `src/arena/models.rs` (`09d4e3d`) |
+| Shots, beams, the scan and characters' sight and shots pass clip brushes with no solid contents, as the Quake 3 family's shot mask does; EF2's own masks are in its code | `collision::World::shot_sweep`, `src/collision.rs` (`3b6cc31`) |
+| A skip thread runs only while a scene holds the player (a cinematic or a frozen player), once | `World::skip_scene`, `src/arena/script/world.rs` (`e212c35`) |
 | Settings scripts ask for other than `skill` answer 0 or empty text | `getcvarfloat`, `getcvarint`, `getcvar` in `Binding::command` (`33c204b`) |
 | When group members carry different `groupdeaththread`s, the last one told runs | `World::died`, `src/arena/script/world.rs` |
 | A start with no `targetname` is the default arrival when a spawn spot is missing or unknown | `World::arrive`, `src/arena/script/world.rs` |

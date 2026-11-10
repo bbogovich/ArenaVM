@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `33c204b` (0.8.8 plus two commits); anything inferred or assumed is marked so.
+against `arenavm` at `ce059f9` (0.8.8 plus nine commits); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -20,7 +20,7 @@ against `arenavm` at `33c204b` (0.8.8 plus two commits); anything inferred or as
 | Saves | 7 | 0.8.0, `ce446af`, `33c204b` | [saves](saves.md) |
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
-| Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e` | [death-threads](death-threads.md) |
+| Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e`, spawned items drawn since `09d4e3d` | [death-threads](death-threads.md) |
 | Lip-sync and face morphs | 6 | 0.7.0, `62df245` | [lip-sync](lip-sync.md) |
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
 | Branching dialogue | 6, 7 | `ad04fa1`, saved since `33c204b` | [branching-dialogue](branching-dialogue.md) |
@@ -39,7 +39,8 @@ against `arenavm` at `33c204b` (0.8.8 plus two commits); anything inferred or as
 | Gameplay database | 6 | `2c54ed7` | [gameplay-database](gameplay-database.md) |
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
-| Drive routes (real-loop play) and the floor map | 7 | `425d449` | [drive-routes](drive-routes.md) |
+| Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
+| Drive routes (real-loop play) and the floor map | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

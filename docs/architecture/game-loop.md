@@ -28,7 +28,7 @@ dressed, one `acting::tick` to pose everyone. `start(level)` makes the camera fr
 
 ```mermaid
 flowchart TD
-    A["input.update; menus pause play<br/>(scripted screens don't)"] --> B["Esc / Start: game menu"]
+    A["input.update; menus pause play<br/>(scripted screens don't)"] --> B["Esc / Start: skip a scene that has<br/>a skipthread, else game menu"]
     B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings"]
     C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face, jump, crouch,<br/>use, fire, weapon, tp)"]
     DR --> D{"flying (V)?"}
@@ -103,6 +103,16 @@ Since the `ac76418` merge, also before drawing:
 | Transporter beams | `World::beams` | `Scene::prepare_beam` per shader, then `Scene::beams` | [transporter beam](../features/transporter-beam.md) |
 | The script's sky camera, if any | `World::sky_view` | `Scene::set_sky_view` | [skies](../features/skies.md) |
 
+`dress_new_bodies` also gives the renderer what was made in play: characters from
+`World::new_bodies` (`Scene::add_live`) and, since `09d4e3d`, models with no skeleton from
+`World::new_props` (`Placement::spawned`, then `Scene::add_prop`;
+[rendering](rendering.md#models-made-in-play)). It runs at level load, after restoring a save and
+each frame.
+
+Since `e212c35` Esc or Start with no menu open first offers the scene to `World::skip_scene`, and
+opens the game menu only when there is nothing to skip; a drive's `skip` step does the same
+through `drive::Controls::skip` ([scene skipping](../features/scene-skipping.md)).
+
 Since `b03b4dd`, while drawing: the weapon effects (`fx::draws`) go to `Scene::draw_effects`,
 those in the world after the two `Scene::draw` passes and those over the hands after
 `Scene::draw_overlay`; lines (`World::tracers`) and balls are drawn only for shots and
@@ -166,7 +176,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 |---|---|---|
 | `run` | `viewer.rs` | The loop (async; macroquad) |
 | `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
-| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival |
+| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival; `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
 | `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
@@ -177,7 +187,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
 | `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
-| `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls, what it sees (since `425d449`) |
+| `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`) |
 | `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 

@@ -60,31 +60,35 @@ the name inside the file, the player falling through a rising lift.
 The visit check is staged: it teleports to triggers and kills or damages targets directly, so a
 level can reach its exit there and still not be playable. A drive route (`ARENAVM_DRIVE`, since
 `425d449`) plays the level through the real game loop from player actions, and is how training 1
-to 3 were shown to play to their exits ([drive routes](../features/drive-routes.md)).
+to 3 were shown to play to their exits, with no teleports since `ae0249c`, and `m1l1a` to where it
+is blocked ([drive routes](../features/drive-routes.md)).
 
 ```mermaid
 flowchart TD
     V["visit check reaches the exit<br/>(or the level note says where it stops)"] --> P["plan points: --arena-floor-map,<br/>ARENAVM_TRACE=volumes with --arena-path-check,<br/>the level note's places"]
-    P --> W["write steps in scripts/drives/&lt;map&gt;.drive:<br/>free, go, face, use, hold, climb, fire, weapon, level"]
+    P --> W["write steps in scripts/drives/&lt;map&gt;.drive:<br/>skip, free, go, face, use, hold, climb, fire, weapon, level"]
     W --> R["ARENAVM_DRIVE=@scripts/drives/&lt;map&gt;.drive<br/>arenavm --data &lt;discs&gt; --map &lt;map&gt; --frames 200000"]
     R --> O{"every objective done,<br/>next level reached?"}
     O -->|yes| D["record: level note, KNOWN_ISSUES.md,<br/>commit the route"]
     O -->|"gave up on a step"| Q{"the route or the engine?"}
     Q -->|route| W
     Q -->|engine| F["fix in the engine (Fixing a bug),<br/>then run the route again"]
-    Q -->|"can't tell"| T["tp past it, and record the teleport<br/>and what is not established"]
+    Q -->|"can't tell"| T["end the route there (or, last resort, tp past it);<br/>record what is not established"]
     F --> R
     T --> D
 ```
 
 | Step | Rule |
 |---|---|
-| Start from the level note | `docs/games/<game>/levels/<map>.md` says what the level asks of the player and what the visit check reached. Begin the route with `free`, so the opening scene finishes first. |
+| Start from the level note | `docs/games/<game>/levels/<map>.md` says what the level asks of the player and what the visit check reached. Begin the route with `free`, so the opening scene finishes first; if the opening names a `skipthread`, begin with `skip` then `free` instead (`m1l1a`'s opening drops from 125 s to 6 s; [scene skipping](../features/scene-skipping.md)). |
 | Plan points | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` prints the floor's depth below `ztop` a cell at a time; `ARENAVM_TRACE=volumes` with `--arena-path-check` lists triggers, ladders and terminals. Use `go x y` for walking, `go x y z` to look up or down while walking, `climb x y z` on ladders. |
+| Floor-map resolution | Use cells of about 20 units. At 50, `ent-training3`'s walkway of narrow beams didn't show, and the route was wrongly thought to need a teleport; at 20 it does. Map a small area finely rather than a large one coarsely. |
+| Clip brushes | The floor map and the player's collision include clip brushes, which nothing draws: a moveclip pillar in front of a target, or clip brushes boxed round props (`ent-training1`'s crates). A `go` sticks on them as on a wall; walk round. Since `3b6cc31` shots pass them, so fire at what stands behind ([shots and clip brushes](../architecture/collision-movement.md#shots-and-clip-brushes)). A shot that still stops on nothing visible is worth a look as an engine fault. |
+| Follow the level's way | Before suspecting the engine, read how the level means the player to go: a trigger that removes a clip (`ent-training1`'s pit), a walkway that isn't a straight line. Check heights and jumps with `--arena-path-check` (a crouch-jump rises 85 units, a standing jump 66). |
 | Act as a player | Only player actions: walk, face, Use, hold, crouch, jump, fire, change weapon. Wait for scenes with `free`, for level loads with `level <name>`. `report` prints the dump's first lines where a step's outcome is in doubt. |
 | Read the run | `drive`, `objective` and `scan` lines show each step, each objective and what the tricorder is on. `drive: gave up on '<step>'` names what is in the way. Doors close 3 s after opening, so walk through promptly and straight. |
-| Engine, not route | If a player could do it and the drive can't, find out why before working round it: `isplayeronground` and driven ladder climbing were engine gaps found this way. |
-| Teleports are a last resort | A `tp` step is allowed only where the route, not the engine, is the likely fault or the cause isn't established; say so in the route's comments, the level note and `KNOWN_ISSUES.md`. |
+| Engine, not route | If a player could do it and the drive can't, find out why before working round it: `isplayeronground`, driven ladder climbing, shots stopping on clip brushes and scenes that couldn't be skipped were engine gaps found this way; training 1's crates and training 3's cave were route faults. |
+| Teleports are a last resort | No route uses one since `ae0249c`. Where the cause of a block isn't established, end the route there (as `m1l1a`'s does) rather than teleport; a `tp` past it is allowed only when the route is the likely fault. Either way say so in the route's comments, the level note and `KNOWN_ISSUES.md`. |
 | Record | Commit the route in `scripts/drives/`; update the level note's status and `KNOWN_ISSUES.md`; update this site ([implementation status](../implementation-status.md#levels-that-reach-their-exit-without-hands), [testing](../testing.md#drive-routes)). The gate doesn't run routes, so name the route run in the commit message. |
 
 ## Keeping Alice working

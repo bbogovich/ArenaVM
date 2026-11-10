@@ -25,6 +25,7 @@ Crew talk and walk; enemies fight.
 | After 0.8.7: `entry` and `exit` clip events told from `first` and `last` (`41bf7d0`, `17f8def`); characters' shots shown by their weapon's own effects, effect events on clips run (`b03b4dd`) | `src/arena/actors/rig.rs`, `src/arena/actors/mod.rs`, `src/arena/script/fx.rs` ([actors](../architecture/actors.md#clip-events), [weapon effects](../features/weapon-effects.md)) |
 | After 0.8.7, in 0.8.8: health and vision distance from the character's archetype in `global/gameplay.gdb` (`2c54ed7`) | `src/arena/gameplay.rs`, `src/arena/script/acting.rs` ([gameplay database](../features/gameplay-database.md)) |
 | After 0.8.8: a `turntoangle` past 180 finishes; spawners make items with no skeleton (not drawn) and play `spawneffectname` (`425d449`) | `src/arena/script/acting.rs` ([actors](../architecture/actors.md#death-and-spawning)) |
+| After 0.8.8: models with no skeleton made in play drawn, spawners' paths read from inside `models/` (`09d4e3d`); sight and shots pass clip brushes that aren't solid (`3b6cc31`); `getstage` and the `SnipeEnemy` behaviour (`9a95dae`, not yet run in a level) | `src/arena/script/acting.rs`, `src/render.rs`, `src/collision.rs`, `src/arena/script/brain.rs` ([actors](../architecture/actors.md#state-machines), [rendering](../architecture/rendering.md#models-made-in-play)) |
 
 Result: 1,054 characters across the levels have a state machine; enemies patrol, notice,
 approach and fire. Until `62df245` no character's morph file loaded, so no mouth moved; the developer has since

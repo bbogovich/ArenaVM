@@ -101,8 +101,17 @@ helper nodes, patrol and work, attacks (`doattack`, `simplemelee`, `stationaryfi
 dodging, alarms, leaps, teleports. Conditions about things that don't exist yet (bone damage,
 damage type, incoming fire, being in the way) are false.
 
+Since `9a95dae` two more pieces run. The torso behaviour `SnipeEnemy` (snipers) turns the
+character to its enemy for the first argument's seconds (2 if none), then fires once and
+succeeds; it fails as soon as the enemy is out of sight. How its arguments are read is
+**assumed**. The script command `getstage` answers the stage the character's state machine has
+reached (`Brain::stage`, moved by `gotonextstage` and `gotostage`; 0 with no state machine), which
+boss scripts read. Neither has yet been run in a level that uses it.
+
 Characters' shots are instant, from about chest height (`HEIGHT` = 56), with a fixed 50%
-accuracy. Since `b03b4dd` `brain::fire` shows each one with its weapon's own firing effects
+accuracy. Since `3b6cc31` their sight (`Context::sees`) and their shots (`brain::fire`) are traced
+with `shot_sweep`, so clip brushes that aren't solid don't block them
+([shots and clip brushes](collision-movement.md#shots-and-clip-brushes)). Since `b03b4dd` `brain::fire` shows each one with its weapon's own firing effects
 (`fx::weapon_fire`: muzzle flash, beam, impacts); only a weapon that shows nothing gets a line.
 They fire no projectiles or grenades (known gap).
 
@@ -164,8 +173,10 @@ machine: its brain, walk and turn stop, it stops being solid and plays a `death�
 `World::died` runs its `killthread` and, if it was the last of its group alive, the group's
 `groupdeaththread`. Spawners make characters through `spawn_from`, which replays the spawner's
 `spawnkey:` commands on the new character. Since `425d449` a spawner whose model has no skeleton
-but is an item makes a pickup (class `item`, not solid, not drawn yet), and the spawner's
-`spawneffectname` plays on what it spawns as a `displayeffect`. See
+but is an item makes a pickup (class `item`, not solid), and the spawner's `spawneffectname` plays
+on what it spawns as a `displayeffect`. Since `09d4e3d` the spawner's `modelname` is read from
+inside `models/`, and such models, and static models a script spawns (`spawned`), are drawn
+(`show_prop`; [rendering](rendering.md#models-made-in-play)). See
 [death threads and spawning](../features/death-threads.md).
 
 A turn to an angle (`turntoangle`) counts as finished when the facing is within half a degree of
@@ -198,6 +209,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes |
 | `cin::parse`, `parse_kfc`, `sample` | `actors/cin.rs` | Cinematics and camera samples |
 | `place_cast`, `give_body`, `rig_for`, `spawned` | `script/acting.rs` | Put characters and props in the world; `give_body` applies the archetype's health and vision |
+| `show_prop` | `script/acting.rs` | A model with no skeleton made in play, queued to be drawn (since `09d4e3d`) |
 | `tick_player_body`, `World::player_body` | `script/acting.rs`, `script/world.rs` | The player drawn in their model while played through a camera (since `bde9ede`) |
 | `Gameplay`, `Object`, `World::gameplay` | `gameplay.rs`, `script/world.rs` | Gameplay databases by object name; loaded per level (since `2c54ed7`) |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `script/acting.rs` | Spawners (`func_spawn`): fired, or `spawnnow` |
@@ -210,6 +222,9 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
 | `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
 | `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` shows the shot with `fx::weapon_fire` |
+| `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
+| `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
+| `Context::sees` | `script/brain.rs` | Line of sight, traced with `shot_sweep` since `3b6cc31` |
 
 ## API Reference
 
@@ -220,6 +235,8 @@ pub fn command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value])
 pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32);
 pub fn report(world: &World, near: Vec3) -> Vec<String>;
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize>;
+pub fn spawned(world: &mut World, assets: &mut Assets, id: usize);   // a script's spawn: a body or show_prop
+pub fn show_prop(world: &mut World, id: usize);                       // since 09d4e3d
 pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw: f32, moving: bool);
 impl World {
     pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>);
@@ -249,6 +266,7 @@ pub struct ClipEvent { pub when: When, pub command: String, pub args: Vec<String
 pub struct EmitterDef { pub kind: String, pub args: Vec<String>, pub block: Block }
 pub fn sections(text: &str) -> Sections;
 // script/brain.rs
+pub struct Brain { /* … */ pub stage: i32, /* … */ }   // getstage answers it (9a95dae)
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
 // actors/nav.rs
 impl Nav {
@@ -270,7 +288,9 @@ command, so the general handling in `world::Binding` applies.
 | A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
 | A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one, or when the model is neither skeletal nor an item.) |
 | A scene stalls on a character turning | Since `425d449` a `turntoangle` past 180 finishes. `ARENAVM_TRACE=<map> --arena-script-check` shows the character's state every 5 s. |
-| A spawned item can't be seen | Models with no skeleton spawned at run time aren't drawn yet (known gap); they can be picked up and scanned. |
+| A spawned item can't be seen | Since `09d4e3d` models with no skeleton made in play are drawn; see [rendering](rendering.md#models-made-in-play). Before, they could be picked up and scanned but not seen. |
+| A sniper never fires | `SnipeEnemy` runs since `9a95dae`: it needs the enemy in sight for its whole aim time, and fails when the enemy is hidden. |
+| A boss's stage scene picks the wrong part | `getstage` answers `Brain::stage` since `9a95dae`; the stage moves only on `gotonextstage` and `gotostage` in its state machine. |
 | Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |
 | A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
 | A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |

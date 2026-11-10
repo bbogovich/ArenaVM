@@ -102,6 +102,35 @@ below 1 in the transparent pass, not the opaque one, with `DrawContext::fade` se
 Alice never sets `Scene::fades`, so its drawing is unchanged; `filter_fade` is the same function
 Alice's skins use (`skin_timed`). Feature page: [fading](../features/fading.md).
 
+### Models made in play
+
+Placed models are built into batches once, at level load. Until `09d4e3d` only characters
+(skeletal bodies, `Scene::add_live`) could be added later, so a model with no skeleton that a
+spawner or script made in play (an item from `spawnnow`, a script's `spawn` of a static model)
+existed in the world but drew nothing.
+
+Since `09d4e3d`, `acting::show_prop` marks such an entity (`Ent::prop`) and queues it in
+`World::new_props`; restoring a save queues the ones it re-creates. Each frame
+`dress_new_bodies` in the game loop takes the queue, makes a `Placement::spawned` (the model
+loaded with `Model::load`, posed at the entity's start origin, rotation and `scale`, its `parent`
+the entity's renderer id `PLACED_BASE + id`) and hands it to `Scene::add_prop`. That builds the
+batches with `placement_batches`, the same function the level load now uses for the map's placed
+models, and loads any blend pipeline the level hadn't needed (`Scene::ready_materials`, shared
+with `add_live`). From then on `World::render_id` gives the entity that id, so `transforms`, hiding
+and `fades` move, hide and fade it like any placed model. It isn't solid.
+
+```mermaid
+flowchart LR
+    SP["spawn_from / spawned<br/>(no skeleton)"] --> SH["acting::show_prop:<br/>Ent::prop, World::new_props"]
+    SV["savestate::apply<br/>(entity re-created)"] --> SH
+    SH --> DN["dress_new_bodies (game loop)"]
+    DN --> PL["Placement::spawned<br/>Model::load, parent PLACED_BASE + id"]
+    PL --> AP["Scene::add_prop"]
+    AP --> PB["placement_batches<br/>(as at level load)"]
+    AP --> RM["ready_materials"]
+    PB --> D["drawn by World::render_id,<br/>transforms, fades"]
+```
+
 ### Sky pass and sky cameras
 
 Portal skies (`portalsky` surfaces) show a sky room elsewhere in the map from a sky camera. The
@@ -186,6 +215,8 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `Scene::load`, `from_parts` | `render.rs` | Build a scene from a map |
 | `load_layers`, `world_stages` | `render.rs` | Stage handling, late lightmap |
 | `Scene::draw`, `draw_overlay`, `add_live`, `play_vertex_clip`, `set_overlay` | `render.rs` | Per-frame drawing; live characters; the weapon viewmodel drawn on top |
+| `Scene::add_prop`, `placement_batches`, `Scene::ready_materials` | `render.rs` | A model with no skeleton made in play; one placed model's batches (level load and `add_prop`); blend pipelines built on demand (since `09d4e3d`) |
+| `Placement::spawned`, `Model::load` | `decorations.rs` | A model made in play, posed and parented to its entity; a definition's resting model (since `09d4e3d`) |
 | `DrawStats` | `render.rs` | Batches, culled, triangles, detail saved, draw calls (`draws`), the view's `cluster` |
 | `Deform::reach`, `Deform::moves_vertices` | `materials.rs` | How far a deform moves a vertex, for widened cull bounds |
 | `Scene::set_sky_view`, `sky_entities`, `sky_marker`, `set_sky_origin` | `render.rs` | The sky camera chosen by the script; what stands in the sky room; the load-time origin |
@@ -216,6 +247,7 @@ impl Scene {
     pub fn draw(&mut self, camera: Vec3, time: f32, fullbright: bool, transparent: bool,
                 transforms: &[(usize, Vec3, Quat)]);   // called twice: opaque, then transparent
     pub fn add_live(&mut self, assets: &mut Assets, id: usize, rig: &Rig) -> Vec<LiveHandle>;
+    pub fn add_prop(&mut self, assets: &mut Assets, placement: &Placement);   // made in play (09d4e3d)
     pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool;
     pub fn set_sky_view(&mut self, origin: Option<Vec3>, marker: Option<usize>);   // marker: left out of the sky
     pub fn prepare_beam(&mut self, assets: &mut Assets, shader: &str);              // before `beams` names it
@@ -243,6 +275,14 @@ pub fn finish() -> (usize, usize);
 pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 ```
 
+```rust
+// decorations.rs (since 09d4e3d)
+impl Placement {
+    pub fn spawned(assets: &mut Assets, path: &str, id: usize, origin: Vec3, rotation: Quat,
+                   scale: f32) -> Option<Self>;   // path under models/ or from inside it; None: draws nothing
+}
+```
+
 `transforms` holds `(batch id, position, rotation)` for every moved model, from
 `World::transforms`; outside Alice it must be sorted by id.
 
@@ -257,6 +297,7 @@ pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 | Flicker on props | Models the map compiler already baked in must not be drawn again (`models::baked_into_map`, fixed in 0.5.1). |
 | A fading character draws solid, or hides what is behind it | Is it in `Scene::fades`? Ids must be sorted (`World::fades` sorts and dedups). A fading batch must be in the transparent pass, with no depth write. |
 | A dark outline where something faded out | A multiplying layer not faded to neutral: `filter_fade` covers `Filter`, `DoubleFilter` and their factor forms. |
+| A spawned item or static model isn't drawn | Since `09d4e3d` it should be: is `Ent::prop` set (`show_prop`, called only for a `.tik` with no skeleton)? `Model {path}: …` in the output means its definition didn't load. A wrong skin: see [models](models.md#surface-skins-in-a-setup-block). |
 | A map draws badly on the GPU but loads | `--arena-sweep <folder>` writes a capture per map. |
 | A view is slow | `ARENAVM_TRACE_FRAME=1` with `--view-from` and `--frames 200`: surfaces, tris, draws and cluster per frame. On macOS frame time follows `draws`. See [how to measure](../features/performance.md#how-to-measure). |
 | Waving plants or sprites pop out at the screen edge | Their widened bounds are too small: check `Deform::reach` for that deform. |

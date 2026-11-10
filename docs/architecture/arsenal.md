@@ -77,7 +77,10 @@ its model's bounds, since `425d449` a solid placed model's collider, else 24 uni
 origin). A box met a little past where the world sweep stopped still counts: 2 units, so a prop
 that stopped the sweep on its own collider is hit, or 48 for a trigger volume (**assumed**), so a
 shootable volume set into a wall is hit by a shot at the wall (`ent-training3`'s cracks sit 33
-units behind their rock). Nearer boxes still win.
+units behind their rock). Nearer boxes still win. Since `3b6cc31` the world sweep is
+`collision::World::shot_sweep`, which passes clip brushes that aren't solid, as do the projectile's
+wall test, the beam end, the scan's first wall and characters' sight and shots
+([collision and movement](collision-movement.md#shots-and-clip-brushes)).
 
 ### Tricorder view modes
 
@@ -157,7 +160,7 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `PlayerWeapon`, `Mode` | A weapon, its three modes (`MODE3`: no-ammunition beam), view modes and `scanner` (`hasscanner`); `Mode::loopfire`, `max_charge` |
 | `read_weapon`, `give_weapon`, `weapon_path` | Weapon definitions to `PlayerWeapon` |
 | `Arsenal::give`, `select`, `cycle`, `loaded`, `reload`, `absorb` | Inventory operations |
-| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes) |
+| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes); the sweep is `shot_sweep` since `3b6cc31` |
 | `scan_target`, `SCAN_RANGE` | The tricorder scan's target; its reach (640, assumed); since `425d449` |
 | `release_charge`, `reload_view`, `play_view`, `view_shoots`, `clip_hands_on` | Charged shots; reloading with the hands' clip; playing the hands' clips |
 | `change_view_mode` | The tricorder's `changemode`: next usable view mode, then none |
@@ -232,6 +235,7 @@ pub enum Shape {
 | Did a pickup or terminal give anything? | The last line of a `--frames` run prints health, armour and the ammunition pools (since `ff7879c`, `e26a6f3`); `ARENAVM_TRACE_SOUND=1` shows each pickup sound. |
 | An item is never picked up | Its definition's `classname` must be in `pickup_of`'s table; an unknown class (as `BasicArmor` was before `ff7879c`) is not an item. |
 | A shot passes through something it should hit | `trace` takes the nearest box the shot meets, up to 2 units past the world sweep (48 for a trigger volume). A prop with no model bounds is hit by its solid collider since `425d449`; check it is `solid`. |
+| A shot stops on something nothing draws | Before `3b6cc31` clip brushes stopped shots (`m1l1a`'s power coupling 2 behind a moveclip). Now only solid brushes, inline models and bodies stop them; see [shots and clip brushes](collision-movement.md#shots-and-clip-brushes). |
 | The scan shows nothing | The weapon in hand must have `hasscanner` and its primary fire must be running; the thing must be an open puzzle or have an `archetype` with `Description1`, and lie before the first wall within 640 units. `ARENAVM_DRIVE` prints `scan … on …` as the target changes. |
 | Harm seems too high or low | The skill level: `skill` in `settings.cfg` (0–3) and `SkillLevel-PlayerDamage` in the gameplay database; falls are never scaled. |
 | Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, zoom, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |

@@ -28,8 +28,12 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `33c204b` (`scripts/check.sh` has not changed since `7e1b76e`); `425d449`
-and `33c204b` each passed it. `425d449` was also checked in the real game loop with the drive
+The gate is unchanged at `ce059f9` (`scripts/check.sh` has not changed since `7e1b76e`). Each of
+`f8f4d3a` to `ce059f9` passed it (Alice included for `09d4e3d` and `3b6cc31`); they were also
+checked in the real game loop with drive routes (training 1 and 3 with no teleport, the `m1l1a`
+route with its `skip`) and, for `09d4e3d`, a capture of `ef2_minigame2`'s pickups. `9a95dae`
+(`getstage`, `SnipeEnemy`) was checked only by the build and the gate: the script check's 90 s per
+level reaches no stage change or sniper. `425d449` and `33c204b` each passed the gate too. `425d449` was also checked in the real game loop with the drive
 routes below (training 1 to 3 to their next levels), a capture of `zoo1`'s captions, and the
 visit check through mission 1; the gate runs none of these. The gate was likewise unchanged at `2419813` (0.8.8).
 Each of `ff7879c` to `360c147` passed it (the save check included for `1bedc2a`); they were also
@@ -49,7 +53,7 @@ cargo test --release
 ```
 
 About 817 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 109 of them
-(at `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
+(unchanged at `ce059f9`: `f8f4d3a` to `ce059f9` added none. At `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
 view modes; `425d449` added none. At `2419813`, 107: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
 condition tests, `2c54ed7` the gameplay database test and `360c147` the loop and target name
 test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
@@ -108,7 +112,7 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 
 | Variable | Value | Effect |
 |---|---|---|
-| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire`, `weapon`, `wait`, `free`, `level`, `report`. Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
+| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire`, `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report`. Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
 | `ARENAVM_TELEPORT` | `"seconds x y z"`, repeated | Puts the player's feet at each place when level time reaches each time |
 | `ARENAVM_USE` | `seconds` | Presses Use once at that time |
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
@@ -213,26 +217,29 @@ To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 
 ## Drive routes
 
-Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, played
-through the real game loop ([drive routes](features/drive-routes.md)):
+Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, and since
+`ce059f9` one for `m1l1a-borg_sphere`, played through the real game loop
+([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports:
 
 ```sh
 ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
   arenavm --data <discs> --map ent-training1 --frames 200000
 ```
 
-| Route | Teleports | Ends | Checked at `425d449` |
+| Route | Teleports | Ends | Checked |
 |---|---|---|---|
-| `ent-training1.drive` | One, over the crouch-jump crates (route not found; cleared by hand on 0.8.3) | Level changes to `ent-training2` | About 115 s, one run |
-| `ent-training2.drive` | None | Level changes to `ent-training3` | 75 s |
-| `ent-training3.drive` | One, across the night-vision chasm (walkway not in the floor map) | Level changes to `ent-training4` | Every lesson's objective done |
+| `ent-training1.drive` | None since `f8f4d3a` (before: one, over the crouch-jump crates; the route, not the engine, was at fault) | Level changes to `ent-training2` | About 115 s at `425d449`; every lesson, `crouchjumpt1` included, at `f8f4d3a` |
+| `ent-training2.drive` | None | Level changes to `ent-training3` | 75 s at `425d449` |
+| `ent-training3.drive` | None since `ae0249c` (before: one, across the night-vision chasm, whose beam walkway the 50-unit floor map missed) | Level changes to `ent-training4` | Every lesson's objective done, at `425d449` and `ae0249c` |
+| `m1l1a-borg_sphere.drive` | None | The route's last step, at the forcefield whose power coupling wasn't found in a player's sight; the level isn't finished | FindChell completed at 52 s, at `ce059f9` |
 
 Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
 the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the
-way. The routes are not in the gate. Plan a new route's points with the floor map:
+way. The routes are not in the gate. Plan a new route's points with the floor map, at about 20
+units a cell (50 steps over narrow walkways):
 
 ```sh
-arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"
+arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 20 ztop"
 ```
 
 ## Hand tests
