@@ -405,6 +405,26 @@ impl Context<'_> {
                     None => self.brain.result = Some(false),
                 }
             }
+            "movefromconeoffire" => {
+                // Step aside, off the line the player is walking or looking along, to whichever
+                // side is clear; in a corridor, on ahead of the player (distance assumed).
+                let from = self.world.ents[self.id].origin;
+                let ahead = self.world.arsenal.forward.truncate().normalize_or_zero().extend(0.);
+                let goal = self.in_the_way().and_then(|side| {
+                    let solid = self.solid?;
+                    [side, -side, (side + ahead).normalize(), (ahead - side).normalize(), ahead]
+                        .into_iter()
+                        .map(|s| from + s * 96.)
+                        .find(|&g| Nav::clear(solid, from, g))
+                });
+                match goal {
+                    Some(goal) => {
+                        self.walk_path(VecDeque::from([goal]), &clip);
+                        moving = true;
+                    }
+                    None => self.brain.result = Some(false),
+                }
+            }
             "backawayfromenemy" => {
                 let from = self.world.ents[self.id].origin;
                 let goal = self.enemy_point().map(|e| from + (from - e).normalize_or_zero() * number(1, 96.));
@@ -451,7 +471,7 @@ impl Context<'_> {
             "playanim" => {
                 self.actor.play(self.assets, &clip, false);
             }
-            "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "movefromconeoffire" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
+            "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving });
@@ -563,6 +583,20 @@ impl Context<'_> {
         let from = self.world.ents[self.id].origin;
         self.world.nav.route(solid, from, point).is_some()
     }
+    /// Whether this character stands close in front of the player (`IN_THE_WAY`): within 96 units
+    /// and inside a cone 60 degrees each side of where the player faces (both assumed). Gives the
+    /// side to step to, away from the player's line.
+    fn in_the_way(&self) -> Option<Vec3> {
+        let me = self.world.ents[self.id].origin;
+        let player = self.world.ents[self.world.player].origin;
+        let ahead = self.world.arsenal.forward.truncate().normalize_or_zero();
+        let off = (me - player).truncate();
+        if ahead == Vec2::ZERO || off.length() > 96. || off.normalize_or_zero().dot(ahead) < 0.5 {
+            return None;
+        }
+        let side = vec2(-ahead.y, ahead.x);
+        Some((if off.dot(side) >= 0. { side } else { -side }).extend(0.))
+    }
     fn helper_in_range(&mut self, range: f32, kind_flag: u32, work: bool) -> bool {
         let from = self.world.ents[self.id].origin;
         let found = self.world.nav.helper(from, range, kind_flag, work, self.id);
@@ -605,6 +639,7 @@ impl Context<'_> {
                 let chance = self.actor.tendencies.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.);
                 chance > 0. && macroquad::rand::gen_range(0f32, 1.) < chance
             }
+            "IN_THE_WAY" => self.in_the_way().is_some(),
             "PLAYER_IN_CALL_VOLUME" => self.world.call_volume_for(self.id).is_some(),
             "HAVE_PATH_TO_ENEMY" => self.have_path_to_enemy(),
             "CAN_ATTACK_ENEMY" | "CAN_SHOOT_ENEMY" | "CAN_SEE_ENEMY" | "ALLOWED_TO_MELEE_ENEMY" => {
@@ -629,7 +664,7 @@ impl Context<'_> {
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "IN_THE_WAY" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false

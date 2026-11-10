@@ -91,8 +91,8 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
   MainLift (231 s) and `cinematic_ending` changes level to `m1l2a`. No engine fault blocked the
   route; Package 8 had taken green9 for a gate behind the player.
 - At the top of the end lift Chell and Telsia stand on its helper nodes, in the player's way out
-  west; the drive leaves by the north edge. Teammates don't step aside (`IN_THE_WAY` isn't
-  implemented).
+  west. They now step aside when the player is close in front of them (`IN_THE_WAY`,
+  `MoveFromConeOfFire`, November 2026); the drive also leaves by the lift's north edge.
 - Call volumes wait for their `requiredentity` (fixed November 2026): the start lift goes down
   with Chell standing on it and carries her, and the end-of-hallway lift waits for Chell and
   Telsia (the script adds both names), who walk to its helper nodes when the player stands in it.

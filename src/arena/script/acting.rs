@@ -1243,6 +1243,19 @@ mod tests {
     }
 
     #[test]
+    fn a_character_in_the_players_way_steps_aside() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n states\n {\n MOVE : IN_THE_WAY\n }\n}\nstate MOVE\n{\n Behavior MoveFromConeOfFire ( \"walk\" )\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", Some(machine));
+        w.ents[0].origin = vec3(-60., 5., 0.);
+        w.arsenal.forward = Vec3::X;
+        run(&mut w, &mut assets, Some(&open), 2.);
+        assert_eq!(master_state(&w, id), "MOVE");
+        assert!(w.ents[id].origin.y < -60., "stepped to the side away from the player's line: {}", w.ents[id].origin);
+    }
+
+    #[test]
     fn a_friend_does_not_fight_the_player() {
         let open = Solid::fixture(&[]);
         let (mut w, mut assets) = world();

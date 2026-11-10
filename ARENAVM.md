@@ -186,6 +186,9 @@ none is available here yet.
   everyone its `requiredentity` names (the map key, plus each name a script adds) stand in it.
   While the player stands in one, characters it names go to the helper nodes that target it, by
   their `priority` (`PLAYER_IN_CALL_VOLUME`, `GotoLiftPosition`).
+- A character close in front of the player (within 96 units, 60 degrees each side of where the
+  player faces, both assumed) is `IN_THE_WAY`; `MoveFromConeOfFire` steps it 96 units aside, or
+  on ahead in a corridor.
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.
