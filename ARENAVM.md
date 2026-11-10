@@ -99,7 +99,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # go (walk, crouching or jumping past what holds it up), face,
                                                     # use, hold, crouch, jump, climb, fire, weapon, wait, skip (the scene,
                                                     # once it can be skipped), free (until
-                                                    # no scene holds the player), level, tp, report; @file reads them
+                                                    # no scene holds the player), level, tp, report [lines]; @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step (see src/arena/drive.rs)
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
@@ -171,6 +171,9 @@ none is available here yet.
   below 0.05 it is gone and stops being solid. `displayeffect TransportIn`/`TransportOut` fade the
   character over 1.5 s (assumed) and draw its body again in the beam shader (`transport`, or
   `transport-<kind>` for a kind such as `Idryll`, matched by name), strongest half way.
+- Characters standing on something solid that a script moves (a lift, a train) are carried with
+  it, by the same test of its real shape as the player; a `moveto` given again while a move is
+  under way goes from where that move ends, so a lift told twice stops where it should.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.

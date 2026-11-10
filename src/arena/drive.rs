@@ -19,7 +19,7 @@
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
-//! | `report` | Print the debug dump's first lines |
+//! | `report [n]` | Print the debug dump's first n lines (12) |
 use macroquad::math::{vec2, Vec2, Vec3};
 
 enum Step {
@@ -37,7 +37,7 @@ enum Step {
     Free(f32),
     Skip,
     Level(String),
-    Report,
+    Report(usize),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -238,8 +238,8 @@ impl Drive {
                 }
                 seen.map.eq_ignore_ascii_case(name) || over
             }
-            Step::Report => {
-                for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(12) {
+            Step::Report(lines) => {
+                for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(*lines) {
                     println!("  {line}");
                 }
                 true
@@ -332,7 +332,7 @@ fn parse(line: &str) -> Option<Step> {
         "skip" => Step::Skip,
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),
-        "report" => Step::Report,
+        "report" => Step::Report(n(1).map_or(12, |n| n as usize)),
         _ => return None,
     })
 }

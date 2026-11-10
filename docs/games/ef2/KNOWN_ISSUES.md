@@ -42,6 +42,12 @@ What a drive could not do as a player:
   (`scripts/drives/m1l1c-borg_sphere.drive`); the route past `forcefield_green9`/`_10` to the main
   lift is not yet found (see the level note). Call volumes don't wait for their `requiredentity`.
   Mission 1 past that (m1l2a to m1l3) and mission 2 were not driven.
+- Characters were not carried by lifts: one standing on a lift stayed in the air when it moved
+  and then sank toward its next path node, and a lift whose call volume fired again on the way
+  (`m1l1c`'s start lift) went 16 units past its stop. Both fixed (November 2026): characters ride
+  what they stand on, and a repeated `moveto` stops where the first was going. Checked by height,
+  Chell stands within 2 units of the player's floor and her mesh is 91 units tall (scale 0.95 on
+  the large body), Tuvok's 97, with the player's eye at an assumed 88.
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

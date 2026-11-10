@@ -1175,6 +1175,24 @@ mod tests {
     }
 
     #[test]
+    fn a_character_standing_on_a_lift_rides_it() {
+        let (mut world, mut assets) = world();
+        let id = cast(&mut world, &mut assets, &[("idle", 10)], "", None);
+        let other = cast(&mut world, &mut assets, &[("idle", 10)], "", None);
+        world.ents[other].origin = vec3(500., 0., 0.);
+        let collider = crate::collision::Collider::fixture(vec3(-50., -50., -20.), vec3(50., 50., 0.));
+        let lift = world.add_named(Ent { name: "lift".into(), class: "script_object".into(), solid: true, collider: Some(collider), ..Default::default() });
+        world.ents[lift].pending = Some((vec3(0., 0., -200.), Quat::IDENTITY));
+        world.ents[lift].move_time = 2.;
+        for _ in 0..40 {
+            world.tick(0.1, vec3(1000., 0., 0.), false);
+        }
+        assert!((world.ents[lift].origin.z + 200.).abs() < 0.01);
+        assert!((world.ents[id].origin.z + 200.).abs() < 0.5, "{:?}", world.ents[id].origin);
+        assert_eq!(world.ents[other].origin, vec3(500., 0., 0.), "one standing elsewhere stays");
+    }
+
+    #[test]
     fn a_walker_goes_at_the_speed_its_clip_travels() {
         let (mut world, mut assets) = world();
         let id = cast(&mut world, &mut assets, &[("walk", 10)], "", None);

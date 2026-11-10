@@ -335,7 +335,6 @@ impl Ent {
     pub fn key(&self, name: &str) -> Option<&str> {
         self.keys.get(name).or_else(|| self.keys.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
     }
-    /// Where it stands once any motion under way has finished.
     pub fn clear_alpha(&mut self) {
         self.alpha = None;
         self.alpha_fade = None;
@@ -343,6 +342,7 @@ impl Ent {
     pub fn destination_of(&self) -> Vec3 {
         self.destination()
     }
+    /// Where it stands once any motion under way has finished.
     pub(super) fn destination(&self) -> Vec3 {
         self.motion.map_or(self.origin, |m| m.to)
     }
@@ -427,6 +427,29 @@ impl World {
             .unwrap_or_default()
     }
 
+    /// Characters standing on something solid that moved go with it, as a lift carries whoever
+    /// rides it. Walking characters follow the floor themselves; standing ones would be left
+    /// in the air.
+    fn carry_riders(&mut self, previous: &[Vec3]) {
+        let before = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(id, e)| e.origin != previous[*id] && e.solid && !e.removed && !e.hidden && e.collider.is_some() && e.actor.is_none())
+            .map(|(id, _)| (id, previous[id]))
+            .collect::<Vec<_>>();
+        if before.is_empty() {
+            return;
+        }
+        for rider in 0..self.ents.len() {
+            let r = &self.ents[rider];
+            if r.removed || r.bound.is_some() || r.motion.is_some() || !r.actor.as_ref().is_some_and(|a| a.rig.is_actor()) {
+                continue;
+            }
+            let carried = self.carried(&before, r.origin);
+            self.ents[rider].origin += carried;
+        }
+    }
     /// What the renderer needs, sorted by id: every inline model that is showing, and every
     /// placed model a script can reach. Doors add their own slide on top.
     pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
@@ -761,7 +784,7 @@ impl World {
                 format!(" state {}/{}", name(&b.master), name(&b.package))
             });
             out.push(format!(
-                "  #{id} {} ({}) clip {} health {:.0}{}{}{} {:.0} away",
+                "  #{id} {} ({}) clip {} health {:.0}{}{}{} {:.0} away at {:.0} {:.0} {:.0}, mesh z {:.0} to {:.0}",
                 if e.name.is_empty() { "-" } else { &e.name },
                 e.class,
                 a.body.as_ref().map_or("-", |t| t.name.as_str()),
@@ -769,7 +792,12 @@ impl World {
                 if e.hidden { " hidden" } else { "" },
                 if a.ai { " ai" } else { "" },
                 state,
-                near(e.origin)
+                near(e.origin),
+                e.origin.x,
+                e.origin.y,
+                e.origin.z,
+                a.live.iter().map(|l| l.borrow().min.z).fold(f32::INFINITY, f32::min),
+                a.live.iter().map(|l| l.borrow().max.z).fold(f32::NEG_INFINITY, f32::max)
             ));
         }
         if full {
@@ -952,6 +980,7 @@ impl World {
         }
         if moved {
             self.collision_dirty = true;
+            self.carry_riders(&previous);
         }
         let body = feet + Vec3::Z * 28.;
         // Characters on their feet, for the triggers that answer to them.
@@ -1831,7 +1860,9 @@ impl Binding<'_> {
                     Some(Value::Entity(other)) => world.ents.get(*other).map_or(Vec3::ZERO, |e| e.origin),
                     other => vector(other),
                 };
-                let origin = world.ents[id].origin;
+                // From where any move under way ends: a lift told again to go where it is going
+                // doesn't go past.
+                let origin = world.ents[id].destination();
                 world.take_pending(id).0 = goal - origin;
                 done
             }
@@ -2186,6 +2217,23 @@ mod tests {
         assert!(matches!(name, Reply::Value(Value::Str(n)) if n == "$sparks"));
         binding.command(None, Some(sparks), "stopsound", &[]);
         assert!(binding.world.loops.is_empty());
+    }
+    #[test]
+    fn a_second_moveto_on_the_way_does_not_overshoot() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let lift = w.add(ent("lift"));
+        w.ents[lift].move_time = 2.;
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(lift), "moveto", &[Value::Vector(vec3(0., 0., -100.))]);
+        w.tick(0.1, Vec3::ZERO, false);
+        w.tick(1., Vec3::ZERO, false);
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(lift), "moveto", &[Value::Vector(vec3(0., 0., -100.))]);
+        for _ in 0..50 {
+            w.tick(0.1, Vec3::ZERO, false);
+        }
+        assert_eq!(w.ents[lift].origin, vec3(0., 0., -100.));
     }
     #[test]
     fn a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot() {
