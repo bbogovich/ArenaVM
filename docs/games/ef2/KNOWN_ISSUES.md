@@ -18,6 +18,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 |---|---|
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
 | Tricorder minigames | Puzzles are solved by holding Use near them or holding the tricorder's fire on them for their time; the modulation, keypad and routing minigames don't run. The scan shows a thing's archetype descriptions; radar and the screen skins do nothing |
+| Adaptive armour (`armor "AdaptiveArmor"`) | Not modelled, and its rules aren't in the data: m1l3's boss falls to the i-mod in about 15 s and its nodes are never needed |
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
@@ -38,11 +39,11 @@ What a drive could not do as a player:
 - `m1l1b-borg_sphere`: played to its exit (`scripts/drives/m1l1b-borg_sphere.drive`) once characters
   could set off triggers flagged for them (Chell's elevator console) and conduits' damage triggers
   with no health answered to shots.
-- `m1l1c-borg_sphere`, `m1l2a-borg_sphere` and `m1l2b-borg_sphere` (first branch): played to
-  their exits (`scripts/drives/`); `forcefield_green9` turned out to be the way on, not a gate
+- Mission 1 from `m1l1c` on: `m1l1c`, `m1l2a`, `m1l2b` (first branch), `m1l2c` (second branch),
+  `m1l3` and `m2l0` are played to their exits (`scripts/drives/`), reaching `m2l1-sfa`; `forcefield_green9` turned out to be the way on, not a gate
   behind the player (see the level note). Call volumes now wait for everyone their
   `requiredentity` names, and teammates walk to the lift's helper nodes when the player stands in
-  one (fixed November 2026). Mission 1 past that (m1l2c, m1l3) and mission 2 were not driven.
+  one (fixed November 2026). The other branch order (m1l2c first) and mission 2 past m2l0 were not driven.
 - Characters were not carried by lifts: one standing on a lift stayed in the air when it moved
   and then sank toward its next path node, and a lift whose call volume fired again on the way
   (`m1l1c`'s start lift) went 16 units past its stop. Both fixed (November 2026): characters ride

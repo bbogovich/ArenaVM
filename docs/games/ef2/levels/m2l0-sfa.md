@@ -6,7 +6,7 @@
 | Reached from | [`m1l3-borg_boss`](m1l3-borg_boss.md), at the end of mission 1 |
 | Leads to | [`m2l1-sfa`](m2l1-sfa.md), when the closing cinematic ends |
 | Script | `maps/m2l0-sfa.scr`, with `maps/global_scripts/global_cinematicFX.scr` |
-| ArenaVM status | Runs as a cinematic. The level change to `m2l1-sfa` has not been observed by a check. |
+| ArenaVM status | Played in the real loop to `m2l1-sfa` by skipping both scenes (`scripts/drives/m2l0-sfa.drive`, November 2026). |
 
 ## What happens
 
@@ -57,6 +57,9 @@ No secrets or collectibles in the entity lump.
 
 ## ArenaVM status
 
+- November 2026, real game loop (`scripts/drives/m2l0-sfa.drive`, entered from `m1l3`'s drive):
+  skipping the space scene starts the Academy scene, and skipping that changes level to
+  `m2l1-sfa`.
 - `--arena-script-check` (90 s run, with `ARENAVM_TRACE`): the space scene runs and cues its
   cameras; the first Academy cinematic starts at 79 s with its five actors (`armmunro`,
   `armtelsia`, `armchell`, `armchang`, `armstemmons`) and is still playing at 90 s (its length is
