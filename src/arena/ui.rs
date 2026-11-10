@@ -519,6 +519,35 @@ impl Ui {
         self.menus.insert(key, menu.clone());
         menu
     }
+    /// The loading screen for a map. Screens are named `loading-<part of the map name>`
+    /// (`loading-m5` for `m5l1a-drull_ruins1`, `loading-ent` for the Enterprise decks); the game
+    /// code picks one, so ArenaVM tries the map's name cut ever shorter, then plain `loading`.
+    pub fn loading_screen(&mut self, assets: &mut Assets, map: &str) -> Option<Rc<Menu>> {
+        let map = map.split('$').next().unwrap_or(map).to_ascii_lowercase();
+        let mut tries = vec![map.clone()];
+        let mut part = map.split('-').next().unwrap_or(&map).to_owned();
+        loop {
+            tries.push(part.clone());
+            // m5l1a -> m5l1 -> m5, and secret1 -> secret.
+            let shorter = if part.ends_with(|c: char| c.is_ascii_alphabetic()) && part.contains(|c: char| c.is_ascii_digit()) {
+                part.trim_end_matches(|c: char| c.is_ascii_alphabetic()).to_owned()
+            } else if let Some(at) = part.char_indices().skip(1).find(|&(i, c)| c == 'l' && part[..i].ends_with(|d: char| d.is_ascii_digit())).map(|(i, _)| i) {
+                part[..at].to_owned()
+            } else {
+                part.trim_end_matches(|c: char| c.is_ascii_digit()).to_owned()
+            };
+            if shorter.is_empty() || shorter == part {
+                break;
+            }
+            part = shorter;
+        }
+        tries.dedup();
+        tries.iter().find_map(|t| self.menu(assets, &format!("loading-{t}"))).or_else(|| self.menu(assets, "loading"))
+    }
+    /// Draw one screen by itself, as a loading screen is while the level loads.
+    pub fn draw_screen(&mut self, assets: &mut Assets, menu: &Menu) {
+        self.draw_menu(assets, menu, &Stats::default(), None);
+    }
     /// Every screen file by the name it gives itself, which isn't always its file name.
     fn menu_files(&mut self, assets: &mut Assets) -> &BTreeMap<String, String> {
         if self.files.is_none() {

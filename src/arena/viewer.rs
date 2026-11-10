@@ -124,6 +124,15 @@ fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
     }
 }
 
+/// Show the level's loading screen for a frame, while it loads.
+async fn show_loading(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, map: &str) {
+    if let Some(screen) = ui.loading_screen(assets, map) {
+        clear_background(BLACK);
+        ui.draw_screen(assets, &screen);
+        next_frame().await;
+    }
+}
+
 /// Load a level for the player to arrive in. `name` may end in `$spot`, the player start to
 /// arrive at.
 fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
@@ -174,6 +183,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         },
     };
     let first = std::mem::take(&mut arrive_at);
+    show_loading(&mut ui, &mut assets, &maps[index]).await;
     let mut level = load_level(&mut assets, &if first.is_empty() { maps[index].clone() } else { format!("{}${first}", maps[index]) })?;
     audio.load(&mut assets, &maps[index], &level.scene.map);
     let mut camera = start(&level);
@@ -660,6 +670,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if let Some((found, save)) = load_save(&maps, &name) {
                 ui.stack.clear();
                 index = found;
+                show_loading(&mut ui, &mut assets, &maps[index]).await;
                 level = load_level(&mut assets, &maps[index])?;
                 audio.load(&mut assets, &maps[index], &level.scene.map);
                 restore(&mut level, &mut assets, &save, &mut camera);
@@ -687,6 +698,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 MenuChoice::Load(name) => {
                     if let Some((found, save)) = load_save(&maps, &name) {
                         index = found;
+                        show_loading(&mut ui, &mut assets, &maps[index]).await;
                         level = load_level(&mut assets, &maps[index])?;
                         audio.load(&mut assets, &maps[index], &level.scene.map);
                         restore(&mut level, &mut assets, &save, &mut camera);
@@ -786,6 +798,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             index = next;
             let held = carry.take();
             let spot = std::mem::take(&mut arrive_at);
+            show_loading(&mut ui, &mut assets, &maps[index]).await;
             level = load_level(&mut assets, &if spot.is_empty() { maps[index].clone() } else { format!("{}${spot}", maps[index]) })?;
             if let Some(held) = held {
                 held.apply(&mut level.world);

@@ -20,7 +20,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Mission failure | `menu_missionfailure.urc` | Shown two seconds after death or a scripted mission failure; offers reload |
 | Credits | The `credits` level, whose script shows `credits-*.urc` pages one after another | The pages run while the level plays (screens a script opens don't pause the game). The Main Menu button runs the level's own `exitRoutine` (`ServerThreadToRun`). Not hand-tested yet |
 | Secrets, training | `menu_secrets.urc`, `menu_training.urc` | Not checked. See the level notes for `secret1` to `secret3` |
-| Loading screens | `menu_loading-*.urc`, one per mission | Not shown; levels load behind a black screen |
+| Loading screens | `menu_loading-*.urc`, one per mission | Shown while a level loads. The screen is chosen by the map's name cut ever shorter (`loading-m5` for `m5l1a-drull_ruins1`), then `loading`; the game code holds the real choice, so the training levels get `loading-ent` and `m6-exterior` gets `loading-m6` rather than `loading-M6ext` |
 | Multiplayer (Multimatch, Solomatch, servers, bots) | `menu_multimatch.urc` and others | Not supported |
 
 ## Commands the screens send
@@ -61,6 +61,6 @@ Other commands are accepted and ignored.
   (the starfield and ship behind the menus, the player on the controls screen). Each shader layer is
   drawn in turn and added layers blend by their brightness, so glows are approximate; models aren't
   lit. `visibilityProperty` isn't read, so the ship also shows behind the screens that include it.
-- Loading screens and the skill level aren't used.
+- The skill level isn't used.
 
 Source: `src/arena/ui.rs`, `src/arena/viewer.rs`.
