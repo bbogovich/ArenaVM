@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `578ec73`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `0404192`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -12,10 +12,11 @@ Modules are grouped by who wrote them and who uses them:
 | Module | File | What it does |
 |---|---|---|
 | `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check` |
-| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes, death, saves, menus, conversation choices, overlay, dump; `--arena-sweep`, `--arena-walk-check` |
+| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`; `--arena-sweep`, `--arena-walk-check` |
 | `arena::movers` | `src/arena/movers.rs` | Doors, teleporters and level exits from the map's own keys |
 | `arena::models` | `src/arena/models.rs` | Full TIKI dialect; which model an entity draws; skeletons with surface replacements; vertex clips; `--arena-model` |
-| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, the conversation choice screen (`push_choice`), bitmap fonts, string table, settings, Windows-1252 text |
+| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, the conversation choice screen (`push_choice`), loading screens (`loading_screen`), `RenderModel` widgets (`draw_model`), bitmap fonts, string table, settings, Windows-1252 text |
+| `arena::ui_model` | `src/arena/ui_model.rs` | A TIKI model posed, skinned and drawn in a menu widget's own viewport (`View`, `Shown`) |
 | `arena::bindings` | `src/arena/bindings.rs` | Primary, alternate and controller key for each game command; `bindings.cfg` |
 | `arena::extract` | `src/arena/extract.rs` | The asset extractor: glTF scenes, PNG textures, audio, manifest, provenance stamp |
 | `arena::gltf` | `src/arena/gltf.rs` | Small glTF 2.0 binary writer; Z-up units to Y-up metres |
@@ -27,7 +28,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check` |
 | `arena::script::lang` | `src/arena/script/lang.rs` | Level-script lexer and parser to bytecode |
 | `arena::script::vm` | `src/arena/script/vm.rs` | Cooperative threads; `Host` trait; save snapshot |
-| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, fades (and what is fading, for drawing), dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, events |
+| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, sky camera and farplane, fades and transporter beams (and what is fading, for drawing), dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, events |
 | `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; harm; spawners |
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, ammunition pools, clips, projectiles, pickups, terminals |
@@ -44,10 +45,10 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `main` | `src/main.rs` | Start-up order; Looking Glass's options and Alice modes, including `--validate-all` | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; `loc/eng/` aliases | — |
 | `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table | by format |
-| `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms, conditional blocks | by syntax |
+| `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, live characters, entity fades | yes |
+| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, draw counts | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |
@@ -184,6 +185,8 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
+| `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
+| `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
 | `tools/build_macos.py`, `package_windows.py`, `package_source.py`, `check_source.py`, `test_*.ps1`, `test_*.py`, `ghidra/`, `launchers/` | Looking Glass's build, packaging, source-boundary and test tools |

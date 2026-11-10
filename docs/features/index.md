@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `578ec73`; anything inferred or assumed is marked so.
+against `arenavm` at `0404192`; anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -24,6 +24,11 @@ against `arenavm` at `578ec73`; anything inferred or assumed is marked so.
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
 | Branching dialogue | 6, 7 | `ad04fa1` | [branching-dialogue](branching-dialogue.md) |
 | Script cameras | 5 | 0.6.0, `4650e3f` | [script-cameras](script-cameras.md) |
+| Performance and draw batching | 1, 7 | `c5d0a79`, `8c969d5`, `daac0ba` | [performance](performance.md) |
+| Skies and sky cameras | 1, 5 | `481551e` | [skies](skies.md) |
+| Menu models | 7 | `07060d2` | [menu-models](menu-models.md) |
+| Transporter beam | 6 | `e24fcb9` | [transporter-beam](transporter-beam.md) |
+| Loading screens | 7 | `0404192` | [loading-screens](loading-screens.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

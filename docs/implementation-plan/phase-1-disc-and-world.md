@@ -21,5 +21,6 @@ Fly through every map. Materials and lighting look right.
 | Material `if`/`endif`; late lightmap stages | `src/materials.rs`, `src/render.rs` ([rendering](../architecture/rendering.md)) |
 | Free-fly viewer, map chooser | `src/arena/viewer.rs` (`run`, `choose_map`) |
 | `--arena-check`, `--arena-sweep` | `src/arena/mod.rs`, `src/arena/viewer.rs` |
+| After 0.8.6: frame rate and draw counts in the overlay, `ARENAVM_TRACE_FRAME` (`c5d0a79`); each draw flush uploaded once, through a vendored macroquad (`8c969d5`); waving and sprite surfaces culled (`daac0ba`); skies from the script's sky camera, with `farplane` fog (`481551e`) | `src/render.rs`, `src/arena/viewer.rs`, `vendor/macroquad/` ([performance](../features/performance.md), [skies](../features/skies.md)) |
 
 Result: all 85 maps load and draw from raw disc contents. Feature: [EF2 map loading](../features/map-loading.md).

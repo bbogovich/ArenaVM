@@ -21,6 +21,7 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `objectives` | Shown, complete, failed |
 | `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` (`#[serde(default)]`, so older saves load) |
 | `cinematic`, `frozen` | World flags |
+| `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
 | `ents` | Per entity `EntState`: name, class, place, rotation, flags, threads, target, keys, motion, binds, durability, `ActorState` |
 | `doors` | Per door: position, state, time left, locked, requested |

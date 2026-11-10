@@ -5,7 +5,8 @@
 Two ways to see the state of play while hand testing:
 
 - **Overlay**: while Caps Lock is on (and Game Options allows it), a dark box at the top left
-  shows the version, game, map, where the player is and how they are moving, the world's report
+  shows the version, game, map, frame rate and frame time, what the world pass drew (surfaces,
+  triangles, draw calls) and the view's BSP cluster (since `c5d0a79`), where the player is and how they are moving, the world's report
   near the player, the first eight script threads with what they wait for, and the open menus.
 - **Dump**: F8 (rebindable as `arenavm_dump`) writes the full report to a text file: every
   thread, trigger, character, changed setting and binding. A notice gives the path.
@@ -19,7 +20,7 @@ next map (`[`, `]`), and Return held to run scenes eight times faster.
 
 | Part | Source |
 |---|---|
-| Header | `CARGO_PKG_VERSION`, profile slug, map, paused; with `full`, the Unix time |
+| Header | `CARGO_PKG_VERSION`, profile slug, map, paused; the smoothed frame rate and time (`Facts::frame_ms`); `DrawStats`: surfaces drawn, triangles, draw calls, cluster (`none` with no visibility); with `full`, the Unix time |
 | Player | Feet, yaw, pitch, velocity, grounded or airborne, crouched, ladder speed; or the flying camera |
 | World | `World::report(feet, full)`: what the level's story is waiting for, triggers, characters |
 | Script | `Vm::describe` for each thread (eight in the overlay, all in the dump) |
@@ -27,14 +28,17 @@ next map (`[`, `]`), and Return held to run scenes eight times faster.
 
 `draw_report` draws the overlay; `write_dump` writes `<home>/<game>/dumps/<map>-<unix time>.txt`.
 The overlay follows the Caps Lock *state*, read through the platform layer (`caps_lock_on`), so it
-stays on without holding a key.
+stays on without holding a key. `ARENAVM_TRACE_FRAME=1` prints the same counters every frame,
+with the frame time split into simulation, world and interface; see
+[performance and draw batching](performance.md).
 
 ## Where
 
 | File | Symbols |
 |---|---|
-| `src/arena/viewer.rs` | `state_report`, `draw_report`, `write_dump`, `Facts`; the F1, F2, F6, T, backquote and bracket keys in `run` |
+| `src/arena/viewer.rs` | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`); `ARENAVM_TRACE_FRAME`; the F1, F2, F6, T, backquote and bracket keys in `run` |
 | `src/arena/script/world.rs` | `World::report` |
+| `src/render.rs` | `DrawStats` (`draws`, `cluster` since `c5d0a79`) |
 | `src/arena/script/vm.rs` | `Vm::describe` |
 | `src/arena/ui.rs` | `arenavm_overlay` setting, `add_to_game_options` |
 | `src/arena/bindings.rs` | `arenavm_dump` default F8 |
@@ -54,7 +58,8 @@ stays on without holding a key.
 | Test | Expect |
 |---|---|
 | Turn Caps Lock on in a level | The overlay; it updates as you move |
-| Press F8 | "Debug dump saved: …"; the file lists threads, settings and bindings |
+| Press F8 | "Debug dump saved: …"; the file starts with the same header line (fps, draws, cluster) and lists threads, settings and bindings |
+| `ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --frames 200` | One `frame …` line per frame |
 | Untick the overlay in Game Options | Caps Lock no longer shows it |
 
 There is no automated test of the overlay itself; `World::report` is exercised by the checks

@@ -21,6 +21,7 @@ supersedes the feasibility study wherever they disagree.
 | DEV-10 | Blender add-on rebuilding shader node groups and NLA strips | Add-on applies lightmaps only | Open |
 | DEV-11 | Extractor CLI `extract --game ef …` with `maps\|models\|sounds\|video\|all` | `--extract map\|model\|files <name\|all>`; the game is detected | Built |
 | DEV-12 | Physics values measured from the original | EF2 body heights, eye, falling damage and ladder speed assumed (marked in code) | Open |
+| DEV-13 | macroquad from crates.io, unchanged (as inherited from Looking Glass) | macroquad 0.4.14 vendored in `vendor/macroquad` with one change, patched in through `[patch.crates-io]` | Built 2026-11-10 (`8c969d5`) |
 
 ## DEV-1 — Rust fork of Looking Glass instead of a new C++ core
 
@@ -82,6 +83,49 @@ so the body heights (92 and 54), eye (88), falling damage (Quake 3's) and ladder
 assumed and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk
 speed, run speed and jump come from the game's `game.cfg`.
 
+## DEV-13 — A modified vendored copy of macroquad
+
+The plan documents don't cover this; it is recorded as a deviation because a modified copy of an
+existing dependency is a lasting choice the code alone doesn't explain.
+
+**Before**: macroquad was an ordinary crates.io dependency, pinned `=0.4.14`, used unchanged.
+
+**Built** (`8c969d5`, merged in `ac76418`): the published macroquad 0.4.14 is copied into
+`vendor/macroquad` (examples and tests left out) and replaces the crates.io package through
+`[patch.crates-io] macroquad = { path = "vendor/macroquad" }` in `Cargo.toml`. `Cargo.lock` no
+longer records a registry source or checksum for it. One change, in `src/quad_gl.rs`
+(`QuadGl::draw`) and `src/lib.rs` (`end_frame`): each flush writes all its draw calls' vertices
+and rebased `u32` indices into one shared buffer pair, a pair per flush in a frame, and draws
+each call at its offset, instead of a buffer pair per draw call rewritten between draws. Nothing
+else in macroquad changed. The change is recorded in the header of `vendor/macroquad/Cargo.toml`
+and in `THIRD_PARTY_NOTICES.txt` under `macroquad-0.4.14`. The licence stays MIT OR Apache-2.0;
+both licence files are in the copy.
+
+**Why**: on macOS the GL-on-Metal driver submits its command buffer at every
+`glBufferSubData`, so each draw call cost about 0.1 ms of kernel time and frame time followed the
+draw-call count. Measured with `ARENAVM_TRACE_FRAME=1` (median of frames 60–160, Retina
+2400×1360), before → after:
+
+| View | Before | After |
+|---|---|---|
+| training3 at Tuvok (`220 -2402 -40`, yaw 77, pitch -34) | 65.3 ms (15 fps) | 13.6 ms (74 fps) |
+| training3 facing the rear wall | 26.3 ms (38 fps) | 8.6 ms (116 fps) |
+| secret1 start | 49.7 ms | 26.6 ms |
+| secret1 at path nodes 0, 16, 33, 49 | 209, 168, 155, 46 ms | 44, 38, 40, 25 ms |
+
+Alice's skool1 capture was byte-identical before and after, and the gate passed.
+
+**Consequences**:
+
+- macroquad no longer updates from crates.io. Moving to another version means copying the new
+  release into `vendor/macroquad` and applying the change again; the `Cargo.toml` header says what
+  it is.
+- The copy is ArenaVM's to maintain. Any further change to it should be recorded in the same two
+  places (the header and `THIRD_PARTY_NOTICES.txt`).
+- The pin `macroquad = "=0.4.14"` in `[dependencies]` stays; the patch must keep that version.
+
+Feature page: [performance and draw batching](../features/performance.md).
+
 ## Assumed values (not deviations, but not measured)
 
 Values the game keeps in its code, which is never read or run, so ArenaVM chooses them. Each is
@@ -93,6 +137,7 @@ marked "assumed" where it is defined.
 | Letterbox bar height | 0.14 of the screen height, each bar | `letterbox` in `Binding::command`, `src/arena/script/world.rs` | 0.6.0; stated in `ARENAVM.md` since `4650e3f` |
 | Face easing and blinks | Weights ease at 14 a second (`MORPH_RATE`); a blink of 0.18 s every 2 to 7 s | `src/arena/actors/mod.rs` | 0.7.0 |
 | Opacity at which an entity is gone | Below 0.05: not drawn and not solid | `World::render_id`, `World::colliders` | before 0.8.6 |
+| Transporter beam strength | `sin(π·t)` over the 1.5 s effect: strongest half way | `World::beams`, `src/arena/script/world.rs` | `e24fcb9` |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -109,3 +154,6 @@ marked "assumed" where it is defined.
 | Running any option's thread makes the choice; the first `dialog/*.blg` that defines a name is the one meant | `World::run_thread`, `find_branch`, `src/arena/script/world.rs` |
 | `blindlyfollowpath`'s second argument (a flag) can be ignored; the character walks the path's node origins at its clip's pace | `acting::command`, `src/arena/script/acting.rs` (`578ec73`) |
 | A character's carried weapon fades with it | `World::fades`, `src/arena/script/world.rs` |
+| A transporter effect's kind names its beam shader: `Federation` (and `…NoAnim`, `…Attach`) → `transport`, any other kind → `transport-<kind>`, falling back to `transport` when no such shader exists. The game code holds the real table | `beam_shader`, `src/arena/script/world.rs`; `Scene::prepare_beam`, `src/render.rs` (`e24fcb9`) |
+| A level's loading screen is `loading-<the map name cut ever shorter>`, else `loading`. The game code holds the real choice; known misses: the training levels get `loading-ent`, `m6-exterior` gets `loading-m6` rather than `loading-M6ext` | `Ui::loading_screen`, `src/arena/ui.rs` (`0404192`) |
+| A `script_skyorigin` is the sky camera until a script chooses one with `rendereffects +skyorigin` | `World::sky_view`, `src/arena/script/world.rs` (`481551e`) |

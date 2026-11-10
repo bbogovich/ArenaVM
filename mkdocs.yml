@@ -89,6 +89,11 @@ nav:
       - "Fading": features/fading.md
       - "Branching dialogue": features/branching-dialogue.md
       - "Script cameras": features/script-cameras.md
+      - "Performance and draw batching": features/performance.md
+      - "Skies and sky cameras": features/skies.md
+      - "Menu models": features/menu-models.md
+      - "Transporter beam": features/transporter-beam.md
+      - "Loading screens": features/loading-screens.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

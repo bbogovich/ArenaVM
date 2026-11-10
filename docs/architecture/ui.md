@@ -7,6 +7,7 @@ fonts, the string table, the HUD, the settings the menus change, and rebindable 
 | File | Role |
 |---|---|
 | `src/arena/ui.rs` | `.urc` parsing (`Menu`, `Widget`), screen stack, drawing, widget commands, settings (`Settings`), string table, `.ritualfont` fonts, Windows-1252 text (`game_text`) |
+| `src/arena/ui_model.rs` | TIKI models in `RenderModel` widgets (`View`, `Shown`), since `07060d2` |
 | `src/arena/bindings.rs` | `Bindings`: each command's primary key, alternate key and controller button, saved per game |
 | `src/arena/viewer.rs` | The main menu loop (`main_menu`), controller navigation (`menu_pad`), menu sounds, save rows, and the console words the interface hands back |
 | `src/input.rs` (inherited) | Keyboard, mouse and controller state (`Input`) |
@@ -35,6 +36,8 @@ flowchart LR
     L["*.loc"] --> ST["parse_strings → strings<br/>($$Key$$ → words)"]
     F[".ritualfont + sheet"] --> FO["Font"]
     MP --> SK["stack (menus), huds"]
+    TK["*.tik (rendermodel)"] --> SH["ui_model::Shown<br/>(Ui::models cache)"]
+    SH --> DR
     SK --> DR["Ui::draw / draw_menus_only"]
     ST --> DR
     FO --> DR
@@ -73,6 +76,26 @@ controller starts from nothing chosen. A button press hands back `serverthreadto
 the game loop runs the thread, which clears the choice. With `ARENAVM_CHOICE=<n>` the screen is
 never shown. Feature page: [branching dialogue](../features/branching-dialogue.md).
 
+### Models in menus
+
+Since `07060d2` a `RenderModel` widget's `rendermodel*` keys fill `Widget::view`
+(`ui_model::View`: model, offset, rotate offset, angles, animation, fov). When the screen is drawn,
+`Ui::draw_model` picks the widget's model, or the `.tik` its linked cvar names, loads it once into
+`Ui::models` (`Shown::load`: a `Rig` and `Actor` playing the widget's clip, each shader stage made
+a texture) and calls `Shown::draw`, which skins it and draws it in a `Camera3D` whose viewport is
+the widget's rectangle (+x ahead, z up, the widget's vertical fov). Each shader layer is drawn in
+turn with its `tcMod`s; added layers blend by brightness and opaque ones ignore alpha, because
+the page blends only by alpha. Models aren't lit, and `visibilityProperty` isn't read. Feature
+page: [menu models](../features/menu-models.md).
+
+### Loading screens
+
+Since `0404192` `Ui::loading_screen(map)` finds the level's `loading-*` screen by trying the map
+name cut ever shorter (`m5l1a-drull_ruins1`, `m5l1a`, `m5l1`, `m5`, …), then `loading`; the
+choice is **inferred**, the game code holding the real one. `Ui::draw_screen` draws one screen by
+itself; the game loop's `show_loading` shows it for one frame before each level load. Feature
+page: [loading screens](../features/loading-screens.md).
+
 ### Settings and bindings
 
 | Store | Where | Format | Defaults |
@@ -97,6 +120,9 @@ have. Used for every script, menu and string file.
 | `Ui::load`, `menu`, `push`, `run`, `draw`, `draw_menus_only` | `ui.rs` | Load, find and open screens, run commands, draw |
 | `Ui::navigate`, `press`, `capture`, `clear_focus` | `ui.rs` | Controller focus; key capture on the controls screen |
 | `Ui::push_choice` | `ui.rs` | The `branchdialog` screen filled with a conversation choice |
+| `Ui::loading_screen`, `draw_screen` | `ui.rs` | A map's loading screen; drawing one screen alone |
+| `Ui::draw_model`, `Ui::models`, `Widget::view` | `ui.rs` | `RenderModel` widgets: which model, the cache, the parsed keys |
+| `View`, `Shown`, `Shown::load`, `Shown::draw`, `stage_image` | `ui_model.rs` | A menu widget's model, camera and layers |
 | `Menu`, `Widget`, `Widget::server_thread`, `parse` | `ui.rs` | A `.urc` screen and its widgets; the level thread a button runs |
 | `parse_strings`, `Ui::say` | `ui.rs` | String table; `$$Key$$` to words |
 | `Settings`, `SETTING_DEFAULTS` | `ui.rs` | Cvars the menus change |
@@ -120,6 +146,15 @@ impl Ui {
     pub fn open(&self) -> bool;
     pub fn capture(&mut self, input: &Input) -> bool;                     // true: waiting for a key
     pub fn draw(&mut self, assets: &mut Assets, stats: &Stats);
+    pub fn loading_screen(&mut self, assets: &mut Assets, map: &str) -> Option<Rc<Menu>>;
+    pub fn draw_screen(&mut self, assets: &mut Assets, menu: &Menu);
+}
+// ui_model.rs
+pub struct View { pub model: String, pub offset: Vec3, pub rotate_offset: Vec3,
+                  pub angles: Vec3, pub animation: String, pub fov: (f32, f32) }
+impl Shown {
+    pub fn load(assets: &mut Assets, view: &View, specs: &BTreeMap<String, MaterialSpec>) -> Option<Self>;
+    pub fn draw(&mut self, view: &View, now: f64, rect: (f32, f32, f32, f32));   // window coordinates
 }
 impl Bindings {
     pub fn load() -> Self;
@@ -139,4 +174,7 @@ pub fn game_text(bytes: &[u8]) -> String;
 | Settings or keys look wrong | The F8 dump lists every changed setting and every binding. Delete `settings.cfg` or `bindings.cfg` to return to defaults. |
 | A conversation choice shows no screen | Is `branchdialog` in the data (`ARENAVM_MENU=branchdialog`)? Without it, option 1 is taken. A choice the data doesn't define prints `Branch dialog <name> isn't in the data`. |
 | Odd characters in text | The file was read as UTF-8 instead of through `game_text`. |
-| Known gaps | Video and audio settings do nothing; movement and look sticks are fixed to left and right; models behind menus aren't drawn; multimatch isn't supported. |
+| A menu model is missing | `Menu model <path> can't be shown` is printed once when its definition doesn't load. Open the screen with `ARENAVM_MENU=<name>` and capture it. |
+| A menu model is black or a solid block | Check its layers' blends in `stage_image`: added layers take brightness as alpha, opaque ones drop alpha. |
+| The wrong loading screen | `Ui::loading_screen` tries the name cut shorter; the training levels get `loading-ent` and `m6-exterior` `loading-m6` (known). |
+| Known gaps | Video and audio settings do nothing; movement and look sticks are fixed to left and right; menu models are unlit and ignore `visibilityProperty`; multimatch isn't supported. |

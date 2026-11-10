@@ -5,7 +5,8 @@
 Characters and models that a script fades are drawn part see-through while the fade runs, so
 they blend in and out instead of popping. A character's carried weapon fades with it. The
 transporter effects that bring characters in and take them away (`displayeffect TransportIn`,
-`TransportOut`) fade the character over 1.5 s (**assumed**); the beam itself is not drawn.
+`TransportOut`) fade the character over 1.5 s (**assumed**); since `e24fcb9` the beam is drawn over it too
+([transporter beam](transporter-beam.md)).
 
 ## How
 

@@ -45,6 +45,7 @@ flowchart TD
 | Notice | With data, `LOCAL-USE-ONLY.txt` says the app is for its owner's use and must not be shared. |
 | Info.plist | Bundle id `io.github.bbogovich.arenavm.<game>`, arm64 only, `GCSupportsControllerUserInteraction` for controllers. |
 | Signing | **Ad hoc** (`codesign --sign -`), after clearing extended attributes. There is no developer certificate and no notarisation: the app runs on the machine that built it. |
+| Vendored macroquad | `cargo build` uses the patched copy in `vendor/macroquad` through `[patch.crates-io]` ([setup](setup.md#the-vendored-macroquad)); the bundle tool needs no change. The `THIRD_PARTY_NOTICES.txt` copied into the app notes the modified copy (since `8c969d5`). |
 
 Output goes to `ArenaVM/dist`, outside the repository.
 

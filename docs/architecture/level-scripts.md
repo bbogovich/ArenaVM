@@ -136,6 +136,20 @@ it on. Below 0.05 the entity is neither drawn (`World::render_id`) nor solid. `W
 hands the renderer what is part see-through. The transport fades take 1.5 s
 (`TRANSPORT_TIME`, **assumed**). Feature page: [fading](../features/fading.md).
 
+Since `e24fcb9` a transport `displayeffect` also sets `Ent::beam` to a beam shader chosen from
+the effect's kind by name (`beam_shader`: `transport`, or `transport-<kind>`; **inferred**), and
+`World::beams()` lists the beams under way with a strength of `sin(π·t)` over the 1.5 s. Feature
+page: [transporter beam](../features/transporter-beam.md).
+
+### Sky camera and farplane
+
+Since `481551e`, `rendereffects` on an entity acts on the sky camera only: `+skyorigin` makes it
+`World::sky_origin`, `-skyorigin` clears it if it holds it, and any other render effect is counted
+in `World::deferred`. `World::sky_view()` gives the chosen camera's origin (a `script_skyorigin`
+until a script chooses) and the renderer id of its marker brush. `$world.farplane <distance>` and
+`farplane_color <r g b>` set `World::farplane` (no fog at 0). Both are saved. Feature page:
+[skies and sky cameras](../features/skies.md).
+
 ### Conversation choices
 
 `branchdialog <name>` looks the name up in every `dialog/*.blg` (`find_branch`, `parse_branches`)
@@ -205,6 +219,8 @@ step from `acting::tick` (with any check, or in the game loop).
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
 | `World::colliders`, `solid_places`, `carried`, `transforms`, `render_id`, `fades` | `world.rs` | What collision and drawing need; what is fading, by renderer id |
 | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME` | `world.rs` | Opacity and its fade; the transport effects' 1.5 s |
+| `Ent::beam`, `beam_shader`, `World::beams` | `world.rs` | Transporter beams: shader and start; the kind-to-shader match; beams under way |
+| `World::sky_origin`, `World::sky_view`, `World::farplane` | `world.rs` | The script's sky camera; distance fog and its colour |
 | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
 | `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
@@ -245,6 +261,8 @@ impl World {
     pub fn choose(&mut self, n: usize) -> Option<String>;      // choice n from 1; the thread started
     pub fn view(&self) -> Option<View>;
     pub fn fades(&self) -> Vec<(usize, f32)>;
+    pub fn beams(&self) -> Vec<(usize, Vec3, Quat, String, f32)>;   // id, origin, rotation, shader, strength
+    pub fn sky_view(&self) -> Option<(Vec3, Option<usize>)>;        // origin, marker's renderer id
     pub fn origin_of(&self, name: &str) -> Option<Vec3>;
     pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)>;
     pub fn exit_spots(&self) -> Vec<(usize, Vec3, String)>;

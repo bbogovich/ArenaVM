@@ -28,6 +28,10 @@ too.
 - ArenaVM adds Invert Look to the controls screen (sets `m_invert_pitch`, shared with Game
   Options' Invert Mouse) and a Caps Lock overlay checkbox to Game Options (`arenavm_overlay`).
 - Menu click and hover sounds play through `menu_sounds`, on the main menu too.
+- `RenderModel` widgets draw their TIKI model (the starfield and ship behind the menus, the
+  player on the controls screen) since `07060d2`: [menu models](menu-models.md).
+- Each level's `loading-*` screen is shown while it loads, since `0404192`:
+  [loading screens](loading-screens.md).
 
 | Setting | Default | Used for |
 |---|---|---|
@@ -42,8 +46,9 @@ too.
 
 | File | Symbols |
 |---|---|
-| `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `add_to_controls`, `add_to_game_options`, `game_text` |
-| `src/arena/viewer.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`; the words handed back, in `run` |
+| `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `draw_model`, `loading_screen`, `draw_screen`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `add_to_controls`, `add_to_game_options`, `game_text` |
+| `src/arena/ui_model.rs` | `View`, `Shown`: models in `RenderModel` widgets |
+| `src/arena/viewer.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`, `show_loading`; the words handed back, in `run` |
 
 ## Why
 
@@ -65,6 +70,6 @@ too.
 | Change a setting, quit, start again | The setting is kept (`~/Library/Application Support/ArenaVM/ef2/settings.cfg`) |
 | Unit tests in `src/arena/ui.rs` | `a_screen_has_its_header_widgets_and_included_parts`, `a_button_keeps_its_commands_with_inner_quotes`, `the_string_table_gives_words_for_keys`, `menus_stack_commands_the_interface_owns_and_hand_back_the_rest`, `windows_quotes_become_plain`, `a_controller_moves_to_the_nearest_button_that_way` |
 
-Known gaps: video and audio settings show but do nothing; turning models behind menus aren't
-drawn; the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
+Known gaps: video and audio settings show but do nothing; models in menus are drawn unlit; the
+skill level isn't used; the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
 supported. See `docs/games/ef2/MENUS.md` on the `arenavm` branch for the screens themselves.

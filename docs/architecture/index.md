@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `578ec73`. No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `0404192`. No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -89,13 +89,13 @@ sequenceDiagram
 | Asset VFS and pk3 mounting | [assets](assets.md) | `src/assets.rs` |
 | Game profiles | [game profiles](game-profiles.md) | `src/games/mod.rs` |
 | BSP formats | [bsp](bsp.md) | `src/bsp.rs` |
-| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs` |
+| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs`, `vendor/macroquad/` |
 | Collision and movement | [collision and movement](collision-movement.md) | `src/collision.rs`, `src/movement.rs` |
 | Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs` |
 | Actors | [actors](actors.md) | `src/arena/actors/`, `src/arena/script/acting.rs`, `src/arena/script/brain.rs` |
 | Level scripts | [level scripts](level-scripts.md) | `src/arena/script/lang.rs`, `vm.rs`, `world.rs`, `mod.rs` |
 | Player arsenal and items | [arsenal](arsenal.md) | `src/arena/script/arsenal.rs` |
-| Interface | [ui](ui.md) | `src/arena/ui.rs`, `src/arena/bindings.rs` |
+| Interface | [ui](ui.md) | `src/arena/ui.rs`, `src/arena/ui_model.rs`, `src/arena/bindings.rs` |
 | Game loop | [game loop](game-loop.md) | `src/arena/viewer.rs`, `src/arena/movers.rs` |
 | Saves | [saves](saves.md) | `src/arena/script/savestate.rs` |
 | Audio | [audio](audio.md) | `src/audio.rs`, `src/audio/` |

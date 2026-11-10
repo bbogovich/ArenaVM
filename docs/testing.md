@@ -28,6 +28,12 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
+The gate is unchanged at `0404192`. Each of the commits from `c5d0a79` to `0404192` passed it;
+the rendering changes were also checked by captures, and `8c969d5` and `daac0ba` by comparing
+Alice skool1 captures before and after (byte-identical for the vendored macroquad change). Changes
+under `vendor/macroquad` are built and tested by the gate like any other code, but nothing in it
+measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
+
 ## Unit tests
 
 ```sh
@@ -35,7 +41,7 @@ cargo test --release
 ```
 
 About 808 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 100 of them
-(at `578ec73`).
+(at `0404192`; the commits since `578ec73` added none, and `vendor/macroquad` carries no tests).
 
 | Area | File | What the tests pin down |
 |---|---|---|
@@ -99,6 +105,7 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_CAPTURE_EVERY` | frames | With `--capture out.png`, also writes `out-<frame>.png` (six digits) every that many frames |
 | `ARENAVM_CHOICE` | n | Answers every conversation choice with option n instead of showing the choice screen; prints `Choice n of <name>: <thread>` |
 | `ARENAVM_TRACE_VIEW` | any | Prints `view <time> at <position> yaw <deg> pitch <deg> fov <deg>` each frame a scene camera holds the view |
+| `ARENAVM_TRACE_FRAME` | any | Prints `frame <n> <ms> ms  sim <ms>  world <ms>  ui <ms>  surfaces <drawn> of <batches>  tris <n>  draws <n>  cluster <Some(n)\|None>` every frame (since `c5d0a79`; [performance](features/performance.md)) |
 | `ARENAVM_TRACE_FACE` | targetname | Prints that character's face line each frame (as in the face trace above; read in `acting::tick`, so it works in the loop and every check) |
 | `ARENAVM_MENU` | screen name | Opens that `.urc` screen at start |
 | `ARENAVM_HOME` | folder | Where saves, settings, bindings and dumps go |
@@ -136,6 +143,16 @@ Print the scene camera each frame:
 ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
 ```
 
+Measure one view's frame time and draw counts (take the median of frames 60–160):
+
+```sh
+ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> \
+  --view-from "x y z yaw pitch" --frames 200
+```
+
+`--view-from` stands the view at a fixed place and facing, so runs before and after a change see
+the same thing.
+
 ## Hand tests
 
 Hand testing guides the priorities of Phases 5 to 7. In the app:
@@ -143,7 +160,7 @@ Hand testing guides the priorities of Phases 5 to 7. In the app:
 | Key | Use when testing |
 |---|---|
 | F1 | Developer mode: position and frame rate; backquote for the map list, `[` and `]` for the previous and next map, Return held to hurry a scene |
-| Caps Lock | Developer overlay (if Game Options allows it) |
+| Caps Lock | Developer overlay (if Game Options allows it); its first line has fps, frame time, surfaces, triangles, draw calls and cluster |
 | F8 | Debug dump to a text file ([developer overlay and debug dump](features/developer-overlay.md)) |
 | V | Fly; Q and E down and up, Shift faster |
 | F2 | Toggle lighting (full bright) |

@@ -1,7 +1,8 @@
 # Materials and rendering
 
 How a map, its materials and the things in it reach the screen. The renderer is Looking Glass's
-(macroquad over OpenGL, GLSL 100 shaders), made game-aware for EF2. Plan phases:
+(macroquad over OpenGL, GLSL 100 shaders), made game-aware for EF2. Since `8c969d5` macroquad
+is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 [1 Disc and world](../implementation-plan/phase-1-disc-and-world.md),
 [2 Models](../implementation-plan/phase-2-models.md). Files:
 
@@ -12,6 +13,8 @@ How a map, its materials and the things in it reach the screen. The renderer is 
 | `src/dds.rs` | DirectDraw Surface decoding: DXT1, DXT3 and DXT5, top mip level only |
 | `src/render.rs` | `Scene`: world batches per material, lightmap atlas, inline and placed models, live characters, sky, overlays |
 | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry, sorted and drawn once per frame |
+| `src/environment.rs` | `Atmosphere`: distance fog, fog volumes, liquid |
+| `vendor/macroquad/` | macroquad 0.4.14 with `QuadGl::draw` writing each flush's geometry once ([DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 
 ## Architecture Overview
 
@@ -74,6 +77,7 @@ invented; a few decorative scrolling layers that exist only on the multitexture 
 | Inline map models drawn | Only those a level controller owns, plus doors and ropes | All of them |
 | Placed models | From level scripts (`Catalog::load` in `src/decorations.rs`) | From entities and TIKI files (`Catalog::load_placed`, called by `Catalog::load`) |
 | Sky rooms | Painted (unlit) | Lit normally |
+| Sky camera | Found by scanning the script at load (`sky::origin`) | The script's choice each frame (`Scene::set_sky_view`); entities in the sky room drawn too (`Scene::sky_entities`) |
 | Baked vertex lighting | As stored | Doubled, like lightmaps (overbright), since 0.5.1 |
 | Fog volumes | At most two (error otherwise) | More than two: the largest two are drawn |
 | Transform lookup | Linear search | Sorted list, binary search (hundreds of scripted models) |
@@ -98,6 +102,51 @@ below 1 in the transparent pass, not the opaque one, with `DrawContext::fade` se
 Alice never sets `Scene::fades`, so its drawing is unchanged; `filter_fade` is the same function
 Alice's skins use (`skin_timed`). Feature page: [fading](../features/fading.md).
 
+### Sky pass and sky cameras
+
+Portal skies (`portalsky` surfaces) show a sky room elsewhere in the map from a sky camera. The
+opaque pass of `Scene::draw` draws it first: the room's faces from the sky camera's own cluster,
+moved into the view (an offset of `camera - origin` and the sky rotation), then cleared depth
+before the world. Since `481551e`:
+
+- the arena game loop hands the scene the sky camera the script has chosen each frame
+  (`Scene::set_sky_view(origin, marker)`, from `World::sky_view`); without one, the scene keeps
+  the origin `sky::origin` found at load;
+- `Scene::sky_entities` adds the inline models, placed models and characters standing in the sky
+  room, tested against the sky camera's visibility where they stand and carried into the sky
+  view by the sky transform; the camera entity's own marker (`sky_marker`) is skipped. They are
+  drawn after the room's faces, opaque first, then transparent with depth read-only. Alice gets
+  none;
+- the sky pass applies a plain `Atmosphere`, so the sky room is not fogged, while the loop sets
+  the world's distance fog from `$world.farplane` (`Atmosphere::distance`).
+
+Feature page: [skies and sky cameras](../features/skies.md).
+
+### Transporter beams
+
+Since `e24fcb9` the loop sets `Scene::beams` (renderer id, origin, rotation, shader, strength)
+from `World::beams`, after `Scene::prepare_beam` has loaded each shader's layers once into
+`beam_layers` (falling back to `transport`, and making any blend material the map lacked). In the
+transparent pass, each beam's character batches with a live surface are drawn again with their
+layers swapped for the beam's (`Layer::share`) and `DrawContext::fade` set to the strength. Feature
+page: [transporter beam](../features/transporter-beam.md).
+
+### Culling and draw counts
+
+`draw_batch` culls a batch by the view frustum (its bounds, then each part's) and by the BSP
+visibility of the view's cluster. Since `daac0ba`, batches whose shader moves vertices
+(`Deform::moves_vertices`) are culled too, on bounds widened by the sum of `Deform::reach` over
+their deforms; only batches with `motion` skip culling, and moving batches still skip detail
+levels. Every layer drawn adds one to `DrawStats::draws`, and every pass queued for `render_fx`
+one more; `DrawStats::cluster` is the view's cluster (since `c5d0a79`).
+
+Each draw call is a macroquad `draw_mesh`. In the vendored macroquad, `QuadGl::draw` gathers a
+flush's vertices and rebased `u32` indices into one buffer pair per flush in the frame
+(`FlushBuffers`), writes each once, and draws every call at its offset; `end_frame` resets the
+count. Before `8c969d5` every draw call had its own buffer pair rewritten just before drawing,
+and macOS's GL driver submitted its command buffer at each write. Feature page:
+[performance and draw batching](../features/performance.md).
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -111,7 +160,13 @@ Alice's skins use (`skin_timed`). Feature page: [fading](../features/fading.md).
 | `Scene::load`, `from_parts` | `render.rs` | Build a scene from a map |
 | `load_layers`, `world_stages` | `render.rs` | Stage handling, late lightmap |
 | `Scene::draw`, `draw_overlay`, `add_live`, `play_vertex_clip`, `set_overlay` | `render.rs` | Per-frame drawing; live characters; the weapon viewmodel drawn on top |
-| `DrawStats` | `render.rs` | Batches, culled, triangles |
+| `DrawStats` | `render.rs` | Batches, culled, triangles, detail saved, draw calls (`draws`), the view's `cluster` |
+| `Deform::reach`, `Deform::moves_vertices` | `materials.rs` | How far a deform moves a vertex, for widened cull bounds |
+| `Scene::set_sky_view`, `sky_entities`, `sky_marker`, `set_sky_origin` | `render.rs` | The sky camera chosen by the script; what stands in the sky room; the load-time origin |
+| `Scene::beams`, `prepare_beam`, `beam_layers`, `Layer::share` | `render.rs` | Transporter beams over characters |
+| `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
+| `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |
+| `QuadGl::draw`, `FlushBuffers`, `frame_flushes` | `vendor/macroquad/src/quad_gl.rs` | One vertex and index buffer per flush, written once |
 | `Scene::fades`, `DrawContext::fade` | `render.rs` | Models part way through fading, by id; the opacity of the batch being drawn |
 | `render_fx::filter_fade` | `render_fx.rs` | How far a multiplying layer fades to neutral at an opacity |
 | `render_fx::begin_view`, `submit`, `finish`, `pass`, `register`, `skin` | `render_fx.rs` | The transparent queue |
@@ -133,11 +188,22 @@ impl Scene {
                 transforms: &[(usize, Vec3, Quat)]);   // called twice: opaque, then transparent
     pub fn add_live(&mut self, assets: &mut Assets, id: usize, rig: &Rig) -> Vec<LiveHandle>;
     pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool;
+    pub fn set_sky_view(&mut self, origin: Option<Vec3>, marker: Option<usize>);   // marker: left out of the sky
+    pub fn prepare_beam(&mut self, assets: &mut Assets, shader: &str);              // before `beams` names it
 }
 pub struct Scene {
     // …
+    pub stats: DrawStats,
     pub fades: Vec<(usize, f32)>,   // (batch id, opacity), sorted by id; only the arena path sets it
+    pub beams: Vec<(usize, Vec3, Quat, String, f32)>,   // (batch id, origin, rotation, shader, strength)
 }
+pub struct DrawStats {
+    pub batches: usize, pub culled: usize, pub triangles: usize, pub detail_saved: usize,
+    pub draws: usize,             // draw calls, counting passes handed to render_fx
+    pub cluster: Option<usize>,   // none: no visibility data, or the eye outside the world
+}
+// materials.rs
+impl Deform { pub fn reach(&self, size: f32) -> f32; }   // size: the bounds' diagonal
 // render_fx.rs
 pub fn begin_view(camera: &Camera3D, time: f32, atmosphere: &Atmosphere, fullbright: bool);
 pub fn submit(passes: Vec<Pass>, transparent: bool);
@@ -160,3 +226,9 @@ pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 | A fading character draws solid, or hides what is behind it | Is it in `Scene::fades`? Ids must be sorted (`World::fades` sorts and dedups). A fading batch must be in the transparent pass, with no depth write. |
 | A dark outline where something faded out | A multiplying layer not faded to neutral: `filter_fade` covers `Filter`, `DoubleFilter` and their factor forms. |
 | A map draws badly on the GPU but loads | `--arena-sweep <folder>` writes a capture per map. |
+| A view is slow | `ARENAVM_TRACE_FRAME=1` with `--view-from` and `--frames 200`: surfaces, tris, draws and cluster per frame. On macOS frame time follows `draws`. See [how to measure](../features/performance.md#how-to-measure). |
+| Waving plants or sprites pop out at the screen edge | Their widened bounds are too small: check `Deform::reach` for that deform. |
+| No sky, or the wrong sky room | Does the script name a sky camera (`rendereffects +skyorigin`) or the map a `script_skyorigin`? Some maps' data has no sky (secret1, secret2). |
+| The sky camera's own brush shows in the sky | `World::sky_view` gives its renderer id; `sky_marker` must match it. |
+| A transporter beam is missing | `Scene::beam_layers` holds `None` when neither the named shader nor `transport` loaded. |
+| Drawing differs after a macroquad change | Compare an Alice capture before and after; the vendored change was byte-identical on skool1. |

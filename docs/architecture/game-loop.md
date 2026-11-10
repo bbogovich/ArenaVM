@@ -8,7 +8,7 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 
 | File | Role |
 |---|---|
-| `src/arena/viewer.rs` | `run` (the loop), `load_level`, the main menu, saves glue, overlay and dump, `sweep` and `walk_check` |
+| `src/arena/viewer.rs` | `run` (the loop), `load_level`, `show_loading`, the main menu, saves glue, overlay and dump, frame counters, `sweep` and `walk_check` |
 | `src/arena/movers.rs` | Doors and other brush entities from the map's keys; teleporters and level exits |
 
 Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
@@ -46,8 +46,9 @@ flowchart TD
     O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
     P --> Q["teleporters, level exits"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
-    R --> S["pending level → load_level; autosave 'auto'"]
-    S --> T["camera: script view (fov at 4:3 height) or player;<br/>Scene::fades; draw world, characters, viewmodel,<br/>HUD, menus, overlay; ARENAVM_CAPTURE_EVERY"]
+    R --> S["pending level → show_loading → load_level;<br/>autosave 'auto'"]
+    S --> T["camera: script view (fov at 4:3 height) or player;<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
+    T --> U["HUD, menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -84,6 +85,32 @@ Each frame, before drawing, the loop also hands the scene the entities part way 
 (`level.scene.fades = level.world.fades()`; [fading](../features/fading.md)), and shows any
 waiting conversation choice ([branching dialogue](../features/branching-dialogue.md)).
 
+### What the loop hands the renderer
+
+Since the `ac76418` merge, also before drawing:
+
+| Step | From | To | Feature |
+|---|---|---|---|
+| Distance fog, when `farplane` > 0 | `World::farplane` | `Scene::atmosphere.distance`; the clear colour | [skies](../features/skies.md) |
+| Transporter beams | `World::beams` | `Scene::prepare_beam` per shader, then `Scene::beams` | [transporter beam](../features/transporter-beam.md) |
+| The script's sky camera, if any | `World::sky_view` | `Scene::set_sky_view` | [skies](../features/skies.md) |
+
+### Frame counters
+
+`run` smooths the frame time (`frame_ms`, 0.9 old + 0.1 new) and puts it in `Facts` for the
+overlay and dump, whose first line adds fps, ms and `Scene::stats` (surfaces, tris, draws,
+cluster). With `ARENAVM_TRACE_FRAME` set it notes the time when the frame starts, when the
+simulation is done (just before drawing) and when the world is drawn, and prints one `frame …`
+line per frame with `sim`, `world` and `ui` times (`c5d0a79`). See
+[performance and draw batching](../features/performance.md).
+
+### Loading screens
+
+`show_loading(ui, assets, map)` draws the map's loading screen (`Ui::loading_screen`) alone for
+one frame. It runs before each `load_level` in `run`: the first level, a save loaded during play,
+a save chosen on the main menu, and a level change (`0404192`;
+[loading screens](../features/loading-screens.md)).
+
 ### Doors
 
 `Movers::load` reads every door entity: its direction and travel from its angle, lip and size,
@@ -119,7 +146,8 @@ time it ended at and returns, as there is no one to use the menu.
 | `Carry` | `viewer.rs` | What travels between levels |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue |
-| `state_report`, `draw_report`, `write_dump`, `Facts` | `viewer.rs` | Overlay and dump |
+| `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer.rs` | Overlay and dump, with the frame counters |
+| `show_loading` | `viewer.rs` | A level's loading screen for one frame before it loads |
 | `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
 | `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
@@ -148,7 +176,9 @@ impl Door {
 | Symptom | Check |
 |---|---|
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
+| A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |

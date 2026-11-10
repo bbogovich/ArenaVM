@@ -20,7 +20,7 @@ compiler than Rust 1.86.
 
 | Crate | Pin | Used for |
 |---|---|---|
-| `macroquad` | `=0.4.14` | Window, input, OpenGL drawing |
+| `macroquad` | `=0.4.14`, from `vendor/macroquad` | Window, input, OpenGL drawing. A modified copy, see below |
 | `zip` | `=0.6.6`, deflate only | Reading `.pk3` archives |
 | `image` | `=0.24.9`, TGA/JPEG/PNG | Decoding textures, writing PNG |
 | `fontdue` | `=0.9.3` | Fonts (pinned for Rust 1.86) |
@@ -34,6 +34,26 @@ compiler than Rust 1.86.
 | `anyhow` | `1.0` | Errors |
 
 The extractor's glTF writer (`src/arena/gltf.rs`) is ArenaVM's own, so no glTF crate is used.
+
+### The vendored macroquad
+
+Since `8c969d5`, `Cargo.toml` replaces the crates.io macroquad with the copy in the repository:
+
+```toml
+[patch.crates-io]
+macroquad = { path = "vendor/macroquad" }
+```
+
+| Effect | Detail |
+|---|---|
+| Builds | Cargo builds macroquad from `vendor/macroquad`; its own dependencies (miniquad, fontdue, glam and the rest) still come from crates.io. `Cargo.lock` lists macroquad 0.4.14 with no registry source or checksum. |
+| Version | The copy must stay 0.4.14, because `[dependencies]` pins `=0.4.14`. |
+| Change | `QuadGl::draw` (`src/quad_gl.rs`) and `end_frame` (`src/lib.rs`): one buffer upload per flush. Recorded in the header of `vendor/macroquad/Cargo.toml` and in `THIRD_PARTY_NOTICES.txt`. |
+| Updating macroquad | Copy the new release into `vendor/macroquad`, apply the change again, update both records and the pins. |
+| Licence | MIT OR Apache-2.0, both files kept in the copy. |
+
+Why: [DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad); what it
+changes at run time: [performance and draw batching](../features/performance.md).
 
 ## Game data for checks
 
