@@ -6,7 +6,7 @@
 | Reached from | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md), by script |
 | Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md): the end-lift scene (`liftDown`) fires the `trigger_changelevel` `endLevelTrigger` |
 | Script | `maps/m5l1b-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | **Crashes** in the visit check: a stack overflow right after the first trigger. See below. |
+| ArenaVM status | Script runs. Not played through. The visit check reaches `FindScouting` and stops at 128 s with 35 triggers left (November 2026). |
 
 ## What happens
 
@@ -62,15 +62,18 @@ Most are spawned through `func_spawn` chains (149 `func_spawn` entities).
 
 ## ArenaVM status
 
+- Fixed (November 2026): a chain of targets that comes back to an entity already firing now stops
+  there. `--arena-visit-check m5l1b-drull_ruins1` then runs through the cave-in, shows
+  `RestorePower`, completes `FindScouting` at 80 s, and stops at 128 s with 35 triggers left and
+  90 threads waiting. The notes below are from before the fix.
 - `--arena-visit-check m5l1b-drull_ruins1` (staged, not a play-through) walked into
   `caveInSoundThread` at 0.1 s and the process then **aborted with a stack overflow**. It happened
   on both runs.
-- Likely cause, from the entity lump: the cave-in trigger targets `t398`, which targets
+- The cause, from the entity lump: the cave-in trigger targets `t398`, which targets
   `caveInTrigger3`, and two of the three entities named `caveInTrigger3` are exploding crates
   (`enviro_drull2_crates_crate3-explode`) whose own `target` is `caveInTrigger3`. Firing that name
-  fires those crates, which fire the name again. This appears to be an unbounded trigger loop in
-  ArenaVM's target firing; the original game presumably guards against it. Not confirmed in the
-  engine code.
+  fires those crates, which fire the name again. This was an unbounded trigger loop in ArenaVM's
+  target firing (`World::fire` skipped only an entity targeting itself).
 - The 90 s traced script check (which does not walk triggers) ran without crashing and reported
   20 commands aimed at absent entities.
 

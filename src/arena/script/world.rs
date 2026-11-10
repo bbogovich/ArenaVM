@@ -133,6 +133,8 @@ pub struct World {
     pub player_warp: Option<Vec3>,
     pub collision_dirty: bool,
     pub(super) start_threads: Vec<(String, Option<usize>)>,
+    /// The entities a fire is passing through just now, to stop a chain that loops.
+    firing: Vec<usize>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
     /// the next level and into saves. The rest (`level.` or no prefix) belong to this level.
     pub(super) level_vars: BTreeMap<String, Value>,
@@ -406,9 +408,17 @@ impl World {
     /// A trigger going off, or a script firing an entity: run its thread and fire its targets.
     pub fn fire(&mut self, id: usize) {
         let Some(e) = self.ents.get(id) else { return };
-        if e.removed || !e.triggerable {
+        // A chain of targets that comes back round to something already firing stops there:
+        // some maps have entities that target their own name, directly or through others.
+        if e.removed || !e.triggerable || self.firing.contains(&id) {
             return;
         }
+        self.firing.push(id);
+        self.fire_one(id);
+        self.firing.pop();
+    }
+    fn fire_one(&mut self, id: usize) {
+        let e = &self.ents[id];
         let thread = e.thread.clone();
         let target = e.target.clone();
         let class = e.class.clone();
@@ -436,9 +446,7 @@ impl World {
         }
         if !target.is_empty() {
             for other in self.all_named(&target) {
-                if other != id {
-                    self.fire(other);
-                }
+                self.fire(other);
             }
         }
     }
@@ -1709,6 +1717,23 @@ mod tests {
         assert_eq!(next.take_threads().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["arrived"]);
         assert_eq!(next.arrive("nowhere").unwrap().0.z, 48., "an unknown spot is the default start");
         assert_eq!(next.take_threads()[0].0, "plain");
+    }
+    #[test]
+    fn a_target_chain_that_loops_back_fires_each_entity_once() {
+        let mut w = world();
+        let mut ids = Vec::new();
+        for thread in ["one", "two"] {
+            let mut e = ent("crate");
+            e.target = "crate".into();
+            e.thread = thread.into();
+            ids.push(w.add(e));
+        }
+        w.fire(ids[0]);
+        let mut threads = w.take_threads().into_iter().map(|t| t.0).collect::<Vec<_>>();
+        threads.sort();
+        assert_eq!(threads, ["one", "two"]);
+        w.fire(ids[1]);
+        assert_eq!(w.take_threads().len(), 2, "and again next time");
     }
     #[test]
     fn firing_follows_targets_and_a_changelevel_asks_for_its_map() {
