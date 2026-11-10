@@ -6366,6 +6366,8 @@ DEALINGS IN THE SOFTWARE.
 macroquad-0.4.14
 Declared license: MIT OR Apache-2.0
 Source: https://github.com/not-fl3/macroquad
+Modified copy in vendor/macroquad: QuadGl::draw writes each flush's draw calls to one shared
+buffer pair instead of a buffer pair per draw call (see vendor/macroquad/Cargo.toml).
 
 
 --- licenses/macroquad-0.4.14/LICENSE-APACHE ---

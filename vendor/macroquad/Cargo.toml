@@ -1,0 +1,79 @@
+# Macroquad 0.4.14 from crates.io (MIT OR Apache-2.0), with one change by ArenaVM in
+# src/quad_gl.rs (QuadGl::draw) and src/lib.rs (end_frame): each flush writes its draw calls'
+# vertices and indices to one shared buffer pair, instead of a buffer pair per draw call
+# rewritten between draws. Examples and tests are left out.
+
+[package]
+edition = "2021"
+name = "macroquad"
+version = "0.4.14"
+authors = ["not-fl3 <not.fl3@gmail.com>"]
+build = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = """
+Simple and easy to use graphics library
+"""
+homepage = "https://github.com/not-fl3/macroquad"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/not-fl3/macroquad"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+audio = ["quad-snd"]
+default = []
+glam-serde = ["glam/serde"]
+log-rs = ["log"]
+
+[lib]
+name = "macroquad"
+path = "src/lib.rs"
+
+[dependencies.backtrace]
+version = "0.3.60"
+optional = true
+
+[dependencies.fontdue]
+version = "0.9"
+
+[dependencies.glam]
+version = "0.27"
+features = ["scalar-math"]
+
+[dependencies.image]
+version = "0.24"
+features = [
+    "png",
+    "tga",
+]
+default-features = false
+
+[dependencies.log]
+version = "0.4"
+optional = true
+
+[dependencies.macroquad_macro]
+version = "0.1.8"
+
+[dependencies.miniquad]
+version = "=0.4.8"
+features = ["log-impl"]
+
+[dependencies.quad-rand]
+version = "0.2.3"
+
+[dependencies.quad-snd]
+version = "0.2"
+optional = true
+
+[lints.rust]
+unexpected_cfgs = "allow"
+static_mut_refs = "allow"
+mismatched_lifetime_syntaxes = "allow"
+unknown_lints = "allow"

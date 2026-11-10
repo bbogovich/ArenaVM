@@ -30,3 +30,7 @@ opt-level = 1
 
 [profile.release]
 lto = "thin"
+
+# Macroquad with its per-draw-call buffer writes batched; see vendor/macroquad/Cargo.toml.
+[patch.crates-io]
+macroquad = { path = "vendor/macroquad" }
