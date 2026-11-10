@@ -133,7 +133,10 @@ pub struct World {
     pub player_warp: Option<Vec3>,
     pub collision_dirty: bool,
     start_threads: Vec<(String, Option<usize>)>,
+    /// Variables a script set by name. Those named `game.` last the whole game: they travel to
+    /// the next level and into saves. The rest (`level.` or no prefix) belong to this level.
     pub(super) level_vars: BTreeMap<String, Value>,
+    pub game_vars: BTreeMap<String, Value>,
     /// How often each command not yet implemented was asked for.
     pub unknown: BTreeMap<String, u32>,
     pub deferred: BTreeMap<String, u32>,
@@ -186,6 +189,20 @@ const LATER: &[&str] = &[
     "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
+
+impl World {
+    /// The variables a script name belongs to, and its key there: `game.` names are kept for the
+    /// whole game, `level.` names and bare names for this level. Names are case-insensitive.
+    pub(super) fn vars(&mut self, name: &str) -> (&mut BTreeMap<String, Value>, String) {
+        let key = name.trim().to_ascii_lowercase();
+        if let Some(rest) = key.strip_prefix("game.") {
+            (&mut self.game_vars, rest.to_owned())
+        } else {
+            let rest = key.strip_prefix("level.").unwrap_or(&key).to_owned();
+            (&mut self.level_vars, rest)
+        }
+    }
+}
 
 impl Ent {
     /// Where it stands once any motion under way has finished.
@@ -441,6 +458,12 @@ impl World {
         if full || !self.level_vars.is_empty() {
             out.push(format!("level variables: {}", self.level_vars.len()));
             for (name, value) in self.level_vars.iter().take(if full { usize::MAX } else { 8 }) {
+                out.push(format!("  {name} = {value:?}"));
+            }
+        }
+        if full || !self.game_vars.is_empty() {
+            out.push(format!("game variables: {}", self.game_vars.len()));
+            for (name, value) in self.game_vars.iter().take(if full { usize::MAX } else { 8 }) {
                 out.push(format!("  {name} = {value:?}"));
             }
         }
@@ -958,7 +981,8 @@ impl Host for Binding<'_> {
                 done
             }
             "doesvarexist" => {
-                Reply::Value(Value::Float(world.level_vars.contains_key(&text(a).to_ascii_lowercase()) as i32 as f32))
+                let (vars, key) = world.vars(&text(a));
+                Reply::Value(Value::Float(vars.contains_key(&key) as i32 as f32))
             }
             "runthreadnamed" => {
                 world.start_threads.push((text(a), current));
@@ -993,7 +1017,8 @@ impl Host for Binding<'_> {
             }
             "createcinematic" => Reply::Value(Value::Entity(world.create_cinematic(self.assets, &text(a)))),
             "setfloatvar" | "setstringvar" | "setvectorvar" => {
-                world.level_vars.insert(text(a).to_ascii_lowercase(), args.get(1).cloned().unwrap_or(Value::Null));
+                let (vars, key) = world.vars(&text(a));
+                vars.insert(key, args.get(1).cloned().unwrap_or(Value::Null));
                 done
             }
             "getfloatvar" | "getstringvar" | "getvectorvar" => {
@@ -1002,10 +1027,12 @@ impl Host for Binding<'_> {
                     "getvectorvar" => Value::Vector(Vec3::ZERO),
                     _ => Value::Float(0.),
                 };
-                Reply::Value(world.level_vars.get(&text(a).to_ascii_lowercase()).cloned().unwrap_or(fallback))
+                let (vars, key) = world.vars(&text(a));
+                Reply::Value(vars.get(&key).cloned().unwrap_or(fallback))
             }
             "removevar" => {
-                world.level_vars.remove(&text(a).to_ascii_lowercase());
+                let (vars, key) = world.vars(&text(a));
+                vars.remove(&key);
                 done
             }
             "centerprint" => {
@@ -1638,6 +1665,32 @@ mod tests {
         let mut mp3 = vec![0xFF, 0xFB, 0x90, 0x00];
         mp3.resize(16000, 0);
         assert!((sound_length(&mp3).unwrap() - 1.).abs() < 0.01);
+    }
+    #[test]
+    fn game_and_level_variables_have_their_own_scopes() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        let name = |s: &str| Value::Str(s.into());
+        b.command(None, None, "setfloatvar", &[name("game.IGM4HoloDeck"), Value::Float(2.)]);
+        b.command(None, None, "setfloatvar", &[name("level.securityAccess"), Value::Float(1.)]);
+        b.command(None, None, "setstringvar", &[name("plain"), name("x")]);
+        let get = |b: &mut Binding<'_>, n: &str| match b.command(None, None, "getfloatvar", &[Value::Str(n.into())]) {
+            Reply::Value(v) => v,
+            Reply::Wait(_) => panic!(),
+        };
+        assert_eq!(get(&mut b, "GAME.igm4holodeck"), Value::Float(2.));
+        assert_eq!(get(&mut b, "level.securityaccess"), Value::Float(1.));
+        assert_eq!(get(&mut b, "game.securityAccess"), Value::Float(0.), "a level variable is not a game one");
+        assert_eq!(w.game_vars.len(), 1);
+        assert_eq!(w.level_vars.len(), 2);
+        // A new level starts with none of this level's variables; the game's are carried.
+        let mut next = World { game_vars: w.game_vars.clone(), ..Default::default() };
+        let mut b = Binding { world: &mut next, assets: &mut assets };
+        assert_eq!(get(&mut b, "game.IGM4HoloDeck"), Value::Float(2.));
+        assert_eq!(get(&mut b, "level.securityAccess"), Value::Float(0.));
+        b.command(None, None, "removevar", &[name("game.igm4holodeck")]);
+        assert!(next.game_vars.is_empty());
     }
     #[test]
     fn localised_paths_lose_their_neutral_prefix() {

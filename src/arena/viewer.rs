@@ -1168,11 +1168,12 @@ struct Carry {
     current: Option<usize>,
     ammo: std::collections::BTreeMap<String, i32>,
     clips: std::collections::BTreeMap<String, i32>,
+    game_vars: std::collections::BTreeMap<String, crate::arena::script::lang::Value>,
 }
 impl Carry {
     fn from(world: &World) -> Self {
         let a = &world.arsenal;
-        Self { health: world.player_health, armor: a.armor, weapons: a.weapons.clone(), current: a.current, ammo: a.ammo.clone(), clips: a.clips.clone() }
+        Self { health: world.player_health, armor: a.armor, weapons: a.weapons.clone(), current: a.current, ammo: a.ammo.clone(), clips: a.clips.clone(), game_vars: world.game_vars.clone() }
     }
     fn apply(self, world: &mut World) {
         world.player_health = self.health.max(1.);
@@ -1187,6 +1188,7 @@ impl Carry {
             *world.arsenal.ammo.entry(name).or_default() += amount;
         }
         world.arsenal.clips.extend(self.clips);
+        world.game_vars = self.game_vars;
     }
 }
 

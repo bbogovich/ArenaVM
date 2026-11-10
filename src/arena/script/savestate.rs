@@ -83,6 +83,9 @@ pub struct Save {
     pub clips: BTreeMap<String, i32>,
     pub objectives: super::objectives::Objectives,
     pub level_vars: BTreeMap<String, Value>,
+    /// `game.` variables, which outlive the level.
+    #[serde(default)]
+    pub game_vars: BTreeMap<String, Value>,
     pub cinematic: bool,
     pub frozen: bool,
     pub vm: Option<VmState>,
@@ -176,6 +179,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         clips: world.arsenal.clips.clone(),
         objectives: world.objectives.clone(),
         level_vars: world.level_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
+        game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         cinematic: world.cinematic,
         frozen: world.frozen,
         vm: vm.map(Vm::snapshot),
@@ -191,7 +195,13 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.player_health = save.health;
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
-    world.level_vars = save.level_vars.clone();
+    world.level_vars.clear();
+    world.game_vars = save.game_vars.clone();
+    // Older saves kept every variable together, under its full name.
+    for (name, value) in &save.level_vars {
+        let (vars, key) = world.vars(name);
+        vars.insert(key, value.clone());
+    }
     world.objectives = save.objectives.clone();
     world.arsenal.armor = save.armor;
     world.arsenal.ammo = save.ammo.clone();
@@ -363,6 +373,33 @@ mod tests {
         let actor = fresh.ents[who].actor.as_ref().unwrap();
         assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
         assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    #[test]
+    fn game_variables_are_saved_and_old_saves_sort_theirs_by_name() {
+        use crate::arena::script::vm::Host;
+        let mut world = World::default();
+        let mut assets = Assets::fixture();
+        let mut binding = super::super::world::Binding { world: &mut world, assets: &mut assets };
+        let set = |b: &mut super::super::world::Binding<'_>, name: &str, v: f32| {
+            b.command(None, None, "setfloatvar", &[Value::Str(name.into()), Value::Float(v)]);
+        };
+        set(&mut binding, "game.IGM", 2.);
+        set(&mut binding, "level.lift", 1.);
+        let save = capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
+        assert_eq!(save.game_vars["igm"], Value::Float(2.));
+        assert_eq!(save.level_vars["lift"], Value::Float(1.));
+        let back: Save = serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
+        let mut fresh = World::default();
+        apply(&back, &mut fresh, None, &mut assets);
+        assert_eq!(fresh.game_vars["igm"], Value::Float(2.));
+        // A save from before game variables had their own place.
+        let mut old = Save::default();
+        old.level_vars.insert("game.checkentmission".into(), Value::Float(1.));
+        old.level_vars.insert("level.x".into(), Value::Float(3.));
+        apply(&old, &mut fresh, None, &mut assets);
+        assert_eq!(fresh.game_vars["checkentmission"], Value::Float(1.));
+        assert_eq!(fresh.level_vars["x"], Value::Float(3.));
     }
 
     #[test]

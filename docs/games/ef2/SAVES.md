@@ -18,7 +18,7 @@ the player's own discs.
 ## What a save holds
 
 The map; the player's position, view, health, armour, weapons, ammunition and clips; objectives;
-the level script's variables and every running script thread; each entity's position, visibility,
+the level's and the game's script variables and every running script thread; each entity's position, visibility,
 solidity and state; each character's body, clip, health, weapons and AI state; and each door's
 position and lock.
 
@@ -26,9 +26,10 @@ position and lock.
 
 ## What carries from level to level
 
-Only health, armour, weapons, ammunition and clips. The game's `game.` variables (the visit number
-for the Enterprise, conversation choices, which branch of a mission was done) are **not** carried
-yet, so the story can't follow the player between levels. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Health, armour, weapons, ammunition and clips, and the game's `game.` variables (the visit number
+for the Enterprise, conversation choices, which branch of a mission was done). Those variables are
+also kept in saves. Variables named `level.`, or with no prefix, belong to the level and start
+empty on each one. Starting a new game from the menu clears them all.
 
 ## Limits
 
