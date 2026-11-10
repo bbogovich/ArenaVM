@@ -816,6 +816,8 @@ pub enum Pickup {
     Health(f32),
     Armor(f32),
     Weapon(String),
+    /// A collectible that counts towards the game's secrets (`g_secretCount`).
+    Secret,
 }
 
 /// What an item's definition says it gives.
@@ -831,6 +833,7 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
         "health" | "healthitem" => Pickup::Health(amount),
         "armor" | "armorentity" | "shieldarmor" | "basicarmor" => Pickup::Armor(amount),
         "weapon" => Pickup::Weapon(path.to_owned()),
+        "secretitem" => Pickup::Secret,
         _ => return None,
     };
     let sound = found
@@ -963,6 +966,12 @@ pub fn tick_pickups(world: &mut World, assets: &mut Assets) {
                 give_weapon(world, assets, &path);
                 true
             }
+            Pickup::Secret => {
+                let at = world.ents[id].origin;
+                let key = format!("{} {:.0} {:.0} {:.0}", world.map_name, at.x, at.y, at.z);
+                world.secrets.insert(key);
+                true
+            }
         };
         if taken {
             world.ents[id].removed = true;
@@ -1009,6 +1018,19 @@ mod tests {
         assert_eq!(w.arsenal.ammo["plasma"], MAX_AMMO);
         assert_eq!(w.player_health, 50., "an energy terminal doesn't heal");
         assert!(!w.ents[1].dispenser.as_ref().unwrap().running);
+    }
+
+    #[test]
+    fn a_secret_item_is_counted_once_by_where_it_was() {
+        let mut w = World::default();
+        w.map_name = "m1".into();
+        w.player = w.ents.len();
+        w.ents.push(Ent::default());
+        w.ents.push(Ent { origin: vec3(10., 0., 0.), pickup: Some((Pickup::Secret, String::new())), ..Default::default() });
+        let mut assets = Assets::fixture();
+        tick_pickups(&mut w, &mut assets);
+        assert!(w.ents[1].removed);
+        assert_eq!(w.secrets.iter().collect::<Vec<_>>(), ["m1 10 0 0"]);
     }
 
     fn rifle() -> Rc<PlayerWeapon> {

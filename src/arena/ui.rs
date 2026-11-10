@@ -64,6 +64,46 @@ pub struct Widget {
     pub shown_with: String,
     /// A `RenderModel` widget's model and camera.
     pub view: super::ui_model::View,
+    /// `cvarvisibility`: shown only while a setting compares so. `cvarcheckdisable`: greyed out
+    /// in `disabledfgcolor`, and not chosen, while a setting compares so.
+    pub shown_if: Option<Condition>,
+    pub disabled_if: Option<Condition>,
+    pub disabled_fg: Option<[f32; 4]>,
+}
+
+/// A test of a setting against a value, as `g_secretCount 10 <`: equal when no comparison is
+/// given; numbers compare as numbers.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Condition {
+    pub cvar: String,
+    pub value: String,
+    pub op: String,
+}
+
+impl Condition {
+    fn read(parts: &[String]) -> Option<Self> {
+        Some(Self {
+            cvar: parts.get(1)?.to_ascii_lowercase(),
+            value: parts.get(2).cloned().unwrap_or_default(),
+            op: parts.get(3).cloned().unwrap_or_else(|| "==".into()),
+        })
+    }
+    pub fn holds(&self, settings: &Settings) -> bool {
+        let have = settings.get(&self.cvar);
+        let order = match (have.trim().parse::<f32>().ok().or(Some(0.).filter(|_| have.is_empty())), self.value.trim().parse::<f32>()) {
+            (Some(a), Ok(b)) => a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal),
+            _ => have.to_ascii_lowercase().cmp(&self.value.to_ascii_lowercase()),
+        };
+        use std::cmp::Ordering::*;
+        match self.op.as_str() {
+            "<" => order == Less,
+            "<=" => order != Greater,
+            ">" => order == Greater,
+            ">=" => order != Less,
+            "!=" => order != Equal,
+            _ => order == Equal,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -244,6 +284,9 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "rendermodelfov" => widget.view.fov = (number(&parts, 1), number(&parts, 2)),
             // A widget's own show command runs with its screen's.
             "showcommand" => menu.on_show.push(value),
+            "cvarvisibility" => widget.shown_if = Condition::read(&parts),
+            "cvarcheckdisable" => widget.disabled_if = Condition::read(&parts),
+            "disabledfgcolor" => widget.disabled_fg = Some(colour(&parts)),
             _ => {}
         }
     }
@@ -320,6 +363,8 @@ pub struct Stats {
     pub max_shots: f32,
     pub ammo: f32,
     pub max_ammo: f32,
+    pub secrets_found: f32,
+    pub secrets_total: f32,
 }
 
 impl Stats {
@@ -332,6 +377,8 @@ impl Stats {
             "ammo_left" => self.ammo,
             "maxammo_left" => self.max_ammo,
             "num_shots_right" => self.ammo,
+            "secretsfound" => self.secrets_found,
+            "secretstotal" => self.secrets_total,
             _ => 0.,
         }
     }
@@ -385,6 +432,9 @@ pub struct Settings {
     path: Option<std::path::PathBuf>,
 }
 
+/// ArenaVM's own record of which collectibles `g_secretCount` has counted.
+const SECRETS_TAKEN: &str = "arenavm_secretstaken";
+
 /// What the game starts with when a setting has never been changed.
 const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1")];
 
@@ -416,6 +466,18 @@ impl Settings {
     }
     pub fn on(&self, name: &str) -> bool {
         self.number(name) != 0.
+    }
+    /// Collectibles taken in any game so far count once each towards `g_secretCount`, the setting
+    /// the Secrets screen unlocks its levels by. Which ones were taken is kept beside it.
+    pub fn add_secrets(&mut self, taken: &std::collections::BTreeSet<String>) {
+        let mut known = self.get(SECRETS_TAKEN).split(';').filter(|s| !s.is_empty()).map(str::to_owned).collect::<std::collections::BTreeSet<_>>();
+        if taken.is_subset(&known) {
+            return;
+        }
+        known.extend(taken.iter().cloned());
+        self.set(SECRETS_TAKEN, &known.iter().cloned().collect::<Vec<_>>().join(";"));
+        let count = (known.len() as f32).max(self.number("g_secretcount"));
+        self.set("g_secretcount", &count.to_string());
     }
     pub fn set(&mut self, name: &str, value: &str) {
         let name = name.to_ascii_lowercase();
@@ -610,7 +672,7 @@ impl Ui {
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
         let Some(menu) = self.stack.last().cloned() else { return };
-        let (from, others) = buttons(&menu, self.focus, &self.disabled);
+        let (from, others) = buttons(&menu, self.focus, &self.disabled, &self.settings);
         // Within a table, a move goes cell to cell, and leaves from its edge.
         let table = self.focus.and_then(|f| menu.widgets.get(f)).filter(|w| !w.rows.is_empty());
         let mut from = from;
@@ -799,6 +861,10 @@ impl Ui {
             if !w.shown_with.is_empty() && self.disabled.contains(&w.shown_with) {
                 continue;
             }
+            if w.shown_if.as_ref().is_some_and(|c| !c.holds(&self.settings)) {
+                continue;
+            }
+            let greyed = w.disabled_if.as_ref().is_some_and(|c| c.holds(&self.settings));
             let (rx, ry) = moved(w, since);
             let x = (ox + rx) * sx;
             let y = (oy + ry) * sy;
@@ -808,11 +874,11 @@ impl Ui {
                 continue;
             }
             let inside = focus == Some(index) || (focus.is_none() && depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height);
-            if inside && interactive(w) {
+            if inside && interactive(w) && !greyed {
                 hovered = Some(index);
             }
             let armed = !w.name.is_empty() && self.armed.contains(&w.name);
-            let lit = inside && interactive(w);
+            let lit = inside && interactive(w) && !greyed;
             let pick = |normal: [f32; 4], hover: Option<[f32; 4]>, held: Option<[f32; 4]>| {
                 if armed {
                     held.or(hover).unwrap_or(normal)
@@ -823,7 +889,7 @@ impl Ui {
                 }
             };
             let bg = pick(w.bg, w.hover_bg, w.armed_bg);
-            let fg = pick(w.fg, w.hover_fg, w.armed_fg);
+            let fg = if greyed { w.disabled_fg.unwrap_or([w.fg[0], w.fg[1], w.fg[2], w.fg[3] * 0.35]) } else { pick(w.fg, w.hover_fg, w.armed_fg) };
             let tint = pick(w.tint.unwrap_or([1.; 4]), w.hover_tint, w.armed_tint);
             if bg[3] > 0. {
                 draw_rectangle(x, y, width, height, Color::new(bg[0], bg[1], bg[2], bg[3]));
@@ -877,6 +943,9 @@ impl Ui {
             }
             let text = if w.bar.is_none() && !w.stat.is_empty() {
                 format!("{value:.0}")
+            } else if w.title.is_empty() && !w.cvar.is_empty() && w.kind != "rendermodel" {
+                // A label linked to a setting shows its value, as the Secrets screen's count.
+                self.settings.get(&w.cvar)
             } else {
                 match self.titles.get(&w.name) {
                     Some(title) => title.clone(),
@@ -1240,12 +1309,13 @@ fn add_to_game_options(menu: &mut Menu) {
 }
 
 /// The menu's buttons and tables as (widget, centre), with the chosen one's centre if there is one.
-fn buttons(menu: &Menu, chosen: Option<usize>, disabled: &std::collections::BTreeSet<String>) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
+fn buttons(menu: &Menu, chosen: Option<usize>, disabled: &std::collections::BTreeSet<String>, settings: &Settings) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
     let list = menu
         .widgets
         .iter()
         .enumerate()
         .filter(|(_, w)| (interactive(w) || !w.rows.is_empty()) && !disabled.contains(&w.name) && (w.shown_with.is_empty() || !disabled.contains(&w.shown_with)))
+        .filter(|(_, w)| w.shown_if.as_ref().is_none_or(|c| c.holds(settings)) && w.disabled_if.as_ref().is_none_or(|c| !c.holds(settings)))
         .map(|(i, w)| (i, vec2(w.rect[0] + w.rect[2] * 0.5, w.rect[1] + w.rect[3] * 0.5)))
         .collect::<Vec<_>>();
     let here = chosen.and_then(|c| list.iter().find(|b| b.0 == c)).map(|b| b.1);
@@ -1269,6 +1339,26 @@ fn nearest(here: Vec2, others: &[(usize, Vec2)], dx: f32, dy: f32) -> Option<usi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn widgets_test_settings_and_count_secrets_once() {
+        let menu = parse("menu \"secrets\" 640 480 NONE 0\nresource\nButton\n{\ncvarcheckdisable g_secretCount 10 <\ncvarvisibility g_secretCount 1 >=\ndisabledfgcolor 0.3 0.3 0.3 0.3\nstuffcommand \"map secret1\"\n}\n", &mut |_| None);
+        let w = &menu.widgets[0];
+        assert_eq!(w.disabled_fg, Some([0.3; 4]));
+        let mut settings = Settings::default();
+        assert!(!w.shown_if.as_ref().unwrap().holds(&settings), "no secrets yet: hidden");
+        let taken = ["m1 0 0 0", "m1 5 0 0"].map(String::from).into_iter().collect::<std::collections::BTreeSet<_>>();
+        settings.add_secrets(&taken);
+        settings.add_secrets(&taken);
+        assert_eq!(settings.number("g_secretCount"), 2.);
+        assert!(w.shown_if.as_ref().unwrap().holds(&settings));
+        assert!(w.disabled_if.as_ref().unwrap().holds(&settings));
+        settings.set("g_secretcount", "10");
+        assert!(!w.disabled_if.as_ref().unwrap().holds(&settings));
+        let plain = Condition::read(&["c".into(), "temp".into(), "3".into()]).unwrap();
+        settings.set("temp", "3");
+        assert!(plain.holds(&settings));
+    }
 
     #[test]
     fn a_controller_moves_to_the_nearest_button_that_way() {

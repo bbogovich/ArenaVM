@@ -51,19 +51,21 @@ Not counted there: each Enterprise deck (7a, 7b, 7c, 8, 11) has a `func_spawn` n
 `secretSpawner` with a golden ship model, which no script triggers (the IGM 1 script that might
 have has the line commented out); m3l1a has two `func_spawn` ship models used for a scripted
 "starfish" effect, and m3l2 a `script_model` of the Sovereign (`transporterSecretStarshipModel`).
-How the original counts collected ships and what they unlock is in the executable, not the data.
+What they unlock is in the data: the Secrets screen (`menu_secrets.urc`) shows the count from the
+setting `g_secretCount` and greys out each secret map below 10, 20, 35, 45, 60 and 70 ships, and
+the main menu shows its Secrets button from 1. How the original counts is in the executable;
+ArenaVM counts each ship once, by level and place, across every game played (see ARENAVM.md).
 
 ## Secrets
 
 - **`trigger_secret`**: 81 brush triggers across the single-player levels (table below). Two run
-  a thread (`secretLurkerRunts` in m5l2b is one). They mark found secret areas; the counting is
-  in the executable.
+  a thread (`secretLurkerRunts` in m5l2b is one). They mark found secret areas; ArenaVM counts
+  each once and shows the level's found and total on the objectives and level-exit screens
+  (`playerstat secretsfound`, `secretstotal`), taken to mean these areas rather than the ships.
 - **Secret weapons**: I-Mod, Idryll staff and Romulan rad gun, kept through `game.secretWeapon_*`
   variables; see [WEAPONS.md](WEAPONS.md).
-- **Secret levels**: `secret1`, `secret2`, `secret3` and `ef2_minigame2` exist with their own
-  objectives (`global/objectiveslist.txt`) and a "you are an elite Hazard Team member" loading
-  text. No level script or UI file in the data changes level to them, so how they are unlocked is
-  not established.
+- **Secret levels**: the Secrets screen loads, in its order, `secret1`, `secret2`,
+  `ef2_minigame2`, `zoo1`, `secret3` and `testmorph`, unlocked by golden starships (above).
 - **Concept-art pictures**: 14 `Secret` objects in `global/gameplay.gdb`
   (e.g. `StalkerSecretPic`, `AttrexianRifleSecretPic`) with scan text about the game's design.
   Where they are shown is not established.

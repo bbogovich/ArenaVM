@@ -19,7 +19,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Video, advanced video, audio | `menu_video.urc`, `menu_advancedvideo.urc`, `menu_audio.urc` | Show, but their settings do nothing |
 | Mission failure | `menu_missionfailure.urc` | Shown two seconds after death or a scripted mission failure; offers reload |
 | Credits | The `credits` level, whose script shows `credits-*.urc` pages one after another | The pages run while the level plays (screens a script opens don't pause the game). The Main Menu button runs the level's own `exitRoutine` (`ServerThreadToRun`). Not hand-tested yet |
-| Secrets, training | `menu_secrets.urc`, `menu_training.urc` | Not checked. See the level notes for `secret1` to `secret3` |
+| Secrets, training | `menu_secrets.urc`, `menu_training.urc` | The main menu shows Secrets once `g_secretCount` is at least 1; each secret map's button is greyed out below its count (10, 20, 35, 45, 60, 70), all from the files' `cvarvisibility` and `cvarcheckdisable`. In order the buttons load `secret1`, `secret2`, `ef2_minigame2`, `zoo1`, `secret3` and `testmorph`. Training not checked |
 | Loading screens | `menu_loading-*.urc`, one per mission | Shown while a level loads. The screen is chosen by the map's name cut ever shorter (`loading-m5` for `m5l1a-drull_ruins1`), then `loading`; the game code holds the real choice, so the training levels get `loading-ent` and `m6-exterior` gets `loading-m6` rather than `loading-M6ext` |
 | Multiplayer (Multimatch, Solomatch, servers, bots) | `menu_multimatch.urc` and others | Not supported |
 

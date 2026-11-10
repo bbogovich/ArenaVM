@@ -33,6 +33,7 @@ pub fn compile_script(assets: &mut Assets, path: &str) -> Result<lang::Program> 
 /// A level's script, ready to run: global values set and `main` started.
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>) {
     let mut world = World::new(map);
+    world.map_name = name.to_ascii_lowercase();
     acting::place_cast(&mut world, assets, map);
     let path = format!("maps/{name}.scr");
     let vm = if assets.contains(&path) {

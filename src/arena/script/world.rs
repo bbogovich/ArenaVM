@@ -191,6 +191,13 @@ pub struct World {
     /// The tricorder view modes the scripts have made available, and the one in use.
     pub view_modes: Vec<String>,
     pub view_mode: String,
+    /// The level's name, as its map file is named.
+    pub map_name: String,
+    /// Collectibles (`classname SecretItem`) taken this game, as `map x y z`. They travel to the
+    /// next level and into saves, as `game.` variables do.
+    pub secrets: std::collections::BTreeSet<String>,
+    /// Secret areas (`trigger_secret`) found on this level.
+    pub secret_areas: u32,
 }
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the
@@ -360,7 +367,7 @@ impl World {
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
             thread: e.get("thread").cloned().unwrap_or_default(),
             target: e.get("target").map(|t| t.to_ascii_lowercase()).unwrap_or_default(),
-            once: matches!(class.as_str(), "trigger_once" | "trigger_useonce"),
+            once: matches!(class.as_str(), "trigger_once" | "trigger_useonce" | "trigger_secret"),
             delay: flag("wait").unwrap_or(0.5),
             keys: e.clone(),
             move_time: 1.,
@@ -581,6 +588,9 @@ impl World {
         self.start_thread(&thread, Some(id));
         if class == "trigger_changelevel" {
             self.next_level = next;
+        }
+        if class == "trigger_secret" {
+            self.secret_areas += 1;
         }
         if class == "func_spawn" || class == "func_spawnoutofsight" {
             self.spawn_requests.push(id);

@@ -86,6 +86,11 @@ pub struct Save {
     /// `game.` variables, which outlive the level.
     #[serde(default)]
     pub game_vars: BTreeMap<String, Value>,
+    /// Collectibles taken this game, and secret areas found on this level.
+    #[serde(default)]
+    pub secrets: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub secret_areas: u32,
     pub cinematic: bool,
     pub frozen: bool,
     /// The sky camera entity, by its place in the entity list.
@@ -186,6 +191,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         objectives: world.objectives.clone(),
         level_vars: world.level_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
+        secrets: world.secrets.clone(),
+        secret_areas: world.secret_areas,
         cinematic: world.cinematic,
         frozen: world.frozen,
         sky_origin: world.sky_origin,
@@ -213,6 +220,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     }
     world.level_vars.clear();
     world.game_vars = save.game_vars.clone();
+    world.secrets = save.secrets.clone();
+    world.secret_areas = save.secret_areas;
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {
         let (vars, key) = world.vars(name);

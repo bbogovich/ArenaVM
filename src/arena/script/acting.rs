@@ -301,6 +301,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
     let mut sizes = BTreeMap::<String, Option<(Vec3, Vec3)>>::new();
     let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
+    let mut pickups = BTreeMap::<String, Option<(super::arsenal::Pickup, String)>>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
             if world.ents[id].model.is_some() {
@@ -309,8 +310,10 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
         world.ents[id].dispenser = dispensers.entry(path.clone()).or_insert_with(|| super::arsenal::dispenser_of(assets, &path)).clone();
-        if crate::arena::models::is_item_class(e) {
-            world.ents[id].pickup = super::arsenal::pickup_of(assets, &path);
+        let pickup = pickups.entry(path.clone()).or_insert_with(|| super::arsenal::pickup_of(assets, &path)).clone();
+        // Items, and collectibles under any classname (`secret_goldenstarship_*`).
+        if crate::arena::models::is_item_class(e) || pickup.as_ref().is_some_and(|p| matches!(p.0, super::arsenal::Pickup::Secret)) {
+            world.ents[id].pickup = pickup;
         } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") {
             // A prop stops the player by what it looks like. The definitions' own `setsize` boxes
             // don't match their meshes, or the heights the map's triggers expect.

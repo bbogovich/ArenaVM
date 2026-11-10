@@ -215,6 +215,14 @@ none is available here yet.
   it; the script can switch it. `$world.farplane` and `farplane_color` give distance fog and the
   colour beyond it. Elite Force II uses no `skyParms` far boxes (its one such shader names none).
   The sky room isn't fogged.
+- Secrets: golden starships (`classname SecretItem`) are picked up and counted once each, by
+  level and place, into the setting `g_secretCount` the Secrets screen reads; the list of those
+  taken is kept beside it in `settings.cfg` (`arenavm_secretstaken`), so the count spans every
+  game, and the ships taken this game travel between levels and into saves. Whether the original
+  counts per game or for ever is not in the data (assumed for ever). To open the secret maps for
+  testing, put `g_secretcount<TAB>70` in `<home>/ef2/settings.cfg`. Menus test settings with
+  `cvarvisibility` and `cvarcheckdisable` (greyed in `disabledfgcolor`); a label linked to a
+  setting shows its value. `trigger_secret` areas are counted per level for the objectives screen.
 - Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
 - Sounds don't loop yet (a `loopsound` plays once), `stopsound` does nothing, and speech isn't
   positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip

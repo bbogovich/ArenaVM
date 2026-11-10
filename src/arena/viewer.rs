@@ -983,7 +983,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             max_shots: arsenal.weapon().map_or(0., |w| w.modes[0].clip.max(0) as f32),
             ammo,
             max_ammo: crate::arena::script::arsenal::MAX_AMMO as f32,
+            secrets_found: level.world.secret_areas as f32,
+            secrets_total: level.world.ents.iter().filter(|e| e.class == "trigger_secret").count() as f32,
         };
+        ui.settings.add_secrets(&level.world.secrets);
         if in_scene {
             ui.draw_menus_only(&mut assets, &stats);
         } else {
@@ -1336,11 +1339,12 @@ struct Carry {
     ammo: std::collections::BTreeMap<String, i32>,
     clips: std::collections::BTreeMap<String, i32>,
     game_vars: std::collections::BTreeMap<String, crate::arena::script::lang::Value>,
+    secrets: std::collections::BTreeSet<String>,
 }
 impl Carry {
     fn from(world: &World) -> Self {
         let a = &world.arsenal;
-        Self { health: world.player_health, armor: a.armor, weapons: a.weapons.clone(), current: a.current, ammo: a.ammo.clone(), clips: a.clips.clone(), game_vars: world.game_vars.clone() }
+        Self { health: world.player_health, armor: a.armor, weapons: a.weapons.clone(), current: a.current, ammo: a.ammo.clone(), clips: a.clips.clone(), game_vars: world.game_vars.clone(), secrets: world.secrets.clone() }
     }
     fn apply(self, world: &mut World) {
         world.player_health = self.health.max(1.);
@@ -1356,6 +1360,7 @@ impl Carry {
         }
         world.arsenal.clips.extend(self.clips);
         world.game_vars = self.game_vars;
+        world.secrets = self.secrets;
     }
 }
 
