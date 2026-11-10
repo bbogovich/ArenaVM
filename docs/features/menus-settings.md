@@ -75,5 +75,8 @@ too.
 | Unit tests in `src/arena/ui.rs` | `a_screen_has_its_header_widgets_and_included_parts`, `a_button_keeps_its_commands_with_inner_quotes`, `the_string_table_gives_words_for_keys`, `menus_stack_commands_the_interface_owns_and_hand_back_the_rest`, `windows_quotes_become_plain`, `a_controller_moves_to_the_nearest_button_that_way` |
 
 Known gaps: video and audio settings show but do nothing; models in menus are drawn unlit; the
-skill level isn't used; the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
+the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
 supported. See `docs/games/ef2/MENUS.md` on the `arenavm` branch for the screens themselves.
+
+Since `33c204b` the New Game screen's skill level (the setting `skill`, default `1`) is applied:
+[skill levels](skill-levels.md).

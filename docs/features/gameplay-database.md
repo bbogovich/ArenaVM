@@ -47,8 +47,13 @@ flowchart LR
     MK["map key health; script health"] -->|later, overrides| H
 ```
 
-Not used yet: `fov`, `playerhatemodifier`, the per-damage-type `PainChance` children, skill-level
-damage scales, the 14 concept-art `Secret` objects, and the weapon objects.
+Since `33c204b` the `SkillLevel-PlayerDamage` object scales the harm the player takes at the
+chosen skill level ([skill levels](skill-levels.md)). Archetypes of things that aren't characters
+give the tricorder scan's captions (`Description1` to `3`, since `425d449`;
+[puzzles and tricorder scanning](puzzles-scanning.md)).
+
+Not used yet: `fov`, `playerhatemodifier`, the per-damage-type `PainChance` children, the other
+skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects.
 
 ## Where
 

@@ -28,7 +28,10 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `2419813` (0.8.8; `scripts/check.sh` has not changed since `7e1b76e`).
+The gate is unchanged at `33c204b` (`scripts/check.sh` has not changed since `7e1b76e`); `425d449`
+and `33c204b` each passed it. `425d449` was also checked in the real game loop with the drive
+routes below (training 1 to 3 to their next levels), a capture of `zoo1`'s captions, and the
+visit check through mission 1; the gate runs none of these. The gate was likewise unchanged at `2419813` (0.8.8).
 Each of `ff7879c` to `360c147` passed it (the save check included for `1bedc2a`); they were also
 checked in the real game loop with the hooks below (`ARENAVM_TELEPORT`, `ARENAVM_USE`,
 `ARENAVM_TRACE_SOUND`, `ARENAVM_WALK`, captures), which the gate doesn't run. Each of
@@ -45,8 +48,9 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 815 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 107 of them
-(at `2419813`: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
+About 817 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 109 of them
+(at `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
+view modes; `425d449` added none. At `2419813`, 107: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
 condition tests, `2c54ed7` the gameplay database test and `360c147` the loop and target name
 test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 
@@ -59,8 +63,8 @@ test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
-| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$` |
-| Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls |
+| Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera; a waiting choice and the view modes kept |
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, energy terminals give ammunition and don't heal, a secret item counted once by where it was, the tricorder stepping through the view modes it has and was given |
 | Gameplay database | `src/arena/gameplay.rs` | Objects, categories, child objects, `N/A` as none, case-insensitive names, later objects overriding |
 | Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
@@ -82,12 +86,13 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 | Script trace | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | The same, for one map, printing what each character is doing every 5 s. | Read the trace. |
 | Saves | `arenavm --data <discs> --arena-save-check` | For each level: run 400 steps, save, write JSON, read it back, restore into a fresh level, compare threads and entity positions, run 200 more. | `N levels saved and restored; 0 differ`. |
 | Fight | `arenavm --data <discs> --arena-fight-check <map>` | Gives the player the compression rifle (`models/weapons/worldmodel-compressionrifle.tik`), places the eye 80 units from the first live, mortal enemy, coming round from each of four sides in turn, and fires for 120 s or until the level changes. | A line with shots, hits, enemies dead, clip and player health; `level ends: <map>` if the fight's thread changes level. |
-| Visit | `arenavm --data <discs> --arena-visit-check <map[$spot]>` | Arrives at the default start or the named one, then walks the player into each trigger in turn, nearest first (and doors and consoles a script hooked a use thread to), pressing Use every 2 s, holding puzzles, keeping health at 100; once all are visited, into the level's `trigger_changelevel`. Prints objectives and threads as they happen. A script's `map` or `disconnect` console command ends the level. Stops after 900 s, or 45 s with nothing new (240 s while a scene runs). | `<map>: reached its exit`; otherwise where it stopped and which threads wait. |
+| Visit | `arenavm --data <discs> --arena-visit-check <map[$spot]>` | Arrives at the default start or the named one, then walks the player into each trigger in turn, nearest first (and doors and consoles a script hooked a use thread to), pressing Use every 2 s, holding puzzles, keeping health at 100; once all are visited, into the level's `trigger_changelevel`. Open puzzles are visited too (since `425d449`), and the exits are tried only after about 30 s with nothing new to visit and nothing left for the fight hook. Prints objectives and threads as they happen. A script's `map` or `disconnect` console command ends the level. Stops after 900 s, or 45 s with nothing new (240 s while a scene runs). | `<map>: reached its exit`; otherwise where it stopped and which threads wait. |
 | Visit, following levels | `ARENAVM_VISIT_LEVELS=n arenavm --data <discs> --arena-visit-check <map>` | The same, then follows the next n level changes, carrying `game.` variables. | One `reached its exit` per level. |
-| Visit, fighting | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check <map>` | Also, once a second, kills the nearest live enemy within 2000 units or shoots the nearest target once (a thing with an `ondamage` thread or `triggerondeath`). Prints `kills <name>`. | As for Visit; used by the gate. |
+| Visit, fighting | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check <map>` | Also, once a second, kills the nearest live enemy within 2000 units (6000 once the triggers run out, since `425d449`) or shoots the nearest target once (a thing with an `ondamage` thread or `triggerondeath`). Prints `kills <name>`. | As for Visit; used by the gate. |
 | Visit, choosing | `ARENAVM_CHOICE=n arenavm --data <discs> --arena-visit-check <map>` | Answers every conversation choice with option n (counting from 1; without the variable, option 1). | `<time> s  chooses n of <name>: <thread>`, then the visit goes on. |
 | Face trace | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | Each step, that character's face as shown. | `face <time> <name> at <origin> draw <bool> mesh z <lo>..<hi> lip <row>/<rows> shapes in rig <n> shown <shape=weight …>`. |
 | Path | `arenavm --data <discs> --arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` | Runs the real player physics along a line for 4 s: walk, crouch, or jump once `at` units along. `climb <seconds>` pushes forward on a ladder, then lets go for two. | How far it went, where it ended, the highest point, the hardest landing and its damage. |
+| Floor map | `arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"` | Runs the level's script for 5 s, then sweeps down from `ztop` at each cell of the area, doors and solid script entities included (since `425d449`). | A header, then one row per y: the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. |
 | Model | `arenavm --data <discs> --arena-model <path.tik>` | Explains how one TIKI definition loads: skeleton, scale, clips, surfaces. | Read the output. |
 | List | `arenavm --data <discs> --list` | Prints the map names. | — |
 | Alice | `arenavm --data <alice base> --validate-all` | Looking Glass's check: every Alice map parsed, collision built, every patch triangulated, every `.ftx` image decoded, every material read. | A last line starting `PASS:`. |
@@ -103,6 +108,7 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 
 | Variable | Value | Effect |
 |---|---|---|
+| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire`, `weapon`, `wait`, `free`, `level`, `report`. Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
 | `ARENAVM_TELEPORT` | `"seconds x y z"`, repeated | Puts the player's feet at each place when level time reaches each time |
 | `ARENAVM_USE` | `seconds` | Presses Use once at that time |
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
@@ -204,6 +210,30 @@ ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_SOUND=1 \
 
 To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 `<home>/ef2/settings.cfg` ([secrets](features/secrets.md)).
+
+## Drive routes
+
+Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, played
+through the real game loop ([drive routes](features/drive-routes.md)):
+
+```sh
+ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
+  arenavm --data <discs> --map ent-training1 --frames 200000
+```
+
+| Route | Teleports | Ends | Checked at `425d449` |
+|---|---|---|---|
+| `ent-training1.drive` | One, over the crouch-jump crates (route not found; cleared by hand on 0.8.3) | Level changes to `ent-training2` | About 115 s, one run |
+| `ent-training2.drive` | None | Level changes to `ent-training3` | 75 s |
+| `ent-training3.drive` | One, across the night-vision chasm (walkway not in the floor map) | Level changes to `ent-training4` | Every lesson's objective done |
+
+Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
+the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the
+way. The routes are not in the gate. Plan a new route's points with the floor map:
+
+```sh
+arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"
+```
 
 ## Hand tests
 

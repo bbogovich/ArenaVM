@@ -115,5 +115,5 @@ rifle `fire1` → `reload_normal` on an empty clip → `fire1` → `putaway` at 
 `ClipEvent::block`; there is no unit test of the hands.
 
 Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): how long a charge was held doesn't change the shot;
-no spread patterns, zoom or knockback; the rare idle clips (`changeidle`) aren't played; skill
-level isn't applied.
+no spread patterns, zoom or knockback; the rare idle clips (`changeidle`) aren't played. The
+skill level scales harm to the player since `33c204b` ([skill levels](skill-levels.md)).

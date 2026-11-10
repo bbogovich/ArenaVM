@@ -148,6 +148,10 @@ marked "assumed" where it is defined.
 | A script loop's loudness | One level for every loop (0.6 of full, the inherited `Audio::loops` level for its upper ids); `loopsound`'s volume and range arguments aren't used | `Audio::loops`, `src/audio.rs`; the loop cues in `run`, `src/arena/viewer.rs` | `360c147` |
 | Where a watching camera aims | Half the profile's body height above the player's or a character's origin; a thing's origin | `World::view`, `src/arena/script/world.rs` | `bde9ede` |
 | When the player's body runs | Above 20 units a second of the player's speed: `run`, else `idle` | The `moving` test in `run`, `src/arena/viewer.rs` | `bde9ede` |
+| How far the tricorder scans | 640 units, and no further than the first wall | `SCAN_RANGE`, `scan_target`, `src/arena/script/arsenal.rs` | `425d449` |
+| The scan's box round a thing with no shape | 32 units round a placed model's origin; 16 round a puzzle with no model or `setsize` | `scan_target`, `src/arena/script/arsenal.rs` | `425d449` |
+| A shot reaching a shootable volume set into a wall | Hit when the shot meets the wall within 48 units of it (`ent-training3`'s cracks sit 33 units behind their rock); 2 units for anything else | `trace`, `src/arena/script/arsenal.rs` | `425d449` |
+| Falls at other skill levels | Not scaled by `SkillLevel-PlayerDamage`, as armour doesn't soften them; the database names player damage only | `World::hurt_at`, `src/arena/script/acting.rs` | `33c204b` |
 
 ## Open questions
 
@@ -163,7 +167,11 @@ marked "assumed" where it is defined.
 |---|---|
 | `spawnflags` 64 on doors means "opens on approach" | `DOOR_AUTO_OPEN`, `src/arena/movers.rs` |
 | `dispenser_instant` means one press runs to full | `Dispenser`, `src/arena/script/arsenal.rs` |
-| Puzzles solve by holding Use for `puzzle_time` | `World::tick_puzzle` |
+| Puzzles solve by holding their item to them for `puzzleobject_timetouse` (Use within 128 units, or the tricorder's scan), the minigames included; a puzzle can't be used until told its item | `World::tick_puzzle`, `World::puzzle_open`, `src/arena/script/world.rs` (`425d449`) |
+| The tricorder's scan takes a puzzle in its sights before a described thing in front of it, and shows an archetype's `Description1` to `3` | `scan_target`, `src/arena/script/arsenal.rs`; `World::scan_lines` (`425d449`) |
+| A puzzle whose timer screen is `emptyhud` shows no progress bar | `World::puzzle_shows_timer` (`425d449`) |
+| A spawner's `spawneffectname` plays on what it spawns as a script's `displayeffect` would | `acting::spawn_from` (`425d449`) |
+| Settings scripts ask for other than `skill` answer 0 or empty text | `getcvarfloat`, `getcvarint`, `getcvar` in `Binding::command` (`33c204b`) |
 | When group members carry different `groupdeaththread`s, the last one told runs | `World::died`, `src/arena/script/world.rs` |
 | A start with no `targetname` is the default arrival when a spawn spot is missing or unknown | `World::arrive`, `src/arena/script/world.rs` |
 | A `trigger_*` with `triggerondeath` fires only when destroyed, never on touch | `Ent::triggers_on_death`, `src/arena/script/world.rs` |

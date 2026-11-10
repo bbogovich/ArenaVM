@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `2419813` (0.8.8). No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `33c204b` (0.8.8 plus two commits). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -68,8 +68,10 @@ sequenceDiagram
     participant A as acting / brain
     participant R as Scene / render_fx
     L->>UI: input, open menus pause play
+    L->>L: ARENAVM_DRIVE: Drive::tick adds its controls to the keys
     L->>P: crouch, ladder, Controls → clock.advance (120 Hz steps)
     P-->>L: landings → profile.hard_landing → World::hurt_at
+    L->>W: set_skill, player_grounded, scan_target → scanned
     L->>W: tick_puzzle, arsenal::tick_dispensers, triggers fired by Use
     L->>W: arsenal::pull_trigger, tick_view
     L->>VM: script::step(dt)

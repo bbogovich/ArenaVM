@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `2419813`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `33c204b`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -11,8 +11,9 @@ Modules are grouped by who wrote them and who uses them:
 
 | Module | File | What it does |
 |---|---|---|
-| `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check` |
-| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, weapon effects and the view-mode tint drawn, the player's body and HUD in fixed-camera levels, script sound loops to the audio, secrets counted into the settings, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`, the weapon, sound and walk hooks; `--arena-sweep`, `--arena-walk-check` |
+| `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check`, `--arena-floor-map` |
+| `arena::drive` | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the real game loop; prints steps, objectives and scans |
+| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes and loading screens, death, saves, menus, conversation choices, sky camera, farplane fog and beams handed to the renderer, weapon effects and the view-mode tint drawn, the player's body and HUD in fixed-camera levels, script sound loops to the audio, secrets counted into the settings, the skill level and the player's footing handed to the world, the tricorder scan and its captions, the drive's controls, overlay with frame counters, dump, `ARENAVM_TRACE_FRAME`, the weapon, sound and walk hooks; `--arena-sweep`, `--arena-walk-check` |
 | `arena::movers` | `src/arena/movers.rs` | Doors, teleporters and level exits from the map's own keys |
 | `arena::gameplay` | `src/arena/gameplay.rs` | Gameplay databases (`global/*.gdb`): objects by name, values, children; characters' archetype figures |
 | `arena::models` | `src/arena/models.rs` | Full TIKI dialect; which model an entity draws; skeletons with surface replacements; vertex clips; `--arena-model` |
@@ -26,16 +27,16 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::actors::fsm` | `src/arena/actors/fsm.rs` | Parses `.st` state machines and shared `.ai` parts |
 | `arena::actors::nav` | `src/arena/actors/nav.rs` | Path-node graph, edges tested on first use, routes, helper nodes |
 | `arena::actors::cin` | `src/arena/actors/cin.rs` | `.cin` armature cinematics and `.kfc` camera paths |
-| `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check` |
+| `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check`, `--arena-floor-map` |
 | `arena::script::lang` | `src/arena/script/lang.rs` | Level-script lexer and parser to bytecode |
 | `arena::script::vm` | `src/arena/script/vm.rs` | Cooperative threads; `Host` trait; save snapshot |
-| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, sky camera and farplane, fades and transporter beams (and what is fading, for drawing), tricorder view modes, dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, secrets taken and secret areas, sound loops, cameras that `watch` and levels played through them, events |
-| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; clip events; harm; spawners; archetype health and vision; the player's body (`tick_player_body`) |
+| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, sky camera and farplane, fades and transporter beams (and what is fading, for drawing), tricorder view modes, puzzles and what the scan is on, the skill level and settings scripts read, dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, secrets taken and secret areas, sound loops, cameras that `watch` and levels played through them, events |
+| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; clip events; harm (scaled by the skill level); spawners (items with no skeleton included); archetype health and vision; the player's body (`tick_player_body`) |
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing |
-| `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), ammunition pools, clips, projectiles, tricorder view modes, pickups (shields and secrets included), terminals (health, armour, ammunition) |
+| `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), ammunition pools, clips, projectiles, tricorder view modes and scan, pickups (shields and secrets included), terminals (health, armour, ammunition) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, impact marks; numbered sound aliases |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
-| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets and sound loops included); save folders |
+| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets, sound loops, a waiting choice and view modes included); save folders |
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 
 ## Shared engine modules
@@ -187,6 +188,7 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
+| `scripts/drives/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`) |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |

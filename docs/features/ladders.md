@@ -13,6 +13,8 @@ up. Jump lets go and pushes the player back off the ladder.
 2. Each frame the game loop sets `player.ladder`: `Some(±150)` (`LADDER_SPEED`) when pushing,
    `Some(0)` when not, `None` off a ladder. Looking down past about −20° (pitch −0.35 rad)
    reverses the direction.
+   Since `425d449` a forward push is the forward keys, the stick and the drive's walk direction
+   along the view (`ARENAVM_DRIVE`, [drive routes](drive-routes.md)), so a driven player climbs.
 3. Jumping while on a ladder lets go for 0.4 s and gives a push of 120 back and 80 up.
 4. `Player::tick`: on a ladder in the air, horizontal speed is the wished speed (no drift);
    vertical speed is the climb speed; no gravity while held.
@@ -42,3 +44,4 @@ up. Jump lets go and pushes the player back off the ladder.
 | `ARENAVM_TRACE=volumes arenavm --data <discs> --arena-path-check "<map> x y z dx dy walk"` | Lists ladders, to pick a start |
 | `arenavm --data <discs> --arena-path-check "<map> x y z dx dy climb 3"` | "let go of the ladder at Z; two seconds later at Z" with the same height: held |
 | Unit test `a_ladder_is_found_only_when_the_body_is_against_it` (in `src/arena/script/acting.rs`) | Within reach yes; too far off or above the top no |
+| `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | Both ladders climbed by `climb` steps in the real loop |

@@ -71,12 +71,15 @@ sequenceDiagram
   second route for the player's click.
 - **Not paused.** Conversations go on around the screen in the game (**inferred** from the
   screen being opened by the level, like the credits' pages).
-- **Choices aren't saved.** A save made while a choice waits loads without it (known gap).
+- **A waiting choice is saved** (since `33c204b`). `World::branch` is kept in the save
+  (`Save::branch`); after loading, the game loop finds it set with no choice screen open and asks
+  it again. Before, a save made while a choice waited loaded without it.
 
 ## How to test
 
 | Test | Expect |
 |---|---|
+| Unit test `a_waiting_choice_and_the_view_modes_are_saved` (`src/arena/script/savestate.rs`) | The choice survives a save written out and read back |
 | Unit test `branch_dialogs_give_their_question_and_options_and_a_choice_clears_them` (`src/arena/script/world.rs`) | Question and options parsed, comments ignored; `choose(2)` runs the second thread; running an option's thread clears the choice |
 | `arenavm --data <discs> --arena-visit-check ent-deck11` | A `chooses 1 of …` line, then the visit goes on |
 | `ARENAVM_CHOICE=2 arenavm --data <discs> --arena-visit-check <map>` | Option 2's thread runs instead |

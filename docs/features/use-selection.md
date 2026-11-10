@@ -17,9 +17,11 @@ In `World::tick`, when Use is pressed:
    centre: the eye is at the profile's eye height; a character's aim point is raised 48 units to
    its middle. The one with the largest `dot(toward, facing)` above 0.6 (within about 53° of the
    view) starts its use thread.
-3. **Puzzles** (`puzzle_object` within 128 units) start on Use and are solved by holding Use for
-   their `puzzle_time` (default 3 s); `tick_puzzle` runs the game's `puzzle_used`,
-   `puzzle_canceled` and `puzzle_solved` threads.
+3. **Puzzles** (`puzzle_object` within 128 units, told their item) start on Use and are solved by
+   holding Use for their `puzzleobject_timetouse` (default 3 s); `tick_puzzle` runs their
+   item-used, canceled and solved threads, from the map's keys or the script's commands alike.
+   Since `425d449` the tricorder's scan solves them too
+   ([puzzles and tricorder scanning](puzzles-scanning.md)).
 4. **Doors** within 96 units open on Use unless locked. **Terminals** are
    [dispensers](dispensers.md).
 
@@ -28,7 +30,7 @@ In `World::tick`, when Use is pressed:
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::tick` (trigger volumes and use selection), `World::tick_puzzle`, `World::puzzle_progress` |
-| `src/arena/viewer.rs` | `using` / `holding` from the `+use` binding or `ARENAVM_USE`; doors |
+| `src/arena/viewer.rs` | `using` / `holding` from the `+use` binding, `ARENAVM_USE` or `ARENAVM_DRIVE`; doors |
 
 ## Why
 
@@ -37,7 +39,7 @@ In `World::tick`, when Use is pressed:
 - **Only what the player faces** (0.8.5): in crew areas several characters within reach all
   started their conversations at once.
 - **Puzzles simplified.** The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't
-  run; holding Use solves a puzzle after its set time (known gap).
+  run; holding Use or the scan solves a puzzle after its set time (known gap).
 
 ## How to test
 

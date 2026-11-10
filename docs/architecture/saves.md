@@ -22,6 +22,8 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` (`#[serde(default)]`, so older saves load) |
 | `secrets`, `secret_areas` | Collectibles taken this game (`map x y z`) and `trigger_secret` areas found on this level; since `1bedc2a`, `#[serde(default)]` ([secrets](../features/secrets.md)) |
 | `loops` | Sounds entities loop, by entity (`loopsound` until `stoploopsound` or `stopsound`); since `360c147`, `#[serde(default)]` |
+| `branch` | A conversation choice still waiting for its answer (`World::branch`, a `Branch`); since `33c204b`, `#[serde(default)]` |
+| `view_modes`, `view_mode` | The tricorder view modes the scripts made available, and the one in use; since `33c204b`, `#[serde(default)]` |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -56,7 +58,7 @@ flowchart TD
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
-    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), secrets,<br/>sound loops, threads"]
+    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), secrets,<br/>waiting choice, view modes, sound loops, threads"]
     AP --> D["doors, camera, feet + 0.5"]
 ```
 
@@ -72,13 +74,21 @@ saved with `EntState`'s keys.
 Since `bde9ede` the `playerbody` entity drawn in fixed-camera levels is, like the viewmodel,
 saved as removed and without its actor; it is made again when needed
 ([fixed-camera levels](../features/fixed-camera-levels.md)). The secret count itself
-(`g_secretcount`) is a setting, not part of a save.
+(`g_secretcount`) is a setting, not part of a save, as is the skill level (`skill`).
+
+Since `33c204b` `apply` restores `World::branch`, so a conversation choice that was waiting is
+asked again: the game loop opens the choice screen whenever a choice waits and the screen isn't
+open ([branching dialogue](../features/branching-dialogue.md)). `World::view_modes` and
+`World::view_mode` come back with it; `tick_view` still ends the mode if the tricorder isn't in
+hand ([tricorder view modes](../features/tricorder-view-modes.md)). `Branch` derives `Serialize`
+and `Deserialize` for this.
 
 ## Key Symbols
 
 | Symbol | Role |
 |---|---|
-| `Save`, `EntState`, `ActorState` | The record |
+| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b` |
+| `world::Branch` | A waiting conversation choice, saved as it is |
 | `VERSION` | Save format version (1) |
 | `blocked` | True while a script camera or cinematic runs |
 | `capture`, `apply` | World to save; save into a freshly loaded level |
@@ -99,6 +109,13 @@ pub fn folder() -> PathBuf;
 pub fn write(save: &Save, name: &str) -> anyhow::Result<PathBuf>;
 pub fn read(name: &str) -> anyhow::Result<Save>;
 pub fn list() -> Vec<String>;
+pub struct Save {
+    // …
+    #[serde(default)] pub branch: Option<super::world::Branch>,   // since 33c204b
+    #[serde(default)] pub view_modes: Vec<String>,
+    #[serde(default)] pub view_mode: String,
+    // …
+}
 ```
 
 ## Debugging
@@ -109,6 +126,7 @@ pub fn list() -> Vec<String>;
 | A level's set-up runs again after loading | `apply` should have cleared `start_threads` (since `1ffd7d8`). |
 | A looping sound missing or stuck after loading | The save's `loops` (entity index → sound path); a pre-`360c147` save has none. |
 | Secrets taken this game lost after loading | The save's `secrets`; the overall count is in `settings.cfg`, not the save. |
+| A conversation choice or view mode lost after loading | The save's `branch`, `view_modes` and `view_mode`; a pre-`33c204b` save has none. Unit test `a_waiting_choice_and_the_view_modes_are_saved`. |
 | Story state lost after loading | Check the save's `game_vars`; a pre-`ce446af` save has them in `level_vars` under `game.` names, sorted on load. |
 | "This save is from a different version" | `version` is not 1. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |

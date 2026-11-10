@@ -1,6 +1,7 @@
 # Implementation status
 
-What is built, per phase, as of `arenavm` at `2419813` (engine version 0.8.8, 2026-11-10). The
+What is built, per phase, as of `arenavm` at `33c204b` (engine version 0.8.8 plus two commits,
+2026-11-10). The
 source of truth for results is `ARENAVM.md` on the code branch; this page restates it with the
 measured figures and groups the known gaps.
 
@@ -13,23 +14,30 @@ measured figures and groups the known gaps.
 | [2 Models](implementation-plan/phase-2-models.md) | `ArenaVM-ef2-0.3.0` | Done | Props and characters placed and animated |
 | [3 Extractor](implementation-plan/phase-3-extractor.md) | `ArenaVM-ef2-0.4.0` | Done for X1, X2 | Checked in Blender 5.2; not yet in Godot |
 | [4 Walk](implementation-plan/phase-4-walk.md) | `ArenaVM-ef2-0.5.0` to `0.5.2` | Done, with gaps | Player stands and walks on 83 of 85 maps; terrain; doors; music and ambient sound. 0.5.1: no double-drawn baked props; vertex light overbright. 0.5.2: own head meshes |
-| [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs. After 0.8.6: `do … while`; looping target chains stop |
-| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire. After 0.8.6: every character can die; death and group death threads; `spawnnow`; morph files read, so lip-sync works for every character (`62df245`, confirmed by hand); characters fade (`1473278`); characters follow node paths (`578ec73`); the transporter beam is drawn (`e24fcb9`). After 0.8.7: `entry` and `exit` clip events (`17f8def`, `41bf7d0`); characters' shots shown by their weapon's effects (`b03b4dd`). After 0.8.7, in 0.8.8: characters take health and vision from their archetype in `global/gameplay.gdb` (`2c54ed7`; the Stalker 1800, not 40) |
-| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.8` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved; spawn spots and start threads; `triggerondeath`, `killtarget`, `followpath` for things; branching dialogue on the game's choice screen (`ad04fa1`); scene cameras framed at the 4:3 height (`4650e3f`); frame rate and draw counts in the overlay, `ARENAVM_TRACE_FRAME` (`c5d0a79`); models in menus (`07060d2`); loading screens (`0404192`). 0.8.7 (`b1e3ac6`, app `dist/ArenaVM-ef2-0.8.7.app` built locally) packages the above. After 0.8.7: the hands play the weapon's own clips (`41bf7d0`); weapon and explosion sounds from their definitions (`17f8def`); beams, muzzle flashes, impacts, trails, explosions and marks (`b03b4dd`); tricorder view modes (`ca3e78e`); shields picked up (`ff7879c`); energy terminals give ammunition and terminals refill (`e26a6f3`); golden starships collected, counted in `g_secretCount`, and the Secrets screen opened by its own `cvarvisibility` and `cvarcheckdisable` tests (`1bedc2a`); levels played through fixed cameras: the player drawn, `watch`, cameras switched (`bde9ede`); secret maps 4 to 6 checked (`051c2d7`); script sound loops (`360c147`). 0.8.8 (`2419813`, app `dist/ArenaVM-ef2-0.8.8.app` built locally) packages them |
+| [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs. After 0.8.6: `do … while`; looping target chains stop. After 0.8.8: puzzles read from the map's keys and their failed thread fixed, `isplayeronground` (`425d449`); scripts read the skill level (`33c204b`) |
+| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire. After 0.8.6: every character can die; death and group death threads; `spawnnow`; morph files read, so lip-sync works for every character (`62df245`, confirmed by hand); characters fade (`1473278`); characters follow node paths (`578ec73`); the transporter beam is drawn (`e24fcb9`). After 0.8.7: `entry` and `exit` clip events (`17f8def`, `41bf7d0`); characters' shots shown by their weapon's effects (`b03b4dd`). After 0.8.7, in 0.8.8: characters take health and vision from their archetype in `global/gameplay.gdb` (`2c54ed7`; the Stalker 1800, not 40). After 0.8.8: a `turntoangle` past 180 finishes; spawners make items with no skeleton (`425d449`) |
+| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.8` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved; spawn spots and start threads; `triggerondeath`, `killtarget`, `followpath` for things; branching dialogue on the game's choice screen (`ad04fa1`); scene cameras framed at the 4:3 height (`4650e3f`); frame rate and draw counts in the overlay, `ARENAVM_TRACE_FRAME` (`c5d0a79`); models in menus (`07060d2`); loading screens (`0404192`). 0.8.7 (`b1e3ac6`, app `dist/ArenaVM-ef2-0.8.7.app` built locally) packages the above. After 0.8.7: the hands play the weapon's own clips (`41bf7d0`); weapon and explosion sounds from their definitions (`17f8def`); beams, muzzle flashes, impacts, trails, explosions and marks (`b03b4dd`); tricorder view modes (`ca3e78e`); shields picked up (`ff7879c`); energy terminals give ammunition and terminals refill (`e26a6f3`); golden starships collected, counted in `g_secretCount`, and the Secrets screen opened by its own `cvarvisibility` and `cvarcheckdisable` tests (`1bedc2a`); levels played through fixed cameras: the player drawn, `watch`, cameras switched (`bde9ede`); secret maps 4 to 6 checked (`051c2d7`); script sound loops (`360c147`). 0.8.8 (`2419813`, app `dist/ArenaVM-ef2-0.8.8.app` built locally) packages them. After 0.8.8: `ARENAVM_DRIVE` and `--arena-floor-map`, training 1 to 3 played to their exits in the real loop, driven ladder climbing, the tricorder scan with captions, shot hit margins, the visit check through mission 1 (`425d449`); a waiting choice and the view modes saved, the skill level applied (`33c204b`) |
 | [8 Modding](implementation-plan/phase-8-modding.md) | — | Not started | Provenance stamp in exports only |
 | [9 More games](implementation-plan/phase-9-more-games.md) | — | Not started | `IBSP` v46 layout implemented, never run on real data |
 
-**No whole mission has been played through.** Everything is implemented but checked piece by
-piece and with captures; expect scripts that wait for something not implemented.
+**No whole mission has been played through by hand or in the real loop.** Everything is
+implemented but checked piece by piece and with captures; expect scripts that wait for something
+not implemented. Since `425d449` the staged visit check reaches every mission 1 exit, and
+training 1 to 3 play to their exits in the real loop from player actions.
 
 ### Levels that reach their exit without hands
 
-As of `2419813` (unchanged since `578ec73`; `41bf7d0` to `360c147` each passed the gate), from the commit messages on the code branch:
+As of `33c204b` (`425d449` added the drive routes and mission 1; before, unchanged since
+`578ec73`), from the commit messages and level notes on the code branch:
 
 | Run | Levels | Notes |
 |---|---|---|
 | Gate: `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` | `ent-training1` to `ent-training4`, `m0-intro`, `credits` | Part of `scripts/check.sh` |
-| `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` | `m1l1a-borg_sphere` (to `m1l1b` at 138 s), `secret1`, `secret3`, `m6-deck1_bridge_redalert` (to `m6-exterior`) | Not in the gate |
+| Real game loop, `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive --map ent-training1` | `ent-training1` (to `ent-training2` at about 115 s) | Since `425d449`; one teleport, over the crouch-jump crates. Not in the gate |
+| Real game loop, `ARENAVM_DRIVE=@scripts/drives/ent-training2.drive --map ent-training2` | `ent-training2` (to `ent-training3` at 75 s) | Since `425d449`; no teleports. Not in the gate |
+| Real game loop, `ARENAVM_DRIVE=@scripts/drives/ent-training3.drive --map ent-training3` | `ent-training3` (to `ent-training4`) | Since `425d449`; one teleport, across the night-vision chasm. Not in the gate |
+| `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS=8 --arena-visit-check m1l1a-borg_sphere` | Every mission 1 map: `m1l1a` through `m1l2c`, `m1l2b` and `m1l3` (to `m2l0-sfa` at 127 s into `m1l3`), then `m2l0-sfa` to `m2l1-sfa` | Since `425d449` (puzzles, `turntoangle`, the exits tried last). Staged, not a play-through |
+| `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` | `secret1`, `secret3`, `m6-deck1_bridge_redalert` (to `m6-exterior`) | Not in the gate |
 | `--arena-fight-check` | `ent-training_weap1` to `_weap4` | End with a level change |
 | Real game loop, `ARENAVM_AIM=1 ARENAVM_FIRE=1 --map ent-training4` | `ent-training4` through `m0-intro` into `m1l1a` | Both target waves shot |
 | Real game loop, `--map credits` | `credits` | Disconnects to the menu at 266.5 s |
@@ -39,15 +47,15 @@ As of `2419813` (unchanged since `578ec73`; `41bf7d0` to `360c147` each passed t
 
 ### The secret maps
 
-From `ARENAVM.md`, `KNOWN_ISSUES.md` and `OTHER_MAPS.md` at `2419813`, in the Secrets screen's
+From `ARENAVM.md`, `KNOWN_ISSUES.md` and `OTHER_MAPS.md` at `33c204b`, in the Secrets screen's
 order ([secrets](features/secrets.md)):
 
 | Button | Map | State |
 |---|---|---|
 | 1 | `secret1` | Reaches its exit in the visit check with fighting; busy views near 40 fps at Retina resolution |
 | 2 | `secret2` | The visit check stops at 50 s waiting for the first fighter to be hit three times; the level note (`secret2.md`) records the fighters as neither firing nor flying their paths. Not hand-tested recently |
-| 3 | `ef2_minigame2` | Playable in part since `bde9ede`: played through fixed cameras, the player drawn running or standing, fighting, with the HUD; cameras watch the player and switch at the triggers. Movement is relative to the player's facing; its pickups don't appear ([fixed-camera levels](features/fixed-camera-levels.md)) |
-| 4 | `zoo1` | Walks; the "empty space" at the start is the map's own dense fog volume over the floor. The gallery needs the tricorder scan to show its captions (not implemented) |
+| 3 | `ef2_minigame2` | Playable in part since `bde9ede`: played through fixed cameras, the player drawn running or standing, fighting, with the HUD; cameras watch the player and switch at the triggers. Movement is relative to the player's facing. Since `425d449` its pickups spawn and can be picked up but aren't drawn ([fixed-camera levels](features/fixed-camera-levels.md)) |
+| 4 | `zoo1` | Walks; the "empty space" at the start is the map's own dense fog volume over the floor. The gallery's pictures show their captions while the tricorder's fire is held on them (since `425d449`, checked with a capture; [puzzles and tricorder scanning](features/puzzles-scanning.md)) |
 | 5 | `secret3` | Reaches its exit in the visit check; the tetryon's muzzle flash, beam and impacts draw (captures, `051c2d7`) |
 | 6 | `testmorph` | Use speaks only for the character faced; eye level 88 is consistent with the characters' size in the data (assumed eye height) |
 
@@ -71,15 +79,19 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 
 | Gap | Detail |
 |---|---|
-| Puzzles | Holding Use solves after the set time; the tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run |
-| Conversation choices | Run on the game's choice screen; a choice waiting when a save is made isn't kept |
-| Weapons | Charge clips play but the charge time doesn't change the shot; no spread patterns, zoom, knockback or rare idle clips (`changeidle`); pool size 400 is provisional; skill level not applied |
+| Puzzles | Holding Use within 128 units, or the tricorder's scan, solves after `puzzleobject_timetouse`; the tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, the hold solves them |
+| Conversation choices | Run on the game's choice screen; a choice waiting when a save is made is kept and asked again since `33c204b` |
+| Weapons | Charge clips play but the charge time doesn't change the shot; no spread patterns, zoom, knockback or rare idle clips (`changeidle`); pool size 400 is provisional |
+| Skill level | Applied since `33c204b`: `SkillLevel-PlayerDamage` scales harm to the player; falls not scaled (**assumed**); scripts read `skill`; nothing else in the data names a skill effect |
+| Shot hit tests | A shot meeting a shootable volume within 48 units past a wall hits it (**assumed**, `425d449`) |
 | Weapon effects | Drawn from the definitions since `b03b4dd`; dynamic lights (`tagdlight`), swipes, beam segments and jitter, and `uselasttrace` aren't; model temporary effects are sprites; grenades and torpedoes show only their trails. Sprite size, `scalerate`, `dofade` and the 10 s mark life are assumed |
-| Tricorder | View modes step and tint the view since `ca3e78e` (the tint shader matched by name, inferred); the scan, radar and screen skins do nothing; minigames don't run; view modes aren't saved |
+| Tricorder | View modes step and tint the view since `ca3e78e` (the tint shader matched by name, inferred), saved since `33c204b`; the scan finds puzzles and archetypes and shows their captions since `425d449` (range 640 and the boxes round shapeless things **assumed**); radar and screen skins do nothing; minigames don't run |
 | Terminals | Health, armour and, since `e26a6f3`, ammunition; `dispenser_instant` taken to mean one press runs to full (inferred) |
 | Secrets | Collected and counted since `1bedc2a`; counting across every game is **assumed** (the original's rule is in its executable); `secretsfound` taken to mean `trigger_secret` areas (inferred); the concept-art `Secret` objects are shown nowhere |
-| Gameplay database | Only `health` and `visiondistance` are applied; `fov`, `playerhatemodifier`, pain chances, skill damage scales and weapon objects aren't. The burst rifle's bullet does 13 by its definition, 15 by the database; which the original uses is open |
+| Gameplay database | `health`, `visiondistance`, the scan's descriptions (`425d449`) and `SkillLevel-PlayerDamage` (`33c204b`) are applied; `fov`, `playerhatemodifier`, pain chances and weapon objects aren't. The burst rifle's bullet does 13 by its definition, 15 by the database; which the original uses is open |
 | Fixed-camera levels | Movement relative to the player's facing, not the camera's (`forceMoveType` not known) |
+| Spawned models with no skeleton | Exist, can be picked up or scanned, but aren't drawn (`spawnnow` items since `425d449`; `ef2_minigame2`'s pickups) |
+| Driving the real loop | Routes for training 1 to 3 only. Not found by a route: `ent-training1`'s crouch-jump crates (cleared by hand on 0.8.3) and `ent-training3`'s night-vision walkway (not in the floor map; whether it is solid isn't established). Doors close 3 s after opening, so a late or angled approach sticks |
 | Menus | Video and audio settings do nothing; sticks fixed to left/right; menu models unlit and shown behind every screen that includes them; loading screen chosen by shortening the map name (inferred); simple save and load lists; no multimatch |
 | Saves | Not during scenes; state machines restart on load; motion in progress finishes at once; a thing following a path (`followpath`) is not saved mid-path |
 
@@ -113,7 +125,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 
 | Gap | Detail |
 |---|---|
-| Unimplemented commands | Listed by `--arena-script-check`. Per `KNOWN_ISSUES.md`: `useentity`, `getstage`, `snipeenemy` (`branchdialog` runs since `ad04fa1`) |
+| Unimplemented commands | Listed by `--arena-script-check`. Per `KNOWN_ISSUES.md`: `getstage` (boss stages) and the state-machine behaviours `useentity` and `snipeenemy`; mission 1 uses none of them (`branchdialog` runs since `ad04fa1`) |
 | One script | Four functions in `m7l1b-attrexian_colony.scr` don't compile; cause unknown |
 
 ### Extractor and platforms

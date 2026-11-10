@@ -10,7 +10,7 @@ Files:
 | `src/arena/script/lang.rs` | Lexer and parser straight to bytecode (`Program`, `Function`, `Op`). Written from the scripts themselves; names are case-insensitive |
 | `src/arena/script/vm.rs` | `Vm`: runs threads until they wait; the `Host` trait for everything the VM doesn't own |
 | `src/arena/script/world.rs` | `World`: entities, motion, triggers, camera, fades, dialogue timing, variables, events. `Binding` implements `Host` |
-| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`) |
+| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`, `floor_map`) |
 | `src/arena/script/objectives.rs` | Objectives named in `global/objectiveslist.txt`, shown and completed by scripts |
 | `src/arena/script/fx.rs` | What weapons', projectiles' and explosions' definitions play: sounds and effects (`World::fx`), since `17f8def` and `b03b4dd` ([arsenal](arsenal.md#effects-and-sounds)) |
 
@@ -178,14 +178,44 @@ Since `ca3e78e`, `$world.addAvailableViewMode <mode>`, `removeAvailableViewMode`
 `Ent::view_mode` (`none`, `normal` or empty clear it). `World::view_mode` is the mode in use,
 set by the tricorder ([arsenal](arsenal.md#tricorder-view-modes)). `World::render_id` gives no
 renderer id to an entity whose view mode isn't the one in use, so it is drawn only in its mode.
-None of this is saved. Feature page: [tricorder view modes](../features/tricorder-view-modes.md).
+Since `33c204b` the modes made available and the one in use are saved. Feature page:
+[tricorder view modes](../features/tricorder-view-modes.md).
+
+### Puzzles and the scan
+
+Since `425d449` a `puzzle_object`'s settings and threads are entity keys under the map's own
+names (`puzzleobject_itemtouse`, `_timetouse`, `_solvedthread`, `_itemusedthread`,
+`_canceledthread`, `_failedthread`, `_timerhudname`), whether the map gave them or a script
+command did; before, script commands kept them under private names and the map's keys were never
+read. `World::puzzle_open` is true for a puzzle that is there, not done and told its item.
+`World::tick_puzzle` starts one on Use within 128 units or when the tricorder's scan is on it
+(`World::scanned`), runs its item-used thread, goes on while Use is held or the scan stays, runs
+the canceled thread when let go, and after its time marks it done and runs the solved thread.
+`puzzleobject_deactivate` marks it done; `_activate` and `_reset` open it. A script's
+`puzzleobject_solved`, `_failed` and `_canceled` (a minigame's end) run the matching thread, and
+only `_solved` marks it done (before, setting the failed thread marked it solved).
+
+`setsize <min> <max>` gives a thing a box (`Ent::size`; `getmins` and `getmaxs` answer it), and
+`archetype` on a thing that isn't a character is kept as a key: the scan finds things by them
+and shows the archetype's descriptions (`World::scan_lines`). Feature page:
+[puzzles and tricorder scanning](../features/puzzles-scanning.md).
+
+### Settings and the player's footing
+
+Since `425d449` `$player.isplayeronground` answers `World::player_grounded`, which the game loop
+keeps from the player body each frame and the headless checks keep true; every `ent-training3`
+lesson after the console waits on it. Since `33c204b` `getcvarfloat`, `getcvarint` and
+`getcvar` answer the setting `skill` with `World::skill` (other settings: 0 or empty), and
+`World::set_skill` sets the skill level and the harm scale it gives
+([skill levels](../features/skill-levels.md)); `start_level` starts at Normal (1).
 
 ### Conversation choices
 
 `branchdialog <name>` looks the name up in every `dialog/*.blg` (`find_branch`, `parse_branches`)
 and leaves the `Branch` (question; options as text and thread) on `World::branch`. The game loop
 shows it ([interface](ui.md#conversation-choices)); `World::choose(n)` makes choice `n` for
-checks, and `World::run_thread` of any option's thread clears it. Choices are not saved.
+checks, and `World::run_thread` of any option's thread clears it. Since `33c204b` a choice still
+waiting is saved and asked again on load.
 Feature page: [branching dialogue](../features/branching-dialogue.md).
 
 ### Arrival
@@ -202,7 +232,9 @@ keys (`Ent::key` reads them case-insensitively). `World::hurt` (in `acting.rs`) 
 `World::died` when a character's health first reaches zero; `died` starts its `killthread` and,
 when no member of its group is left alive, the group's `groupdeaththread`. Spawners keep the
 commands for what they spawn under `spawnkey:` keys (`acting::SPAWN_KEY`); `acting::spawn_from`
-makes the character and replays them, and `spawnnow` returns it. Feature page:
+makes the character and replays them, and `spawnnow` returns it. Since `425d449` a model with no
+skeleton that is an item spawns as a pickup (not drawn yet), and `spawneffectname` is kept as the
+spawner's `spawneffect` key and played as a `displayeffect` on what it spawns. Feature page:
 [death threads and spawning](../features/death-threads.md).
 
 ### Headless checks
@@ -216,10 +248,15 @@ The checks in `mod.rs` run a level with no window, stepping the VM, `World::tick
 | `--arena-save-check` | `save_check` | Save, restore into a fresh level, compare |
 | `--arena-fight-check <map>` | `fight_check` | Targets any live, mortal enemy, from each of four sides in turn (every 20 steps); stops at a level change |
 | `--arena-visit-check <map[$spot]>` | `visit_check` → `visit_level` | One level per call of `visit_level`; with `ARENAVM_VISIT_LEVELS=n` follows n level changes carrying `game_vars` |
+| `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` | `floor_map` | Runs the script 5 s, then prints the floor's height over the area, a character a cell (since `425d449`; [drive routes](../features/drive-routes.md)) |
 
 `visit_level` walks to `World::trigger_spots` nearest first (trigger volumes, plus doors and
-consoles a script hooked a use thread to; not characters, not `triggerondeath` triggers), then,
-once all are visited, to `World::exit_spots` (`trigger_changelevel` volumes). A script's
+consoles a script hooked a use thread to and, since `425d449`, open puzzles; not characters, not
+`triggerondeath` triggers), then to `World::exit_spots` (`trigger_changelevel` volumes). Since
+`425d449` the exits are tried only once nothing new has been found to visit for about 30 s and
+the fight hook hasn't hit anything in the last 5 s, so scenes and fights that open more come
+first; once the triggers run out, the fight hook looks for targets within 6000 units instead of
+2000. A script's
 `stuffcmd` of `map`/`gamemap` ends the level as a level change, `disconnect` as reaching the
 exit; any script console command counts as progress. It gives up after 900 s, or after 45 s with
 nothing new (240 s while a script camera, cinematic or `cinematic` flag holds the scene). With
@@ -261,12 +298,17 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
 | `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
 | `World::on_ladder`, `tick_puzzle`, `trigger_spots`, `exit_spots`, `report` | `world.rs` | Ladders, puzzles, checks, the overlay |
+| `World::puzzle_open`, `puzzle_progress`, `puzzle_shows_timer` | `world.rs` | A puzzle that can be used; its progress; whether its bar shows (not for `emptyhud`) |
+| `World::scanned`, `scan_lines`, `Ent::size` | `world.rs` | What the tricorder scan is on; its descriptions' string keys; a `setsize` box (since `425d449`) |
+| `World::player_grounded` | `world.rs` | `isplayeronground` (since `425d449`) |
+| `World::skill`, `player_damage_scale`, `set_skill` | `world.rs` | The skill level scripts read; the harm scale it gives (since `33c204b`) |
+| `World::solid_at` | `world.rs` | Solid entities at given points: what holds a driven player up |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
 | `LATER`, `PLACED_BASE` | `world.rs` | Deferred commands; batch ids of placed models |
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
 | `parse_camera_path`, `sound_length`, `sound_path` | `world.rs` | `.cam` paths; sound length from headers; localised dialogue paths |
 | `start_level`, `step`, `compile_script` | `mod.rs` | Entry points |
-| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check` | `mod.rs` | Headless checks |
+| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map` | `mod.rs` | Headless checks; `floor_map` since `425d449` |
 | `Parser::do_statement` | `lang.rs` | `do … while` |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |
 
@@ -303,6 +345,12 @@ impl World {
     pub fn origin_of(&self, name: &str) -> Option<Vec3>;
     pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)>;
     pub fn exit_spots(&self) -> Vec<(usize, Vec3, String)>;
+    pub fn tick_puzzle(&mut self, dt: f32, feet: Vec3, using: bool, held: bool, scanned: Option<usize>);
+    pub fn puzzle_progress(&self) -> Option<f32>;          // 0 to 1
+    pub fn puzzle_shows_timer(&self) -> bool;
+    pub fn scan_lines(&self, id: usize) -> Vec<String>;   // Description1..3 string keys
+    pub fn set_skill(&mut self, skill: f32);              // 0 easy .. 3 very hard
+    pub fn solid_at(&self, points: &[Vec3]) -> Vec<String>;
 }
 pub struct World {
     // …
@@ -315,10 +363,15 @@ pub struct World {
     pub loops: BTreeMap<usize, String>,              // entity → looping sound path
     pub player_body: Option<(usize, String)>,        // the drawn body and its model
     pub gameplay: Rc<crate::arena::gameplay::Gameplay>,
+    pub scanned: Option<usize>,      // what the tricorder scan is on this frame
+    pub player_grounded: bool,       // isplayeronground; kept by the game loop
+    pub skill: f32,                  // 0..3, the setting `skill`
+    pub player_damage_scale: Option<f32>,   // SkillLevel-PlayerDamage at that level
 }
 pub struct Ent {
     // …
     pub view_mode: Option<String>,   // drawn only in this view mode (`viewmode`)
+    pub size: Option<(Vec3, Vec3)>,  // a box round the origin from `setsize`
 }
 pub struct Branch { pub name: String, pub question: String, pub options: Vec<(String, String)> }
 pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-case name
@@ -337,6 +390,7 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
 pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);
 pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()>;
 pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may end in $spot
+pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
 ```
 
 ## Debugging
@@ -354,4 +408,8 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may
 | A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. A camera with `watch` set ignores its angles. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |
+| A puzzle never solves | Has it been told its item (`puzzleobject_itemtouse`)? Its threads are keys under their `puzzleobject_*` names in the F8 dump, whether from the map or the script. In the real loop, hold Use within 128 units or hold the tricorder's fire on it for its `puzzleobject_timetouse`. |
+| A lesson waits for the player to land | `isplayeronground` answers `World::player_grounded` since `425d449`; flying makes it false. |
+| A script's skill test goes the wrong way | `getcvarfloat skill` answers `World::skill`, from `skill` in `settings.cfg` (Normal in the checks). |
+| The visit check leaves a level too early or too late | Since `425d449` it tries exits only after about 30 s with nothing new and nothing left for the fight hook; use `ARENAVM_VISIT_FIGHT=1` where targets must be shot. |
 | A loop freezes nothing but never ends | Over `BUDGET` operations a thread is cut short and counted in `Vm::runaway` and `Vm::spinners`. A `do … while` loop that spins was a compiler gap before `3801d26`. |

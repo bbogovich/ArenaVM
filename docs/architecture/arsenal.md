@@ -16,7 +16,8 @@ A weapon definition (TIKI) has firing modes (`modeset` lines): `MODE1` (primary)
 per shot, clip size, starting ammunition, range, spread, damage, regeneration, means of death,
 melee, `loopfire` (the clip keeps going while held) and `maxchargetime` (held to charge). A weapon
 with no firing mode is a tool (the tricorder). `hasmodes` gives the tricorder's view modes
-(`PlayerWeapon::view_modes`, since `ca3e78e`).
+(`PlayerWeapon::view_modes`, since `ca3e78e`), and `hasscanner` marks a weapon whose fire scans
+(`PlayerWeapon::scanner`, since `425d449`).
 
 Ammunition lives in named pools (`Arsenal::ammo`) shared between weapons; each weapon keeps its
 own clip (`Arsenal::clips`). Pools are capped at `MAX_AMMO` = 400, a provisional figure: the
@@ -69,12 +70,44 @@ weapon's firing clip (`fx::weapon_fire`); a line is drawn only if that shows not
 through `fx::sound_event` and `fx::alias` (numbered aliases). Feature pages:
 [weapon effects](../features/weapon-effects.md), [weapon sounds](../features/weapon-sounds.md).
 
+### Hit tests
+
+`trace` sweeps the world from the eye, then tests each hurtable thing's box (`World::damage_bounds_of`:
+its model's bounds, since `425d449` a solid placed model's collider, else 24 units round its
+origin). A box met a little past where the world sweep stopped still counts: 2 units, so a prop
+that stopped the sweep on its own collider is hit, or 48 for a trigger volume (**assumed**), so a
+shootable volume set into a wall is hit by a shot at the wall (`ent-training3`'s cracks sit 33
+units behind their rock). Nearer boxes still win.
+
 ### Tricorder view modes
 
 The tricorder's alternate fire clip sends `changemode`, and `change_view_mode` moves
 `World::view_mode` through the tricorder's `hasmodes` that the scripts made available
 (`World::view_modes`), then back to none. `tick_view` clears the mode when the tricorder is put
-away. Feature page: [tricorder view modes](../features/tricorder-view-modes.md).
+away. Since `33c204b` both are kept in saves. Feature page:
+[tricorder view modes](../features/tricorder-view-modes.md).
+
+### Tricorder scan
+
+Since `425d449`, while a weapon with `hasscanner` has its primary fire running, `scan_target`
+finds what it is aimed at within `SCAN_RANGE` (640, **assumed**) and before the first wall: an
+open puzzle first, else the nearest thing whose `archetype` has a `Description1` in the gameplay
+database. A thing's box is its `setsize`, its brush model, 32 units round a placed model, or 16
+round a puzzle with neither (**assumed**). The game loop keeps the answer in `World::scanned`:
+`World::tick_puzzle` solves a scanned puzzle held long enough, and the loop draws the scanned
+thing's descriptions (`World::scan_lines`) as captions. Feature page:
+[puzzles and tricorder scanning](../features/puzzles-scanning.md).
+
+```mermaid
+flowchart LR
+    W["weapon in hand: scanner,<br/>firing MODE1"] --> ST["scan_target"]
+    SW["world sweep (first wall,<br/>at most 640)"] --> ST
+    P["open puzzles<br/>(World::puzzle_open)"] --> ST
+    A["archetype with Description1"] --> ST
+    ST --> S["World::scanned"]
+    S --> TP["tick_puzzle"]
+    S --> C["captions (Ui::say)"]
+```
 
 ### Items and terminals
 
@@ -106,18 +139,26 @@ Armour takes harm first (`Arsenal::absorb`). A terminal gives health, armour or,
 ### Commands to `$player`
 
 `player_command` handles script commands aimed at the player entity before any other handling:
-`give` (a weapon), `use` (select one), `take`, and others listed in the source. It returns `None`
-for anything else.
+`give` (a weapon), `use` (select one), `take`, `isplayeronground` (since `425d449`, from
+`World::player_grounded`), and others listed in the source. It returns `None` for anything else.
+
+### Harm to the player
+
+`World::hurt_at` (in `acting.rs`) multiplies harm to the player by the skill level's
+`World::player_damage_scale` (since `33c204b`) before `Arsenal::absorb` takes armour's share;
+falls are neither scaled (**assumed**) nor absorbed. Feature page:
+[skill levels](../features/skill-levels.md).
 
 ## Key Symbols
 
 | Symbol | Role |
 |---|---|
 | `Arsenal` | Weapons, current, ammo pools, clips, armour, flags (`no_damage`, `immobile`), viewmodel entity, eye and aim, shots and hits; hands' state `held`, `firing`, `charging`, `lowering`, `dry` |
-| `PlayerWeapon`, `Mode` | A weapon, its three modes (`MODE3`: no-ammunition beam) and view modes; `Mode::loopfire`, `max_charge` |
+| `PlayerWeapon`, `Mode` | A weapon, its three modes (`MODE3`: no-ammunition beam), view modes and `scanner` (`hasscanner`); `Mode::loopfire`, `max_charge` |
 | `read_weapon`, `give_weapon`, `weapon_path` | Weapon definitions to `PlayerWeapon` |
 | `Arsenal::give`, `select`, `cycle`, `loaded`, `reload`, `absorb` | Inventory operations |
-| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names |
+| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes) |
+| `scan_target`, `SCAN_RANGE` | The tricorder scan's target; its reach (640, assumed); since `425d449` |
 | `release_charge`, `reload_view`, `play_view`, `view_shoots`, `clip_hands_on` | Charged shots; reloading with the hands' clip; playing the hands' clips |
 | `change_view_mode` | The tricorder's `changemode`: next usable view mode, then none |
 | `Round`, `read_round`, `Flying`, `launch`, `tick_flying` | Projectiles; `Round::explosion` and `Round::mark`, `Flying::id` and `Flying::shown` for their effects |
@@ -143,6 +184,8 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool);
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32);
 pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, skip: usize)
     -> (f32, Option<usize>);
+pub const SCAN_RANGE: f32 = 640.;
+pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize>;   // a puzzle, else an archetype
 pub enum Pickup { Ammo(String, i32), Health(f32), Armor(f32), Weapon(String), Secret }
 pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)>;   // (what, pickup sound)
 pub fn tick_pickups(world: &mut World, assets: &mut Assets);
@@ -188,4 +231,7 @@ pub enum Shape {
 | Where are the terminals? | `ARENAVM_TRACE=volumes` with `--arena-path-check` lists every dispenser with its settings. |
 | Did a pickup or terminal give anything? | The last line of a `--frames` run prints health, armour and the ammunition pools (since `ff7879c`, `e26a6f3`); `ARENAVM_TRACE_SOUND=1` shows each pickup sound. |
 | An item is never picked up | Its definition's `classname` must be in `pickup_of`'s table; an unknown class (as `BasicArmor` was before `ff7879c`) is not an item. |
-| Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, zoom, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's scan, radar and screen skins; skill level not applied (known gaps). |
+| A shot passes through something it should hit | `trace` takes the nearest box the shot meets, up to 2 units past the world sweep (48 for a trigger volume). A prop with no model bounds is hit by its solid collider since `425d449`; check it is `solid`. |
+| The scan shows nothing | The weapon in hand must have `hasscanner` and its primary fire must be running; the thing must be an open puzzle or have an `archetype` with `Description1`, and lie before the first wall within 640 units. `ARENAVM_DRIVE` prints `scan … on …` as the target changes. |
+| Harm seems too high or low | The skill level: `skill` in `settings.cfg` (0–3) and `SkillLevel-PlayerDamage` in the gameplay database; falls are never scaled. |
+| Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, zoom, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |

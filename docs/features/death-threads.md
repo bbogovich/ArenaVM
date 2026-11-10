@@ -27,9 +27,12 @@ character. Things that are not characters can also set something off when destro
    commands under keys prefixed `spawnkey:` (`SPAWN_KEY`); the last three become `setgroupid`,
    `groupdeaththread` and `statemap`.
 5. **`acting::spawn_from`** (used by a fired spawner and by `spawnnow`) loads the model, adds an
-   `actor` at the spawner's origin and `angle` with the spawn target name, gives it a body, then
-   sends it each `spawnkey:` command as if a script had said it. `spawnnow` returns the new
-   entity, or `NULL` when there is no model to spawn.
+   `actor` at the spawner's origin and `angle` with the spawn target name, gives it a body when
+   the model has a skeleton, then sends it each `spawnkey:` command as if a script had said it.
+   Since `425d449` a model with no skeleton that is an item (`pickup_of`) is spawned too: class
+   `item`, not solid, with its pickup, but not drawn yet. A spawner's `spawneffectname` is kept
+   and played on the new entity as a `displayeffect`. `spawnnow` returns the new entity, or
+   `NULL` when there is no model, or the model is neither skeletal nor an item.
 6. **Destroyed triggers.** A trigger with `triggerondeath` set (not `0`) and a durability is not
    fired by touch, and the visit check does not walk into it. When damage takes its durability
    to zero it fires (thread and targets) and is removed. Anything fired with a `killtarget` key

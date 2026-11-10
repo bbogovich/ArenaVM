@@ -163,8 +163,14 @@ A character dies when its health first drops to zero (`World::hurt`), with or wi
 machine: its brain, walk and turn stop, it stops being solid and plays a `death…` clip, and
 `World::died` runs its `killthread` and, if it was the last of its group alive, the group's
 `groupdeaththread`. Spawners make characters through `spawn_from`, which replays the spawner's
-`spawnkey:` commands on the new character. See
+`spawnkey:` commands on the new character. Since `425d449` a spawner whose model has no skeleton
+but is an item makes a pickup (class `item`, not solid, not drawn yet), and the spawner's
+`spawneffectname` plays on what it spawns as a `displayeffect`. See
 [death threads and spawning](../features/death-threads.md).
+
+A turn to an angle (`turntoangle`) counts as finished when the facing is within half a degree of
+the angle taken round the circle, so angles past 180 (`turntoangle 280`, the same heading as
+−80) finish; before `425d449` they never did, and `m1l3`'s opening scene stalled on one.
 
 ### Cinematics
 
@@ -262,7 +268,9 @@ command, so the general handling in `world::Binding` applies.
 | Counts across all levels | `--arena-script-check` prints characters, those with state machines, those fighting at the end, and levels that played a cinematic. |
 | A character stands still | Its behaviour may have no stand-in, or a condition is about something not implemented (false). AI off (`ai_off`) or a script clip (`scripted_until`) also hold it. |
 | A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
-| A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one.) |
+| A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one, or when the model is neither skeletal nor an item.) |
+| A scene stalls on a character turning | Since `425d449` a `turntoangle` past 180 finishes. `ARENAVM_TRACE=<map> --arena-script-check` shows the character's state every 5 s. |
+| A spawned item can't be seen | Models with no skeleton spawned at run time aren't drawn yet (known gap); they can be picked up and scanned. |
 | Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |
 | A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
 | A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |

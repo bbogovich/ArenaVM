@@ -32,6 +32,9 @@ profile: 10 health above 775 units a second downward, 5 above 633. Alice has non
   or 40, which is about 775 and 633 units a second. EF2's data has no setting for it; its own
   numbers are in the executable, which is never read. The values are a profile entry so they can
   be replaced when measured.
+- **Not scaled by the skill level** (since `33c204b`, **assumed**): `World::hurt_at` scales
+  other harm to the player by the skill level but leaves falls alone, as it leaves them past
+  armour ([skill levels](skill-levels.md)).
 - **Damage outside `movement.rs`.** The body reports the landing; the game decides what it costs,
   so Alice's movement is unaffected.
 

@@ -1,7 +1,7 @@
 # Workflows
 
-How work is done on ArenaVM: fixing what a hand test finds, adding a feature, keeping Alice
-working, and keeping this site and the vault current. There is no ArenaVM specification yet, so
+How work is done on ArenaVM: fixing what a hand test finds, adding a feature, playing a level
+through the real loop with a drive route, keeping Alice working, and keeping this site and the vault current. There is no ArenaVM specification yet, so
 the SpecItOut specification workflows (revise, apply, reconcile) don't apply until one exists;
 issues and the queue are reached through `sio` once filed.
 
@@ -15,7 +15,7 @@ flowchart TD
     H["hand test finds a problem"] --> V["query the vault first<br/>vg context &quot;terms&quot;"]
     V --> R["reproduce without hands"]
     R --> R1["a check: --arena-visit-check, --arena-path-check,<br/>--arena-fight-check, --arena-script-check"]
-    R --> R2["hooks: ARENAVM_TELEPORT, ARENAVM_USE,<br/>ARENAVM_TRACE_FEET, ARENAVM_GIVE,<br/>ARENAVM_FIRE, ARENAVM_MENU"]
+    R --> R2["hooks: ARENAVM_DRIVE, ARENAVM_TELEPORT,<br/>ARENAVM_USE, ARENAVM_TRACE_FEET,<br/>ARENAVM_GIVE, ARENAVM_FIRE, ARENAVM_MENU"]
     R --> R3["state: F8 dump, Caps Lock overlay,<br/>ARENAVM_TRACE=&lt;map&gt;"]
     R1 & R2 & R3 --> C["find the cause in the code<br/>(never in EF2.exe or code/)"]
     C --> F["fix in the engine, not per level"]
@@ -54,6 +54,38 @@ the name inside the file, the player falling through a rising lift.
 5. Write the feature on this site as What / How / Where / Why / How to test, and update the
    architecture page it touches.
 6. Raise the version in `Cargo.toml` when a set of fixes is bundled into a new app.
+
+## Playing a level through the real loop with a drive route
+
+The visit check is staged: it teleports to triggers and kills or damages targets directly, so a
+level can reach its exit there and still not be playable. A drive route (`ARENAVM_DRIVE`, since
+`425d449`) plays the level through the real game loop from player actions, and is how training 1
+to 3 were shown to play to their exits ([drive routes](../features/drive-routes.md)).
+
+```mermaid
+flowchart TD
+    V["visit check reaches the exit<br/>(or the level note says where it stops)"] --> P["plan points: --arena-floor-map,<br/>ARENAVM_TRACE=volumes with --arena-path-check,<br/>the level note's places"]
+    P --> W["write steps in scripts/drives/&lt;map&gt;.drive:<br/>free, go, face, use, hold, climb, fire, weapon, level"]
+    W --> R["ARENAVM_DRIVE=@scripts/drives/&lt;map&gt;.drive<br/>arenavm --data &lt;discs&gt; --map &lt;map&gt; --frames 200000"]
+    R --> O{"every objective done,<br/>next level reached?"}
+    O -->|yes| D["record: level note, KNOWN_ISSUES.md,<br/>commit the route"]
+    O -->|"gave up on a step"| Q{"the route or the engine?"}
+    Q -->|route| W
+    Q -->|engine| F["fix in the engine (Fixing a bug),<br/>then run the route again"]
+    Q -->|"can't tell"| T["tp past it, and record the teleport<br/>and what is not established"]
+    F --> R
+    T --> D
+```
+
+| Step | Rule |
+|---|---|
+| Start from the level note | `docs/games/<game>/levels/<map>.md` says what the level asks of the player and what the visit check reached. Begin the route with `free`, so the opening scene finishes first. |
+| Plan points | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` prints the floor's depth below `ztop` a cell at a time; `ARENAVM_TRACE=volumes` with `--arena-path-check` lists triggers, ladders and terminals. Use `go x y` for walking, `go x y z` to look up or down while walking, `climb x y z` on ladders. |
+| Act as a player | Only player actions: walk, face, Use, hold, crouch, jump, fire, change weapon. Wait for scenes with `free`, for level loads with `level <name>`. `report` prints the dump's first lines where a step's outcome is in doubt. |
+| Read the run | `drive`, `objective` and `scan` lines show each step, each objective and what the tricorder is on. `drive: gave up on '<step>'` names what is in the way. Doors close 3 s after opening, so walk through promptly and straight. |
+| Engine, not route | If a player could do it and the drive can't, find out why before working round it: `isplayeronground` and driven ladder climbing were engine gaps found this way. |
+| Teleports are a last resort | A `tp` step is allowed only where the route, not the engine, is the likely fault or the cause isn't established; say so in the route's comments, the level note and `KNOWN_ISSUES.md`. |
+| Record | Commit the route in `scripts/drives/`; update the level note's status and `KNOWN_ISSUES.md`; update this site ([implementation status](../implementation-status.md#levels-that-reach-their-exit-without-hands), [testing](../testing.md#drive-routes)). The gate doesn't run routes, so name the route run in the commit message. |
 
 ## Keeping Alice working
 

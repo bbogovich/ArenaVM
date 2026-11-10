@@ -69,6 +69,23 @@ The game loop, not `movement.rs`, turns `landings` and `landing_speed` into dama
 profile's `hard_landing` table ([falling damage](../features/falling-damage.md)), and decides
 when the player is on a ladder ([ladders](../features/ladders.md)).
 
+### Driven movement and footing
+
+Since `425d449` the game loop adds a drive's controls (`ARENAVM_DRIVE`,
+[drive routes](../features/drive-routes.md)) to the player's own before building `Controls`: its
+walk direction to the wished movement, its crouch and jump to the bindings', its yaw and pitch to
+the camera. The ladder push is the forward keys, the stick and the drive's walk direction along
+the view, so a driven player climbs ladders as one holding forward does. A `tp` step sets
+`Player::feet` and zeroes `velocity`.
+
+Each frame the loop also copies `Player::grounded` into the script world
+(`World::player_grounded`; false while flying), which answers `isplayeronground`; the headless
+checks, with no body, keep it true.
+
+`--arena-floor-map` (`script::floor_map`) sweeps a small box (8 by 8 by 1 half-extents) down from
+a height over a grid with the same `collision::World`, doors and solid script entities included,
+to print floor heights for planning a route.
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -85,6 +102,9 @@ when the player is on a ladder ([ladders](../features/ladders.md)).
 | `Controls` | `movement.rs` | `wish`, `jump`, `run`, `use_pressed`, `swim`, `rise` |
 | `FixedClock` | `movement.rs` | Runs `tick` at `FIXED_DT` = 1/120 s regardless of frame rate |
 | `STEP_HEIGHT` (18), `GROUND_Z` (0.65), `GRAVITY` (800) | `movement.rs` | Movement constants |
+| `drive::Controls`, `drive::Seen` | `src/arena/drive.rs` | What a drive asks of the controls each frame; what it sees (since `425d449`) |
+| `script::World::player_grounded` | `src/arena/script/world.rs` | The player's footing for `isplayeronground` (since `425d449`) |
+| `script::floor_map` | `src/arena/script/mod.rs` | `--arena-floor-map` (since `425d449`) |
 
 ## API Reference
 
@@ -107,6 +127,13 @@ impl Player {
 impl FixedClock {
     pub fn advance(&mut self, seconds: f64, world: &World, player: &mut Player, input: Controls);
 }
+// src/arena/drive.rs (since 425d449)
+#[derive(Default)]
+pub struct Controls { pub wish: Vec2, pub face: Option<(f32, f32)>, pub teleport: Option<Vec3>,
+                      pub jump: bool, pub crouch: bool, pub use_pressed: bool, pub use_held: bool,
+                      pub fire: Option<u8>, pub weapon: Option<usize> }
+// src/arena/script/mod.rs
+pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
 ```
 
 ## Debugging
@@ -114,6 +141,9 @@ impl FixedClock {
 | Symptom | Check |
 |---|---|
 | The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
+| Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. A walkway missing from it may not be solid. |
+| A level waits on `isplayeronground` | `World::player_grounded` comes from `Player::grounded` each frame (since `425d449`); flying (V) makes it false. |
+| A driven player sticks | The drive prints `gave up on '<step>'` and the solid entities just ahead (`World::solid_at`); `ARENAVM_TRACE_FEET=1` shows where it stopped. Doors close 3 s after opening, so a late arrival meets a closed door. |
 | A gap or jump seems wrong | `--arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` runs the real physics and prints distance, end point, highest feet and the hardest landing. |
 | Where exactly am I? | `ARENAVM_TRACE_FEET=1` prints feet, vertical speed and ground/air every frame. The overlay shows feet, velocity, grounded, crouched and ladder speed. |
 | A door doesn't block | `--arena-walk-check` tests every door closed and open: 63 of 751 don't test as blocking when closed (not yet checked whether by design). |

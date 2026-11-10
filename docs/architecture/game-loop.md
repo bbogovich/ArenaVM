@@ -10,6 +10,7 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 |---|---|
 | `src/arena/viewer.rs` | `run` (the loop), `load_level`, `show_loading`, the main menu, saves glue, overlay and dump, frame counters, `sweep` and `walk_check` |
 | `src/arena/movers.rs` | Doors and other brush entities from the map's keys; teleporters and level exits |
+| `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the loop (since `425d449`) |
 
 Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
 [inherited Alice code](alice.md).
@@ -29,11 +30,12 @@ dressed, one `acting::tick` to pose everyone. `start(level)` makes the camera fr
 flowchart TD
     A["input.update; menus pause play<br/>(scripted screens don't)"] --> B["Esc / Start: game menu"]
     B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings"]
-    C --> D{"flying (V)?"}
+    C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face, jump, crouch,<br/>use, fire, weapon, tp)"]
+    DR --> D{"flying (V)?"}
     D -->|yes| E["free camera; Q/E down/up; Shift faster"]
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
     F --> G["landing → hard_landing damage + sound"]
-    E & G --> H["tick_puzzle, tick_dispensers, teleports (hook)"]
+    E & G --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, tick_dispensers, teleports (hook)"]
     H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
     AIM --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload; tick_view"]
     I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
@@ -175,6 +177,8 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
 | `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
+| `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls, what it sees (since `425d449`) |
+| `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 
 ## API Reference
@@ -184,6 +188,14 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 pub fn config() -> macroquad::conf::Conf;
 pub async fn run(assets: Assets, args: Args) -> Result<()>;
 pub fn walk_check(assets: &mut Assets) -> Result<()>;
+// drive.rs (since 425d449)
+impl Drive {
+    pub fn from_env() -> Option<Self>;                     // ARENAVM_DRIVE, or @file
+    pub fn tick(&mut self, dt: f32, seen: &Seen) -> Controls;
+    pub fn finished(&self) -> bool;
+}
+pub struct Seen<'a> { pub map: &'a str, pub eye: Vec3, pub feet: Option<Vec3>, pub grounded: bool,
+                      pub frozen: bool, pub world: &'a World }
 // movers.rs
 impl Movers {
     pub fn load(map: &Bsp) -> Result<Self>;
@@ -202,7 +214,8 @@ impl Door {
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Play a level as a player would, without hands | `ARENAVM_DRIVE=@scripts/drives/<map>.drive` with `--map <map> --frames 200000`: the real loop driven step by step, printing steps, objectives and scans ([drive routes](../features/drive-routes.md)). |
+| Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |

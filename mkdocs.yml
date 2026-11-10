@@ -99,9 +99,12 @@ nav:
       - "Weapon sounds": features/weapon-sounds.md
       - "Weapon effects": features/weapon-effects.md
       - "Tricorder view modes": features/tricorder-view-modes.md
+      - "Puzzles and tricorder scanning": features/puzzles-scanning.md
       - "Secrets and the Secrets menu": features/secrets.md
       - "Gameplay database": features/gameplay-database.md
       - "Fixed-camera levels": features/fixed-camera-levels.md
+      - "Skill levels": features/skill-levels.md
+      - "Drive routes": features/drive-routes.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

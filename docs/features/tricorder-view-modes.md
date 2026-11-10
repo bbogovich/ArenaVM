@@ -7,7 +7,8 @@ the next mode the tricorder has (`hasmodes`) that the level's scripts have made 
 after the last back to none. A mode tints the whole view with the game's matching `hud/` shader,
 and things the scripts show only through the tricorder (entities given a `viewmode`, such as
 structural-integrity cracks or trace-gas emitters in the training levels) are drawn only in their
-mode. The mode lasts while the tricorder is out.
+mode. The mode lasts while the tricorder is out. Since `33c204b` the modes made available and
+the one in use are kept in saves.
 
 Before, the alternate fire did nothing, and `$world.addAvailableViewMode` and entities' `viewmode`
 were only counted, so those things were always drawn and no mode could be chosen.
@@ -81,6 +82,9 @@ flowchart TD
 
 `ca3e78e` was checked this way on `ent-training3`, which makes `structuralintegrity` available.
 
-Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): the primary fire's scan (`scanstart`), radar and
-the screen skins (`surface all +skin1`) do nothing; the view modes made available and the one in
-use aren't kept in saves.
+The primary fire's scan works since `425d449`: [puzzles and tricorder scanning](puzzles-scanning.md).
+Saving the modes is pinned by `a_waiting_choice_and_the_view_modes_are_saved`
+(`src/arena/script/savestate.rs`).
+
+Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): radar and the screen skins (`surface all +skin1`)
+do nothing.

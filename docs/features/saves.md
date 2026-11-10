@@ -20,7 +20,10 @@ death. Inventory and the game's `game.` variables carry from level to level.
   player start's `thread`, see [spawn spots](spawn-spots.md)) is dropped, so only the saved
   threads run.
 - **Also saved** since `1bedc2a` and `360c147`: the secrets taken this game and the level's
-  secret areas found ([secrets](secrets.md)), and the sounds entities loop. The `playerbody`
+  secret areas found ([secrets](secrets.md)), and the sounds entities loop. Since `33c204b`: a
+  conversation choice still waiting for its answer, asked again on load
+  ([branching dialogue](branching-dialogue.md)), and the tricorder view modes made available and
+  the one in use ([tricorder view modes](tricorder-view-modes.md)). The `playerbody`
   entity of a fixed-camera level is left out, like the viewmodel.
 - **Between levels** (`Carry`): health (at least 1), armour, weapons, the current weapon, ammunition
   pools, clips, `game.` variables and the secrets taken this game go with the player, on top of whatever the new level's
@@ -52,7 +55,7 @@ death. Inventory and the game's `game.` variables carry from level to level.
 | Test | Expect |
 |---|---|
 | `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (part of the gate) |
-| Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed` | Pass |
+| Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
 
 Known gaps: no saving during scenes; a character's state machine restarts from its first state

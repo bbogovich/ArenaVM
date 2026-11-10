@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `2419813` (0.8.8); anything inferred or assumed is marked so.
+against `arenavm` at `33c204b` (0.8.8 plus two commits); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -11,19 +11,19 @@ against `arenavm` at `2419813` (0.8.8); anything inferred or assumed is marked s
 | Menus and settings | 7 | 0.8.0 to 0.8.5 | [menus-settings](menus-settings.md) |
 | Bindings and controls | 7 | 0.8.1, 0.8.4 | [bindings](bindings.md) |
 | Developer overlay and debug dump | 7 | 0.8.5 | [developer-overlay](developer-overlay.md) |
-| Ladders | 7 | 0.8.2, 0.8.4 | [ladders](ladders.md) |
+| Ladders | 7 | 0.8.2, 0.8.4, `425d449` | [ladders](ladders.md) |
 | Falling damage | 7 | 0.8.4 | [falling-damage](falling-damage.md) |
 | Pickups | 7 | 0.8.0, `ff7879c` | [pickups](pickups.md) |
 | Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
-| Saves | 7 | 0.8.0, `ce446af` | [saves](saves.md) |
+| Saves | 7 | 0.8.0, `ce446af`, `33c204b` | [saves](saves.md) |
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
 | Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e` | [death-threads](death-threads.md) |
 | Lip-sync and face morphs | 6 | 0.7.0, `62df245` | [lip-sync](lip-sync.md) |
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
-| Branching dialogue | 6, 7 | `ad04fa1` | [branching-dialogue](branching-dialogue.md) |
+| Branching dialogue | 6, 7 | `ad04fa1`, saved since `33c204b` | [branching-dialogue](branching-dialogue.md) |
 | Script cameras | 5 | 0.6.0, `4650e3f` | [script-cameras](script-cameras.md) |
 | Performance and draw batching | 1, 7 | `c5d0a79`, `8c969d5`, `daac0ba` | [performance](performance.md) |
 | Skies and sky cameras | 1, 5 | `481551e` | [skies](skies.md) |
@@ -33,10 +33,13 @@ against `arenavm` at `2419813` (0.8.8); anything inferred or assumed is marked s
 | Weapon animations | 7 | `41bf7d0` | [weapon-animations](weapon-animations.md) |
 | Weapon sounds | 7 | `17f8def` | [weapon-sounds](weapon-sounds.md) |
 | Weapon effects | 6, 7 | `b03b4dd` | [weapon-effects](weapon-effects.md) |
-| Tricorder view modes | 7 | `ca3e78e` | [tricorder-view-modes](tricorder-view-modes.md) |
+| Tricorder view modes | 7 | `ca3e78e`, saved since `33c204b` | [tricorder-view-modes](tricorder-view-modes.md) |
+| Puzzles and tricorder scanning | 5, 7 | `425d449` | [puzzles-scanning](puzzles-scanning.md) |
 | Secrets and the Secrets menu | 7 | `1bedc2a` | [secrets](secrets.md) |
 | Gameplay database | 6 | `2c54ed7` | [gameplay-database](gameplay-database.md) |
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
+| Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
+| Drive routes (real-loop play) and the floor map | 7 | `425d449` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

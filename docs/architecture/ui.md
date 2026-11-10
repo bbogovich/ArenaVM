@@ -118,11 +118,24 @@ statistics. Feature page: [secrets and the Secrets menu](../features/secrets.md)
 
 | Store | Where | Format | Defaults |
 |---|---|---|---|
-| Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values; also `g_secretcount` and `arenavm_secretstaken` once a secret is taken | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1` |
+| Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values; also `g_secretcount` and `arenavm_secretstaken` once a secret is taken | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1`, `skill 1` (since `33c204b`) |
 | Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `bindings::DEFAULTS` (see [bindings](../features/bindings.md)) |
 
 `<home>` is `~/Library/Application Support/ArenaVM` or `ARENAVM_HOME`. A setting is written as
 soon as it changes. The video and audio pages show but their settings do nothing yet.
+
+Since `33c204b` the skill level the New Game screen sets (`skill`, 0 Easy to 3 Very Hard) is
+read: each frame the game loop passes `Settings::number("skill")` to `World::set_skill`, which
+scales harm to the player, and scripts read it with `getcvarfloat`. Feature page:
+[skill levels](../features/skill-levels.md).
+
+### Scan captions
+
+Since `425d449`, while the tricorder's scan is on something with an archetype, the game loop
+draws its descriptions (`World::scan_lines`, string-table keys) through `Ui::say` and
+`Ui::draw_line`, one line under another in a pale blue, left of centre. The puzzle progress bar
+is hidden for a puzzle whose timer screen is `emptyhud`. Feature page:
+[puzzles and tricorder scanning](../features/puzzles-scanning.md).
 
 ### Text
 
@@ -143,7 +156,7 @@ have. Used for every script, menu and string file.
 | `View`, `Shown`, `Shown::load`, `Shown::draw`, `stage_image` | `ui_model.rs` | A menu widget's model, camera and layers |
 | `Menu`, `Widget`, `Widget::server_thread`, `parse` | `ui.rs` | A `.urc` screen and its widgets; the level thread a button runs |
 | `parse_strings`, `Ui::say` | `ui.rs` | String table; `$$Key$$` to words |
-| `Settings`, `SETTING_DEFAULTS` | `ui.rs` | Cvars the menus change |
+| `Settings`, `SETTING_DEFAULTS`, `Settings::number` | `ui.rs` | Cvars the menus change; `skill` among the defaults since `33c204b`; a setting as a number |
 | `Settings::add_secrets`, `SECRETS_TAKEN` | `ui.rs` | Collectibles counted once each into `g_secretcount`; the list kept as `arenavm_secretstaken` (since `1bedc2a`) |
 | `Condition`, `Condition::holds`, `Widget::shown_if`, `disabled_if`, `disabled_fg` | `ui.rs` | `cvarvisibility`, `cvarcheckdisable`, `disabledfgcolor` (since `1bedc2a`) |
 | `Stats` | `ui.rs` | What the HUD reads; `secrets_found`, `secrets_total` since `1bedc2a` |
@@ -171,6 +184,7 @@ impl Ui {
 }
 impl Settings {
     pub fn get(&self, name: &str) -> String;
+    pub fn number(&self, name: &str) -> f32;                             // e.g. "skill"
     pub fn set(&mut self, name: &str, value: &str);                      // written at once
     pub fn add_secrets(&mut self, taken: &BTreeSet<String>);             // "map x y z" entries
 }
@@ -204,6 +218,8 @@ pub fn game_text(bytes: &[u8]) -> String;
 | A conversation choice shows no screen | Is `branchdialog` in the data (`ARENAVM_MENU=branchdialog`)? Without it, option 1 is taken. A choice the data doesn't define prints `Branch dialog <name> isn't in the data`. |
 | A button never shows, or stays grey | Its `cvarvisibility` or `cvarcheckdisable` test: the F8 dump lists the settings it compares. For the Secrets screen, `g_secretcount` in `settings.cfg`. |
 | The secret count doesn't rise | `arenavm_secretstaken` in `settings.cfg` lists every ship counted; a ship already listed doesn't count again. |
+| The skill level seems not to apply | `skill` in `settings.cfg` (missing means `1`, Normal); the F8 dump lists changed settings. Only harm to the player, not falls, is scaled. |
+| A scan shows no caption | The archetype's `Description1` key must be in the string table; `ARENAVM_DRIVE` prints the keys on its `scan` line. |
 | Odd characters in text | The file was read as UTF-8 instead of through `game_text`. |
 | A menu model is missing | `Menu model <path> can't be shown` is printed once when its definition doesn't load. Open the screen with `ARENAVM_MENU=<name>` and capture it. |
 | A menu model is black or a solid block | Check its layers' blends in `stage_image`: added layers take brightness as alpha, opaque ones drop alpha. |

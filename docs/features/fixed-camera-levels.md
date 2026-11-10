@@ -85,7 +85,8 @@ flowchart TD
 | `scripts/check.sh` | Passes; ordinary scenes are unchanged |
 
 Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): movement is relative to the player's facing; the
-`ef2_minigame2` pickups don't appear. `KNOWN_ISSUES.md` puts that down to `spawnnow`, but
-`spawnnow` has run spawners since `9e535cd`, so the cause isn't established. `bde9ede` ("Play
+`ef2_minigame2` pickups aren't drawn. They didn't appear at all until `425d449`: `spawnnow`
+refused a model with no skeleton, and the pickups are such models. They now spawn and can be
+picked up, but nothing draws them yet ([death threads and spawning](death-threads.md)). `bde9ede` ("Play
 levels seen through fixed cameras: draw the player, watch, switch cameras"), after 0.8.7; in
 0.8.8.
