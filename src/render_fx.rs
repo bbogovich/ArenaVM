@@ -322,6 +322,14 @@ pub fn fog(blend: Blend) -> f32 {
         _ => 0.,
     }
 }
+/// How far a multiplying layer fades to its blend's neutral colour at an entity's opacity.
+pub fn filter_fade(blend: Blend, alpha: f32) -> f32 {
+    match blend {
+        Blend::Filter | Blend::Factors(0, 2) | Blend::Factors(4, 0) => 1. - alpha,
+        Blend::DoubleFilter | Blend::Factors(4, 2) => alpha - 1.,
+        _ => 0.,
+    }
+}
 pub fn pass(
     mesh: Mesh,
     stage: &Stage,
@@ -634,11 +642,7 @@ fn skin_timed(mesh: &Mesh, clock: Option<f32>, alpha: f32) {
         if let Ok(mut p) = pass_at(copy, &stage, true, !stage.identity, appearance, time) {
             // Multiplicative layers ignore source alpha. Fade their colour to
             // the blend's neutral value so a hidden ghost leaves no silhouette.
-            p.filter_fade = match stage.blend {
-                Blend::Filter | Blend::Factors(0, 2) | Blend::Factors(4, 0) => 1. - alpha,
-                Blend::DoubleFilter | Blend::Factors(4, 2) => alpha - 1.,
-                _ => 0.,
-            };
+            p.filter_fade = filter_fade(stage.blend, alpha);
             passes.push(p);
         }
     }

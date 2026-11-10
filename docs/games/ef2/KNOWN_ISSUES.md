@@ -24,7 +24,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Tricorder minigames, view modes | Puzzles are solved by holding Use; the tricorder shows nothing |
 | Weapon effects | Shots are lines and dots; muzzle flashes, beams and impact sprites aren't drawn |
 | Skies on outdoor maps | Not drawn (reported on the secret maps) |
-| Per-character fading | Characters pop in and out rather than fade (Tuvok in training) |
+| Transporter effect | Characters fade in and out, but the beam itself isn't drawn |
 | `RenderModel` widgets | The starfield behind menus and the controls screen's player preview aren't drawn |
 
 ## Reported by hand testing, not yet investigated

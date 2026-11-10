@@ -444,6 +444,7 @@ impl Scene {
                 .visibility
                 .cluster(pvs, &self.map.planes);
             let mut context = DrawContext {
+                fade: 1.,
                 enabled: self.optimize,
                 required_pvs: true,
                 faces: self.map.visibility.faces(cluster),

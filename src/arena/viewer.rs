@@ -804,6 +804,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         set_camera(&view);
         let movers = &level.movers;
         let transforms = level.world.transforms(&|model| movers.slide(model));
+        level.scene.fades = level.world.fades();
         crate::lighting::select(Vec::new(), eye, &level.scene.world);
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);

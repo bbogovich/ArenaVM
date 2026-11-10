@@ -133,7 +133,9 @@ none is available here yet.
 - Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
   than they appear to. Skeletal props aren't solid. Whether a prop should be solid at all isn't read
   from its definition: its `setsize` doesn't match its mesh.
-- Script fades are on or off: things appear and vanish at the end of a fade rather than blending.
+- Script fades (`fadein`, `fadeout`, `fade`, `alpha`) blend what an entity draws by its opacity;
+  below 0.05 it is gone and stops being solid. The transporter effect is not drawn: `displayeffect TransportIn`/`TransportOut` only fade the
+  character, over 1.5 s (assumed).
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.

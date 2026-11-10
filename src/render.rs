@@ -131,6 +131,8 @@ pub struct Scene {
     bank: Option<Bank>,
     /// Definitions of placed models scripts can reach, for playing their clips.
     clip_models: BTreeMap<usize, String>,
+    /// Models part way through fading, sorted by id, with their opacity. Only `arena` sets it.
+    pub fades: Vec<(usize, f32)>,
 }
 /// What it takes to dress something new during play.
 struct Bank {
@@ -159,6 +161,8 @@ struct DrawContext<'a> {
     cluster: Option<usize>,
     visibility: &'a crate::visibility::Visibility,
     stats: DrawStats,
+    /// Below 1, the batch is an entity fading in or out, blended by this much.
+    fade: f32,
 }
 fn transform_bounds(
     min: Vec3,
@@ -682,6 +686,7 @@ fn draw_batch(
         }
         batch.mesh.indices.truncate(kept);
     }
+    let fading = context.fade < 1. && crate::render_fx::active() && !backdrop && !batch.sky;
     if batch.transparent() && !crate::render_fx::active() {
         let mut triangles = batch
             .mesh
@@ -729,6 +734,27 @@ fn draw_batch(
                 )) as u8;
         }
         batch.mesh.texture = Some(layer.textures[layer.spec.frame(time)].clone());
+        if fading {
+            // As a translucent character is drawn: opaque layers blend by alpha, nothing writes
+            // depth, and multiplying layers fade to their neutral colour.
+            let alpha = context.fade.clamp(0., 1.);
+            let mut mesh = selected_mesh(&batch.mesh, batch.mesh.indices.len() < batch.full_indices.len());
+            for v in &mut mesh.vertices {
+                v.color[3] = (v.color[3] as f32 * alpha) as u8;
+            }
+            let mut stage = layer.spec.clone();
+            if stage.blend == Blend::Opaque {
+                stage.blend = Blend::Alpha;
+            }
+            stage.alpha_test = 0;
+            stage.depth_write = false;
+            stage.depth_equal = false;
+            if let Ok(mut pass) = crate::render_fx::pass(mesh, &stage, false, layer.lit, Default::default()) {
+                pass.filter_fade = crate::render_fx::filter_fade(stage.blend, alpha);
+                queued.push(pass);
+            }
+            continue;
+        }
         if crate::render_fx::active() && batch.transparent() && !backdrop && !batch.sky {
             if let Ok(mut pass) = crate::render_fx::pass(
                 selected_mesh(
@@ -863,6 +889,7 @@ impl Scene {
                     m.set_uniform("SkyFade", 0_f32);
                 }
                 let mut context = DrawContext {
+                    fade: 1.,
                     enabled,
                     required_pvs: false,
                     faces: None,
@@ -1059,6 +1086,7 @@ impl Scene {
         self.bind_atlas();
         let cluster = self.map.visibility.cluster(camera, &self.map.planes);
         let mut context = DrawContext {
+            fade: 1.,
             enabled: self.optimize,
             required_pvs: self.sky_backdrop.is_some(),
             faces: self.map.visibility.faces(cluster),
@@ -1602,6 +1630,7 @@ impl Scene {
                 .then(|| Texture2D::from_rgba8(1, 1, &[0, 0, 0, 255])),
             bank: Some(Bank { specs, cache, fallback, white }),
             clip_models,
+            fades: Vec::new(),
         })
     }
     /// A script told a prop with vertex animation to play a clip.
@@ -1641,6 +1670,7 @@ impl Scene {
         self.bind_atlas();
         let cluster = self.map.visibility.cluster(camera, &self.map.planes);
         let mut context = DrawContext {
+            fade: 1.,
             enabled: false,
             required_pvs: false,
             faces: self.map.visibility.faces(cluster),
@@ -1803,6 +1833,7 @@ impl Scene {
         }
         let cluster = self.map.visibility.cluster(camera, &self.map.planes);
         let mut context = DrawContext {
+            fade: 1.,
             enabled: self.optimize,
             // Fortress's expanded sky shell no longer occludes disconnected
             // rooms. Their authored PVS is required even in the uncapped
@@ -1923,8 +1954,18 @@ impl Scene {
         context.faces = self.map.visibility.faces(cluster);
         let transform = |b: &Batch| b.model.and_then(|i| find_transform(transforms, i));
         let center = |b: &Batch| transform(b).map_or(b.center, |(_, p, r)| *p + *r * b.center);
+        let fades = &self.fades;
+        // A fading model is drawn with the transparent things, blended by its opacity.
+        let fade = |b: &Batch| {
+            b.model
+                .and_then(|id| fades.binary_search_by_key(&id, |f| f.0).ok())
+                .map_or(1., |at| fades[at].1)
+        };
         let mut order = (0..self.batches.len())
-            .filter(|&i| self.batches[i].transparent() == transparent && !self.batches[i].overlay)
+            .filter(|&i| {
+                let b = &self.batches[i];
+                (b.transparent() || fade(b) < 1.) == transparent && !b.overlay
+            })
             .collect::<Vec<_>>();
         if transparent {
             order.sort_by(|&a, &b| {
@@ -1934,6 +1975,7 @@ impl Scene {
             });
         }
         for i in order {
+            context.fade = fade(&self.batches[i]);
             let batch = &mut self.batches[i];
             let t = transform(batch);
             if batch.model.is_some() && t.is_none() {
@@ -2092,6 +2134,7 @@ pub async fn check_layers(scene: &Scene) -> Result<()> {
             Vec3::ZERO,
             false,
             &mut DrawContext {
+                fade: 1.,
                 enabled: false,
                 required_pvs: false,
                 faces: None,

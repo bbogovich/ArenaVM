@@ -12,6 +12,9 @@ use std::collections::{BTreeMap, VecDeque};
 
 /// Batch id for a placed model a script can reach, above any inline model number.
 pub const PLACED_BASE: usize = 1_000_000;
+/// Seconds a `displayeffect TransportIn`/`TransportOut` fades its character over. Assumed: the
+/// effect lives in the game's code, and the training scripts wait about this long around it.
+const TRANSPORT_TIME: f32 = 1.5;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PathNode {
@@ -314,23 +317,50 @@ impl World {
     pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
         let mut out = Vec::new();
         for (index, e) in self.ents.iter().enumerate() {
-            if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
-                continue;
-            }
+            let Some(id) = self.render_id(index) else { continue };
             // A character's vertices are in its own space, so this is where it stands.
             if e.actor.is_some() {
-                out.push((PLACED_BASE + index, e.origin, e.rotation));
+                out.push((id, e.origin, e.rotation));
                 continue;
             }
-            let id = match (e.model, e.map_index) {
-                (Some(model), _) => model,
-                (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => PLACED_BASE + index,
-                _ => continue,
-            };
             let slide = e.model.map_or(Vec3::ZERO, door_offset);
             out.push((id, e.origin - e.rotation * e.start_origin + slide, e.rotation));
         }
         out.sort_by_key(|t| t.0);
+        out
+    }
+    /// The renderer's id for what an entity draws, if it is showing.
+    fn render_id(&self, index: usize) -> Option<usize> {
+        let e = &self.ents[index];
+        if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
+            return None;
+        }
+        if e.actor.is_some() {
+            return Some(PLACED_BASE + index);
+        }
+        match (e.model, e.map_index) {
+            (Some(model), _) => Some(model),
+            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => Some(PLACED_BASE + index),
+            _ => None,
+        }
+    }
+    /// What is showing but not fully opaque, sorted by renderer id, with its opacity. A
+    /// character's weapon fades with it.
+    pub fn fades(&self) -> Vec<(usize, f32)> {
+        let mut out = Vec::new();
+        for (index, e) in self.ents.iter().enumerate() {
+            let Some(alpha) = e.alpha.filter(|a| *a < 1.) else { continue };
+            if let Some(id) = self.render_id(index) {
+                out.push((id, alpha));
+            }
+            if let Some(held) = e.actor.as_ref().and_then(|a| a.carried) {
+                if let Some(id) = self.render_id(held) {
+                    out.push((id, alpha));
+                }
+            }
+        }
+        out.sort_by_key(|t| t.0);
+        out.dedup_by_key(|t| t.0);
         out
     }
     /// Everything solid and showing, as it stands now, doors excepted.
@@ -1228,9 +1258,13 @@ impl Binding<'_> {
         match name {
             "forcealpha" => return done,
             "displayeffect" => {
-                // No effect is drawn yet, but it says when a character starts to arrive.
-                if text(a).eq_ignore_ascii_case("transportin") {
-                    self.world.ents[id].alpha_fade = Some((0., 1., now, 0.3));
+                // No beam is drawn yet; the character fades in or out over the effect's time.
+                let e = &mut self.world.ents[id];
+                let effect = text(a);
+                if effect.eq_ignore_ascii_case("transportin") {
+                    e.alpha_fade = Some((0., 1., now, TRANSPORT_TIME));
+                } else if effect.eq_ignore_ascii_case("transportout") {
+                    e.alpha_fade = Some((e.alpha.unwrap_or(1.), 0., now, TRANSPORT_TIME));
                 }
                 return done;
             }
