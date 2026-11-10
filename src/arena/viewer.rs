@@ -246,6 +246,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let hold_fire = std::env::var("ARENAVM_FIRE").ok().map(|v| if v.trim() == "2" { 1 } else { 0 });
     // ARENAVM_FIRE_AT=<seconds>: hold it only from that time of play.
     let fire_at = std::env::var("ARENAVM_FIRE_AT").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.);
+    // ARENAVM_NIGHTVISION=<seconds>: switch night vision on at that time of play.
+    let mut night_vision_at = std::env::var("ARENAVM_NIGHTVISION").ok().and_then(|s| s.trim().parse::<f32>().ok());
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
     // Looping sounds' names, kept for the life of the program as the audio's loops want them.
@@ -561,6 +563,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if ui.bindings.pressed(&input, "+reload") {
                 crate::arena::script::arsenal::reload_view(&mut level.world, &mut assets);
             }
+        }
+        let night_vision_hook = night_vision_at.is_some_and(|t| level.world.time >= t);
+        if night_vision_hook {
+            night_vision_at = None;
+        }
+        if !paused && (ui.bindings.pressed(&input, "nightvision") || night_vision_hook) {
+            level.world.toggle_night_vision();
         }
         crate::arena::script::arsenal::tick_view(&mut level.world, &mut assets, world_dt, view_position.is_none() && !flying);
         if !paused {
@@ -970,6 +979,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             level.scene.set_sky_view(Some(origin), marker);
         }
         crate::lighting::select(Vec::new(), eye, &level.scene.world);
+        // A view mode with `useFullBright` (night vision) draws the world without its lighting.
+        let fullbright = fullbright || level.world.full_bright();
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);
         level.scene.draw(eye, time, fullbright, true, &transforms);
@@ -989,25 +1000,34 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         for shot in level.world.flying.iter().filter(|s| !s.shown) {
             draw_sphere(shot.at, 3., None, Color::new(1., 0.7, 0.3, 1.));
         }
+        // A view mode (night vision, or the tricorder's) covers the whole view with its `hud/`
+        // shader: the longest `hud/<name>` that starts the mode's name (`hud/structural` for
+        // structuralintegrity), just beyond the near plane, which the sorted queue clips to.
+        let hands = level.world.arsenal.view_ent.is_some() && scene_view.is_none();
+        let mut over_hands = if hands { over_hands } else { Vec::new() };
+        let mode = level.world.shown_view_mode().to_owned();
+        if !mode.is_empty() && scene_view.is_none() {
+            let shader = (4..=mode.len()).rev().filter(|n| mode.is_char_boundary(*n)).map(|n| format!("hud/{}", &mode[..n])).find(|s| level.scene.has_shader(s));
+            if let Some(shader) = shader {
+                let (distance, up) = (3., Vec3::Z);
+                let side = facing.cross(up).normalize_or_zero();
+                let top = side.cross(facing).normalize_or_zero();
+                let half_h = distance * (fovy * 0.5).tan() * 1.02;
+                let half_w = half_h * screen_width() / screen_height().max(1.);
+                let (r, u, c) = (side * half_w, top * half_h, eye + facing * distance);
+                over_hands.push(crate::arena::script::fx::Draw {
+                    shader,
+                    shape: crate::arena::script::fx::Shape::Quad { corners: [c - r + u, c + r + u, c + r - u, c - r - u] },
+                    color: [255; 4],
+                });
+            }
+        }
         // Hands get a nearer near plane and a clean depth buffer, so walls can't cut through them.
-        if level.world.arsenal.view_ent.is_some() && scene_view.is_none() {
+        if hands || !over_hands.is_empty() {
             view.z_near = 0.5;
             set_camera(&view);
-            level.scene.draw_overlay(eye, time, fullbright, &transforms);
-            let mut over_hands = over_hands;
-            // A tricorder view mode tints the whole view with its `hud/` shader: the longest
-            // `hud/<name>` that starts the mode's name (`hud/structural` for structuralintegrity).
-            if !level.world.view_mode.is_empty() {
-                let mode = level.world.view_mode.clone();
-                let shader = (4..=mode.len()).rev().map(|n| format!("hud/{}", &mode[..n])).find(|s| level.scene.has_shader(s));
-                if let Some(shader) = shader {
-                    over_hands.push(crate::arena::script::fx::Draw {
-                        shader,
-                        // Just beyond the world view's near plane, which the sorted queue clips to.
-                        shape: crate::arena::script::fx::Shape::Sprite { center: eye + facing * 3., scale: 24., absolute: true, roll: 0., facing: None },
-                        color: [255; 4],
-                    });
-                }
+            if hands {
+                level.scene.draw_overlay(eye, time, fullbright, &transforms);
             }
             level.scene.draw_effects(&mut assets, eye, facing, time, &over_hands);
             crate::render_fx::finish();

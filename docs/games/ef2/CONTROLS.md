@@ -9,6 +9,12 @@ tabs, labels and layout are the game's.
 Commands are named the way Elite Force II's own config files name them. Each has three slots: a
 primary key, an alternate key and a controller button.
 
+The discs carry no default bindings: the screen's Restore Defaults runs
+`global/defaultcontrols.cfg`, which isn't on them, and no other config the menus run binds a key.
+So every key below is ArenaVM's choice (assumed), following the usual PC shooter layout and
+avoiding the keys the game loop keeps for itself (Esc, F1, F2, F6, V, T, Caps Lock; backquote,
+`[`, `]` and Return in developer mode). F1 to F4 can't be bound.
+
 | Command | Action | Primary | Alternate | Controller |
 |---|---|---|---|---|
 | `+forward`, `+back` | Move forward, back | W, S | Up, Down | Left stick |
@@ -16,20 +22,62 @@ primary key, an alternate key and a controller button.
 | `+left`, `+right` | Turn | Left, Right | | Right stick |
 | `+lookup`, `+lookdown` | Look up, down | Page Up, Page Down | | Right stick |
 | `centerview` | Centre the view | End | | |
-| `+speed` | Walk instead of run | Shift | | |
+| `+speed` | Walk instead of run | Shift | | L Stick (click, hold) |
 | `+moveup` | Jump; lets go of a ladder | Space | | A |
 | `+movedown` | Crouch (hold); crouching in mid-air lifts the legs | C | Ctrl | B |
+| `+leanleft`, `+leanright` | Lean (not acted on yet) | Q, E | | |
+| `+aim` | Use weapon aim / zoom (not acted on yet) | Mouse 3 | Z | R Stick (click) |
 | `+attackleft` | Fire | Mouse 1 | | RT |
 | `+attackright` | Alternate fire | Mouse 2 | | LT |
-| `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | E | X |
+| `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | | X |
+| `+holster` | Holster the weapon (not acted on yet) | H | | D-pad down |
 | `+reload` | Reload | R | | Y |
-| `warpinv 1` to `warpinv 6` | Choose a weapon | 1 to 6 | | |
+| `warpinv 1`, `warpinv 2` | Choose the first, second weapon (the tricorder, once given, is usually first) | 1, 2 | | D-pad left, right |
+| `warpinv 3` to `warpinv 6` | Choose a weapon | 3 to 6 | | |
 | `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | | RB, LB |
 | `+objectives_score` | Show objectives (hold) | Tab | | Back |
+| `nightvision` | Night vision on or off | N | | D-pad up |
+| `pause` | Pause (not acted on yet; the game menu pauses) | P | | |
 | `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | | |
+| `messagemode`, `teammessagemode` | Chat (multiplayer; not acted on) | Y, U | | |
+| `taunt 1`, `taunt 2` | Taunts (multiplayer; not acted on) | 7, 8 | | |
+| `vote y`, `vote n` | Vote (multiplayer; not acted on) | F10, F11 | | |
+| `+droprune` | Drop rune (multiplayer; not acted on) | J | | |
 | `arenavm_dump` | Debug dump (ArenaVM's own; on the Gameplay tab) | F8 | | |
 
+Use's alternate key was E until lean had defaults; E now leans right. A `bindings.cfg` saved
+before then keeps its keys, and a new default gives up any key the file already gives another command.
+
 Esc and the controller's Start button open the game menu and can't be rebound.
+
+## Controller layout
+
+An Xbox-style controller (XInput on Windows, GameController on macOS) follows the layout of
+console shooters such as Halo and Call of Duty:
+
+| Control | In play | In menus |
+|---|---|---|
+| Left stick | Move and strafe | Move between items |
+| Right stick | Look | |
+| RT, LT | Fire, alternate fire (tricorder: scan, next view mode) | |
+| A | Jump; let go of a ladder | Choose |
+| B | Crouch (hold) | Back |
+| X | Use (hold for puzzles) | |
+| Y | Reload | |
+| LB, RB | Previous, next weapon | |
+| Left stick click | Walk instead of run (hold) | |
+| Right stick click | Aim / zoom (not acted on yet) | |
+| D-pad up | Night vision | Move between items |
+| D-pad down | Holster (not acted on yet) | Move between items |
+| D-pad left, right | First, second weapon | Move between items |
+| Back (View) | Objectives (hold) | |
+| Start (Menu) | Game menu; skips a scene that can be skipped | Back |
+
+Commands with no button (turning and looking keys, centre view, weapons 3 to 6, lean, pause,
+quick save and load, the multiplayer commands) are covered by the sticks, the bumpers or the game
+menu; give them one on the controls screen if wanted. A button can be in only one command's
+controller slot. The menus read the d-pad, the left stick, A, B and Start directly, so they work
+with the pad whatever is bound.
 
 ## Rebinding
 

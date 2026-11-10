@@ -211,6 +211,10 @@ pub struct World {
     /// The tricorder view modes the scripts have made available, and the one in use.
     pub view_modes: Vec<String>,
     pub view_mode: String,
+    /// Night vision, the player's own view mode (`nightvision`), on or off. It needs no tricorder.
+    pub night_vision: bool,
+    /// What each view mode does, from `global/viewmodes.txt`.
+    pub view_mode_defs: std::rc::Rc<BTreeMap<String, ViewModeDef>>,
     /// The level's name, as its map file is named.
     pub map_name: String,
     /// Collectibles (`classname SecretItem`) taken this game, as `map x y z`. They travel to the
@@ -224,6 +228,40 @@ pub struct World {
     pub player_body: Option<(usize, String)>,
     /// The gameplay database, which characters' `archetype` names their health and sight from.
     pub gameplay: std::rc::Rc<crate::arena::gameplay::Gameplay>,
+}
+
+/// A view mode's entry in `global/viewmodes.txt`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ViewModeDef {
+    /// `useFullBright`: the world is drawn without its lighting, at full brightness.
+    pub full_bright: bool,
+    /// `sendWhenNotInMode`: what is marked for the mode shows outside it too.
+    pub shown_outside: bool,
+}
+
+/// The view mode the `nightvision` command switches on and off.
+pub const NIGHT_VISION: &str = "nightvision";
+
+/// `global/viewmodes.txt`: `begin <mode>`, then `key value` lines, then `end`.
+pub fn parse_view_modes(text: &str) -> BTreeMap<String, ViewModeDef> {
+    let mut out = BTreeMap::new();
+    let mut current: Option<(String, ViewModeDef)> = None;
+    for line in text.lines() {
+        let mut words = line.split_whitespace();
+        let (Some(key), value) = (words.next(), words.next()) else { continue };
+        match (key.to_ascii_lowercase().as_str(), &mut current) {
+            ("begin", _) => current = value.map(|v| (v.to_ascii_lowercase(), ViewModeDef::default())),
+            ("end", _) => {
+                if let Some((name, def)) = current.take() {
+                    out.insert(name, def);
+                }
+            }
+            ("usefullbright", Some((_, def))) => def.full_bright = value == Some("1"),
+            ("sendwhennotinmode", Some((_, def))) => def.shown_outside = value == Some("1"),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the
@@ -505,14 +543,33 @@ impl World {
         let drawn = e.model.or_else(|| e.map_index.map(|index| PLACED_BASE + index));
         Some((e.origin, drawn))
     }
+    /// The view mode showing: night vision, or else the tricorder's.
+    pub fn shown_view_mode(&self) -> &str {
+        if self.night_vision {
+            NIGHT_VISION
+        } else {
+            &self.view_mode
+        }
+    }
+    /// The view mode showing draws the world at full brightness.
+    pub fn full_bright(&self) -> bool {
+        self.view_mode_defs.get(self.shown_view_mode()).is_some_and(|d| d.full_bright)
+    }
+    /// The `nightvision` command. Night vision and a tricorder mode don't show together.
+    pub fn toggle_night_vision(&mut self) {
+        self.night_vision = !self.night_vision;
+        if self.night_vision {
+            self.view_mode.clear();
+        }
+    }
     /// The renderer's id for what an entity draws, if it is showing.
     fn render_id(&self, index: usize) -> Option<usize> {
         let e = &self.ents[index];
         if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
             return None;
         }
-        // Shown only through the tricorder in its view mode.
-        if e.view_mode.as_ref().is_some_and(|m| *m != self.view_mode) {
+        // Shown only in its view mode, unless the mode's definition shows it outside too.
+        if e.view_mode.as_ref().is_some_and(|m| m.as_str() != self.shown_view_mode() && !self.view_mode_defs.get(m).is_some_and(|d| d.shown_outside)) {
             return None;
         }
         if e.actor.is_some() {
@@ -744,6 +801,9 @@ impl World {
             if *until > self.time {
                 out.push(format!("centerprint: {text}"));
             }
+        }
+        if !self.shown_view_mode().is_empty() {
+            out.push(format!("view mode: {}", self.shown_view_mode()));
         }
         if let Some(next) = &self.next_level {
             out.push(format!("next level: {next}"));

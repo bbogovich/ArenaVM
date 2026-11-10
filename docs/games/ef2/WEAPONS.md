@@ -98,7 +98,8 @@ A mode can be used only after a script makes it available (`$world.addAvailableV
 | `tripwire` | Tripwires | m5l1a; also m10 |
 | `torpedostrike` | Marks a target for a torpedo strike from orbit (inferred from the name) | m11l1a, m11l1b |
 | `enemydetect`, `forcevisible` | Listed in `hasmodes`; no loadout gives them | never in single player (from the scripts) |
-| `phaseshift`, `nightvision` | Defined in `viewmodes.txt`, commented out of `hasmodes` | never |
+| `phaseshift` | Defined in `viewmodes.txt`, commented out of `hasmodes` | never |
+| `nightvision` | Not a tricorder mode (commented out of `hasmodes`): its own key, the `nightvision` command, toggles it at any time. `useFullBright 1` | training 3's cave; m7l2b's basement |
 
 ## ArenaVM status
 
@@ -110,7 +111,8 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | Charge-up (grenade launcher, Attrexian rifle, disruptor) | Not done. |
 | Spread patterns on multi-shot weapons | Not done. |
 | Zoom (sniper rifle) | Not done. |
-| Tricorder view modes | Not done. `addavailableviewmode` is counted and ignored; alternate fire does not change mode. |
+| Tricorder view modes | Done: alternate fire steps through the available modes; each tints the screen with its `hud/` shader. |
+| Night vision | Done: the `nightvision` key; the world drawn at full brightness under `hud/nightvision`. |
 | Muzzle flashes, impact effects, knockback | Not done. |
 | Pool sizes | One provisional figure, `MAX_AMMO` 400 for every pool. |
 | Weapon panel | The small ammo-type figures aren't filled in. |

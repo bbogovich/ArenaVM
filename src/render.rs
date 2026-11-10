@@ -1835,6 +1835,7 @@ impl Scene {
                             let side = (to - from).cross(eye - (from + to) * 0.5).try_normalize().unwrap_or(up) * (width * 0.5);
                             [from + side, to + side, to - side, from - side]
                         }
+                        Shape::Quad { corners } => corners,
                     };
                     let base = vertices.len() as u16;
                     for (corner, uv) in corners.into_iter().zip([vec2(0., 0.), vec2(1., 0.), vec2(1., 1.), vec2(0., 1.)]) {

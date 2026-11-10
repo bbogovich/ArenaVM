@@ -365,6 +365,8 @@ pub enum Shape {
     /// way it faces if it lies flat.
     Sprite { center: Vec3, scale: f32, absolute: bool, roll: f32, facing: Option<Vec3> },
     Beam { from: Vec3, to: Vec3, width: f32 },
+    /// A quad by its corners: top left, top right, bottom right, bottom left.
+    Quad { corners: [Vec3; 4] },
 }
 
 pub struct Draw {

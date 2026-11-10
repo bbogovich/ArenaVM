@@ -30,13 +30,19 @@ command takes a primary and an alternate key and a controller button, saved in
 | Space | Jump |
 | Shift | Walk instead of run |
 | Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
-| F or E (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
+| F (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
+| N | Night vision |
 | Tab (hold) | Objectives |
 | Esc | Game menu; in a scene its script lets be skipped, skips it |
 | F5, F9 | Quick save, quick load |
-| Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
+| Controller | Left stick move (click: walk), right stick look (click: aim), RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, d-pad up night vision, left and right first and second weapon, down holster, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. See [CONTROLS.md](docs/games/ef2/CONTROLS.md). |
 | Arrow keys, Page Up/Down, End | Move (up, down), turn (left, right), look up and down, centre the view |
 | F1 | Developer mode: position and frame rate, and the keys below |
+
+Every command on the controls screen has a default; the full table, with the commands not acted
+on yet (lean, aim, holster, pause, multiplayer chat and votes), is in
+[docs/games/ef2/CONTROLS.md](docs/games/ef2/CONTROLS.md). The discs carry no default bindings, so
+all are ArenaVM's choice (assumed).
 
 In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
 Return held to hurry a scene along. At any time: V for flying (Q and E go down and up, Shift goes
@@ -90,6 +96,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # of play, take no harm; print each clip the hands start
                                                     # (ARENAVM_FIRE=2 holds the alternate fire, and
                                                     # ARENAVM_FIRE_AT=<seconds> waits until then)
+    ARENAVM_NIGHTVISION=1 arenavm --data <discs> --map <map> --frames N --capture out.png
+                                                    # switch night vision on at 1 s of play, as its key would
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
                                                     # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
@@ -212,6 +220,14 @@ none is available here yet.
   view with the longest `hud/<name>` shader that starts the mode's name (`hud/structural` for
   `structuralintegrity`; `torpedostrike` and `forcevisible` have none), and entities given a
   `viewmode` show only in it. A mode lasts while the tricorder is out; modes are kept in saves.
+- Night vision: the `nightvision` command (N by default) switches the `nightvision` view mode on
+  and off, with or without the tricorder and without a script making it available (training 3
+  asks for the key before any script gives the mode; nothing in the data gates it). What a mode
+  does comes from `global/viewmodes.txt`: `useFullBright` draws the world unlit at full
+  brightness (night vision is the only mode with it), `sendWhenNotInMode` shows what is marked
+  for the mode outside it too. The mode's `hud/` shader (`hud/nightvision`: green static and a
+  round border) covers the screen, as all view modes' shaders now do. Turning it on drops a
+  tricorder mode, and changing tricorder mode turns it off. It is kept in saves.
   Its fire scans (a weapon with `hasscanner`): what it is aimed at within 640 units (assumed) is
   scanned, an unsolved puzzle first, and a thing with a gameplay `archetype` (from the map or the
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
