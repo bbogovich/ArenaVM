@@ -599,6 +599,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             dress_new_bodies(&mut level, &mut assets);
             let viewer = level.world.view().map_or(camera.position, |v| v.position);
+            // Characters find their footing on where things stand now: a lift that moved this
+            // frame, under one riding it, is where it has moved to.
+            if level.world.collision_dirty {
+                apply_collision(&mut level);
+            }
             crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
         }
         let bodies = level.world.body_colliders(feet);
