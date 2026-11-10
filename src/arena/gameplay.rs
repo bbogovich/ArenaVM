@@ -63,7 +63,7 @@ impl Gameplay {
         out.add(text);
         out
     }
-    fn add(&mut self, text: &str) {
+    pub fn add(&mut self, text: &str) {
         // Objects being read, innermost last, each with its name.
         let mut open: Vec<(String, Object)> = Vec::new();
         let mut pending: Option<(String, Object)> = None;

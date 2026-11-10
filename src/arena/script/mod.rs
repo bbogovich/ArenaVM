@@ -36,6 +36,8 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     world.map_name = name.to_ascii_lowercase();
     // Checks with no player body stand it on the ground; the game loop says where it really is.
     world.player_grounded = true;
+    // Normal, until the game loop says what the player chose.
+    world.skill = 1.;
     world.gameplay = std::rc::Rc::new(crate::arena::gameplay::Gameplay::load(assets));
     acting::place_cast(&mut world, assets, map);
     let path = format!("maps/{name}.scr");

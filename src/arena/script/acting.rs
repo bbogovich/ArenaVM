@@ -859,8 +859,8 @@ impl World {
             if self.arsenal.no_damage || self.mission_failed {
                 return;
             }
-            // Armour doesn't soften a fall.
-            let through = if means == "falling" { amount } else { self.arsenal.absorb(amount) };
+            // Armour doesn't soften a fall, and the skill level doesn't change it (assumed).
+            let through = if means == "falling" { amount } else { self.arsenal.absorb(amount * self.player_damage_scale.unwrap_or(1.)) };
             self.damage_taken += amount;
             self.player_health = (self.player_health - through).max(0.);
             self.arsenal.flash = 0.35;
@@ -1374,6 +1374,22 @@ mod tests {
         w.hurt(0, 300., None);
         assert_eq!(w.player_health, 0.);
         assert_eq!(w.damage_taken, 330.);
+    }
+
+    #[test]
+    fn the_skill_level_scales_harm_to_the_player_but_not_falls() {
+        let (mut w, _) = world();
+        let mut gameplay = crate::arena::gameplay::Gameplay::default();
+        gameplay.add("OBJECT SkillLevel-PlayerDamage SkillLevel\n{\n float Easy 0.5\n float Normal 1\n float Hard 3\n}\n");
+        w.gameplay = Rc::new(gameplay);
+        w.set_skill(0.);
+        w.hurt(0, 20., None);
+        assert_eq!(w.player_health, 90.);
+        w.set_skill(2.);
+        w.hurt(0, 10., None);
+        assert_eq!(w.player_health, 60.);
+        w.hurt_at(0, 10., None, "falling", None);
+        assert_eq!(w.player_health, 50.);
     }
 
     #[test]

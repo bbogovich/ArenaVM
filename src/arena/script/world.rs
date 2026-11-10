@@ -188,6 +188,10 @@ pub struct World {
     /// What scripts asked the interface to do.
     pub ui_commands: Vec<String>,
     pub puzzle: Option<(usize, f32)>,
+    /// What harm to the player is multiplied by at the chosen skill level; none is 1.
+    pub player_damage_scale: Option<f32>,
+    /// The skill level, 0 to 3, which scripts read as the setting `skill`.
+    pub skill: f32,
     /// The player stands on something (`isplayeronground`); the game loop keeps it.
     pub player_grounded: bool,
     /// What the tricorder's scan is on this frame.
@@ -218,7 +222,7 @@ pub struct World {
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the
 /// level thread it runs. Texts are usually `$$Key$$` strings.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Branch {
     pub name: String,
     pub question: String,
@@ -845,6 +849,13 @@ impl World {
     fn puzzle_time(&self, id: usize) -> f32 {
         self.ents[id].key("puzzleobject_timetouse").and_then(|t| t.trim().parse::<f32>().ok()).filter(|t| *t > 0.).unwrap_or(3.)
     }
+    /// Set the skill level (0 easy to 3 very hard, the setting `skill` the New Game screen sets):
+    /// the gameplay database's `SkillLevel-PlayerDamage` scales the harm the player takes.
+    pub fn set_skill(&mut self, skill: f32) {
+        self.skill = skill;
+        let name = ["easy", "normal", "hard", "veryhard"][(skill.round().max(0.) as usize).min(3)];
+        self.player_damage_scale = self.gameplay.object("SkillLevel-PlayerDamage").and_then(|o| o.number(name));
+    }
     /// What a scan of this thing shows: the string-table keys of its archetype's descriptions.
     pub fn scan_lines(&self, id: usize) -> Vec<String> {
         let Some(object) = self.ents.get(id).and_then(|e| e.key("archetype")).and_then(|a| self.gameplay.object(a)) else { return Vec::new() };
@@ -1249,6 +1260,14 @@ impl Host for Binding<'_> {
                 None => Reply::Wait(Wake::Condition("dialog".into())),
             },
             "waitforplayer" | "cinematic" | "noncinematic" if name == "waitforplayer" => done,
+            // Settings scripts read: only the skill level is known to them.
+            "getcvarfloat" | "getcvarint" | "getcvar" => {
+                let skill = text(a).eq_ignore_ascii_case("skill");
+                Reply::Value(match name {
+                    "getcvar" => Value::Str(if skill { format!("{}", world.skill) } else { String::new() }),
+                    _ => Value::Float(if skill { world.skill } else { 0. }),
+                })
+            }
             "cinematic" => {
                 world.cinematic = true;
                 done

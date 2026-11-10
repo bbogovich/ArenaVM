@@ -175,7 +175,8 @@ none is available here yet.
   item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run: the hold solves
   them, and a script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
 - Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
-  options from `dialog/*.blg`; the chosen option's thread runs. Choices aren't kept in saves.
+  options from `dialog/*.blg`; the chosen option's thread runs. A question still waiting for its answer is kept in saves and
+  asked again on load.
 - The hands play their weapon's clips: `raise` (ready at its `ready` event), `idle`, the firing
   clips, `reload_normal`, `putaway` before the next weapon comes up, `charge`/`charge_idle` while a
   charged mode is held, and clips that hand on with `anim`. A `loopfire` mode keeps its clip going
@@ -198,7 +199,7 @@ none is available here yet.
   that scripts made available (`$world.addAvailableViewMode`), then back to none. A mode tints the
   view with the longest `hud/<name>` shader that starts the mode's name (`hud/structural` for
   `structuralintegrity`; `torpedostrike` and `forcevisible` have none), and entities given a
-  `viewmode` show only in it. A mode lasts while the tricorder is out; modes aren't kept in saves.
+  `viewmode` show only in it. A mode lasts while the tricorder is out; modes are kept in saves.
   Its fire scans (a weapon with `hasscanner`): what it is aimed at within 640 units (assumed) is
   scanned, an unsolved puzzle first, and a thing with a gameplay `archetype` (from the map or the
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
@@ -206,7 +207,7 @@ none is available here yet.
   assumed). Not done: radar and the screen skins (`surface all +skin1`).
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
   multi-shot weapons, zoom, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
-  and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
+  and the small ammo-type figures on the weapon panel aren't filled in.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to
   mean one press runs it until the player is full.
@@ -224,8 +225,11 @@ none is available here yet.
   none). Tuning such as accuracy (a fixed 50%) is provisional.
 - Gameplay databases (`global/*.gdb`) are read. A character's `archetype` there gives its health
   and vision distance, over its definition's own figures (Elite Force II's Stalker: 1800 against
-  its definition's 40); map keys and scripts still override. Not used yet: field of view, how much
-  enemies prefer the player, pain chances, skill-level damage scales, and the weapon objects,
+  its definition's 40); map keys and scripts still override. The skill level chosen on the New
+  Game screen (the setting `skill`) scales the harm the player takes by `SkillLevel-PlayerDamage`
+  (Easy 0.5 to Very Hard 6); falls are not scaled (assumed). Scripts read it with
+  `getcvarfloat("skill")`; it is Normal in the checks. Not used yet: field of view, how much
+  enemies prefer the player, pain chances, and the weapon objects,
   whose figures differ a little from the weapon definitions that ArenaVM uses (the burst rifle's
   bullet does 13 in its definition, 15 in the database; which the original uses isn't known).
 - Character aiming turns the whole body and head; arms don't aim up or down.

@@ -436,7 +436,7 @@ pub struct Settings {
 const SECRETS_TAKEN: &str = "arenavm_secretstaken";
 
 /// What the game starts with when a setting has never been changed.
-const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1")];
+const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1"), ("skill", "1")];
 
 impl Settings {
     pub fn load() -> Self {

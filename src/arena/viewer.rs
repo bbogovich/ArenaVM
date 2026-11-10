@@ -485,6 +485,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         let holding = !paused && (ui.bindings.held(&input, "+use") || driven.use_held);
+        level.world.set_skill(ui.settings.number("skill"));
         level.world.player_grounded = !flying && level.player.as_ref().is_some_and(|p| p.grounded);
         // The tricorder's scan: what it is on solves puzzles held long enough, and shows captions.
         level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&level.world, Some(&level.scene.world)) };

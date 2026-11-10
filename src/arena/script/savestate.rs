@@ -102,6 +102,14 @@ pub struct Save {
     /// Distance fog and its colour.
     #[serde(default)]
     pub farplane: (f32, Vec3),
+    /// A conversation choice waiting for an answer, asked again on load.
+    #[serde(default)]
+    pub branch: Option<super::world::Branch>,
+    /// The tricorder view modes the scripts made available, and the one showing.
+    #[serde(default)]
+    pub view_modes: Vec<String>,
+    #[serde(default)]
+    pub view_mode: String,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -201,6 +209,9 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         frozen: world.frozen,
         sky_origin: world.sky_origin,
         farplane: world.farplane,
+        branch: world.branch.clone(),
+        view_modes: world.view_modes.clone(),
+        view_mode: world.view_mode.clone(),
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -226,6 +237,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.game_vars = save.game_vars.clone();
     world.secrets = save.secrets.clone();
     world.secret_areas = save.secret_areas;
+    world.branch.clone_from(&save.branch);
+    world.view_modes.clone_from(&save.view_modes);
+    world.view_mode.clone_from(&save.view_mode);
     world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {
@@ -403,6 +417,23 @@ mod tests {
         let actor = fresh.ents[who].actor.as_ref().unwrap();
         assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
         assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    #[test]
+    fn a_waiting_choice_and_the_view_modes_are_saved() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        let branch = super::super::world::Branch { name: "ask".into(), question: "$$Q$$".into(), options: vec![("$$A$$".into(), "answerA".into())] };
+        world.branch = Some(branch.clone());
+        world.view_modes = vec!["nightvision".into()];
+        world.view_mode = "nightvision".into();
+        let save = capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
+        let back: Save = serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
+        let mut fresh = World::default();
+        fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        apply(&back, &mut fresh, None, &mut Assets::fixture());
+        assert_eq!(fresh.branch, Some(branch));
+        assert_eq!((fresh.view_modes.clone(), fresh.view_mode.as_str()), (vec!["nightvision".to_owned()], "nightvision"));
     }
 
     #[test]
