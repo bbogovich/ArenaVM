@@ -9,6 +9,12 @@ tabs, labels and layout are the game's.
 Commands are named the way Elite Force II's own config files name them. Each has three slots: a
 primary key, an alternate key and a controller button.
 
+The discs carry no default bindings: the screen's Restore Defaults runs
+`global/defaultcontrols.cfg`, which isn't on them, and no other config the menus run binds a key.
+So every key below is ArenaVM's choice (assumed), following the usual PC shooter layout and
+avoiding the keys the game loop keeps for itself (Esc, F1, F2, F6, V, T, Caps Lock; backquote,
+`[`, `]` and Return in developer mode). F1 to F4 can't be bound.
+
 | Command | Action | Primary | Alternate | Controller |
 |---|---|---|---|---|
 | `+forward`, `+back` | Move forward, back | W, S | Up, Down | Left stick |
@@ -19,16 +25,27 @@ primary key, an alternate key and a controller button.
 | `+speed` | Walk instead of run | Shift | | |
 | `+moveup` | Jump; lets go of a ladder | Space | | A |
 | `+movedown` | Crouch (hold); crouching in mid-air lifts the legs | C | Ctrl | B |
+| `+leanleft`, `+leanright` | Lean (not acted on yet) | Q, E | | |
+| `+aim` | Use weapon aim / zoom (not acted on yet) | Mouse 3 | Z | |
 | `+attackleft` | Fire | Mouse 1 | | RT |
 | `+attackright` | Alternate fire | Mouse 2 | | LT |
-| `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | E | X |
+| `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | | X |
+| `+holster` | Holster the weapon (not acted on yet) | H | | |
 | `+reload` | Reload | R | | Y |
 | `warpinv 1` to `warpinv 6` | Choose a weapon | 1 to 6 | | |
 | `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | | RB, LB |
-| `nightvision` | Night vision on or off | N | | |
 | `+objectives_score` | Show objectives (hold) | Tab | | Back |
+| `nightvision` | Night vision on or off | N | | |
+| `pause` | Pause (not acted on yet; the game menu pauses) | P | | |
 | `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | | |
+| `messagemode`, `teammessagemode` | Chat (multiplayer; not acted on) | Y, U | | |
+| `taunt 1`, `taunt 2` | Taunts (multiplayer; not acted on) | 7, 8 | | |
+| `vote y`, `vote n` | Vote (multiplayer; not acted on) | F10, F11 | | |
+| `+droprune` | Drop rune (multiplayer; not acted on) | J | | |
 | `arenavm_dump` | Debug dump (ArenaVM's own; on the Gameplay tab) | F8 | | |
+
+Use's alternate key was E until lean had defaults; E now leans right. A `bindings.cfg` saved
+before then keeps its keys, and a new default gives up any key the file already gives another command.
 
 Esc and the controller's Start button open the game menu and can't be rebound.
 

@@ -30,13 +30,19 @@ command takes a primary and an alternate key and a controller button, saved in
 | Space | Jump |
 | Shift | Walk instead of run |
 | Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
-| F or E (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
+| F (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
+| N | Night vision |
 | Tab (hold) | Objectives |
 | Esc | Game menu; in a scene its script lets be skipped, skips it |
 | F5, F9 | Quick save, quick load |
 | Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
 | Arrow keys, Page Up/Down, End | Move (up, down), turn (left, right), look up and down, centre the view |
 | F1 | Developer mode: position and frame rate, and the keys below |
+
+Every command on the controls screen has a default; the full table, with the commands not acted
+on yet (lean, aim, holster, pause, multiplayer chat and votes), is in
+[docs/games/ef2/CONTROLS.md](docs/games/ef2/CONTROLS.md). The discs carry no default bindings, so
+all are ArenaVM's choice (assumed).
 
 In developer mode: backquote for the map list, `[` and `]` for the previous and next map, and
 Return held to hurry a scene along. At any time: V for flying (Q and E go down and up, Shift goes
