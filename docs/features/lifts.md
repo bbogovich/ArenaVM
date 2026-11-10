@@ -3,7 +3,9 @@
 ## What
 
 A lift, platform or anything solid that a level script moves takes whoever stands on it along,
-including up through a lift that is a cage taller than its floor.
+including up through a lift that is a cage taller than its floor. Since `3947729` characters are
+carried by the same test, and since `be65fb2` a lift's call volume waits for the characters it
+names: see [characters on lifts](characters-on-lifts.md).
 
 ## How
 
@@ -17,12 +19,16 @@ including up through a lift that is a cage taller than its floor.
    floor that rose faster than that. Rising motion clears any downward speed.
 4. Doors from the map's keys are handled separately by `Movers`; a door blocked by the player
    stops.
+5. Since `3947729` `World::tick` also moves characters standing on what moved
+   (`World::carry_riders`, through `carried`), and a `moveto` given again while a move is under
+   way is measured from where that move ends, so the lift doesn't go past its stop
+   ([characters on lifts](characters-on-lifts.md)).
 
 ## Where
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::solid_places`, `World::carried` |
+| `src/arena/script/world.rs` | `World::solid_places`, `World::carried`; `World::carry_riders` for characters (since `3947729`) |
 | `src/arena/viewer.rs` | The carry step in `run` |
 | `src/collision.rs` | `Collider::translated`, `Collider::contains` |
 
@@ -45,4 +51,5 @@ including up through a lift that is a cage taller than its floor.
 | `arenavm --data <discs> --arena-visit-check ent-training1` | Reaches its exit (part of the gate) |
 
 `ARENAVM_USE` and `ARENAVM_TRACE_FEET` were added with this fix to reproduce such runs. No unit
-test covers `carried` yet.
+test covers the player's carry; since `3947729` `a_character_standing_on_a_lift_rides_it`
+(`src/arena/script/acting.rs`) covers `carried` through a character.

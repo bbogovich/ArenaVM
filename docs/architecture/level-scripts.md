@@ -10,7 +10,7 @@ Files:
 | `src/arena/script/lang.rs` | Lexer and parser straight to bytecode (`Program`, `Function`, `Op`). Written from the scripts themselves; names are case-insensitive |
 | `src/arena/script/vm.rs` | `Vm`: runs threads until they wait; the `Host` trait for everything the VM doesn't own |
 | `src/arena/script/world.rs` | `World`: entities, motion, triggers, camera, fades, dialogue timing, variables, events. `Binding` implements `Host` |
-| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`, `floor_map`, `sight_check`) |
+| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`, `floor_map`, `sight_check`, `route_check`) |
 | `src/arena/script/objectives.rs` | Objectives named in `global/objectiveslist.txt`, shown and completed by scripts |
 | `src/arena/script/fx.rs` | What weapons', projectiles' and explosions' definitions play: sounds and effects (`World::fx`), since `17f8def` and `b03b4dd` ([arsenal](arsenal.md#effects-and-sounds)) |
 
@@ -132,6 +132,22 @@ flowchart TD
     W -->|yes| B["fire; activator = that character"]
 ```
 
+Since `be65fb2` a call volume (`trigger_volume_callvolume`, a lift's floor) waits for its
+passengers. `Ent::required` reads its `requiredentity` key as a list of names; a script's
+`requiredentity <name>` adds a name to the key (`Ent::require`) rather than replacing it, so
+scripts that call it several times (`m1l1c`, `m1l2b`, `m1l2c`, `m3l1a`, `m5l2a`) name everyone
+they list (**inferred**; `m5l2a`'s script comment says all must be in it), and saves keep the
+list with the keys. The volume fires only when the player is inside and every entity of every
+name has its origin inside too. While the player stands in one, `World::call_volume_for` tells
+the characters it names (or everyone, when it names no one) to come aboard
+([actors](actors.md#lifts-and-the-players-way)).
+
+Since `3947729` two more things happen as script movers move. `World::tick` calls
+`World::carry_riders`, so characters standing on what moved ride with it as the player does
+([characters on lifts](../features/characters-on-lifts.md)). And `moveto` measures its move from
+`Ent::destination`, where a move under way ends, so a lift told again on the way (a call volume
+fires about every half second) stops at its goal; before, `m1l1c`'s start lift went 16 units past.
+
 Since `bde9ede` a trigger that fires remembers who set it off (`Ent::activator`, the player), and
 `getLastActivatingEntity` answers it. `getTargetName` answers the name with its `$` (`$player`),
 as scripts compare it, and `getRawTargetname` the bare name. Since `1bedc2a` `trigger_secret`
@@ -219,6 +235,17 @@ renderer id to an entity whose view mode isn't the one in use, so it is drawn on
 Since `33c204b` the modes made available and the one in use are saved. Feature page:
 [tricorder view modes](../features/tricorder-view-modes.md).
 
+Since `7d1539a` `start_level` also reads `global/viewmodes.txt` into `World::view_mode_defs`
+(`parse_view_modes`: per mode, `useFullBright` and `sendWhenNotInMode`), and `World::night_vision`
+is the player's own view mode, switched by the `nightvision` key (`World::toggle_night_vision`)
+without any script making it available. `World::shown_view_mode` is night vision when it is on,
+else `World::view_mode`; turning night vision on clears the tricorder's mode and stepping the
+tricorder turns night vision off. `render_id` compares an entity's mode with the mode showing,
+and draws it outside its mode when that mode has `sendWhenNotInMode`. `World::full_bright` tells
+the renderer to draw unlit ([rendering](rendering.md#view-modes-full-bright-and-the-screen-shader)).
+Night vision is saved (`Save::night_vision`) and the dump shows `view mode: <mode>`. Feature page:
+[night vision](../features/night-vision.md).
+
 ### Puzzles and the scan
 
 Since `425d449` a `puzzle_object`'s settings and threads are entity keys under the map's own
@@ -292,6 +319,7 @@ The checks in `mod.rs` run a level with no window, stepping the VM, `World::tick
 | `--arena-visit-check <map[$spot]>` | `visit_check` → `visit_level` | One level per call of `visit_level`; with `ARENAVM_VISIT_LEVELS=n` follows n level changes carrying `game_vars` |
 | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` | `floor_map` | Runs the script 5 s, then prints the floor's height over the area, a character a cell (since `425d449`; [drive routes](../features/drive-routes.md)) |
 | `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` | `sight_check` | Runs the script 5 s, then lists the places to stand or crouch with a clear shot at the point, nearest first (since `df6b579`; [collision and movement](collision-movement.md#where-a-player-can-shoot-from)) |
+| `--arena-route-check "map x0 y0 z0 x1 y1 z1"` | `route_check` | Runs the script 5 s, builds the collision with doors and solid script entities, then prints `Nav::route` between the points as drive `go` lines (since `463cf5b`; [drive routes](../features/drive-routes.md)) |
 
 `visit_level` walks to `World::trigger_spots` nearest first (trigger volumes, plus doors and
 consoles a script hooked a use thread to and, since `425d449`, open puzzles; not characters, not
@@ -334,6 +362,10 @@ step from `acting::tick` (with any check, or in the game loop).
 | `Ent::beam`, `beam_shader`, `World::beams` | `world.rs` | Transporter beams: shader and start; the kind-to-shader match; beams under way |
 | `World::sky_origin`, `World::sky_view`, `World::farplane` | `world.rs` | The script's sky camera; distance fog and its colour |
 | `World::view_modes`, `World::view_mode`, `Ent::view_mode` | `world.rs` | Tricorder view modes the scripts made available; the one in use; an entity shown only in one |
+| `World::night_vision`, `view_mode_defs`, `ViewModeDef`, `parse_view_modes`, `NIGHT_VISION` | `world.rs` | Night vision on or off; each mode's `viewmodes.txt` entry (since `7d1539a`) |
+| `World::shown_view_mode`, `full_bright`, `toggle_night_vision` | `world.rs` | The mode showing; whether it is full bright; the `nightvision` command (since `7d1539a`) |
+| `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for` | `world.rs` | A call volume's passengers (`requiredentity`); the volume the player stands in that wants a character (since `be65fb2`) |
+| `World::carry_riders`, `Ent::destination` | `world.rs` | Characters carried by what they stand on; where a move under way ends, which `moveto` measures from (since `3947729`) |
 | `World::fx` | `world.rs` | Effects, emitters and the last shot (`fx::Fx`) |
 | `World::map_name`, `secrets`, `secret_areas` | `world.rs` | The level's name; collectibles taken this game; `trigger_secret` areas found (since `1bedc2a`) |
 | `World::loops` | `world.rs` | Sounds entities loop until stopped (since `360c147`) |
@@ -354,7 +386,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
 | `parse_camera_path`, `sound_length`, `sound_path` | `world.rs` | `.cam` paths; sound length from headers; localised dialogue paths |
 | `start_level`, `step`, `compile_script` | `mod.rs` | Entry points |
-| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map`, `sight_check` | `mod.rs` | Headless checks; `floor_map` since `425d449`, `sight_check` since `df6b579` |
+| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map`, `sight_check`, `route_check` | `mod.rs` | Headless checks; `floor_map` since `425d449`, `sight_check` since `df6b579`, `route_check` since `463cf5b` |
 | `Parser::do_statement` | `lang.rs` | `do … while` |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |
 
@@ -398,12 +430,21 @@ impl World {
     pub fn set_skill(&mut self, skill: f32);              // 0 easy .. 3 very hard
     pub fn solid_at(&self, points: &[Vec3]) -> Vec<String>;
     pub fn skip_scene(&mut self) -> bool;                 // false: no skip thread, or no scene (e212c35)
+    pub fn shown_view_mode(&self) -> &str;                // night vision, else the tricorder's (7d1539a)
+    pub fn full_bright(&self) -> bool;                    // the mode showing has useFullBright
+    pub fn toggle_night_vision(&mut self);                // on: the tricorder's mode is cleared
+    pub fn call_volume_for(&self, who: usize) -> Option<usize>;   // be65fb2
 }
+pub fn parse_view_modes(text: &str) -> BTreeMap<String, ViewModeDef>;   // global/viewmodes.txt
+pub struct ViewModeDef { pub full_bright: bool, pub shown_outside: bool }
+pub const NIGHT_VISION: &str = "nightvision";
 pub struct World {
     // …
     pub fx: super::fx::Fx,           // effects and emitters alive, last shot
     pub view_modes: Vec<String>,     // tricorder view modes made available, lower case
     pub view_mode: String,           // the one in use; empty: none
+    pub night_vision: bool,          // the player's own mode (7d1539a)
+    pub view_mode_defs: Rc<BTreeMap<String, ViewModeDef>>,   // from global/viewmodes.txt
     pub map_name: String,            // the level's map name, lower case
     pub secrets: BTreeSet<String>,   // collectibles taken this game, "map x y z"
     pub secret_areas: u32,           // trigger_secret areas found on this level
@@ -429,6 +470,9 @@ pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-cas
 impl Ent {
     pub fn key(&self, name: &str) -> Option<&str>;
     pub fn triggers_on_death(&self) -> bool;
+    pub fn required(&self) -> Vec<String>;   // requiredentity names, lower case (be65fb2)
+    pub fn is_call_volume(&self) -> bool;
+    pub fn destination_of(&self) -> Vec3;    // where a move under way ends
 }
 // acting.rs
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize>;
@@ -444,6 +488,7 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()>;
 pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may end in $spot
 pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
 pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x y z radius [hx hy hz] [cell]" (df6b579)
+pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0 z0 x1 y1 z1" (463cf5b)
 ```
 
 ## Debugging
@@ -464,6 +509,10 @@ pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x y z
 | A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |
 | A shot target (a conduit, a coupling) takes hits and nothing runs | Does it have a `health`, or `destructible`/`triggerondamage`? Since `8a7088c` a trigger with either mark and no health goes at the first hit; one with neither isn't shootable. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
+| A lift waits for ever | Its call volume needs everyone its `requiredentity` names (since `be65fb2`): the dump's trigger line ends `, needs <names>`. Each must stand in the volume; a character that can't reach the lift's helper nodes holds it. |
+| A lift stops past or short of its floor | Since `3947729` a repeated `moveto` is measured from where the move under way ends. |
+| A route between two places is unknown | `--arena-route-check` prints the path-node route as `go` lines (since `463cf5b`). |
+| Night vision does nothing, or the world is unlit | `World::night_vision` and `full_bright`; the dump's `view mode:` line. A missing `global/viewmodes.txt` leaves `view_mode_defs` empty: night vision then tints but isn't full bright. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |
 | A puzzle never solves | Has it been told its item (`puzzleobject_itemtouse`)? Its threads are keys under their `puzzleobject_*` names in the F8 dump, whether from the map or the script. In the real loop, hold Use within 128 units or hold the tricorder's fire on it for its `puzzleobject_timetouse`. |
 | A lesson waits for the player to land | `isplayeronground` answers `World::player_grounded` since `425d449`; flying makes it false. |

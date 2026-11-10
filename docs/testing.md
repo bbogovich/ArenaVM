@@ -28,7 +28,14 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `0f63681` (0.8.9; `scripts/check.sh` has not changed since `7e1b76e`).
+The gate is unchanged at `74c2911` (0.9.0; `scripts/check.sh` has not changed since `7e1b76e`).
+Each of the engine commits from `3947729` to `bf08712` passed it (Alice included for `67f11ee`);
+the merges `507db27` and `ff30b57` record that the gate passed on their branches. They were also
+checked in the real game loop: the lift and teammate changes with the mission 1 drive routes
+(`m1l1c`, `m1l1b`, `m1l2b`), night vision with captures in training 3's cave, the defaults with a
+capture of the controls screen, the menu-model change with a capture. `b55f4df` and `a8a73cd`
+changed only routes and docs, run in the real loop from `m1l1c` to `m2l1-sfa`; `74c2911`
+changed only the version. At `0f63681` (0.8.9) the gate was likewise unchanged.
 Each of `df6b579`, `8f87d91` and `8a7088c` passed it, Alice included; they were also checked in
 the real game loop with the `m1l1a` and `m1l1b` drive routes, to their exits with no teleports and
 no god mode. `2c72701` changed only docs and the `m1l1c` route (run to the top of the
@@ -57,8 +64,11 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 817 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 109 of them
-(unchanged at `0f63681`: `f8f4d3a` to `0f63681` added none; the touch-trigger flags, damage
+About 824 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 116 of them
+(at `74c2911`: `3947729` added the lift-riding and repeated-`moveto` tests, `be65fb2` the call
+volume and lift node tests, `e85bff1` the two default-binding tests, `bf08712` the step-aside
+test, and `7d1539a` extended the save test with night vision. At `0f63681`, 109: `f8f4d3a` to
+`0f63681` added none; the touch-trigger flags, damage
 triggers with no health and ghost models are checked by the drive routes, not unit tests. At `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
 view modes; `425d449` added none. At `2419813`, 107: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
 condition tests, `2c54ed7` the gameplay database test and `360c147` the loop and target name
@@ -73,13 +83,13 @@ test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
-| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls |
-| Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera; a waiting choice and the view modes kept |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, a call volume waiting for everyone it names, a second `moveto` not overshooting, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls |
+| Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera; a waiting choice, the view modes and night vision kept |
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, energy terminals give ammunition and don't heal, a secret item counted once by where it was, the tricorder stepping through the view modes it has and was given |
 | Gameplay database | `src/arena/gameplay.rs` | Objects, categories, child objects, `N/A` as none, case-insensitive names, later objects overriding |
 | Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
-| Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files (untouched vertices marked `-1` kept), state-machine parsing, vision, friends, AI off |
-| Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves, `cvarvisibility` and `cvarcheckdisable` tests, secrets counted once into `g_secretCount` |
+| Characters | `src/arena/actors/*.rs`, `brain.rs`, `acting.rs` | Clip events, morph files (untouched vertices marked `-1` kept), state-machine parsing, vision, friends, AI off, lift helper nodes by priority, a character riding a lift, a character in the player's way stepping aside |
+| Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves, `cvarvisibility` and `cvarcheckdisable` tests, secrets counted once into `g_secretCount`, every controls-screen command bound with no key or pad button doing two things and no reserved key used, an old `bindings.cfg` keeping its keys over a new default |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
 
 ## Checks with game data
@@ -104,6 +114,7 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 | Path | `arenavm --data <discs> --arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` | Runs the real player physics along a line for 4 s: walk, crouch, or jump once `at` units along. `climb <seconds>` pushes forward on a ladder, then lets go for two. | How far it went, where it ended, the highest point, the hardest landing and its damage. |
 | Floor map | `arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"` | Runs the level's script for 5 s, then sweeps down from `ztop` at each cell of the area, doors and solid script entities included (since `425d449`). | A header, then one row per y: the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. |
 | Sight | `arenavm --data <discs> --arena-sight-check "map x y z radius [hx hy hz] [cell]"` | Runs the level's script for 5 s, then, over a grid of `cell` units (16 by default) within `radius` (512 by default) of the point, finds each floor a crouched body fits on and tests a shot (`shot_sweep`) from the standing eye, or the crouched one where standing doesn't fit, to the point or to aim points toward the corners of a box of half size `hx hy hz` (since `df6b579`). | `<n> of <floors> places to stand have a clear shot at <point> within <radius>`, then the nearest 40 (`ARENAVM_SIGHT_LIST=n` for more) as `x y z  <d> away`, with `, crouched` where only a crouched body fits. None: the target is in sight of no place to stand. |
+| Route | `arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1"` | Runs the level's script for 5 s, builds the collision with doors and solid script entities, then finds the path-node route a character would walk between the two points (`Nav::route`, since `463cf5b`). | `route from <a> to <b>, <n> steps:` then one `go x y  (z …)` line per node, ready to paste into a drive; or `no route from … over the path nodes`. |
 | Model | `arenavm --data <discs> --arena-model <path.tik>` | Explains how one TIKI definition loads: skeleton, scale, clips, surfaces. | Read the output. |
 | List | `arenavm --data <discs> --list` | Prints the map names. | — |
 | Alice | `arenavm --data <alice base> --validate-all` | Looking Glass's check: every Alice map parsed, collision built, every patch triangulated, every `.ftx` image decoded, every material read. | A last line starting `PASS:`. |
@@ -119,8 +130,9 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 
 | Variable | Value | Effect |
 |---|---|---|
-| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire`, `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report`. Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
+| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire` (`crouch` since `463cf5b`), `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report [lines]` (the count since `3947729`). Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
 | `ARENAVM_PROPS` | any | Prints `prop <id> <name> <path>: <min> to <max>` for each placed model given a solid box as the level loads (since 0.8.3); a `ghost` or `notsolid` definition gets none since `df6b579` |
+| `ARENAVM_NIGHTVISION` | seconds | Switches night vision on at that time of play, once, as its key would (since `7d1539a`; [night vision](features/night-vision.md)) |
 | `ARENAVM_TELEPORT` | `"seconds x y z"`, repeated | Puts the player's feet at each place when level time reaches each time |
 | `ARENAVM_USE` | `seconds` | Presses Use once at that time |
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
@@ -220,15 +232,26 @@ ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_SOUND=1 \
   arenavm --data <discs> --map <map> --frames N
 ```
 
+Switch night vision on at 1 s and capture the view (how `7d1539a` was checked in training 3's
+cave, with and without the variable):
+
+```sh
+ARENAVM_NIGHTVISION=1 arenavm --data <discs> --map ent-training3 --frames N --capture out.png
+```
+
 To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 `<home>/ef2/settings.cfg` ([secrets](features/secrets.md)).
 
 ## Drive routes
 
 Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, since
-`ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere` and since
-`2c72701` one for `m1l1c-borg_sphere`, played through the real game loop
-([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports. Give the `@` path
+`ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere`, since
+`2c72701` one for `m1l1c-borg_sphere`, since `b55f4df` ones for `m1l2a` and `m1l2b`, and since
+`a8a73cd` ones for `m1l2c`, `m1l3-borg_boss` and `m2l0-sfa`, played through the real game loop
+([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports. **Since
+`a8a73cd` mission 1 plays through in the real loop from `m1l1a` to `m2l1-sfa`.** Each mission 1
+route ends with a `level` step for the next map, and the later ones were run chained from the
+route before, carrying the inventory (`m1l2a`'s weapon slots assume `m1l1c`'s). Give the `@` path
 absolutely when the working folder may differ (an app's binary moves to its per-game folder):
 
 ```sh
@@ -243,7 +266,12 @@ ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
 | `ent-training3.drive` | None since `ae0249c` (before: one, across the night-vision chasm, whose beam walkway the 50-unit floor map missed) | Level changes to `ent-training4` | Every lesson's objective done, at `425d449` and `ae0249c` |
 | `m1l1a-borg_sphere.drive` | None | Level changes to `m1l1b-borg_sphere` (since `df6b579`; before, the route stopped at the forcefield whose power coupling wasn't found in a player's sight) | FindChell completed at 52 s, at `ce059f9`; `m1l1b` loaded at 136 s with FindTelsia shown, at `df6b579` |
 | `m1l1b-borg_sphere.drive` | None | Level changes to `m1l1c-borg_sphere` | RescueChang completed at 143 s, `m1l1c` loaded at 215 s, at `8a7088c` |
-| `m1l1c-borg_sphere.drive` | None | The route's last step, at the top of the end-of-hallway lift; the level isn't finished (the way past `forcefield_green9` and `_10` isn't found) | FindTelsia and SaveTelsia completed, MainLift shown at 114 s, the lift's top at 163 s, at `2c72701` |
+| `m1l1c-borg_sphere.drive` | None | Level changes to `m1l2a-borg_sphere` (since `b55f4df`; at `2c72701` the route ended at the top of the end-of-hallway lift) | MainLift shown at 114 s and the lift's top at 163 s at `2c72701`; MainLift completed at 231 s at `b55f4df`, after `be65fb2` and `bf08712` |
+| `m1l2a-borg_sphere.drive` | None | Level changes to `m1l2b-borg_sphere` by the west exit | About 75 s, chained from `m1l1c`, at `b55f4df` |
+| `m1l2b-borg_sphere.drive` | None | Level changes to `m1l2c-borg_sphere` (first branch map) | Generator 1 at 102 s, generator 2 at 197 s, `m1l2c` at about 260 s, at `b55f4df`; needs `fire … crouch` (`463cf5b`) and the lift fixes (`c8c725d`) |
+| `m1l2c-borg_sphere.drive` | None | Level changes to `m1l3-borg_boss` (second branch map; run chained from `m1l2b`, which sets up the second visit) | Generator 3 at 90 s, at `a8a73cd` |
+| `m1l3-borg_boss.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `m2l0-sfa` | The boss dies in about 15 s (adaptive armour not modelled), at `a8a73cd` |
+| `m2l0-sfa.drive` | None | Level changes to `m2l1-sfa` (both scenes skipped) | Chained from `m1l3`, at `a8a73cd` |
 
 Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
 the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the
@@ -252,6 +280,12 @@ units a cell (50 steps over narrow walkways):
 
 ```sh
 arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 20 ztop"
+```
+
+Find the path-node route between two points as `go` lines with the route check (since `463cf5b`):
+
+```sh
+arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"
 ```
 
 Find where to fire at a target from with the sight check (since `df6b579`; [workflows](workflows/index.md#finding-where-a-player-can-shoot-a-target-from)):
@@ -271,6 +305,7 @@ Hand testing guides the priorities of Phases 5 to 7. In the app:
 | F8 | Debug dump to a text file ([developer overlay and debug dump](features/developer-overlay.md)) |
 | V | Fly; Q and E down and up, Shift faster |
 | F2 | Toggle lighting (full bright) |
+| N (d-pad up) | Night vision: full bright under the green screen ([night vision](features/night-vision.md)) |
 | T | Print the materials in view |
 | F6 | Export the current map to `~/Documents/ArenaVM Exports/<game>` |
 

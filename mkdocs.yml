@@ -75,12 +75,14 @@ nav:
       - "EF2 map loading": features/map-loading.md
       - "Menus and settings": features/menus-settings.md
       - "Bindings and controls": features/bindings.md
+      - "Default controls": features/default-controls.md
       - "Developer overlay and debug dump": features/developer-overlay.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
       - "Pickups": features/pickups.md
       - "Dispensers": features/dispensers.md
       - "Lifts and riders": features/lifts.md
+      - "Characters on lifts": features/characters-on-lifts.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
       - "Game variables": features/game-variables.md
@@ -99,6 +101,7 @@ nav:
       - "Weapon sounds": features/weapon-sounds.md
       - "Weapon effects": features/weapon-effects.md
       - "Tricorder view modes": features/tricorder-view-modes.md
+      - "Night vision": features/night-vision.md
       - "Puzzles and tricorder scanning": features/puzzles-scanning.md
       - "Secrets and the Secrets menu": features/secrets.md
       - "Gameplay database": features/gameplay-database.md

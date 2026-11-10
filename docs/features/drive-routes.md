@@ -9,12 +9,17 @@ triggers, doors, lifts, ladders, puzzles and tricorder scans answer as they woul
 the run prints each step, each objective shown or completed, and what the tricorder scan is on.
 Routes are kept in `scripts/drives/` on the code branch: the first three training levels,
 `m1l1a-borg_sphere` (since `ce059f9`, to its exit since `df6b579`), `m1l1b-borg_sphere` (since
-`8a7088c`, to its exit) and `m1l1c-borg_sphere` (since `2c72701`, through the Telsia rescue to the
-top of the end-of-hallway lift, short of the exit). Since `ae0249c` none of them teleports.
+`8a7088c`, to its exit), `m1l1c-borg_sphere` (since `2c72701`; to its exit since `b55f4df`),
+`m1l2a-borg_sphere` and `m1l2b-borg_sphere` (`b55f4df`), and `m1l2c-borg_sphere`,
+`m1l3-borg_boss` and `m2l0-sfa` (`a8a73cd`). Since `ae0249c` none of them teleports. **Since
+`a8a73cd` the whole of mission 1 plays through in the real loop**, from `m1l1a` to `m2l1-sfa`,
+taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming hook
+(`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled.
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
-with a clear shot at a target.
+with a clear shot at a target; `--arena-route-check` (since `463cf5b`) prints the way a character
+would walk between two points over the map's path nodes, as `go` steps.
 
 Before, the real loop could only be driven by the single-purpose hooks (`ARENAVM_TELEPORT`,
 `ARENAVM_USE`, `ARENAVM_WALK`, `ARENAVM_FIRE`); a level could be played to its exit without hands
@@ -43,18 +48,20 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `hold s` | Hold Use for s seconds |
     | `crouch s` | Hold crouch for s seconds |
     | `jump` | Press jump once |
-    | `fire s [2]` | Hold fire (or, with `2`, the alternate fire) for s seconds |
+    | `fire s [2] [crouch]` | Hold fire (or, with `2`, the alternate fire) for s seconds; with `crouch`, crouched (since `463cf5b`) |
     | `weapon n` | Change to the nth weapon carried, counting from 1 |
     | `wait s` | Do nothing for s seconds |
     | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` and a scene holds the player; after 60 s with nothing to skip, prints so and goes on (since `e212c35`; [scene skipping](scene-skipping.md)) |
     | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
     | `level name` | Wait until that level has loaded (at most 300 s) |
-    | `report` | Print the first twelve lines of the debug dump |
+    | `report [n]` | Print the first n lines of the debug dump (12 if not given; the count since `3947729`) |
 
     `weapon n` counts what is carried, so a weapon's slot depends on how the level was entered
     (its own loadout with `--map`, or what was carried in from the level before). A `go … jump`
     jumps at every touch of the ground for its whole leg, so a route reaches the take-off point
-    with a plain `go` first. The route-writing rules are in
+    with a plain `go` first. Each mission 1 route ends with `level <next map>`, so routes can be
+    run one after another in one run, carrying the inventory as a player would; `m1l2a`'s weapon
+    slots assume it was entered from `m1l1c`. The route-writing rules are in
     [workflows](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).
 
 3. **Each frame.** While the game isn't paused, `run` hands `Drive::tick` what it can see
@@ -89,6 +96,12 @@ only by the staged visit check, which teleports to triggers and kills targets di
    1200 units. Rows run from y1 down to y0, columns from x0 to x1; a cell is at least 8 units.
    The collision includes clip brushes, so a clip shows as floor or `#` though nothing is drawn
    there. Cells of about 20 units show narrow beams and walkways that 50-unit cells step over.
+9. **Route check.** `--arena-route-check "map x0 y0 z0 x1 y1 z1"` (since `463cf5b`) loads the
+   map with no window, runs its script for 5 s, builds the collision with the doors and solid
+   script entities, and asks the map's path-node graph (`Nav::route`) for the way from the first
+   point to the second. It prints `route from … to …, <n> steps:` and one `go x y  (z …)` line per
+   node, or `no route from … to … over the path nodes`. It is how the `m1l2b` and `m1l2c` routes
+   were planned across their large decks.
 
 ```mermaid
 flowchart LR
@@ -110,11 +123,12 @@ flowchart LR
 | `src/arena/drive.rs` | `Drive` (`from_env`, `tick`, `finished`, `unstick`, `watch_objectives`), `Step`, `Gait`, `Controls`, `Seen`, `parse` |
 | `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
-| `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`) |
-| `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`) |
+| `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`); `route_check` (since `463cf5b`) |
+| `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`); `Args::route_check`, `--arena-route-check` (since `463cf5b`) |
+| `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`) |
 
 ## Why
 
@@ -155,10 +169,21 @@ flowchart LR
   only when Chell reaches a console trigger that answers to characters (spawnflag 8, `8f87d91`),
   and its plasma conduits' damage triggers have no health, only `destructible` or a script's
   `triggerondamage`, so shots did nothing (`8a7088c`; [triggers](../architecture/level-scripts.md#triggers)).
-  `m1l1c` needed none so far (`2c72701`); its route ends at the top of the end-of-hallway lift
-  because the way round `forcefield_green9` and `_10` to the main lift isn't found yet, and no
-  engine fault is known to block it. Its start lift goes down without Chell, as call volumes
-  don't wait for their `requiredentity`.
+  `m1l1c`'s route first ended (`2c72701`) at the top of the end-of-hallway lift, with the way
+  round `forcefield_green9` and `_10` not found. Green9 turned out to be the way on, not a gate
+  behind the player: power coupling 3 and distribution node 2 sit in a room the top of the lift
+  leads to, and with green9 down the way runs north to an upper deck where node 3 and coupling 4
+  drop green10 (`b55f4df`). The rest of mission 1 needed four engine changes, each in its own
+  commit: characters carried by lifts and a repeated `moveto` stopping at its goal (`3947729`),
+  characters finding their footing on a moving lift (`c8c725d`), call volumes waiting for their
+  `requiredentity` with teammates walking to the lift's nodes (`be65fb2`) and teammates stepping
+  out of the player's way (`bf08712`); see [characters on lifts](characters-on-lifts.md). Two
+  drive additions came with them: `fire … crouch`, as `m1l2b`'s generator 1 power cup can only
+  be hit crouched, and the route check (`463cf5b`).
+- **The boss with the aiming hook.** `m1l3`'s route takes the i-mod and fires while
+  `ARENAVM_AIM` keeps the boss in view; the boss dies in about 15 s and the arena's nodes and
+  panels are never needed. Its definition gives it adaptive armour, which isn't modelled and whose
+  rules aren't in the data, so this is not yet the game's fight (`KNOWN_ISSUES.md`).
 - **A floor map, not a viewer.** Planning points for a route needs the floor's heights over an
   area; printing them as text lets a route be planned from a terminal.
 
@@ -171,7 +196,12 @@ flowchart LR
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |
 | The same with `m1l1a-borg_sphere` | No teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown |
 | The same with `m1l1b-borg_sphere` | No teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s |
-| The same with `m1l1c-borg_sphere` | No teleports and no step given up; FindTelsia done, SaveTelsia completed, MainLift shown at 114 s, the route finished at the top of the end-of-hallway lift at 163 s; the level isn't finished |
+| The same with `m1l1c-borg_sphere` | No teleports and no step given up; Chell rides the start lift down; SaveTelsia completed and MainLift shown at 114 s; Chell and Telsia gather on the end lift; MainLift completed at 231 s and `m1l2a-borg_sphere` loaded |
+| The same with `m1l2a-borg_sphere`, chained from `m1l1c` | The yellow field's panel solved by holding Use; FindImod done; `m1l2b-borg_sphere` loaded by the west exit (about 75 s) |
+| The same with `m1l2b-borg_sphere`, arriving from `m1l2a` | The main lift carries all three down; generator 1 done at 102 s (its power cup shot with `fire … crouch`), generator 2 at 197 s; `m1l2c-borg_sphere` loaded (about 260 s) |
+| The same with `m1l2c-borg_sphere`, chained from `m1l2b` | Generator 3's power cup shot through a window; generator 3 done at 90 s; `m1l3-borg_boss` loaded. Started directly, the second visit isn't set up and the field blocks the corridor |
+| `ARENAVM_AIM=1` and the same with `m1l3-borg_boss`, chained into `m2l0-sfa.drive` | The boss dies in about 15 s; `m2l0-sfa` loaded; both its scenes skipped; `m2l1-sfa` loaded |
+| `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
 | `arenavm --data <discs> --arena-sight-check "<map> x y z 512 [hx hy hz]"` | A count of places with a clear shot, then the nearest, `, crouched` where only a crouched body fits |
 | `arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"` | A grid of depths, `#` and `.` |
 | `scripts/check.sh` | Passes (the gate doesn't run the drives) |
@@ -180,6 +210,10 @@ flowchart LR
 `f8f4d3a` and `ae0249c` checked training 1 and 3 with no teleport, `ce059f9` the `m1l1a` route to
 Chell's release, `df6b579` to its exit, `8f87d91` and `8a7088c` the `m1l1b` route and `2c72701`
 the `m1l1c` route; each passed the gate (Alice included for `df6b579` to `8a7088c`; `2c72701`
-changed only docs and a route, and relied on the gate run at `8a7088c`).
+changed only docs and a route, and relied on the gate run at `8a7088c`). `b55f4df` ran `m1l1c`
+into `m1l2a` and on into `m1l2b` in one run, and `m1l2b` from its `m1l2a` arrival into `m1l2c`;
+`a8a73cd` ran `m1l2b` into `m1l2c` and `m1l3` into `m2l0` and `m2l1-sfa`; all with no teleports
+or god mode. Those two commits changed only routes and docs; the engine changes they needed
+(`3947729` to `bf08712`) each passed the gate.
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

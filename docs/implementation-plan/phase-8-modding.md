@@ -1,6 +1,6 @@
 # Phase 8 — Modding
 
-Version 0.9.0. **Not started.**
+Version 0.9.0 (planned; the number was used in `74c2911` for Phase 7's mission 1 release, so Phase 8's is to be decided: [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **Not started.**
 
 ## Delivers
 

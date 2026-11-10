@@ -97,9 +97,11 @@ for the player's hands `ready` and `changemode`, go to the arsenal
 
 Behaviours with a stand-in: closing in on an enemy or the player, wandering, backing away,
 helper nodes, patrol and work, attacks (`doattack`, `simplemelee`, `stationaryfirecombat`,
-`dobeamattack`), playing an animation. Behaviours with no stand-in hold position: strafing, cover,
-dodging, alarms, leaps, teleports. Conditions about things that don't exist yet (bone damage,
-damage type, incoming fire, being in the way) are false.
+`dobeamattack`), playing an animation, and since `be65fb2` and `bf08712` going to a lift
+(`GotoLiftPosition`) and stepping out of the player's way (`MoveFromConeOfFire`). Behaviours with
+no stand-in hold position: strafing, cover, dodging, alarms, leaps, teleports. Conditions about
+things that don't exist yet (bone damage, damage type, incoming fire) are false;
+`PLAYER_IN_CALL_VOLUME` and `IN_THE_WAY` answer since `be65fb2` and `bf08712` (below).
 
 Since `9a95dae` two more pieces run. The torso behaviour `SnipeEnemy` (snipers) turns the
 character to its enemy for the first argument's seconds (2 if none), then fires once and
@@ -114,6 +116,20 @@ with `shot_sweep`, so clip brushes that aren't solid don't block them
 ([shots and clip brushes](collision-movement.md#shots-and-clip-brushes)). Since `b03b4dd` `brain::fire` shows each one with its weapon's own firing effects
 (`fx::weapon_fire`: muzzle flash, beam, impacts); only a weapon that shows nothing gets a line.
 They fire no projectiles or grenades (known gap).
+
+### Lifts and the player's way
+
+Since `3947729`, `c8c725d`, `be65fb2` and `bf08712` teammates ride lifts with the player
+([characters on lifts](../features/characters-on-lifts.md)):
+
+| Piece | What it does |
+|---|---|
+| Riding | When anything solid that a script moves has moved, `World::tick` calls `World::carry_riders`: each character (an actor rig, not bound, not on a script move of its own) standing on it, by `World::carried`'s real-shape test, moves with it |
+| Footing | The game loop rebuilds collision (`apply_collision`) when `World::collision_dirty` is set, before `acting::tick`, so a walking character on a lift finds the lift where it is now |
+| `PLAYER_IN_CALL_VOLUME` | True while the player stands in a call volume that names this character in its `requiredentity`, or names no one (`World::call_volume_for`) |
+| `GotoLiftPosition` | Takes the helper node that targets that volume with the lowest `priority`, skipping nodes another character holds (`Nav::lift_node`), holds it and walks there |
+| `IN_THE_WAY` | True within 96 units of the player and within 60 degrees either side of where the player faces (`Context::in_the_way`; both **assumed**) |
+| `MoveFromConeOfFire` | Walks 96 units to the first clear of: away from the player's line, the other side, the two diagonals ahead, straight ahead; fails if none is clear |
 
 ### Health and sight from the gameplay database
 
@@ -207,6 +223,9 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `StateMap`, `State`, `Rule`, `Cond`, `Call` | `actors/fsm.rs` | Parsed state machine |
 | `fsm::expand`, `parse_packages` | `actors/fsm.rs` | Includes and defines; behaviour packages |
 | `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes |
+| `Nav::lift_node`, `Node::priority` | `actors/nav.rs` | The lift helper node a character takes, by `priority`, one character a node (since `be65fb2`) |
+| `Context::in_the_way`; `gotoliftposition`, `movefromconeoffire` | `script/brain.rs` | `IN_THE_WAY` and the side to step to (since `bf08712`); the lift and step-aside behaviours |
+| `World::carry_riders`, `World::call_volume_for` | `script/world.rs` | Characters carried by what they stand on (since `3947729`); the call volume that wants a character (since `be65fb2`) |
 | `cin::parse`, `parse_kfc`, `sample` | `actors/cin.rs` | Cinematics and camera samples |
 | `place_cast`, `give_body`, `rig_for`, `spawned` | `script/acting.rs` | Put characters and props in the world; `give_body` applies the archetype's health and vision |
 | `show_prop` | `script/acting.rs` | A model with no skeleton made in play, queued to be drawn (since `09d4e3d`) |
@@ -269,9 +288,16 @@ pub fn sections(text: &str) -> Sections;
 pub struct Brain { /* … */ pub stage: i32, /* … */ }   // getstage answers it (9a95dae)
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
 // actors/nav.rs
+pub struct Node { /* … */ pub priority: i32 }   // `priority`; lowest taken first (be65fb2)
 impl Nav {
     pub fn from_entities(entities: &[BTreeMap<String, String>]) -> Self;
     pub fn route(&mut self, solid: &Solid, from: Vec3, to: Vec3) -> Option<VecDeque<Vec3>>;
+    pub fn lift_node(&mut self, volume: &str, who: usize) -> Option<usize>;   // volume: lower-case name; held for `who`
+}
+// script/world.rs
+impl World {
+    pub fn call_volume_for(&self, who: usize) -> Option<usize>;   // PLAYER_IN_CALL_VOLUME (be65fb2)
+    fn carry_riders(&mut self, previous: &[Vec3]);                // from World::tick (3947729)
 }
 ```
 
@@ -294,7 +320,10 @@ command, so the general handling in `world::Binding` applies.
 | Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |
 | A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
 | A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |
-| In the game | The F8 dump lists every character with its state. |
+| In the game | The F8 dump lists every character with its state, and since `3947729` its position and mesh height (`at x y z, mesh z lo to hi`). |
+| A teammate is left behind by a lift, or floats beside it | Since `3947729` characters standing on what moved are carried; since `c8c725d` collision is rebuilt before they walk. A drive's `report 30` every few seconds shows their z against the player's. |
+| A lift won't go | Its call volume waits for everyone its `requiredentity` names (since `be65fb2`); the dump's trigger line ends `, needs <names>`. Are they walking to its helper nodes (`GotoLiftPosition`)? |
+| A teammate blocks a doorway or a lift's exit | `IN_THE_WAY` needs the player within 96 units, facing it within 60 degrees; `MoveFromConeOfFire` fails where no side is clear. |
 | Effects on clips missing | Since `b03b4dd` effect events (`tagspawn`, `originspawn`, `tagbeamspawn`, `tagtraceimpactspawn`, `emitteron`) go to `fx::clip_event` for every model on a skeleton, characters and props as well as weapons (`ARENAVM.md` says so since `e26a6f3`). Attached models, render effects, dynamic lights and swipes aren't run, and vertex-animated props run no clip events (known gaps). |
 | A character dies too easily, or never | Its health comes from its archetype in `gameplay.gdb`, then the definition, then 100; a map key or script `health` overrides. `ARENAVM_TRACE=<map> --arena-script-check` reports each character's health. |
 | The player's body is missing in a fixed-camera level | `World::played_through_camera` must be true (no cinematic, freeze or letterbox), and `World::player_model` must name a model that loads. |

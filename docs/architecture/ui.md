@@ -84,7 +84,10 @@ Since `07060d2` a `RenderModel` widget's `rendermodel*` keys fill `Widget::view`
 `Ui::draw_model` picks the widget's model, or the `.tik` its linked cvar names, loads it once into
 `Ui::models` (`Shown::load`: a `Rig` and `Actor` playing the widget's clip, each shader stage made
 a texture) and calls `Shown::draw`, which skins it and draws it in a `Camera3D` whose viewport is
-the widget's rectangle (+x ahead, z up, the widget's vertical fov). Each shader layer is drawn in
+the widget's rectangle (+x ahead, z up, the widget's vertical fov). The model turns about its own
+origin and is then moved by the offset plus the rotate offset; until `67f11ee` the rotate offset
+was the turning point, which left the controls screen's player preview low in its box (the new
+reading is **assumed**). Each shader layer is drawn in
 turn with its `tcMod`s; added layers blend by brightness and opaque ones ignore alpha, because
 the page blends only by alpha. Models aren't lit, and `visibilityProperty` isn't read. Feature
 page: [menu models](../features/menu-models.md).
@@ -119,10 +122,16 @@ statistics. Feature page: [secrets and the Secrets menu](../features/secrets.md)
 | Store | Where | Format | Defaults |
 |---|---|---|---|
 | Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values; also `g_secretcount` and `arenavm_secretstaken` once a secret is taken | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1`, `skill 1` (since `33c204b`) |
-| Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `bindings::DEFAULTS` (see [bindings](../features/bindings.md)) |
+| Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `bindings::DEFAULTS`: a key for every command on the controls screen since `e85bff1`, a command for every controller button but Start since `6703a32`, all **assumed** (see [default controls](../features/default-controls.md)) |
 
 `<home>` is `~/Library/Application Support/ArenaVM` or `ARENAVM_HOME`. A setting is written as
-soon as it changes. The video and audio pages show but their settings do nothing yet.
+soon as it changes. Since `e85bff1` `Bindings::load` lays the file over the defaults with
+`read_over_defaults`: the file's commands keep their keys, and a default for a command the file
+doesn't name gives up any key or button the file gives another command. The controls screen's
+Restore Defaults (`exec defaultcontrols`, whose file isn't on the discs) puts back
+`Bindings::default`. The defaults avoid the keys the game loop keeps (Esc, F1, F2, F6, V, T,
+Caps Lock; backquote, `[`, `]` and Return in developer mode). Menus read the d-pad, left stick,
+A, B and Start directly, whatever is bound. The video and audio pages show but their settings do nothing yet.
 
 Since `33c204b` the skill level the New Game screen sets (`skill`, 0 Easy to 3 Very Hard) is
 read: each frame the game loop passes `Settings::number("skill")` to `World::set_skill`, which
@@ -162,8 +171,10 @@ have. Used for every script, menu and string file.
 | `Stats` | `ui.rs` | What the HUD reads; `secrets_found`, `secrets_total` since `1bedc2a` |
 | `game_text` | `ui.rs` | Windows-1252 decoding |
 | `add_to_controls`, `add_to_game_options` | `ui.rs` | ArenaVM's two additions |
-| `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD` | `bindings.rs` | Key slots |
+| `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD` | `bindings.rs` | Key slots; `DEFAULTS` covers every command on the controls screen (since `e85bff1`) and every pad button but Start (since `6703a32`) |
 | `Bindings::held`, `pressed`, `axis`, `label`, `set`, `save`, `load` | `bindings.rs` | Queries and persistence |
+| `Bindings::read_over_defaults` | `bindings.rs` | A saved file laid over the defaults; new defaults give up keys the file uses (since `e85bff1`) |
+| `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
 | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice` | `viewer.rs` | Menu loop outside a level |
 
 ## API Reference
@@ -193,14 +204,15 @@ impl Condition {
     pub fn holds(&self, settings: &Settings) -> bool;
 }
 // ui_model.rs
-pub struct View { pub model: String, pub offset: Vec3, pub rotate_offset: Vec3,
+pub struct View { pub model: String, pub offset: Vec3,
+                  pub rotate_offset: Vec3,   // added to offset after turning (67f11ee; assumed reading)
                   pub angles: Vec3, pub animation: String, pub fov: (f32, f32) }
 impl Shown {
     pub fn load(assets: &mut Assets, view: &View, specs: &BTreeMap<String, MaterialSpec>) -> Option<Self>;
     pub fn draw(&mut self, view: &View, now: f64, rect: (f32, f32, f32, f32));   // window coordinates
 }
 impl Bindings {
-    pub fn load() -> Self;
+    pub fn load() -> Self;                                                // DEFAULTS, then bindings.cfg over them
     pub fn held(&self, input: &Input, command: &str) -> bool;
     pub fn pressed(&self, input: &Input, command: &str) -> bool;
     pub fn axis(&self, input: &Input, plus: &str, minus: &str) -> f32;
@@ -222,6 +234,9 @@ pub fn game_text(bytes: &[u8]) -> String;
 | A scan shows no caption | The archetype's `Description1` key must be in the string table; `ARENAVM_DRIVE` prints the keys on its `scan` line. |
 | Odd characters in text | The file was read as UTF-8 instead of through `game_text`. |
 | A menu model is missing | `Menu model <path> can't be shown` is printed once when its definition doesn't load. Open the screen with `ARENAVM_MENU=<name>` and capture it. |
+| A menu model sits too low or high in its box | `rendermodelrotateoffset` is added to the offset after turning since `67f11ee` (assumed reading); compare a capture of the controls screen's player preview. |
+| A key does nothing after an update, or a new command has no key | A `bindings.cfg` saved earlier wins: a new default gives up any key the file already uses (`read_over_defaults`). Restore Defaults on the controls screen, or delete the file. |
+| A default key does two things | It shouldn't: `every_command_on_the_screen_has_a_key_and_no_key_does_two_things` checks the defaults, reserved keys included. |
 | A menu model is black or a solid block | Check its layers' blends in `stage_image`: added layers take brightness as alpha, opaque ones drop alpha. |
 | The wrong loading screen | `Ui::loading_screen` tries the name cut shorter; the training levels get `loading-ent` and `m6-exterior` `loading-m6` (known). |
 | Known gaps | Video and audio settings do nothing; movement and look sticks are fixed to left and right; menu models are unlit and ignore `visibilityProperty`; multimatch isn't supported. |

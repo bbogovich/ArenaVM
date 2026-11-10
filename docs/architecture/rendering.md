@@ -181,10 +181,32 @@ The world's list is drawn after both `Scene::draw` passes and before `render_fx:
 effects sort with the transparent surfaces; the list over the hands after
 `Scene::draw_overlay`, at the hands' near plane (0.5), before a second `finish`. Additive layers
 become `Blend::AlphaAdd` so an effect fades by its vertex alpha. A shader with no image found
-draws nothing rather than the fallback. The tricorder's view-mode tint is one more absolute
-sprite in the list over the hands, found with `Scene::has_shader`
-([tricorder view modes](../features/tricorder-view-modes.md)). Feature page:
-[weapon effects](../features/weapon-effects.md).
+draws nothing rather than the fallback. A view mode's screen shader is one more draw in the
+list over the hands (below). Feature page: [weapon effects](../features/weapon-effects.md).
+
+### View modes: full bright and the screen shader
+
+Since `7d1539a` the view mode showing (`World::shown_view_mode`: [night vision](../features/night-vision.md)
+when on, else the [tricorder's mode](../features/tricorder-view-modes.md)) changes the frame in
+two ways:
+
+| Effect | How |
+|---|---|
+| Full bright | When the mode's `global/viewmodes.txt` entry has `useFullBright` (`World::full_bright`; night vision only), the game loop ORs it into the F2 full-bright flag it passes to `render_fx::begin_view`, both `Scene::draw` passes and `draw_overlay`, so lightmaps and vertex light are left out |
+| Screen shader | The longest `hud/<start of the mode's name>` that `Scene::has_shader` knows is drawn as an `fx::Shape::Quad` 3 units ahead of the eye, its corners fitted to the vertical fov (2% over) and the window's aspect, in the list over the hands. The hands' pass (near plane 0.5, depth cleared) now runs when there are hands **or** such a draw, and `draw_overlay` only with hands; nothing is drawn while a scene camera holds the view |
+
+```mermaid
+flowchart TD
+    W["World::shown_view_mode"] --> FB{"useFullBright?"}
+    FB -->|yes| F["fullbright = F2 || full_bright<br/>→ begin_view, Scene::draw, draw_overlay"]
+    W --> HS{"hud/&lt;prefix&gt; shader?<br/>(no scene camera)"}
+    HS -->|yes| Q["fx::Draw { Shape::Quad } in over_hands"]
+    Q --> P["hands' pass: z_near 0.5;<br/>draw_overlay only with hands"]
+    P --> DE["Scene::draw_effects → render_fx::finish"]
+```
+
+Before `7d1539a` the tricorder's tint was an absolute sprite 24 units across, added only when
+the hands were drawn; a quad fitted to the view covers any window shape and needs no hands.
 
 ### Culling and draw counts
 
@@ -223,7 +245,8 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `Scene::beams`, `prepare_beam`, `beam_layers`, `Layer::share` | `render.rs` | Transporter beams over characters |
 | `Scene::draw_effects`, `effect_layers` | `render.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
 | `Scene::has_shader` | `render.rs` | Whether the game's shaders define a name (the view-mode tint) |
-| `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite or beam, colour |
+| `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite, beam or (since `7d1539a`) `Quad` by its four corners, colour |
+| `World::shown_view_mode`, `World::full_bright` | `arena/script/world.rs` | The view mode showing; whether it draws the world unlit at full brightness (since `7d1539a`) |
 | `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
 | `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |
 | `QuadGl::draw`, `FlushBuffers`, `frame_flushes` | `vendor/macroquad/src/quad_gl.rs` | One vertex and index buffer per flush, written once |
@@ -269,13 +292,19 @@ pub struct DrawStats {
 // materials.rs
 impl Deform { pub fn reach(&self, size: f32) -> f32; }   // size: the bounds' diagonal
 // render_fx.rs
-pub fn begin_view(camera: &Camera3D, time: f32, atmosphere: &Atmosphere, fullbright: bool);
+pub fn begin_view(camera: &Camera3D, time: f32, atmosphere: &Atmosphere, fullbright: bool);   // F2 or a useFullBright view mode
 pub fn submit(passes: Vec<Pass>, transparent: bool);
 pub fn finish() -> (usize, usize);
 pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 ```
 
 ```rust
+// arena/script/fx.rs
+pub enum Shape {
+    Sprite { center: Vec3, scale: f32, absolute: bool, roll: f32, facing: Option<Vec3> },
+    Beam { from: Vec3, to: Vec3, width: f32 },
+    Quad { corners: [Vec3; 4] },   // top left, top right, bottom right, bottom left (7d1539a)
+}
 // decorations.rs (since 09d4e3d)
 impl Placement {
     pub fn spawned(assets: &mut Assets, path: &str, id: usize, origin: Vec3, rotation: Quat,
@@ -307,4 +336,7 @@ impl Placement {
 | A weapon effect is missing | `Scene::effect_layers` holds `None` for its shader when no image was found (it is also in `Scene::missing`). Effects are drawn only between `render_fx::begin_view` and `finish`. |
 | An effect is cut by a nearby wall | Effects linked to the hands are drawn over them; others are in the world and depth-tested. |
 | An effect is too big or too small | Sprite size is the shader's first image size times `scale` (assumed); see [deviations](../deviations/index.md#assumed-values-not-deviations-but-not-measured). |
+| Night vision shows no green screen | Is `hud/nightvision` among the shaders (`Scene::has_shader`)? The quad isn't drawn under a scene camera. The F8 dump's `view mode:` line says which mode shows. |
+| The world is unlit and flat with F2 off | A `useFullBright` view mode is showing (night vision); `World::full_bright`. |
+| A view-mode tint leaves the window's edges | Before `7d1539a` it was a fixed sprite; the quad is fitted to the fov and aspect each frame. |
 | Drawing differs after a macroquad change | Compare an Alice capture before and after; the vendored change was byte-identical on skool1. |

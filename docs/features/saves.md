@@ -23,8 +23,8 @@ death. Inventory and the game's `game.` variables carry from level to level.
   secret areas found ([secrets](secrets.md)), and the sounds entities loop. Since `33c204b`: a
   conversation choice still waiting for its answer, asked again on load
   ([branching dialogue](branching-dialogue.md)), and the tricorder view modes made available and
-  the one in use ([tricorder view modes](tricorder-view-modes.md)). The `playerbody`
-  entity of a fixed-camera level is left out, like the viewmodel.
+  the one in use ([tricorder view modes](tricorder-view-modes.md)), and since `7d1539a` whether
+  [night vision](night-vision.md) is on. The `playerbody` entity of a fixed-camera level is left out, like the viewmodel.
 - **Between levels** (`Carry`): health (at least 1), armour, weapons, the current weapon, ammunition
   pools, clips, `game.` variables and the secrets taken this game go with the player, on top of whatever the new level's
   script gives. See [game variables](game-variables.md).

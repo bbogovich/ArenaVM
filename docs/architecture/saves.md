@@ -24,6 +24,7 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `loops` | Sounds entities loop, by entity (`loopsound` until `stoploopsound` or `stopsound`); since `360c147`, `#[serde(default)]` |
 | `branch` | A conversation choice still waiting for its answer (`World::branch`, a `Branch`); since `33c204b`, `#[serde(default)]` |
 | `view_modes`, `view_mode` | The tricorder view modes the scripts made available, and the one in use; since `33c204b`, `#[serde(default)]` |
+| `night_vision` | Whether night vision is on; since `7d1539a`, `#[serde(default)]` ([night vision](../features/night-vision.md)) |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -93,7 +94,7 @@ during a scene.
 
 | Symbol | Role |
 |---|---|
-| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b` |
+| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b`; `night_vision` since `7d1539a` |
 | `world::Branch` | A waiting conversation choice, saved as it is |
 | `VERSION` | Save format version (1) |
 | `blocked` | True while a script camera or cinematic runs |
@@ -120,6 +121,7 @@ pub struct Save {
     #[serde(default)] pub branch: Option<super::world::Branch>,   // since 33c204b
     #[serde(default)] pub view_modes: Vec<String>,
     #[serde(default)] pub view_mode: String,
+    #[serde(default)] pub night_vision: bool,   // 7d1539a
     // …
 }
 ```

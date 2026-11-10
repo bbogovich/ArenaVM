@@ -22,6 +22,7 @@ supersedes the feasibility study wherever they disagree.
 | DEV-11 | Extractor CLI `extract --game ef …` with `maps\|models\|sounds\|video\|all` | `--extract map\|model\|files <name\|all>`; the game is detected | Built |
 | DEV-12 | Physics values measured from the original | EF2 body heights, eye, falling damage and ladder speed assumed (marked in code) | Open |
 | DEV-13 | macroquad from crates.io, unchanged (as inherited from Looking Glass) | macroquad 0.4.14 vendored in `vendor/macroquad` with one change, patched in through `[patch.crates-io]` | Built 2026-11-10 (`8c969d5`) |
+| DEV-14 | Version 0.9.0 is Phase 8's (Modding) app | 0.9.0 marks a Phase 7 milestone: mission 1 played through in the real loop | 2026-11-10 (`74c2911`) |
 
 ## DEV-1 — Rust fork of Looking Glass instead of a new C++ core
 
@@ -83,6 +84,12 @@ so the body heights (92 and 54), eye (88), falling damage (Quake 3's) and ladder
 assumed and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk
 speed, run speed and jump come from the game's `game.cfg`.
 
+The eye at 88 is **still assumed** at `74c2911`. `3947729` checked it against the characters
+rather than the original: with characters standing on lifts, Chell's feet are within 2 units of
+the player's floor, her mesh is 91 units tall (scale 0.95 on the large body) and Tuvok's 97, so
+an eye at 88 sits plausibly near a teammate's eye line (`KNOWN_ISSUES.md`). That is consistency,
+not a measurement.
+
 ## DEV-13 — A modified vendored copy of macroquad
 
 The plan documents don't cover this; it is recorded as a deviation because a modified copy of an
@@ -126,6 +133,20 @@ Alice's skool1 capture was byte-identical before and after, and the gate passed.
 
 Feature page: [performance and draw batching](../features/performance.md).
 
+## DEV-14 — Version 0.9.0 used before Phase 8
+
+**Planned** (`IMPLEMENTATION_PLAN.md`): each phase ends with a versioned app; 0.8.x for Phase 7
+(Game), 0.9.0 for Phase 8 (Modding), 1.0.0 for Phase 9.
+
+**Built** (`74c2911`): `Cargo.toml` goes from 0.8.9 to 0.9.0 with Phase 7 still in progress and
+Phase 8 not started. The commit names the reason: mission 1 plays through in the real loop. The
+local app is `dist/ArenaVM-ef2-0.9.0.app`.
+
+**Consequences**: version numbers no longer map one-to-one to phases. Phase 8's app will need
+another number (not decided); the [plan pages](../implementation-plan/index.md) and
+[packaging](../build/packaging.md#version-numbers) note the change. The reason is recorded only
+in the commit subject, so this entry is **derived** from it.
+
 ## Assumed values (not deviations, but not measured)
 
 Values the game keeps in its code, which is never read or run, so ArenaVM chooses them. Each is
@@ -154,6 +175,10 @@ marked "assumed" where it is defined.
 | Falls at other skill levels | Not scaled by `SkillLevel-PlayerDamage`, as armour doesn't soften them; the database names player damage only | `World::hurt_at`, `src/arena/script/acting.rs` | `33c204b` |
 | The key that skips a scene | Esc, or a controller's Start, when no menu is open; the data names no key | The Esc branch in `run`, `src/arena/viewer.rs` | `e212c35` |
 | How `SnipeEnemy` reads its arguments | The first is the aim time in seconds (2 if absent), then one shot; it fails when the enemy leaves sight | `Context` in `src/arena/script/brain.rs` | `9a95dae` |
+| Every default key | The discs carry no default bindings (`global/defaultcontrols.cfg`, which Restore Defaults runs, isn't on them), so every key is ArenaVM's, in the usual PC shooter layout: WASD, Q/E lean, Mouse 3 or Z aim, F use (E was its alternate before), H holster, N night vision, P pause, Y/U chat, 7/8 taunts, F10/F11 votes, J drop rune; keys the game loop keeps are avoided. A saved `bindings.cfg` keeps its keys over a new default | `DEFAULTS`, `read_over_defaults`, `src/arena/bindings.rs`; [default controls](../features/default-controls.md) | `e85bff1` (before: ArenaVM's own keys for the commands then bound) |
+| The controller layout | Console shooters' (Halo, Call of Duty): RT/LT fire, A jump, B crouch, X use, Y reload, LB/RB weapons, left stick click walk, right stick click aim, d-pad up night vision, down holster, left/right first and second weapon, Back objectives; Start fixed to the game menu | `DEFAULTS`, `src/arena/bindings.rs` | `6703a32` |
+| How a menu model's `rendermodelrotateoffset` is read | Added to `rendermodeloffset` after the model turns about its own origin, not a turning point: only this way does the controls screen's player preview (offset z -85, rotate offset z 35) sit centred | `View::rotate_offset`, `Shown::draw`, `src/arena/ui_model.rs` | `67f11ee` (before: the turning point) |
+| When a character is in the player's way | Within 96 units of the player and within 60 degrees either side of where the player faces (`IN_THE_WAY`); `MoveFromConeOfFire` steps it 96 units | `Context::in_the_way`, `movefromconeoffire`, `src/arena/script/brain.rs` | `bf08712` |
 
 ## Open questions
 
@@ -162,14 +187,15 @@ marked "assumed" where it is defined.
 | The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`) | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
 | Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
 | In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
-| In `m1l1c`, how does a player get round `forcefield_green9` and `_10` to the main lift? Power coupling 3 and distribution node 2, which drop green9, are in sight only from south of it | The drive stops at the top of the end-of-hallway lift (`2c72701`). The route round to them, and to coupling 4 and node 3 for green10, isn't found; no engine fault is known to block it | `docs/games/ef2/levels/m1l1c-borg_sphere.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
-| Should a lift's call volume wait for the entity its `requiredentity` names? | It doesn't: `m1l1c`'s start lift goes down without Chell, though its call volume names her (`2c72701`) | `docs/games/ef2/levels/m1l1c-borg_sphere.md`, `KNOWN_ISSUES.md` |
+| How does adaptive armour (`armor "AdaptiveArmor"`, on `m1l3`'s boss) behave? | Not modelled: the boss falls to the i-mod in about 15 s and the arena's nodes and panels are never needed (`a8a73cd`). Its rules aren't in the data (no `gameplay.gdb` entry), and the boss's i-mod resistance is commented out of its definition | `docs/games/ef2/levels/m1l3-borg_boss.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
 
 ### Resolved questions
 
 | Question | Answer | Resolved in |
 |---|---|---|
 | In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | By crawling in. No standing place outside the shaft has a shot at it (`--arena-sight-check`); shooting the plasma conduit by Chell's cell leaves a crouch-high hole into a tunnel, which leads through a tube room and along a crawlway into the bottom of the shaft, and the coupling is shot from there. ArenaVM had blocked the hole with spark emitters as solid boxes, though their definitions spawn them `ghost`; a `ghost` or `notsolid` definition now makes a model unsolid. The `m1l1a` drive reaches the exit. From `ce059f9` to `df6b579` this was open, and the drive stopped there | `df6b579`; `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md` |
+| In `m1l1c`, how does a player get round `forcefield_green9` and `_10` to the main lift? Power coupling 3 and distribution node 2, which drop green9, are in sight only from south of it | Green9 is the way on, not a gate behind the player: the top of the end-of-hallway lift leads west and south into the room where coupling 3 and node 2 sit, both south of green9. With green9 down the corridor runs north to an upper deck; node 3 and coupling 4 are shot from there, green10 drops, and the way east leads to the main lift. No engine fault blocked the route. Open from `2c72701` | `b55f4df`; `docs/games/ef2/levels/m1l1c-borg_sphere.md` |
+| Should a lift's call volume wait for the entity its `requiredentity` names? | Yes: it goes off only when the player and everyone named stand in it, and while the player stands in it the named characters walk to its helper nodes (`GotoLiftPosition`). A script's `requiredentity` adds a name (inferred, below). Open from `2c72701` | `be65fb2`; [characters on lifts](../features/characters-on-lifts.md) |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -213,5 +239,11 @@ marked "assumed" where it is defined.
 | A touch trigger's (`trigger_once`, `trigger_multiple`) spawnflag 1 keeps the player from setting it off, and 8 lets characters set it off: the maps put 1 on every coupling's and conduit's damage trigger, 8 on consoles teammates walk to and small doors creatures open. Bits 4, 16 and 32 aren't read | `World::tick`, `src/arena/script/world.rs` (`8f87d91`) |
 | A trigger with no health that the map marks `destructible` or `triggerondamage`, or that a script tells `triggerondamage 1`, goes at the first hit | `acting::place_cast`; `triggerondamage` in `Binding::command`, `src/arena/script/world.rs` (`8a7088c`) |
 | A model whose definition's server init says `ghost` or `notsolid` (effect emitters) is not solid, whatever the map says | `acting::ghost_model`, `place_cast`, `src/arena/script/acting.rs` (`df6b579`) |
-| A tricorder view mode tints the view with the longest `hud/<start of the mode's name>` shader; modes with none (`torpedostrike`, `forcevisible`) aren't tinted. The game code holds the real choice | The tint in `run`, `src/arena/viewer.rs` (`ca3e78e`) |
+| A view mode covers the view with the longest `hud/<start of the mode's name>` shader (`hud/nightvision` for night vision); modes with none (`torpedostrike`, `forcevisible`) aren't tinted. The game code holds the real choice. Since `7d1539a` drawn as a quad over the whole view, with or without hands | The tint in `run`, `src/arena/viewer.rs` (`ca3e78e`, `7d1539a`) |
+| Night vision needs no script to make it available, and works with or without the tricorder: training 3 asks for the key before any script gives the mode, and nothing in the data gates it | `World::toggle_night_vision`, `src/arena/script/world.rs` (`7d1539a`) |
+| `useFullBright` draws the world unlit at full brightness, as the F2 toggle does; `sendWhenNotInMode` shows what is marked for the mode outside it too | `World::full_bright`, `World::render_id`, `src/arena/script/world.rs` (`7d1539a`) |
+| Night vision and a tricorder mode don't show together: turning one on drops the other (ArenaVM's choice) | `toggle_night_vision`; `change_view_mode`, `src/arena/script/arsenal.rs` (`7d1539a`) |
+| A script's `requiredentity` adds a name to the call volume's list rather than replacing it (`m5l2a`'s script comment says all its actors must be in the volume; `m1l1c`, `m1l2b`, `m1l2c`, `m3l1a` call it more than once) | `Ent::require`, `src/arena/script/world.rs` (`be65fb2`) |
+| A call volume that names no one calls every character to the lift (`PLAYER_IN_CALL_VOLUME`); a character takes the free lift helper node with the lowest `priority` | `World::call_volume_for`; `Nav::lift_node`, `src/arena/actors/nav.rs` (`be65fb2`) |
+| A `moveto` given while a move is under way is measured from where that move ends | `moveto` in `Binding::method`, `src/arena/script/world.rs` (`3947729`) |
 | The tricorder's alternate fire steps through its `hasmodes` that the scripts made available, in the tricorder's order, then back to none; the mode ends when the tricorder is put away | `change_view_mode`, `tick_view`, `src/arena/script/arsenal.rs` (`ca3e78e`) |

@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `0f63681` (0.8.9). No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `74c2911` (0.9.0). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -77,7 +77,8 @@ sequenceDiagram
     L->>VM: script::step(dt)
     VM->>W: Host::command (entity and world commands)
     L->>W: World::tick (motion, binds, trigger volumes, use selection)
-    L->>W: carried() moves the player with lifts
+    L->>W: carried() moves the player with lifts (World::tick carries characters)
+    L->>L: apply_collision if anything moved
     L->>A: acting::tick (clips, walking, speech, state machines)
     W-->>L: events: sound, dialog, music, doors
     L->>L: level change, death, saves, doors, teleports, exits

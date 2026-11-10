@@ -37,8 +37,9 @@ flowchart TD
     F --> G["landing → hard_landing damage + sound"]
     E & G --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, tick_dispensers, teleports (hook)"]
     H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
-    AIM --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload; tick_view"]
-    I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
+    AIM --> NV["nightvision key or ARENAVM_NIGHTVISION:<br/>World::toggle_night_vision"]
+    NV --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload; tick_view"]
+    I --> J["script::step; World::tick (characters carried by lifts);<br/>pain sounds; carried() for the player;<br/>apply_collision if anything moved; acting::tick"]
     J --> K["events → audio, subtitles, doors, music"]
     K --> L["player_warp; next_level → carry inventory and game. variables;<br/>keep the $spot to arrive at"]
     L --> M["death/failure → death thread → missionfailure screen after 2 s"]
@@ -50,7 +51,8 @@ flowchart TD
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
     R --> S["pending level → show_loading → load_level;<br/>autosave 'auto'"]
     S --> T["camera: script view (fov at 4:3 height) or player;<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
-    T --> U["Settings::add_secrets; HUD (also when played<br/>through a camera), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
+    T --> TV["view mode: full bright if useFullBright;<br/>hud/ shader as a full-screen quad"]
+    TV --> U["Settings::add_secrets; HUD (also when played<br/>through a camera), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -176,7 +178,8 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 |---|---|---|
 | `run` | `viewer.rs` | The loop (async; macroquad) |
 | `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
-| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival; `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
+| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival; `apply_collision` also runs before `acting::tick` when anything moved (since `c8c725d`); `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
+| `night_vision_at` | `viewer.rs` (in `run`) | `ARENAVM_NIGHTVISION`: the time of play at which night vision is switched on, once (since `7d1539a`) |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
 | `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
@@ -225,7 +228,7 @@ impl Door {
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
 | Play a level as a player would, without hands | `ARENAVM_DRIVE=@scripts/drives/<map>.drive` with `--map <map> --frames 200000`: the real loop driven step by step, printing steps, objectives and scans ([drive routes](../features/drive-routes.md)). |
-| Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU`, `ARENAVM_NIGHTVISION` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |

@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.8.9 (current). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.9.0 (current; 0.9.0 was planned for Phase 8, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -54,13 +54,23 @@ Play a mission start to finish, then the campaign.
 | 0.8.9 (`df6b579`) | Models whose definition is `ghost` or `notsolid` aren't solid; `--arena-sight-check`; `m1l1a` driven to its exit through the conduit hole and crawlway | [collision and movement](../architecture/collision-movement.md#placed-models-solidity), [workflows](../workflows/index.md#finding-where-a-player-can-shoot-a-target-from) |
 | 0.8.9 (`8f87d91`, `8a7088c`) | Touch triggers' spawnflags 1 and 8 (inferred); damage triggers with no health go at the first hit; `m1l1b` driven to its exit | [level scripts](../architecture/level-scripts.md#triggers) |
 | 0.8.9 (`2c72701`) | `m1l1c` driven through the Telsia rescue to the end-of-hallway lift; the way to the main lift not yet found | [drive routes](../features/drive-routes.md) |
-| 0.8.9 (`0f63681`) | Version for the work above; local app `dist/ArenaVM-ef2-0.8.9.app` | [packaging](../build/packaging.md) |
+| 0.8.9 (`0f63681`) | Version for the work above; local app `dist/ArenaVM-ef2-0.8.9.app` (built) | [packaging](../build/packaging.md) |
+| 0.9.0 (`67f11ee`) | The controls screen's player preview centred: the rotate offset raises the model (assumed reading) | [menu models](../features/menu-models.md) |
+| 0.9.0 (`7d1539a`) | Night vision from `global/viewmodes.txt`: full bright, `hud/nightvision`, view-mode shaders as a full-screen quad, saved; `ARENAVM_NIGHTVISION` | [night vision](../features/night-vision.md) |
+| 0.9.0 (`e85bff1`, `6703a32`) | A default key for every controls-screen command and a command for every pad button but Start, all assumed; an old `bindings.cfg` kept | [default controls](../features/default-controls.md) |
+| 0.9.0 (`3947729`, `c8c725d`, `be65fb2`, `bf08712`) | Characters ride lifts; a repeated `moveto` stops at its goal; collision rebuilt before characters move; call volumes wait for their `requiredentity`; teammates step out of the player's way | [characters on lifts](../features/characters-on-lifts.md) |
+| 0.9.0 (`463cf5b`) | `--arena-route-check`; the drive's `fire … crouch` | [drive routes](../features/drive-routes.md) |
+| 0.9.0 (`b55f4df`, `a8a73cd`) | `m1l1c` to its exit, then `m1l2a`, `m1l2b`, `m1l2c`, `m1l3` and `m2l0` driven: mission 1 played through in the real loop to `m2l1-sfa` | [drive routes](../features/drive-routes.md) |
+| 0.9.0 (`74c2911`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.0.app` | [packaging](../build/packaging.md) |
 
-Result: **no mission has been played through yet.** Everything is implemented but checked piece by
-piece. As of `7e1b76e` the opening runs without hands from the training levels through
+Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
+`m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
+fought with the aiming hook and falls too easily (adaptive armour isn't modelled), and only one
+branch order is driven. No mission has been played through by hand. Everything else is checked
+piece by piece. As of `7e1b76e` the opening runs without hands from the training levels through
 `m0-intro` into `m1l1a`, and the credits run to their end. Since `425d449` training 1 to 3 are
 played to their exits in the real loop from player actions (with no teleports since
 `ae0249c`), and the staged visit check takes mission 1 from `m1l1a` to `m2l1-sfa`. Since
-`df6b579` and `8a7088c` the real loop plays `m1l1a` and `m1l1b` to their exits, and since `2c72701`
-`m1l1c` to the end-of-hallway lift. See [implementation status](../implementation-status.md) and
+`df6b579` and `8a7088c` the real loop plays `m1l1a` and `m1l1b` to their exits, since `2c72701`
+`m1l1c` to the end-of-hallway lift, and since `b55f4df` and `a8a73cd` the rest of mission 1. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.
