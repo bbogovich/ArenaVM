@@ -1,0 +1,90 @@
+site_name: ArenaVM — Implementation
+site_description: "ArenaVM as built: architecture, code map, features, testing and status (docs branch)"
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.indexes
+    - navigation.top
+    - toc.follow
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/brightness-4, name: Light mode}
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - pymdownx.details
+  # Headings are what `sio docs page <page> --section <heading>` selects; keep them stable.
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - "Home": index.md
+  - "Getting started": getting-started.md
+  - "Build":
+      - "Development environment": build/setup.md
+      - "Packaging": build/packaging.md
+  - "Implementation plan":
+      - implementation-plan/index.md
+      - "Phase 0 — Fork": implementation-plan/phase-0-fork.md
+      - "Phase 1 — Disc and world": implementation-plan/phase-1-disc-and-world.md
+      - "Phase 2 — Models": implementation-plan/phase-2-models.md
+      - "Phase 3 — Extractor": implementation-plan/phase-3-extractor.md
+      - "Phase 4 — Walk": implementation-plan/phase-4-walk.md
+      - "Phase 5 — Scripts": implementation-plan/phase-5-scripts.md
+      - "Phase 6 — Actors": implementation-plan/phase-6-actors.md
+      - "Phase 7 — Game": implementation-plan/phase-7-game.md
+      - "Phase 8 — Modding": implementation-plan/phase-8-modding.md
+      - "Phase 9 — More games": implementation-plan/phase-9-more-games.md
+  - "Architecture":
+      - architecture/index.md
+      - "Asset VFS and pk3 mounting": architecture/assets.md
+      - "Game profiles": architecture/game-profiles.md
+      - "BSP formats": architecture/bsp.md
+      - "Materials and rendering": architecture/rendering.md
+      - "Collision and movement": architecture/collision-movement.md
+      - "Models": architecture/models.md
+      - "Actors": architecture/actors.md
+      - "Level scripts": architecture/level-scripts.md
+      - "Player arsenal and items": architecture/arsenal.md
+      - "Interface: menus, HUD, bindings": architecture/ui.md
+      - "Game loop (EF2 viewer)": architecture/game-loop.md
+      - "Saves": architecture/saves.md
+      - "Audio": architecture/audio.md
+      - "Extractor": architecture/extractor.md
+      - "Platform layer": architecture/platform.md
+      - "Inherited Alice code": architecture/alice.md
+  - "Code map": code-map.md
+  - "Features as built":
+      - features/index.md
+      - "Per-game profiles": features/game-profiles.md
+      - "EF2 map loading": features/map-loading.md
+      - "Menus and settings": features/menus-settings.md
+      - "Bindings and controls": features/bindings.md
+      - "Developer overlay and debug dump": features/developer-overlay.md
+      - "Ladders": features/ladders.md
+      - "Falling damage": features/falling-damage.md
+      - "Dispensers": features/dispensers.md
+      - "Lifts and riders": features/lifts.md
+      - "Use selection": features/use-selection.md
+      - "Saves": features/saves.md
+      - "Extractor": features/extractor.md
+  - "Testing": testing.md
+  - "Implementation status": implementation-status.md
+  - "Deviations": deviations/index.md
+  - "Workflows": workflows/index.md
+  - "Revision history": revision-history.md

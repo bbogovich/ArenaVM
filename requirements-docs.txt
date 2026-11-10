@@ -1,0 +1,3 @@
+# Only the documentation toolchain; the engine itself is built with cargo.
+mkdocs>=1.6,<2
+mkdocs-material>=9.5,<10
