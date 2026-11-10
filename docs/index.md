@@ -16,8 +16,8 @@ repository. The code is on the `arenavm` branch.
 | Specification | None yet. `.specitout/sdd.json` has `"spec": null` and `"specVersion": null`. Pages cite no requirement IDs; they cite the phases of the [implementation plan](implementation-plan/index.md). |
 | Kind | `implementation` (SpecItOut), forge `none` |
 | Code branch | `arenavm` in `ArenaVM/engine` |
-| Engine version | `0.8.6` (`Cargo.toml`) |
-| Code checked against | `arenavm` at `0404192` (2026-11-10) |
+| Engine version | `0.8.7` (`Cargo.toml`) |
+| Code checked against | `arenavm` at `ca3e78e` (2026-11-10) |
 | Platforms | macOS on Apple silicon first. The Windows build is inherited and has not been compiled since the fork. |
 | Games | Alice (`FAKK` v42 maps), Elite Force II (`EF2!` v20), stock Quake 3 family (`IBSP` v46, viewable only, not run on real data) |
 

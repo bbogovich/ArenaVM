@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `0404192`; anything inferred or assumed is marked so.
+against `arenavm` at `ca3e78e`; anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -29,6 +29,10 @@ against `arenavm` at `0404192`; anything inferred or assumed is marked so.
 | Menu models | 7 | `07060d2` | [menu-models](menu-models.md) |
 | Transporter beam | 6 | `e24fcb9` | [transporter-beam](transporter-beam.md) |
 | Loading screens | 7 | `0404192` | [loading-screens](loading-screens.md) |
+| Weapon animations | 7 | `41bf7d0` | [weapon-animations](weapon-animations.md) |
+| Weapon sounds | 7 | `17f8def` | [weapon-sounds](weapon-sounds.md) |
+| Weapon effects | 6, 7 | `b03b4dd` | [weapon-effects](weapon-effects.md) |
+| Tricorder view modes | 7 | `ca3e78e` | [tricorder-view-modes](tricorder-view-modes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

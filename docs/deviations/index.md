@@ -138,6 +138,12 @@ marked "assumed" where it is defined.
 | Face easing and blinks | Weights ease at 14 a second (`MORPH_RATE`); a blink of 0.18 s every 2 to 7 s | `src/arena/actors/mod.rs` | 0.7.0 |
 | Opacity at which an entity is gone | Below 0.05: not drawn and not solid | `World::render_id`, `World::colliders` | before 0.8.6 |
 | Transporter beam strength | `sin(π·t)` over the 1.5 s effect: strongest half way | `World::beams`, `src/arena/script/world.rs` | `e24fcb9` |
+| Effect sprite size | The shader's first image's size times the effect's `scale`, in world units | `Scene::draw_effects`, `src/render.rs` | `b03b4dd` |
+| `scalerate` | Grows (or shrinks) the sprite by that fraction of its first size each second | `Particle::draw`, `src/arena/script/fx.rs` | `b03b4dd` |
+| `dofade t` | Fades the sprite out from t seconds into its life to the end of it (`fade`: from the start) | `Particle::draw`, `src/arena/script/fx.rs` | `b03b4dd` |
+| Impact mark life | 10 s, fading over the last 2; a random roll; twice `impactmarkradius` across | `fx::mark`, `src/arena/script/fx.rs` | `b03b4dd` |
+| A character's beam shot | Shown for 0.1 s | `fx::weapon_fire`, `src/arena/script/fx.rs` | `b03b4dd` |
+| How many effects at once | 3,000 sprites (`MAX_PARTICLES`); past that the oldest go | `src/arena/script/fx.rs` | `b03b4dd` |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -157,3 +163,12 @@ marked "assumed" where it is defined.
 | A transporter effect's kind names its beam shader: `Federation` (and `…NoAnim`, `…Attach`) → `transport`, any other kind → `transport-<kind>`, falling back to `transport` when no such shader exists. The game code holds the real table | `beam_shader`, `src/arena/script/world.rs`; `Scene::prepare_beam`, `src/render.rs` (`e24fcb9`) |
 | A level's loading screen is `loading-<the map name cut ever shorter>`, else `loading`. The game code holds the real choice; known misses: the training levels get `loading-ent`, `m6-exterior` gets `loading-m6` rather than `loading-M6ext` | `Ui::loading_screen`, `src/arena/ui.rs` (`0404192`) |
 | A `script_skyorigin` is the sky camera until a script chooses one with `rendereffects +skyorigin` | `World::sky_view`, `src/arena/script/world.rs` (`481551e`) |
+| A clip's `entry` event goes off once as the clip is entered; `first` and `start` each time a looping clip comes round; `exit` when the clip is left, however | `When`, `rig::sections`, `Track::advance`, `Actor::pending` (`17f8def`, `41bf7d0`) |
+| A sound alias with no entry of its own means a random one of the aliases that add a number to its name | `fx::alias`, `src/arena/script/fx.rs` (`17f8def`) |
+| A `loopsound` is played once, since effects can't loop yet | `fx::sound_event`, `src/arena/script/fx.rs` (`17f8def`) |
+| A projectile's explosion plays what its explosion definition's `idle` clip (or first clip) does at its start | `fx::burst`, `src/arena/script/fx.rs` (`17f8def`, `b03b4dd`) |
+| A temporary model that is a model definition (`.tik`) is drawn as a sprite in its first surface's shader | `model_shader`, `src/arena/script/fx.rs` (`b03b4dd`) |
+| A character's shot is shown by the effects at the start of its weapon's `fire` clip | `fx::weapon_fire`, `src/arena/script/fx.rs` (`b03b4dd`) |
+| Out of ammunition, a held (`loopfire`) mode with a no-ammunition clip fires it in `MODE3`; other weapons reload | `pull_trigger`, `tick_view`, `src/arena/script/arsenal.rs` (`41bf7d0`) |
+| A tricorder view mode tints the view with the longest `hud/<start of the mode's name>` shader; modes with none (`torpedostrike`, `forcevisible`) aren't tinted. The game code holds the real choice | The tint in `run`, `src/arena/viewer.rs` (`ca3e78e`) |
+| The tricorder's alternate fire steps through its `hasmodes` that the scripts made available, in the tricorder's order, then back to none; the mode ends when the tricorder is put away | `change_view_mode`, `tick_view`, `src/arena/script/arsenal.rs` (`ca3e78e`) |

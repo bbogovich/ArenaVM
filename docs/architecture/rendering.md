@@ -11,7 +11,7 @@ is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 | `src/materials.rs` | Parses `.shader` scripts into `MaterialSpec`: stages, blends, waves, `tcMod`, `deformVertexes`, sky, portals, fog, conditional blocks |
 | `src/texture.rs` | Reads every `.shader` file (`read_materials`), resolves a material to an image file (`resolve`), decodes images (`decode`), Alice's `.ftx` |
 | `src/dds.rs` | DirectDraw Surface decoding: DXT1, DXT3 and DXT5, top mip level only |
-| `src/render.rs` | `Scene`: world batches per material, lightmap atlas, inline and placed models, live characters, sky, overlays |
+| `src/render.rs` | `Scene`: world batches per material, lightmap atlas, inline and placed models, live characters, sky, overlays, weapon effects |
 | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry, sorted and drawn once per frame |
 | `src/environment.rs` | `Atmosphere`: distance fog, fog volumes, liquid |
 | `vendor/macroquad/` | macroquad 0.4.14 with `QuadGl::draw` writing each flush's geometry once ([DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
@@ -131,6 +131,32 @@ transparent pass, each beam's character batches with a live surface are drawn ag
 layers swapped for the beam's (`Layer::share`) and `DrawContext::fade` set to the strength. Feature
 page: [transporter beam](../features/transporter-beam.md).
 
+### Weapon effects
+
+Since `b03b4dd` the game loop hands the renderer the sprites and beams of weapons, projectiles and
+explosions as `fx::Draw` values (shader, `Shape::Sprite` or `Shape::Beam`, colour with alpha), in
+two lists from `fx::draws`: in the world, and over the hands.
+
+```mermaid
+flowchart TD
+    D["fx::draws → (world, over the hands)"] --> G["Scene::draw_effects: sort by shader,<br/>group equal shaders"]
+    G --> L{"effect_layers has the shader?"}
+    L -->|no| LL["load_layers once; None if no image"]
+    L -->|yes| Q
+    LL --> Q["quads, up to 16,000 per mesh:<br/>sprite = image size × scale (or absolute size),<br/>facing the view or lying flat, rolled;<br/>beam = from → to, turned to the view"]
+    Q --> P["one pass per layer: Add → AlphaAdd,<br/>no depth write, vertex alpha × layer opacity"]
+    P --> S["render_fx::submit (transparent, sorted)"]
+```
+
+The world's list is drawn after both `Scene::draw` passes and before `render_fx::finish`, so the
+effects sort with the transparent surfaces; the list over the hands after
+`Scene::draw_overlay`, at the hands' near plane (0.5), before a second `finish`. Additive layers
+become `Blend::AlphaAdd` so an effect fades by its vertex alpha. A shader with no image found
+draws nothing rather than the fallback. The tricorder's view-mode tint is one more absolute
+sprite in the list over the hands, found with `Scene::has_shader`
+([tricorder view modes](../features/tricorder-view-modes.md)). Feature page:
+[weapon effects](../features/weapon-effects.md).
+
 ### Culling and draw counts
 
 `draw_batch` culls a batch by the view frustum (its bounds, then each part's) and by the BSP
@@ -164,6 +190,9 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `Deform::reach`, `Deform::moves_vertices` | `materials.rs` | How far a deform moves a vertex, for widened cull bounds |
 | `Scene::set_sky_view`, `sky_entities`, `sky_marker`, `set_sky_origin` | `render.rs` | The sky camera chosen by the script; what stands in the sky room; the load-time origin |
 | `Scene::beams`, `prepare_beam`, `beam_layers`, `Layer::share` | `render.rs` | Transporter beams over characters |
+| `Scene::draw_effects`, `effect_layers` | `render.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
+| `Scene::has_shader` | `render.rs` | Whether the game's shaders define a name (the view-mode tint) |
+| `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite or beam, colour |
 | `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
 | `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |
 | `QuadGl::draw`, `FlushBuffers`, `frame_flushes` | `vendor/macroquad/src/quad_gl.rs` | One vertex and index buffer per flush, written once |
@@ -190,6 +219,9 @@ impl Scene {
     pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool;
     pub fn set_sky_view(&mut self, origin: Option<Vec3>, marker: Option<usize>);   // marker: left out of the sky
     pub fn prepare_beam(&mut self, assets: &mut Assets, shader: &str);              // before `beams` names it
+    pub fn draw_effects(&mut self, assets: &mut Assets, eye: Vec3, forward: Vec3, time: f32,
+                        draws: &[crate::arena::script::fx::Draw]);   // into the transparent queue
+    pub fn has_shader(&self, name: &str) -> bool;
 }
 pub struct Scene {
     // …
@@ -231,4 +263,7 @@ pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 | No sky, or the wrong sky room | Does the script name a sky camera (`rendereffects +skyorigin`) or the map a `script_skyorigin`? Some maps' data has no sky (secret1, secret2). |
 | The sky camera's own brush shows in the sky | `World::sky_view` gives its renderer id; `sky_marker` must match it. |
 | A transporter beam is missing | `Scene::beam_layers` holds `None` when neither the named shader nor `transport` loaded. |
+| A weapon effect is missing | `Scene::effect_layers` holds `None` for its shader when no image was found (it is also in `Scene::missing`). Effects are drawn only between `render_fx::begin_view` and `finish`. |
+| An effect is cut by a nearby wall | Effects linked to the hands are drawn over them; others are in the world and depth-tested. |
+| An effect is too big or too small | Sprite size is the shader's first image size times `scale` (assumed); see [deviations](../deviations/index.md#assumed-values-not-deviations-but-not-measured). |
 | Drawing differs after a macroquad change | Compare an Alice capture before and after; the vendored change was byte-identical on skool1. |

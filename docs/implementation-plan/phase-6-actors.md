@@ -22,8 +22,10 @@ Crew talk and walk; enemies fight.
 | Subtitles | `src/arena/viewer.rs` (`Subtitles`) |
 | After 0.8.6: morph files with untouched vertices read, so lip-sync works (`62df245`); characters fade by opacity (`1473278`); characters follow node paths (`578ec73`) | `src/arena/actors/rig.rs`, `src/render.rs`, `src/arena/script/acting.rs` ([lip-sync](../features/lip-sync.md), [fading](../features/fading.md), [actors](../architecture/actors.md#paths)) |
 | After 0.8.6: the transporter beam drawn over characters beaming in and out (`e24fcb9`) | `src/arena/script/world.rs`, `src/render.rs` ([transporter beam](../features/transporter-beam.md)) |
+| After 0.8.7: `entry` and `exit` clip events told from `first` and `last` (`41bf7d0`, `17f8def`); characters' shots shown by their weapon's own effects, effect events on clips run (`b03b4dd`) | `src/arena/actors/rig.rs`, `src/arena/actors/mod.rs`, `src/arena/script/fx.rs` ([actors](../architecture/actors.md#clip-events), [weapon effects](../features/weapon-effects.md)) |
 
 Result: 1,054 characters across the levels have a state machine; enemies patrol, notice,
 approach and fire. Until `62df245` no character's morph file loaded, so no mouth moved; the developer has since
 confirmed lip-sync by hand. Gaps: many behaviours hold position; conditions about unimplemented things are
-false; all shots are instant lines; effects on clips don't run.
+false; characters' shots are instant (shown by their weapon's effects since `b03b4dd`); attached models and
+render effects on clips don't run.

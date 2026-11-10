@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.8.6 (current). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.8.7 (current). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -32,6 +32,11 @@ Play a mission start to finish, then the campaign.
 | after 0.8.6 (`c5d0a79`) | Frame rate, frame time and draw counts in the overlay and dump; `ARENAVM_TRACE_FRAME` | [performance](../features/performance.md) |
 | after 0.8.6 (`07060d2`) | Models in menu `RenderModel` widgets: the starfield and ship, the controls preview | [menu models](../features/menu-models.md) |
 | after 0.8.6 (`0404192`) | Each level's loading screen while it loads | [loading screens](../features/loading-screens.md) |
+| 0.8.7 (`b1e3ac6`) | Version for the work above; app `ArenaVM-ef2-0.8.7` built locally | [packaging](../build/packaging.md) |
+| after 0.8.7 (`41bf7d0`) | The hands play the weapon's own clips: put away, raise, held and charged fire, reload, no-ammunition beam; `exit` events; `ARENAVM_GIVE` list, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON` | [weapon animations](../features/weapon-animations.md) |
+| after 0.8.7 (`17f8def`) | Weapon and explosion sounds from their definitions; `ARENAVM_TRACE_SOUND`, `ARENAVM_FIRE=2` | [weapon sounds](../features/weapon-sounds.md) |
+| after 0.8.7 (`b03b4dd`) | Beams, muzzle flashes, impacts, trails, explosions and marks from the definitions | [weapon effects](../features/weapon-effects.md) |
+| after 0.8.7 (`ca3e78e`) | Tricorder view modes; `viewmode` entities; `ARENAVM_FIRE_AT` | [tricorder view modes](../features/tricorder-view-modes.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
 piece. As of `7e1b76e` the opening runs without hands from the training levels through

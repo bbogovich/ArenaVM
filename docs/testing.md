@@ -28,7 +28,10 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `0404192`. Each of the commits from `c5d0a79` to `0404192` passed it;
+The gate is unchanged at `ca3e78e` (`scripts/check.sh` has not changed since `7e1b76e`). Each
+of `41bf7d0`, `17f8def`, `b03b4dd` and `ca3e78e` passed it; the weapon work was also checked in
+the real game loop with the weapon hooks below, sound traces and captures, which the gate doesn't
+run. Each of the commits from `c5d0a79` to `0404192` passed it too;
 the rendering changes were also checked by captures, and `8c969d5` and `daac0ba` by comparing
 Alice skool1 captures before and after (byte-identical for the vendored macroquad change). Changes
 under `vendor/macroquad` are built and tested by the gate like any other code, but nothing in it
@@ -40,8 +43,9 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 808 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 100 of them
-(at `0404192`; the commits since `578ec73` added none, and `vendor/macroquad` carries no tests).
+About 810 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 102 of them
+(at `ca3e78e`: `17f8def` added the sound-alias test and `ca3e78e` the view-mode test; the commits
+from `578ec73` to `0404192` added none, and `vendor/macroquad` carries no tests).
 
 | Area | File | What the tests pin down |
 |---|---|---|
@@ -54,7 +58,8 @@ About 808 `#[test]` functions, none needing game data. The EF2 path (`src/arena`
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
 | Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice |
 | Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera |
-| Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full |
+| Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, the tricorder stepping through the view modes it has and was given |
+| Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
 | Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files (untouched vertices marked `-1` kept), state-machine parsing, vision, friends, AI off |
 | Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
@@ -97,8 +102,13 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_TELEPORT` | `"seconds x y z"`, repeated | Puts the player's feet at each place when level time reaches each time |
 | `ARENAVM_USE` | `seconds` | Presses Use once at that time |
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
-| `ARENAVM_GIVE` | TIKI path | Starts with that weapon in hand |
-| `ARENAVM_FIRE` | any | Holds the primary trigger |
+| `ARENAVM_GIVE` | TIKI paths, separated by commas | Starts with those weapons, the first in hand (a list since `41bf7d0`) |
+| `ARENAVM_FIRE` | any; `2` | Holds the primary trigger; `2` holds the alternate fire (since `17f8def`) |
+| `ARENAVM_FIRE_AT` | seconds | Holds the trigger only from that time of play (since `ca3e78e`) |
+| `ARENAVM_SWITCH` | seconds | Changes to the next weapon at that time of play, once (since `41bf7d0`) |
+| `ARENAVM_GOD` | any | The player takes no harm (health kept at 100), so a check can keep firing (since `41bf7d0`) |
+| `ARENAVM_TRACE_WEAPON` | any | Prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the hands start a clip (read in `arsenal::tick_view`; since `41bf7d0`, view modes since `ca3e78e`) |
+| `ARENAVM_TRACE_SOUND` | any | Prints `sound <time> <path> at <x> <y> <z>` for each effect sound played (since `17f8def`) |
 | `ARENAVM_AIM` | any | Each frame, turns the view to the nearest live enemy or target in sight within 4096 units (`World::aim_point`); with `ARENAVM_FIRE` it plays shooting galleries |
 | `ARENAVM_LOOK` | targetname | Each frame, turns the view to that entity's origin plus the eye height (`World::origin_of`) |
 | `ARENAVM_FOV` | degrees | The player's vertical field of view (default 75); small values zoom in |
@@ -152,6 +162,22 @@ ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> \
 
 `--view-from` stands the view at a fixed place and facing, so runs before and after a change see
 the same thing.
+
+Arm the player with several weapons, hold fire, change weapon at 7 s and print each clip the hands
+start (how the weapon animations were checked); add `ARENAVM_TRACE_SOUND=1` for the sounds, or
+`ARENAVM_CAPTURE_EVERY` with `--capture` for the effects:
+
+```sh
+ARENAVM_GOD=1 ARENAVM_GIVE=<tiki>,<tiki> ARENAVM_SWITCH=7 ARENAVM_FIRE=1 ARENAVM_TRACE_WEAPON=1 \
+  arenavm --data <discs> --map <map> --frames N
+```
+
+Use the tricorder's alternate fire from 4 s, to step into a view mode:
+
+```sh
+ARENAVM_GIVE=<tricorder tiki> ARENAVM_FIRE=2 ARENAVM_FIRE_AT=4 ARENAVM_TRACE_WEAPON=1 \
+  arenavm --data <discs> --map ent-training3 --frames N
+```
 
 ## Hand tests
 

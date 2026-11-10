@@ -94,6 +94,10 @@ nav:
       - "Menu models": features/menu-models.md
       - "Transporter beam": features/transporter-beam.md
       - "Loading screens": features/loading-screens.md
+      - "Weapon animations": features/weapon-animations.md
+      - "Weapon sounds": features/weapon-sounds.md
+      - "Weapon effects": features/weapon-effects.md
+      - "Tricorder view modes": features/tricorder-view-modes.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

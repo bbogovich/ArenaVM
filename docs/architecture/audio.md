@@ -59,6 +59,25 @@ file headers (`world::sound_length`) without decoding.
 
 Leaving to the main menu silences the level's music (`Audio::silence`) and speech.
 
+### Sounds from definitions
+
+Clip events on characters, props, weapons' hands, projectiles and explosions become
+`Event::Sound` through `fx::sound_event` (`src/arena/script/fx.rs`, since `17f8def`):
+
+```mermaid
+flowchart LR
+    CE["clip event sound / loopsound<br/>(acting::apply_event)"] --> SE["fx::sound_event"]
+    BU["projectile hits → fx::burst<br/>(explosion definition's idle clip start)"] --> SE
+    SE --> AL["fx::alias: alias → random entry;<br/>name + digits → random entry; path"]
+    AL --> EV["Event::Sound(sound_path, origin)"]
+    EV --> TR["ARENAVM_TRACE_SOUND: print"]
+    EV --> WE["Audio::world_effect_at"]
+```
+
+`entry` sounds go off once as a clip is entered, `first` and `start` ones each time a looping
+clip comes round. A `loopsound` plays once, and `stopsound` does nothing. Feature page:
+[weapon sounds](../features/weapon-sounds.md).
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -72,6 +91,7 @@ Leaving to the main menu silences the level's music (`Audio::silence`) and speec
 | `Audio::menu_sound` | `audio.rs` | Interface sounds |
 | `level_spec` | `audio.rs` | Soundtrack and speakers for a level |
 | `world::sound_path`, `world::sound_length` | `arena/script/world.rs` | Dialogue paths; lengths from headers |
+| `fx::sound_event`, `fx::alias`, `fx::burst` | `arena/script/fx.rs` | Clip sounds; alias with numbered variants; an explosion's sounds |
 
 ## API Reference
 
@@ -85,6 +105,9 @@ impl Audio {
     pub fn stop_over(&mut self);
     pub fn silence(&mut self);
 }
+// arena/script/fx.rs
+pub fn sound_event(world: &mut World, aliases: &BTreeMap<String, Vec<String>>, event: &ClipEvent, at: Vec3);
+pub fn alias(aliases: &BTreeMap<String, Vec<String>>, name: &str) -> Option<String>;   // None: no file
 ```
 
 ## Debugging
@@ -94,4 +117,7 @@ impl Audio {
 | No music in a level | Does `maps/<map>.scr` have a `soundtrack` line, and does its `.mus` file exist? The console prints `Music <mood>: <file>` on each change. |
 | No sound at all | `--no-audio` or `--frames` turn audio off. "Some level audio could not be loaded" is printed with the cause. |
 | A line plays twice | Lines said twice within 0.25 s play once; a longer gap plays both. |
-| Known gaps | Sounds don't loop yet; speech isn't positioned in the room. |
+| Which effect sounds play, and where? | `ARENAVM_TRACE_SOUND=1` prints `sound <time> <path> at <x y z>` for each `Event::Sound` the loop plays. |
+| A sound alias plays nothing | `fx::alias`: is there an alias of that name, or numbered ones (`name1`, `name2`…)? A name without `/` and with no alias is dropped. |
+| A held weapon's sound restarts | It should be on `entry` (once); `first` sounds repeat each cycle. |
+| Known gaps | Sounds don't loop yet (a `loopsound` plays once); `stopsound` does nothing; speech isn't positioned in the room. |

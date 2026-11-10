@@ -12,6 +12,7 @@ Files:
 | `src/arena/script/world.rs` | `World`: entities, motion, triggers, camera, fades, dialogue timing, variables, events. `Binding` implements `Host` |
 | `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`) |
 | `src/arena/script/objectives.rs` | Objectives named in `global/objectiveslist.txt`, shown and completed by scripts |
+| `src/arena/script/fx.rs` | What weapons', projectiles' and explosions' definitions play: sounds and effects (`World::fx`), since `17f8def` and `b03b4dd` ([arsenal](arsenal.md#effects-and-sounds)) |
 
 ## Architecture Overview
 
@@ -150,6 +151,16 @@ until a script chooses) and the renderer id of its marker brush. `$world.farplan
 `farplane_color <r g b>` set `World::farplane` (no fog at 0). Both are saved. Feature page:
 [skies and sky cameras](../features/skies.md).
 
+### Tricorder view modes
+
+Since `ca3e78e`, `$world.addAvailableViewMode <mode>`, `removeAvailableViewMode` and
+`clearAvailableViewModes` keep `World::view_modes` (lower case; before, they were only counted in
+`World::deferred`), and `viewmode <mode>` on an entity other than the player sets
+`Ent::view_mode` (`none`, `normal` or empty clear it). `World::view_mode` is the mode in use,
+set by the tricorder ([arsenal](arsenal.md#tricorder-view-modes)). `World::render_id` gives no
+renderer id to an entity whose view mode isn't the one in use, so it is drawn only in its mode.
+None of this is saved. Feature page: [tricorder view modes](../features/tricorder-view-modes.md).
+
 ### Conversation choices
 
 `branchdialog <name>` looks the name up in every `dialog/*.blg` (`find_branch`, `parse_branches`)
@@ -217,10 +228,12 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow` | `world.rs` | Death and group death threads; case-insensitive keys; destroyed triggers; things following paths |
 | `World::hurt`, `World::aim_point` | `acting.rs` | Damage and death; the aim hook's target |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
-| `World::colliders`, `solid_places`, `carried`, `transforms`, `render_id`, `fades` | `world.rs` | What collision and drawing need; what is fading, by renderer id |
+| `World::colliders`, `solid_places`, `carried`, `transforms`, `render_id`, `fades` | `world.rs` | What collision and drawing need (`render_id` none for hidden, faded-out or other view mode); what is fading, by renderer id |
 | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME` | `world.rs` | Opacity and its fade; the transport effects' 1.5 s |
 | `Ent::beam`, `beam_shader`, `World::beams` | `world.rs` | Transporter beams: shader and start; the kind-to-shader match; beams under way |
 | `World::sky_origin`, `World::sky_view`, `World::farplane` | `world.rs` | The script's sky camera; distance fog and its colour |
+| `World::view_modes`, `World::view_mode`, `Ent::view_mode` | `world.rs` | Tricorder view modes the scripts made available; the one in use; an entity shown only in one |
+| `World::fx` | `world.rs` | Effects, emitters and the last shot (`fx::Fx`) |
 | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
 | `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
@@ -267,6 +280,16 @@ impl World {
     pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)>;
     pub fn exit_spots(&self) -> Vec<(usize, Vec3, String)>;
 }
+pub struct World {
+    // …
+    pub fx: super::fx::Fx,           // effects and emitters alive, last shot
+    pub view_modes: Vec<String>,     // tricorder view modes made available, lower case
+    pub view_mode: String,           // the one in use; empty: none
+}
+pub struct Ent {
+    // …
+    pub view_mode: Option<String>,   // drawn only in this view mode (`viewmode`)
+}
 pub struct Branch { pub name: String, pub question: String, pub options: Vec<(String, String)> }
 pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-case name
 impl Ent {
@@ -299,4 +322,5 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |
 | A conversation stalls | Since `ad04fa1` `branchdialog` runs. `Branch dialog <name> isn't in the data` means no `.blg` defines it. In the visit check, look for `chooses n of …`; try another option with `ARENAVM_CHOICE=n`. |
 | A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. |
+| Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |
 | A loop freezes nothing but never ends | Over `BUDGET` operations a thread is cut short and counted in `Vm::runaway` and `Vm::spinners`. A `do … while` loop that spins was a compiler gap before `3801d26`. |

@@ -54,11 +54,34 @@ sequenceDiagram
         T->>B: think (every 0.1 s, within 4000 units of the player, AI on, no cinematic)
         B->>B: rules → next state; behaviour → walk, face, fire, play clip
         T->>A: walk along route at the clip's travel speed
-        T->>A: advance tracks → clip events (sounds, speech, morphs, weapon changes, shots, blows)
+        T->>A: advance tracks → clip events (sounds, speech, morphs, weapon changes, shots, blows, anim, effects)
         T->>A: face: morph targets, lip-sync, blink; head turns to target
         T->>A: skin (only within 6000 units of the camera, DRAW_DISTANCE)
     end
+    T->>T: fx::tick (effects and emitters, since b03b4dd)
 ```
+
+### Clip events
+
+A clip's events come from its definition (`rig::sections`). When each goes off (`When`):
+
+| Word | `When` | Goes off |
+|---|---|---|
+| `first`, `start` | `First` | As the clip starts, and each time a looping clip comes round |
+| `entry` | `Entry` | Once, as the clip is entered (since `17f8def`; before, as `first`) |
+| `last`, `end` | `Last` | When the clip ends; on a looping clip, once per cycle (since `41bf7d0`) |
+| `exit` | `Exit` | When the clip is left, finished or replaced (since `41bf7d0`; before, as `last`) |
+| `every` | `Every` | Each frame |
+| a number | `Frame(n)` | At that frame |
+
+`Actor::play` keeps a replaced clip's `exit` events in `Actor::pending`; `Actor::advance` hands
+them back before the new clip's. A `( ... )` block on the line after an event is kept as
+`ClipEvent::block`, and emitters in `init { client { } }` as `Rig::emitters` (`EmitterDef`).
+`acting::apply_event` runs the event: `sound` and `loopsound` through `fx::sound_event`
+([weapon sounds](../features/weapon-sounds.md)); `anim` plays the named clip next; `shoot`, and
+for the player's hands `ready` and `changemode`, go to the arsenal
+([weapon animations](../features/weapon-animations.md)); commands it doesn't know go to
+`fx::clip_event` ([weapon effects](../features/weapon-effects.md)).
 
 ### State machines
 
@@ -76,8 +99,10 @@ helper nodes, patrol and work, attacks (`doattack`, `simplemelee`, `stationaryfi
 dodging, alarms, leaps, teleports. Conditions about things that don't exist yet (bone damage,
 damage type, incoming fire, being in the way) are false.
 
-Characters fire instant lines from about chest height (`HEIGHT` = 56) with a fixed 50% accuracy;
-no projectiles, grenades or beams (known gap).
+Characters' shots are instant, from about chest height (`HEIGHT` = 56), with a fixed 50%
+accuracy. Since `b03b4dd` `brain::fire` shows each one with its weapon's own firing effects
+(`fx::weapon_fire`: muzzle flash, beam, impacts); only a weapon that shows nothing gets a line.
+They fire no projectiles or grenades (known gap).
 
 ### Faces
 
@@ -138,6 +163,9 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Walk` | `actors/mod.rs` | A walk over a list of points: clip, clip after, careful, stalled |
 | `Morphs`, `Morphs::parse` | `actors/rig.rs` | `.skm` file: per-vertex morph vertex (`u32::MAX` for `-1`), count, targets |
 | `Track` | `actors/mod.rs` | A clip being played: time, looping, events |
+| `Actor::pending` | `actors/mod.rs` | `exit` events of clips that were left, handed back by the next `advance` |
+| `When`, `ClipEvent`, `Block`, `EmitterDef`, `Rig::emitters` | `actors/rig.rs` | When an event goes off (`Entry`, `Exit` since `41bf7d0`); an event with its `( ... )` block; emitters a definition sets up |
+| `apply_event` | `script/acting.rs` | Runs one clip event; unknown ones go to `fx::clip_event` |
 | `parse_lip`, `parse_dialogue` | `actors/mod.rs` | `.lip` rows of shapes; `.dlg` lines (used for subtitles) |
 | `StateMap`, `State`, `Rule`, `Cond`, `Call` | `actors/fsm.rs` | Parsed state machine |
 | `fsm::expand`, `parse_packages` | `actors/fsm.rs` | Includes and defines; behaviour packages |
@@ -153,7 +181,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `World::died` | `script/world.rs` | Death and group death threads |
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
 | `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
-| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner |
+| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` shows the shot with `fx::weapon_fire` |
 
 ## API Reference
 
@@ -175,6 +203,8 @@ impl World {
 }
 // actors/mod.rs
 impl Actor {
+    pub fn play(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool;   // false: no such clip
+    pub fn advance(&mut self, dt: f32) -> Vec<ClipEvent>;   // pending exit events first
     pub fn morph(&mut self, name: &str, amount: Option<f32>);
     pub fn speak(&mut self, lip: Option<Lip>);
     pub fn face_report(&self) -> String;
@@ -184,6 +214,11 @@ pub fn parse_lip(text: &str) -> Lip;
 impl Morphs {
     pub fn parse(data: &[u8]) -> Result<Self>;
 }
+pub enum When { First, Entry, Last, Exit, Every, Frame(u32) }
+pub type Block = Rc<Vec<Vec<String>>>;
+pub struct ClipEvent { pub when: When, pub command: String, pub args: Vec<String>, pub block: Option<Block> }
+pub struct EmitterDef { pub kind: String, pub args: Vec<String>, pub block: Block }
+pub fn sections(text: &str) -> Sections;
 // script/brain.rs
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
 // actors/nav.rs
@@ -209,4 +244,6 @@ command, so the general handling in `world::Binding` applies.
 | A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
 | A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |
 | In the game | The F8 dump lists every character with its state. |
-| Effects on clips missing | Emitters, tag spawns, attached models and render effects on clips aren't run (known gap). |
+| Effects on clips missing | Since `b03b4dd` effect events (`tagspawn`, `originspawn`, `tagbeamspawn`, `tagtraceimpactspawn`, `emitteron`) go to `fx::clip_event`. Attached models, render effects, dynamic lights and swipes aren't run (known gap). |
+| A sound repeats on a looping clip | `entry` goes off once, `first` each cycle: check which the definition uses. |
+| An `exit` event never fires | It goes off when the clip is replaced or ends; `Actor::pending` holds it until the next `advance`. |

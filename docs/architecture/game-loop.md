@@ -95,6 +95,15 @@ Since the `ac76418` merge, also before drawing:
 | Transporter beams | `World::beams` | `Scene::prepare_beam` per shader, then `Scene::beams` | [transporter beam](../features/transporter-beam.md) |
 | The script's sky camera, if any | `World::sky_view` | `Scene::set_sky_view` | [skies](../features/skies.md) |
 
+Since `b03b4dd`, while drawing: the weapon effects (`fx::draws`) go to `Scene::draw_effects`,
+those in the world after the two `Scene::draw` passes and those over the hands after
+`Scene::draw_overlay`; lines (`World::tracers`) and balls are drawn only for shots and
+projectiles nothing else shows ([weapon effects](../features/weapon-effects.md)). Since
+`ca3e78e` a tricorder view mode adds its `hud/` tint to the draws over the hands
+([tricorder view modes](../features/tricorder-view-modes.md)). The reload key calls
+`arsenal::reload_view`, so the hands play their reload clip
+([weapon animations](../features/weapon-animations.md)).
+
 ### Frame counters
 
 `run` smooths the frame time (`frame_ms`, 0.9 old + 0.1 new) and puts it in `Facts` for the
@@ -178,7 +187,7 @@ impl Door {
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
