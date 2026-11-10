@@ -40,8 +40,16 @@ report
 go 4000 -160
 go 4104 -160
 free
-# the crouch-jump onto the crates was cleared by hand on 0.8.3; teleported over here
-tp 4700 -160 420
+# the crouch-jump lesson: drop into the pit (which removes the clip over the far crates), then
+# climb the crates on the north side, crouch-jumping the 72 unit step, onto the far ledge
+go 4150 -160
+go 4300 -190
+go 4450 -100
+go 4470 60
+go 4568 78
+go 4670 70
+go 4690 -14
+go 4670 -110
 go 4800 -160
 free
 go 4988 -160

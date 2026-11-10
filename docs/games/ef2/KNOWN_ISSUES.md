@@ -30,9 +30,8 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 are in `scripts/drives/`. Training 1 to 3 play to their exits that way. What a drive could not do
 as a player:
 
-- `ent-training1`: the crouch-jump onto the crates at x 4650 was not found (the crate stack is
-  about 200 units above the floor between). Cleared by hand on 0.8.3, so the route, not the
-  engine, is the likely fault; the drive teleports over it.
+- `ent-training1`: the crouch-jump crates were first teleported over; they are now climbed as a
+  player would (the route, not the engine, was at fault: see the level note).
 - `ent-training3`: the walkway over the night-vision chasm (about (-1000, -700) to
   (-2600, -1800)) does not show in `--arena-floor-map`; the drive teleports across. Whether the
   walkway is solid in ArenaVM is not established.
