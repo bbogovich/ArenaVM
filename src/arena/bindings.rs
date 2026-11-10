@@ -13,33 +13,37 @@ pub const PAD: usize = 2;
 /// The screen's Restore Defaults runs `global/defaultcontrols.cfg`, which isn't on the discs (their
 /// defaults live in the executable), so every key here is ArenaVM's own choice (assumed). Keys the
 /// game loop keeps for itself are left out: Esc, F1, F2, F6, V, T, Caps Lock, and in developer mode
-/// backquote, `[`, `]` and Return; so are F1 to F4, which can't be bound.
+/// backquote, `[`, `]` and Return; so are F1 to F4, which can't be bound. The controller follows
+/// console shooters: sticks move and look (fixed), triggers fire, A/B/X/Y jump, crouch, use and
+/// reload, bumpers change weapon, stick clicks run and aim, the d-pad picks the first two weapons,
+/// night vision and holster. Start opens the game menu and can't be rebound; in menus the d-pad
+/// and left stick move, A chooses and B goes back, whatever the bindings.
 const DEFAULTS: &[(&str, [&str; 3])] = &[
     // Movement.
     ("+forward", ["W", "Up", ""]),
     ("+back", ["S", "Down", ""]),
     ("+left", ["Left", "", ""]),
     ("+right", ["Right", "", ""]),
-    ("+speed", ["Shift", "", ""]),
+    ("+speed", ["Shift", "", "L Stick"]),
     ("+moveleft", ["A", "", ""]),
     ("+moveright", ["D", "", ""]),
     ("+moveup", ["Space", "", "A"]),
     ("+leanleft", ["Q", "", ""]),
     ("+leanright", ["E", "", ""]),
     ("+movedown", ["C", "Ctrl", "B"]),
-    ("+aim", ["Mouse 3", "Z", ""]),
+    ("+aim", ["Mouse 3", "Z", "R Stick"]),
     // Attack and look.
     ("+attackleft", ["Mouse 1", "", "RT"]),
     ("+attackright", ["Mouse 2", "", "LT"]),
     ("+use", ["F", "", "X"]),
-    ("+holster", ["H", "", ""]),
+    ("+holster", ["H", "", "D Down"]),
     ("+reload", ["R", "", "Y"]),
     ("+lookup", ["Page Up", "", ""]),
     ("+lookdown", ["Page Down", "", ""]),
     ("centerview", ["End", "", ""]),
     // Weapons.
-    ("warpinv 1", ["1", "", ""]),
-    ("warpinv 2", ["2", "", ""]),
+    ("warpinv 1", ["1", "", "D Left"]),
+    ("warpinv 2", ["2", "", "D Right"]),
     ("warpinv 3", ["3", "", ""]),
     ("warpinv 4", ["4", "", ""]),
     ("warpinv 5", ["5", "", ""]),
@@ -55,7 +59,7 @@ const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("taunt 2", ["8", "", ""]),
     ("vote y", ["F10", "", ""]),
     ("vote n", ["F11", "", ""]),
-    ("nightvision", ["N", "", ""]),
+    ("nightvision", ["N", "", "D Up"]),
     ("pause", ["P", "", ""]),
     ("ui_quicksave", ["F5", "", ""]),
     ("ui_quickload", ["F9", "", ""]),
@@ -212,6 +216,10 @@ mod tests {
                     panic!("{key} is on both {other} and {command}");
                 }
             }
+        }
+        // Every controller button but Start (kept for the game menu) does something.
+        for (button, _) in crate::input::PAD_BUTTONS {
+            assert!(seen.contains_key(&(true, (*button).to_owned())), "Pad {button} is unused");
         }
         // Keys the game loop keeps for itself.
         for reserved in ["F1", "F2", "F6", "V", "T", "[", "]", "Enter"] {

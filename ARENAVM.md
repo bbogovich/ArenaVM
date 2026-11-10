@@ -35,7 +35,7 @@ command takes a primary and an alternate key and a controller button, saved in
 | Tab (hold) | Objectives |
 | Esc | Game menu; in a scene its script lets be skipped, skips it |
 | F5, F9 | Quick save, quick load |
-| Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
+| Controller | Left stick move (click: walk), right stick look (click: aim), RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, d-pad up night vision, left and right first and second weapon, down holster, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. See [CONTROLS.md](docs/games/ef2/CONTROLS.md). |
 | Arrow keys, Page Up/Down, End | Move (up, down), turn (left, right), look up and down, centre the view |
 | F1 | Developer mode: position and frame rate, and the keys below |
 
