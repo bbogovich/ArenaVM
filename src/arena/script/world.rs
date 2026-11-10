@@ -78,6 +78,8 @@ pub struct Ent {
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
+    /// A model with no skeleton, created in play, that the renderer draws as a placed model.
+    pub prop: bool,
     /// A terminal that hands out health or armour while used.
     pub dispenser: Option<super::arsenal::Dispenser>,
     /// Drawn only in this tricorder view mode (`viewmode`).
@@ -168,6 +170,8 @@ pub struct World {
     pub rigs: BTreeMap<String, Option<std::rc::Rc<crate::arena::actors::rig::Rig>>>,
     /// Characters the renderer hasn't heard of yet.
     pub new_bodies: Vec<usize>,
+    /// Models with no skeleton, created in play, the renderer hasn't heard of yet.
+    pub new_props: Vec<usize>,
     pub cin_run: Option<super::acting::CinRun>,
     pub library: super::brain::Library,
     pub nav: crate::arena::actors::nav::Nav,
@@ -462,6 +466,7 @@ impl World {
         }
         match (e.model, e.map_index) {
             (Some(model), _) => Some(model),
+            (None, None) if e.prop => Some(PLACED_BASE + index),
             (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => Some(PLACED_BASE + index),
             _ => None,
         }

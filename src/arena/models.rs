@@ -181,6 +181,7 @@ pub fn parse(text: &str) -> Result<Parsed> {
         match word.as_str() {
             "setup" => {
                 let mut j = body;
+                let mut named_here = std::collections::BTreeSet::new();
                 while j < end {
                     let get = |n: usize| t.get(j + n).filter(|_| j + n < end);
                     match t[j].to_ascii_lowercase().as_str() {
@@ -231,7 +232,12 @@ pub fn parse(text: &str) -> Result<Parsed> {
                                     } else {
                                         value
                                     };
-                                    parsed.skins.insert(name.to_ascii_lowercase(), skin);
+                                    // Named again in the same block, a surface takes further skins
+                                    // (`+skin1`), not a new default; a later block (the file that
+                                    // includes this one) overrides it.
+                                    if named_here.insert(name.to_ascii_lowercase()) {
+                                        parsed.skins.insert(name.to_ascii_lowercase(), skin);
+                                    }
                                     j += 3;
                                 }
                             }

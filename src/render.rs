@@ -30,6 +30,96 @@ pub use billboard_check::check as check_billboards;
 
 pub(crate) const BLEND_COUNT: usize = 109;
 
+/// The batches that draw one placed model, posed where it stands.
+#[allow(clippy::too_many_arguments)]
+fn placement_batches(
+    assets: &mut Assets,
+    placement: &crate::decorations::Placement,
+    motion: Option<crate::sky_sequence::Motion>,
+    specs: &BTreeMap<String, texture::MaterialSpec>,
+    cache: &mut BTreeMap<String, Texture2D>,
+    fallback: &Texture2D,
+    white: &Texture2D,
+    missing: &mut Vec<String>,
+) -> Result<Vec<Batch>> {
+    let mut out = Vec::new();
+    let def = &placement.model.def;
+    for surface in &placement.model.surfaces {
+        let skin = def
+            .skins
+            .get(&surface.name)
+            .or_else(|| def.skins.get("all"))
+            .context("Environmental model surface skin missing")?
+            .to_ascii_lowercase();
+        let full_path = skin.contains('/') && crate::games::active().id != crate::games::GameId::Alice;
+        let name = if specs.contains_key(&skin) || full_path { skin } else { format!("{}/{skin}", def.path) };
+        let spec = specs
+            .get(&name.to_lowercase())
+            .or_else(|| specs.get(name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s)));
+        let layers = load_layers(assets, &name, spec, specs, cache, fallback, white, missing)?;
+        let vertices = surface.frames[0]
+            .iter()
+            .zip(&surface.uv)
+            .map(|(p, uv)| Vertex { position: placement.point(*p), uv: *uv, color: [255; 4], normal: Vec4::ZERO })
+            .collect::<Vec<_>>();
+        let mut normals = vec![Vec3::ZERO; vertices.len()];
+        for tri in surface.indices.chunks_exact(3) {
+            let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            let n = (vertices[b].position - vertices[a].position).cross(vertices[c].position - vertices[a].position);
+            for i in [a, b, c] {
+                normals[i] += n;
+            }
+        }
+        for n in &mut normals {
+            *n = n.normalize_or_zero();
+        }
+        let center = vertices.iter().map(|v| v.position).sum::<Vec3>() / vertices.len().max(1) as f32;
+        out.push(Batch {
+            live: None,
+            name: surface.name.clone(),
+            overlay: false,
+            normals_ready: false,
+            face_side: if placement.sky {
+                spec.map_or(crate::materials::FaceSide::Front, |s| s.face_side)
+            } else {
+                crate::materials::FaceSide::Both
+            },
+            motion: motion.clone(),
+            full_indices: surface.indices.clone(),
+            parts: Vec::new(),
+            bounds: surface
+                .frames
+                .iter()
+                .flatten()
+                .map(|p| placement.point(*p))
+                .fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(a, b), p| (a.min(p), b.max(p))),
+            detail: surface
+                .detail
+                .iter()
+                .map(|l| crate::model_detail::Level { indices: l.indices.clone(), error: l.error * placement.scale })
+                .collect(),
+            animation: (surface.frames.len() > 1).then(|| crate::ambient_animation::Frames {
+                positions: surface.frames.clone(),
+                frame_time: placement.model.frame_time,
+                transform: placement.pose,
+                scale: placement.scale,
+                start: 0.,
+                looping: true,
+            }),
+            center,
+            base: vertices.clone(),
+            normals,
+            mesh: Mesh { vertices, indices: surface.indices.clone(), texture: None },
+            layers,
+            deforms: spec.map(|s| s.deforms.clone()).unwrap_or_default(),
+            sky: false,
+            portal: false,
+            model: placement.parent,
+        });
+    }
+    Ok(out)
+}
+
 const VERTEX: &str = r#"#version 100
 attribute vec3 position; attribute vec2 texcoord; attribute vec4 color0; attribute vec4 normal;
 uniform mat4 Model; uniform mat4 Projection;
@@ -1496,116 +1586,11 @@ impl Scene {
         let decorations = crate::decorations::Catalog::load(assets, &map, name)?;
         println!("Decorations {name}: {} placements, {} baked duplicates avoided, {} scripted props deferred", decorations.placements.len(), decorations.baked, decorations.deferred.len());
         for placement in decorations.placements.iter().filter(|p| !p.live) {
-            let def = &placement.model.def;
-            for surface in &placement.model.surfaces {
-                let skin = def
-                    .skins
-                    .get(&surface.name)
-                    .or_else(|| def.skins.get("all"))
-                    .context("Environmental model surface skin missing")?
-                    .to_ascii_lowercase();
-                let full_path = skin.contains('/')
-                    && crate::games::active().id != crate::games::GameId::Alice;
-                let name = if specs.contains_key(&skin) || full_path {
-                    skin
-                } else {
-                    format!("{}/{skin}", def.path)
-                };
-                let spec = specs
-                    .get(&name.to_lowercase())
-                    .or_else(|| specs.get(name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s)));
-                let layers = load_layers(
-                    assets,
-                    &name,
-                    spec,
-                    &specs,
-                    &mut cache,
-                    &fallback,
-                    &white,
-                    &mut missing,
-                )?;
-                let vertices = surface.frames[0]
-                    .iter()
-                    .zip(&surface.uv)
-                    .map(|(p, uv)| Vertex {
-                        position: placement.point(*p),
-                        uv: *uv,
-                        color: [255; 4],
-                        normal: Vec4::ZERO,
-                    })
-                    .collect::<Vec<_>>();
-                let mut normals = vec![Vec3::ZERO; vertices.len()];
-                for tri in surface.indices.chunks_exact(3) {
-                    let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-                    let n = (vertices[b].position - vertices[a].position)
-                        .cross(vertices[c].position - vertices[a].position);
-                    for i in [a, b, c] {
-                        normals[i] += n;
-                    }
-                }
-                for n in &mut normals {
-                    *n = n.normalize_or_zero();
-                }
-                if let Some(id) = placement.parent {
-                    clip_models.insert(id, placement.name.clone());
-                }
-                let batch = Batch {
-                    live: None,
-                    name: surface.name.clone(),
-                    overlay: false,
-                normals_ready: false,
-                    face_side: if placement.sky {
-                        spec.map_or(crate::materials::FaceSide::Front, |s| s.face_side)
-                    } else {
-                        crate::materials::FaceSide::Both
-                    },
-                    motion: map.entities[placement.entity]
-                        .get("targetname")
-                        .and_then(|n| sky_motions.get(n))
-                        .cloned(),
-                    full_indices: surface.indices.clone(),
-                    parts: Vec::new(),
-                    bounds: surface
-                        .frames
-                        .iter()
-                        .flatten()
-                        .map(|p| placement.point(*p))
-                        .fold(
-                            (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
-                            |(a, b), p| (a.min(p), b.max(p)),
-                        ),
-                    detail: surface
-                        .detail
-                        .iter()
-                        .map(|l| crate::model_detail::Level {
-                            indices: l.indices.clone(),
-                            error: l.error * placement.scale,
-                        })
-                        .collect(),
-                    animation: (surface.frames.len() > 1).then(|| {
-                        crate::ambient_animation::Frames {
-                            positions: surface.frames.clone(),
-                            frame_time: placement.model.frame_time,
-                            transform: placement.pose,
-                            scale: placement.scale,
-                            start: 0.,
-                            looping: true,
-                        }
-                    }),
-                    center: placement.pose.translation,
-                    base: vertices.clone(),
-                    normals,
-                    mesh: Mesh {
-                        vertices,
-                        indices: surface.indices.clone(),
-                        texture: None,
-                    },
-                    layers,
-                    deforms: spec.map(|s| s.deforms.clone()).unwrap_or_default(),
-                    sky: false,
-                    portal: false,
-                    model: placement.parent,
-                };
+            if let Some(id) = placement.parent {
+                clip_models.insert(id, placement.name.clone());
+            }
+            let motion = map.entities[placement.entity].get("targetname").and_then(|n| sky_motions.get(n)).cloned();
+            for batch in placement_batches(assets, placement, motion, &specs, &mut cache, &fallback, &white, &mut missing)? {
                 if placement.sky && sky_origin.is_some() {
                     sky_props.push(batch);
                 } else {
@@ -1881,6 +1866,51 @@ impl Scene {
             }
         }
     }
+    /// Each blend takes a pipeline, and only so many are allowed, so a level builds just the ones
+    /// it uses. A character or a model made in play can bring one the level had no use for.
+    /// True when one was built.
+    fn ready_materials(materials: &mut [Rc<Material>], bound: &mut Vec<Rc<Material>>, layers: &[Layer]) -> bool {
+        let mut fresh = false;
+        for layer in layers {
+            let slot = layer.material;
+            let base = slot % BLEND_COUNT;
+            let stand_in = if slot >= BLEND_COUNT { base } else { 0 };
+            if slot != stand_in && Rc::ptr_eq(&materials[slot], &materials[stand_in]) {
+                match world_material(slot) {
+                    Ok(material) => {
+                        bound.push(material.clone());
+                        materials[slot] = material;
+                        fresh = true;
+                    }
+                    Err(error) => println!("Blend {slot}: {error:#}"),
+                }
+            }
+        }
+        fresh
+    }
+    /// Batches for a model with no skeleton made in play, drawn wherever the world says its
+    /// entity stands.
+    pub fn add_prop(&mut self, assets: &mut Assets, placement: &crate::decorations::Placement) {
+        let Some(bank) = &mut self.bank else { return };
+        let batches = match placement_batches(assets, placement, None, &bank.specs, &mut bank.cache, &bank.fallback, &bank.white, &mut self.missing) {
+            Ok(batches) => batches,
+            Err(error) => {
+                println!("Model {}: {error:#}", placement.name);
+                return;
+            }
+        };
+        if let Some(id) = placement.parent {
+            self.clip_models.insert(id, placement.name.clone());
+        }
+        let mut fresh = false;
+        for batch in &batches {
+            fresh |= Self::ready_materials(&mut self.materials, &mut self.bound_materials, &batch.layers);
+        }
+        self.batches.extend(batches);
+        if fresh {
+            self.bind_atlas();
+        }
+    }
     /// Batches for a character, drawn wherever the world says entity `id` stands. The handles
     /// are for its body to write its vertices into.
     pub fn add_live(
@@ -1933,23 +1963,7 @@ impl Scene {
                 .iter()
                 .map(|v| Vertex { position: Vec3::ZERO, uv: v.uv, color: [255; 4], normal: Vec4::ZERO })
                 .collect::<Vec<_>>();
-            // Each blend takes a pipeline, and only so many are allowed, so a level builds just
-            // the ones it uses. A character can bring one the level had no use for.
-            for layer in &layers {
-                let slot = layer.material;
-                let base = slot % BLEND_COUNT;
-                let stand_in = if slot >= BLEND_COUNT { base } else { 0 };
-                if slot != stand_in && Rc::ptr_eq(&self.materials[slot], &self.materials[stand_in]) {
-                    match world_material(slot) {
-                        Ok(material) => {
-                            self.bound_materials.push(material.clone());
-                            self.materials[slot] = material;
-                            fresh_material = true;
-                        }
-                        Err(error) => println!("Blend {slot}: {error:#}"),
-                    }
-                }
-            }
+            fresh_material |= Self::ready_materials(&mut self.materials, &mut self.bound_materials, &layers);
             self.batches.push(Batch {
                 name: surface.name.clone(),
                 overlay: false,

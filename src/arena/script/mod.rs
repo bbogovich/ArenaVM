@@ -125,6 +125,7 @@ pub fn check(assets: &mut Assets) -> Result<()> {
             world.tick(0.05, feet, false);
             acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
             world.new_bodies.clear();
+            world.new_props.clear();
             world.events.clear();
             world.collision_dirty = false;
             saw_camera |= world.view().is_some();
@@ -207,6 +208,7 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
                 world.tick(0.05, feet, false);
                 acting::tick(world, assets, solid.as_ref(), feet, 0.05);
                 world.new_bodies.clear();
+                world.new_props.clear();
                 world.events.clear();
                 world.collision_dirty = false;
                 world.next_level = None;
@@ -273,6 +275,7 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
         arsenal::tick_view(&mut world, assets, 0.05, true);
         acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
         world.new_bodies.clear();
+        world.new_props.clear();
         world.events.clear();
         if let Some(next) = world.next_level.take() {
             println!("{:.1} s: level ends: {next}", tick as f32 * 0.05);
@@ -333,6 +336,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         arsenal::tick_view(&mut world, assets, 0.05, false);
         acting::tick(&mut world, assets, solid.as_ref(), feet, 0.05);
         world.new_bodies.clear();
+        world.new_props.clear();
         world.events.clear();
         world.collision_dirty = false;
         world.player_health = 100.;

@@ -43,6 +43,50 @@ impl Placement {
     pub fn point(&self, p: Vec3) -> Vec3 {
         self.pose.point(p * self.scale)
     }
+    /// A model with no skeleton that a script or spawner creates in play, drawn by entity `id`
+    /// as the world moves it. `None` when the definition draws nothing.
+    pub fn spawned(assets: &mut Assets, path: &str, id: usize, origin: Vec3, rotation: Quat, scale: f32) -> Option<Self> {
+        // Scripts name models from inside `models/`, as `item/ammo_small.tik`.
+        let path = path.replace('\\', "/").to_ascii_lowercase();
+        let path = if path.starts_with("models/") { path } else { format!("models/{path}") };
+        let model = Model::load(assets, &path)?;
+        let mut pose = Transform { translation: origin, rotation };
+        pose.translation += rotation * (model.offset * scale);
+        Some(Self {
+            entity: id,
+            name: path,
+            scale: scale * model.def.scale,
+            pose,
+            parent: Some(crate::arena::script::world::PLACED_BASE + id),
+            sky: false,
+            live: false,
+            model,
+        })
+    }
+}
+impl Model {
+    /// A definition's resting model, or `None` (and a message on failure) when it draws nothing.
+    fn load(assets: &mut Assets, path: &str) -> Option<Rc<Self>> {
+        match crate::arena::models::load(assets, path) {
+            Ok(Some(found)) => Some(Rc::new(Model {
+                def: found.def,
+                surfaces: found.surfaces.into_iter().map(|s| Surface {
+                    detail: s.detail,
+                    name: s.name,
+                    uv: s.uv,
+                    indices: s.indices,
+                    frames: Rc::new(s.frames),
+                }).collect(),
+                frame_time: found.frame_time,
+                offset: found.offset,
+            })),
+            Ok(None) => None,
+            Err(error) => {
+                println!("Model {path}: {error:#}");
+                None
+            }
+        }
+    }
 }
 pub struct Catalog {
     pub placements: Vec<Placement>,
@@ -400,27 +444,7 @@ impl Catalog {
                 continue;
             }
             let Some(origin) = e.get("origin").and_then(|s| vector(s)) else { continue };
-            let model = cache.entry(path.clone()).or_insert_with(|| {
-                match models::load(assets, &path) {
-                    Ok(Some(found)) => Some(Rc::new(Model {
-                        def: found.def,
-                        surfaces: found.surfaces.into_iter().map(|s| Surface {
-                            detail: s.detail,
-                            name: s.name,
-                            uv: s.uv,
-                            indices: s.indices,
-                            frames: Rc::new(s.frames),
-                        }).collect(),
-                        frame_time: found.frame_time,
-                        offset: found.offset,
-                    })),
-                    Ok(None) => None,
-                    Err(error) => {
-                        println!("Model {path}: {error:#}");
-                        None
-                    }
-                }
-            });
+            let model = cache.entry(path.clone()).or_insert_with(|| Model::load(assets, &path));
             let Some(model) = model.clone() else {
                 result.deferred.push((id, path));
                 continue;

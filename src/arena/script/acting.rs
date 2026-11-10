@@ -439,8 +439,10 @@ fn run_spawners(world: &mut World, assets: &mut Assets) {
 /// given, then the commands set with `setspawnkeyvalue` and its kind, as if a script had said them
 /// to the new character. Gives the new entity, or nothing when the model can't be loaded.
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize> {
-    let model = world.ents[spawner].key("modelname")?.to_owned();
-    // A model with no skeleton (an item, say) is spawned all the same, though not drawn yet.
+    // Scripts name models from inside `models/` (`item/ammo_small.tik`); definitions are read by
+    // their full path.
+    let model = world.ents[spawner].key("modelname")?.replace('\\', "/");
+    let model = if model.to_ascii_lowercase().starts_with("models/") { model } else { format!("models/{model}") };
     let rig = rig_for(world, assets, &model);
     let pickup = super::arsenal::pickup_of(assets, &model);
     if rig.is_none() && pickup.is_none() {
@@ -459,8 +461,9 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         ..Default::default()
     });
     world.ents[id].keys.insert("model".into(), model.clone());
-    if let Some(rig) = rig {
-        give_body(world, assets, id, rig, 1., None);
+    match rig {
+        Some(rig) => give_body(world, assets, id, rig, 1., None),
+        None => show_prop(world, id),
     }
     // An item comes as something to pick up, not to walk into.
     if let Some(pickup) = pickup {
@@ -495,8 +498,18 @@ pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
     if !model.to_ascii_lowercase().ends_with(".tik") {
         return;
     }
-    let Some(rig) = rig_for(world, assets, &model) else { return };
-    give_body(world, assets, id, rig, 1., None);
+    match rig_for(world, assets, &model) {
+        Some(rig) => give_body(world, assets, id, rig, 1., None),
+        None => show_prop(world, id),
+    }
+}
+
+/// A model with no skeleton, made in play, is drawn as the map's own props are, by the renderer.
+pub fn show_prop(world: &mut World, id: usize) {
+    if !world.ents[id].prop {
+        world.ents[id].prop = true;
+        world.new_props.push(id);
+    }
 }
 
 /// Answer a command aimed at a character; `None` if it's not an actor's business.

@@ -263,7 +263,9 @@ none is available here yet.
   comes round; an alias with no entry of its own picks among its numbered ones (`snd_wrist` among
   `snd_wrist1`..`3`). A projectile's explosion plays the sound its explosion definition names.
 - A model with no skeleton that a script or spawner creates at run time (an item from `spawnnow`,
-  say) exists, can be picked up or scanned, but isn't drawn.
+  say) is drawn as the map's own props are, in its definition's first skin (a surface named again
+  in the same `setup` block gives its further skins, such as an item's `weapontaken-01`). It isn't
+  solid.
 - Only skeletal models and characters switch clips with full events; vertex-animated props switch
   clips with no events.
 - Scripts that were counted as doing nothing are listed by `--arena-script-check`.

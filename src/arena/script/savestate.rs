@@ -253,7 +253,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.arsenal.weapons = save.weapons.iter().filter_map(|p| super::arsenal::read_weapon(assets, p).map(std::rc::Rc::new)).collect();
     world.arsenal.current = save.current;
     for (id, state) in save.ents.iter().enumerate() {
-        if id >= world.ents.len() {
+        let added = id >= world.ents.len();
+        if added {
             world.add_named(Ent { name: state.name.clone(), class: state.class.clone(), ..Default::default() });
         }
         let e = &mut world.ents[id];
@@ -285,6 +286,10 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         }
         let Some(saved) = &state.actor else {
             e.actor = None;
+            // Something made in play with a model and no skeleton is drawn again.
+            if added && state.keys.get("model").is_some_and(|m| m.to_ascii_lowercase().ends_with(".tik")) {
+                acting::show_prop(world, id);
+            }
             continue;
         };
         let same = e.actor.as_ref().is_some_and(|a| a.rig.path == saved.rig);

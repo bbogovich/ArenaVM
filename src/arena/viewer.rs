@@ -121,6 +121,13 @@ fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
         if let Some(actor) = &mut level.world.ents[id].actor {
             actor.live = handles;
         }
+    }    for id in std::mem::take(&mut level.world.new_props) {
+        let e = &level.world.ents[id];
+        let Some(path) = e.key("model").map(str::to_owned) else { continue };
+        let scale = e.key("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.).unwrap_or(1.);
+        let (origin, rotation) = (e.start_origin, e.rotation);
+        let Some(placement) = crate::decorations::Placement::spawned(assets, &path, id, origin, rotation, scale) else { continue };
+        level.scene.add_prop(assets, &placement);
     }
 }
 

@@ -18,7 +18,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 |---|---|
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
 | Tricorder minigames | Puzzles are solved by holding Use near them or holding the tricorder's fire on them for their time; the modulation, keypad and routing minigames don't run. The scan shows a thing's archetype descriptions; radar and the screen skins do nothing |
-| Models spawned with no skeleton aren't drawn | A spawner's item (secret map 3's pickups, from `spawnnow`) exists and can be picked up but can't be seen; script `spawn`s of static models likewise |
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
@@ -48,8 +47,8 @@ What a drive could not do as a player:
   without freezing the player, and ArenaVM drew no player body, didn't turn the camera to `watch`
   the player, and didn't switch cameras because `getLastActivatingEntity` and `getTargetName`
   (which scripts compare with `"$player"`) didn't answer. Fixed (see OTHER_MAPS.md). Its pickups
-  now spawn (`spawnnow` failed for a model with no skeleton) and can be picked up, but aren't
-  drawn.
+  now spawn, are drawn and can be picked up (a spawner's `modelname` is read from inside
+  `models/`, as the script names it; checked with a capture, November 2026).
 - Secret map 4 (`zoo1`) starts the player over empty space: it is the map's own dense fog volume
   over the floor (see OTHER_MAPS.md). The gallery's pictures show their captions (their archetype's
   descriptions) while the tricorder's fire is held on them (checked in the real loop with a
