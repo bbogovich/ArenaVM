@@ -197,6 +197,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut last_save = String::new();
     let mut notice: Option<(String, f32)> = None;
     let mut developer = false;
+    // Frame time in milliseconds, smoothed, for the overlay and the dump.
+    let mut frame_ms = 0f32;
+    // ARENAVM_TRACE_FRAME: print each frame's time split into simulation, world drawing and the
+    // interface, with what the world pass drew.
+    let trace_frame = std::env::var_os("ARENAVM_TRACE_FRAME").is_some();
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
     let mut had_pad = false;
@@ -237,6 +242,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         restore(&mut level, &mut assets, &save, &mut camera);
     }
     loop {
+        let frame_start = std::time::Instant::now();
+        let raw_ms = get_frame_time() * 1000.;
+        frame_ms = if frame_ms == 0. { raw_ms } else { frame_ms * 0.9 + raw_ms * 0.1 };
         let real_dt = get_frame_time().min(0.1);
         input.update(&prefs, crate::platform::window_focused());
         if input.connected() != had_pad {
@@ -823,6 +831,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             z_far: 60000.,
             ..Default::default()
         };
+        let sim_done = std::time::Instant::now();
         // The level's distance fog; beyond it, its colour.
         let (far, far_color) = level.world.farplane;
         if far > 0. {
@@ -857,6 +866,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             level.scene.draw_overlay(eye, time, fullbright, &transforms);
             crate::render_fx::finish();
         }
+        let world_done = std::time::Instant::now();
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
         let bar = level.world.letterbox() * screen_height();
@@ -1002,7 +1012,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let overlay = ui.settings.on("arenavm_overlay") && crate::platform::caps_lock_on();
         let dump = !grabbing && ui.bindings.pressed(&input, "arenavm_dump");
         if overlay || dump {
-            let facts = Facts { map: &maps[index], camera: &camera, crouched, flying, paused };
+            let facts = Facts { map: &maps[index], camera: &camera, crouched, flying, paused, frame_ms };
             if overlay {
                 draw_report(&state_report(&level, &ui, &facts, false));
             }
@@ -1015,6 +1025,15 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 println!("{message}");
                 notice = Some((message, level.world.time + 4.));
             }
+        }
+        if trace_frame {
+            let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f32() * 1000.;
+            let s = level.scene.stats;
+            println!(
+                "frame {frame} {raw_ms:.1} ms  sim {:.1}  world {:.1}  ui {:.1}  surfaces {} of {}  tris {}  draws {}  cluster {:?}",
+                ms(frame_start, sim_done), ms(sim_done, world_done), ms(world_done, std::time::Instant::now()),
+                s.batches - s.culled, s.batches, s.triangles, s.draws, s.cluster,
+            );
         }
         next_frame().await;
     }
@@ -1051,12 +1070,20 @@ struct Facts<'a> {
     crouched: bool,
     flying: bool,
     paused: bool,
+    /// Smoothed frame time in milliseconds.
+    frame_ms: f32,
 }
 
 /// The state of play as lines of text. Short for the overlay; full, with every thread, trigger,
 /// character, setting and binding, for a dump.
 fn state_report(level: &Level, ui: &crate::arena::ui::Ui, facts: &Facts, full: bool) -> Vec<String> {
-    let mut out = vec![format!("ArenaVM {}  {}  map {}{}", env!("CARGO_PKG_VERSION"), crate::games::active().slug, facts.map, if facts.paused { "  (paused)" } else { "" })];
+    let s = level.scene.stats;
+    let mut out = vec![format!(
+        "ArenaVM {}  {}  map {}{}  {:.0} fps  {:.1} ms  surfaces {}  tris {}  draws {}  cluster {}",
+        env!("CARGO_PKG_VERSION"), crate::games::active().slug, facts.map, if facts.paused { "  (paused)" } else { "" },
+        1000. / facts.frame_ms.max(0.01), facts.frame_ms, s.batches - s.culled, s.triangles, s.draws,
+        s.cluster.map_or("none".to_owned(), |c| c.to_string()),
+    )];
     if full {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         out.push(format!("written at unix time {stamp}"));

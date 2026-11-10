@@ -85,6 +85,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # a character's lip-sync row and face shape weights each frame
     ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
                                                     # print the scene camera's position, angles and fov each frame
+    ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
+                                                    # each frame's time (simulation, world, interface), surfaces,
+                                                    # triangles, draw calls and the view's BSP cluster
 
 A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for the visit check)
 to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit
@@ -195,7 +198,9 @@ none is available here yet.
 - Multitexture stages (`nextBundle`) use the single-texture path the game's shaders provide for
   older hardware, so a few decorative scrolling layers are missing.
 - Placed models are lit at full brightness; the map's light grid is not read yet.
-- Viewer frame rate is about 30 fps on the heaviest maps at Retina resolution.
+- Each layer of each surface in view is its own draw call, and its vertices are rewritten on the
+  CPU every frame. Views with over a thousand draw calls (parts of secret1) run near 40 fps at
+  Retina resolution; the overlay (Caps Lock) shows the count.
 - Two of Elite Force II's maps have more fog volumes than the renderer's limit of two; the
   largest two are drawn.
 - Exported models show every surface a definition names, including variants a game hides at run

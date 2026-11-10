@@ -149,6 +149,11 @@ pub struct DrawStats {
     pub culled: usize,
     pub triangles: usize,
     pub detail_saved: usize,
+    /// Draw calls made, counting each pass handed to the effects renderer.
+    pub draws: usize,
+    /// The BSP cluster the view is in; none when the map has no visibility data or the eye is
+    /// outside the world, and then nothing is culled by visibility.
+    pub cluster: Option<usize>,
 }
 struct Part {
     face: usize,
@@ -550,13 +555,20 @@ fn draw_batch(
         }
         batch.bounds = (surface.min, surface.max);
     }
+    // Surfaces whose shader moves their vertices (waving plants, sprites) are culled by their
+    // bounds widened by how far the deform can move them. Their faces stay in the BSP leaves the
+    // map put them in, so visibility still applies.
+    let widen = |lo: Vec3, hi: Vec3| {
+        let reach = batch.deforms.iter().map(|d| d.reach((hi - lo).length())).sum::<f32>();
+        (lo - Vec3::splat(reach), hi + Vec3::splat(reach))
+    };
+    let moving = batch.deforms.iter().any(crate::materials::Deform::moves_vertices);
     let (min, max) = transform_bounds(batch.bounds.0, batch.bounds.1, transform, offset);
+    let (min, max) = widen(min, max);
     // Visibility is about where a thing really is; in a sky pass `min` and `max` have been moved
     // to where the sky room appears to the viewer.
-    let (min_world, max_world) = if backdrop { batch.bounds } else { (min, max) };
-    let can_cull = (context.enabled || context.required_pvs)
-        && !batch.deforms.iter().any(crate::materials::Deform::moves_vertices)
-        && batch.motion.is_none();
+    let (min_world, max_world) = if backdrop { widen(batch.bounds.0, batch.bounds.1) } else { (min, max) };
+    let can_cull = (context.enabled || context.required_pvs) && batch.motion.is_none();
     if can_cull && context.enabled && outside_bounds(min, max) {
         context.stats.culled += 1;
         return;
@@ -568,6 +580,7 @@ fn draw_batch(
                 continue;
             }
             let (lo, hi) = transform_bounds(p.min, p.max, transform, offset);
+            let (lo, hi) = widen(lo, hi);
             if !context.enabled || !outside_bounds(lo, hi) {
                 batch
                     .mesh
@@ -594,7 +607,7 @@ fn draw_batch(
         context.stats.culled += 1;
         return;
     }
-    if can_cull && context.enabled && !backdrop && batch.parts.is_empty() {
+    if can_cull && context.enabled && !backdrop && !moving && batch.parts.is_empty() {
         let center = (min + max) * 0.5;
         let radius = (max - min).length() * 0.5;
         if let Some(level) = batch
@@ -830,12 +843,14 @@ fn draw_batch(
             },
         );
         gl_use_material(material);
+        context.stats.draws += 1;
         if batch.mesh.indices.len() < batch.full_indices.len() {
             draw_mesh(&selected_mesh(&batch.mesh, true));
         } else {
             draw_mesh(&batch.mesh);
         }
     }
+    context.stats.draws += queued.len();
     if !queued.is_empty() {
         crate::render_fx::submit(queued, true);
     }
@@ -1184,6 +1199,7 @@ impl Scene {
         self.stats.culled += context.stats.culled;
         self.stats.triangles += context.stats.triangles;
         self.stats.detail_saved += context.stats.detail_saved;
+        self.stats.draws += context.stats.draws;
     }
     pub fn load(assets: &mut Assets, name: &str) -> Result<Self> {
         Self::load_for(assets, name, Default::default())
@@ -1869,10 +1885,10 @@ impl Scene {
     ) {
         let _profile = crate::frame_profile::span("world_draw");
         self.bind_atlas();
-        if !transparent {
-            self.stats = DrawStats::default();
-        }
         let cluster = self.map.visibility.cluster(camera, &self.map.planes);
+        if !transparent {
+            self.stats = DrawStats { cluster, ..Default::default() };
+        }
         let mut context = DrawContext {
             fade: 1.,
             enabled: self.optimize,
@@ -2062,6 +2078,7 @@ impl Scene {
         self.stats.culled += context.stats.culled;
         self.stats.triangles += context.stats.triangles;
         self.stats.detail_saved += context.stats.detail_saved;
+        self.stats.draws += context.stats.draws;
     }
 }
 
