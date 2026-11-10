@@ -85,6 +85,15 @@ Morph targets come from `.skm` files. Expressions in the definition name sets of
 the head turns towards a watch target at up to 360°/s. Speech said twice in quick succession,
 once for the face and once for the sound, plays once.
 
+### Death and spawning
+
+A character dies when its health first drops to zero (`World::hurt`), with or without a state
+machine: its brain, walk and turn stop, it stops being solid and plays a `death…` clip, and
+`World::died` runs its `killthread` and, if it was the last of its group alive, the group's
+`groupdeaththread`. Spawners make characters through `spawn_from`, which replays the spawner's
+`spawnkey:` commands on the new character. See
+[death threads and spawning](../features/death-threads.md).
+
 ### Cinematics
 
 A `.cin` names actors, the long clips they play and the cuts between cameras. Each camera's path
@@ -104,9 +113,12 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes |
 | `cin::parse`, `parse_kfc`, `sample` | `actors/cin.rs` | Cinematics and camera samples |
 | `place_cast`, `give_body`, `rig_for`, `spawned` | `script/acting.rs` | Put characters and props in the world |
+| `spawn_from`, `run_spawners`, `SPAWN_KEY` | `script/acting.rs` | Spawners (`func_spawn`): fired, or `spawnnow` |
 | `acting::command` | `script/acting.rs` | Character commands from scripts (`anim`, `walkto`, `runto`, `warpto`, `headwatch`, `morph`, `playdialog`, `ai_on`, `ai_off`, `statemap`, `giveactorweapon`, `actortype`, `health`, …) |
 | `acting::tick`, `report` | `script/acting.rs` | Per-frame running; text report for traces |
 | `World::hurt`, `hurt_at`, `body_colliders`, `walker_near` | `script/acting.rs` | Harm, bodies for collision, door sensing |
+| `World::died` | `script/world.rs` | Death and group death threads |
+| `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
 | `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
 | `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner |
 
@@ -118,6 +130,14 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &Bsp);
 pub fn command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value]) -> Option<Reply>;
 pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32);
 pub fn report(world: &World, near: Vec3) -> Vec<String>;
+pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize>;
+impl World {
+    pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>);
+}
+// script/world.rs
+impl World {
+    pub fn died(&mut self, id: usize);
+}
 // script/brain.rs
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
 // actors/nav.rs
@@ -137,6 +157,8 @@ command, so the general handling in `world::Binding` applies.
 | What are the characters in a level doing? | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` prints `acting::report` every 5 s for 90 s. |
 | Counts across all levels | `--arena-script-check` prints characters, those with state machines, those fighting at the end, and levels that played a cinematic. |
 | A character stands still | Its behaviour may have no stand-in, or a condition is about something not implemented (false). AI off (`ai_off`) or a script clip (`scripted_until`) also hold it. |
-| A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at the nearest enemy and prints shots, hits and deaths. |
+| A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
+| A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one.) |
+| Characters don't follow a path | `followpath` works only for things that are not characters (known gap). |
 | In the game | The F8 dump lists every character with its state. |
 | Effects on clips missing | Emitters, tag spawns, attached models and render effects on clips aren't run (known gap). |

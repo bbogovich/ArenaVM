@@ -21,8 +21,14 @@ Play a mission start to finish, then the campaign.
 | 0.8.4 | Ladders hold; falling damage; terminals; use triggers from arm's length; Windows-1252 text; rebindable keys; menu sounds | [features](../features/index.md) |
 | 0.8.5 | Menus as the game's own; lifts carry; pain and landing sounds; Use answers what the player faces; body 92 and eye 88 (assumed); music stops on leaving; overlay and dump; per-game docs | [features](../features/index.md) |
 | 0.8.6 | Lifts carry by their real shape | [lifts](../features/lifts.md) |
-| after 0.8.6 (`ce446af`) | `game.` variables last the whole game: carried and saved | [saves](../features/saves.md) |
+| after 0.8.6 (`ce446af`) | `game.` variables last the whole game: carried and saved | [game variables](../features/game-variables.md) |
+| after 0.8.6 (`1ffd7d8`) | Level changes arrive at their spawn spot and run its thread; `--map name$spot` | [spawn spots](../features/spawn-spots.md) |
+| after 0.8.6 (`9e535cd`) | Death threads, group death threads and `spawnnow` from scripts; spawner keys | [death threads and spawning](../features/death-threads.md) |
+| after 0.8.6 (`53d498d`) | Target chains that loop back on themselves stop | [level scripts](../architecture/level-scripts.md#triggers) |
+| after 0.8.6 (`3801d26`) | `do … while` compiles | [level scripts](../architecture/level-scripts.md#compiling) |
+| after 0.8.6 (`7e1b76e`) | `triggerondeath`, `killtarget`, `followpath` for things; `ARENAVM_AIM`; the gate runs training 1–4, `m0-intro` and `credits` to their exits | [death threads and spawning](../features/death-threads.md), [testing](../testing.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
-piece. See [implementation status](../implementation-status.md) and
+piece. As of `7e1b76e` the opening runs without hands from the training levels through
+`m0-intro` into `m1l1a`, and the credits run to their end. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

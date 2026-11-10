@@ -1,0 +1,87 @@
+# Death threads and spawning
+
+## What
+
+Fights that a script counts now end. A character's death runs its `killthread`; when the last
+living member of a group dies, the group's `groupdeaththread` runs. Spawners (`func_spawn`) can be
+set up from a script and told to `spawnnow`, which spawns at once and gives the script the new
+character. Things that are not characters can also set something off when destroyed
+(`triggerondeath`), remove what they name (`killtarget`) and travel a spline path
+(`followpath`).
+
+## How
+
+1. **Kept as keys.** `killthread`, `setgroupid` and `groupdeaththread` from a script are stored as
+   the entity's keys, exactly as a map gives them, so map-set and script-set values behave the
+   same. A group id is stored as a whole number (`4.0` becomes `4`). `Ent::key` reads keys
+   case-insensitively, since maps write them in any case (`spawnTargetName`).
+2. **Death.** In `World::hurt`, a character dies when its health first drops to zero or below
+   (`was_alive` and now not), whether or not it has a state machine. Its brain, walk and turn
+   stop, it stops being solid, a `death…` clip is queued, and `World::died` runs.
+3. **`World::died`** starts the character's `killthread`. If it has a group id, it looks at every
+   character with the same id; if none is still alive and present, it starts the group's
+   `groupdeaththread`, taken from the last member that was given one. A character already dead
+   does not die again.
+4. **Spawners.** `modelname` and `spawntargetname` set the spawner's keys. `setspawnkeyvalue key
+   value`, `setspawngroupid`, `setspawngroupdeaththread` and `setspawnmasterstatemap` store
+   commands under keys prefixed `spawnkey:` (`SPAWN_KEY`); the last three become `setgroupid`,
+   `groupdeaththread` and `statemap`.
+5. **`acting::spawn_from`** (used by a fired spawner and by `spawnnow`) loads the model, adds an
+   `actor` at the spawner's origin and `angle` with the spawn target name, gives it a body, then
+   sends it each `spawnkey:` command as if a script had said it. `spawnnow` returns the new
+   entity, or `NULL` when there is no model to spawn.
+6. **Destroyed triggers.** A trigger with `triggerondeath` set (not `0`) and a durability is not
+   fired by touch, and the visit check does not walk into it. When damage takes its durability
+   to zero it fires (thread and targets) and is removed. Anything fired with a `killtarget` key
+   removes every entity with that name.
+7. **`followpath`** on a thing that is not a character starts it along the spline chain from the
+   named path node (`World::chain_nodes`), sampled each tick at the nodes' speeds; it stops at
+   the end. Characters still don't follow paths.
+8. **`nouse`** clears an entity's use thread.
+
+```mermaid
+flowchart TD
+    H["World::hurt(target, amount)"] --> A{"character?"}
+    A -->|no, has durability| DU{"durability ≤ 0?"}
+    DU -->|"triggerondeath"| F["fire: thread, targets, killtarget"] --> RM["removed"]
+    DU -->|otherwise| TH["start its thread"] --> RM
+    A -->|yes| D{"health was > 0,<br/>now ≤ 0?"}
+    D -->|yes| DIE["stop brain and walk; death clip"] --> DD["World::died"]
+    DD --> KT["killthread"]
+    DD --> G{"setgroupid, and none<br/>of the group alive?"}
+    G -->|yes| GT["groupdeaththread"]
+```
+
+## Where
+
+| File | Symbols |
+|---|---|
+| `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid`, `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow`, `followpath`, `nouse` in `Binding::method`; `killtarget` in `World::fire_one`; path following in `World::tick` |
+| `src/arena/script/acting.rs` | `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY` |
+| `src/arena/script/mod.rs` | `fight_check`; `visit_level` with `ARENAVM_VISIT_FIGHT` |
+
+## Why
+
+- **Same as the map.** The game's maps give these as entity keys; storing script commands as the
+  same keys means one death path serves both, and saves keep them with the other keys.
+- **Death on the first drop to zero.** Before `9e535cd` only a character with a state machine
+  died, and a script's `killthread` was accepted and dropped, so weapon-training and wave fights
+  never ended. Counting the transition, not the value, stops a corpse dying twice.
+- **The last group thread told wins.** Any member may carry the group's thread; the engine has no
+  other source for which one the game prefers (**inferred**).
+- **Spawned characters hear their keys as commands.** `setspawnkeyvalue` names script commands;
+  replaying them on the new character avoids a second list of what a spawn may be given.
+
+## How to test
+
+| Test | Expect |
+|---|---|
+| Unit test `a_script_sets_death_threads_and_the_last_of_a_group_runs_the_groups` (`src/arena/script/acting.rs`) | `killthread` once; the group's thread only when the last dies; no second death |
+| Unit test `spawnnow_gives_the_spawner_s_character_with_its_name_and_commands` (`src/arena/script/acting.rs`) | `NULL` with no model; then a named actor at the spawner with its spawn keys |
+| Unit test `a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot` (`src/arena/script/world.rs`) | Half way at 0.5 s, at the end at 1 s; a `triggerondeath` trigger ignores touch, fires when shot and removes its `killtarget` |
+| `arenavm --data <discs> --arena-fight-check ent-training_weap1` | Ends with `level ends:` (also `_weap2` to `_weap4`) |
+| `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check secret1` | `reached its exit` (also `secret3`, `m6-deck1_bridge_redalert`) |
+| `ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map ent-training4 --frames N` | Both waves of targets are shot and play continues to the next level |
+
+Introduced in `9e535cd` ("Death threads, group death threads and spawnnow work from scripts");
+`triggerondeath`, `killtarget` and `followpath` in `7e1b76e`. After 0.8.6.

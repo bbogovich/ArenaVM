@@ -82,6 +82,9 @@ nav:
       - "Lifts and riders": features/lifts.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
+      - "Game variables": features/game-variables.md
+      - "Spawn spots": features/spawn-spots.md
+      - "Death threads and spawning": features/death-threads.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

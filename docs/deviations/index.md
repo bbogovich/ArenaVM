@@ -90,3 +90,6 @@ speed, run speed and jump come from the game's `game.cfg`.
 | `spawnflags` 64 on doors means "opens on approach" | `DOOR_AUTO_OPEN`, `src/arena/movers.rs` |
 | `dispenser_instant` means one press runs to full | `Dispenser`, `src/arena/script/arsenal.rs` |
 | Puzzles solve by holding Use for `puzzle_time` | `World::tick_puzzle` |
+| When group members carry different `groupdeaththread`s, the last one told runs | `World::died`, `src/arena/script/world.rs` |
+| A start with no `targetname` is the default arrival when a spawn spot is missing or unknown | `World::arrive`, `src/arena/script/world.rs` |
+| A `trigger_*` with `triggerondeath` fires only when destroyed, never on touch | `Ent::triggers_on_death`, `src/arena/script/world.rs` |

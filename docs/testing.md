@@ -14,7 +14,7 @@ flowchart TD
     B --> C{"EF2 data at ARENAVM_EF2<br/>(default ../games/Elite Force 2)?"}
     C -->|yes| D["--arena-check"]
     D --> E["--arena-save-check"]
-    E --> F["--arena-visit-check ent-training1, 2, 3<br/>last line must say 'reached its exit'"]
+    E --> F["ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1, 2, 3, 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     C -->|no| G["'game checks skipped'"]
     F --> H{"ARENAVM_ALICE set?"}
     G --> H
@@ -24,7 +24,9 @@ flowchart TD
     J --> K
 ```
 
-The script runs with `set -eu`, so the first failing step stops it.
+The script runs with `set -eu`, so the first failing step stops it. Since `7e1b76e` the visit
+step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
+and runs with the fight hook so that targets which must be shot are shot.
 
 ## Unit tests
 
@@ -32,7 +34,7 @@ The script runs with `set -eu`, so the first failing step stops it.
 cargo test --release
 ```
 
-About 800 `#[test]` functions, none needing game data. The EF2 path has 92 of them.
+About 806 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 98 of them.
 
 | Area | File | What the tests pin down |
 |---|---|---|
@@ -42,8 +44,8 @@ About 800 `#[test]` functions, none needing game data. The EF2 path has 92 of th
 | DDS | `src/dds.rs` | DXT1/3/5 blocks |
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence |
-| Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops, waits, threads, short-circuit, includes, runaway loops, `killthread` |
-| Script world | `src/arena/script/acting.rs` (tests module) | Moves, binds, triggers (once, multiple, use), targets, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics |
+| Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow` |
 | Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera |
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full |
 | Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files, state-machine parsing, vision, friends, AI off |
@@ -63,8 +65,10 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 | Scripts | `arenavm --data <discs> --arena-script-check` | Compiles every `.scr`, then runs each level's script for 90 s at 20 steps a second with the player standing at the start. | Counts of scripts compiled, levels run, threads waiting, runaway loops, and **the worklist**: commands not implemented, most used first, and commands left for later phases. |
 | Script trace | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | The same, for one map, printing what each character is doing every 5 s. | Read the trace. |
 | Saves | `arenavm --data <discs> --arena-save-check` | For each level: run 400 steps, save, write JSON, read it back, restore into a fresh level, compare threads and entity positions, run 200 more. | `N levels saved and restored; 0 differ`. |
-| Fight | `arenavm --data <discs> --arena-fight-check <map>` | Gives the player the compression rifle (`models/weapons/worldmodel-compressionrifle.tik`), places the eye beside the nearest live enemy within 1500 units, and fires for 120 s. | A line with shots, hits, enemies dead, clip and player health. |
-| Visit | `arenavm --data <discs> --arena-visit-check <map>` | Walks the player into each trigger in turn, nearest first, pressing Use every 2 s, holding puzzles, keeping health at 100. Prints objectives and threads as they happen. Stops after 900 s or 45 s with nothing new. | `<map>: reached its exit`; otherwise where it stopped and which threads wait. |
+| Fight | `arenavm --data <discs> --arena-fight-check <map>` | Gives the player the compression rifle (`models/weapons/worldmodel-compressionrifle.tik`), places the eye 80 units from the first live, mortal enemy, coming round from each of four sides in turn, and fires for 120 s or until the level changes. | A line with shots, hits, enemies dead, clip and player health; `level ends: <map>` if the fight's thread changes level. |
+| Visit | `arenavm --data <discs> --arena-visit-check <map[$spot]>` | Arrives at the default start or the named one, then walks the player into each trigger in turn, nearest first (and doors and consoles a script hooked a use thread to), pressing Use every 2 s, holding puzzles, keeping health at 100; once all are visited, into the level's `trigger_changelevel`. Prints objectives and threads as they happen. A script's `map` or `disconnect` console command ends the level. Stops after 900 s, or 45 s with nothing new (240 s while a scene runs). | `<map>: reached its exit`; otherwise where it stopped and which threads wait. |
+| Visit, following levels | `ARENAVM_VISIT_LEVELS=n arenavm --data <discs> --arena-visit-check <map>` | The same, then follows the next n level changes, carrying `game.` variables. | One `reached its exit` per level. |
+| Visit, fighting | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check <map>` | Also, once a second, kills the nearest live enemy within 2000 units or shoots the nearest target once (a thing with an `ondamage` thread or `triggerondeath`). Prints `kills <name>`. | As for Visit; used by the gate. |
 | Path | `arenavm --data <discs> --arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` | Runs the real player physics along a line for 4 s: walk, crouch, or jump once `at` units along. `climb <seconds>` pushes forward on a ladder, then lets go for two. | How far it went, where it ended, the highest point, the hardest landing and its damage. |
 | Model | `arenavm --data <discs> --arena-model <path.tik>` | Explains how one TIKI definition loads: skeleton, scale, clips, surfaces. | Read the output. |
 | List | `arenavm --data <discs> --list` | Prints the map names. | — |
@@ -86,15 +90,27 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
 | `ARENAVM_GIVE` | TIKI path | Starts with that weapon in hand |
 | `ARENAVM_FIRE` | any | Holds the primary trigger |
+| `ARENAVM_AIM` | any | Each frame, turns the view to the nearest live enemy or target in sight within 4096 units (`World::aim_point`); with `ARENAVM_FIRE` it plays shooting galleries |
 | `ARENAVM_MENU` | screen name | Opens that `.urc` screen at start |
 | `ARENAVM_HOME` | folder | Where saves, settings, bindings and dumps go |
 | `ARENAVM_PROBE` | `"px py ..."` | With **T** or at the last frame, names the material at those window fractions |
+
+`--map name$spot` arrives at the named player start, as a level change with a spawn spot does.
+With `--frames`, the last line reads `At the end: <map> at <t> s of play, <shots> shots, <hits>
+hits, player at …, objectives …`; a run that disconnects to the menu prints where it ended and
+stops.
 
 Example from `ARENAVM.md`: stand somewhere, press Use at 2 s, and print the feet every frame.
 
 ```sh
 ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 \
   arenavm --data <discs> --map <map> --frames 1000
+```
+
+And play a shooting gallery in the real game loop, facing each target in turn:
+
+```sh
+ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map ent-training4 --frames N
 ```
 
 ## Hand tests

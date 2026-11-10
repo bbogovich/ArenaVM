@@ -16,10 +16,12 @@ death. Inventory and the game's `game.` variables carry from level to level.
   notice (`savestate::blocked`).
 - **Loading** (`load_save` → `load_level` → `restore`): the saved map is loaded fresh from the
   discs, then `savestate::apply` puts the saved state into it, doors and the camera are restored,
-  and the player stands at the saved feet.
+  and the player stands at the saved feet. The freshly loaded level's arrival thread (its
+  player start's `thread`, see [spawn spots](spawn-spots.md)) is dropped, so only the saved
+  threads run.
 - **Between levels** (`Carry`): health (at least 1), armour, weapons, the current weapon, ammunition
   pools, clips and `game.` variables go with the player, on top of whatever the new level's
-  script gives.
+  script gives. See [game variables](game-variables.md).
 
 ## Where
 

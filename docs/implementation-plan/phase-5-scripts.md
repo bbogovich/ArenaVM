@@ -18,6 +18,7 @@ Level scripts run; cameras and cutscenes play.
 | Cooperative thread VM | `src/arena/script/vm.rs` |
 | The world scripts act on: entities, motion, triggers, camera, fades, dialogue | `src/arena/script/world.rs` |
 | `--arena-script-check` and `ARENAVM_TRACE` | `src/arena/script/mod.rs` |
+| After 0.8.6: `game.` variable scope (`ce446af`), looping target chains stopped (`53d498d`), `do … while` (`3801d26`) | `src/arena/script/world.rs`, `lang.rs` |
 
 Result: all 245 scripts compile (4 functions in one fail and do nothing), and 84 of 85 levels run
 theirs. Scripts show and hide things, move them, fire triggers, stage camera scenes with

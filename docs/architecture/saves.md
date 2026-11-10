@@ -19,7 +19,7 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `feet`, `yaw`, `pitch` | The player |
 | `health`, `armor`, `weapons`, `current`, `ammo`, `clips` | The arsenal (weapons by path) |
 | `objectives` | Shown, complete, failed |
-| `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` |
+| `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` (`#[serde(default)]`, so older saves load) |
 | `cinematic`, `frozen` | World flags |
 | `vm` | `VmState`: every thread's frames, stack and wait |
 | `ents` | Per entity `EntState`: name, class, place, rotation, flags, threads, target, keys, motion, binds, durability, `ActorState` |
@@ -53,12 +53,18 @@ flowchart TD
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
-    FL --> AP["apply: entities, actors, variables<br/>(old saves sorted by name), threads"]
+    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), threads"]
     AP --> D["doors, camera, feet + 0.5"]
 ```
 
 Names: `quick` (F5/F9), `auto` (written at every level change), and names chosen on the save
 screen. `list` gives saves most recent first.
+
+`apply` clears `World::start_threads` first: loading a level queues its player start's thread
+(`World::arrive`, see [spawn spots](../features/spawn-spots.md)), but a restored level has
+already arrived, so only the saved threads run. Script-set death threads and group ids
+(`killthread`, `setgroupid`, `groupdeaththread`) and spawner commands are entity keys, so they are
+saved with `EntState`'s keys.
 
 ## Key Symbols
 
@@ -92,6 +98,8 @@ pub fn list() -> Vec<String>;
 | Symptom | Check |
 |---|---|
 | A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. |
+| A level's set-up runs again after loading | `apply` should have cleared `start_threads` (since `1ffd7d8`). |
+| Story state lost after loading | Check the save's `game_vars`; a pre-`ce446af` save has them in `level_vars` under `game.` names, sorted on load. |
 | "This save is from a different version" | `version` is not 1. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |
 | Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |

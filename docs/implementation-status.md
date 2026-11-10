@@ -1,6 +1,6 @@
 # Implementation status
 
-What is built, per phase, as of `arenavm` at `ce446af` (engine version 0.8.6, 2026-11-10). The
+What is built, per phase, as of `arenavm` at `7e1b76e` (engine version 0.8.6, 2026-11-10). The
 source of truth for results is `ARENAVM.md` on the code branch; this page restates it with the
 measured figures and groups the known gaps.
 
@@ -13,15 +13,27 @@ measured figures and groups the known gaps.
 | [2 Models](implementation-plan/phase-2-models.md) | `ArenaVM-ef2-0.3.0` | Done | Props and characters placed and animated |
 | [3 Extractor](implementation-plan/phase-3-extractor.md) | `ArenaVM-ef2-0.4.0` | Done for X1, X2 | Checked in Blender 5.2; not yet in Godot |
 | [4 Walk](implementation-plan/phase-4-walk.md) | `ArenaVM-ef2-0.5.0` to `0.5.2` | Done, with gaps | Player stands and walks on 83 of 85 maps; terrain; doors; music and ambient sound. 0.5.1: no double-drawn baked props; vertex light overbright. 0.5.2: own head meshes |
-| [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs |
-| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire |
-| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.6` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved |
+| [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs. After 0.8.6: `do … while`; looping target chains stop |
+| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire. After 0.8.6: every character can die; death and group death threads; `spawnnow` |
+| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.6` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved; spawn spots and start threads; `triggerondeath`, `killtarget`, `followpath` for things |
 | [8 Modding](implementation-plan/phase-8-modding.md) | — | Not started | Provenance stamp in exports only |
 | [9 More games](implementation-plan/phase-9-more-games.md) | — | Not started | `IBSP` v46 layout implemented, never run on real data |
 
 **No whole mission has been played through.** Everything is implemented but checked piece by
-piece and with captures; expect scripts that wait for something not implemented. The training
-levels `ent-training1` to `3` reach their exits in `--arena-visit-check` (part of the gate).
+piece and with captures; expect scripts that wait for something not implemented.
+
+### Levels that reach their exit without hands
+
+As of `7e1b76e`, from the commit messages on the code branch:
+
+| Run | Levels | Notes |
+|---|---|---|
+| Gate: `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` | `ent-training1` to `ent-training4`, `m0-intro`, `credits` | Part of `scripts/check.sh` |
+| `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` | `m1l1a-borg_sphere` (to `m1l1b` at 138 s), `secret1`, `secret3`, `m6-deck1_bridge_redalert` (to `m6-exterior`) | Not in the gate |
+| `--arena-fight-check` | `ent-training_weap1` to `_weap4` | End with a level change |
+| Real game loop, `ARENAVM_AIM=1 ARENAVM_FIRE=1 --map ent-training4` | `ent-training4` through `m0-intro` into `m1l1a` | Both target waves shot |
+| Real game loop, `--map credits` | `credits` | Disconnects to the menu at 266.5 s |
+| `--arena-visit-check m5l1b-drull_ruins1` | Runs to 128 s | Before `53d498d` it overflowed its stack |
 
 ## Known gaps
 
@@ -47,7 +59,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Weapons | No charge-up, spread patterns, zoom, tricorder view modes, muzzle flashes, impact effects or knockback; pool size 400 is provisional; skill level not applied |
 | Terminals | `dispenser_instant` taken to mean one press runs to full (inferred) |
 | Menus | Video and audio settings do nothing; sticks fixed to left/right; models behind menus not drawn; simple save and load lists; no multimatch |
-| Saves | Not during scenes; state machines restart on load; motion in progress finishes at once |
+| Saves | Not during scenes; state machines restart on load; motion in progress finishes at once; a thing following a path (`followpath`) is not saved mid-path |
 
 ### Characters
 
@@ -55,6 +67,8 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 |---|---|
 | AI first pass | Strafing, cover, dodging, alarms, leaps and teleports hold position. Conditions about bone damage, damage type, incoming fire or being in the way are false, so pain reactions, cover and some bosses don't work |
 | Shots | Instant lines from chest height, fixed 50% accuracy; no projectiles, grenades or beams |
+| Paths | `followpath` moves things, not characters |
+| Group death thread | When members were told different threads, the last one told wins (inferred) |
 | Aiming | The whole body and head turn; arms don't aim up or down |
 | Clip effects | Emitters, tag spawns, attached models and render effects on clips don't run |
 | Vertex-animated props | Switch clips with no events |
@@ -74,7 +88,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 
 | Gap | Detail |
 |---|---|
-| Unimplemented commands | Listed by `--arena-script-check` |
+| Unimplemented commands | Listed by `--arena-script-check`. Per `KNOWN_ISSUES.md`: `branchdialog`, `useentity`, `getstage`, `snipeenemy` |
 | One script | Four functions in `m7l1b-attrexian_colony.scr` don't compile; cause unknown |
 
 ### Extractor and platforms

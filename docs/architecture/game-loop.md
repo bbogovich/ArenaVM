@@ -17,9 +17,11 @@ Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
 ## Architecture Overview
 
 `Level` holds everything that belongs to the map being played and is replaced whole on a level
-change: the `Scene`, the `Movers`, the script `World`, the `Vm`, and the `Player`.
-`load_level` builds it: scene, movers, `script::start_level` (world, cast and script), collision,
-the player at the map's start, live bodies dressed, one `acting::tick` to pose everyone.
+change: the `Scene`, the `Movers`, the script `World`, the `Vm`, the `Player`, and `arrival`
+(where the player arrived: eye and facing). `load_level(name)` builds it: scene, movers,
+`script::start_level` (world, cast and script), `World::arrive` at the `$spot` in `name` or the
+default start (falling back to `Bsp::spawn`), collision, the player at that eye, live bodies
+dressed, one `acting::tick` to pose everyone. `start(level)` makes the camera from `arrival`.
 
 ### Logic flow: a frame
 
@@ -32,10 +34,11 @@ flowchart TD
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
     F --> G["landing → hard_landing damage + sound"]
     E & G --> H["tick_puzzle, tick_dispensers, teleports (hook)"]
-    H --> I["weapons: fire, cycle, warpinv, reload; tick_view"]
+    H --> AIM["ARENAVM_AIM: face World::aim_point"]
+    AIM --> I["weapons: fire, cycle, warpinv, reload; tick_view"]
     I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
     J --> K["events → audio, subtitles, doors, music"]
-    K --> L["player_warp; next_level → carry inventory and game. variables"]
+    K --> L["player_warp; next_level → carry inventory and game. variables;<br/>keep the $spot to arrive at"]
     L --> M["death/failure → death thread → missionfailure screen after 2 s"]
     M --> N["interface words: map, quit, disconnect, load, save, serverthreadtorun"]
     N --> O["quick save F5 / quick load F9"]
@@ -77,9 +80,16 @@ player stops. Scripts lock, open and close doors through `World` events.
 ### Level changes and what carries
 
 A level ends when a trigger or script sets `World::next_level`, the interface asks for `map`, or
-the player walks into a level exit. A `$spot` suffix on the map name is dropped. `Carry` takes
-health, armour, weapons, current weapon, ammunition pools, clips and `game.` variables into the
-new level, on top of what its script gives. Each level change writes the `auto` save.
+the player walks into a level exit. A `$spot` suffix on the map name is kept in `arrive_at` and
+passed to `load_level`, so the player arrives at that named start and its thread runs
+([spawn spots](../features/spawn-spots.md); until `1ffd7d8` the suffix was dropped). `--map
+name$spot` does the same for the first level. `Carry` takes health, armour, weapons, current
+weapon, ammunition pools, clips and `game.` variables into the new level, on top of what its
+script gives ([game variables](../features/game-variables.md)). Each level change writes the
+`auto` save.
+
+When the loop runs with `--frames` and the game disconnects to the menu, it prints the map and
+time it ended at and returns, as there is no one to use the menu.
 
 ## Key Symbols
 
@@ -87,7 +97,7 @@ new level, on top of what its script gives. Each level change writes the `auto` 
 |---|---|---|
 | `run` | `viewer.rs` | The loop (async; macroquad) |
 | `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
-| `Level`, `load_level`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state |
+| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
 | `Carry` | `viewer.rs` | What travels between levels |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
@@ -121,7 +131,8 @@ impl Door {
 | Symptom | Check |
 |---|---|
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
 | A map won't draw or stand | `--arena-sweep <folder>`, `--arena-walk-check`. |
 | "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |
 | Jump to another map | F1, then backquote for the list, or `[` and `]`. |

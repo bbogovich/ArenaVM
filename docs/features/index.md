@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `ce446af`; anything inferred or assumed is marked so.
+against `arenavm` at `7e1b76e`; anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -17,6 +17,9 @@ against `arenavm` at `ce446af`; anything inferred or assumed is marked so.
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
 | Saves | 7 | 0.8.0, `ce446af` | [saves](saves.md) |
+| Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
+| Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
+| Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e` | [death-threads](death-threads.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

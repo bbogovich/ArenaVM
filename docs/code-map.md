@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `ce446af`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `7e1b76e`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -24,11 +24,11 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::actors::fsm` | `src/arena/actors/fsm.rs` | Parses `.st` state machines and shared `.ai` parts |
 | `arena::actors::nav` | `src/arena/actors/nav.rs` | Path-node graph, edges tested on first use, routes, helper nodes |
 | `arena::actors::cin` | `src/arena/actors/cin.rs` | `.cin` armature cinematics and `.kfc` camera paths |
-| `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check`, `--arena-path-check` |
+| `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check` |
 | `arena::script::lang` | `src/arena/script/lang.rs` | Level-script lexer and parser to bytecode |
 | `arena::script::vm` | `src/arena/script/vm.rs` | Cooperative threads; `Host` trait; save snapshot |
-| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, fades, dialogue timing, variables, events |
-| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands; per-frame characters and cinematics; harm |
+| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, fades, dialogue timing, variables (level and game), arrival at a player start, deaths, events |
+| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands; per-frame characters and cinematics; harm; spawners |
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, ammunition pools, clips, projectiles, pickups, terminals |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
