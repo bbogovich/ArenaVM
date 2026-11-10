@@ -15,7 +15,8 @@ How to read the tables:
 - **Health**: "TIKI" is the `health` key in the TIKI and its includes; "gdb" is the `health` field of
   the character's `archetype` in `global/gameplay.gdb`. They often differ. Which one the original
   uses is not established; the `processgameplaydata` command in the aidata TIKIs suggests the gdb
-  value is applied (inferred). ArenaVM uses the TIKI value, else 100.
+  value is applied (inferred). ArenaVM uses the gdb value, else the TIKI's, else 100; a map key or
+  a script's `health` still overrides it.
 - **Levels** come from the entity lumps (placed or `func_spawn` / `script_model` with a `char/`
   model), script spawns (`globalCommon_SpawnActor`, `.modelname(...)`, spawn helpers) and cinematic
   casts. `ent-deck8` entries are the chess-piece models in the IGM 8 secret room, not fights.
@@ -76,7 +77,7 @@ The loading texts call them Exomorphs; the scan strings call each "Hostile Alien
 | M8 mortar | `idryll-m8-rebel-mortar-*` | `IdrM8/MS_IdrM8_Rebel_Mortar.st` | `IdryllMortar` | 40 | m8l1a, m8l1b |
 
 All Idryll actor weapons fire projectiles (`projectile/projectile_idryll_*.tik`). None of these
-TIKIs sets `health`, so ArenaVM gives them 100.
+TIKIs sets `health`; ArenaVM gives them their gdb figure.
 
 ## Mercenaries and Klingons (mission 9, weapons training)
 
@@ -165,8 +166,8 @@ Other gaps that apply to every enemy:
 
 - Pain reactions are mostly missing: `PAIN`-type conditions are true only after a hit, and
   bone, region and damage-type conditions are false (ARENAVM.md).
-- Health comes from the TIKI or is 100; the `gameplay.gdb` figures above are not read. So a Stalker
-  has 40 rather than 1800, and an Idryll rebel 100 rather than 75–120.
+- Health and `visiondistance` come from the `archetype` in `gameplay.gdb` (the Stalker has 1800,
+  not its TIKI's 40). Its `fov`, `playerhatemodifier` and per-damage-type `PainChance` aren't used.
 - `--arena-script-check` counts AI commands from scripts that aren't implemented: `ai command:
   flags` (60, 6 levels), `immortal` (6), `remove` (3), `setmyarmormultiplier` (3).
 - The check's 90-second run left 32 characters fighting at the end, and the standing player took

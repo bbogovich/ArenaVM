@@ -165,6 +165,14 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
             _ => {}
         }
     }
+    // The gameplay database's entry for the definition's `archetype` overrides the definition's
+    // own figures, which are often stale (the Stalker's says 40 where its archetype says 1800).
+    // Map keys and scripts still have the last word.
+    let archetype = rig.server.iter().rev().find(|(c, _)| c == "archetype").and_then(|(_, a)| a.first()).and_then(|a| world.gameplay.object(a)).cloned();
+    if let Some(health) = archetype.as_ref().and_then(|o| o.number("health")).filter(|h| *h > 0.) {
+        actor.health = health;
+        actor.max_health = health;
+    }
     let rest = clip.map(str::to_owned).filter(|c| rig.clips.contains_key(&c.to_ascii_lowercase()));
     let rest = rest.or_else(|| actor.rest_clip());
     actor.hold = None;
@@ -183,6 +191,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
                 ("visiondistance", Some(v)) => brain.vision = v,
                 _ => {}
             }
+        }
+        if let Some(v) = archetype.as_ref().and_then(|o| o.number("visiondistance")) {
+            actor.brain.as_mut().expect("just made").vision = v;
         }
     }
     actor.skin(None, 0., false);

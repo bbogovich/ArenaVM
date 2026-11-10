@@ -34,6 +34,7 @@ pub fn compile_script(assets: &mut Assets, path: &str) -> Result<lang::Program> 
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>) {
     let mut world = World::new(map);
     world.map_name = name.to_ascii_lowercase();
+    world.gameplay = std::rc::Rc::new(crate::arena::gameplay::Gameplay::load(assets));
     acting::place_cast(&mut world, assets, map);
     let path = format!("maps/{name}.scr");
     let vm = if assets.contains(&path) {

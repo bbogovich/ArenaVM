@@ -198,6 +198,8 @@ pub struct World {
     pub secrets: std::collections::BTreeSet<String>,
     /// Secret areas (`trigger_secret`) found on this level.
     pub secret_areas: u32,
+    /// The gameplay database, which characters' `archetype` names their health and sight from.
+    pub gameplay: std::rc::Rc<crate::arena::gameplay::Gameplay>,
 }
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the

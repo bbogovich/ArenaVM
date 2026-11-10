@@ -17,7 +17,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Gap | Effect |
 |---|---|
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
-| Enemy health comes from the TIKI or 100, not `global/gameplay.gdb` | Many enemies are far weaker than in the original (the Stalker: 40 against 1800) |
 | Tricorder minigames, scan | Puzzles are solved by holding Use. The tricorder opens and plays its scan clips, and its alternate fire steps through the view modes the level gives (tinted view; `viewmode` entities show only in theirs), but the scan, radar and screen skins do nothing, and view modes aren't kept in saves |
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |

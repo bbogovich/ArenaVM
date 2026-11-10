@@ -204,7 +204,13 @@ none is available here yet.
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,
   characters don't take cover, and bosses that depend on those won't behave. Characters' bullets
   are instant shots from about chest height, shown by their weapon's own effects (a line if it has
-  none). Tuning such as accuracy (a fixed 50%) and vision range is provisional.
+  none). Tuning such as accuracy (a fixed 50%) is provisional.
+- Gameplay databases (`global/*.gdb`) are read. A character's `archetype` there gives its health
+  and vision distance, over its definition's own figures (Elite Force II's Stalker: 1800 against
+  its definition's 40); map keys and scripts still override. Not used yet: field of view, how much
+  enemies prefer the player, pain chances, skill-level damage scales, and the weapon objects,
+  whose figures differ a little from the weapon definitions that ArenaVM uses (the burst rifle's
+  bullet does 13 in its definition, 15 in the database; which the original uses isn't known).
 - Character aiming turns the whole body and head; arms don't aim up or down.
 - Effects on clips run for every model on a skeleton, characters and props as well as weapons:
   a clip's spawn and beam blocks, and the emitters its `emitteron` events start (projectiles run

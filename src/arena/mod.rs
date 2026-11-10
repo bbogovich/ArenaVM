@@ -2,6 +2,7 @@
 //! `main.rs`; this module is reached first and hands back when the data is Alice's.
 pub mod actors;
 pub mod extract;
+pub mod gameplay;
 pub mod gltf;
 pub mod models;
 pub mod movers;
