@@ -27,6 +27,8 @@ Play a mission start to finish, then the campaign.
 | after 0.8.6 (`53d498d`) | Target chains that loop back on themselves stop | [level scripts](../architecture/level-scripts.md#triggers) |
 | after 0.8.6 (`3801d26`) | `do … while` compiles | [level scripts](../architecture/level-scripts.md#compiling) |
 | after 0.8.6 (`7e1b76e`) | `triggerondeath`, `killtarget`, `followpath` for things; `ARENAVM_AIM`; the gate runs training 1–4, `m0-intro` and `credits` to their exits | [death threads and spawning](../features/death-threads.md), [testing](../testing.md) |
+| after 0.8.6 (`ad04fa1`) | Branching dialogue on the game's `branchdialog` screen; `ARENAVM_CHOICE` | [branching dialogue](../features/branching-dialogue.md) |
+| after 0.8.6 (`4650e3f`) | Scene cameras keep the 4:3 height on wide windows; `ARENAVM_TRACE_VIEW` | [script cameras](../features/script-cameras.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
 piece. As of `7e1b76e` the opening runs without hands from the training levels through

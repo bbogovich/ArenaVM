@@ -1,6 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `7e1b76e`.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `578ec73`.
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -12,23 +12,23 @@ Modules are grouped by who wrote them and who uses them:
 | Module | File | What it does |
 |---|---|---|
 | `arena` | `src/arena/mod.rs` | Entry for every game but Alice: option parsing (`Args`), `command`, `maps`, `--arena-check` |
-| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera, doors, level changes, death, saves, menus, overlay, dump; `--arena-sweep`, `--arena-walk-check` |
+| `arena::viewer` | `src/arena/viewer.rs` | The game loop: player, camera (scene fov kept at 4:3 height), doors, level changes, death, saves, menus, conversation choices, overlay, dump; `--arena-sweep`, `--arena-walk-check` |
 | `arena::movers` | `src/arena/movers.rs` | Doors, teleporters and level exits from the map's own keys |
 | `arena::models` | `src/arena/models.rs` | Full TIKI dialect; which model an entity draws; skeletons with surface replacements; vertex clips; `--arena-model` |
-| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, bitmap fonts, string table, settings, Windows-1252 text |
+| `arena::ui` | `src/arena/ui.rs` | `.urc` screens, HUD, the conversation choice screen (`push_choice`), bitmap fonts, string table, settings, Windows-1252 text |
 | `arena::bindings` | `src/arena/bindings.rs` | Primary, alternate and controller key for each game command; `bindings.cfg` |
 | `arena::extract` | `src/arena/extract.rs` | The asset extractor: glTF scenes, PNG textures, audio, manifest, provenance stamp |
 | `arena::gltf` | `src/arena/gltf.rs` | Small glTF 2.0 binary writer; Z-up units to Y-up metres |
 | `arena::actors` | `src/arena/actors/mod.rs` | `Actor`: clip tracks, crossfades, walking, turning, head, morphs, lip-sync, blinking, skinning |
-| `arena::actors::rig` | `src/arena/actors/rig.rs` | `Rig`: skeleton, clips with events, `.skm` morphs, expressions, aliases, spawn commands |
+| `arena::actors::rig` | `src/arena/actors/rig.rs` | `Rig`: skeleton, clips with events, `.skm` morphs (untouched vertices `-1`), expressions, aliases, spawn commands |
 | `arena::actors::fsm` | `src/arena/actors/fsm.rs` | Parses `.st` state machines and shared `.ai` parts |
 | `arena::actors::nav` | `src/arena/actors/nav.rs` | Path-node graph, edges tested on first use, routes, helper nodes |
 | `arena::actors::cin` | `src/arena/actors/cin.rs` | `.cin` armature cinematics and `.kfc` camera paths |
 | `arena::script` | `src/arena/script/mod.rs` | `start_level`, `step`; `--arena-script-check`, `--arena-save-check`, `--arena-fight-check`, `--arena-visit-check` (with `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`), `--arena-path-check` |
 | `arena::script::lang` | `src/arena/script/lang.rs` | Level-script lexer and parser to bytecode |
 | `arena::script::vm` | `src/arena/script/vm.rs` | Cooperative threads; `Host` trait; save snapshot |
-| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, fades, dialogue timing, variables (level and game), arrival at a player start, deaths, events |
-| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands; per-frame characters and cinematics; harm; spawners |
+| `arena::script::world` | `src/arena/script/world.rs` | What scripts act on: entities, motion, triggers, camera, fades (and what is fading, for drawing), dialogue timing, conversation choices (`.blg`), variables (level and game), arrival at a player start, deaths, events |
+| `arena::script::acting` | `src/arena/script/acting.rs` | Character commands (paths included); per-frame characters and cinematics; harm; spawners |
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, ammunition pools, clips, projectiles, pickups, terminals |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
@@ -47,7 +47,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms, conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, live characters | yes |
+| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, live characters, entity fades | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |

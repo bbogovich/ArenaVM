@@ -80,6 +80,24 @@ invented; a few decorative scrolling layers that exist only on the multitexture 
 
 Placed models are lit at full brightness; the map's light grid is not read yet (known gap).
 
+### Entity fades
+
+Since `1473278` the arena game loop sets `Scene::fades` each frame from `World::fades()`: the
+renderer ids of models and characters a script has made part see-through, with their opacity,
+sorted by id. `Scene::draw` looks each batch up (binary search) and draws a batch with opacity
+below 1 in the transparent pass, not the opaque one, with `DrawContext::fade` set. In
+`draw_batch` each of its layers then goes through `render_fx` as Alice's translucent skins do:
+
+| Layer | Drawn as |
+|---|---|
+| Opaque | Alpha blended; vertex alpha × opacity |
+| Already blended | Its own blend; vertex alpha × opacity |
+| Multiplying (`Filter`, `DoubleFilter` and their factor forms) | Faded towards the blend's neutral colour by `render_fx::filter_fade` |
+| All | No alpha test, no depth write, no depth-equal test |
+
+Alice never sets `Scene::fades`, so its drawing is unchanged; `filter_fade` is the same function
+Alice's skins use (`skin_timed`). Feature page: [fading](../features/fading.md).
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -94,6 +112,8 @@ Placed models are lit at full brightness; the map's light grid is not read yet (
 | `load_layers`, `world_stages` | `render.rs` | Stage handling, late lightmap |
 | `Scene::draw`, `draw_overlay`, `add_live`, `play_vertex_clip`, `set_overlay` | `render.rs` | Per-frame drawing; live characters; the weapon viewmodel drawn on top |
 | `DrawStats` | `render.rs` | Batches, culled, triangles |
+| `Scene::fades`, `DrawContext::fade` | `render.rs` | Models part way through fading, by id; the opacity of the batch being drawn |
+| `render_fx::filter_fade` | `render_fx.rs` | How far a multiplying layer fades to neutral at an opacity |
 | `render_fx::begin_view`, `submit`, `finish`, `pass`, `register`, `skin` | `render_fx.rs` | The transparent queue |
 | `depth_read_only` | `render.rs` | Works round miniquad 0.4.8's depth-mask handling for transparent passes |
 
@@ -114,10 +134,15 @@ impl Scene {
     pub fn add_live(&mut self, assets: &mut Assets, id: usize, rig: &Rig) -> Vec<LiveHandle>;
     pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool;
 }
+pub struct Scene {
+    // …
+    pub fades: Vec<(usize, f32)>,   // (batch id, opacity), sorted by id; only the arena path sets it
+}
 // render_fx.rs
 pub fn begin_view(camera: &Camera3D, time: f32, atmosphere: &Atmosphere, fullbright: bool);
 pub fn submit(passes: Vec<Pass>, transparent: bool);
 pub fn finish() -> (usize, usize);
+pub fn filter_fade(blend: Blend, alpha: f32) -> f32;
 ```
 
 `transforms` holds `(batch id, position, rotation)` for every moved model, from
@@ -132,4 +157,6 @@ pub fn finish() -> (usize, usize);
 | Lighting looks wrong | **F2** toggles full bright. Compare with the material's stages: is the lightmap stage late? |
 | Transparent things missing | Before 0.8.2 transparent surfaces were silently dropped; they go through `render_fx` now. |
 | Flicker on props | Models the map compiler already baked in must not be drawn again (`models::baked_into_map`, fixed in 0.5.1). |
+| A fading character draws solid, or hides what is behind it | Is it in `Scene::fades`? Ids must be sorted (`World::fades` sorts and dedups). A fading batch must be in the transparent pass, with no depth write. |
+| A dark outline where something faded out | A multiplying layer not faded to neutral: `filter_fade` covers `Filter`, `DoubleFilter` and their factor forms. |
 | A map draws badly on the GPU but loads | `--arena-sweep <folder>` writes a capture per map. |

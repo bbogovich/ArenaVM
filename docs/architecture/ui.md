@@ -61,6 +61,18 @@ flowchart TD
 Level scripts send interface commands too (`World::ui_commands`). Screens a script opened, such
 as the credits' pages, don't pause the game (`Ui::scripted`); screens the player opened do.
 
+### Conversation choices
+
+Since `ad04fa1`, a level's `branchdialog` leaves a choice waiting (`World::branch`), and the game
+loop opens it with `Ui::push_choice(question, options)`. That copies the game's own
+`branchdialog` screen, puts the question on its `branchquestion` label, gives each
+`branchoption<n>` button the n-th option's text and, as its `serverthreadtorun`, the option's
+thread, and drops buttons past the last option. The copy is pushed as a script-opened screen
+(`Ui::scripted`), so the level keeps running, and focus is cleared (`Ui::clear_focus`) so a
+controller starts from nothing chosen. A button press hands back `serverthreadtorun <thread>`;
+the game loop runs the thread, which clears the choice. With `ARENAVM_CHOICE=<n>` the screen is
+never shown. Feature page: [branching dialogue](../features/branching-dialogue.md).
+
 ### Settings and bindings
 
 | Store | Where | Format | Defaults |
@@ -83,8 +95,9 @@ have. Used for every script, menu and string file.
 |---|---|---|
 | `Ui` | `ui.rs` | Specs, images, fonts, strings, menu cache, stack, HUDs, focus, bindings, settings |
 | `Ui::load`, `menu`, `push`, `run`, `draw`, `draw_menus_only` | `ui.rs` | Load, find and open screens, run commands, draw |
-| `Ui::navigate`, `press`, `capture` | `ui.rs` | Controller focus; key capture on the controls screen |
-| `Menu`, `Widget`, `parse` | `ui.rs` | A `.urc` screen and its widgets |
+| `Ui::navigate`, `press`, `capture`, `clear_focus` | `ui.rs` | Controller focus; key capture on the controls screen |
+| `Ui::push_choice` | `ui.rs` | The `branchdialog` screen filled with a conversation choice |
+| `Menu`, `Widget`, `Widget::server_thread`, `parse` | `ui.rs` | A `.urc` screen and its widgets; the level thread a button runs |
 | `parse_strings`, `Ui::say` | `ui.rs` | String table; `$$Key$$` to words |
 | `Settings`, `SETTING_DEFAULTS` | `ui.rs` | Cvars the menus change |
 | `Stats` | `ui.rs` | What the HUD reads |
@@ -100,6 +113,9 @@ have. Used for every script, menu and string file.
 impl Ui {
     pub fn load(assets: &mut Assets) -> Self;
     pub fn push(&mut self, assets: &mut Assets, name: &str) -> bool;     // false: no such screen
+    pub fn push_choice(&mut self, assets: &mut Assets, question: &str,
+                       options: &[(String, String)]) -> bool;            // (text, thread); false: no screen
+    pub fn clear_focus(&mut self);
     pub fn run(&mut self, assets: &mut Assets, command: &str, out: &mut Vec<Vec<String>>);
     pub fn open(&self) -> bool;
     pub fn capture(&mut self, input: &Input) -> bool;                     // true: waiting for a key
@@ -121,5 +137,6 @@ pub fn game_text(bytes: &[u8]) -> String;
 | A screen doesn't open | Its name may differ from its file: `Ui::menu_files` maps names from first lines. Open it directly with `ARENAVM_MENU=<name>`. |
 | Which screens are open? | The overlay's `menus:` line; scripted screens are marked `(script)`. |
 | Settings or keys look wrong | The F8 dump lists every changed setting and every binding. Delete `settings.cfg` or `bindings.cfg` to return to defaults. |
+| A conversation choice shows no screen | Is `branchdialog` in the data (`ARENAVM_MENU=branchdialog`)? Without it, option 1 is taken. A choice the data doesn't define prints `Branch dialog <name> isn't in the data`. |
 | Odd characters in text | The file was read as UTF-8 instead of through `game_text`. |
 | Known gaps | Video and audio settings do nothing; movement and look sticks are fixed to left and right; models behind menus aren't drawn; multimatch isn't supported. |

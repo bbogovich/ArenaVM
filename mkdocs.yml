@@ -85,6 +85,10 @@ nav:
       - "Game variables": features/game-variables.md
       - "Spawn spots": features/spawn-spots.md
       - "Death threads and spawning": features/death-threads.md
+      - "Lip-sync and face morphs": features/lip-sync.md
+      - "Fading": features/fading.md
+      - "Branching dialogue": features/branching-dialogue.md
+      - "Script cameras": features/script-cameras.md
       - "Extractor": features/extractor.md
   - "Testing": testing.md
   - "Implementation status": implementation-status.md

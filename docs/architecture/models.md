@@ -77,7 +77,7 @@ Added in 0.5.2; it fixed distorted faces.
 | `tan::Model::parse` | `tan.rs` | Vertex-animated mesh |
 | `Rig`, `Rig::load`, `Rig::clip` | `arena/actors/rig.rs` | Character data; clips on first use |
 | `Clip`, `ClipEvent`, `When` | `arena/actors/rig.rs` | Clip with timed commands |
-| `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids and target offsets |
+| `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids (`-1`, untouched, kept as `u32::MAX`) and target offsets |
 | `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line) |
 | `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
 
@@ -107,5 +107,6 @@ pub fn travel_speed(animation: &Animation) -> f32;
 | A model fails or draws nothing | `arenavm --data <discs> --arena-model <path.tik>` explains it: skeleton, scale, first clips, hidden surfaces. `--arena-check` ends with the model census. |
 | Distorted or exploded face | A replacement surface's bones didn't map by name (`skeleton_for`). |
 | A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
+| A face never moves | Its `.skm` didn't load: `ARENAVM_TRACE_FACE` shows `shapes in rig 0`. Before `62df245` every file was refused for its `-1` entries ([lip-sync](../features/lip-sync.md)). |
 | A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |
 | Extra surfaces in exports | Exports show every surface a definition names, including variants hidden at run time (known gap). |

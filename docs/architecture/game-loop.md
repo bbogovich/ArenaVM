@@ -34,19 +34,20 @@ flowchart TD
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
     F --> G["landing → hard_landing damage + sound"]
     E & G --> H["tick_puzzle, tick_dispensers, teleports (hook)"]
-    H --> AIM["ARENAVM_AIM: face World::aim_point"]
+    H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
     AIM --> I["weapons: fire, cycle, warpinv, reload; tick_view"]
     I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
     J --> K["events → audio, subtitles, doors, music"]
     K --> L["player_warp; next_level → carry inventory and game. variables;<br/>keep the $spot to arrive at"]
     L --> M["death/failure → death thread → missionfailure screen after 2 s"]
-    M --> N["interface words: map, quit, disconnect, load, save, serverthreadtorun"]
+    M --> CH["conversation choice: ARENAVM_CHOICE answers,<br/>else Ui::push_choice"]
+    CH --> N["interface words: map, quit, disconnect, load, save, serverthreadtorun"]
     N --> O["quick save F5 / quick load F9"]
     O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
     P --> Q["teleporters, level exits"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
     R --> S["pending level → load_level; autosave 'auto'"]
-    S --> T["camera: script view or player; draw world,<br/>characters, viewmodel, HUD, menus, overlay"]
+    S --> T["camera: script view (fov at 4:3 height) or player;<br/>Scene::fades; draw world, characters, viewmodel,<br/>HUD, menus, overlay; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -67,6 +68,21 @@ flowchart LR
     W -->|"view() during scenes"| CAM
     CAM --> SC
 ```
+
+### Scene cameras
+
+When a script camera or cinematic holds the view (`World::view()`, ignored while flying), its fov
+is horizontal across the games' 4:3 screen. The loop converts it to macroquad's vertical fov
+with `aspect = min(window width / height, 4/3)`: `fovy = 2·atan(tan(fov/2) / aspect)`, the fov
+clamped to 10–150°. A window wider than 4:3 keeps the 4:3 height and shows more at the sides
+(Hor+), and the letterbox bars cover what they did on 4:3. Until `4650e3f` the window's own
+aspect was used, which cropped every scene top and bottom on a wide window. The player's own
+view is a vertical 75° (`ARENAVM_FOV` changes it for checks). See
+[script cameras](../features/script-cameras.md).
+
+Each frame, before drawing, the loop also hands the scene the entities part way through a fade
+(`level.scene.fades = level.world.fades()`; [fading](../features/fading.md)), and shows any
+waiting conversation choice ([branching dialogue](../features/branching-dialogue.md)).
 
 ### Doors
 
@@ -99,6 +115,7 @@ time it ended at and returns, as there is no one to use the menu.
 | `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
 | `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
+| `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer.rs` | What travels between levels |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue |
@@ -131,7 +148,9 @@ impl Door {
 | Symptom | Check |
 |---|---|
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
-| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
+| Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
 | A map won't draw or stand | `--arena-sweep <folder>`, `--arena-walk-check`. |
 | "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |

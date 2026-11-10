@@ -20,7 +20,9 @@ Crew talk and walk; enemies fight.
 | State machines: parse and run | `src/arena/actors/fsm.rs`, `src/arena/script/brain.rs` |
 | Path-node navigation | `src/arena/actors/nav.rs` |
 | Subtitles | `src/arena/viewer.rs` (`Subtitles`) |
+| After 0.8.6: morph files with untouched vertices read, so lip-sync works (`62df245`); characters fade by opacity (`1473278`); characters follow node paths (`578ec73`) | `src/arena/actors/rig.rs`, `src/render.rs`, `src/arena/script/acting.rs` ([lip-sync](../features/lip-sync.md), [fading](../features/fading.md), [actors](../architecture/actors.md#paths)) |
 
 Result: 1,054 characters across the levels have a state machine; enemies patrol, notice,
-approach and fire. Gaps: many behaviours hold position; conditions about unimplemented things are
+approach and fire. Until `62df245` no character's morph file loaded, so no mouth moved; the developer has since
+confirmed lip-sync by hand. Gaps: many behaviours hold position; conditions about unimplemented things are
 false; all shots are instant lines; effects on clips don't run.

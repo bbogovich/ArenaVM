@@ -34,6 +34,7 @@ flowchart LR
     AC --> ACT["Actor"]
     BR --> ACT
     NAV --> BR
+    SKM[".skm morph files"] --> MP["Morphs::parse (-1: no morph vertex)"] --> RIG
     LIP[".lip files"] --> LP["parse_lip → Lip"] --> ACT
     DLG[".dlg"] --> SUB["subtitles"]
     CIN[".cin + .kfc"] --> CR["CinRun: cast, clips, camera cuts"]
@@ -80,10 +81,36 @@ no projectiles, grenades or beams (known gap).
 
 ### Faces
 
-Morph targets come from `.skm` files. Expressions in the definition name sets of targets. A
-`.lip` file gives a mouth envelope while a line plays (`Actor::speak`). Blinks are scheduled;
-the head turns towards a watch target at up to 360°/s. Speech said twice in quick succession,
-once for the face and once for the sound, plays once.
+Morph targets come from `.skm` files (`Morphs::parse`): a table giving each mesh vertex its
+morph vertex, and each named target's offsets. A vertex no target moves is marked `-1` and kept
+as `u32::MAX`, which finds no delta; until `62df245` such files were refused, so no character
+had targets and no mouth moved. Expressions in the definition name sets of targets with weights.
+
+A line's `.lip` file, found beside its sound (`acting::say`), gives rows of shape names that
+`Actor::face` reaches at 20 a second (`LIP_RATE`): one mouth shape at a time (`is_mouth`),
+`morph_mouth_base` and `morph_eyes_base` to rest, anything else a shape or expression. Shown
+weights ease towards what is asked at `MORPH_RATE` (14 a second). Blinks are scheduled; the head
+turns towards a watch target at up to 360°/s. Speech said twice in quick succession, once for
+the face and once for the sound, plays once. Feature page:
+[lip-sync and face morphs](../features/lip-sync.md).
+
+### Paths
+
+`followpath(path)` and `blindlyfollowpath(clip, flag, path)` on a character (`acting::command`,
+since `578ec73`) walk the chain of nodes that `path` starts, linked by `target`
+(`World::chain_nodes`), as a `Walk` along the node origins, playing `clip` (`walk` when none is
+given; the flag is not read). The walk trusts the path to be clear (`careful: false`). A script
+waiting for the character waits until the end of the path, since a walking character is busy
+(`acting::busy`). A path name with no entity counts in `World::missing_targets`. Things that are
+not characters follow spline paths instead (`Ent::follow`, see
+[death threads and spawning](../features/death-threads.md)).
+
+### Fading
+
+A character's opacity is its entity's (`Ent::alpha`), set by `alpha`, `fadein`, `fadeout`,
+`fade` and `displayeffect TransportIn`/`TransportOut` (1.5 s, `TRANSPORT_TIME`, **assumed**).
+`World::fades` lists every showing entity below full opacity, a character's carried weapon with
+it, for the renderer. Feature page: [fading](../features/fading.md).
 
 ### Death and spawning
 
@@ -106,16 +133,22 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 |---|---|---|
 | `Actor` | `actors/mod.rs` | Tracks, walk, turn, head, face weights, lip, health, actor type, weapons, `brain`, `scripted_until` |
 | `Actor::play`, `play_torso`, `rest`, `morph`, `unmorph`, `speak`, `advance`, `skin` | `actors/mod.rs` | Per-character operations |
+| `Actor::face_report` | `actors/mod.rs` | Mesh height, lip row reached, shapes in the rig and shown, for `ARENAVM_TRACE_FACE` |
+| `Lip`, `is_mouth`, `LIP_RATE` (20), `MORPH_RATE` (14) | `actors/mod.rs` | Lip rows; mouth shapes; rates of the face |
+| `Walk` | `actors/mod.rs` | A walk over a list of points: clip, clip after, careful, stalled |
+| `Morphs`, `Morphs::parse` | `actors/rig.rs` | `.skm` file: per-vertex morph vertex (`u32::MAX` for `-1`), count, targets |
 | `Track` | `actors/mod.rs` | A clip being played: time, looping, events |
-| `parse_lip`, `parse_dialogue` | `actors/mod.rs` | `.lip` envelopes; `.dlg` lines (used for subtitles) |
+| `parse_lip`, `parse_dialogue` | `actors/mod.rs` | `.lip` rows of shapes; `.dlg` lines (used for subtitles) |
 | `StateMap`, `State`, `Rule`, `Cond`, `Call` | `actors/fsm.rs` | Parsed state machine |
 | `fsm::expand`, `parse_packages` | `actors/fsm.rs` | Includes and defines; behaviour packages |
 | `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes |
 | `cin::parse`, `parse_kfc`, `sample` | `actors/cin.rs` | Cinematics and camera samples |
 | `place_cast`, `give_body`, `rig_for`, `spawned` | `script/acting.rs` | Put characters and props in the world |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `script/acting.rs` | Spawners (`func_spawn`): fired, or `spawnnow` |
-| `acting::command` | `script/acting.rs` | Character commands from scripts (`anim`, `walkto`, `runto`, `warpto`, `headwatch`, `morph`, `playdialog`, `ai_on`, `ai_off`, `statemap`, `giveactorweapon`, `actortype`, `health`, …) |
-| `acting::tick`, `report` | `script/acting.rs` | Per-frame running; text report for traces |
+| `acting::command` | `script/acting.rs` | Character commands from scripts (`anim`, `walkto`, `runto`, `warpto`, `headwatch`, `morph`, `playdialog`, `ai_on`, `ai_off`, `statemap`, `giveactorweapon`, `actortype`, `health`, `followpath`, `blindlyfollowpath`, …) |
+| `acting::tick`, `report`, `busy` | `script/acting.rs` | Per-frame running (and `ARENAVM_TRACE_FACE`); text report for traces; walking or turning |
+| `World::chain_nodes` | `script/world.rs` | Nodes linked by `target` from a first node (`pub(super)` since `578ec73`) |
+| `World::fades`, `TRANSPORT_TIME` | `script/world.rs` | What is part see-through, for drawing; transport fade time |
 | `World::hurt`, `hurt_at`, `body_colliders`, `walker_near` | `script/acting.rs` | Harm, bodies for collision, door sensing |
 | `World::died` | `script/world.rs` | Death and group death threads |
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
@@ -137,6 +170,19 @@ impl World {
 // script/world.rs
 impl World {
     pub fn died(&mut self, id: usize);
+    pub fn fades(&self) -> Vec<(usize, f32)>;              // (renderer id, opacity), sorted by id
+    pub(super) fn chain_nodes(&self, first: usize) -> Vec<PathNode>;
+}
+// actors/mod.rs
+impl Actor {
+    pub fn morph(&mut self, name: &str, amount: Option<f32>);
+    pub fn speak(&mut self, lip: Option<Lip>);
+    pub fn face_report(&self) -> String;
+}
+pub fn parse_lip(text: &str) -> Lip;
+// actors/rig.rs
+impl Morphs {
+    pub fn parse(data: &[u8]) -> Result<Self>;
 }
 // script/brain.rs
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
@@ -159,6 +205,8 @@ command, so the general handling in `world::Binding` applies.
 | A character stands still | Its behaviour may have no stand-in, or a condition is about something not implemented (false). AI off (`ai_off`) or a script clip (`scripted_until`) also hold it. |
 | A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
 | A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one.) |
-| Characters don't follow a path | `followpath` works only for things that are not characters (known gap). |
+| Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |
+| A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
+| A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |
 | In the game | The F8 dump lists every character with its state. |
 | Effects on clips missing | Emitters, tag spawns, attached models and render effects on clips aren't run (known gap). |

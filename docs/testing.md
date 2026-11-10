@@ -34,7 +34,8 @@ and runs with the fight hook so that targets which must be shot are shot.
 cargo test --release
 ```
 
-About 806 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 98 of them.
+About 808 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 100 of them
+(at `578ec73`).
 
 | Area | File | What the tests pin down |
 |---|---|---|
@@ -45,10 +46,10 @@ About 806 `#[test]` functions, none needing game data. The EF2 path (`src/arena`
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread` |
-| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow` |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice |
 | Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera |
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full |
-| Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files, state-machine parsing, vision, friends, AI off |
+| Characters | `src/arena/actors/*.rs`, `brain.rs` | Clip events, morph files (untouched vertices marked `-1` kept), state-machine parsing, vision, friends, AI off |
 | Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
 
@@ -69,6 +70,8 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 | Visit | `arenavm --data <discs> --arena-visit-check <map[$spot]>` | Arrives at the default start or the named one, then walks the player into each trigger in turn, nearest first (and doors and consoles a script hooked a use thread to), pressing Use every 2 s, holding puzzles, keeping health at 100; once all are visited, into the level's `trigger_changelevel`. Prints objectives and threads as they happen. A script's `map` or `disconnect` console command ends the level. Stops after 900 s, or 45 s with nothing new (240 s while a scene runs). | `<map>: reached its exit`; otherwise where it stopped and which threads wait. |
 | Visit, following levels | `ARENAVM_VISIT_LEVELS=n arenavm --data <discs> --arena-visit-check <map>` | The same, then follows the next n level changes, carrying `game.` variables. | One `reached its exit` per level. |
 | Visit, fighting | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check <map>` | Also, once a second, kills the nearest live enemy within 2000 units or shoots the nearest target once (a thing with an `ondamage` thread or `triggerondeath`). Prints `kills <name>`. | As for Visit; used by the gate. |
+| Visit, choosing | `ARENAVM_CHOICE=n arenavm --data <discs> --arena-visit-check <map>` | Answers every conversation choice with option n (counting from 1; without the variable, option 1). | `<time> s  chooses n of <name>: <thread>`, then the visit goes on. |
+| Face trace | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | Each step, that character's face as shown. | `face <time> <name> at <origin> draw <bool> mesh z <lo>..<hi> lip <row>/<rows> shapes in rig <n> shown <shape=weight …>`. |
 | Path | `arenavm --data <discs> --arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` | Runs the real player physics along a line for 4 s: walk, crouch, or jump once `at` units along. `climb <seconds>` pushes forward on a ladder, then lets go for two. | How far it went, where it ended, the highest point, the hardest landing and its damage. |
 | Model | `arenavm --data <discs> --arena-model <path.tik>` | Explains how one TIKI definition loads: skeleton, scale, clips, surfaces. | Read the output. |
 | List | `arenavm --data <discs> --list` | Prints the map names. | — |
@@ -91,6 +94,12 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_GIVE` | TIKI path | Starts with that weapon in hand |
 | `ARENAVM_FIRE` | any | Holds the primary trigger |
 | `ARENAVM_AIM` | any | Each frame, turns the view to the nearest live enemy or target in sight within 4096 units (`World::aim_point`); with `ARENAVM_FIRE` it plays shooting galleries |
+| `ARENAVM_LOOK` | targetname | Each frame, turns the view to that entity's origin plus the eye height (`World::origin_of`) |
+| `ARENAVM_FOV` | degrees | The player's vertical field of view (default 75); small values zoom in |
+| `ARENAVM_CAPTURE_EVERY` | frames | With `--capture out.png`, also writes `out-<frame>.png` (six digits) every that many frames |
+| `ARENAVM_CHOICE` | n | Answers every conversation choice with option n instead of showing the choice screen; prints `Choice n of <name>: <thread>` |
+| `ARENAVM_TRACE_VIEW` | any | Prints `view <time> at <position> yaw <deg> pitch <deg> fov <deg>` each frame a scene camera holds the view |
+| `ARENAVM_TRACE_FACE` | targetname | Prints that character's face line each frame (as in the face trace above; read in `acting::tick`, so it works in the loop and every check) |
 | `ARENAVM_MENU` | screen name | Opens that `.urc` screen at start |
 | `ARENAVM_HOME` | folder | Where saves, settings, bindings and dumps go |
 | `ARENAVM_PROBE` | `"px py ..."` | With **T** or at the last frame, names the material at those window fractions |
@@ -111,6 +120,20 @@ And play a shooting gallery in the real game loop, facing each target in turn:
 
 ```sh
 ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map ent-training4 --frames N
+```
+
+Keep the view on a named character, zoomed in, with a capture every 400 frames (how lip-sync
+and fades were checked):
+
+```sh
+ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400 \
+  arenavm --data <discs> --map <map> --frames N --capture out.png
+```
+
+Print the scene camera each frame:
+
+```sh
+ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
 ```
 
 ## Hand tests

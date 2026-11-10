@@ -114,7 +114,35 @@ targets, anything fired with a `killtarget` key removes every entity of that nam
 A trigger with `triggerondeath` and a durability is not fired by touch: it fires when damage
 destroys it (see [death threads and spawning](../features/death-threads.md)). Things that are
 not characters can travel a spline path (`followpath`, `Ent::follow`); `World::tick` moves them
-first, at the path nodes' speeds.
+first, at the path nodes' speeds. Characters take `followpath` and `blindlyfollowpath` in
+`acting::command` instead and walk the node chain (since `578ec73`, see
+[actors](actors.md#paths)).
+
+### Scene cameras
+
+`cuecamera` makes a camera entity the view, `cueplayer` gives it back; `$cam.load` reads a
+`.cam` path, `follow` puts a camera on a path and `cut` restarts it; `fov` and `interpolatefov`
+set the field of view. `World::view()` gives the view at this moment (a running cinematic's own
+camera first). `letterbox`/`clearletterbox` move bars to 0.14 of the height each (**assumed**)
+and back; `cam_fadeout`/`cam_fadein` darken the screen (`World::fade`). The game loop turns the
+script's horizontal fov into a vertical one at no more than a 4:3 aspect (see
+[game loop](game-loop.md#scene-cameras)). Feature page: [script cameras](../features/script-cameras.md).
+
+### Fades
+
+`alpha`, `fadein`, `fadeout`, `fade` and `displayeffect TransportIn`/`TransportOut` set an
+entity's opacity (`Ent::alpha`) and where it is heading (`Ent::alpha_fade`); `World::tick` moves
+it on. Below 0.05 the entity is neither drawn (`World::render_id`) nor solid. `World::fades()`
+hands the renderer what is part see-through. The transport fades take 1.5 s
+(`TRANSPORT_TIME`, **assumed**). Feature page: [fading](../features/fading.md).
+
+### Conversation choices
+
+`branchdialog <name>` looks the name up in every `dialog/*.blg` (`find_branch`, `parse_branches`)
+and leaves the `Branch` (question; options as text and thread) on `World::branch`. The game loop
+shows it ([interface](ui.md#conversation-choices)); `World::choose(n)` makes choice `n` for
+checks, and `World::run_thread` of any option's thread clears it. Choices are not saved.
+Feature page: [branching dialogue](../features/branching-dialogue.md).
 
 ### Arrival
 
@@ -152,7 +180,12 @@ once all are visited, to `World::exit_spots` (`trigger_changelevel` volumes). A 
 exit; any script console command counts as progress. It gives up after 900 s, or after 45 s with
 nothing new (240 s while a script camera, cinematic or `cinematic` flag holds the scene). With
 `ARENAVM_VISIT_FIGHT` it kills the nearest live enemy within 2000 units, or shoots the nearest
-target (something with an `ondamage` thread or `triggerondeath`) once, every second.
+target (something with an `ondamage` thread or `triggerondeath`) once, every second. A
+conversation choice is answered at once with `ARENAVM_CHOICE`'s option, or option 1, and printed
+as `chooses n of <name>: <thread>`.
+
+`ARENAVM_TRACE_FACE=<targetname>` prints that character's face, origin and mesh height every
+step from `acting::tick` (with any check, or in the game loop).
 
 ## Key Symbols
 
@@ -163,14 +196,18 @@ target (something with an `ondamage` thread or `triggerondeath`) once, every sec
 | `Vm`, `Vm::new`, `start`, `step`, `describe`, `snapshot`, `restore` | `vm.rs` | Threads; text description; save state |
 | `Host`, `Reply`, `Wake`, `Thread`, `VmState`, `BUDGET` | `vm.rs` | The VM's interface to the world |
 | `truthy`, `float`, `text`, `vector` | `vm.rs` | Value conversions |
-| `World`, `Ent`, `Event`, `View`, `Fade`, `PathNode` | `world.rs` | The world as scripts see it |
+| `World`, `Ent`, `Event`, `View`, `Fade`, `PathNode`, `CameraRig` | `world.rs` | The world as scripts see it |
 | `World::tick`, `fire`, `run_thread`, `take_threads`, `view`, `fade`, `letterbox` | `world.rs` | Per-frame running and camera state |
 | `World::firing` | `world.rs` | Entities the current fire chain passes through (loop guard) |
 | `World::arrive`, `start_threads` | `world.rs` | Arrival at a named or default player start; queued threads |
 | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow` | `world.rs` | Death and group death threads; case-insensitive keys; destroyed triggers; things following paths |
 | `World::hurt`, `World::aim_point` | `acting.rs` | Damage and death; the aim hook's target |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
-| `World::colliders`, `solid_places`, `carried`, `transforms` | `world.rs` | What collision and drawing need |
+| `World::colliders`, `solid_places`, `carried`, `transforms`, `render_id`, `fades` | `world.rs` | What collision and drawing need; what is fading, by renderer id |
+| `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME` | `world.rs` | Opacity and its fade; the transport effects' 1.5 s |
+| `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
+| `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
+| `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
 | `World::on_ladder`, `tick_puzzle`, `trigger_spots`, `exit_spots`, `report` | `world.rs` | Ladders, puzzles, checks, the overlay |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
 | `LATER`, `PLACED_BASE` | `world.rs` | Deferred commands; batch ids of placed models |
@@ -204,9 +241,16 @@ impl World {
     pub fn fire(&mut self, id: usize);
     pub fn arrive(&mut self, spot: &str) -> Option<(Vec3, f32)>;   // eye, yaw
     pub fn died(&mut self, id: usize);
+    pub fn run_thread(&mut self, name: &str);                  // an option's thread clears the choice
+    pub fn choose(&mut self, n: usize) -> Option<String>;      // choice n from 1; the thread started
+    pub fn view(&self) -> Option<View>;
+    pub fn fades(&self) -> Vec<(usize, f32)>;
+    pub fn origin_of(&self, name: &str) -> Option<Vec3>;
     pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)>;
     pub fn exit_spots(&self) -> Vec<(usize, Vec3, String)>;
 }
+pub struct Branch { pub name: String, pub question: String, pub options: Vec<(String, String)> }
+pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-case name
 impl Ent {
     pub fn key(&self, name: &str) -> Option<&str>;
     pub fn triggers_on_death(&self) -> bool;
@@ -235,4 +279,6 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may
 | Stack overflow while firing | Should not happen since `53d498d`: `World::firing` stops looping chains. |
 | What is the script waiting for, in play? | Caps Lock overlay: the first eight threads; F8 dump: all of them. |
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |
+| A conversation stalls | Since `ad04fa1` `branchdialog` runs. `Branch dialog <name> isn't in the data` means no `.blg` defines it. In the visit check, look for `chooses n of …`; try another option with `ARENAVM_CHOICE=n`. |
+| A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. |
 | A loop freezes nothing but never ends | Over `BUDGET` operations a thread is cut short and counted in `Vm::runaway` and `Vm::spinners`. A `do … while` loop that spins was a compiler gap before `3801d26`. |

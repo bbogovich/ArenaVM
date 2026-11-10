@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `7e1b76e`; anything inferred or assumed is marked so.
+against `arenavm` at `578ec73`; anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -20,6 +20,10 @@ against `arenavm` at `7e1b76e`; anything inferred or assumed is marked so.
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
 | Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e` | [death-threads](death-threads.md) |
+| Lip-sync and face morphs | 6 | 0.7.0, `62df245` | [lip-sync](lip-sync.md) |
+| Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
+| Branching dialogue | 6, 7 | `ad04fa1` | [branching-dialogue](branching-dialogue.md) |
+| Script cameras | 5 | 0.6.0, `4650e3f` | [script-cameras](script-cameras.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

@@ -6,6 +6,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 |---|---|---|
 | 2026-11-10 | `arenavm` at `ce446af` (0.8.6 plus `game.` variables) | First version of the site: home, getting started, build setup and packaging, testing, implementation plan (index and Phases 0–9), architecture (overview and 16 subsystem pages), code map, features as built (12), implementation status, deviations, workflows. |
 | 2026-11-10 | `arenavm` at `7e1b76e` (0.8.6 plus five commits) | New feature pages: game variables, spawn spots, death threads and spawning. Updated: testing (gate's visit step, `ARENAVM_VISIT_LEVELS`, `ARENAVM_VISIT_FIGHT`, `ARENAVM_AIM`, `--map name$spot`, test counts), level scripts (`do … while`, loop guard, arrival, deaths and spawners, headless checks), game loop (arrival, `$spot` kept), saves (arrival thread dropped on load), actors (death and spawning), implementation status, Phases 5 and 7, deviations (inferred behaviours), code map, home. |
+| 2026-11-10 | `arenavm` at `578ec73` (0.8.6 plus ten commits) | New feature pages: lip-sync and face morphs, fading, branching dialogue, script cameras. Updated: testing (`ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_VIEW`, `ARENAVM_TRACE_FACE`, test counts), actors (morph files, lip rows, character paths, fading), models, rendering (entity fades), interface (choice screen), level scripts (scene cameras, fades, conversation choices), game loop (4:3 scene framing, new hooks), death threads, implementation status, Phases 6 and 7, deviations (assumed values, inferred behaviours), code map, home. |
 
 ## Engine releases covered
 
@@ -29,6 +30,11 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 | — | `53d498d` | Target chains that loop back on themselves stop |
 | — | `3801d26` | `do … while` compiles |
 | — | `7e1b76e` | Opening plays from training through `m1l1a`; credits to their end; `triggerondeath`, `killtarget`, `followpath`; `ARENAVM_AIM`; gate extended |
+| — | `62df245` | Morph files whose untouched vertices are `-1` load: lip-sync for every character |
+| — | `1473278` | Characters and models fade by their opacity; transporter fades (1.5 s, assumed) |
+| — | `ad04fa1` | Branching dialogue on the game's choice screen; `ARENAVM_CHOICE` |
+| — | `4650e3f` | Scene cameras framed on the 4:3 height; `ARENAVM_TRACE_VIEW` |
+| — | `578ec73` | Characters follow node paths (`followpath`, `blindlyfollowpath`) |
 
 Version numbers per commit are read from `Cargo.toml` at each commit; the earlier commits
 on the branch (to `3169f5c`) are LookingGlass-Mac's macOS port, and before that Looking Glass.

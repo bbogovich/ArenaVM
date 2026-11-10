@@ -36,7 +36,8 @@ character. Things that are not characters can also set something off when destro
    removes every entity with that name.
 7. **`followpath`** on a thing that is not a character starts it along the spline chain from the
    named path node (`World::chain_nodes`), sampled each tick at the nodes' speeds; it stops at
-   the end. Characters still don't follow paths.
+   the end. Characters follow paths too since `578ec73`: see
+   [actors](../architecture/actors.md#paths).
 8. **`nouse`** clears an entity's use thread.
 
 ```mermaid

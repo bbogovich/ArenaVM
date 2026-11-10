@@ -83,6 +83,18 @@ so the body heights (92 and 54), eye (88), falling damage (Quake 3's) and ladder
 assumed and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk
 speed, run speed and jump come from the game's `game.cfg`.
 
+## Assumed values (not deviations, but not measured)
+
+Values the game keeps in its code, which is never read or run, so ArenaVM chooses them. Each is
+marked "assumed" where it is defined.
+
+| Value | Assumed | Where | Since |
+|---|---|---|---|
+| Transporter fade (`displayeffect TransportIn`/`TransportOut`) | 1.5 s; the training scripts wait about this long around the effect | `TRANSPORT_TIME`, `src/arena/script/world.rs` | `1473278` (before: 0.3 s in, nothing out) |
+| Letterbox bar height | 0.14 of the screen height, each bar | `letterbox` in `Binding::command`, `src/arena/script/world.rs` | 0.6.0; stated in `ARENAVM.md` since `4650e3f` |
+| Face easing and blinks | Weights ease at 14 a second (`MORPH_RATE`); a blink of 0.18 s every 2 to 7 s | `src/arena/actors/mod.rs` | 0.7.0 |
+| Opacity at which an entity is gone | Below 0.05: not drawn and not solid | `World::render_id`, `World::colliders` | before 0.8.6 |
+
 ## Inferred behaviours (not deviations, but not confirmed)
 
 | Behaviour | Where |
@@ -93,3 +105,8 @@ speed, run speed and jump come from the game's `game.cfg`.
 | When group members carry different `groupdeaththread`s, the last one told runs | `World::died`, `src/arena/script/world.rs` |
 | A start with no `targetname` is the default arrival when a spawn spot is missing or unknown | `World::arrive`, `src/arena/script/world.rs` |
 | A `trigger_*` with `triggerondeath` fires only when destroyed, never on touch | `Ent::triggers_on_death`, `src/arena/script/world.rs` |
+| A scene camera's fov is horizontal across a 4:3 screen; a wider window keeps the 4:3 height (Hor+) | The fov conversion in `run`, `src/arena/viewer.rs` (`4650e3f`) |
+| The choice screen doesn't pause the level; the conversation goes on around it | `Ui::push_choice` marks it script-opened, `src/arena/ui.rs` |
+| Running any option's thread makes the choice; the first `dialog/*.blg` that defines a name is the one meant | `World::run_thread`, `find_branch`, `src/arena/script/world.rs` |
+| `blindlyfollowpath`'s second argument (a flag) can be ignored; the character walks the path's node origins at its clip's pace | `acting::command`, `src/arena/script/acting.rs` (`578ec73`) |
+| A character's carried weapon fades with it | `World::fades`, `src/arena/script/world.rs` |
