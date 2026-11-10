@@ -1,0 +1,81 @@
+# Platform layer
+
+The macOS port's platform layer, inherited from LookingGlass-Mac (the macOS fork of Looking
+Glass that ArenaVM grew from) and extended for ArenaVM's apps. Every function is a no-op, or the
+previous default, on other platforms, so the Windows code paths are unchanged. Upstream files call
+only into this module. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Files:
+
+| File | Role |
+|---|---|
+| `src/platform/mod.rs` | Working folder and data path at start-up; app-bundle detection; controller state; window size and focus; frame pacing; Caps Lock |
+| `src/platform/macos.rs` | Rust side of the Objective-C shim (`extern "C"` declarations) |
+| `macos/shim/lg_platform.m` | Objective-C: GameController pads, display refresh rate, window size in pixels, Option and Caps Lock state, fullscreen changes, window focus |
+| `build.rs` | Compiles the shim with `xcrun clang -fobjc-arc` into `liblg_platform.a`; links GameController, AppKit, Foundation |
+| `macos/SetupHelper/` | Swift Setup app for Alice data (Looking Glass's app only) |
+| `macos/icon/make_icon.swift` | App icon generator (Looking Glass's app) |
+
+## Architecture Overview
+
+### Start-up
+
+```mermaid
+flowchart TD
+    A["platform::init_working_dir"] --> B{"Contents/Resources/game-id.txt<br/>beside the executable?"}
+    B -->|"yes: arena_bundle"| C["cd ~/Library/Application Support/ArenaVM/<game><br/>(or ARENAVM_HOME)"]
+    C --> D{"Resources/game-data/base?"}
+    D -->|yes| E["write its path to private/data-path.txt"]
+    D -->|"no, plain launch,<br/>nothing configured"| F["choose_game_folder (AppleScript)"]
+    B -->|no| G{"ARENAVM_HOME or LOOKING_GLASS_HOME,<br/>or inside any .app?"}
+    G -->|yes| H["cd there (Looking Glass's app:<br/>~/Library/Application Support/ArenaVM)"]
+    G -->|no| I["keep the current folder"]
+    H & I --> J["create private/"]
+    J --> K{"Looking Glass app, plain launch,<br/>no data or Option held?"}
+    K -->|yes| L["run the Setup helper and wait"]
+```
+
+### Data flow: input and window
+
+```mermaid
+flowchart LR
+    GC["GameController.framework"] --> SH["lg_pad_state"] --> PS["PadState (XInput layout)"] --> IN["input.rs"]
+    NS["NSWindow / NSEvent"] --> FO["lg_window_focused"] --> IN
+    NS --> CL["lg_caps_lock_on"] --> OV["developer overlay"]
+    DR["display refresh"] --> PF["pace_frame"]
+    MN["menu resolution"] --> SW["set_window_size → lg_set_window_pixels"]
+    FS["Cmd+Return / green button"] --> SF["sync_fullscreen"]
+```
+
+## Key Symbols
+
+| Symbol | Role |
+|---|---|
+| `init_working_dir` | Working folder, `private/`, bundled data, Setup helper |
+| `arena_bundle` | ArenaVM app detection; per-game folder; data path or folder chooser |
+| `use_bundled_data`, `run_setup_helper`, `bundle_home` | Looking Glass app paths |
+| `choose_game_folder` | AppleScript `choose folder` before the window exists |
+| `PadState`, `pad_state` | Controller state in XInput's layout |
+| `set_window_size`, `sync_fullscreen`, `window_focused` | Window |
+| `pace_frame` | Steady frame deadlines at the display rate (`LOOKING_GLASS_FPS` overrides; `0` disables) |
+| `caps_lock_on` | Caps Lock *state*, not whether it's held; off where unknown |
+
+## API Reference
+
+```rust
+pub fn init_working_dir() -> anyhow::Result<()>;
+pub fn pad_state(index: u32) -> Option<PadState>;
+pub fn set_window_size(width: u32, height: u32);
+pub fn sync_fullscreen(prefs: &mut Preferences) -> bool;
+pub fn pace_frame();
+pub fn caps_lock_on() -> bool;
+pub fn window_focused() -> bool;
+```
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| The app opens a folder chooser | It has no bundled data and `private/data-path.txt` under its game folder names nothing that exists. |
+| Saves land somewhere unexpected | `ARENAVM_HOME` changes both the working folder (in an app) and `savestate::home`. |
+| Controller not seen | The overlay shows "Controller connected/disconnected" notices; pads come through `lg_pad_state`. |
+| The `--no-data` app | Its folder chooser has not been tried yet (known gap). |
+| Windows | Not compiled or run since the fork. |

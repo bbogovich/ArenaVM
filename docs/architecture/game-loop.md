@@ -1,0 +1,128 @@
+# Game loop (EF2 viewer)
+
+The arena path's game loop: Phase 1's free-flight map viewer, grown into the game. It owns the
+player, the camera, the doors, level changes, death, saves and the developer tools, and calls
+every other subsystem once a frame. Plan phases: [1](../implementation-plan/phase-1-disc-and-world.md)
+(viewer), [4](../implementation-plan/phase-4-walk.md) (walking, doors),
+[7](../implementation-plan/phase-7-game.md) (game). Files:
+
+| File | Role |
+|---|---|
+| `src/arena/viewer.rs` | `run` (the loop), `load_level`, the main menu, saves glue, overlay and dump, `sweep` and `walk_check` |
+| `src/arena/movers.rs` | Doors and other brush entities from the map's keys; teleporters and level exits |
+
+Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
+[inherited Alice code](alice.md).
+
+## Architecture Overview
+
+`Level` holds everything that belongs to the map being played and is replaced whole on a level
+change: the `Scene`, the `Movers`, the script `World`, the `Vm`, and the `Player`.
+`load_level` builds it: scene, movers, `script::start_level` (world, cast and script), collision,
+the player at the map's start, live bodies dressed, one `acting::tick` to pose everyone.
+
+### Logic flow: a frame
+
+```mermaid
+flowchart TD
+    A["input.update; menus pause play<br/>(scripted screens don't)"] --> B["Esc / Start: game menu"]
+    B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings"]
+    C --> D{"flying (V)?"}
+    D -->|yes| E["free camera; Q/E down/up; Shift faster"]
+    D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
+    F --> G["landing → hard_landing damage + sound"]
+    E & G --> H["tick_puzzle, tick_dispensers, teleports (hook)"]
+    H --> I["weapons: fire, cycle, warpinv, reload; tick_view"]
+    I --> J["script::step; World::tick; pain sounds;<br/>carried() by lifts; acting::tick"]
+    J --> K["events → audio, subtitles, doors, music"]
+    K --> L["player_warp; next_level → carry inventory and game. variables"]
+    L --> M["death/failure → death thread → missionfailure screen after 2 s"]
+    M --> N["interface words: map, quit, disconnect, load, save, serverthreadtorun"]
+    N --> O["quick save F5 / quick load F9"]
+    O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
+    P --> Q["teleporters, level exits"]
+    Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
+    R --> S["pending level → load_level; autosave 'auto'"]
+    S --> T["camera: script view or player; draw world,<br/>characters, viewmodel, HUD, menus, overlay"]
+```
+
+### Data flow
+
+```mermaid
+flowchart LR
+    IN["Input + Bindings"] --> PL["Player"]
+    PL --> W["script World<br/>(player origin)"]
+    W --> MV["Movers (doors)"]
+    W --> AU["Audio"]
+    W --> SUB["Subtitles (.dlg)"]
+    W --> UI["Ui"]
+    MV --> COL["collision::World (dynamic)"]
+    W --> COL
+    COL --> PL
+    W --> SC["Scene.draw"]
+    PL --> CAM["camera"]
+    W -->|"view() during scenes"| CAM
+    CAM --> SC
+```
+
+### Doors
+
+`Movers::load` reads every door entity: its direction and travel from its angle, lip and size,
+wait, sounds, and whether it opens on approach. `spawnflags` bit 64 is taken to mean "opens as
+someone approaches" (`DOOR_AUTO_OPEN`), **inferred** from how widely it is used, including
+corridor doors no script names. Each frame a door is wanted if Use was pressed near it (96
+units), a script requested it, or it opens on approach and someone is near. A door blocked by the
+player stops. Scripts lock, open and close doors through `World` events.
+
+### Level changes and what carries
+
+A level ends when a trigger or script sets `World::next_level`, the interface asks for `map`, or
+the player walks into a level exit. A `$spot` suffix on the map name is dropped. `Carry` takes
+health, armour, weapons, current weapon, ammunition pools, clips and `game.` variables into the
+new level, on top of what its script gives. Each level change writes the `auto` save.
+
+## Key Symbols
+
+| Symbol | File | Role |
+|---|---|---|
+| `run` | `viewer.rs` | The loop (async; macroquad) |
+| `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
+| `Level`, `load_level`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state |
+| `Camera` | `viewer.rs` | Position, yaw, pitch |
+| `Carry` | `viewer.rs` | What travels between levels |
+| `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
+| `write_save`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue |
+| `state_report`, `draw_report`, `write_dump`, `Facts` | `viewer.rs` | Overlay and dump |
+| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
+| `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
+| `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
+| `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
+
+## API Reference
+
+```rust
+// viewer.rs
+pub fn config() -> macroquad::conf::Conf;
+pub async fn run(assets: Assets, args: Args) -> Result<()>;
+pub fn walk_check(assets: &mut Assets) -> Result<()>;
+// movers.rs
+impl Movers {
+    pub fn load(map: &Bsp) -> Result<Self>;
+    pub fn colliders(&self) -> Vec<Collider>;
+    pub fn door_mut(&mut self, model: usize) -> Option<&mut Door>;
+}
+impl Door {
+    pub fn tick(&mut self, dt: f32, wanted: bool, blocked: bool) -> Option<&str>;   // a sound to play
+}
+```
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
+| Reproduce a hand test without hands | `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE`, `ARENAVM_FIRE`, `ARENAVM_MENU` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| A map won't draw or stand | `--arena-sweep <folder>`, `--arena-walk-check`. |
+| "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |
+| Jump to another map | F1, then backquote for the list, or `[` and `]`. |
+| A scene drags | With developer mode on, hold Return: script and world run eight times faster. |

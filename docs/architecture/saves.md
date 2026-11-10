@@ -1,0 +1,98 @@
+# Saves
+
+Saved games for the arena path: the whole state of play as data. The level's own data rebuilds
+everything else on load, so a save holds no game content beyond names, and is only as good as the
+player's own discs. Plan phase: [7 Game](../implementation-plan/phase-7-game.md). File:
+`src/arena/script/savestate.rs`, with glue in `src/arena/viewer.rs`. Feature page:
+[saves](../features/saves.md).
+
+Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save_check.rs`).
+
+## Architecture Overview
+
+### What a save holds
+
+| Field | Contents |
+|---|---|
+| `version` | `1` (`VERSION`); a save of another version is refused |
+| `map`, `label`, `time` | Where and when |
+| `feet`, `yaw`, `pitch` | The player |
+| `health`, `armor`, `weapons`, `current`, `ammo`, `clips` | The arsenal (weapons by path) |
+| `objectives` | Shown, complete, failed |
+| `level_vars`, `game_vars` | Script variables; `game_vars` since `ce446af` |
+| `cinematic`, `frozen` | World flags |
+| `vm` | `VmState`: every thread's frames, stack and wait |
+| `ents` | Per entity `EntState`: name, class, place, rotation, flags, threads, target, keys, motion, binds, durability, `ActorState` |
+| `doors` | Per door: position, state, time left, locked, requested |
+| `map_ents` | How many entities the map itself has (the rest were spawned) |
+
+`ActorState` keeps the rig, scale, clip and time, facing, AI flag, health, actor type, state map,
+tendencies, weapons, head target, a walk in progress, enemy, stage and state-machine variables.
+
+### Data flow
+
+```mermaid
+flowchart LR
+    W["World + Vm + Movers"] --> C["savestate::capture"]
+    C --> S["Save"]
+    S --> J["serde_json"]
+    J --> T["<name>.tmp"] --> R["rename → <name>.json"]
+    R --> F[("~/Library/Application Support/ArenaVM/<br/>saves/<game>/")]
+    F --> RD["savestate::read (version check)"]
+    RD --> LL["load_level(map) — fresh from the discs"]
+    LL --> AP["savestate::apply + restore doors,<br/>camera and player"]
+```
+
+### Logic flow
+
+```mermaid
+flowchart TD
+    Q["F5, a save button, or a level change"] --> B{"blocked?<br/>a script camera or a cinematic"}
+    B -->|yes| N["'Can't save during a scene'"]
+    B -->|no| C["capture: moving things saved at<br/>their destination; the viewmodel and<br/>carried weapons left out"]
+    C --> W["write (atomic rename)"]
+    L["F9, a load button, the menu"] --> RD["read"]
+    RD --> FL["load the map fresh"]
+    FL --> AP["apply: entities, actors, variables<br/>(old saves sorted by name), threads"]
+    AP --> D["doors, camera, feet + 0.5"]
+```
+
+Names: `quick` (F5/F9), `auto` (written at every level change), and names chosen on the save
+screen. `list` gives saves most recent first.
+
+## Key Symbols
+
+| Symbol | Role |
+|---|---|
+| `Save`, `EntState`, `ActorState` | The record |
+| `VERSION` | Save format version (1) |
+| `blocked` | True while a script camera or cinematic runs |
+| `capture`, `apply` | World to save; save into a freshly loaded level |
+| `home`, `folder` | `~/Library/Application Support/ArenaVM` (or `ARENAVM_HOME`); `<home>/saves/<game>` |
+| `write`, `read`, `list` | Files |
+| `Vm::snapshot`, `Vm::restore`, `VmState` | Script threads (in `vm.rs`) |
+| `write_save`, `load_save`, `restore` | Glue in `viewer.rs` |
+
+## API Reference
+
+```rust
+pub fn blocked(world: &World) -> bool;
+pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32,
+               doors: Vec<(f32, u8, f32, bool, bool)>) -> Save;
+pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut Assets);
+pub fn home() -> PathBuf;
+pub fn folder() -> PathBuf;
+pub fn write(save: &Save, name: &str) -> anyhow::Result<PathBuf>;
+pub fn read(name: &str) -> anyhow::Result<Save>;
+pub fn list() -> Vec<String>;
+```
+
+## Debugging
+
+| Symptom | Check |
+|---|---|
+| A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. |
+| "This save is from a different version" | `version` is not 1. |
+| Save refused | `blocked`: a camera or cinematic is running (by design for now). |
+| Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |
+| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; moving platforms and script motion finish at once when loaded. |
