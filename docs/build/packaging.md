@@ -76,7 +76,7 @@ fix (see [implementation status](../implementation-status.md)).
 | 4 Walk | 0.5.x |
 | 5 Scripts | 0.6.0 |
 | 6 Actors | 0.7.0 |
-| 7 Game | 0.8.x (now 0.8.8; `dist/ArenaVM-ef2-0.8.8.app` built locally at `2419813`) |
+| 7 Game | 0.8.x (now 0.8.9, at `0f63681`; the local app is `dist/ArenaVM-ef2-0.8.9.app`. 0.8.8's, `dist/ArenaVM-ef2-0.8.8.app`, was built at `2419813`) |
 | 8 Modding | 0.9.0 (planned) |
 | 9 More games | 1.0.0 (planned) |
 

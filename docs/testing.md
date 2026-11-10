@@ -28,7 +28,12 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `ce059f9` (`scripts/check.sh` has not changed since `7e1b76e`). Each of
+The gate is unchanged at `0f63681` (0.8.9; `scripts/check.sh` has not changed since `7e1b76e`).
+Each of `df6b579`, `8f87d91` and `8a7088c` passed it, Alice included; they were also checked in
+the real game loop with the `m1l1a` and `m1l1b` drive routes, to their exits with no teleports and
+no god mode. `2c72701` changed only docs and the `m1l1c` route (run to the top of the
+end-of-hallway lift) and relied on the gate run at `8a7088c`; `0f63681` changed only the version.
+Each of
 `f8f4d3a` to `ce059f9` passed it (Alice included for `09d4e3d` and `3b6cc31`); they were also
 checked in the real game loop with drive routes (training 1 and 3 with no teleport, the `m1l1a`
 route with its `skip`) and, for `09d4e3d`, a capture of `ef2_minigame2`'s pickups. `9a95dae`
@@ -53,7 +58,8 @@ cargo test --release
 ```
 
 About 817 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 109 of them
-(unchanged at `ce059f9`: `f8f4d3a` to `ce059f9` added none. At `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
+(unchanged at `0f63681`: `f8f4d3a` to `0f63681` added none; the touch-trigger flags, damage
+triggers with no health and ghost models are checked by the drive routes, not unit tests. At `33c204b`: `33c204b` added the skill-scale test and the save test for a waiting choice and the
 view modes; `425d449` added none. At `2419813`, 107: `e26a6f3` added the energy terminal test, `1bedc2a` the secret item and widget
 condition tests, `2c54ed7` the gameplay database test and `360c147` the loop and target name
 test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
@@ -97,6 +103,7 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 | Face trace | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | Each step, that character's face as shown. | `face <time> <name> at <origin> draw <bool> mesh z <lo>..<hi> lip <row>/<rows> shapes in rig <n> shown <shape=weight …>`. |
 | Path | `arenavm --data <discs> --arena-path-check "map x y z dx dy walk\|crouch\|jump [at]"` | Runs the real player physics along a line for 4 s: walk, crouch, or jump once `at` units along. `climb <seconds>` pushes forward on a ladder, then lets go for two. | How far it went, where it ended, the highest point, the hardest landing and its damage. |
 | Floor map | `arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"` | Runs the level's script for 5 s, then sweeps down from `ztop` at each cell of the area, doors and solid script entities included (since `425d449`). | A header, then one row per y: the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. |
+| Sight | `arenavm --data <discs> --arena-sight-check "map x y z radius [hx hy hz] [cell]"` | Runs the level's script for 5 s, then, over a grid of `cell` units (16 by default) within `radius` (512 by default) of the point, finds each floor a crouched body fits on and tests a shot (`shot_sweep`) from the standing eye, or the crouched one where standing doesn't fit, to the point or to aim points toward the corners of a box of half size `hx hy hz` (since `df6b579`). | `<n> of <floors> places to stand have a clear shot at <point> within <radius>`, then the nearest 40 (`ARENAVM_SIGHT_LIST=n` for more) as `x y z  <d> away`, with `, crouched` where only a crouched body fits. None: the target is in sight of no place to stand. |
 | Model | `arenavm --data <discs> --arena-model <path.tik>` | Explains how one TIKI definition loads: skeleton, scale, clips, surfaces. | Read the output. |
 | List | `arenavm --data <discs> --list` | Prints the map names. | — |
 | Alice | `arenavm --data <alice base> --validate-all` | Looking Glass's check: every Alice map parsed, collision built, every patch triangulated, every `.ftx` image decoded, every material read. | A last line starting `PASS:`. |
@@ -113,6 +120,7 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | Variable | Value | Effect |
 |---|---|---|
 | `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire`, `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report`. Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
+| `ARENAVM_PROPS` | any | Prints `prop <id> <name> <path>: <min> to <max>` for each placed model given a solid box as the level loads (since 0.8.3); a `ghost` or `notsolid` definition gets none since `df6b579` |
 | `ARENAVM_TELEPORT` | `"seconds x y z"`, repeated | Puts the player's feet at each place when level time reaches each time |
 | `ARENAVM_USE` | `seconds` | Presses Use once at that time |
 | `ARENAVM_TRACE_FEET` | any | Prints `feet <time> x y z vz <ground\|air>` every frame |
@@ -217,9 +225,11 @@ To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 
 ## Drive routes
 
-Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, and since
-`ce059f9` one for `m1l1a-borg_sphere`, played through the real game loop
-([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports:
+Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, since
+`ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere` and since
+`2c72701` one for `m1l1c-borg_sphere`, played through the real game loop
+([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports. Give the `@` path
+absolutely when the working folder may differ (an app's binary moves to its per-game folder):
 
 ```sh
 ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
@@ -231,7 +241,9 @@ ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
 | `ent-training1.drive` | None since `f8f4d3a` (before: one, over the crouch-jump crates; the route, not the engine, was at fault) | Level changes to `ent-training2` | About 115 s at `425d449`; every lesson, `crouchjumpt1` included, at `f8f4d3a` |
 | `ent-training2.drive` | None | Level changes to `ent-training3` | 75 s at `425d449` |
 | `ent-training3.drive` | None since `ae0249c` (before: one, across the night-vision chasm, whose beam walkway the 50-unit floor map missed) | Level changes to `ent-training4` | Every lesson's objective done, at `425d449` and `ae0249c` |
-| `m1l1a-borg_sphere.drive` | None | The route's last step, at the forcefield whose power coupling wasn't found in a player's sight; the level isn't finished | FindChell completed at 52 s, at `ce059f9` |
+| `m1l1a-borg_sphere.drive` | None | Level changes to `m1l1b-borg_sphere` (since `df6b579`; before, the route stopped at the forcefield whose power coupling wasn't found in a player's sight) | FindChell completed at 52 s, at `ce059f9`; `m1l1b` loaded at 136 s with FindTelsia shown, at `df6b579` |
+| `m1l1b-borg_sphere.drive` | None | Level changes to `m1l1c-borg_sphere` | RescueChang completed at 143 s, `m1l1c` loaded at 215 s, at `8a7088c` |
+| `m1l1c-borg_sphere.drive` | None | The route's last step, at the top of the end-of-hallway lift; the level isn't finished (the way past `forcefield_green9` and `_10` isn't found) | FindTelsia and SaveTelsia completed, MainLift shown at 114 s, the lift's top at 163 s, at `2c72701` |
 
 Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
 the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the
@@ -240,6 +252,12 @@ units a cell (50 steps over narrow walkways):
 
 ```sh
 arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 20 ztop"
+```
+
+Find where to fire at a target from with the sight check (since `df6b579`; [workflows](workflows/index.md#finding-where-a-player-can-shoot-a-target-from)):
+
+```sh
+arenavm --data <discs> --arena-sight-check "<map> x y z 512 hx hy hz"
 ```
 
 ## Hand tests

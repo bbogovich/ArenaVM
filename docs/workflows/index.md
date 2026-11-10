@@ -1,7 +1,7 @@
 # Workflows
 
 How work is done on ArenaVM: fixing what a hand test finds, adding a feature, playing a level
-through the real loop with a drive route, keeping Alice working, and keeping this site and the vault current. There is no ArenaVM specification yet, so
+through the real loop with a drive route, finding where a player can shoot a target from, keeping Alice working, and keeping this site and the vault current. There is no ArenaVM specification yet, so
 the SpecItOut specification workflows (revise, apply, reconcile) don't apply until one exists;
 issues and the queue are reached through `sio` once filed.
 
@@ -60,12 +60,12 @@ the name inside the file, the player falling through a rising lift.
 The visit check is staged: it teleports to triggers and kills or damages targets directly, so a
 level can reach its exit there and still not be playable. A drive route (`ARENAVM_DRIVE`, since
 `425d449`) plays the level through the real game loop from player actions, and is how training 1
-to 3 were shown to play to their exits, with no teleports since `ae0249c`, and `m1l1a` to where it
-is blocked ([drive routes](../features/drive-routes.md)).
+to 3, `m1l1a` and `m1l1b` were shown to play to their exits, with no teleports since `ae0249c`, and
+`m1l1c` as far as the end-of-hallway lift ([drive routes](../features/drive-routes.md)).
 
 ```mermaid
 flowchart TD
-    V["visit check reaches the exit<br/>(or the level note says where it stops)"] --> P["plan points: --arena-floor-map,<br/>ARENAVM_TRACE=volumes with --arena-path-check,<br/>the level note's places"]
+    V["visit check reaches the exit<br/>(or the level note says where it stops)"] --> P["plan points: --arena-floor-map,<br/>--arena-sight-check for targets,<br/>ARENAVM_TRACE=volumes with --arena-path-check,<br/>the level note's places"]
     P --> W["write steps in scripts/drives/&lt;map&gt;.drive:<br/>skip, free, go, face, use, hold, climb, fire, weapon, level"]
     W --> R["ARENAVM_DRIVE=@scripts/drives/&lt;map&gt;.drive<br/>arenavm --data &lt;discs&gt; --map &lt;map&gt; --frames 200000"]
     R --> O{"every objective done,<br/>next level reached?"}
@@ -82,14 +82,51 @@ flowchart TD
 |---|---|
 | Start from the level note | `docs/games/<game>/levels/<map>.md` says what the level asks of the player and what the visit check reached. Begin the route with `free`, so the opening scene finishes first; if the opening names a `skipthread`, begin with `skip` then `free` instead (`m1l1a`'s opening drops from 125 s to 6 s; [scene skipping](../features/scene-skipping.md)). |
 | Plan points | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` prints the floor's depth below `ztop` a cell at a time; `ARENAVM_TRACE=volumes` with `--arena-path-check` lists triggers, ladders and terminals. Use `go x y` for walking, `go x y z` to look up or down while walking, `climb x y z` on ladders. |
+| Where to fire from | For a target that must be shot (a coupling, a node, a conduit), `--arena-sight-check "map x y z radius [hx hy hz]"` lists the places with a clear shot, nearest first; `go` there, `face` the target, `fire`. See [finding where a player can shoot a target from](#finding-where-a-player-can-shoot-a-target-from). |
 | Floor-map resolution | Use cells of about 20 units. At 50, `ent-training3`'s walkway of narrow beams didn't show, and the route was wrongly thought to need a teleport; at 20 it does. Map a small area finely rather than a large one coarsely. |
 | Clip brushes | The floor map and the player's collision include clip brushes, which nothing draws: a moveclip pillar in front of a target, or clip brushes boxed round props (`ent-training1`'s crates). A `go` sticks on them as on a wall; walk round. Since `3b6cc31` shots pass them, so fire at what stands behind ([shots and clip brushes](../architecture/collision-movement.md#shots-and-clip-brushes)). A shot that still stops on nothing visible is worth a look as an engine fault. |
 | Follow the level's way | Before suspecting the engine, read how the level means the player to go: a trigger that removes a clip (`ent-training1`'s pit), a walkway that isn't a straight line. Check heights and jumps with `--arena-path-check` (a crouch-jump rises 85 units, a standing jump 66). |
+| No `;` in a drive file | Steps are split at `;` before `#` comments are cut, so a `;` in a comment ends the comment and the rest is read as a step (`can't read step`, or worse, a step that can be read). Write comments without `;`. |
+| Give `@` paths absolutely | `ARENAVM_DRIVE=@/full/path/to/<map>.drive`. The file is read after start-up has chosen the working folder, which an app's binary changes to its per-game folder; a path that can't be read runs no drive and prints nothing. |
+| Weapon slots | `weapon n` counts the weapons carried, from 1, so the slot of a given weapon depends on how the level was entered: with `--map`, the level's own loadout; arriving from the previous level, what was carried over. Run a route the way it was written (the routes are run with `--map <their map>`, as in [testing](../testing.md#drive-routes)) and say so in its comments; check the hands with `ARENAVM_TRACE_WEAPON=1` when a slot is in doubt. |
+| Waypoints for jumps | `go x y jump` jumps whenever the feet touch ground for the whole leg. Walk to an explicit take-off point with a plain `go`, give `jump` only on the leg across the gap, then a plain `go` from the landing, rather than one long jumping leg. |
 | Act as a player | Only player actions: walk, face, Use, hold, crouch, jump, fire, change weapon. Wait for scenes with `free`, for level loads with `level <name>`. `report` prints the dump's first lines where a step's outcome is in doubt. |
 | Read the run | `drive`, `objective` and `scan` lines show each step, each objective and what the tricorder is on. `drive: gave up on '<step>'` names what is in the way. Doors close 3 s after opening, so walk through promptly and straight. |
-| Engine, not route | If a player could do it and the drive can't, find out why before working round it: `isplayeronground`, driven ladder climbing, shots stopping on clip brushes and scenes that couldn't be skipped were engine gaps found this way; training 1's crates and training 3's cave were route faults. |
-| Teleports are a last resort | No route uses one since `ae0249c`. Where the cause of a block isn't established, end the route there (as `m1l1a`'s does) rather than teleport; a `tp` past it is allowed only when the route is the likely fault. Either way say so in the route's comments, the level note and `KNOWN_ISSUES.md`. |
+| Engine, not route | If a player could do it and the drive can't, find out why before working round it: `isplayeronground`, driven ladder climbing, shots stopping on clip brushes, scenes that couldn't be skipped, solid effect emitters (`m1l1a`), touch triggers that ignored characters and damage triggers with no health (`m1l1b`) were engine gaps found this way; training 1's crates and training 3's cave were route faults. |
+| Teleports are a last resort | No route uses one since `ae0249c`. Where the cause of a block isn't established, end the route there (as `m1l1a`'s did until `df6b579`, and `m1l1c`'s does) rather than teleport; a `tp` past it is allowed only when the route is the likely fault. Either way say so in the route's comments, the level note and `KNOWN_ISSUES.md`. |
 | Record | Commit the route in `scripts/drives/`; update the level note's status and `KNOWN_ISSUES.md`; update this site ([implementation status](../implementation-status.md#levels-that-reach-their-exit-without-hands), [testing](../testing.md#drive-routes)). The gate doesn't run routes, so name the route run in the commit message. |
+
+## Finding where a player can shoot a target from
+
+Much of mission 1 opens the way by shooting things: distribution nodes, power couplings, plasma
+conduits. A route needs a place to fire from, and a target in sight of no place to stand is a sign
+that the way to it is something else: a crawlway, a hole a shot opens, or something ArenaVM wrongly
+treats as solid. `--arena-sight-check` (since `df6b579`) answers the first question and shows when
+the second applies ([collision and movement](../architecture/collision-movement.md#where-a-player-can-shoot-from)).
+
+```mermaid
+flowchart TD
+    T["target to shoot: its trigger's place and size<br/>(F8 dump, ARENAVM_TRACE=volumes, level note)"] --> S["--arena-sight-check<br/>&quot;map x y z radius hx hy hz&quot;"]
+    S --> L{"places listed?"}
+    L -->|yes| G["go to the nearest reachable one,<br/>face the target, fire"]
+    L -->|no| W["widen the radius; look at crouched places<br/>and the far side of fields and walls"]
+    W --> N{"still none?"}
+    N -->|"no: found"| G
+    N -->|yes| R["read the level's way: holes a shot opens,<br/>crawlways (floor map at about 20 units)"]
+    R --> B{"the way in is blocked?"}
+    B -->|"by something not drawn as solid"| F["engine fault: what blocks?<br/>drive's gave up line, ARENAVM_PROPS=1"]
+    B -->|no| G
+    G --> V["run the route: the target's thread runs<br/>(objective, field down)"]
+```
+
+| Step | Rule |
+|---|---|
+| Find the target | Use the trigger the shot must reach (`powercoupling1_trigger`, not the drawn model): its origin and, for a volume, its half size as `hx hy hz`, so the check aims at the box's corners as well as its centre. |
+| Read the list | `<n> of <floors> places to stand have a clear shot at …`, then `x y z  <d> away`; `, crouched` marks places only a crouched body fits, which a route reaches with `go … crouch`. The list is nearest first and 40 long; `ARENAVM_SIGHT_LIST=n` shows more. |
+| The script's state | The check runs the level's script for 5 s only. A forcefield or door a later scene opens or shuts is as it is at 5 s; a place behind it may be listed but not yet reachable. |
+| None found | Not an engine fault by itself: `m1l1a`'s power coupling 1 is in sight of no standing place outside its shaft, and the player's way in is a crawlway from the hole a shot conduit leaves. Look for that way before suspecting the engine; then, if the way is blocked, find what blocks it (`m1l1a`'s was solid spark emitters, fixed in `df6b579`). |
+| Shots that should reach | The check uses `shot_sweep`, as weapons do: clip brushes that aren't solid don't stop it, inline models (forcefields) do. Characters aren't in its collision. |
+| Record | The firing place goes in the route, with a comment saying what is shot; the level note says how the target is reached. |
 
 ## Keeping Alice working
 

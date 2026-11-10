@@ -73,6 +73,15 @@ block, such as the including file's, still overrides it. Before, the last one wo
 in play showed their taken skin. The further skins themselves aren't kept or used (screen skins
 are a known gap).
 
+### Solidity from the definition
+
+A placed vertex-animated model stops the player as a box round its resting mesh
+(`vertex_bounds`; [collision and movement](collision-movement.md#placed-models-solidity)). Since
+`df6b579`, `acting::ghost_model` first reads the definition's server init commands (the `server`
+section of `rig::sections` over `expand`'s text): one that says `ghost` or `notsolid` makes the
+model unsolid, whatever the map says. Effect emitters are the usual case. The answer is cached per
+path for the level. The definition's `setsize` is still not used for the box.
+
 ### Head meshes (`replacesurface`)
 
 Named EF2 characters swap in their own head mesh from another file. `skeleton_for` reads the
@@ -109,6 +118,7 @@ flowchart LR
 | `Placement::spawned`, `Model::load` | `decorations.rs` | A model made in play, its path read from inside `models/`; a definition's resting model, shared with the level load (since `09d4e3d`) |
 | `skeleton_for` | `arena/models.rs` | Skeleton with surface replacements |
 | `vertex_clip`, `vertex_bounds` | `arena/models.rs` | TAN clips for props; resting bounds (used for prop solidity) |
+| `acting::ghost_model` (private) | `arena/script/acting.rs` | A definition whose server init says `ghost` or `notsolid`: no prop box (since `df6b579`) |
 | `load`, `census`, `explain` | `arena/models.rs` | Load one; load all (`--arena-check`); explain one (`--arena-model`) |
 | `Skeleton`, `Bone`, `Surface`, `Weight` | `skeletal.rs` | SKL mesh |
 | `Animation::parse`, `parse_named`, `sample`, `duration`, `advance_distance` | `skeletal.rs` | SKAN clips |
@@ -117,7 +127,7 @@ flowchart LR
 | `Rig`, `Rig::load`, `Rig::clip` | `arena/actors/rig.rs` | Character data; clips on first use |
 | `Clip`, `ClipEvent`, `When` | `arena/actors/rig.rs` | Clip with timed commands |
 | `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids (`-1`, untouched, kept as `u32::MAX`) and target offsets |
-| `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line) |
+| `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line); `Sections::server`, the init commands, also decides solidity since `df6b579` |
 | `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
 | `Gameplay`, `Gameplay::load`, `parse`, `object` | `arena/gameplay.rs` | Every `.gdb` under `global/`, merged by object name |
 | `Object`, `Object::text`, `number`, `child` | `arena/gameplay.rs` | One object: category, values (`N/A` gives `None`), child objects |
@@ -138,6 +148,9 @@ impl Rig {
     pub fn clip(&self, assets: &mut Assets, name: &str) -> Option<Rc<Animation>>;
     pub fn is_actor(&self) -> bool;
 }
+pub fn sections(text: &str) -> Sections;   // Sections::server: Vec<(String, Vec<String>)>, the init commands
+// arena/script/acting.rs
+fn ghost_model(assets: &mut Assets, path: &str) -> bool;   // ghost or notsolid on spawning (df6b579)
 pub fn travel_speed(animation: &Animation) -> f32;
 // arena/gameplay.rs
 pub struct Gameplay { pub objects: BTreeMap<String, Object> }          // by lower-case name
@@ -163,6 +176,7 @@ impl Object {
 | Distorted or exploded face | A replacement surface's bones didn't map by name (`skeleton_for`). |
 | An item shows the wrong skin (its taken state) | Is the surface named twice in one `setup` block? The first is the default since `09d4e3d`. `--arena-model <path>` lists the surfaces. |
 | A spawner makes nothing, and its thread retries | Its `modelname` is read from inside `models/` since `09d4e3d`; check the path under `models/` with `--arena-model`. |
+| A model blocks the way though it shouldn't (sparks, steam, glows) | Does its definition's server init say `ghost` or `notsolid`? Since `df6b579` such a model gets no prop box; before, `m1l1a`'s spark emitters blocked the hole a player crawls through. `ARENAVM_PROPS=1` lists the prop boxes made. |
 | A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
 | A face never moves | Its `.skm` didn't load: `ARENAVM_TRACE_FACE` shows `shapes in rig 0`. Before `62df245` every file was refused for its `-1` entries ([lip-sync](../features/lip-sync.md)). |
 | A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |

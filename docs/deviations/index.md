@@ -162,7 +162,14 @@ marked "assumed" where it is defined.
 | The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`) | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
 | Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
 | In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
-| In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | Nothing: no standing place in sight of it was found, so the drive stops there (`ce059f9`). Whether ArenaVM treats as solid something the game doesn't, or the coupling is destroyed some other way (splash damage, say), isn't established | `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
+| In `m1l1c`, how does a player get round `forcefield_green9` and `_10` to the main lift? Power coupling 3 and distribution node 2, which drop green9, are in sight only from south of it | The drive stops at the top of the end-of-hallway lift (`2c72701`). The route round to them, and to coupling 4 and node 3 for green10, isn't found; no engine fault is known to block it | `docs/games/ef2/levels/m1l1c-borg_sphere.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
+| Should a lift's call volume wait for the entity its `requiredentity` names? | It doesn't: `m1l1c`'s start lift goes down without Chell, though its call volume names her (`2c72701`) | `docs/games/ef2/levels/m1l1c-borg_sphere.md`, `KNOWN_ISSUES.md` |
+
+### Resolved questions
+
+| Question | Answer | Resolved in |
+|---|---|---|
+| In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | By crawling in. No standing place outside the shaft has a shot at it (`--arena-sight-check`); shooting the plasma conduit by Chell's cell leaves a crouch-high hole into a tunnel, which leads through a tube room and along a crawlway into the bottom of the shaft, and the coupling is shot from there. ArenaVM had blocked the hole with spark emitters as solid boxes, though their definitions spawn them `ghost`; a `ghost` or `notsolid` definition now makes a model unsolid. The `m1l1a` drive reaches the exit. From `ce059f9` to `df6b579` this was open, and the drive stopped there | `df6b579`; `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md` |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -202,6 +209,9 @@ marked "assumed" where it is defined.
 | A golden starship is one secret, identified by its level and place | `tick_pickups`, `src/arena/script/arsenal.rs` (`1bedc2a`) |
 | A camera cued with no `.cin`, `cinematic` flag, frozen player or letterbox leaves the player in control: drawn in their model, fighting, with the HUD | `World::played_through_camera`, `src/arena/script/world.rs`; `run`, `src/arena/viewer.rs` (`bde9ede`) |
 | `getTargetName` answers `$name` and `getRawTargetname` the bare name, as the scripts compare them | `Binding::command`, `src/arena/script/world.rs` (`bde9ede`) |
-| A trigger's last activating entity is the player whenever the trigger fires from touch or Use | `Ent::activator`, `World::tick` (`bde9ede`) |
+| A trigger's last activating entity is the player whenever the trigger fires from touch or Use, except a character that sets off a touch trigger with spawnflag 8 while the player isn't inside (`8f87d91`) | `Ent::activator`, `World::tick` (`bde9ede`) |
+| A touch trigger's (`trigger_once`, `trigger_multiple`) spawnflag 1 keeps the player from setting it off, and 8 lets characters set it off: the maps put 1 on every coupling's and conduit's damage trigger, 8 on consoles teammates walk to and small doors creatures open. Bits 4, 16 and 32 aren't read | `World::tick`, `src/arena/script/world.rs` (`8f87d91`) |
+| A trigger with no health that the map marks `destructible` or `triggerondamage`, or that a script tells `triggerondamage 1`, goes at the first hit | `acting::place_cast`; `triggerondamage` in `Binding::command`, `src/arena/script/world.rs` (`8a7088c`) |
+| A model whose definition's server init says `ghost` or `notsolid` (effect emitters) is not solid, whatever the map says | `acting::ghost_model`, `place_cast`, `src/arena/script/acting.rs` (`df6b579`) |
 | A tricorder view mode tints the view with the longest `hud/<start of the mode's name>` shader; modes with none (`torpedostrike`, `forcevisible`) aren't tinted. The game code holds the real choice | The tint in `run`, `src/arena/viewer.rs` (`ca3e78e`) |
 | The tricorder's alternate fire steps through its `hasmodes` that the scripts made available, in the tricorder's order, then back to none; the mode ends when the tricorder is put away | `change_view_mode`, `tick_view`, `src/arena/script/arsenal.rs` (`ca3e78e`) |

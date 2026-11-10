@@ -87,6 +87,50 @@ a height over a grid with the same `collision::World`, doors and solid script en
 to print floor heights for planning a route. Clip brushes are in that collision, so they show in
 the floor map as floor or `#` though nothing is drawn there.
 
+### Placed models' solidity
+
+`acting::place_cast` gives a placed vertex-animated model a solid box round its resting mesh
+(`models::vertex_bounds`, turned and scaled as placed), which `World::colliders` hands to the
+dynamic layer; the definition's own `setsize` isn't used, as it doesn't match the mesh. A box
+thinner than 4 units or longer than 512 is dropped, and `ARENAVM_PROPS` prints each box made. A placed model gets no box when it is an
+item, when the map merged it into the world (`baked_into_map`), when its entity has a `notsolid`
+key or, since `df6b579`, when its definition's server init says `ghost` or `notsolid`
+(`acting::ghost_model`, read once per path). Most of those are effect emitters. Before
+`df6b579` they were solid: in `m1l1a` the spark emitters round a plasma conduit's hole stood as
+boxes in the crawl-through the player needs to reach a power coupling, so the way on stayed shut
+([models](models.md#solidity-from-the-definition)).
+
+```mermaid
+flowchart TD
+    E["placed entity with a TIKI"] --> I{"item, baked into the map,<br/>or notsolid key?"}
+    I -->|yes| N["no prop box"]
+    I -->|no| G{"definition's server init:<br/>ghost or notsolid? (df6b579)"}
+    G -->|yes| N
+    G -->|no| B["box round the resting mesh<br/>(vertex_bounds)"]
+    B --> C["World::colliders → set_dynamic"]
+```
+
+### Where a player can shoot from
+
+`--arena-sight-check "map x y z radius [hx hy hz] [cell]"` (`script::sight_check`, since
+`df6b579`) lists every place within `radius` (512 by default) of a point where the player can
+stand or crouch with a clear shot at it, nearest first. It loads the map with no window, runs its
+script for 5 s, builds the collision with the doors and solid script entities, then walks a grid
+of `cell` units (16 by default, at least 4). In each column it finds every floor from the top
+down: a crouched body that fits, swept down to ground whose normal's z is over 0.7. At each floor
+the eye is at the profile's standing eye height if a standing body fits there, else at the
+crouched one. A floor counts when its eye is within `radius` of the point and a
+`shot_sweep` from the eye reaches the point, or one of eight aim points at 0.8 of the box's half
+size (`hx hy hz`, none by default) toward its corners: a shot that ends within 8 units of the box
+reaches it, so a model inside the box doesn't hide it. Characters aren't in the collision.
+
+It prints `<n> of <floors> places to stand have a clear shot at <point> within <radius>`, then up
+to 40 places (`ARENAVM_SIGHT_LIST` sets how many) as `x y z  <distance> away`, with `, crouched`
+where only a crouched body fits. An empty list for a target that must be shot means the way to it
+is not a place to stand in sight: in `m1l1a` it showed power coupling 1's shaft closed to every
+standing place outside, and the crawlway was found instead
+([workflows](../workflows/index.md#finding-where-a-player-can-shoot-a-target-from)).
+
 ### Shots and clip brushes
 
 The player's collision world holds clip brushes as well as solid ones: brushes that stop bodies
@@ -112,6 +156,7 @@ brushes, such as a forcefield's, still stop a shot. Movement is unchanged: bodie
 | A character's sight of another | `brain::Context::sees` | `shot_sweep` |
 | A character's shot | `brain::fire` | `shot_sweep` |
 | The player's body, ledges, the floor map | `movement.rs`, `floor_map` | `sweep`, `body_trace`, `ledge_trace` |
+| The sight check's floors; its shots | `sight_check` | `body_clear`, `body_trace`; `shot_sweep` (since `df6b579`) |
 
 ```mermaid
 flowchart LR
@@ -145,6 +190,8 @@ flowchart LR
 | `drive::Controls`, `drive::Seen` | `src/arena/drive.rs` | What a drive asks of the controls each frame; what it sees (since `425d449`) |
 | `script::World::player_grounded` | `src/arena/script/world.rs` | The player's footing for `isplayeronground` (since `425d449`) |
 | `script::floor_map` | `src/arena/script/mod.rs` | `--arena-floor-map` (since `425d449`) |
+| `script::sight_check` | `src/arena/script/mod.rs` | `--arena-sight-check`: places to stand or crouch with a clear shot at a point (since `df6b579`) |
+| `acting::place_cast`, `acting::ghost_model` (private) | `src/arena/script/acting.rs` | Placed models' prop boxes; a definition that is `ghost` or `notsolid` gets none (since `df6b579`) |
 
 ## API Reference
 
@@ -176,6 +223,10 @@ pub struct Controls { pub wish: Vec2, pub face: Option<(f32, f32)>, pub teleport
                       pub skip: bool }                   // skip since e212c35
 // src/arena/script/mod.rs
 pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
+pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x y z radius [hx hy hz] [cell]" (df6b579)
+// src/arena/script/acting.rs
+pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp);
+fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server init says ghost or notsolid (df6b579)
 ```
 
 ## Debugging
@@ -191,4 +242,5 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0
 | A door doesn't block | `--arena-walk-check` tests every door closed and open: 63 of 751 don't test as blocking when closed (not yet checked whether by design). |
 | A shot stops in mid-air, or a target behind an invisible wall can't be hit | Since `3b6cc31` shots pass clip brushes that aren't solid. Still stopped: is the blocker a solid brush, or an inline model (a forcefield's clip brushes stop shots)? The floor map shows clips as floor or `#`. |
 | A character sees or shoots through a wall | `brain::Context::sees` and `brain::fire` use `shot_sweep`: a clip with no solid contents doesn't block sight. |
-| A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). |
+| A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). An effect emitter or other model that shouldn't block at all: does its definition's server init say `ghost` or `notsolid`? Since `df6b579` those get no box. `ARENAVM_PROPS=1` prints every prop box as `prop <id> <name> <path>: <min> to <max>`; the drive's `gave up` line names the solid entities ahead. |
+| Where can a player shoot a target from? | `--arena-sight-check "map x y z radius [hx hy hz] [cell]"`; give a half size for a target bigger than a point. No places listed: the way to it is a crawlway, a hole something opens, or a place the check's radius misses (since `df6b579`). |

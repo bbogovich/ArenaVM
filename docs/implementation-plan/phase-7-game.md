@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.8.8 (current). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.8.9 (current). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -51,11 +51,16 @@ Play a mission start to finish, then the campaign.
 | after 0.8.8 (`3b6cc31`) | Shots, beams, the scan and sight pass clip brushes that aren't solid | [collision and movement](../architecture/collision-movement.md#shots-and-clip-brushes) |
 | after 0.8.8 (`e212c35`) | Scenes skipped with Esc or the drive's `skip` | [scene skipping](../features/scene-skipping.md) |
 | after 0.8.8 (`ce059f9`) | `m1l1a` driven in the real loop to Chell's release; stops at a forcefield whose coupling wasn't found in sight | [drive routes](../features/drive-routes.md) |
+| 0.8.9 (`df6b579`) | Models whose definition is `ghost` or `notsolid` aren't solid; `--arena-sight-check`; `m1l1a` driven to its exit through the conduit hole and crawlway | [collision and movement](../architecture/collision-movement.md#placed-models-solidity), [workflows](../workflows/index.md#finding-where-a-player-can-shoot-a-target-from) |
+| 0.8.9 (`8f87d91`, `8a7088c`) | Touch triggers' spawnflags 1 and 8 (inferred); damage triggers with no health go at the first hit; `m1l1b` driven to its exit | [level scripts](../architecture/level-scripts.md#triggers) |
+| 0.8.9 (`2c72701`) | `m1l1c` driven through the Telsia rescue to the end-of-hallway lift; the way to the main lift not yet found | [drive routes](../features/drive-routes.md) |
+| 0.8.9 (`0f63681`) | Version for the work above; local app `dist/ArenaVM-ef2-0.8.9.app` | [packaging](../build/packaging.md) |
 
 Result: **no mission has been played through yet.** Everything is implemented but checked piece by
 piece. As of `7e1b76e` the opening runs without hands from the training levels through
 `m0-intro` into `m1l1a`, and the credits run to their end. Since `425d449` training 1 to 3 are
 played to their exits in the real loop from player actions (with no teleports since
 `ae0249c`), and the staged visit check takes mission 1 from `m1l1a` to `m2l1-sfa`. Since
-`ce059f9` the real loop plays `m1l1a` as far as Chell's release. See [implementation status](../implementation-status.md) and
+`df6b579` and `8a7088c` the real loop plays `m1l1a` and `m1l1b` to their exits, and since `2c72701`
+`m1l1c` to the end-of-hallway lift. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

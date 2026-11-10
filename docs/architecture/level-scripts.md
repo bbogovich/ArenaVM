@@ -10,7 +10,7 @@ Files:
 | `src/arena/script/lang.rs` | Lexer and parser straight to bytecode (`Program`, `Function`, `Op`). Written from the scripts themselves; names are case-insensitive |
 | `src/arena/script/vm.rs` | `Vm`: runs threads until they wait; the `Host` trait for everything the VM doesn't own |
 | `src/arena/script/world.rs` | `World`: entities, motion, triggers, camera, fades, dialogue timing, variables, events. `Binding` implements `Host` |
-| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`, `floor_map`) |
+| `src/arena/script/mod.rs` | `start_level`, `step`, and the headless checks (`check`, `save_check`, `fight_check`, `visit_check`, `path_check`, `floor_map`, `sight_check`) |
 | `src/arena/script/objectives.rs` | Objectives named in `global/objectiveslist.txt`, shown and completed by scripts |
 | `src/arena/script/fx.rs` | What weapons', projectiles' and explosions' definitions play: sounds and effects (`World::fx`), since `17f8def` and `b03b4dd` ([arsenal](arsenal.md#effects-and-sounds)) |
 
@@ -107,6 +107,31 @@ use and fire threads start; `fire` follows `target` names and asks for a map on
 `trigger_changelevel`, as `map$spot` when the trigger names a spawn spot. See
 [use selection](../features/use-selection.md) and [lifts and riders](../features/lifts.md).
 
+Since `8f87d91` touch triggers (`trigger_once`, `trigger_multiple`) read two `spawnflags` bits,
+both **inferred** from how the maps use them:
+
+| Bit | Meaning | Where the maps use it |
+|---|---|---|
+| 1 | The player doesn't set it off | Every damage trigger of a power coupling or plasma conduit, which the player could walk into before |
+| 8 | Characters set it off | Consoles a teammate walks to (`m1l1b`'s elevator console, spawnflags 12), small doors creatures open |
+
+Each tick `World::tick` collects the characters on their feet (live, shown, with an actor rig) and,
+for a trigger with bit 8, tests their origins against the volume with no reach; the first inside
+sets it off and becomes its activator. The player, when not kept out by bit 1, is tested as
+before and is the activator when both are inside. Bits 4, 16 and 32 aren't read. Use triggers
+answer only the player.
+
+```mermaid
+flowchart TD
+    T["touch trigger volume"] --> F{"spawnflags & 1?"}
+    F -->|no| P{"player's body inside<br/>(15-unit reach)?"}
+    F -->|yes| X["player ignored"]
+    T --> E{"spawnflags & 8?"}
+    E -->|yes| W{"a live character's origin inside?"}
+    P -->|yes| A["fire; activator = player"]
+    W -->|yes| B["fire; activator = that character"]
+```
+
 Since `bde9ede` a trigger that fires remembers who set it off (`Ent::activator`, the player), and
 `getLastActivatingEntity` answers it. `getTargetName` answers the name with its `$` (`$player`),
 as scripts compare it, and `getRawTargetname` the bare name. Since `1bedc2a` `trigger_secret`
@@ -119,7 +144,12 @@ others, fire once per chain instead of recursing until the stack overflows (`53d
 targets, anything fired with a `killtarget` key removes every entity of that name.
 
 A trigger with `triggerondeath` and a durability is not fired by touch: it fires when damage
-destroys it (see [death threads and spawning](../features/death-threads.md)). Things that are
+destroys it (see [death threads and spawning](../features/death-threads.md)). A trigger's
+durability comes from its `health`; since `8a7088c` a trigger volume with no health that the map
+marks `destructible` or `triggerondamage` (not `0`), or that a script tells `triggerondamage 1`,
+gets the smallest durability there is, so the first hit destroys it: its `thread` runs (or it
+fires, with `triggerondeath`) and it is removed. `m1l1b`'s and `m1l1c`'s plasma conduits open the
+way on this way; before, shots passed through them and nothing ran. Things that are
 not characters can travel a spline path (`followpath`, `Ent::follow`); `World::tick` moves them
 first, at the path nodes' speeds. Characters take `followpath` and `blindlyfollowpath` in
 `acting::command` instead and walk the node chain (since `578ec73`, see
@@ -261,6 +291,7 @@ The checks in `mod.rs` run a level with no window, stepping the VM, `World::tick
 | `--arena-fight-check <map>` | `fight_check` | Targets any live, mortal enemy, from each of four sides in turn (every 20 steps); stops at a level change |
 | `--arena-visit-check <map[$spot]>` | `visit_check` → `visit_level` | One level per call of `visit_level`; with `ARENAVM_VISIT_LEVELS=n` follows n level changes carrying `game_vars` |
 | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` | `floor_map` | Runs the script 5 s, then prints the floor's height over the area, a character a cell (since `425d449`; [drive routes](../features/drive-routes.md)) |
+| `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` | `sight_check` | Runs the script 5 s, then lists the places to stand or crouch with a clear shot at the point, nearest first (since `df6b579`; [collision and movement](collision-movement.md#where-a-player-can-shoot-from)) |
 
 `visit_level` walks to `World::trigger_spots` nearest first (trigger volumes, plus doors and
 consoles a script hooked a use thread to and, since `425d449`, open puzzles; not characters, not
@@ -306,7 +337,8 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::fx` | `world.rs` | Effects, emitters and the last shot (`fx::Fx`) |
 | `World::map_name`, `secrets`, `secret_areas` | `world.rs` | The level's name; collectibles taken this game; `trigger_secret` areas found (since `1bedc2a`) |
 | `World::loops` | `world.rs` | Sounds entities loop until stopped (since `360c147`) |
-| `World::played_through_camera`, `player_body`, `Ent::watch`, `Ent::activator` | `world.rs` | A camera cued without holding the player; the player's drawn body; what a camera watches; who last set a trigger off (since `bde9ede`) |
+| `World::played_through_camera`, `player_body`, `Ent::watch`, `Ent::activator` | `world.rs` | A camera cued without holding the player; the player's drawn body; what a camera watches; who last set a trigger off (since `bde9ede`; a character, for a trigger with spawnflag 8, since `8f87d91`) |
+| `Ent::durability` | `world.rs` | What a shootable thing has left: its `health`, or the least there is for a `destructible`/`triggerondamage` trigger with none (since `8a7088c`) |
 | `World::gameplay` | `world.rs` | The gameplay databases, loaded by `start_level` (since `2c54ed7`) |
 | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
@@ -322,7 +354,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
 | `parse_camera_path`, `sound_length`, `sound_path` | `world.rs` | `.cam` paths; sound length from headers; localised dialogue paths |
 | `start_level`, `step`, `compile_script` | `mod.rs` | Entry points |
-| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map` | `mod.rs` | Headless checks; `floor_map` since `425d449` |
+| `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map`, `sight_check` | `mod.rs` | Headless checks; `floor_map` since `425d449`, `sight_check` since `df6b579` |
 | `Parser::do_statement` | `lang.rs` | `do … while` |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |
 
@@ -390,6 +422,7 @@ pub struct Ent {
     pub view_mode: Option<String>,   // drawn only in this view mode (`viewmode`)
     pub size: Option<(Vec3, Vec3)>,  // a box round the origin from `setsize`
     pub prop: bool,                  // made in play with no skeleton; drawn as a placed model (09d4e3d)
+    pub durability: Option<f32>,     // health left; f32::MIN_POSITIVE for a destructible trigger with none (8a7088c)
 }
 pub struct Branch { pub name: String, pub question: String, pub options: Vec<(String, String)> }
 pub fn parse_branches(text: &str) -> BTreeMap<String, Branch>;   // by lower-case name
@@ -410,6 +443,7 @@ pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);
 pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()>;
 pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may end in $spot
 pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
+pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x y z radius [hx hy hz] [cell]" (df6b579)
 ```
 
 ## Debugging
@@ -427,6 +461,8 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0
 | Esc doesn't skip a scene | Has the script given a `skipthread` (and not cleared it with `Null`)? Is a scene holding the player (`cinematic` or frozen)? Esc is ignored in a `--frames` run; use the drive's `skip`. |
 | A spawner's thread retries for ever | `spawnnow` returned `NULL`: no `modelname`, or a model that is neither skeletal nor an item. Paths are read from inside `models/` since `09d4e3d`. |
 | A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. A camera with `watch` set ignores its angles. |
+| A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |
+| A shot target (a conduit, a coupling) takes hits and nothing runs | Does it have a `health`, or `destructible`/`triggerondamage`? Since `8a7088c` a trigger with either mark and no health goes at the first hit; one with neither isn't shootable. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |
 | A puzzle never solves | Has it been told its item (`puzzleobject_itemtouse`)? Its threads are keys under their `puzzleobject_*` names in the F8 dump, whether from the map or the script. In the real loop, hold Use within 128 units or hold the tricorder's fire on it for its `puzzleobject_timetouse`. |

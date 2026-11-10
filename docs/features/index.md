@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `ce059f9` (0.8.8 plus nine commits); anything inferred or assumed is marked so.
+against `arenavm` at `0f63681` (0.8.9); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -40,7 +40,7 @@ against `arenavm` at `ce059f9` (0.8.8 plus nine commits); anything inferred or a
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
-| Drive routes (real-loop play) and the floor map | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` | [drive-routes](drive-routes.md) |
+| Drive routes (real-loop play), the floor map and the sight check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701`; sight check `df6b579` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

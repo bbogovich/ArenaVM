@@ -7,12 +7,14 @@ actions: walk to a point, face something, press or hold Use, crouch, jump, climb
 change weapon, wait, skip a scene. The actions go through the same controls a player's keys do, so the level's
 triggers, doors, lifts, ladders, puzzles and tricorder scans answer as they would to a player, and
 the run prints each step, each objective shown or completed, and what the tricorder scan is on.
-Routes for the first three training levels, and since `ce059f9` for `m1l1a-borg_sphere` up to
-where it is blocked, are kept in `scripts/drives/` on the code branch. Since `ae0249c` none of them
-teleports.
+Routes are kept in `scripts/drives/` on the code branch: the first three training levels,
+`m1l1a-borg_sphere` (since `ce059f9`, to its exit since `df6b579`), `m1l1b-borg_sphere` (since
+`8a7088c`, to its exit) and `m1l1c-borg_sphere` (since `2c72701`, through the Telsia rescue to the
+top of the end-of-hallway lift, short of the exit). Since `ae0249c` none of them teleports.
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
-a route's points.
+a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
+with a clear shot at a target.
 
 Before, the real loop could only be driven by the single-purpose hooks (`ARENAVM_TELEPORT`,
 `ARENAVM_USE`, `ARENAVM_WALK`, `ARENAVM_FIRE`); a level could be played to its exit without hands
@@ -21,8 +23,14 @@ only by the staged visit check, which teleports to triggers and kills targets di
 ## How
 
 1. **Reading the route.** `Drive::from_env` reads `ARENAVM_DRIVE`; a value starting with `@` is a
-   file to read instead. Steps are separated by `;` or new lines, and `#` starts a comment. A step
-   that can't be read is printed (`drive: can't read step '…'`) and left out.
+   file to read instead, its path taken as given. The path is read after start-up has chosen the
+   working folder, and an app's binary moves to its per-game folder
+   (`~/Library/Application Support/ArenaVM/<game>`; [packaging](../build/packaging.md#how-the-app-finds-its-data)),
+   so a relative path can miss: give it as an absolute path. A file that can't be read means no
+   drive at all, with nothing printed. The text is split into steps at
+   `;` and new lines **before** comments are cut, then `#` cuts the rest of each step: a `;` inside
+   a comment ends the comment there, and what follows it is read as a step. A step that can't be
+   read is printed (`drive: can't read step '…'`) and left out.
 2. **The steps.**
 
     | Step | Does |
@@ -43,6 +51,12 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `level name` | Wait until that level has loaded (at most 300 s) |
     | `report` | Print the first twelve lines of the debug dump |
 
+    `weapon n` counts what is carried, so a weapon's slot depends on how the level was entered
+    (its own loadout with `--map`, or what was carried in from the level before). A `go … jump`
+    jumps at every touch of the ground for its whole leg, so a route reaches the take-off point
+    with a plain `go` first. The route-writing rules are in
+    [workflows](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).
+
 3. **Each frame.** While the game isn't paused, `run` hands `Drive::tick` what it can see
    (`Seen`: the map, the eye, the feet, whether the player is on the ground, whether a freeze, an
    immobile flag or a scene camera holds them, and the script world) and gets back `Controls`:
@@ -61,7 +75,13 @@ only by the staged visit check, which teleports to triggers and kills targets di
    `drive <time> <map> finished` after the last step.
 6. **Ending.** With `--frames`, a run whose drive has finished ends 4 s later with the usual last
    line, so a large frame count can be given and the drive decides when the run is over.
-7. **The floor map.** `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` loads the map with no
+7. **Sight check.** `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` lists, nearest
+   first, the places within `radius` where the player's standing or crouched eye has a clear shot
+   (`shot_sweep`) at the point or at a box round it, after 5 s of the level's script, as
+   `x y z  <distance> away[, crouched]` ([collision and
+   movement](../architecture/collision-movement.md#where-a-player-can-shoot-from)). It is how a
+   route finds where to fire from, and shows when a target is in sight of nowhere a player can stand.
+8. **The floor map.** `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` loads the map with no
    window, runs its script for its first 5 s (scripts often add or remove clips), builds the
    collision with the doors and solid script entities, then sweeps a small box down from `ztop`
    at each cell. Each cell prints the floor's depth below `ztop` in steps of 32 units (`0`–`9`,
@@ -90,9 +110,11 @@ flowchart LR
 | `src/arena/drive.rs` | `Drive` (`from_env`, `tick`, `finished`, `unstick`, `watch_objectives`), `Step`, `Gait`, `Controls`, `Seen`, `parse` |
 | `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
-| `src/arena/script/mod.rs` | `floor_map` |
-| `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map` |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`) |
+| `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`) |
+| `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`) |
+| `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
+| `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`) |
 
 ## Why
 
@@ -117,15 +139,26 @@ flowchart LR
       brushes, a walkway of narrow beams, a platform and strips with one gap to jump. A straight
       line stuck on a pillar and fell, and the floor map at 50 units a cell was too coarse to show
       the beams (20 shows them).
-- **Stop rather than teleport where the cause isn't known.** The `m1l1a` route (`ce059f9`) skips
-  the opening, shoots a distribution node and a power coupling (which drops a forcefield), rides
-  the lift and frees Chell with the tricorder, then ends:
-  the power coupling that drops the next forcefield wasn't found in sight of anywhere a player
-  can stand. Whether ArenaVM misses an opening or the coupling is meant to be destroyed some
-  other way isn't established, so the route stops there and the level note says so. Getting this
-  far needed two engine fixes, each in its own commit: shots stopping on clip brushes
-  (`3b6cc31`; [shots and clip brushes](../architecture/collision-movement.md#shots-and-clip-brushes))
-  and scenes that couldn't be skipped (`e212c35`).
+- **Stop rather than teleport where the cause isn't known.** The `m1l1a` route (`ce059f9`) first
+  ended after Chell's release: power coupling 1, which drops the next forcefield, wasn't found in
+  sight of anywhere a player can stand, and the cause wasn't established, so the route stopped there
+  rather than teleport. `df6b579` settled it. The sight check confirmed that no standing place
+  outside the coupling's shaft has a shot at it; the player's way in is the hole a shot plasma
+  conduit leaves, through a tunnel and a crawlway into the shaft. ArenaVM had blocked that hole
+  with the spark emitters round it, solid boxes though their definitions spawn them `ghost`
+  ([placed models' solidity](../architecture/collision-movement.md#placed-models-solidity)). The
+  route now crawls in, shoots the coupling, crawls back and walks to the exit. Getting there
+  needed three engine fixes, each in its own commit: shots stopping on clip brushes (`3b6cc31`;
+  [shots and clip brushes](../architecture/collision-movement.md#shots-and-clip-brushes)), scenes
+  that couldn't be skipped (`e212c35`) and the ghost emitters (`df6b579`).
+- **Mission 1 onward, one engine gap at a time.** `m1l1b` needed two more: its elevator descends
+  only when Chell reaches a console trigger that answers to characters (spawnflag 8, `8f87d91`),
+  and its plasma conduits' damage triggers have no health, only `destructible` or a script's
+  `triggerondamage`, so shots did nothing (`8a7088c`; [triggers](../architecture/level-scripts.md#triggers)).
+  `m1l1c` needed none so far (`2c72701`); its route ends at the top of the end-of-hallway lift
+  because the way round `forcefield_green9` and `_10` to the main lift isn't found yet, and no
+  engine fault is known to block it. Its start lift goes down without Chell, as call volumes
+  don't wait for their `requiredentity`.
 - **A floor map, not a viewer.** Planning points for a route needs the floor's heights over an
   area; printing them as text lets a route be planned from a terminal.
 
@@ -136,12 +169,17 @@ flowchart LR
 | `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | No teleports and no step given up; every lesson's objective shown and done, `crouchjumpt1` included; the level changes to `ent-training2` (about 115 s in `425d449`'s run) |
 | The same with `ent-training2` | No teleports; every objective done; the level changes to `ent-training3` (at 75 s) |
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |
-| The same with `m1l1a-borg_sphere` | No teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and the route finished at the blocked forcefield |
+| The same with `m1l1a-borg_sphere` | No teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown |
+| The same with `m1l1b-borg_sphere` | No teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s |
+| The same with `m1l1c-borg_sphere` | No teleports and no step given up; FindTelsia done, SaveTelsia completed, MainLift shown at 114 s, the route finished at the top of the end-of-hallway lift at 163 s; the level isn't finished |
+| `arenavm --data <discs> --arena-sight-check "<map> x y z 512 [hx hy hz]"` | A count of places with a clear shot, then the nearest, `, crouched` where only a crouched body fits |
 | `arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"` | A grid of depths, `#` and `.` |
 | `scripts/check.sh` | Passes (the gate doesn't run the drives) |
 
 `425d449` was checked this way: all three training routes reached the next level in one run each.
-`f8f4d3a` and `ae0249c` checked training 1 and 3 with no teleport, and `ce059f9` the `m1l1a`
-route; each passed the gate.
+`f8f4d3a` and `ae0249c` checked training 1 and 3 with no teleport, `ce059f9` the `m1l1a` route to
+Chell's release, `df6b579` to its exit, `8f87d91` and `8a7088c` the `m1l1b` route and `2c72701`
+the `m1l1c` route; each passed the gate (Alice included for `df6b579` to `8a7088c`; `2c72701`
+changed only docs and a route, and relied on the gate run at `8a7088c`).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).
