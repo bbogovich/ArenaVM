@@ -171,6 +171,10 @@ none is available here yet.
   below 0.05 it is gone and stops being solid. `displayeffect TransportIn`/`TransportOut` fade the
   character over 1.5 s (assumed) and draw its body again in the beam shader (`transport`, or
   `transport-<kind>` for a kind such as `Idryll`, matched by name), strongest half way.
+- A call volume (`trigger_volume_callvolume`, a lift's floor) goes off only when the player and
+  everyone its `requiredentity` names (the map key, plus each name a script adds) stand in it.
+  While the player stands in one, characters it names go to the helper nodes that target it, by
+  their `priority` (`PLAYER_IN_CALL_VOLUME`, `GotoLiftPosition`).
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.

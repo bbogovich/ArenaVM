@@ -335,6 +335,23 @@ impl Ent {
     pub fn key(&self, name: &str) -> Option<&str> {
         self.keys.get(name).or_else(|| self.keys.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
     }
+    /// Who must stand in a call volume with the player before it goes off: the map's
+    /// `requiredentity` key and each name a script's `requiredentity` adds.
+    pub fn required(&self) -> Vec<String> {
+        self.key("requiredentity").map_or(Vec::new(), |v| v.split_whitespace().map(|n| n.trim_start_matches('$').to_ascii_lowercase()).collect())
+    }
+    fn require(&mut self, name: &str) {
+        let mut list = self.required();
+        let name = name.trim().trim_start_matches('$').to_ascii_lowercase();
+        if !name.is_empty() && !list.contains(&name) {
+            list.push(name);
+        }
+        self.keys.retain(|k, _| !k.eq_ignore_ascii_case("requiredentity"));
+        self.keys.insert("requiredentity".into(), list.join(" "));
+    }
+    pub fn is_call_volume(&self) -> bool {
+        self.class == "trigger_volume_callvolume"
+    }
     pub fn clear_alpha(&mut self) {
         self.alpha = None;
         self.alpha_fade = None;
@@ -450,6 +467,18 @@ impl World {
             self.ents[rider].origin += carried;
         }
     }
+    /// The call volume the player stands in that wants this character on board, if any
+    /// (`PLAYER_IN_CALL_VOLUME`): one that names it, or names no one.
+    pub fn call_volume_for(&self, who: usize) -> Option<usize> {
+        let name = &self.ents.get(who)?.name;
+        self.ents.iter().position(|e| {
+            e.is_call_volume() && e.inside && e.triggerable && !e.removed && {
+                let required = e.required();
+                required.is_empty() || required.contains(name)
+            }
+        })
+    }
+
     /// What the renderer needs, sorted by id: every inline model that is showing, and every
     /// placed model a script can reach. Doors add their own slide on top.
     pub fn transforms(&self, door_offset: &dyn Fn(usize) -> Vec3) -> Vec<(usize, Vec3, Quat)> {
@@ -759,13 +788,15 @@ impl World {
         triggers.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.push(format!("triggers{}:", if full { "" } else { " within 600" }));
         for (d, id, e) in triggers.iter().take(if full { usize::MAX } else { 6 }) {
+            let required = e.required();
             out.push(format!(
-                "  #{id} {} {} thread {} {} {:.0} away",
+                "  #{id} {} {} thread {} {} {:.0} away{}",
                 e.class,
                 if e.name.is_empty() { "-" } else { &e.name },
                 if e.thread.is_empty() { "-" } else { &e.thread },
                 if e.triggerable { "armed" } else { "off" },
-                d
+                d,
+                if e.is_call_volume() && !required.is_empty() { format!(", needs {}", required.join(" ")) } else { String::new() }
             ));
         }
         let reach = if full { f32::INFINITY } else { 1500. };
@@ -1013,8 +1044,12 @@ impl World {
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
             let ready = now >= e.next_fire;
+            // A call volume (a lift's floor) waits until everyone it names stands in it too.
+            let gathered = !e.is_call_volume()
+                || e.required().iter().all(|name| self.all_named(name).iter().all(|&r| within(self.ents[r].origin, 0.)));
             let fire = inside
                 && ready
+                && gathered
                 && !e.triggers_on_death()
                 && if uses { using } else { !matches!(e.class.as_str(), "trigger_hurt" | "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
             self.ents[id].inside = inside;
@@ -1764,6 +1799,10 @@ impl Binding<'_> {
                 world.ents[id].triggerable = false;
                 done
             }
+            "requiredentity" => {
+                world.ents[id].require(&text(a));
+                done
+            }
             "thread" => {
                 world.ents[id].thread = text(a);
                 done
@@ -2159,6 +2198,30 @@ mod tests {
         assert!(w.take_threads().is_empty(), "fired during its wait");
         w.tick(1., Vec3::ZERO, false);
         assert_eq!(w.take_threads(), [("again".to_string(), Some(many))]);
+    }
+    #[test]
+    fn a_call_volume_waits_for_everyone_it_names() {
+        let mut w = world();
+        let lift = volume(&mut w, "trigger_volume_callvolume", "go");
+        w.ents[lift].keys.insert("RequiredEntity".into(), "Chell".into());
+        w.ents[lift].require("$telsia");
+        w.ents[lift].require("chell");
+        assert_eq!(w.ents[lift].required(), ["chell", "telsia"]);
+        let chell = w.add(ent("chell"));
+        let telsia = w.add(ent("telsia"));
+        w.ents[chell].origin = vec3(500., 0., 0.);
+        w.ents[telsia].origin = vec3(500., 0., 0.);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "went with no one aboard");
+        assert_eq!(w.call_volume_for(chell), Some(lift), "the player is aboard, so she is called");
+        w.ents[chell].origin = Vec3::ZERO;
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "went without telsia");
+        w.ents[telsia].origin = vec3(10., 10., 0.);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.take_threads(), [("go".to_string(), Some(lift))]);
+        w.tick(0.1, vec3(500., 0., 0.), false);
+        assert_eq!(w.call_volume_for(chell), None, "the player has left");
     }
     #[test]
     fn a_use_trigger_needs_the_use_key_and_nottriggerable_stops_everything() {

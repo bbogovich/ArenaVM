@@ -40,7 +40,8 @@ What a drive could not do as a player:
   with no health answered to shots.
 - `m1l1c-borg_sphere`: driven through the Telsia sequence to the top of the end-of-hallway lift
   (`scripts/drives/m1l1c-borg_sphere.drive`); the route past `forcefield_green9`/`_10` to the main
-  lift is not yet found (see the level note). Call volumes don't wait for their `requiredentity`.
+  lift is not yet found (see the level note). Call volumes now wait for everyone their `requiredentity` names, and teammates walk to the
+  lift's helper nodes when the player stands in one (fixed November 2026).
   Mission 1 past that (m1l2a to m1l3) and mission 2 were not driven.
 - Characters were not carried by lifts: one standing on a lift stayed in the air when it moved
   and then sank toward its next path node, and a lift whose call volume fired again on the way

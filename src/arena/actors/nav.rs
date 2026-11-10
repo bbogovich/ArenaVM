@@ -20,6 +20,8 @@ pub struct Node {
     pub target: String,
     pub anim: String,
     pub angle: Option<f32>,
+    /// Which of a group of helper nodes is taken first, lowest first (`priority`).
+    pub priority: i32,
 }
 
 #[derive(Default)]
@@ -66,6 +68,7 @@ impl Nav {
                 target: lookup("target").map(|v| v.to_ascii_lowercase()).unwrap_or_default(),
                 anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
+                priority: lookup("priority").and_then(|v| v.parse().ok()).unwrap_or(0),
             });
         }
         nav
@@ -186,6 +189,21 @@ impl Nav {
             .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
             .map(|(i, _)| i)
     }
+    /// Where a character stands to ride a lift: the helper nodes that target its call volume,
+    /// by their priority, skipping those another holds. The node is held for `who`.
+    pub fn lift_node(&mut self, volume: &str, who: usize) -> Option<usize> {
+        let found = self
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.helper && !volume.is_empty() && n.target == volume)
+            .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
+            .min_by_key(|(i, n)| (self.reserved.get(i) != Some(&who), n.priority))
+            .map(|(i, _)| i)?;
+        self.reserved.retain(|_, holder| *holder != who);
+        self.reserved.insert(found, who);
+        Some(found)
+    }
     pub fn by_name(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|n| !name.is_empty() && n.name == name)
     }
@@ -218,6 +236,16 @@ mod tests {
         assert_eq!(nav.by_name("here"), Some(1));
         assert_eq!(nav.nodes[2].anim, "work");
         assert_eq!(nav.nodes[2].id, 7);
+    }
+
+    #[test]
+    fn lift_nodes_go_by_priority_one_character_each() {
+        let lift = |priority: &str, x: &str| entity(&[("classname", "info_helpernode"), ("origin", &format!("{x} 0 0")), ("spawnflags", "64"), ("target", "LiftVolume"), ("priority", priority)]);
+        let mut nav = Nav::from_entities(&[lift("2", "10"), lift("1", "20"), lift("3", "30")]);
+        assert_eq!(nav.lift_node("liftvolume", 7), Some(1));
+        assert_eq!(nav.lift_node("liftvolume", 7), Some(1), "keeps its own");
+        assert_eq!(nav.lift_node("liftvolume", 8), Some(0), "the next is taken by another");
+        assert_eq!(nav.lift_node("other", 9), None);
     }
 
     #[test]

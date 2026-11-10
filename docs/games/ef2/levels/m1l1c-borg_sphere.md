@@ -33,8 +33,8 @@ Munro and Chell continue without Chang, who was beamed out in `m1l1b`. The I-Mod
    enables `seq_telsia_afterattack_rescued_trigger`, which plays a script-camera scene of the three
    reuniting (`cinematicTelsiaSaved`). SaveTelsia completes, Telsia follows the player, and the
    **MainLift** objective is shown.
-6. **End lift.** The end-of-hallway lift's call volume is set by the script to need Telsia
-   (`requiredentity`; the entity says Chell, the script overrides it). Near the main lift,
+6. **End lift.** The end-of-hallway lift's call volume needs Chell and Telsia aboard
+   (`requiredentity`: the entity names Chell and the script adds Telsia). Near the main lift,
    `seq_ending_events` completes MainLift. `cinematic_ending` shows the three riding the main lift up
    750 units, then changes level to `m1l2a-borg_sphere`.
 
@@ -65,7 +65,7 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
 |---|---|---|
 | Exit | Script thread `cinematic_ending`, from a `trigger_once` at (3612, -3424, 128) | Spawns `trigger_endlevel` (`trigger_changelevel`, map `m1l2a-borg_sphere`) and fires it. A `trigger_exit` at (3830, -3424, 128) marks the end |
 | Start | `info_player_start` at (6192, -2656, 80) | Near `m1l1b`'s exit. It names a thread `initializeObjectives` that this script does not define; the script calls `setupObjectives` itself |
-| Lifts | `StartLiftCallVolume` (needs Chell), `EndHallwayLiftCallVolume` (needs Telsia) | |
+| Lifts | `StartLiftCallVolume` (needs Chell), `EndHallwayLiftCallVolume` (needs Chell and Telsia) | |
 | Fail states | `TelsiaKilled`, `MunroAssim` | |
 | Secrets | None found | No `trigger_secret` or golden starship in the entities |
 
@@ -86,8 +86,9 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
   distribution node 2, which drop green9, are in sight only from south of it
   (`--arena-sight-check`), so the route round to them, and to coupling 4 and node 3 for green10,
   is still to be found. No engine fault is known to block it.
-- The start lift went down without Chell in it, though its call volume names her
-  (`requiredentity`); ArenaVM doesn't hold a call volume for its required entity.
+- Call volumes wait for their `requiredentity` (fixed November 2026): the start lift goes down
+  with Chell standing on it and carries her, and the end-of-hallway lift waits for Chell and
+  Telsia (the script adds both names), who walk to its helper nodes when the player stands in it.
 
 - `--arena-visit-check m1l1c-borg_sphere` (staged, not a play-through): showed FindTelsia at 2.8 s
   and ended the level to `m1l2a-borg_sphere` at 24.6 s after visiting 16 triggers. It did **not**
