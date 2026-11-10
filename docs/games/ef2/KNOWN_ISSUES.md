@@ -27,14 +27,12 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 ## Found driving the real game loop (November 2026)
 
 `ARENAVM_DRIVE` plays a level through the real loop from a list of player actions; the routes
-are in `scripts/drives/`. Training 1 to 3 play to their exits that way. What a drive could not do
-as a player:
+are in `scripts/drives/`. Training 1 to 3 play to their exits that way, with no teleports.
+What a drive could not do as a player:
 
-- `ent-training1`: the crouch-jump crates were first teleported over; they are now climbed as a
-  player would (the route, not the engine, was at fault: see the level note).
-- `ent-training3`: the walkway over the night-vision chasm (about (-1000, -700) to
-  (-2600, -1800)) does not show in `--arena-floor-map`; the drive teleports across. Whether the
-  walkway is solid in ArenaVM is not established.
+- Training 1's crouch-jump crates and training 3's night-vision cave were first teleported over;
+  both are now played as a player would (the routes, not the engine, were at fault: see the
+  level notes).
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

@@ -6,7 +6,7 @@
 | Reached from | [`ent-training2`](ent-training2.md), through its thread `area2End` |
 | Leads to | [`ent-training4`](ent-training4.md), through the script thread `area3_End` |
 | Script | `maps/ent-training3.scr`, with `maps/training/global_training.scr` |
-| ArenaVM status | Plays start to exit in the real game loop (`ARENAVM_DRIVE`, November 2026), with one teleport across the night-vision chasm. The tricorder scans: the crystals, the modulation console and the scan objects answer it. |
+| ArenaVM status | Plays start to exit in the real game loop (`ARENAVM_DRIVE`, November 2026), with no teleports. The tricorder scans: the crystals, the modulation console and the scan objects answer it. |
 
 ## What happens
 
@@ -66,8 +66,14 @@ No enemies.
   modulation console (scanned for its 3 s), the plasma conduit (shot with the phaser) and the five
   cracks (shot) each complete their objective, and `area3_End` changes level to `ent-training4`.
   `isplayeronground`, which every lesson thread waits on, was missing until then, so no lesson
-  past the console could start in the real loop. The drive teleports across the night-vision
-  chasm; the walkway over it wasn't found with `--arena-floor-map`.
+  past the console could start in the real loop.
+- November 2026: the night-vision cave is crossed as a player would, with no teleport. The way
+  over the chasm is ordinary world brushes 32 units thick (top at z 8), not a `viewmode` entity:
+  diagonal beams from about (-800, -900) south-west to a pillar near (-1650, -1700), a platform
+  west of it reached by a jump up from the rock below, a strip north along x -2000 with an 80
+  unit gap (y -1448 to -1368) to jump, the north ledge west, and a strip south to the
+  `area3modulateTraining` trigger. The earlier drive tried a straight line and gave up at the
+  pillar; `--arena-floor-map` at 50 units a cell is too coarse to show the beams (20 shows them).
 - November 2026: the cracks are `trigger_once` volumes with `health` and `triggerondeath`; they go
   off when shot (not when touched), run `incrementRockCounter` and remove their `killtarget`
   crack. The visit check now needs `ARENAVM_VISIT_FIGHT=1` to shoot them, and then ends to

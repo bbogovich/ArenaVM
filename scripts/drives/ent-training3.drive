@@ -25,7 +25,21 @@ go -464 -448
 free
 go -832 -384
 wait 3
-tp -2848 -1780 60
+# the night-vision cave: the beam walkway runs south-west to the pillar, then a platform
+# west of it, a strip north with an 80 unit gap to jump, the north ledge west, and south
+go -800 -900
+go -1100 -1200
+go -1400 -1500
+go -1632 -1722
+go -1760 -1790
+go -1960 -1790
+go -2000 -1500
+go -2000 -1250 jump
+go -2000 -800
+go -2400 -700
+go -2800 -700
+go -2800 -1300
+go -2848 -1780
 go -2848 -1880
 free
 weapon 1
