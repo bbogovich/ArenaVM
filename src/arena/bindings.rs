@@ -37,6 +37,7 @@ const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("nextinv", ["Wheel Up", "", "RB"]),
     ("previnv", ["Wheel Down", "", "LB"]),
     ("+objectives_score", ["Tab", "", "Back"]),
+    ("nightvision", ["N", "", ""]),
     ("ui_quicksave", ["F5", "", ""]),
     ("ui_quickload", ["F9", "", ""]),
     // ArenaVM's own: write the state of play to a text file, for debugging.

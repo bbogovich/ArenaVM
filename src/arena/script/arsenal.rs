@@ -590,6 +590,7 @@ pub fn change_view_mode(world: &mut World) {
     let Some(weapon) = world.arsenal.weapon().cloned() else { return };
     let usable = weapon.view_modes.iter().filter(|m| *m != "normal" && world.view_modes.contains(m)).cloned().collect::<Vec<_>>();
     let at = usable.iter().position(|m| *m == world.view_mode);
+    world.night_vision = false;
     world.view_mode = match at {
         Some(i) => usable.get(i + 1).cloned().unwrap_or_default(),
         None => usable.first().cloned().unwrap_or_default(),

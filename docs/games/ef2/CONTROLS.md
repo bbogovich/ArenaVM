@@ -25,6 +25,7 @@ primary key, an alternate key and a controller button.
 | `+reload` | Reload | R | | Y |
 | `warpinv 1` to `warpinv 6` | Choose a weapon | 1 to 6 | | |
 | `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | | RB, LB |
+| `nightvision` | Night vision on or off | N | | |
 | `+objectives_score` | Show objectives (hold) | Tab | | Back |
 | `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | | |
 | `arenavm_dump` | Debug dump (ArenaVM's own; on the Gameplay tab) | F8 | | |

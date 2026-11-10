@@ -67,6 +67,9 @@ No enemies.
   cracks (shot) each complete their objective, and `area3_End` changes level to `ent-training4`.
   `isplayeronground`, which every lesson thread waits on, was missing until then, so no lesson
   past the console could start in the real loop.
+- November 2026: night vision works (the `nightvision` key, N by default): the cave is drawn at
+  full brightness under the green `hud/nightvision` screen; checked with captures at (-1632, -1722)
+  with and without `ARENAVM_NIGHTVISION`.
 - November 2026: the night-vision cave is crossed as a player would, with no teleport. The way
   over the chasm is ordinary world brushes 32 units thick (top at z 8), not a `viewmode` entity:
   diagonal beams from about (-800, -900) south-west to a pillar near (-1650, -1700), a platform

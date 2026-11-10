@@ -90,6 +90,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # of play, take no harm; print each clip the hands start
                                                     # (ARENAVM_FIRE=2 holds the alternate fire, and
                                                     # ARENAVM_FIRE_AT=<seconds> waits until then)
+    ARENAVM_NIGHTVISION=1 arenavm --data <discs> --map <map> --frames N --capture out.png
+                                                    # switch night vision on at 1 s of play, as its key would
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
                                                     # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
@@ -205,6 +207,14 @@ none is available here yet.
   view with the longest `hud/<name>` shader that starts the mode's name (`hud/structural` for
   `structuralintegrity`; `torpedostrike` and `forcevisible` have none), and entities given a
   `viewmode` show only in it. A mode lasts while the tricorder is out; modes are kept in saves.
+- Night vision: the `nightvision` command (N by default) switches the `nightvision` view mode on
+  and off, with or without the tricorder and without a script making it available (training 3
+  asks for the key before any script gives the mode; nothing in the data gates it). What a mode
+  does comes from `global/viewmodes.txt`: `useFullBright` draws the world unlit at full
+  brightness (night vision is the only mode with it), `sendWhenNotInMode` shows what is marked
+  for the mode outside it too. The mode's `hud/` shader (`hud/nightvision`: green static and a
+  round border) covers the screen, as all view modes' shaders now do. Turning it on drops a
+  tricorder mode, and changing tricorder mode turns it off. It is kept in saves.
   Its fire scans (a weapon with `hasscanner`): what it is aimed at within 640 units (assumed) is
   scanned, an unsolved puzzle first, and a thing with a gameplay `archetype` (from the map or the
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,

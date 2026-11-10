@@ -110,6 +110,8 @@ pub struct Save {
     pub view_modes: Vec<String>,
     #[serde(default)]
     pub view_mode: String,
+    #[serde(default)]
+    pub night_vision: bool,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -212,6 +214,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         branch: world.branch.clone(),
         view_modes: world.view_modes.clone(),
         view_mode: world.view_mode.clone(),
+        night_vision: world.night_vision,
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -240,6 +243,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.branch.clone_from(&save.branch);
     world.view_modes.clone_from(&save.view_modes);
     world.view_mode.clone_from(&save.view_mode);
+    world.night_vision = save.night_vision;
     world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {
@@ -431,14 +435,15 @@ mod tests {
         let branch = super::super::world::Branch { name: "ask".into(), question: "$$Q$$".into(), options: vec![("$$A$$".into(), "answerA".into())] };
         world.branch = Some(branch.clone());
         world.view_modes = vec!["nightvision".into()];
-        world.view_mode = "nightvision".into();
+        world.view_mode = "structuralintegrity".into();
+        world.night_vision = true;
         let save = capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
         let back: Save = serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
         let mut fresh = World::default();
         fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
         apply(&back, &mut fresh, None, &mut Assets::fixture());
         assert_eq!(fresh.branch, Some(branch));
-        assert_eq!((fresh.view_modes.clone(), fresh.view_mode.as_str()), (vec!["nightvision".to_owned()], "nightvision"));
+        assert_eq!((fresh.view_modes.clone(), fresh.view_mode.as_str(), fresh.night_vision), (vec!["nightvision".to_owned()], "structuralintegrity", true));
     }
 
     #[test]
