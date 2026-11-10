@@ -549,13 +549,20 @@ fn draw_batch(
         }
         batch.bounds = (surface.min, surface.max);
     }
+    // Surfaces whose shader moves their vertices (waving plants, sprites) are culled by their
+    // bounds widened by how far the deform can move them. Their faces stay in the BSP leaves the
+    // map put them in, so visibility still applies.
+    let widen = |lo: Vec3, hi: Vec3| {
+        let reach = batch.deforms.iter().map(|d| d.reach((hi - lo).length())).sum::<f32>();
+        (lo - Vec3::splat(reach), hi + Vec3::splat(reach))
+    };
+    let moving = batch.deforms.iter().any(crate::materials::Deform::moves_vertices);
     let (min, max) = transform_bounds(batch.bounds.0, batch.bounds.1, transform, offset);
+    let (min, max) = widen(min, max);
     // Visibility is about where a thing really is; in a sky pass `min` and `max` have been moved
     // to where the sky room appears to the viewer.
-    let (min_world, max_world) = if backdrop { batch.bounds } else { (min, max) };
-    let can_cull = (context.enabled || context.required_pvs)
-        && !batch.deforms.iter().any(crate::materials::Deform::moves_vertices)
-        && batch.motion.is_none();
+    let (min_world, max_world) = if backdrop { widen(batch.bounds.0, batch.bounds.1) } else { (min, max) };
+    let can_cull = (context.enabled || context.required_pvs) && batch.motion.is_none();
     if can_cull && context.enabled && outside_bounds(min, max) {
         context.stats.culled += 1;
         return;
@@ -567,6 +574,7 @@ fn draw_batch(
                 continue;
             }
             let (lo, hi) = transform_bounds(p.min, p.max, transform, offset);
+            let (lo, hi) = widen(lo, hi);
             if !context.enabled || !outside_bounds(lo, hi) {
                 batch
                     .mesh
@@ -593,7 +601,7 @@ fn draw_batch(
         context.stats.culled += 1;
         return;
     }
-    if can_cull && context.enabled && !backdrop && batch.parts.is_empty() {
+    if can_cull && context.enabled && !backdrop && !moving && batch.parts.is_empty() {
         let center = (min + max) * 0.5;
         let radius = (max - min).length() * 0.5;
         if let Some(level) = batch

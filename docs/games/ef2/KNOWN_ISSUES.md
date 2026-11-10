@@ -18,6 +18,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Gap | Effect |
 |---|---|
 | Armour pickups are TIKI `BasicArmor`, which ArenaVM doesn't accept | Shields can't be picked up |
+| Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
 | `dispenser_type ammo` is treated as health | Energy terminals heal instead of giving ammunition |
 | Golden starships (`SecretItem`) can't be collected | Secret count stays 0, so the Secrets menu never opens |
 | Enemy health comes from the TIKI or 100, not `global/gameplay.gdb` | Many enemies are far weaker than in the original (the Stalker: 40 against 1800) |
@@ -30,7 +31,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 ## Reported by hand testing, not yet investigated
 
-- secret1 runs slowly; the other secret maps don't.
 - secret3 doesn't answer movement or look.
 - secret4 (`ef2_minigame2`) starts the player over empty space.
 

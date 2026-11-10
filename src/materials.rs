@@ -111,6 +111,19 @@ impl Deform {
     pub fn moves_vertices(&self) -> bool {
         !matches!(self, Self::WaveNormal(..))
     }
+    /// How far the deform can move a vertex from where the map put it, for widening the
+    /// bounds a surface is culled by. A sprite turns its quads to face the viewer, so moves
+    /// them by up to their own size; `size` is the length of the bounds' diagonal.
+    pub fn reach(&self, size: f32) -> f32 {
+        let wave = |w: &Wave| w.values[0].abs() + w.values[1].abs();
+        match self {
+            Self::Wave(_, w) => wave(w),
+            Self::Move(v, w) => v.length() * wave(w),
+            Self::Bulge([_, height, _]) => height.abs(),
+            Self::Sprite(_) => size,
+            Self::WaveNormal(..) => 0.,
+        }
+    }
     pub fn normal(&self, p: Vec3, n: Vec3, time: f32) -> Vec3 {
         if let Self::WaveNormal(spread, direction, wave) = self {
             let mut wave = wave.clone();

@@ -177,7 +177,9 @@ none is available here yet.
 - Multitexture stages (`nextBundle`) use the single-texture path the game's shaders provide for
   older hardware, so a few decorative scrolling layers are missing.
 - Placed models are lit at full brightness; the map's light grid is not read yet.
-- Viewer frame rate is about 30 fps on the heaviest maps at Retina resolution.
+- Each layer of each surface in view is its own draw call, and its vertices are rewritten on the
+  CPU every frame. Views with over a thousand draw calls (parts of secret1) run near 40 fps at
+  Retina resolution; the overlay (Caps Lock) shows the count.
 - Two of Elite Force II's maps have more fog volumes than the renderer's limit of two; the
   largest two are drawn.
 - Exported models show every surface a definition names, including variants a game hides at run
