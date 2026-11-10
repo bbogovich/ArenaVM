@@ -224,6 +224,7 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         "shoot" => super::arsenal::shoot(world, assets, solid, event.args.first().map(String::as_str)),
         // The hands: `raise` says when the weapon can fire.
         "ready" if world.arsenal.view_ent == Some(id) => world.arsenal.ready_at = world.arsenal.ready_at.min(world.time),
+        "changemode" if world.arsenal.view_ent == Some(id) => super::arsenal::change_view_mode(world),
         // One clip handing on to the next as it ends.
         "anim" => {
             actor.play(assets, first, false);

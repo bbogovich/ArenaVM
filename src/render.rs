@@ -1794,6 +1794,10 @@ impl Scene {
         }
         self.beam_layers.insert(shader.to_owned(), layers);
     }
+    /// Whether the game's shaders define this one.
+    pub fn has_shader(&self, name: &str) -> bool {
+        self.bank.as_ref().is_some_and(|b| b.specs.contains_key(name))
+    }
     /// Weapon effects: sprites and beams, each drawn in its own shader. They join the sorted
     /// transparent queue, where quads sharing a shader layer go out in one draw. A sprite is its
     /// image's size times its scale, facing the view unless it lies flat.

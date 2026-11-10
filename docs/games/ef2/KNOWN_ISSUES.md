@@ -21,7 +21,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | `dispenser_type ammo` is treated as health | Energy terminals heal instead of giving ammunition |
 | Golden starships (`SecretItem`) can't be collected | Secret count stays 0, so the Secrets menu never opens |
 | Enemy health comes from the TIKI or 100, not `global/gameplay.gdb` | Many enemies are far weaker than in the original (the Stalker: 40 against 1800) |
-| Tricorder minigames, view modes | Puzzles are solved by holding Use. Firing the tricorder opens it and plays its scan clips, but its view modes aren't drawn |
+| Tricorder minigames, scan | Puzzles are solved by holding Use. The tricorder opens and plays its scan clips, and its alternate fire steps through the view modes the level gives (tinted view; `viewmode` entities show only in theirs), but the scan, radar and screen skins do nothing, and view modes aren't kept in saves |
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |

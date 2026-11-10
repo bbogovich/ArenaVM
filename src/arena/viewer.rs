@@ -237,6 +237,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut switch_at = std::env::var("ARENAVM_SWITCH").ok().and_then(|s| s.trim().parse::<f32>().ok());
     // ARENAVM_FIRE=2 holds the alternate fire instead.
     let hold_fire = std::env::var("ARENAVM_FIRE").ok().map(|v| if v.trim() == "2" { 1 } else { 0 });
+    // ARENAVM_FIRE_AT=<seconds>: hold it only from that time of play.
+    let fire_at = std::env::var("ARENAVM_FIRE_AT").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.);
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
@@ -467,6 +469,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.forward = camera.forward();
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
         let fighting = view_position.is_none() && !flying && !paused && level.world.player_health > 0.;
+        let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
         if fighting {
             if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
@@ -911,6 +914,21 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             view.z_near = 0.5;
             set_camera(&view);
             level.scene.draw_overlay(eye, time, fullbright, &transforms);
+            let mut over_hands = over_hands;
+            // A tricorder view mode tints the whole view with its `hud/` shader: the longest
+            // `hud/<name>` that starts the mode's name (`hud/structural` for structuralintegrity).
+            if !level.world.view_mode.is_empty() {
+                let mode = level.world.view_mode.clone();
+                let shader = (4..=mode.len()).rev().map(|n| format!("hud/{}", &mode[..n])).find(|s| level.scene.has_shader(s));
+                if let Some(shader) = shader {
+                    over_hands.push(crate::arena::script::fx::Draw {
+                        shader,
+                        // Just beyond the world view's near plane, which the sorted queue clips to.
+                        shape: crate::arena::script::fx::Shape::Sprite { center: eye + facing * 3., scale: 24., absolute: true, roll: 0., facing: None },
+                        color: [255; 4],
+                    });
+                }
+            }
             level.scene.draw_effects(&mut assets, eye, facing, time, &over_hands);
             crate::render_fx::finish();
         }

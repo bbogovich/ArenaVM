@@ -88,7 +88,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_GOD=1 ARENAVM_GIVE=<tiki>,<tiki> ARENAVM_SWITCH=7 ARENAVM_FIRE=1 ARENAVM_TRACE_WEAPON=1 arenavm --data <discs> --map <map> --frames N
                                                     # start with these weapons, hold fire, change to the next at 7 s
                                                     # of play, take no harm; print each clip the hands start
-                                                    # (ARENAVM_FIRE=2 holds the alternate fire)
+                                                    # (ARENAVM_FIRE=2 holds the alternate fire, and
+                                                    # ARENAVM_FIRE_AT=<seconds> waits until then)
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
                                                     # print each sound effect played, with where
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
@@ -179,9 +180,15 @@ none is available here yet.
   sprite in its first surface's shader. Not done: dynamic lights (`tagdlight`), swipes, beam
   segments and jitter, `uselasttrace` reusing the exact trace, and the models of projectiles that
   have one (grenades, torpedoes); a projectile whose definition shows nothing in flight is a ball.
+- Tricorder view modes: its alternate fire (`changemode`) steps through the modes it `hasmodes`
+  that scripts made available (`$world.addAvailableViewMode`), then back to none. A mode tints the
+  view with the longest `hud/<name>` shader that starts the mode's name (`hud/structural` for
+  `structuralintegrity`; `torpedostrike` and `forcevisible` have none), and entities given a
+  `viewmode` show only in it. A mode lasts while the tricorder is out. Not done: the scan of its
+  primary fire (`scanstart`), radar, the screen skins (`surface all +skin1`), and keeping modes in
+  saves.
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
-  multi-shot weapons, zoom, the tricorder's view modes, knockback, the rare idle clips
-  (`changeidle`). Pool sizes are one provisional figure,
+  multi-shot weapons, zoom, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to

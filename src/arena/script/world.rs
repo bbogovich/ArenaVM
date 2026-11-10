@@ -76,6 +76,8 @@ pub struct Ent {
     pub pickup: Option<(super::arsenal::Pickup, String)>,
     /// A terminal that hands out health or armour while used.
     pub dispenser: Option<super::arsenal::Dispenser>,
+    /// Drawn only in this tricorder view mode (`viewmode`).
+    pub view_mode: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -186,6 +188,9 @@ pub struct World {
     pub branch: Option<Branch>,
     /// Sounds and effects definitions play.
     pub fx: super::fx::Fx,
+    /// The tricorder view modes the scripts have made available, and the one in use.
+    pub view_modes: Vec<String>,
+    pub view_mode: String,
 }
 
 /// One `branchdialog` from a `dialog/*.blg` file: the question, and each option's text and the
@@ -419,6 +424,10 @@ impl World {
     fn render_id(&self, index: usize) -> Option<usize> {
         let e = &self.ents[index];
         if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
+            return None;
+        }
+        // Shown only through the tricorder in its view mode.
+        if e.view_mode.as_ref().is_some_and(|m| *m != self.view_mode) {
             return None;
         }
         if e.actor.is_some() {
@@ -1489,6 +1498,28 @@ impl Binding<'_> {
                 world.farplane.0 = float(a).max(0.);
                 done
             }
+            // Tricorder view modes: which the player may use, and what shows only in one.
+            "addavailableviewmode" => {
+                let mode = text(a).to_ascii_lowercase();
+                if !world.view_modes.contains(&mode) {
+                    world.view_modes.push(mode);
+                }
+                done
+            }
+            "removeavailableviewmode" => {
+                let mode = text(a).to_ascii_lowercase();
+                world.view_modes.retain(|m| *m != mode);
+                done
+            }
+            "clearavailableviewmodes" => {
+                world.view_modes.clear();
+                done
+            }
+            "viewmode" if id != world.player => {
+                let mode = text(a).to_ascii_lowercase();
+                world.ents[id].view_mode = (!matches!(mode.as_str(), "" | "none" | "normal")).then_some(mode);
+                done
+            }
             "farplane_color" => {
                 world.farplane.1 = vector(a);
                 done
@@ -1623,7 +1654,7 @@ impl Binding<'_> {
             | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
             | "visiondistance" | "blink" | "addrequireddamagemod" | "sendeventtogroup"
             | "puzzleobject_solvedthread" | "puzzleobject_itemtouse" | "puzzleobject_itemusedthread"
-            | "puzzleobject_canceledthread" | "addavailableviewmode" | "clearavailableviewmodes"
+            | "puzzleobject_canceledthread"
             | "farplane_cull" => {
                 *world.deferred.entry(name.to_owned()).or_default() += 1;
                 done

@@ -39,6 +39,8 @@ pub struct PlayerWeapon {
     pub modes: [Mode; 3],
     /// Fires nothing: a tool such as the tricorder, or a weapon with no firing mode.
     pub tool: bool,
+    /// The view modes it can show (`hasmodes`), in order.
+    pub view_modes: Vec<String>,
 }
 
 /// Parse a weapon's `modeset` lines. Numbers not given are zero, as the game's data gives what it
@@ -51,6 +53,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
         match (command.as_str(), args.as_slice()) {
             ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
             ("weaponviewmodel", [view, ..]) => weapon.view = view.replace('\\', "/").to_ascii_lowercase(),
+            ("hasmodes", modes) => weapon.view_modes = modes.iter().map(|m| m.to_ascii_lowercase()).collect(),
             ("modeset", [mode, key, rest @ ..]) => {
                 let slot = match mode.to_ascii_lowercase().as_str() {
                     "mode1" => 0,
@@ -431,6 +434,10 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
             }
         }
     }
+    // A view mode lasts while the weapon that shows it is out.
+    if world.arsenal.weapon().is_none_or(|w| !w.view_modes.contains(&world.view_mode)) || !show {
+        world.view_mode.clear();
+    }
     let regen_per_second = world.arsenal.weapon().map_or(0., |w| w.modes[0].regen);
     if regen_per_second > 0. && world.arsenal.firing.is_none() {
         world.arsenal.regen += regen_per_second * dt;
@@ -473,7 +480,7 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     if std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
         let clip = world.ents[id].actor.as_ref().and_then(|a| a.body.as_ref()).map_or(String::new(), |t| t.name.clone());
         if clip != world.arsenal.traced {
-            println!("weapon {:7.2} {} clip {clip} loaded {}", world.time, world.arsenal.view_name, world.arsenal.loaded());
+            println!("weapon {:7.2} {} clip {clip} loaded {} view mode {:?} of {:?}", world.time, world.arsenal.view_name, world.arsenal.loaded(), world.view_mode, world.view_modes);
             world.arsenal.traced = clip;
         }
     }
@@ -571,6 +578,18 @@ fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, _held_for
     if !view_shoots(world) {
         shoot(world, assets, None, None);
     }
+}
+
+/// The tricorder's `changemode`: on to the next of its view modes the scripts have made
+/// available, then back to none.
+pub fn change_view_mode(world: &mut World) {
+    let Some(weapon) = world.arsenal.weapon().cloned() else { return };
+    let usable = weapon.view_modes.iter().filter(|m| *m != "normal" && world.view_modes.contains(m)).cloned().collect::<Vec<_>>();
+    let at = usable.iter().position(|m| *m == world.view_mode);
+    world.view_mode = match at {
+        Some(i) => usable.get(i + 1).cloned().unwrap_or_default(),
+        None => usable.first().cloned().unwrap_or_default(),
+    };
 }
 
 /// Reload with the hands' `reload_normal` clip. False if there was nothing to reload.
@@ -964,6 +983,21 @@ mod tests {
             ],
             ..PlayerWeapon::default()
         })
+    }
+
+    #[test]
+    fn the_tricorder_steps_through_the_view_modes_it_has_and_was_given() {
+        let mut w = World::default();
+        let tricorder = PlayerWeapon { name: "tricorder".into(), view_modes: vec!["normal".into(), "structuralintegrity".into(), "tripwire".into(), "tracegas".into()], ..PlayerWeapon::default() };
+        w.arsenal.give(Rc::new(tricorder));
+        w.arsenal.select("tricorder");
+        w.view_modes = vec!["none".into(), "tracegas".into(), "structuralintegrity".into()];
+        change_view_mode(&mut w);
+        assert_eq!(w.view_mode, "structuralintegrity");
+        change_view_mode(&mut w);
+        assert_eq!(w.view_mode, "tracegas", "tripwire wasn't given");
+        change_view_mode(&mut w);
+        assert_eq!(w.view_mode, "");
     }
 
     #[test]
