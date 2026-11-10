@@ -76,6 +76,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <alice base> --validate-all      # Alice has not regressed
     ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
                                                     # stand somewhere, press Use at 2 s, print the feet every frame
+    ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
+                                                    # each frame's time (simulation, world, interface), surfaces,
+                                                    # triangles, draw calls and the view's BSP cluster
 
 A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for the visit check)
 to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit

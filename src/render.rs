@@ -145,6 +145,11 @@ pub struct DrawStats {
     pub culled: usize,
     pub triangles: usize,
     pub detail_saved: usize,
+    /// Draw calls made, counting each pass handed to the effects renderer.
+    pub draws: usize,
+    /// The BSP cluster the view is in; none when the map has no visibility data or the eye is
+    /// outside the world, and then nothing is culled by visibility.
+    pub cluster: Option<usize>,
 }
 struct Part {
     face: usize,
@@ -802,12 +807,14 @@ fn draw_batch(
             },
         );
         gl_use_material(material);
+        context.stats.draws += 1;
         if batch.mesh.indices.len() < batch.full_indices.len() {
             draw_mesh(&selected_mesh(&batch.mesh, true));
         } else {
             draw_mesh(&batch.mesh);
         }
     }
+    context.stats.draws += queued.len();
     if !queued.is_empty() {
         crate::render_fx::submit(queued, true);
     }
@@ -1116,6 +1123,7 @@ impl Scene {
         self.stats.culled += context.stats.culled;
         self.stats.triangles += context.stats.triangles;
         self.stats.detail_saved += context.stats.detail_saved;
+        self.stats.draws += context.stats.draws;
     }
     pub fn load(assets: &mut Assets, name: &str) -> Result<Self> {
         Self::load_for(assets, name, Default::default())
@@ -1798,10 +1806,10 @@ impl Scene {
     ) {
         let _profile = crate::frame_profile::span("world_draw");
         self.bind_atlas();
-        if !transparent {
-            self.stats = DrawStats::default();
-        }
         let cluster = self.map.visibility.cluster(camera, &self.map.planes);
+        if !transparent {
+            self.stats = DrawStats { cluster, ..Default::default() };
+        }
         let mut context = DrawContext {
             enabled: self.optimize,
             // Fortress's expanded sky shell no longer occludes disconnected
@@ -1960,6 +1968,7 @@ impl Scene {
         self.stats.culled += context.stats.culled;
         self.stats.triangles += context.stats.triangles;
         self.stats.detail_saved += context.stats.detail_saved;
+        self.stats.draws += context.stats.draws;
     }
 }
 
