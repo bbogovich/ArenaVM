@@ -551,7 +551,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     }
                     audio.world_effect_at(&path, origin)
                 }
-                Event::Dialog(path, _) => {
+                Event::Dialog(path, origin) => {
+                    if trace_sound {
+                        println!("dialog  {:7.2} {path} at {:.0} {:.0} {:.0}", level.world.time, origin.x, origin.y, origin.z);
+                    }
                     subtitles.show(&mut assets, &path, level.world.time);
                     // Scripts often say a line twice, for the face and for the sound.
                     if last_voice.0 != path || level.world.time - last_voice.1 > 0.25 {

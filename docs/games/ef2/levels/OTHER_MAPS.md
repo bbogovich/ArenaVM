@@ -38,6 +38,8 @@ trigger to trigger; it is not a play-through.
 | Script | `maps/zoo1.scr` |
 | Exit | `trigger_useonce` at (52, 980, 205) runs `end_level`, which sends `disconnect` |
 | Visit check | Walks into `end_level` at 0.1 s (it is the only trigger), then stops at 45 s with no triggers or threads left. `end_level` ran, but the check doesn't count `disconnect` as a level end |
+| The "empty space" | The player stands on the floor (feet at z 80), but the room is filled about 46 units deep with the map's fog volume `textures/common/graybluefog` (`fogparms .02 .02 .05 24`: near-black blue, opaque within 24 units), so from eye height the floor shows as a dark void and the gallery as a lit balcony above it. That is what the data says; how dense the original drew it is not compared. Walking works |
+| What it needs | Scanning a picture with the tricorder (its `scanstart` fire mode) to show the archetype's `Description1..3` from `gameplay.gdb` (strings `$$StalkerSecretPicDesc1$$` and so on). The scan isn't implemented, so the gallery can be walked but tells nothing (November 2026) |
 
 ## `testMorph`
 
@@ -47,7 +49,8 @@ trigger to trigger; it is not a play-through.
 | Reached from | Secrets page (`map testmorph`); listed in `global/leveldefs.txt` |
 | Script | `maps/testMorph.scr`; uses the `zoo1` loadout |
 | Exit | `trigger_useonce` at (924, -150, 50) by a Klingon door panel runs `end_level`, which sends `disconnect` |
-| Visit check | Walks into `end_level` at 0.1 s, then stops at 45 s with no triggers left and 21 threads waiting: one `globalCommon_OnUse` per character, waiting to be used, as expected. Using the characters was not checked |
+| Visit check | Walks into `end_level` at 0.1 s, then stops at 45 s with no triggers left and 21 threads waiting: one `globalCommon_OnUse` per character, waiting to be used, as expected |
+| ArenaVM status | Use speaks only for the character faced: from (192, -420) facing Munro plays only `mp_munro1`, facing Telsia only `mp_telsia2` (`ARENAVM_LOOK`, `ARENAVM_USE`, `ARENAVM_TRACE_SOUND`, November 2026). Eye level: no character has a `scale` key and their definitions say `scale 1`; Munro's mesh stands about 95 units, and the player's eye at 88 (assumed; no `viewheight` exists in the data) lines up with the characters' eyes and puts the far heads on the horizon in a capture, so it is consistent with the data. A held weapon and the 75 degree view may make it feel low; not compared with the original |
 
 ## Sources
 

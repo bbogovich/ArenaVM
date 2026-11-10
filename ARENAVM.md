@@ -93,7 +93,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
                                                     # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
-                                                    # print each sound effect played, with where
+                                                    # print each sound effect played, and each line spoken, with where
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
                                                     # each frame's time (simulation, world, interface), surfaces,
                                                     # triangles, draw calls and the view's BSP cluster

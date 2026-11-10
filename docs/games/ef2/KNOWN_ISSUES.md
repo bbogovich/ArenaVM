@@ -36,6 +36,12 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
   the player, and didn't switch cameras because `getLastActivatingEntity` and `getTargetName`
   (which scripts compare with `"$player"`) didn't answer. Fixed (see OTHER_MAPS.md); its pickups
   still don't beam in (`spawnnow`).
-- Secret map 4 (`zoo1`) starts the player over empty space.
+- Secret map 4 (`zoo1`) starts the player over empty space: it is the map's own dense fog volume
+  over the floor (see OTHER_MAPS.md). The gallery needs the tricorder scan to show its captions,
+  which isn't implemented.
+- Secret map 5 (`secret3`): the tetryon's muzzle flash, beam and impacts draw (package 4 effects,
+  checked with captures, November 2026).
+- Secret map 6 (`testmorph`): Use speaks only for the faced character; eye level is consistent
+  with the characters' size in the data (see OTHER_MAPS.md).
 
 Each level note has its own status section with what its staged check showed.
