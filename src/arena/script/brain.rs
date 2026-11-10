@@ -508,6 +508,23 @@ impl Context<'_> {
                 }
             }
         }
+        // A sniper's shot (`SnipeEnemy`): aim at the enemy for the first argument's seconds, then
+        // one shot, and the behaviour is done (reading of the arguments assumed).
+        if let Some(torso) = self.brain.torso.as_ref().filter(|t| t.call.name == "snipeenemy") {
+            if self.brain.torso_result.is_none() {
+                let ready = torso.start + Self::number(&torso.call.args, 0, 2.);
+                match self.brain.enemy.filter(|e| self.sees(*e)) {
+                    Some(enemy) => {
+                        self.face(self.world.ents[enemy].origin);
+                        if now >= ready {
+                            self.shoot_now();
+                            self.brain.torso_result = Some(true);
+                        }
+                    }
+                    None => self.brain.torso_result = Some(false),
+                }
+            }
+        }
         if let Some(torso) = &self.brain.torso {
             if torso.call.name == "torsoaimandfireweapon" && self.brain.torso_result.is_none() {
                 let target = self.brain.enemy.filter(|e| self.sees(*e));

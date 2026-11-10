@@ -540,6 +540,8 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
+        // A boss's stage, which its state machine moves on (`gotonextstage`, `gotostage`).
+        "getstage" => Some(Reply::Value(Value::Float(actor.brain.as_ref().map_or(0, |b| b.stage) as f32))),
         "setanim" => {
             actor.play(assets, &text(a), true);
             done

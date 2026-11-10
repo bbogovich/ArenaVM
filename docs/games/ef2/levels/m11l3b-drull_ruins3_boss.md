@@ -63,9 +63,8 @@ The game's last fight, in two parts, in a lava chamber.
   back. The `spawnWaves` loop waits for kills that can't happen; this doesn't block either boss,
   whose stages go by health.
 - The serpent's stages rely on `getstage`, `gotonextstage` and `usebehaviorpackage`. ArenaVM's
-  actor code handles `gotonextstage` and `usebehaviorpackage`; no handler for `getstage` was
-  found in its source, so the stage scenes, which test the stage number, may not pick the right
-  section to hide. Not run. See [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on
+  actor code handles all three (`getstage` answers the stage its state machine has moved to,
+  added November 2026). Not run. See [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on
   bosses: AI is a first pass, and projectiles are drawn as instant shots.
 
 ## Sources

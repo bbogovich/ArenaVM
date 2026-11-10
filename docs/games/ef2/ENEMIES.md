@@ -159,7 +159,7 @@ is left out, because holding is what it means.
 | `KBRig` | Klingon boss rig | — | `DAMAGE_THRESHOLD_EXCEEDED`, `HAVE_ARMOR`, `HEALTH_PERCENT_IN_RANGE` | Stage changes keyed to these don't happen. Script check also reports `ai package: left_arm` / `right_arm` (8 each, 1 level) not implemented. |
 | `RomM2` | M2 Romulans | — | `ACTOR_FLAG`, `CHECK_ENEMY_YAW_RANGE`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `OTHER_DIED`, `TURRET_MODE` | |
 | `RomM10` | M10 Romulans | `investigate`, `usealarm` | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `NOISE_HEARD`, `OTHER_DIED` | Alarms aren't raised. |
-| `RomM11` | Empty Crown | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `OTHER_DIED`, `TURRET_MODE` | `snipeenemy` (snipers) is not handled at all; it is counted and does nothing. |
+| `RomM11` | Empty Crown | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `OTHER_DIED`, `TURRET_MODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once (reading of the arguments assumed; November 2026). |
 | `InfBos` | Informant boss | `usealarm` | `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE`, `IN_CONE_OF_FIRE`, `REGION_DAMAGED` | |
 
 Other gaps that apply to every enemy:

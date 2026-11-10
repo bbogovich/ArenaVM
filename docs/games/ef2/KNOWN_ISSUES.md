@@ -9,7 +9,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 | Gap | Effect | Where |
 |---|---|---|
-| `getstage` (boss stages), and the state-machine behaviours `useentity` and `snipeenemy`, missing | Specific scenes and enemies don't act. Mission 1 uses none of them | m10l2b, m11l3b, m6-exterior, secret2, the Klingon (m9) and Romulan (m11) sniper and mercenary packages |
+| The script command `useentity` (the player taking over a turret) missing | m6-exterior's stage 2 can't be played: the player isn't put in the turret. `getstage` and the `SnipeEnemy` behaviour were added in November 2026 (not yet run in a level) | m6-exterior, and any script that puts the player in a turret |
 | m7l1b's script has a typo in four functions, which don't compile | The team reunion and the gate after the basher pit | m7l1b |
 
 ## Gameplay
