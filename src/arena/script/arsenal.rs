@@ -43,6 +43,13 @@ pub struct PlayerWeapon {
     pub view_modes: Vec<String>,
     /// Its fire scans what it is aimed at (`hasscanner`): the tricorder.
     pub scanner: bool,
+    /// The field of view while the aim command is held (`setzoomfov`), 0 for none. Horizontal
+    /// across a 4:3 screen, as the games' fields of view are.
+    pub zoom_fov: f32,
+    /// The widest and narrowest fields of view its zoom stages may reach (`setstartzoom`,
+    /// `setendzoom`), and how long a change of zoom takes (`setzoomtime`).
+    pub zoom_range: (f32, f32),
+    pub zoom_time: f32,
 }
 
 /// Parse a weapon's `modeset` lines. Numbers not given are zero, as the game's data gives what it
@@ -57,6 +64,10 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
             ("weaponviewmodel", [view, ..]) => weapon.view = view.replace('\\', "/").to_ascii_lowercase(),
             ("hasscanner", _) => weapon.scanner = true,
             ("hasmodes", modes) => weapon.view_modes = modes.iter().map(|m| m.to_ascii_lowercase()).collect(),
+            ("setzoomfov", [fov, ..]) => weapon.zoom_fov = fov.parse().unwrap_or(0.),
+            ("setstartzoom", [fov, ..]) => weapon.zoom_range.0 = fov.parse().unwrap_or(0.),
+            ("setendzoom", [fov, ..]) => weapon.zoom_range.1 = fov.parse().unwrap_or(0.),
+            ("setzoomtime", [time, ..]) => weapon.zoom_time = time.parse().unwrap_or(0.),
             ("modeset", [mode, key, rest @ ..]) => {
                 let slot = match mode.to_ascii_lowercase().as_str() {
                     "mode1" => 0,
@@ -194,6 +205,14 @@ pub struct Arsenal {
     dry: bool,
     /// The hands' clip last frame, for `ARENAVM_TRACE_WEAPON`.
     traced: String,
+    /// Put away by the player (`+holster`) or a script (`holster`) until raised again.
+    pub holstered: bool,
+    /// The aim command is held: the view narrows to the weapon's `setzoomfov`.
+    pub aiming: bool,
+    /// The zoom stage the hands' `setzoomstage` events have stepped to (0 for none), and the
+    /// stages' fields of view.
+    zoom_stage: usize,
+    zoom_stages: Vec<f32>,
 }
 
 /// Pool sizes. Weapons state what they use, not how much a pool holds; these are provisional.
@@ -228,7 +247,7 @@ impl Arsenal {
         let wanted = name.to_ascii_lowercase();
         match self.weapons.iter().position(|w| w.name == wanted) {
             Some(at) => {
-                self.current = Some(at);
+                self.choose(at);
                 true
             }
             None => false,
@@ -238,8 +257,42 @@ impl Arsenal {
         let count = self.weapons.len() as i32;
         if count > 0 {
             let from = self.current.map_or(0, |c| c as i32);
-            self.current = Some((from + by).rem_euclid(count) as usize);
+            self.choose((from + by).rem_euclid(count) as usize);
         }
+    }
+    /// Take out the weapon in this slot; choosing one raises holstered hands.
+    pub fn choose(&mut self, slot: usize) {
+        self.current = Some(slot);
+        self.holstered = false;
+    }
+    /// The field of view the weapon's zoom wants now, horizontal across 4:3, or 0 for none: the
+    /// narrower of the aim command's and the zoom stage's.
+    pub fn zoom_fov(&self) -> f32 {
+        let Some(weapon) = self.weapon().filter(|_| !self.holstered && !self.lowering) else { return 0. };
+        let aim = if self.aiming { weapon.zoom_fov } else { 0. };
+        let mut stage = self.zoom_stage.checked_sub(1).and_then(|s| self.zoom_stages.get(s)).copied().unwrap_or(0.);
+        let (widest, narrowest) = weapon.zoom_range;
+        if stage > 0. && widest > narrowest && narrowest > 0. {
+            stage = stage.clamp(narrowest, widest);
+        }
+        match (aim > 0., stage > 0.) {
+            (true, true) => aim.min(stage),
+            (true, false) => aim,
+            _ => stage,
+        }
+    }
+    /// A `setzoomstage` event: on to the next of its fields of view, then back to none. (How the
+    /// original steps through them isn't in the data; assumed.)
+    pub fn step_zoom(&mut self, stages: Vec<f32>) {
+        if stages != self.zoom_stages {
+            self.zoom_stages = stages;
+            self.zoom_stage = 0;
+        }
+        self.zoom_stage = (self.zoom_stage + 1) % (self.zoom_stages.len() + 1);
+    }
+    /// An `endzoom` event, or the weapon going away.
+    pub fn end_zoom(&mut self) {
+        self.zoom_stage = 0;
     }
     /// Shots left in the clip, or in the pool when the weapon has no clip.
     pub fn loaded(&self) -> i32 {
@@ -333,6 +386,11 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
             world.arsenal.select(&wanted);
             done
         }
+        // Put the weapon away, or bring it out again.
+        "holster" => {
+            world.arsenal.holstered = !world.arsenal.holstered;
+            done
+        }
         "take" => {
             let wanted = text(a).to_ascii_lowercase();
             let current = world.arsenal.weapon().map(|w| w.name.clone());
@@ -404,7 +462,7 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
 /// the old hands away with their `putaway` clip before the new ones come up with `raise`.
 pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     let wanted = world.arsenal.weapon().map(|w| w.view.clone()).unwrap_or_default();
-    let wanted = if show { wanted } else { String::new() };
+    let wanted = if show && !world.arsenal.holstered { wanted } else { String::new() };
     if wanted == world.arsenal.view_name && world.arsenal.lowering {
         // Changed back before the old weapon was away: bring it up again.
         world.arsenal.lowering = false;
@@ -412,6 +470,7 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
         world.arsenal.ready_at = world.time + length;
     }
     if wanted != world.arsenal.view_name {
+        world.arsenal.end_zoom();
         let old = world.arsenal.view_ent;
         if show && !world.arsenal.lowering && old.is_some() {
             world.arsenal.lowering = true;
@@ -439,7 +498,7 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
         }
     }
     // A view mode lasts while the weapon that shows it is out.
-    if world.arsenal.weapon().is_none_or(|w| !w.view_modes.contains(&world.view_mode)) || !show {
+    if world.arsenal.weapon().is_none_or(|w| !w.view_modes.contains(&world.view_mode)) || !show || world.arsenal.holstered {
         world.view_mode.clear();
     }
     let regen_per_second = world.arsenal.weapon().map_or(0., |w| w.modes[0].regen);
@@ -490,9 +549,12 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     }
     let (eye, rotation) = (world.arsenal.eye, world.arsenal.rotation);
     let charging = world.arsenal.charging.is_some();
+    // Looking through a zoom's scope, the hands are out of sight.
+    let scoped = world.arsenal.zoom_fov() > 0.;
     let e = &mut world.ents[id];
     e.origin = eye;
     e.rotation = rotation;
+    e.hidden = scoped;
     if let Some(actor) = &mut e.actor {
         if actor.body.as_ref().is_none_or(|t| t.done() && !t.looping) {
             let rest = if charging { "charge_idle" } else { "idle" };
@@ -511,6 +573,9 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
         return;
     }
     world.arsenal.held = true;
+    if world.arsenal.holstered {
+        return;
+    }
     if world.arsenal.firing.is_some() || world.arsenal.charging.is_some() || world.time < world.arsenal.ready_at {
         return;
     }

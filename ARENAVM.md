@@ -32,6 +32,10 @@ command takes a primary and an alternate key and a controller button, saved in
 | Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
 | F (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
 | N | Night vision |
+| Q, E (hold) | Lean left, right |
+| Mouse 3 or Z (hold) | Aim: the weapon's zoom, if it has one (the sniper rifle's scope) |
+| H | Holster the weapon, or bring it out again |
+| P | Pause, until pressed again |
 | Tab (hold) | Objectives |
 | Esc | Game menu; in a scene its script lets be skipped, skips it |
 | F5, F9 | Quick save, quick load |
@@ -40,7 +44,7 @@ command takes a primary and an alternate key and a controller button, saved in
 | F1 | Developer mode: position and frame rate, and the keys below |
 
 Every command on the controls screen has a default; the full table, with the commands not acted
-on yet (lean, aim, holster, pause, multiplayer chat and votes), is in
+on yet (multiplayer chat and votes), is in
 [docs/games/ef2/CONTROLS.md](docs/games/ef2/CONTROLS.md). The discs carry no default bindings, so
 all are ArenaVM's choice (assumed).
 
@@ -96,6 +100,10 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # of play, take no harm; print each clip the hands start
                                                     # (ARENAVM_FIRE=2 holds the alternate fire, and
                                                     # ARENAVM_FIRE_AT=<seconds> waits until then)
+    ARENAVM_PRESS="1 +aim 3, 5 +holster, 6 pause, 7 +leanleft 2" arenavm --data <discs> --map <map> --frames N --capture out.png
+                                                    # press bound commands at so many seconds of the run
+                                                    # (not of play, so a pause can be ended), held for the
+                                                    # seconds given
     ARENAVM_NIGHTVISION=1 arenavm --data <discs> --map <map> --frames N --capture out.png
                                                     # switch night vision on at 1 s of play, as its key would
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
@@ -247,8 +255,26 @@ none is available here yet.
 - Shots, beams, scans and characters' sight pass through player and monster clips that aren't also
   solid, as Quake 3's shot mask does (an inline model's clip brushes, such as a forcefield's, still
   stop them).
+- Aim and zoom: holding `+aim` narrows the view to the weapon's `setzoomfov` (horizontal across
+  4:3); a weapon without one doesn't zoom. The hands' `setzoomstage a b` event (the sniper rifle's
+  alternate fire) steps the zoom through those fields of view and back to none, kept within
+  `setstartzoom`/`setendzoom`; `endzoom` (its put-away clip) and changing weapon end it. A zoom
+  takes the weapon's `setzoomtime` (0.2 s without one, assumed), shows the game's `zoomhud` scope
+  and hides the hands. How the original steps the stages isn't in the data (assumed). Look speed
+  isn't slowed while zoomed.
+- Lean (`+leanleft`, `+leanright`): the eye moves 24 units to the side, as far as walls allow, and
+  the view rolls 12 degrees, over 0.2 s (all assumed: the data names the commands and gives no
+  figures). Shots leave from the leaned eye. The player's own state machine
+  (`global/munro_torso.st`), which stops the phaser's and tricorder's held fire while leaning,
+  isn't run.
+- Holster (`+holster`, a script's `$player.holster`): the hands play `putaway` and go; the
+  command again, or choosing a weapon, brings them back with `raise`. Nothing fires while
+  holstered. Not kept in saves.
+- Pause (`pause`): stops the game, with the HUD's `pausehud` sign, until pressed again; not taken
+  while a menu is open. A HUD screen marked `fullscreen` (the zoom scope) is drawn over the world,
+  not instead of it, and HUD images in a filter blend darken by their brightness.
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
-  multi-shot weapons, zoom, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
+  multi-shot weapons, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to

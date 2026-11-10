@@ -525,6 +525,7 @@ impl Ui {
         let spec = self.specs.get(shader);
         let stage = spec.and_then(|s| s.stages.iter().find(|st| st.images.iter().any(|i| !i.starts_with('$'))));
         let additive = stage.is_some_and(|st| st.blend == crate::materials::Blend::Add);
+        let blend = stage.map(|st| st.blend);
         let name = stage.and_then(|s| s.images.first().cloned()).unwrap_or_else(|| shader.to_owned());
         let empty = BTreeMap::new();
         let found = crate::texture::resolve(assets, &name, &empty)
@@ -534,6 +535,16 @@ impl Ui {
                 if additive {
                     for px in image.pixels.chunks_exact_mut(4) {
                         px[3] = px[0].max(px[1]).max(px[2]);
+                    }
+                }
+                // A filter darkens what is under it (the zoom scope's scan lines): drawn as black
+                // by how much it darkens. A double filter leaves mid grey as it was.
+                if let Some(kind @ (crate::materials::Blend::Filter | crate::materials::Blend::DoubleFilter)) = blend {
+                    let neutral = if kind == crate::materials::Blend::Filter { 255. } else { 128. };
+                    for px in image.pixels.chunks_exact_mut(4) {
+                        let light = px[0].max(px[1]).max(px[2]) as f32;
+                        px[3] = (255. * (1. - light / neutral)).clamp(0., 255.) as u8;
+                        px[..3].fill(0);
                     }
                 }
                 let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
@@ -837,7 +848,10 @@ impl Ui {
     fn draw_menu(&mut self, assets: &mut Assets, menu: &Menu, stats: &Stats, depth: Option<usize>) {
         let (sx, sy) = self.page();
         let (ox, oy) = Self::origin(menu);
-        if menu.fullscreen {
+        // A HUD (the zoom scope) may be marked full-screen too; it goes over the world, not
+        // instead of it.
+        let hud = self.huds.iter().any(|h| *h == menu.name) && depth.is_none();
+        if menu.fullscreen && !hud {
             // A full-screen menu hides the world: its fill colour, and any model widget over it.
             let f = menu.fill.unwrap_or([0., 0., 0., 1.]);
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(f[0], f[1], f[2], f[3].max(1.)));

@@ -25,19 +25,19 @@ avoiding the keys the game loop keeps for itself (Esc, F1, F2, F6, V, T, Caps Lo
 | `+speed` | Walk instead of run | Shift | | L Stick (click, hold) |
 | `+moveup` | Jump; lets go of a ladder | Space | | A |
 | `+movedown` | Crouch (hold); crouching in mid-air lifts the legs | C | Ctrl | B |
-| `+leanleft`, `+leanright` | Lean (not acted on yet) | Q, E | | |
-| `+aim` | Use weapon aim / zoom (not acted on yet) | Mouse 3 | Z | R Stick (click) |
+| `+leanleft`, `+leanright` | Lean (hold): the view moves 24 units aside and rolls 12 degrees (both assumed) | Q, E | | |
+| `+aim` | Use weapon aim (hold): zooms to the weapon's `setzoomfov`, with the scope; only weapons that give one (the sniper rifle) zoom | Mouse 3 | Z | R Stick (click) |
 | `+attackleft` | Fire | Mouse 1 | | RT |
 | `+attackright` | Alternate fire | Mouse 2 | | LT |
 | `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | | X |
-| `+holster` | Holster the weapon (not acted on yet) | H | | D-pad down |
+| `+holster` | Holster the weapon; again, or choosing a weapon, brings it out | H | | D-pad down |
 | `+reload` | Reload | R | | Y |
 | `warpinv 1`, `warpinv 2` | Choose the first, second weapon (the tricorder, once given, is usually first) | 1, 2 | | D-pad left, right |
 | `warpinv 3` to `warpinv 6` | Choose a weapon | 3 to 6 | | |
 | `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | | RB, LB |
 | `+objectives_score` | Show objectives (hold) | Tab | | Back |
 | `nightvision` | Night vision on or off | N | | D-pad up |
-| `pause` | Pause (not acted on yet; the game menu pauses) | P | | |
+| `pause` | Pause, with the pause sign, until pressed again | P | | |
 | `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | | |
 | `messagemode`, `teammessagemode` | Chat (multiplayer; not acted on) | Y, U | | |
 | `taunt 1`, `taunt 2` | Taunts (multiplayer; not acted on) | 7, 8 | | |
@@ -66,9 +66,9 @@ console shooters such as Halo and Call of Duty:
 | Y | Reload | |
 | LB, RB | Previous, next weapon | |
 | Left stick click | Walk instead of run (hold) | |
-| Right stick click | Aim / zoom (not acted on yet) | |
+| Right stick click | Aim / zoom (hold) | |
 | D-pad up | Night vision | Move between items |
-| D-pad down | Holster (not acted on yet) | Move between items |
+| D-pad down | Holster | Move between items |
 | D-pad left, right | First, second weapon | Move between items |
 | Back (View) | Objectives (hold) | |
 | Start (Menu) | Game menu; skips a scene that can be skipped | Back |

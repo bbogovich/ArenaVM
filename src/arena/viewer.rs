@@ -269,6 +269,14 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
         v.chunks_exact(4).rev().map(|c| (c[0], vec3(c[1], c[2], c[3]))).collect::<Vec<_>>()
     });
+    // ARENAVM_PRESS="seconds command [hold], ...": press a bound command (`+aim`, `+leanleft`,
+    // `+holster`, `pause`) at that many seconds of the run, held for so long.
+    let mut hooks = Presses::from_env();
+    // The game paused by the pause command, and how far the player leans (-1 left to 1 right).
+    let mut game_paused = false;
+    let mut lean = 0f32;
+    // The player's field of view, narrowed by a weapon's zoom, vertical in radians.
+    let mut player_fovy = view_fov.to_radians();
     // ARENAVM_DRIVE: play the level through these steps, as a player would (see drive.rs).
     let mut drive = super::drive::Drive::from_env();
     let mut drive_done_at: Option<f32> = None;
@@ -290,7 +298,17 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         // Screens the player opens pause the game. Ones the level's script shows, as the credits'
         // pages, don't, or the script that shows the next one would never run.
-        let paused = ui.stack.iter().any(|m| m.name != "levelexit" && !ui.scripted.contains(&m.name));
+        hooks.advance(real_dt);
+        // The pause command stops the game where it is until pressed again, with the HUD's pause
+        // sign; it isn't taken while a menu is open.
+        if !ui.open() && (ui.bindings.pressed(&input, "pause") || hooks.pressed("pause")) {
+            game_paused = !game_paused;
+        }
+        ui.huds.retain(|h| h != "pausehud");
+        if game_paused {
+            ui.huds.push("pausehud".into());
+        }
+        let paused = game_paused || ui.stack.iter().any(|m| m.name != "levelexit" && !ui.scripted.contains(&m.name));
         let pointer = ui.stack.iter().any(|m| m.name != "levelexit");
         let dt = if paused { 0. } else { real_dt };
         time += dt;
@@ -329,7 +347,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let invert = ui.settings.on("m_invert_pitch");
         look.inverted = invert;
         look.sensitivity = (ui.settings.number("sensitivity") / 5.).max(0.05);
+        let held_view = (camera.yaw, camera.pitch);
         look.update(captured, &mut camera.yaw, &mut camera.pitch);
+        if game_paused {
+            (camera.yaw, camera.pitch) = held_view;
+        }
         if !paused {
             // Radians a second at full stick; the player's sensitivity scales it.
             let turn = input.look(&prefs) * dt * vec2(1., if invert { -1. } else { 1. });
@@ -370,7 +392,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     player.velocity = Vec3::ZERO;
                 }
                 if let Some(slot) = driven.weapon.filter(|s| *s < level.world.arsenal.weapons.len()) {
-                    level.world.arsenal.current = Some(slot);
+                    level.world.arsenal.choose(slot);
                 }
                 if drive.finished() && drive_done_at.is_none() {
                     drive_done_at = Some(time);
@@ -483,6 +505,24 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             eye_drop += (wanted - eye_drop) * (dt * 12.).min(1.);
             camera.position = player.feet + Vec3::Z * (profile.eye - eye_drop);
         }
+        // Leaning: the eye moves to the side and the view rolls with it, over a moment, as far as
+        // the walls let it. Neither distance nor angle is in the data (assumed).
+        let leaning = if flying || paused || level.world.frozen || level.world.view().is_some() {
+            0.
+        } else {
+            (ui.bindings.held(&input, "+leanright") || hooks.held("+leanright")) as i32 as f32
+                - (ui.bindings.held(&input, "+leanleft") || hooks.held("+leanleft")) as i32 as f32
+        };
+        let step = dt / LEAN_TIME;
+        lean += (leaning - lean).clamp(-step, step);
+        let lean_offset = if lean != 0. && level.player.is_some() {
+            let side = camera.forward().cross(Vec3::Z).normalize_or_zero() * lean * LEAN_DISTANCE;
+            let reach = level.scene.world.shot_sweep(camera.position, camera.position + side, Vec3::splat(4.)).fraction;
+            side * reach
+        } else {
+            Vec3::ZERO
+        };
+        let lean_roll = lean * LEAN_ANGLE.to_radians();
         // Holding Return hurries a scene along: it runs the script and the world faster.
         let speed = if is_key_down(KeyCode::Enter) && developer { 8. } else { 1. };
         let world_dt = dt * speed;
@@ -527,9 +567,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             camera.yaw = to.y.atan2(to.x);
             camera.pitch = to.z.atan2(to.truncate().length());
         }
-        level.world.arsenal.eye = camera.position;
+        level.world.arsenal.eye = camera.position + lean_offset;
         level.world.arsenal.forward = camera.forward();
-        level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch);
+        level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch) * Quat::from_rotation_x(lean_roll);
         // Played through a cued camera, the player still fights and is drawn in their model.
         let played = level.world.played_through_camera() && !flying;
         let moving = level.player.as_ref().is_some_and(|p| p.velocity.truncate().length() > 20.);
@@ -557,13 +597,17 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             for slot in 0..6 {
                 if ui.bindings.pressed(&input, &format!("warpinv {}", slot + 1)) && slot < level.world.arsenal.weapons.len() {
-                    level.world.arsenal.current = Some(slot);
+                    level.world.arsenal.choose(slot);
                 }
             }
             if ui.bindings.pressed(&input, "+reload") {
                 crate::arena::script::arsenal::reload_view(&mut level.world, &mut assets);
             }
+            if ui.bindings.pressed(&input, "+holster") || hooks.pressed("+holster") {
+                level.world.arsenal.holstered = !level.world.arsenal.holstered;
+            }
         }
+        level.world.arsenal.aiming = fighting && (ui.bindings.held(&input, "+aim") || hooks.held("+aim"));
         let night_vision_hook = night_vision_at.is_some_and(|t| level.world.time >= t);
         if night_vision_hook {
             night_vision_at = None;
@@ -943,21 +987,26 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 let shown = Camera { position: v.position, yaw: v.yaw, pitch: v.pitch };
                 (v.position, shown.forward(), v.fov.clamp(10., 150.))
             }
-            None => (camera.position, camera.forward(), view_fov),
+            None => (camera.position + lean_offset, camera.forward(), view_fov),
         };
         // Script field of view is horizontal across the original games' 4:3 screen; macroquad's
         // is vertical. A wider window keeps the 4:3 height and shows more at the sides, so a scene
         // is framed top to bottom as it was made, letterbox included.
         let aspect = (screen_width() / screen_height().max(1.)).min(4. / 3.);
-        let fovy = if scene_view.is_some() {
-            2. * ((fov.to_radians() * 0.5).tan() / aspect).atan()
-        } else {
-            fov.to_radians()
-        };
+        let horizontal = |fov: f32| 2. * ((fov.to_radians() * 0.5).tan() / aspect).atan();
+        // A weapon's zoom narrows the player's view over its `setzoomtime` (0.2 s if it gives
+        // none, assumed); its field of view is horizontal across 4:3, as a scene camera's.
+        let zoom = level.world.arsenal.zoom_fov();
+        let zoom_time = level.world.arsenal.weapon().map_or(0., |w| w.zoom_time);
+        let wanted = if zoom > 0. { horizontal(zoom) } else { fov.to_radians() };
+        let rate = (view_fov.to_radians() - horizontal(10.)).abs() / if zoom_time > 0. { zoom_time } else { 0.2 };
+        player_fovy += (wanted - player_fovy).clamp(-rate * real_dt, rate * real_dt);
+        let fovy = if scene_view.is_some() { horizontal(fov) } else { player_fovy };
+        let up = if scene_view.is_some() { Vec3::Z } else { Quat::from_axis_angle(facing, lean_roll) * Vec3::Z };
         let mut view = Camera3D {
             position: eye,
             target: eye + facing,
-            up: Vec3::Z,
+            up,
             fovy,
             z_near: 2.,
             z_far: 60000.,
@@ -1065,7 +1114,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if flash > 0. {
                 draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0.7, 0., 0., flash * 0.6));
             }
-            if !ui.open() && level.world.arsenal.weapon().is_some() {
+            if !ui.open() && level.world.arsenal.weapon().is_some() && !level.world.arsenal.holstered {
                 let (cx, cy) = (screen_width() * 0.5, screen_height() * 0.5);
                 draw_line(cx - 7., cy, cx - 3., cy, 1., WHITE);
                 draw_line(cx + 3., cy, cx + 7., cy, 1., WHITE);
@@ -1076,8 +1125,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 let ammo = &w.modes[0].ammo;
                 (!ammo.is_empty()).then(|| format!("weaphud{ammo}"))
             });
-            ui.huds.retain(|h| !h.starts_with("weaphud"));
+            ui.huds.retain(|h| !h.starts_with("weaphud") && h != "zoomhud");
             ui.huds.extend(wanted);
+            // The scope over the view while a weapon's zoom is on.
+            if zoom > 0. {
+                ui.huds.push("zoomhud".into());
+            }
         }
         let arsenal = &level.world.arsenal;
         let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
@@ -1560,6 +1613,48 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::
 
 /// Units a second up a ladder.
 const LADDER_SPEED: f32 = 150.;
+/// How far the eye moves and the view rolls at full lean, and how long it takes to get there.
+/// The data names lean commands but gives none of these (assumed).
+const LEAN_DISTANCE: f32 = 24.;
+const LEAN_ANGLE: f32 = 12.;
+const LEAN_TIME: f32 = 0.2;
+
+/// Commands pressed by `ARENAVM_PRESS` at set times of the run, for checks with no hands on the
+/// keys: `"2 +aim 3, 6 pause"` holds aim from 2 s for 3 s, and presses pause at 6 s.
+#[derive(Default)]
+struct Presses {
+    clock: f32,
+    list: Vec<(f32, String, f32)>,
+    pressed: Vec<String>,
+}
+impl Presses {
+    fn from_env() -> Self {
+        let list = std::env::var("ARENAVM_PRESS").ok().map_or_else(Vec::new, |v| {
+            v.split(',')
+                .filter_map(|item| {
+                    let mut words = item.split_whitespace();
+                    let at = words.next()?.parse::<f32>().ok()?;
+                    let command = words.next()?.to_owned();
+                    let hold = words.next().and_then(|h| h.parse::<f32>().ok()).unwrap_or(0.);
+                    Some((at, command, hold))
+                })
+                .collect()
+        });
+        Presses { list, ..Default::default() }
+    }
+    fn advance(&mut self, dt: f32) {
+        let before = self.clock;
+        self.clock += dt;
+        let now = self.clock;
+        self.pressed = self.list.iter().filter(|(at, _, _)| *at > before && *at <= now).map(|(_, c, _)| c.clone()).collect();
+    }
+    fn pressed(&self, command: &str) -> bool {
+        self.pressed.iter().any(|c| c == command)
+    }
+    fn held(&self, command: &str) -> bool {
+        self.list.iter().any(|(at, c, hold)| c == command && self.clock >= *at && self.clock < at + hold.max(0.001))
+    }
+}
 /// Full stick turns this many radians a second.
 const PAD_YAW: f32 = 3.2;
 const PAD_PITCH: f32 = 2.2;

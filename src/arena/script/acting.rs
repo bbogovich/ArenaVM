@@ -236,6 +236,11 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         // The hands: `raise` says when the weapon can fire.
         "ready" if world.arsenal.view_ent == Some(id) => world.arsenal.ready_at = world.arsenal.ready_at.min(world.time),
         "changemode" if world.arsenal.view_ent == Some(id) => super::arsenal::change_view_mode(world),
+        // The hands' zoom: the sniper rifle's alternate fire steps through its stages.
+        "setzoomstage" if world.arsenal.view_ent == Some(id) => {
+            world.arsenal.step_zoom(event.args.iter().filter_map(|a| a.parse::<f32>().ok()).collect());
+        }
+        "endzoom" if world.arsenal.view_ent == Some(id) => world.arsenal.end_zoom(),
         // One clip handing on to the next as it ends.
         "anim" => {
             actor.play(assets, first, false);
