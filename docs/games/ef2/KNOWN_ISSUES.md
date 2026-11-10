@@ -16,7 +16,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 | Gap | Effect |
 |---|---|
-| Armour pickups are TIKI `BasicArmor`, which ArenaVM doesn't accept | Shields can't be picked up |
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
 | `dispenser_type ammo` is treated as health | Energy terminals heal instead of giving ammunition |
 | Golden starships (`SecretItem`) can't be collected | Secret count stays 0, so the Secrets menu never opens |

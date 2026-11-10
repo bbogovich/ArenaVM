@@ -1067,7 +1067,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         if args.frames.is_some_and(|limit| frame >= limit) {
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
-            println!("At the end: {} at {:.1} s of play, {} shots, {} hits, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
+            println!("At the end: {} at {:.1} s of play, {} shots, {} hits, health {:.0}, armour {:.0}, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.world.player_health, level.world.arsenal.armor, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {
                 crate::viewer::save_capture(path)?;
             }

@@ -829,7 +829,7 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
     let pickup = match class.as_str() {
         "ammoentity" | "ammo" => Pickup::Ammo(name.to_ascii_lowercase(), amount as i32),
         "health" | "healthitem" => Pickup::Health(amount),
-        "armor" | "armorentity" | "shieldarmor" => Pickup::Armor(amount),
+        "armor" | "armorentity" | "shieldarmor" | "basicarmor" => Pickup::Armor(amount),
         "weapon" => Pickup::Weapon(path.to_owned()),
         _ => return None,
     };
