@@ -1,0 +1,70 @@
+# Menus and settings
+
+## What
+
+The game opens on its own main menu, drawn from its `.urc` interface files with its own fonts,
+art and sounds. Menus work as the game's own: buttons, tabs, wrapped text, checkboxes and sliders
+that change the game's settings, the save and load screens, the in-game menu (Esc), the mission
+failure screen, and the credits. Settings persist between runs. A controller drives the menus
+too.
+
+## How
+
+- `Ui::load` reads every material, the string table (`.loc`), saved bindings and settings.
+  `main_menu` pushes the screen named `main`; if there is none it falls back to a plain map
+  list.
+- `Ui::menu` finds a screen by name: `ui/menu_<name>.urc`, `ui/<name>.urc`, or the file whose first
+  line is `menu <name>`.
+- A widget's commands go to `Ui::run`. The interface handles stack changes (`pushmenu`,
+  `showmenu`, `popmenu`, `transitionmenu`), HUDs (`ui_addhud`, `ui_removehud`), widget state
+  (`globalwidgetcommand ... enable|disable|widgetstate armed|title`) and settings (`set`, `seta`,
+  `exec` of the default controls). Everything else is handed back to the game loop: `map`,
+  `quit`, `disconnect`, `ui_load`, `ui_loadlastsave`, `ui_save`, `ui_savegame`,
+  `serverthreadtorun`.
+- A held tab button is "armed" so the chosen tab stays lit. Checkboxes and sliders read and write
+  `Settings` by the game's cvar names; each change is written to `settings.cfg` at once.
+- Screens the player opens pause play; screens a level script opens (the credits' pages) don't,
+  or the script showing the next page would never run (`Ui::scripted`).
+- ArenaVM adds Invert Look to the controls screen (sets `m_invert_pitch`, shared with Game
+  Options' Invert Mouse) and a Caps Lock overlay checkbox to Game Options (`arenavm_overlay`).
+- Menu click and hover sounds play through `menu_sounds`, on the main menu too.
+
+| Setting | Default | Used for |
+|---|---|---|
+| `m_invert_pitch` | 0 | Invert look, mouse and right stick |
+| `sensitivity` | 5 | Look speed (5 is the game's usual) |
+| `cl_run` | 1 | Always run; Shift then walks |
+| `cg_crosshair` | 1 | Crosshair |
+| `m_filter` | 0 | Mouse filter |
+| `arenavm_overlay` | 1 | Caps Lock may show the developer overlay |
+
+## Where
+
+| File | Symbols |
+|---|---|
+| `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `add_to_controls`, `add_to_game_options`, `game_text` |
+| `src/arena/viewer.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`; the words handed back, in `run` |
+
+## Why
+
+- **The game's own screens.** Menus are game content: drawing the game's `.urc` files keeps them
+  faithful and avoids re-creating them.
+- **Find by the name inside.** The game opens screens by the name inside the file, which is not
+  always the file name (`gameoptions` is `menu_gameoption.urc`). Recorded in the vault as a
+  trouble note.
+- **Hand back what isn't the interface's.** Loading, saving and level changes belong to the game
+  loop, which knows the level; the interface stays a drawing and input layer.
+- **Windows-1252 text.** The game's text files aren't UTF-8; apostrophes are byte 0x92.
+
+## How to test
+
+| Test | Expect |
+|---|---|
+| `arenavm --data <discs>` | The main menu, with its sounds |
+| `ARENAVM_MENU=gameoptions arenavm --data <discs> --map ent-training1` | Game Options open at start; the overlay checkbox is listed |
+| Change a setting, quit, start again | The setting is kept (`~/Library/Application Support/ArenaVM/ef2/settings.cfg`) |
+| Unit tests in `src/arena/ui.rs` | `a_screen_has_its_header_widgets_and_included_parts`, `a_button_keeps_its_commands_with_inner_quotes`, `the_string_table_gives_words_for_keys`, `menus_stack_commands_the_interface_owns_and_hand_back_the_rest`, `windows_quotes_become_plain`, `a_controller_moves_to_the_nearest_button_that_way` |
+
+Known gaps: video and audio settings show but do nothing; turning models behind menus aren't
+drawn; the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
+supported. See `docs/games/ef2/MENUS.md` on the `arenavm` branch for the screens themselves.
