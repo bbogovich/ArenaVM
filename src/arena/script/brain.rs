@@ -645,8 +645,13 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
             clear = false;
         }
     }
-    world.tracers.push((from, end, world.time + 0.08));
-    if clear && macroquad::rand::gen_range(0f32, 1.) < weapon.accuracy {
+    let hits = clear && macroquad::rand::gen_range(0f32, 1.) < weapon.accuracy;
+    // The weapon's own firing effects show the shot; a line only if it has none.
+    let shown = actor.carried.is_some_and(|w| super::fx::weapon_fire(world, assets, solid, w, from, end, hits));
+    if !shown {
+        world.tracers.push((from, end, world.time + 0.08));
+    }
+    if hits {
         world.hurt(target, weapon.damage, Some(id));
     }
 }

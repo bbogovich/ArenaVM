@@ -890,13 +890,20 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);
         level.scene.draw(eye, time, fullbright, true, &transforms);
+        // Weapon effects, from the definitions' own sprites and beams, sorted with the rest. Shots
+        // are drawn as lines only when nothing else shows them: characters' instant shots.
+        let (effects, over_hands) = crate::arena::script::fx::draws(&level.world);
+        let facing = (view.target - view.position).normalize_or_zero();
+        level.scene.draw_effects(&mut assets, eye, facing, time, &effects);
         // Transparent surfaces queue up during the pass and are drawn, sorted, here.
         crate::render_fx::finish();
         gl_use_default_material();
+        // Weapon effects, from the definitions' own sprites and beams. Shots are drawn as lines
+        // only when nothing else shows them: characters' instant shots.
         for (from, to, _) in &level.world.tracers {
             draw_line_3d(*from, *to, Color::new(1., 0.8, 0.4, 1.));
         }
-        for shot in &level.world.flying {
+        for shot in level.world.flying.iter().filter(|s| !s.shown) {
             draw_sphere(shot.at, 3., None, Color::new(1., 0.7, 0.3, 1.));
         }
         // Hands get a nearer near plane and a clean depth buffer, so walls can't cut through them.
@@ -904,6 +911,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             view.z_near = 0.5;
             set_camera(&view);
             level.scene.draw_overlay(eye, time, fullbright, &transforms);
+            level.scene.draw_effects(&mut assets, eye, facing, time, &over_hands);
             crate::render_fx::finish();
         }
         let world_done = std::time::Instant::now();

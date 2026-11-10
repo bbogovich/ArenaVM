@@ -167,9 +167,21 @@ none is available here yet.
   while the trigger is held and pays for each shot its clip lets go; out of ammunition, the phaser
   drops to its `fire_noammo` beam and other weapons reload. `exit` events go off when a clip is
   left, `last` ones when it ends.
+- Weapon effects come from the definitions: a clip's `tagspawn`, `originspawn`,
+  `tagtraceimpactspawn` and `tagbeamspawn` blocks, and the `tagbeamemitter`, `tagemitter` and
+  `originemitter` set up in `init { client { } }` and switched by `emitteron`/`emitteroff`. They
+  give the player's beams, muzzle flashes and impacts, characters' muzzle flashes and impacts
+  (from the start of their weapon's firing clip), what a projectile trails in flight, its
+  explosion's debris and its `impactmarkshader` mark. Sprites are drawn in their `fx` shader at
+  their image's size times `scale` (assumed); `scalerate` grows the first size by that fraction
+  a second, `dofade t` fades out from t seconds to the end of the life, and marks last 10 s
+  (all assumed). A temporary model that is a model definition (`models/fx/*.tik`) is drawn as a
+  sprite in its first surface's shader. Not done: dynamic lights (`tagdlight`), swipes, beam
+  segments and jitter, `uselasttrace` reusing the exact trace, and the models of projectiles that
+  have one (grenades, torpedoes); a projectile whose definition shows nothing in flight is a ball.
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
-  multi-shot weapons, zoom, the tricorder's view modes, muzzle flashes and impact effects,
-  knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
+  multi-shot weapons, zoom, the tricorder's view modes, knockback, the rare idle clips
+  (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in. Skill level is not applied.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to
@@ -183,12 +195,12 @@ none is available here yet.
 - **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,
   dodging, alarms, leaps, teleports. Conditions about things that don't exist yet are false: bone
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,
-  characters don't take cover, and bosses that depend on those won't behave. All shots are instant
-  lines from about chest height, whatever the weapon: no projectiles, grenades, beams or muzzle
-  effects. Tuning such as accuracy (a fixed 50%) and vision range is provisional.
+  characters don't take cover, and bosses that depend on those won't behave. Characters' bullets
+  are instant shots from about chest height, shown by their weapon's own effects (a line if it has
+  none). Tuning such as accuracy (a fixed 50%) and vision range is provisional.
 - Character aiming turns the whole body and head; arms don't aim up or down.
-- Effects on clips (emitters, tag spawns, attached models, render effects) aren't run, so only
-  sounds, speech, morphs, weapon changes, shots and blows take effect.
+- Effects on clips run only for weapons, projectiles and explosions (see above); other models'
+  emitters, attached models and render effects aren't run.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in
   it; the script can switch it. `$world.farplane` and `farplane_color` give distance fog and the

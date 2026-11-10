@@ -101,6 +101,8 @@ pub struct Round {
     pub means: String,
     /// The definition of what it goes off as.
     pub explosion: String,
+    /// The mark it leaves on a wall, and its radius.
+    pub mark: (String, f32),
 }
 
 pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
@@ -117,6 +119,8 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
             "gravity" => round.gravity = number,
             "meansofdeath" => round.means = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
             "explosionmodel" => explosion = args.first().cloned(),
+            "impactmarkshader" => round.mark.0 = args.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default(),
+            "impactmarkradius" => round.mark.1 = number,
             _ => {}
         }
     }
@@ -139,12 +143,16 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
 
 /// A projectile in the air.
 pub struct Flying {
+    /// For the effects that ride on it.
+    pub id: u64,
     pub at: Vec3,
     pub velocity: Vec3,
     pub round: Round,
     pub owner: usize,
     pub damage: f32,
     pub dies: f32,
+    /// Its definition draws it in flight; if not, it's drawn as a small ball.
+    pub shown: bool,
 }
 
 #[derive(Default)]
@@ -683,7 +691,10 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
     let aim = (forward + vec3(jitter(spread), jitter(spread), jitter(spread))).normalize_or_zero();
     let range = if mode.melee { mode.range.max(96.) } else if mode.range > 0. { mode.range } else { 4096. };
     let (reach, who) = trace(world, solid, eye, aim, range, player);
-    if !mode.melee {
+    // The firing clip's own effects (beams, flashes, impacts) show the shot; they read it here.
+    if let Some(view) = world.arsenal.view_ent {
+        world.fx.shot = Some(super::fx::Shot { owner: view, from: eye, to: eye + aim * reach, hit: who.is_some(), time: world.time });
+    } else if !mode.melee {
         let muzzle = eye + forward * 24. + world.arsenal.rotation * vec3(0., -6., -8.);
         world.tracers.push((muzzle, eye + aim * reach, world.time + 0.06));
     }
@@ -714,7 +725,12 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
     };
     let Some(round) = round else { return };
     let time = world.time;
+    world.fx.next_flying += 1;
+    let id = world.fx.next_flying;
+    let shown = super::fx::launch(world, assets, path, id, from, direction);
     world.flying.push(Flying {
+        id,
+        shown,
         at: from,
         velocity: direction * round.speed.max(1.),
         damage: round.direct,
@@ -736,20 +752,26 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         let direction = step.normalize_or_zero();
         let (reach, who) = trace(world, solid, shot.at, direction, length.max(1.), shot.owner);
         if reach < length || who.is_some() {
-            blasts.push((shot.at + direction * reach, who, shot.damage, shot.round.clone(), shot.owner));
+            // The face it hit, for the explosion's and the mark's orientation.
+            let wall = if who.is_none() { solid.map(|s| s.sweep(shot.at, shot.at + direction * (reach + 2.), Vec3::ZERO)).filter(|t| t.fraction < 1.).map(|t| t.normal) } else { None };
+            blasts.push((shot.at + direction * reach, who, shot.damage, shot.round.clone(), shot.owner, wall, direction));
             return false;
         }
         shot.at += step;
         now < shot.dies
     });
     world.flying = flying;
-    for (at, who, damage, round, owner) in blasts {
+    for (at, who, damage, round, owner, wall, direction) in blasts {
+        let normal = wall.unwrap_or(-direction);
+        if let Some(face) = wall.filter(|_| !round.mark.0.is_empty() && round.mark.1 > 0.) {
+            super::fx::mark(world, &round.mark.0, round.mark.1, at, face);
+        }
         if let Some(target) = who {
             world.hurt_at(target, damage, Some(owner), &round.means, Some(at));
         }
         // What the explosion's definition plays as it starts: its sound and effects.
         if !round.explosion.is_empty() {
-            super::fx::burst(world, assets, &round.explosion, at);
+            super::fx::burst(world, assets, &round.explosion, at, normal);
         }
         if round.splash > 0. && round.radius > 0. {
             let near = world

@@ -144,6 +144,8 @@ pub struct Scene {
     pub beams: Vec<(usize, Vec3, Quat, String, f32)>,
     /// The layers of each beam shader, once loaded.
     beam_layers: BTreeMap<String, Option<Vec<Layer>>>,
+    /// The layers of each weapon effect's shader, once loaded.
+    effect_layers: BTreeMap<String, Option<Vec<Layer>>>,
 }
 /// What it takes to dress something new during play.
 struct Bank {
@@ -1699,6 +1701,7 @@ impl Scene {
             fades: Vec::new(),
             beams: Vec::new(),
             beam_layers: BTreeMap::new(),
+            effect_layers: BTreeMap::new(),
         })
     }
     /// A script told a prop with vertex animation to play a clip.
@@ -1790,6 +1793,89 @@ impl Scene {
             }
         }
         self.beam_layers.insert(shader.to_owned(), layers);
+    }
+    /// Weapon effects: sprites and beams, each drawn in its own shader. They join the sorted
+    /// transparent queue, where quads sharing a shader layer go out in one draw. A sprite is its
+    /// image's size times its scale, facing the view unless it lies flat.
+    pub fn draw_effects(&mut self, assets: &mut Assets, eye: Vec3, forward: Vec3, time: f32, draws: &[crate::arena::script::fx::Draw]) {
+        use crate::arena::script::fx::Shape;
+        if draws.is_empty() {
+            return;
+        }
+        let right = forward.cross(Vec3::Z).try_normalize().unwrap_or(Vec3::Y);
+        let up = right.cross(forward).normalize_or_zero();
+        let mut order = (0..draws.len()).filter(|&i| !draws[i].shader.is_empty()).collect::<Vec<_>>();
+        order.sort_by(|a, b| draws[*a].shader.cmp(&draws[*b].shader));
+        for group in order.chunk_by(|a, b| draws[*a].shader == draws[*b].shader) {
+            let shader = draws[group[0]].shader.clone();
+            if !self.effect_layers.contains_key(&shader) {
+                let layers = self.bank.as_mut().and_then(|bank| {
+                    let spec = bank.specs.get(&shader).cloned();
+                    let layers = load_layers(assets, &shader, spec.as_ref(), &bank.specs, &mut bank.cache, &bank.fallback, &bank.white, &mut self.missing).ok()?;
+                    // A shader with no image found at all draws nothing rather than a grey square.
+                    (spec.is_some() || !self.missing.last().is_some_and(|m| *m == shader)).then_some(layers)
+                });
+                self.effect_layers.insert(shader.clone(), layers);
+            }
+            let Some(Some(layers)) = self.effect_layers.get(&shader) else { continue };
+            let Some(first) = layers.first().and_then(|l| l.textures.first()) else { continue };
+            let image = vec2(first.width(), first.height());
+            for chunk in group.chunks(16000) {
+                let mut vertices = Vec::with_capacity(chunk.len() * 4);
+                let mut indices = Vec::with_capacity(chunk.len() * 6);
+                let mut tinted = false;
+                for &i in chunk {
+                    let d = &draws[i];
+                    tinted |= d.color[0] < 255 || d.color[1] < 255 || d.color[2] < 255;
+                    let corners = match d.shape {
+                        Shape::Sprite { center, scale, absolute, roll, facing } => {
+                            let (r, u) = match facing {
+                                Some(n) => {
+                                    let r = n.cross(Vec3::Z).try_normalize().unwrap_or(Vec3::X);
+                                    (r, r.cross(n).normalize_or_zero())
+                                }
+                                None => (right, up),
+                            };
+                            let (sin, cos) = roll.to_radians().sin_cos();
+                            let (r, u) = (r * cos + u * sin, u * cos - r * sin);
+                            let half = if absolute { Vec2::splat(scale * 0.5) } else { image * scale * 0.5 };
+                            let (r, u) = (r * half.x, u * half.y);
+                            [center - r + u, center + r + u, center + r - u, center - r - u]
+                        }
+                        Shape::Beam { from, to, width } => {
+                            let side = (to - from).cross(eye - (from + to) * 0.5).try_normalize().unwrap_or(up) * (width * 0.5);
+                            [from + side, to + side, to - side, from - side]
+                        }
+                    };
+                    let base = vertices.len() as u16;
+                    for (corner, uv) in corners.into_iter().zip([vec2(0., 0.), vec2(1., 0.), vec2(1., 1.), vec2(0., 1.)]) {
+                        vertices.push(Vertex { position: corner, uv, normal: Vec4::ZERO, color: d.color });
+                    }
+                    indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+                }
+                let mut passes = Vec::new();
+                for layer in layers {
+                    let mut stage = layer.spec.clone();
+                    // Additive layers fade by their vertex alpha, as the effect's opacity.
+                    if stage.blend == Blend::Add {
+                        stage.blend = Blend::AlphaAdd;
+                    }
+                    stage.depth_write = false;
+                    let mut mesh = Mesh { vertices: vertices.clone(), indices: indices.clone(), texture: Some(layer.textures[layer.spec.frame(time)].clone()) };
+                    for v in &mut mesh.vertices {
+                        let view = (eye - v.position).normalize_or_zero();
+                        v.uv = layer.spec.view_uv(v.uv, v.position, Vec3::Z, eye, time);
+                        let own = layer.spec.opacity(Vec3::Z, view, v.color[3]);
+                        let alpha = if layer.spec.vertex_alpha { own } else { own * v.color[3] as f32 / 255. };
+                        v.color[3] = (alpha * 255.) as u8;
+                    }
+                    if let Ok(pass) = crate::render_fx::pass(mesh, &stage, false, tinted, Default::default()) {
+                        passes.push(pass);
+                    }
+                }
+                crate::render_fx::submit(passes, true);
+            }
+        }
     }
     /// Batches for a character, drawn wherever the world says entity `id` stands. The handles
     /// are for its body to write its vertices into.

@@ -1,8 +1,10 @@
 //! What a weapon's, projectile's or explosion's definition plays when it goes off: the sounds and
 //! effects on its clips, read from the definition's own events.
 use super::world::{sound_path, Event, World};
-use crate::arena::actors::rig::{sections, ClipEvent, Sections, When};
+use crate::arena::actors::rig::{sections, ClipEvent, EmitterDef, Sections, When};
+use crate::arena::actors::Actor;
 use crate::assets::Assets;
+use crate::collision::World as Solid;
 use macroquad::prelude::*;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -11,6 +13,24 @@ use std::rc::Rc;
 pub struct Fx {
     /// Definitions with no skeleton of their own (projectiles, explosions), by path.
     models: BTreeMap<String, Option<Rc<Sections>>>,
+    /// The shader each temporary model draws with.
+    shaders: BTreeMap<String, String>,
+    pub particles: Vec<Particle>,
+    pub beams: Vec<Beam>,
+    emitters: Vec<Emitter>,
+    /// The last shot let go, for the effects of the clip that fired it.
+    pub shot: Option<Shot>,
+    pub next_flying: u64,
+}
+
+/// A shot: who fired it, from where to where, whether it hit someone, and when.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub owner: usize,
+    pub from: Vec3,
+    pub to: Vec3,
+    pub hit: bool,
+    pub time: f32,
 }
 
 /// `models/` in front of a definition's path, as the data often leaves it out.
@@ -62,17 +82,646 @@ pub fn sound_event(world: &mut World, aliases: &BTreeMap<String, Vec<String>>, e
 }
 
 /// A projectile or explosion goes off at `at`: what its resting clip does as it starts.
-pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3) {
+/// `normal` is the way the surface it hit faces.
+pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, normal: Vec3) {
     let Some(model) = model(world, assets, path) else { return };
     let Some(clip) = model.clips.get("idle").or_else(|| model.clips.values().next()) else { return };
     for event in &clip.events {
         if !matches!(event.when, When::First | When::Entry | When::Frame(0)) {
             continue;
         }
-        if matches!(event.command.as_str(), "sound" | "loopsound") {
-            sound_event(world, &model.aliases, event, at);
+        match event.command.as_str() {
+            "sound" | "loopsound" => sound_event(world, &model.aliases, event, at),
+            "originspawn" => {
+                let spawn = read_spawn(world, assets, &event.block.clone().unwrap_or_default());
+                spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal) }, None, false, Some(normal));
+            }
+            _ => {}
         }
     }
+}
+
+/// A number in a temporary model's settings: fixed, or picked at random each time.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Pick {
+    low: f32,
+    high: f32,
+    /// Either sign, at random (`crandomrange`).
+    signed: bool,
+}
+
+impl Pick {
+    fn fixed(value: f32) -> Self {
+        Self { low: value, high: value, signed: false }
+    }
+    fn sample(&self) -> f32 {
+        let v = if self.high > self.low { macroquad::rand::gen_range(self.low, self.high) } else { self.low };
+        if self.signed && macroquad::rand::gen_range(0, 2) == 0 {
+            -v
+        } else {
+            v
+        }
+    }
+}
+
+/// Read one number from `words`, which may be `random N`, `crandom N`, `randomrange a b`,
+/// `crandomrange a b` or a plain number. Hands back how many words it used.
+fn pick(words: &[String]) -> (Pick, usize) {
+    let number = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+    match words.first().map(|w| w.to_ascii_lowercase()).as_deref() {
+        Some("random") => (Pick { low: 0., high: number(1), signed: false }, 2),
+        Some("crandom") => (Pick { low: -number(1), high: number(1), signed: false }, 2),
+        Some("randomrange") => (Pick { low: number(1), high: number(2), signed: false }, 3),
+        Some("crandomrange") => (Pick { low: number(1), high: number(2), signed: true }, 3),
+        Some(_) => (Pick::fixed(number(0)), 1),
+        None => (Pick::default(), 0),
+    }
+}
+
+fn picks(words: &[String]) -> [Pick; 3] {
+    let mut out = [Pick::default(); 3];
+    let mut at = 0;
+    for slot in &mut out {
+        let (p, used) = pick(&words[at.min(words.len())..]);
+        *slot = p;
+        at += used.max(1);
+    }
+    out
+}
+
+fn sample3(p: &[Pick; 3]) -> Vec3 {
+    vec3(p[0].sample(), p[1].sample(), p[2].sample())
+}
+
+/// The settings of one temporary model or emitter, from its `( ... )` block.
+#[derive(Clone, Debug)]
+pub struct Spawn {
+    /// The shader drawn: a sprite's (`name.spr`), or the first surface of a model definition.
+    pub shader: String,
+    count: u32,
+    life: Pick,
+    scale: Pick,
+    scale_rate: f32,
+    scale_updown: bool,
+    alpha: f32,
+    color: Vec3,
+    /// Seconds into its life it starts fading out (`dofade`), or from the start (`fade`).
+    fade_after: Option<f32>,
+    fade_in: f32,
+    velocity: Pick,
+    randvel: [Pick; 3],
+    randvel_axis: [Pick; 3],
+    accel: Vec3,
+    offset: [Pick; 3],
+    offset_axis: [Pick; 3],
+    roll: Pick,
+    roll_rate: Pick,
+    align: bool,
+    hardlink: bool,
+    trace_length: f32,
+    hit_world: bool,
+    hit_entities: bool,
+    collision: bool,
+    bounce: f32,
+    /// Beams: their shader, length and width (`scale`).
+    pub beam_shader: String,
+    beam_length: f32,
+    spawn_rate: f32,
+    start_off: bool,
+}
+
+impl Default for Spawn {
+    fn default() -> Self {
+        Self {
+            shader: String::new(),
+            count: 1,
+            life: Pick::fixed(1.),
+            scale: Pick::fixed(1.),
+            scale_rate: 0.,
+            scale_updown: false,
+            alpha: 1.,
+            color: Vec3::ONE,
+            fade_after: None,
+            fade_in: 0.,
+            velocity: Pick::default(),
+            randvel: [Pick::default(); 3],
+            randvel_axis: [Pick::default(); 3],
+            accel: Vec3::ZERO,
+            offset: [Pick::default(); 3],
+            offset_axis: [Pick::default(); 3],
+            roll: Pick::default(),
+            roll_rate: Pick::default(),
+            align: false,
+            hardlink: false,
+            trace_length: 4096.,
+            hit_world: true,
+            hit_entities: false,
+            collision: false,
+            bounce: 0.,
+            beam_shader: String::new(),
+            beam_length: 4096.,
+            spawn_rate: 0.,
+            start_off: false,
+        }
+    }
+}
+
+/// The shader a temporary model draws with: `name.spr` is the shader `name`; a model definition
+/// draws with its first surface's shader.
+fn model_shader(world: &mut World, assets: &mut Assets, model: &str) -> String {
+    let lower = model.replace('\\', "/").to_ascii_lowercase();
+    if let Some(name) = lower.strip_suffix(".spr") {
+        return name.to_owned();
+    }
+    if !lower.ends_with(".tik") {
+        return lower;
+    }
+    let key = format!("shader:{}", model_path(&lower));
+    if let Some(found) = world.fx.shaders.get(&key) {
+        return found.clone();
+    }
+    let shader = crate::arena::models::expand(assets, &model_path(&lower))
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let w = line.split_whitespace().collect::<Vec<_>>();
+                (w.len() >= 4 && w[0].eq_ignore_ascii_case("surface") && w[2].eq_ignore_ascii_case("shader")).then(|| w[3].to_ascii_lowercase())
+            })
+        })
+        .map(|s| s.strip_suffix(".spr").map(str::to_owned).unwrap_or(s))
+        .unwrap_or_default();
+    world.fx.shaders.insert(key, shader.clone());
+    shader
+}
+
+pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>]) -> Spawn {
+    let mut s = Spawn::default();
+    for line in block {
+        let Some(key) = line.first().map(|w| w.to_ascii_lowercase()) else { continue };
+        let rest = &line[1..];
+        let number = |i: usize| rest.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+        match key.as_str() {
+            "model" => s.shader = rest.first().map(|m| model_shader(world, assets, m)).unwrap_or_default(),
+            "count" => s.count = number(0).max(1.) as u32,
+            "life" => s.life = pick(rest).0,
+            "scale" => s.scale = pick(rest).0,
+            "scalemin" => s.scale.low = number(0),
+            "scalemax" => s.scale.high = number(0),
+            "scalerate" => s.scale_rate = number(0),
+            "scaleupdown" => s.scale_updown = true,
+            "alpha" => s.alpha = number(0),
+            "color" | "colorrange" => s.color = vec3(number(0), number(1), number(2)),
+            "dofade" => s.fade_after = Some(number(0)),
+            "fade" => s.fade_after = Some(0.),
+            "fadein" => s.fade_in = number(0),
+            "velocity" => s.velocity = pick(rest).0,
+            "randvel" => s.randvel = picks(rest),
+            "randvelaxis" => s.randvel_axis = picks(rest),
+            "accel" => s.accel = vec3(number(0), number(1), number(2)),
+            "offset" => s.offset = picks(rest),
+            "offsetalongaxis" => s.offset_axis = picks(rest),
+            "angles" => s.roll = picks(rest)[2],
+            "avelocity" => s.roll_rate = picks(rest)[2],
+            "align" => s.align = true,
+            "hardlink" | "parentlink" => s.hardlink = true,
+            "tracelength" => s.trace_length = number(0),
+            "hitworld" => s.hit_world = number(0) != 0.,
+            "hitentities" => s.hit_entities = number(0) != 0.,
+            "collision" => s.collision = true,
+            "bouncefactor" => s.bounce = number(0),
+            "beamshader" => s.beam_shader = rest.first().map(|m| model_shader(world, assets, m)).unwrap_or_default(),
+            "beamlength" => s.beam_length = number(0),
+            "spawnrate" => s.spawn_rate = number(0),
+            "startoff" => s.start_off = true,
+            _ => {}
+        }
+    }
+    s
+}
+
+/// Who a linked effect or an emitter rides on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Owner {
+    Ent(usize),
+    Flying(u64),
+}
+
+pub struct Particle {
+    pub shader: String,
+    pub at: Vec3,
+    velocity: Vec3,
+    accel: Vec3,
+    born: f32,
+    dies: f32,
+    scale: f32,
+    scale_rate: f32,
+    scale_updown: bool,
+    alpha: f32,
+    color: Vec3,
+    fade_after: Option<f32>,
+    fade_in: f32,
+    roll: f32,
+    roll_rate: f32,
+    /// Lies flat against what it hit, facing this way.
+    facing: Option<Vec3>,
+    /// Rides on its owner, at this place in the owner's own space.
+    link: Option<(Owner, Vec3)>,
+    bounce: Option<f32>,
+    /// A size in world units rather than a scale of its image, as impact marks give.
+    absolute: bool,
+    pub overlay: bool,
+}
+
+pub struct Beam {
+    pub shader: String,
+    pub from: Vec3,
+    pub to: Vec3,
+    pub width: f32,
+    born: f32,
+    dies: f32,
+    fade: bool,
+}
+
+struct Emitter {
+    name: String,
+    owner: Owner,
+    tag: Option<String>,
+    kind: String,
+    spawn: Rc<Spawn>,
+    on: bool,
+    due: f32,
+}
+
+/// A frame to spawn in: a place and its forward, left and up.
+#[derive(Clone, Copy)]
+struct Frame {
+    at: Vec3,
+    axes: Quat,
+}
+
+/// Something to draw this frame.
+pub enum Shape {
+    /// A sprite: its centre, scale of its image (or size, if `absolute`), roll in degrees, and the
+    /// way it faces if it lies flat.
+    Sprite { center: Vec3, scale: f32, absolute: bool, roll: f32, facing: Option<Vec3> },
+    Beam { from: Vec3, to: Vec3, width: f32 },
+}
+
+pub struct Draw {
+    pub shader: String,
+    pub shape: Shape,
+    pub color: [u8; 4],
+}
+
+/// The most effects alive at once; past it, the oldest go first.
+const MAX_PARTICLES: usize = 3000;
+
+fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<(Owner, Frame)>, overlay: bool, facing: Option<Vec3>) {
+    if spawn.shader.is_empty() {
+        return;
+    }
+    let now = world.time;
+    for _ in 0..spawn.count {
+        let offset = sample3(&spawn.offset) + frame.axes * sample3(&spawn.offset_axis);
+        let at = frame.at + offset;
+        let velocity = frame.axes * (Vec3::X * spawn.velocity.sample() + sample3(&spawn.randvel_axis)) + sample3(&spawn.randvel);
+        let link = link.filter(|_| spawn.hardlink).map(|(owner, base)| (owner, base.axes.inverse() * (at - base.at)));
+        world.fx.particles.push(Particle {
+            shader: spawn.shader.clone(),
+            at,
+            velocity,
+            accel: spawn.accel,
+            born: now,
+            dies: now + spawn.life.sample().max(0.01),
+            scale: spawn.scale.sample(),
+            scale_rate: spawn.scale_rate,
+            scale_updown: spawn.scale_updown,
+            alpha: spawn.alpha,
+            color: spawn.color,
+            fade_after: spawn.fade_after,
+            fade_in: spawn.fade_in,
+            roll: spawn.roll.sample(),
+            roll_rate: spawn.roll_rate.sample(),
+            facing: if spawn.align { facing.or(Some(frame.axes * Vec3::X)) } else { None },
+            link,
+            bounce: spawn.collision.then_some(spawn.bounce),
+            absolute: false,
+            overlay,
+        });
+    }
+    let extra = world.fx.particles.len().saturating_sub(MAX_PARTICLES);
+    world.fx.particles.drain(..extra);
+}
+
+/// Where an entity's tag is, with its axes. The entity's own place if it has no such tag.
+fn tag_frame(world: &World, id: usize, actor: Option<&Actor>, tag: &str) -> Frame {
+    let e = &world.ents[id];
+    match actor.and_then(|a| a.bone(tag)) {
+        Some(bone) => Frame { at: e.origin + e.rotation * bone.translation, axes: e.rotation * bone.rotation },
+        None => Frame { at: e.origin, axes: e.rotation },
+    }
+}
+
+/// Axes whose forward is `forward`, with up as near the world's up as it allows.
+fn facing_axes(forward: Vec3) -> Quat {
+    let f = forward.normalize_or_zero();
+    if f == Vec3::ZERO {
+        return Quat::IDENTITY;
+    }
+    let left = Vec3::Z.cross(f).try_normalize().unwrap_or(Vec3::Y);
+    let up = f.cross(left);
+    Quat::from_mat3(&Mat3::from_cols(f, left, up))
+}
+
+/// Where the shot from this entity went: the player's hands use the shot just fired, or the view
+/// line; anything else uses the last shot it fired.
+fn shot_end(world: &World, solid: Option<&Solid>, id: usize, from: Vec3, length: f32) -> Option<(Vec3, Vec3, bool)> {
+    let shot = world.fx.shot.filter(|s| s.owner == id && world.time - s.time < 0.25);
+    let (start, direction, reach) = match shot {
+        Some(s) => (s.from, (s.to - s.from).normalize_or_zero(), s.from.distance(s.to) + 2.),
+        None if world.arsenal.view_ent == Some(id) => (world.arsenal.eye, world.arsenal.forward, length),
+        None => (from, world.ents[id].rotation * Vec3::X, length),
+    };
+    let end = start + direction * reach.min(length.max(1.));
+    let trace = solid.map(|s| s.sweep(start, end, Vec3::ZERO));
+    match trace.filter(|t| t.fraction < 1.) {
+        Some(t) => Some((start.lerp(end, t.fraction), t.normal, shot.is_some_and(|s| s.hit))),
+        None if shot.is_some_and(|s| s.hit) => shot.map(|s| (s.to, -direction, true)),
+        None => None,
+    }
+}
+
+/// A character's weapon fires from `from` to `to`: the start of the weapon's own firing clip
+/// shows it, its muzzle flash, beam and impacts. A beam emitter the clip turns on gives one beam.
+/// True if it showed anything, so the shot needs no line of its own.
+pub fn weapon_fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, weapon: usize, from: Vec3, to: Vec3, hit: bool) -> bool {
+    let Some(actor) = world.ents.get_mut(weapon).and_then(|e| e.actor.take()) else { return false };
+    world.fx.shot = Some(Shot { owner: weapon, from, to, hit, time: world.time });
+    let mut shown = false;
+    let clip = ["fire", "fire1", "fire-mode1-1"].into_iter().find_map(|n| actor.rig.clips.get(n));
+    for event in clip.map(|c| c.events.clone()).unwrap_or_default() {
+        if !matches!(event.when, When::First | When::Entry | When::Frame(0) | When::Every) {
+            continue;
+        }
+        if event.command == "emitteron" {
+            let name = event.args.first().map(|n| n.to_ascii_lowercase()).unwrap_or_default();
+            let def = actor.rig.emitters.iter().find(|d| d.kind.contains("beam") && d.args.last().is_some_and(|n| n.eq_ignore_ascii_case(&name)));
+            if let Some(def) = def {
+                let spawn = read_spawn(world, assets, &def.block);
+                let tag = def.args.first().map(String::as_str).unwrap_or("");
+                let start = tag_frame(world, weapon, Some(&actor), tag).at;
+                let now = world.time;
+                world.fx.beams.push(Beam { shader: spawn.beam_shader.clone(), from: start, to, width: spawn.scale.sample(), born: now, dies: now + 0.1, fade: true });
+                shown = true;
+            }
+        } else if matches!(event.command.as_str(), "tagspawn" | "tagbeamspawn" | "tagtraceimpactspawn") {
+            shown |= clip_event(world, assets, solid, weapon, &actor, &event);
+        }
+    }
+    world.ents[weapon].actor = Some(actor);
+    shown
+}
+
+/// An effect event on a clip of entity `id`, whose body is `actor`. False if it isn't one.
+pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &Actor, event: &ClipEvent) -> bool {
+    let tag = event.args.first().map(String::as_str).unwrap_or("");
+    let overlay = world.arsenal.view_ent == Some(id);
+    let block = || event.block.clone().unwrap_or_default();
+    match event.command.as_str() {
+        "tagspawn" | "originspawn" => {
+            let frame = if event.command == "tagspawn" { tag_frame(world, id, Some(actor), tag) } else { tag_frame(world, id, None, "") };
+            let spawn = read_spawn(world, assets, &block());
+            let base = tag_frame(world, id, None, "");
+            spawn_particles(world, &spawn, frame, Some((Owner::Ent(id), base)), overlay && spawn.hardlink, None);
+        }
+        "tagtraceimpactspawn" => {
+            let spawn = read_spawn(world, assets, &block());
+            let from = tag_frame(world, id, Some(actor), tag).at;
+            if let Some((at, normal, entity)) = shot_end(world, solid, id, from, spawn.trace_length) {
+                if (entity && spawn.hit_entities) || (!entity && spawn.hit_world) {
+                    let frame = Frame { at: at + normal * 1.5, axes: facing_axes(normal) };
+                    spawn_particles(world, &spawn, frame, None, false, Some(normal));
+                }
+            }
+        }
+        "tagbeamspawn" => {
+            let spawn = read_spawn(world, assets, &block());
+            let frame = tag_frame(world, id, Some(actor), tag);
+            let to = shot_end(world, solid, id, frame.at, spawn.beam_length).map_or(frame.at + frame.axes * Vec3::X * spawn.beam_length, |s| s.0);
+            let now = world.time;
+            world.fx.beams.push(Beam {
+                shader: spawn.beam_shader.clone(),
+                from: frame.at,
+                to,
+                width: spawn.scale.sample(),
+                born: now,
+                dies: now + spawn.life.sample().max(0.02),
+                fade: spawn.fade_after.is_some(),
+            });
+        }
+        "emitteron" | "emitteroff" => {
+            let on = event.command == "emitteron";
+            let name = tag.to_ascii_lowercase();
+            if on && !world.fx.emitters.iter().any(|e| e.owner == Owner::Ent(id) && e.name == name) {
+                add_emitters(world, assets, &actor.rig.emitters, Owner::Ent(id));
+            }
+            for e in world.fx.emitters.iter_mut().filter(|e| e.owner == Owner::Ent(id) && e.name == name) {
+                e.on = on;
+            }
+        }
+        "tagdlight" | "origindlight" | "originbeamspawn" | "swipeon" | "swipeoff" => {}
+        _ => return false,
+    }
+    true
+}
+
+/// An owner's emitters, as its definition sets them up. Those that don't start off run at once.
+fn add_emitters(world: &mut World, assets: &mut Assets, defs: &[EmitterDef], owner: Owner) {
+    for def in defs {
+        if world.fx.emitters.iter().any(|e| e.owner == owner && Some(&e.name) == def.args.last().map(|n| n.to_ascii_lowercase()).as_ref()) {
+            continue;
+        }
+        let (tag, name) = match (def.kind.as_str(), def.args.as_slice()) {
+            ("tagemitter" | "tagbeamemitter", [tag, name, ..]) => (Some(tag.clone()), name.clone()),
+            (_, [name, ..]) => (None, name.clone()),
+            _ => continue,
+        };
+        let spawn = read_spawn(world, assets, &def.block);
+        world.fx.emitters.push(Emitter {
+            name: name.to_ascii_lowercase(),
+            owner,
+            tag,
+            kind: def.kind.clone(),
+            on: !spawn.start_off,
+            spawn: Rc::new(spawn),
+            due: 0.,
+        });
+    }
+}
+
+/// A projectile takes off: its emitters, and what its resting clip spawns as it starts. False if
+/// its definition shows nothing of it in flight.
+pub fn launch(world: &mut World, assets: &mut Assets, path: &str, id: u64, at: Vec3, direction: Vec3) -> bool {
+    let Some(model) = model(world, assets, path) else { return false };
+    let before = (world.fx.emitters.len(), world.fx.particles.len());
+    add_emitters(world, assets, &model.emitters, Owner::Flying(id));
+    let frame = Frame { at, axes: facing_axes(direction) };
+    let Some(clip) = model.clips.get("idle").or_else(|| model.clips.values().next()) else { return world.fx.emitters.len() > before.0 };
+    for event in clip.events.iter().filter(|e| matches!(e.when, When::First | When::Entry | When::Frame(0))) {
+        if event.command == "originspawn" {
+            let spawn = read_spawn(world, assets, &event.block.clone().unwrap_or_default());
+            spawn_particles(world, &spawn, frame, Some((Owner::Flying(id), frame)), false, None);
+        }
+    }
+    world.fx.emitters.len() > before.0 || world.fx.particles.len() > before.1
+}
+
+/// An impact mark where a projectile hit a wall, from its `impactmarkshader` and radius. Marks
+/// stay for 10 seconds (assumed) and fade over the last 2.
+pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3) {
+    let now = world.time;
+    world.fx.particles.push(Particle {
+        shader: shader.to_owned(),
+        at: at + normal * 0.5,
+        velocity: Vec3::ZERO,
+        accel: Vec3::ZERO,
+        born: now,
+        dies: now + 10.,
+        scale: radius * 2.,
+        scale_rate: 0.,
+        scale_updown: false,
+        alpha: 1.,
+        color: Vec3::ONE,
+        fade_after: Some(8.),
+        fade_in: 0.,
+        roll: macroquad::rand::gen_range(0., 360.),
+        roll_rate: 0.,
+        facing: Some(normal),
+        link: None,
+        bounce: None,
+        absolute: true,
+        overlay: false,
+    });
+}
+
+fn owner_frame(world: &World, owner: Owner, tag: Option<&str>) -> Option<Frame> {
+    match owner {
+        Owner::Ent(id) => {
+            let e = world.ents.get(id).filter(|e| !e.removed)?;
+            Some(tag_frame(world, id, e.actor.as_deref(), tag.unwrap_or("")))
+        }
+        Owner::Flying(fid) => world.flying.iter().find(|f| f.id == fid).map(|f| Frame { at: f.at, axes: facing_axes(f.velocity) }),
+    }
+}
+
+/// Move every effect on by `dt`, run the emitters, and let the spent ones go.
+pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
+    let now = world.time;
+    // Emitters: beams follow their tag to where the view or shot points; others spawn at a rate.
+    let mut emitters = std::mem::take(&mut world.fx.emitters);
+    emitters.retain(|e| owner_frame(world, e.owner, None).is_some());
+    for e in emitters.iter_mut().filter(|e| e.on) {
+        let Some(frame) = owner_frame(world, e.owner, e.tag.as_deref()) else { continue };
+        let Owner::Ent(id) = e.owner else {
+            if e.spawn.spawn_rate > 0. {
+                e.due += dt * e.spawn.spawn_rate;
+                while e.due >= 1. {
+                    e.due -= 1.;
+                    let base = owner_frame(world, e.owner, None).unwrap_or(frame);
+                    spawn_particles(world, &e.spawn, frame, Some((e.owner, base)), false, None);
+                }
+            }
+            continue;
+        };
+        if e.kind.contains("beam") {
+            let to = shot_end(world, solid, id, frame.at, e.spawn.beam_length).map_or(frame.at + world.arsenal.forward * e.spawn.beam_length, |s| s.0);
+            world.fx.beams.push(Beam {
+                shader: e.spawn.beam_shader.clone(),
+                from: frame.at,
+                to,
+                width: e.spawn.scale.sample(),
+                born: now,
+                dies: now + dt.max(0.001) * 1.5,
+                fade: false,
+            });
+        } else if e.spawn.spawn_rate > 0. {
+            e.due += dt * e.spawn.spawn_rate;
+            let overlay = world.arsenal.view_ent == Some(id);
+            while e.due >= 1. {
+                e.due -= 1.;
+                let base = tag_frame(world, id, None, "");
+                spawn_particles(world, &e.spawn, frame, Some((e.owner, base)), overlay && e.spawn.hardlink, None);
+            }
+        }
+    }
+    world.fx.emitters = emitters;
+    world.fx.beams.retain(|b| b.dies > now);
+    let mut particles = std::mem::take(&mut world.fx.particles);
+    particles.retain_mut(|p| {
+        if p.dies <= now {
+            return false;
+        }
+        if let Some((owner, local)) = p.link {
+            let Some(base) = owner_frame(world, owner, None) else { return false };
+            p.at = base.at + base.axes * local;
+            return true;
+        }
+        p.velocity += p.accel * dt;
+        let step = p.velocity * dt;
+        if let (Some(bounce), Some(solid)) = (p.bounce, solid) {
+            let t = solid.sweep(p.at, p.at + step, Vec3::ZERO);
+            if t.fraction < 1. {
+                p.at += step * t.fraction + t.normal * 0.1;
+                p.velocity = (p.velocity - 2. * p.velocity.dot(t.normal) * t.normal) * bounce;
+                return true;
+            }
+        }
+        p.at += step;
+        true
+    });
+    world.fx.particles = particles;
+}
+
+impl Particle {
+    fn draw(&self, now: f32) -> Draw {
+        let age = now - self.born;
+        let life = (self.dies - self.born).max(0.001);
+        let mut alpha = self.alpha;
+        if let Some(after) = self.fade_after {
+            if age > after {
+                alpha *= 1. - ((age - after) / (life - after).max(0.001)).clamp(0., 1.);
+            }
+        }
+        if self.fade_in > 0. {
+            alpha *= (age / self.fade_in).clamp(0., 1.);
+        }
+        // Scale changes by `scalerate` of its first size a second (assumed); `scaleupdown` grows
+        // to its size and back over its life.
+        let mut scale = (self.scale * (1. + self.scale_rate * age)).max(0.);
+        if self.scale_updown {
+            scale *= (age / life * std::f32::consts::PI).sin();
+        }
+        let c = (self.color.clamp(Vec3::ZERO, Vec3::ONE) * 255.).as_uvec3();
+        Draw {
+            shader: self.shader.clone(),
+            shape: Shape::Sprite { center: self.at, scale, absolute: self.absolute, roll: self.roll + self.roll_rate * age, facing: self.facing },
+            color: [c.x as u8, c.y as u8, c.z as u8, (alpha.clamp(0., 1.) * 255.) as u8],
+        }
+    }
+}
+
+/// What to draw: in the world, and over the hands.
+pub fn draws(world: &World) -> (Vec<Draw>, Vec<Draw>) {
+    let now = world.time;
+    let (mut scene, mut over) = (Vec::new(), Vec::new());
+    for p in &world.fx.particles {
+        if p.overlay { &mut over } else { &mut scene }.push(p.draw(now));
+    }
+    for b in &world.fx.beams {
+        let alpha = if b.fade { 1. - ((now - b.born) / (b.dies - b.born).max(0.001)).clamp(0., 1.) } else { 1. };
+        scene.push(Draw { shader: b.shader.clone(), shape: Shape::Beam { from: b.from, to: b.to, width: b.width }, color: [255, 255, 255, (alpha * 255.) as u8] });
+    }
+    (scene, over)
 }
 
 #[cfg(test)]

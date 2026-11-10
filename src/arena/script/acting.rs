@@ -243,7 +243,9 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         "unmorph" => actor.unmorph(first),
         "useactorweapon" => actor.weapon = first.to_ascii_lowercase(),
         "giveactorweapon" => actor.weapons.push(first.to_owned()),
-        _ => {}
+        _ => {
+            super::fx::clip_event(world, assets, solid, id, actor, event);
+        }
     }
 }
 
@@ -673,6 +675,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
         world.ents[id].actor = Some(actor);
     }
+    super::fx::tick(world, solid, dt);
 }
 
 /// The weapon a character holds rides on its hand, and changes when it does.
