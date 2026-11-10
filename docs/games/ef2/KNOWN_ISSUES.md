@@ -25,7 +25,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Weapon effects | Shots are lines and dots; muzzle flashes, beams and impact sprites aren't drawn |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
 | Transporter effect | Characters fade in and out, but the beam itself isn't drawn |
-| `RenderModel` widgets | The starfield behind menus and the controls screen's player preview aren't drawn |
 
 ## Reported by hand testing, not yet investigated
 

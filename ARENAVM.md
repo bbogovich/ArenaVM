@@ -161,8 +161,8 @@ none is available here yet.
   II's own numbers are in the executable, not the data. A terminal's `dispenser_instant` is taken to
   mean one press runs it until the player is full.
 - Menus: video and audio pages show but their settings do nothing; the controls page works, with
-  movement and look sticks fixed to the left and right stick, and turning models
-  behind menus aren't drawn. The save and load screens list saves in their own simple way. Multimatch
+  movement and look sticks fixed to the left and right stick; models in menus are
+  drawn unlit. The save and load screens list saves in their own simple way. Multimatch
   is not supported.
 - Saves can't be made during a scene. A character's AI restarts from the start of its state machine
   on load. Moving platforms and script-driven motion in progress finish at once when loaded.

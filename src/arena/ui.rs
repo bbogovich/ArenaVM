@@ -62,6 +62,8 @@ pub struct Widget {
     pub repeat: bool,
     /// Shown only while another widget, named here, is enabled. ArenaVM's own additions use it.
     pub shown_with: String,
+    /// A `RenderModel` widget's model and camera.
+    pub view: super::ui_model::View,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -80,6 +82,11 @@ pub struct Menu {
 
 fn number(words: &[String], at: usize) -> f32 {
     words.get(at).and_then(|w| w.parse().ok()).unwrap_or(0.)
+}
+/// Three numbers in one quoted word, as "176 0 -85".
+fn triple(text: &str) -> Vec3 {
+    let mut v = text.split_whitespace().map(|n| n.parse::<f32>().unwrap_or(0.));
+    vec3(v.next().unwrap_or(0.), v.next().unwrap_or(0.), v.next().unwrap_or(0.))
 }
 fn colour(words: &[String]) -> [f32; 4] {
     [number(words, 1), number(words, 2), number(words, 3), number(words, 4)]
@@ -229,6 +236,12 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "setrange" => widget.range = Some((number(&parts, 1), number(&parts, 2))),
             "mwc_moveto" => widget.moves.push((number(&parts, 1), number(&parts, 2), number(&parts, 3))),
             "mwc_restart" => widget.repeat = true,
+            "rendermodel" => widget.view.model = value.to_ascii_lowercase(),
+            "rendermodeloffset" => widget.view.offset = triple(&value),
+            "rendermodelrotateoffset" => widget.view.rotate_offset = triple(&value),
+            "rendermodelangles" => widget.view.angles = triple(&value),
+            "rendermodelanimation" => widget.view.animation = value.to_ascii_lowercase(),
+            "rendermodelfov" => widget.view.fov = (number(&parts, 1), number(&parts, 2)),
             // A widget's own show command runs with its screen's.
             "showcommand" => menu.on_show.push(value),
             _ => {}
@@ -361,6 +374,8 @@ pub struct Ui {
     pub settings: Settings,
     /// A slider being dragged.
     dragging: Option<usize>,
+    /// Models shown in `RenderModel` widgets, by definition path.
+    models: BTreeMap<String, Option<super::ui_model::Shown>>,
 }
 
 /// Settings the menus change, by their cvar names, saved to `<home>/<game>/settings.cfg`.
@@ -732,8 +747,7 @@ impl Ui {
         let (sx, sy) = self.page();
         let (ox, oy) = Self::origin(menu);
         if menu.fullscreen {
-            // A full-screen menu hides the world. The game draws a turning starfield model here,
-            // which ArenaVM doesn't draw yet, so the screen's fill colour stands in for it.
+            // A full-screen menu hides the world: its fill colour, and any model widget over it.
             let f = menu.fill.unwrap_or([0., 0., 0., 1.]);
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(f[0], f[1], f[2], f[3].max(1.)));
         } else if menu.bg[3] > 0. {
@@ -782,9 +796,11 @@ impl Ui {
             let bg = pick(w.bg, w.hover_bg, w.armed_bg);
             let fg = pick(w.fg, w.hover_fg, w.armed_fg);
             let tint = pick(w.tint.unwrap_or([1.; 4]), w.hover_tint, w.armed_tint);
-            // A model turning behind a screen isn't drawn, so nor is the backdrop for it.
-            if bg[3] > 0. && w.kind != "rendermodel" {
+            if bg[3] > 0. {
                 draw_rectangle(x, y, width, height, Color::new(bg[0], bg[1], bg[2], bg[3]));
+            }
+            if w.kind == "rendermodel" {
+                self.draw_model(assets, w, (x, y, width, height));
             }
             let pressing = inside && is_mouse_button_down(MouseButton::Left);
             let shader = if pressing && !w.pressed_shader.is_empty() {
@@ -902,6 +918,30 @@ impl Ui {
         }
     }
     /// A checkbox: its box, ticked or not, then its words.
+    /// Draw a `RenderModel` widget's model, if it has one that can be shown. A linked setting,
+    /// when set, names the model instead.
+    fn draw_model(&mut self, assets: &mut Assets, w: &Widget, rect: (f32, f32, f32, f32)) {
+        let mut view = w.view.clone();
+        if !w.cvar.is_empty() {
+            let linked = self.settings.get(&w.cvar);
+            if linked.ends_with(".tik") {
+                view.model = linked.to_ascii_lowercase();
+            }
+        }
+        if view.model.is_empty() {
+            return;
+        }
+        if !self.models.contains_key(&view.model) {
+            let shown = super::ui_model::Shown::load(assets, &view, &self.specs);
+            if shown.is_none() {
+                println!("Menu model {} can't be shown", view.model);
+            }
+            self.models.insert(view.model.clone(), shown);
+        }
+        if let Some(shown) = self.models.get_mut(&view.model).and_then(Option::as_mut) {
+            shown.draw(&view, clock(), rect);
+        }
+    }
     fn draw_checkbox(&mut self, assets: &mut Assets, w: &Widget, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
         let on = self.settings.on(&w.cvar);
         let side = height;

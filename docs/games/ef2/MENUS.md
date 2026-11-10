@@ -56,8 +56,11 @@ Other commands are accepted and ignored.
 
 ## Limits
 
-- `RenderModel` widgets aren't drawn: the turning starfield behind the menus and the controls
-  screen's player preview stay empty.
+- `RenderModel` widgets draw their TIKI model with the widget's `rendermodel`, `rendermodeloffset`,
+  `rendermodelangles`, `rendermodelrotateoffset`, `rendermodelanimation` and `rendermodelfov`
+  (the starfield and ship behind the menus, the player on the controls screen). Each shader layer is
+  drawn in turn and added layers blend by their brightness, so glows are approximate; models aren't
+  lit. `visibilityProperty` isn't read, so the ship also shows behind the screens that include it.
 - Loading screens and the skill level aren't used.
 
 Source: `src/arena/ui.rs`, `src/arena/viewer.rs`.

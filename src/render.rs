@@ -232,7 +232,7 @@ fn selected_mesh(mesh: &Mesh, compact: bool) -> Mesh {
         texture: mesh.texture.clone(),
     }
 }
-fn upload(image: texture::RgbaImage) -> Texture2D {
+pub(crate) fn upload(image: texture::RgbaImage) -> Texture2D {
     let t = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
     t.set_filter(FilterMode::Linear);
     // World UVs tile. Use the sampler's wrap instead of fract() in the shader:

@@ -8,6 +8,7 @@ pub mod movers;
 pub mod script;
 pub mod bindings;
 pub mod ui;
+pub mod ui_model;
 pub mod viewer;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
