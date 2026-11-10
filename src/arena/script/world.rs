@@ -164,6 +164,8 @@ pub struct World {
     /// What scripts asked the interface to do.
     pub ui_commands: Vec<String>,
     pub puzzle: Option<(usize, f32)>,
+    /// The model the script gave the player, whose definition names their sounds.
+    pub player_model: String,
 }
 
 /// Commands that belong to later phases. Scripts expect them to succeed.
@@ -310,6 +312,31 @@ impl World {
             .collect()
     }
 
+    /// Where each solid moving thing is now, to see afterwards which moved under the player.
+    pub fn solid_places(&self) -> Vec<(usize, Vec3)> {
+        self.ents.iter().enumerate().filter(|(_, e)| e.solid && !e.removed && !e.hidden && e.collider.is_some()).map(|(i, e)| (i, e.origin)).collect()
+    }
+    /// How far the thing the player stands on moved since `before`: lifts and platforms carry
+    /// whoever is on top. Standing means feet within a few units of its top, over it.
+    pub fn carried(&self, before: &[(usize, Vec3)], feet: Vec3) -> Vec3 {
+        for &(id, was) in before {
+            let Some(e) = self.ents.get(id) else { continue };
+            let moved = e.origin - was;
+            if moved.length_squared() < 1e-6 || e.removed || !e.solid {
+                continue;
+            }
+            let Some((lo, hi)) = e.collider.as_ref().and_then(|c| c.extent()) else { continue };
+            let shift = was - e.start_origin;
+            let (lo, hi) = (lo + shift, hi + shift);
+            let over = feet.x > lo.x - 8. && feet.x < hi.x + 8. && feet.y > lo.y - 8. && feet.y < hi.y + 8.;
+            // A rising floor may already have come up past the feet by the time this looks.
+            let on = feet.z > hi.z - 4. - moved.z.max(0.) && feet.z < hi.z + 6.;
+            if over && on {
+                return vec3(moved.x, moved.y, moved.z + (hi.z - feet.z).max(0.));
+            }
+        }
+        Vec3::ZERO
+    }
     pub(super) fn start_thread(&mut self, name: &str, current: Option<usize>) {
         if !name.is_empty() {
             self.start_threads.push((name.to_owned(), current));
@@ -360,6 +387,113 @@ impl World {
                     center.x >= min.x - 20. && center.x <= max.x + 20. && center.y >= min.y - 20. && center.y <= max.y + 20. && feet.z <= max.z && feet.z + height >= min.z
                 })
         })
+    }
+    /// The state of play as text, for the developer overlay (short) and the debug dump (full):
+    /// enough to tell where a level's story is and what it waits for.
+    pub fn report(&self, feet: Vec3, full: bool) -> Vec<String> {
+        let mut out = Vec::new();
+        let near = |at: Vec3| at.distance(feet);
+        out.push(format!(
+            "time {:.1}  frozen {}  cinematic {}  letterbox {:.2}  fade {}  camera {}",
+            self.time,
+            self.frozen,
+            self.cinematic,
+            self.letterbox(),
+            self.fade().map_or("none".to_owned(), |(a, _)| format!("{a:.2}")),
+            self.active_camera.and_then(|c| self.ents.get(c)).map_or("player".to_owned(), |e| e.name.clone()),
+        ));
+        let arsenal = &self.arsenal;
+        let weapon = arsenal.weapon().map_or("none".to_owned(), |w| {
+            let pool = arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0);
+            format!("{} (clip {}, {} {})", w.name, arsenal.loaded(), w.modes[0].ammo, pool)
+        });
+        out.push(format!("health {:.0}  armor {:.0}  weapon {}  of {}", self.player_health, arsenal.armor, weapon, arsenal.weapons.len()));
+        if let Some((text, until)) = &self.centerprint {
+            if *until > self.time {
+                out.push(format!("centerprint: {text}"));
+            }
+        }
+        if let Some(next) = &self.next_level {
+            out.push(format!("next level: {next}"));
+        }
+        if self.mission_failed {
+            out.push("mission failed".to_owned());
+        }
+        if let Some((id, held)) = self.puzzle {
+            out.push(format!("puzzle: {} held {held:.1} s", self.ents.get(id).map_or("?", |e| e.name.as_str())));
+        }
+        out.push("objectives:".to_owned());
+        for o in &self.objectives.list {
+            let state = if o.failed { "failed" } else if o.complete { "done" } else if o.shown { "shown" } else { "hidden" };
+            if full || o.shown {
+                out.push(format!("  {:<28} {state}", o.name));
+            }
+        }
+        if full || !self.level_vars.is_empty() {
+            out.push(format!("level variables: {}", self.level_vars.len()));
+            for (name, value) in self.level_vars.iter().take(if full { usize::MAX } else { 8 }) {
+                out.push(format!("  {name} = {value:?}"));
+            }
+        }
+        let reach = if full { f32::INFINITY } else { 600. };
+        let mut triggers = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && e.volume.is_some() && e.class.starts_with("trigger"))
+            .map(|(id, e)| {
+                let (min, max) = e.volume.unwrap();
+                (near((min + max) * 0.5 + e.origin - e.start_origin), id, e)
+            })
+            .filter(|(d, _, _)| *d <= reach)
+            .collect::<Vec<_>>();
+        triggers.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.push(format!("triggers{}:", if full { "" } else { " within 600" }));
+        for (d, id, e) in triggers.iter().take(if full { usize::MAX } else { 6 }) {
+            out.push(format!(
+                "  #{id} {} {} thread {} {} {:.0} away",
+                e.class,
+                if e.name.is_empty() { "-" } else { &e.name },
+                if e.thread.is_empty() { "-" } else { &e.thread },
+                if e.triggerable { "armed" } else { "off" },
+                d
+            ));
+        }
+        let reach = if full { f32::INFINITY } else { 1500. };
+        let mut actors = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.removed && e.actor.is_some() && near(e.origin) <= reach)
+            .collect::<Vec<_>>();
+        actors.sort_by(|a, b| near(a.1.origin).total_cmp(&near(b.1.origin)));
+        out.push(format!("characters{}:", if full { "" } else { " within 1500" }));
+        for (id, e) in actors.iter().take(if full { usize::MAX } else { 6 }) {
+            let a = e.actor.as_ref().unwrap();
+            let state = a.brain.as_ref().map_or(String::new(), |b| {
+                let name = |l: &Option<super::brain::Layer>| l.as_ref().and_then(|l| l.map.states.get(l.state)).map_or("-".to_owned(), |s| s.name.clone());
+                format!(" state {}/{}", name(&b.master), name(&b.package))
+            });
+            out.push(format!(
+                "  #{id} {} ({}) clip {} health {:.0}{}{}{} {:.0} away",
+                if e.name.is_empty() { "-" } else { &e.name },
+                e.class,
+                a.body.as_ref().map_or("-", |t| t.name.as_str()),
+                a.health,
+                if e.hidden { " hidden" } else { "" },
+                if a.ai { " ai" } else { "" },
+                state,
+                near(e.origin)
+            ));
+        }
+        if full {
+            out.push(format!("commands not implemented: {}", self.unknown.len()));
+            for (name, count) in &self.unknown {
+                out.push(format!("  {name} x{count}"));
+            }
+            out.push(format!("commands aimed at absent entities: {}", self.missing_targets));
+        }
+        out
     }
     /// Volumes the player can walk into: for checks that want to go everywhere.
     pub fn trigger_spots(&self) -> Vec<(usize, Vec3, String)> {
@@ -510,17 +644,27 @@ impl World {
                 self.fire(id);
             }
         }
-        // Anything with a use hook, such as a console, answers from close by.
+        // Anything with a use hook, such as a character or a console, answers from close by: only
+        // the one the player faces, so a crowd doesn't all start talking at once.
         if using {
-            for id in 0..self.ents.len() {
-                let e = &self.ents[id];
-                if e.on_use.is_empty() || e.removed || e.volume.is_some() {
+            let eye = feet + Vec3::Z * crate::games::active().eye;
+            let facing = self.arsenal.forward.normalize_or_zero();
+            let mut best: Option<(f32, usize)> = None;
+            for (id, e) in self.ents.iter().enumerate() {
+                if e.on_use.is_empty() || e.removed || e.hidden || e.volume.is_some() || e.origin.distance(body) >= 128. {
                     continue;
                 }
-                if e.origin.distance(body) < 128. {
-                    let thread = e.on_use.clone();
-                    self.start_thread(&thread, Some(id));
+                // Aim at the middle of a character, not its feet.
+                let middle = e.origin + Vec3::Z * if e.actor.is_some() { 48. } else { 0. };
+                let toward = (middle - eye).normalize_or_zero();
+                let aim = if facing == Vec3::ZERO { 1. } else { toward.dot(facing) };
+                if aim > 0.6 && best.is_none_or(|(b, _)| aim > b) {
+                    best = Some((aim, id));
                 }
+            }
+            if let Some((_, id)) = best {
+                let thread = self.ents[id].on_use.clone();
+                self.start_thread(&thread, Some(id));
             }
         }
     }
@@ -1288,6 +1432,11 @@ impl Binding<'_> {
                         _ => Event::CloseDoor(model),
                     });
                 }
+                done
+            }
+            // The player's model gives the sounds their body makes: pain, landing.
+            "model" if id == world.player => {
+                world.player_model = text(a);
                 done
             }
             "playsound" | "loopsound" => {

@@ -211,6 +211,16 @@ pub struct Liquid {
     pub volume: Collider,
 }
 impl Collider {
+    /// The box around everything solid in it.
+    pub fn extent(&self) -> Option<(Vec3, Vec3)> {
+        if let Some(b) = self.bounds {
+            return Some((b.min, b.max));
+        }
+        self.hulls().iter().fold(None, |acc, h| Some(match acc {
+            None => (h.bounds.min, h.bounds.max),
+            Some((lo, hi)) => (lo.min(h.bounds.min), hi.max(h.bounds.max)),
+        }))
+    }
     fn hulls(&self) -> &[Hull] {
         self.lazy.as_ref().map_or(self.hulls.as_slice(), |p|p.hulls())
     }

@@ -739,6 +739,19 @@ impl Audio {
             landings: 0,
         }
     }
+    /// Leaving a level for the menus: its music, voices and loops stop.
+    pub fn silence(&mut self) {
+        self.stop_voice();
+        // At once: the menu doesn't run the clock a fade-out would need.
+        if let Some((sink, _)) = self.music.take() {
+            sink.stop();
+        }
+        for fading in self.retiring.drain(..) {
+            fading.sink.stop();
+        }
+        self.loops.clear();
+        self.emitters.clear();
+    }
     pub fn load(&mut self, assets: &mut Assets, name: &str, map: &Bsp) {
         self.stop_voice();
         self.retire_music();

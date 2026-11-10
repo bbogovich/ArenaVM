@@ -148,6 +148,11 @@ int32_t lg_option_held(void) {
     return (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0 ? 1 : 0;
 }
 
+// True while Caps Lock is on (its light lit), not only while the key is held.
+int32_t lg_caps_lock_on(void) {
+    return (NSEvent.modifierFlags & NSEventModifierFlagCapsLock) != 0 ? 1 : 0;
+}
+
 // The window's latest fullscreen state, until read: -1 none, 0 windowed, 1 fullscreen.
 static int32_t lg_fullscreen_change = -1;
 

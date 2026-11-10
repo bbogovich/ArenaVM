@@ -1,0 +1,66 @@
+# Drull Ruins 3, the lower caves (`m11l3a-drull_ruins3_boss`)
+
+| | |
+|---|---|
+| Part of | [Mission 11](mission-11.md), level 3 of 4 |
+| Reached from | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), by the final lift |
+| Leads to | [`m11l3b-drull_ruins3_boss`](m11l3b-drull_ruins3_boss.md), through a `trigger_changelevel` at (1152, 8608, -128) behind `finalDoor` |
+| Script | `maps/m11l3a-drull_ruins3_boss.scr`, with `maps/m11/m11l3a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
+| ArenaVM status | Every trigger visited in the staged check; the exit needs the alien commander killed, which the check doesn't do. Not played by hand. |
+
+## What happens
+
+The lift from `m11l2a` arrives (`lowerLift`, 776 units down) in lava caves, still shaking. The
+enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
+
+1. A rock platform (`rockPlat1`) bobs in the lava. A first predator (`firstPredator`, health 700)
+   wakes at a trigger; its death thread `raiseRockPlat1` changes how the platform moves.
+2. `quadSequence` wakes an elite quadruped (`quad`) among steam vents that hurt. When it is down to
+   a fifth of its health, a push trigger fires, debris falls and a second one (`quad0`) lands and
+   joins in.
+3. A falling rock (`dropPredatorRock1`) crashes down ahead.
+4. Door 1 is a tricorder `puzzle_object` (5 s) at (-2488, 10624, -296). Solving it runs
+   `activatePanel2`: door 1 opens, and door 2 gets its own tricorder puzzle (`door2PuzzleObject`,
+   5 s). A predator waits behind each door (`door1_alien1`, `door2_alien1`, health 600 each);
+   when both are dead, an autosave trigger is armed.
+5. Past door 2, one trigger closes the door behind the player (`door2Close`) and another wakes the
+   alien commander (`commanderSequence`). Turrets spawn out of sight (`turretSpawner1/2`) and
+   respawn in pairs while the commander lives.
+6. The commander's death (`commanderDeath`) arms `finalDoor`, which opens door `t1`, and raises a
+   platform (`commanderFulcrum1`). The `trigger_changelevel` lies beyond.
+
+## Characters
+
+| Character | TIKI | Role |
+|---|---|---|
+| Alien commander | `char/alien-type5-commander.tik` (`commander`) | Boss of this level; its death opens the exit |
+| Predators | `char/alien-type4-predator.tik` (`firstPredator`, `door1_alien1`, `door2_alien1`) | Enemies |
+| Elite quadrupeds | `char/alien-type3-quad-elite.tik` (`quad`, `quad0`) | Enemies |
+| Turrets | `char/alien-type2b-cruiser-turret.tik` | Three placed, more spawned during the commander fight |
+
+## Exits, gates and secrets
+
+| What | Where | Notes |
+|---|---|---|
+| Exit | `trigger_changelevel` at (1152, 8608, -128) | Behind door `t1`, which `finalDoor` (a `trigger_multiple`, not triggerable at first) opens after the commander dies |
+| `trigger_exit` | (1152, 9008, -96) | Marks the exit |
+| Door puzzles | `puzzle_object` at (-2488, 10624, -296), then `door2PuzzleObject` | Tricorder, 5 s each |
+| Secrets | Three `trigger_secret` | Each beside a golden starship |
+| Golden starships | `secret_goldenstarship_sovereign`, `_rom-warbird`, `_nebula` | Collectibles. A structural-integrity rock (`secretRock0`) stands near the `nebula` one and a breakable (`secretRemove`) near the `sovereign` one |
+| Ammunition | `beamInFedAmmo` triggers | Federation ammunition beams in |
+
+## ArenaVM status
+
+- `--arena-visit-check m11l3a-drull_ruins3_boss` (a staged check that moves the player trigger to
+  trigger, not a play-through): walks 13 triggers in turn, shows `StopCommander`, and stops at
+  58 s with no triggers left. The level did not end, as expected: `finalDoor` only becomes
+  triggerable when the commander dies, and the check doesn't fight. The two waiting threads are
+  the `earthquakes` loop and the platform's movement.
+- How the commander fight plays (spawned turrets, the bosses' AI) has not been checked. See
+  [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on bosses and AI.
+- Tricorder puzzles are held-use stand-ins.
+
+## Sources
+
+Read from the player's own data at run time: the map's entities, the level script, and the
+objective and dialogue text under `loc/eng/`. No dialogue or script bodies are copied here.

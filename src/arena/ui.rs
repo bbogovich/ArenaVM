@@ -37,6 +37,31 @@ pub struct Widget {
     pub rows: Vec<(String, String)>,
     pub header_height: f32,
     pub item_height: f32,
+    /// Colours for a widget under the pointer, and for one that stays pressed, as tabs do.
+    pub hover_fg: Option<[f32; 4]>,
+    pub hover_bg: Option<[f32; 4]>,
+    pub armed_fg: Option<[f32; 4]>,
+    pub armed_bg: Option<[f32; 4]>,
+    pub stay_pressed: bool,
+    pub shadow: [f32; 4],
+    /// Colours an image is drawn in: normally, under the pointer, and pressed.
+    pub tint: Option<[f32; 4]>,
+    pub hover_tint: Option<[f32; 4]>,
+    pub armed_tint: Option<[f32; 4]>,
+    /// A level thread a button starts, as the credits' way back to the menu does.
+    pub server_thread: String,
+    /// The setting a checkbox or slider shows and changes, and how.
+    pub cvar: String,
+    pub checked_shader: String,
+    pub unchecked_shader: String,
+    pub checked_command: String,
+    pub unchecked_command: String,
+    pub range: Option<(f32, f32)>,
+    /// Moves the widget makes after its screen opens, as (x, y, seconds), and whether they repeat.
+    pub moves: Vec<(f32, f32, f32)>,
+    pub repeat: bool,
+    /// Shown only while another widget, named here, is enabled. ArenaVM's own additions use it.
+    pub shown_with: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -49,6 +74,8 @@ pub struct Menu {
     pub no_escape: bool,
     pub widgets: Vec<Widget>,
     pub on_show: Vec<String>,
+    /// What fills the screen behind a full-screen menu.
+    pub fill: Option<[f32; 4]>,
 }
 
 fn number(words: &[String], at: usize) -> f32 {
@@ -137,6 +164,7 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
                 }
                 "bgcolor" => menu.bg = colour(&parts),
                 "fullscreen" => menu.fullscreen = number(&parts, 1) != 0.,
+                "bgfill" => menu.fill = Some(colour(&parts)),
                 "noescape" => menu.no_escape = number(&parts, 1) != 0.,
                 "align" => {
                     let a = parts.get(1).cloned().unwrap_or_default().to_ascii_lowercase();
@@ -183,6 +211,26 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "addrow" => widget.rows.push((value, parts.get(2).cloned().unwrap_or_default().to_ascii_lowercase())),
             "headerheight" => widget.header_height = number(&parts, 1),
             "itemheight" => widget.item_height = number(&parts, 1),
+            "hoverfgcolor" => widget.hover_fg = Some(colour(&parts)),
+            "hoverbgcolor" => widget.hover_bg = Some(colour(&parts)),
+            "armedfgcolor" => widget.armed_fg = Some(colour(&parts)),
+            "armedbgcolor" => widget.armed_bg = Some(colour(&parts)),
+            "staypressed" => widget.stay_pressed = true,
+            "textshadowcolor" => widget.shadow = colour(&parts),
+            "shadercolor" => widget.tint = Some(colour(&parts)),
+            "hovershadercolor" => widget.hover_tint = Some(colour(&parts)),
+            "armedshadercolor" => widget.armed_tint = Some(colour(&parts)),
+            "serverthreadtorun" => widget.server_thread = value,
+            "linkcvar" => widget.cvar = value.to_ascii_lowercase(),
+            "checked_shader" => widget.checked_shader = value.to_ascii_lowercase(),
+            "unchecked_shader" => widget.unchecked_shader = value.to_ascii_lowercase(),
+            "checked_command" => widget.checked_command = value,
+            "unchecked_command" => widget.unchecked_command = value,
+            "setrange" => widget.range = Some((number(&parts, 1), number(&parts, 2))),
+            "mwc_moveto" => widget.moves.push((number(&parts, 1), number(&parts, 2), number(&parts, 3))),
+            "mwc_restart" => widget.repeat = true,
+            // A widget's own show command runs with its screen's.
+            "showcommand" => menu.on_show.push(value),
             _ => {}
         }
     }
@@ -301,6 +349,73 @@ pub struct Ui {
     cell: (usize, usize),
     capturing: Option<(String, usize)>,
     pub bindings: super::bindings::Bindings,
+    /// Buttons held down, as the chosen tab on a screen is.
+    armed: std::collections::BTreeSet<String>,
+    /// Screens the level's script opened, which don't pause the game, as the credits' pages.
+    pub scripted: std::collections::BTreeSet<String>,
+    /// When each screen opened, for widgets that move.
+    opened: BTreeMap<String, f64>,
+    /// Which file holds each screen, by the name inside it: `gameoptions` is `menu_gameoption.urc`.
+    files: Option<BTreeMap<String, String>>,
+    /// The game's settings (`cvars`) that screens show and change, kept between runs.
+    pub settings: Settings,
+    /// A slider being dragged.
+    dragging: Option<usize>,
+}
+
+/// Settings the menus change, by their cvar names, saved to `<home>/<game>/settings.cfg`.
+#[derive(Clone, Debug, Default)]
+pub struct Settings {
+    values: BTreeMap<String, String>,
+    path: Option<std::path::PathBuf>,
+}
+
+/// What the game starts with when a setting has never been changed.
+const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1")];
+
+impl Settings {
+    pub fn load() -> Self {
+        let path = super::script::savestate::home().join(crate::games::active().slug).join("settings.cfg");
+        let mut values = BTreeMap::new();
+        for line in std::fs::read_to_string(&path).unwrap_or_default().lines() {
+            if let Some((name, value)) = line.split_once('\t') {
+                values.insert(name.trim().to_ascii_lowercase(), value.trim().to_owned());
+            }
+        }
+        Self { values, path: Some(path) }
+    }
+    pub fn get(&self, name: &str) -> String {
+        let name = name.to_ascii_lowercase();
+        self.values
+            .get(&name)
+            .cloned()
+            .or_else(|| SETTING_DEFAULTS.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()))
+            .unwrap_or_default()
+    }
+    pub fn number(&self, name: &str) -> f32 {
+        self.get(name).parse().unwrap_or(0.)
+    }
+    /// Every setting changed from the game's start, as `name value` lines.
+    pub fn lines(&self) -> Vec<String> {
+        self.values.iter().map(|(n, v)| format!("{n} {v}")).collect()
+    }
+    pub fn on(&self, name: &str) -> bool {
+        self.number(name) != 0.
+    }
+    pub fn set(&mut self, name: &str, value: &str) {
+        let name = name.to_ascii_lowercase();
+        if self.values.get(&name).map(String::as_str) == Some(value) {
+            return;
+        }
+        self.values.insert(name, value.to_owned());
+        if let Some(path) = &self.path {
+            let text = self.values.iter().map(|(n, v)| format!("{n}\t{v}\n")).collect::<String>();
+            let saved = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(path, text));
+            if let Err(error) = saved {
+                println!("Couldn't save the settings: {error}");
+            }
+        }
+    }
 }
 
 impl Ui {
@@ -308,6 +423,7 @@ impl Ui {
         let mut ui = Self {
             specs: crate::texture::read_materials(assets).unwrap_or_default(),
             bindings: super::bindings::Bindings::load(),
+            settings: Settings::load(),
             ..Self::default()
         };
         let files = assets.names().filter(|n| n.ends_with(".loc")).map(str::to_owned).collect::<Vec<_>>();
@@ -370,18 +486,47 @@ impl Ui {
         if let Some(found) = self.menus.get(&key) {
             return found.clone();
         }
-        let path = [format!("ui/menu_{key}.urc"), format!("ui/{key}.urc")].into_iter().find(|p| assets.contains(p));
+        let path = [format!("ui/menu_{key}.urc"), format!("ui/{key}.urc")]
+            .into_iter()
+            .find(|p| assets.contains(p))
+            .or_else(|| self.menu_files(assets).get(&key).cloned());
         let menu = path.and_then(|path| assets.read(&path).ok()).map(|bytes| {
             let text = game_text(&bytes);
             let mut read = |p: &str| assets.read(p).ok().map(|b| game_text(&b));
-            Rc::new(parse(&text, &mut read))
+            let mut menu = parse(&text, &mut read);
+            match menu.name.as_str() {
+                "controls" => add_to_controls(&mut menu),
+                "gameoptions" => add_to_game_options(&mut menu),
+                _ => {}
+            }
+            Rc::new(menu)
         });
         self.menus.insert(key, menu.clone());
         menu
     }
+    /// Every screen file by the name it gives itself, which isn't always its file name.
+    fn menu_files(&mut self, assets: &mut Assets) -> &BTreeMap<String, String> {
+        if self.files.is_none() {
+            let names = assets.names().filter(|n| n.starts_with("ui/") && n.ends_with(".urc")).map(str::to_owned).collect::<Vec<_>>();
+            let mut files = BTreeMap::new();
+            for path in names {
+                let Ok(bytes) = assets.read(&path) else { continue };
+                let text = game_text(&bytes);
+                let header = text.lines().map(words).find(|w| !w.is_empty());
+                if let Some([first, name, ..]) = header.as_deref() {
+                    if first.eq_ignore_ascii_case("menu") {
+                        files.entry(name.to_ascii_lowercase()).or_insert(path);
+                    }
+                }
+            }
+            self.files = Some(files);
+        }
+        self.files.as_ref().expect("filled above")
+    }
     pub fn push(&mut self, assets: &mut Assets, name: &str) -> bool {
         match self.menu(assets, name) {
             Some(menu) => {
+                self.opened.insert(menu.name.clone(), clock());
                 self.commands.extend(menu.on_show.iter().cloned());
                 self.stack.push(menu);
                 true
@@ -474,6 +619,18 @@ impl Ui {
                         println!("Couldn't save the controls: {error:#}");
                     }
                 }
+                "globalwidgetcommand" if parts.get(2).is_some_and(|p| p.eq_ignore_ascii_case("widgetstate")) => {
+                    let name = arg.to_ascii_lowercase();
+                    if parts.get(3).is_some_and(|s| s.eq_ignore_ascii_case("armed")) {
+                        self.armed.insert(name);
+                    } else {
+                        self.armed.remove(&name);
+                    }
+                }
+                "set" | "seta" | "sets" | "setu" if parts.len() > 2 => {
+                    let value = parts[2..].join(" ");
+                    self.settings.set(&arg, &value);
+                }
                 "globalwidgetcommand" => {
                     if parts.len() > 3 && parts[2].eq_ignore_ascii_case("title") {
                         self.titles.insert(arg.to_ascii_lowercase(), parts[3].clone());
@@ -481,7 +638,7 @@ impl Ui {
                         self.titles.remove(&arg.to_ascii_lowercase());
                     }
                 }
-                "ui_showmouse" | "ui_hidemouse" | "unpause" | "pause" | "set" | "seta" | "script" | "cam" | "snd" | "wait" => {
+                "ui_showmouse" | "ui_hidemouse" | "unpause" | "pause" | "script" | "cam" | "snd" | "wait" => {
                     out.push(parts.clone());
                 }
                 _ => out.push(parts.clone()),
@@ -546,7 +703,12 @@ impl Ui {
     fn draw_menu(&mut self, assets: &mut Assets, menu: &Menu, stats: &Stats, depth: Option<usize>) {
         let (sx, sy) = self.page();
         let (ox, oy) = Self::origin(menu);
-        if menu.bg[3] > 0. {
+        if menu.fullscreen {
+            // A full-screen menu hides the world. The game draws a turning starfield model here,
+            // which ArenaVM doesn't draw yet, so the screen's fill colour stands in for it.
+            let f = menu.fill.unwrap_or([0., 0., 0., 1.]);
+            draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(f[0], f[1], f[2], f[3].max(1.)));
+        } else if menu.bg[3] > 0. {
             let c = Color::new(menu.bg[0], menu.bg[1], menu.bg[2], menu.bg[3]);
             draw_rectangle(ox * sx, oy * sy, menu.size.0 * sx, menu.size.1 * sy, c);
         }
@@ -557,38 +719,69 @@ impl Ui {
             self.focus = None;
         }
         let focus = if depth.is_some() { self.focus } else { None };
+        let since = (clock() - self.opened.get(&menu.name).copied().unwrap_or_else(clock)) as f32;
         let mut hovered = None;
         for (index, w) in menu.widgets.iter().enumerate() {
             if !w.name.is_empty() && self.disabled.contains(&w.name) {
                 continue;
             }
-            let x = (ox + w.rect[0]) * sx;
-            let y = (oy + w.rect[1]) * sy;
+            if !w.shown_with.is_empty() && self.disabled.contains(&w.shown_with) {
+                continue;
+            }
+            let (rx, ry) = moved(w, since);
+            let x = (ox + rx) * sx;
+            let y = (oy + ry) * sy;
             let (width, height) = (w.rect[2] * sx, w.rect[3] * sy);
             if !w.rows.is_empty() {
                 self.draw_table(assets, w, (x, y, width, height), depth.is_some(), focus == Some(index));
                 continue;
             }
             let inside = focus == Some(index) || (focus.is_none() && depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height);
-            if inside && !w.commands.is_empty() {
+            if inside && interactive(w) {
                 hovered = Some(index);
             }
+            let armed = !w.name.is_empty() && self.armed.contains(&w.name);
+            let lit = inside && interactive(w);
+            let pick = |normal: [f32; 4], hover: Option<[f32; 4]>, held: Option<[f32; 4]>| {
+                if armed {
+                    held.or(hover).unwrap_or(normal)
+                } else if lit {
+                    hover.unwrap_or(normal)
+                } else {
+                    normal
+                }
+            };
+            let bg = pick(w.bg, w.hover_bg, w.armed_bg);
+            let fg = pick(w.fg, w.hover_fg, w.armed_fg);
+            let tint = pick(w.tint.unwrap_or([1.; 4]), w.hover_tint, w.armed_tint);
             // A model turning behind a screen isn't drawn, so nor is the backdrop for it.
-            if w.bg[3] > 0. && w.kind != "rendermodel" {
-                draw_rectangle(x, y, width, height, Color::new(w.bg[0], w.bg[1], w.bg[2], w.bg[3]));
+            if bg[3] > 0. && w.kind != "rendermodel" {
+                draw_rectangle(x, y, width, height, Color::new(bg[0], bg[1], bg[2], bg[3]));
             }
             let pressing = inside && is_mouse_button_down(MouseButton::Left);
             let shader = if pressing && !w.pressed_shader.is_empty() {
                 &w.pressed_shader
-            } else if inside && !w.hover_shader.is_empty() {
+            } else if (inside || armed) && !w.hover_shader.is_empty() {
                 &w.hover_shader
             } else {
                 &w.shader
             };
             if !shader.is_empty() {
                 if let Some(texture) = self.image(assets, &shader.clone()) {
-                    draw_texture_ex(&texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() });
+                    let colour = Color::new(tint[0], tint[1], tint[2], tint[3]);
+                    draw_texture_ex(&texture, x, y, colour, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() });
                 }
+            }
+            match w.kind.as_str() {
+                "checkbox" => {
+                    self.draw_checkbox(assets, w, (x, y, width, height), fg);
+                    continue;
+                }
+                "slider" => {
+                    self.draw_slider(w, index, (x, y, width, height), inside, fg);
+                    continue;
+                }
+                _ => {}
             }
             let value = stats.get(&w.stat);
             if !w.bar_shader.is_empty() && !w.stat.is_empty() {
@@ -619,11 +812,7 @@ impl Ui {
             };
             if !text.is_empty() {
                 let text = self.say(&text);
-                let tw = self.measure(assets, &w.font, &text);
-                let tx = if w.center_x { x + (width - tw) * 0.5 } else if w.right { x + width - tw } else { x };
-                let line = self.font(assets, if w.font.is_empty() { "serpentinemedium-10" } else { &w.font }).map_or(16., |f| f.height) * sy;
-                let ty = if w.center_y { y + (height - line) * 0.5 } else { y };
-                self.draw_text_at(assets, &w.font, &text, tx, ty, Color::new(w.fg[0], w.fg[1], w.fg[2], w.fg[3]));
+                self.draw_block(assets, w, &text, (x, y, width, height), fg);
             }
         }
         let Some(depth) = depth else { return };
@@ -644,16 +833,129 @@ impl Ui {
             }
             self.hovered = now;
         }
+        if !is_mouse_button_down(MouseButton::Left) {
+            self.dragging = None;
+        }
         if let Some(h) = hovered {
             if is_mouse_button_pressed(MouseButton::Left) || std::mem::take(&mut self.press) {
-                self.focus = None;
-                let w = &menu.widgets[h];
-                self.commands.extend(w.commands.iter().cloned());
-                if !w.click_sound.is_empty() {
-                    self.sounds.push(w.click_sound.clone());
+                self.focus = self.focus.filter(|_| menu.widgets[h].kind == "checkbox");
+                self.choose(menu, h);
+            }
+        }
+    }
+    /// A widget chosen with a click or a controller: its commands, its sound, and what it changes.
+    fn choose(&mut self, menu: &Menu, index: usize) {
+        let w = &menu.widgets[index];
+        self.commands.extend(w.commands.iter().cloned());
+        if !w.server_thread.is_empty() {
+            self.commands.push(format!("serverthreadtorun {}", w.server_thread));
+        }
+        if w.stay_pressed && !w.name.is_empty() {
+            // One tab of a set stays down: the others that stay pressed come up.
+            for other in menu.widgets.iter().filter(|o| o.stay_pressed) {
+                self.armed.remove(&other.name);
+            }
+            self.armed.insert(w.name.clone());
+        }
+        match w.kind.as_str() {
+            "checkbox" if !w.cvar.is_empty() => {
+                let on = !self.settings.on(&w.cvar);
+                self.settings.set(&w.cvar, if on { "1" } else { "0" });
+                let command = if on { &w.checked_command } else { &w.unchecked_command };
+                if !command.is_empty() {
+                    self.commands.push(command.clone());
+                }
+            }
+            "slider" => self.dragging = Some(index),
+            _ => {}
+        }
+        if !w.click_sound.is_empty() {
+            self.sounds.push(w.click_sound.clone());
+        }
+    }
+    /// A checkbox: its box, ticked or not, then its words.
+    fn draw_checkbox(&mut self, assets: &mut Assets, w: &Widget, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
+        let on = self.settings.on(&w.cvar);
+        let side = height;
+        let shader = if on { &w.checked_shader } else { &w.unchecked_shader };
+        let image = (!shader.is_empty()).then(|| self.image(assets, &shader.clone())).flatten();
+        let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
+        match image {
+            Some(texture) => draw_texture_ex(&texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(side, side)), ..Default::default() }),
+            None => {
+                draw_rectangle_lines(x + 2., y + 2., side - 4., side - 4., 1., colour);
+                if on {
+                    draw_rectangle(x + 5., y + 5., side - 10., side - 10., colour);
                 }
             }
         }
+        let text = self.say(&w.title);
+        let mut label = w.clone();
+        label.center_x = false;
+        label.right = false;
+        label.center_y = true;
+        self.draw_block(assets, &label, &text, (x + side + 4., y, width - side - 4., height), fg);
+    }
+    /// A slider: a track with a mark at the setting's place in its range. Dragging moves it.
+    fn draw_slider(&mut self, w: &Widget, index: usize, (x, y, width, height): (f32, f32, f32, f32), inside: bool, fg: [f32; 4]) {
+        let (lo, hi) = w.range.unwrap_or((0., 1.));
+        let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
+        if self.dragging == Some(index) && hi > lo {
+            let (mx, _) = mouse_position();
+            let fraction = ((mx - x) / width).clamp(0., 1.);
+            let value = lo + (hi - lo) * fraction;
+            self.settings.set(&w.cvar, &format!("{value:.2}"));
+        }
+        let fraction = if hi > lo { ((self.settings.number(&w.cvar) - lo) / (hi - lo)).clamp(0., 1.) } else { 0. };
+        let middle = y + height * 0.5;
+        draw_line(x, middle, x + width, middle, 2., Color::new(colour.r, colour.g, colour.b, 0.5));
+        let mark = x + width * fraction;
+        draw_rectangle(mark - 3., y + 2., 6., height - 4., if inside { colour } else { Color::new(colour.r, colour.g, colour.b, 0.8) });
+    }
+    /// A widget's words, broken at `\n` and wrapped to its width, placed as it asks.
+    fn draw_block(&mut self, assets: &mut Assets, w: &Widget, text: &str, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
+        let (_, sy) = self.page();
+        let font = if w.font.is_empty() { "serpentinemedium-10" } else { &w.font };
+        let line = self.font(assets, font).map_or(16., |f| f.height) * sy;
+        let mut lines = Vec::new();
+        for paragraph in text.replace("\\n", "\n").split('\n') {
+            lines.extend(self.wrap(assets, &w.font, paragraph, width));
+        }
+        while lines.last().is_some_and(String::is_empty) {
+            lines.pop();
+        }
+        let total = line * lines.len() as f32;
+        let top = if w.center_y { y + (height - total) * 0.5 } else { y };
+        let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
+        let shadow = (w.shadow[3] > 0.).then(|| Color::new(w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] * fg[3]));
+        for (n, text) in lines.iter().enumerate() {
+            let tw = self.measure(assets, &w.font, text);
+            let tx = if w.center_x { x + (width - tw) * 0.5 } else if w.right { x + width - tw } else { x };
+            let ty = top + line * n as f32;
+            if let Some(shadow) = shadow {
+                self.draw_text_at(assets, &w.font, text, tx + 1., ty + 1., shadow);
+            }
+            self.draw_text_at(assets, &w.font, text, tx, ty, colour);
+        }
+    }
+    /// Words split into lines no wider than the room, breaking between words where it can.
+    fn wrap(&mut self, assets: &mut Assets, font: &str, text: &str, room: f32) -> Vec<String> {
+        if room <= 0. || self.measure(assets, font, text) <= room {
+            return vec![text.to_owned()];
+        }
+        let mut lines = Vec::new();
+        let mut current = String::new();
+        for word in text.split(' ') {
+            let candidate = if current.is_empty() { word.to_owned() } else { format!("{current} {word}") };
+            if !current.is_empty() && self.measure(assets, font, &candidate) > room {
+                lines.push(std::mem::take(&mut current));
+                current = word.to_owned();
+            } else {
+                current = candidate;
+            }
+        }
+        lines.push(current);
+        lines
     }
     /// A table of commands with their keys, as on the controls screen. Choosing a key cell waits
     /// for the next key, or controller button in the controller column.
@@ -764,13 +1066,89 @@ impl Ui {
     }
 }
 
+/// Seconds since the interface first asked, for widgets that move. Not the window's clock, so
+/// it works without a window.
+fn clock() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+}
+
+/// Whether a widget answers the pointer: buttons, settings and anything that runs something.
+fn interactive(w: &Widget) -> bool {
+    !w.commands.is_empty() || !w.server_thread.is_empty() || w.stay_pressed || (!w.cvar.is_empty() && matches!(w.kind.as_str(), "checkbox" | "slider"))
+}
+
+/// Where a moving widget is, some seconds after its screen opened. Each move takes the widget from
+/// where the last one left it to a new place over its time; a move of no time jumps.
+fn moved(w: &Widget, since: f32) -> (f32, f32) {
+    let (mut x, mut y) = (w.rect[0], w.rect[1]);
+    if w.moves.is_empty() {
+        return (x, y);
+    }
+    let length: f32 = w.moves.iter().map(|m| m.2).sum();
+    let mut left = if w.repeat && length > 0. { since % length } else { since };
+    for &(tx, ty, seconds) in &w.moves {
+        if left >= seconds {
+            (x, y) = (tx, ty);
+            left -= seconds;
+            continue;
+        }
+        let f = if seconds > 0. { left / seconds } else { 1. };
+        return (x + (tx - x) * f, y + (ty - y) * f);
+    }
+    (x, y)
+}
+
+/// ArenaVM's own addition to the controls screen: invert looking up and down, for the mouse and
+/// the right stick, on the Attack/Look tab. It sets the game's own `m_invert_pitch`, which the
+/// Game Options screen's Invert Mouse box also sets.
+fn add_to_controls(menu: &mut Menu) {
+    // And a key for the debug dump, on the Gameplay tab, so it can move if it's in the way.
+    if let Some(table) = menu.widgets.iter_mut().find(|w| w.name == "gameplaybindlist") {
+        table.rows.push(("Debug Dump".into(), "arenavm_dump".into()));
+    }
+    menu.widgets.push(Widget {
+        kind: "checkbox".into(),
+        name: "arenavm_invertlook".into(),
+        rect: [46., 382., 200., 16.],
+        title: "Invert Look".into(),
+        font: "serpentinemedium-8".into(),
+        fg: [1., 1., 1., 1.],
+        hover_fg: Some([0.953, 0.667, 0.271, 1.]),
+        cvar: "m_invert_pitch".into(),
+        shown_with: "attacklookbindlist".into(),
+        click_sound: "sound/misc/menu/click.wav".into(),
+        checked_shader: "textures/menu/checkbox_checked".into(),
+        unchecked_shader: "textures/menu/checkbox_unchecked".into(),
+        ..Widget::default()
+    });
+}
+
+/// ArenaVM's own addition to Game Options: whether Caps Lock shows the developer overlay.
+fn add_to_game_options(menu: &mut Menu) {
+    menu.widgets.push(Widget {
+        kind: "checkbox".into(),
+        name: "arenavm_overlay".into(),
+        rect: [38., 360., 312., 16.],
+        title: "Developer overlay while Caps Lock is on".into(),
+        font: "serpentinemedium-10".into(),
+        fg: [1., 1., 1., 1.],
+        hover_fg: Some([0.953, 0.667, 0.271, 1.]),
+        cvar: "arenavm_overlay".into(),
+        click_sound: "sound/misc/menu/click.wav".into(),
+        checked_shader: "textures/menu/checkbox_checked".into(),
+        unchecked_shader: "textures/menu/checkbox_unchecked".into(),
+        ..Widget::default()
+    });
+}
+
 /// The menu's buttons and tables as (widget, centre), with the chosen one's centre if there is one.
 fn buttons(menu: &Menu, chosen: Option<usize>, disabled: &std::collections::BTreeSet<String>) -> (Option<Vec2>, Vec<(usize, Vec2)>) {
     let list = menu
         .widgets
         .iter()
         .enumerate()
-        .filter(|(_, w)| (!w.commands.is_empty() || !w.rows.is_empty()) && !disabled.contains(&w.name))
+        .filter(|(_, w)| (interactive(w) || !w.rows.is_empty()) && !disabled.contains(&w.name) && (w.shown_with.is_empty() || !disabled.contains(&w.shown_with)))
         .map(|(i, w)| (i, vec2(w.rect[0] + w.rect[2] * 0.5, w.rect[1] + w.rect[3] * 0.5)))
         .collect::<Vec<_>>();
     let here = chosen.and_then(|c| list.iter().find(|b| b.0 == c)).map(|b| b.1);

@@ -102,6 +102,7 @@ none is available here yet.
 | 7 update | `ArenaVM-ef2-0.8.2` | Hand-test fixes. Inline models (doors, triggers, movers) now sit where the map puts them; they were all near the map's centre, so doors were out of place and most triggers unreachable. Transparent surfaces now draw (badges, rank pips, glass, glows), which had been silently dropped since Phase 1. Dialog text shows. Crouch, ladders and script fades added. |
 | 7 update | `ArenaVM-ef2-0.8.3` | Hand-test fixes. A command to a name reaches every entity with that name, so scripts stage whole groups. Props are solid. Triggers test the whole body. Speech said twice for face and sound plays once, and scripts can stop it. |
 | 7 update | `ArenaVM-ef2-0.8.4` | Ladders hold the player when the keys are released; jump lets go. Falling damage (Quake 3's rule, assumed). Health and armour terminals (TIKI `Dispenser`). Use triggers answer from arm's length. Game text is read as Windows-1252, so apostrophes show. Rebindable keys and controller buttons on the game's own controls screen. Menu sounds play, on the main menu too. |
+| 7 update | `ArenaVM-ef2-0.8.5` | Hand-test fixes. Menus: screens found by their own name (Game Options, Exit), the chosen tab lit, text wrapped, checkboxes and sliders that change the game's settings, an Invert Look option, credits pages that run, and a black New Game screen. Lifts carry the player. Pain and landing sounds from the player's model. Use answers only what the player faces. Player height raised to 92 (eye 88, crouched 54), assumed. Leaving to the menu stops the level's music. Developer overlay (Caps Lock) and a debug dump (F8). Per-game docs under `docs/games/`. |
 | 8 to 9 | | Not started. |
 
 ## Known gaps
@@ -112,8 +113,8 @@ none is available here yet.
   than they appear to. Skeletal props aren't solid. Whether a prop should be solid at all isn't read
   from its definition: its `setsize` doesn't match its mesh.
 - Script fades are on or off: things appear and vanish at the end of a fade rather than blending.
-- Crouched and standing body heights (48, 72) are chosen to fit the tutorial's obstacles: the duck
-  pipes leave a 66 unit gap and the jump pipes 38. Speeds and jump come from `game.cfg`. Ladder
+- Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
+  stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
 - **Puzzles are simplified.** Holding F on a puzzle solves it after its set time. The tricorder
   minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run, and branching dialogue doesn't either.

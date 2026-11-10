@@ -1,0 +1,81 @@
+# Elite Force II: controls
+
+Every command can be rebound on the game's own controls screen (Main Menu → Configure, or the
+game menu during play). The screen is the game's `ui/menu_controls.urc`, drawn by ArenaVM, so its
+tabs, labels and layout are the game's.
+
+## Defaults
+
+Commands are named the way Elite Force II's own config files name them. Each has three slots: a
+primary key, an alternate key and a controller button.
+
+| Command | Action | Primary | Alternate | Controller |
+|---|---|---|---|---|
+| `+forward`, `+back` | Move forward, back | W, S | Up, Down | Left stick |
+| `+moveleft`, `+moveright` | Strafe | A, D | | Left stick |
+| `+left`, `+right` | Turn | Left, Right | | Right stick |
+| `+lookup`, `+lookdown` | Look up, down | Page Up, Page Down | | Right stick |
+| `centerview` | Centre the view | End | | |
+| `+speed` | Walk instead of run | Shift | | |
+| `+moveup` | Jump; lets go of a ladder | Space | | A |
+| `+movedown` | Crouch (hold); crouching in mid-air lifts the legs | C | Ctrl | B |
+| `+attackleft` | Fire | Mouse 1 | | RT |
+| `+attackright` | Alternate fire | Mouse 2 | | LT |
+| `+use` | Use: buttons, consoles, terminals, doors; hold for puzzles | F | E | X |
+| `+reload` | Reload | R | | Y |
+| `warpinv 1` to `warpinv 6` | Choose a weapon | 1 to 6 | | |
+| `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | | RB, LB |
+| `+objectives_score` | Show objectives (hold) | Tab | | Back |
+| `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | | |
+| `arenavm_dump` | Debug dump (ArenaVM's own; on the Gameplay tab) | F8 | | |
+
+Esc and the controller's Start button open the game menu and can't be rebound.
+
+## Rebinding
+
+- Click a cell, or move to it with the arrow keys or d-pad and press A on the controller. Then
+  press the new key, mouse button or controller button.
+- Backspace clears the cell. Esc cancels.
+- A key can be in only one command's primary or alternate slot, and a controller button in only
+  one command's controller slot. Binding it to a new command removes it from the old one.
+- The screen's Restore Defaults button asks for `global/defaultcontrols.cfg`, a file not on the
+  discs. ArenaVM treats it as a reset to the table above.
+- Bindings are saved to `~/Library/Application Support/ArenaVM/ef2/bindings.cfg` (or under
+  `$ARENAVM_HOME`), one tab-separated line per command.
+
+## Limits
+
+- The sticks are fixed: left stick to move, right stick to look.
+- Video and audio settings show but do nothing yet. On Game Options, Mouse Sensitivity, Invert
+  Mouse and Always Run work; the other boxes are remembered but have no effect yet.
+- Ladders: forward climbs the way the player is looking (up, or down when looking down), back
+  climbs the other way, letting go holds position, and jump lets go. The climbing speed (150 units
+  a second) is a guess.
+
+## Invert look
+
+ArenaVM adds an **Invert Look** box under the Attack/Look tab. It turns looking up and down around
+for the mouse and the right stick alike, so pulling down looks up, as Alice's option does. It is
+the game's own `m_invert_pitch` setting, so the Invert Mouse box on Game Options is the same switch.
+The keyboard's Look Up and Look Down keys are not inverted.
+
+## Developer overlay and debug dump
+
+- **Overlay:** with Caps Lock on, a box at the top left shows the map, the player's position, view,
+  speed and state (grounded, crouched, ladder), health, armour and weapon, objectives, level
+  variables, nearby triggers and characters (with their AI state), the script threads and what
+  each waits for, and the open menus. Caps Lock off hides it. Game Options has a box, on by
+  default, to turn the overlay off altogether.
+- **Debug dump:** the `arenavm_dump` command (F8 by default, rebindable on the Gameplay tab)
+  writes the full version of the same report, with every trigger, character, thread, setting and
+  binding, to `~/Library/Application Support/ArenaVM/ef2/dumps/<map>-<time>.txt`, for someone
+  else (or an agent) to analyse. A notice says where it went.
+
+## Developer keys
+
+Not rebindable. F1 toggles developer mode, which shows position and frame rate and enables:
+backquote for the map list, `[` and `]` for the previous and next map, and Return held to hurry a
+scene along. At any time: V toggles flying (Q and E go down and up, Shift faster), F2 toggles
+lighting, T prints the materials in view, F6 exports the map to `~/Documents/ArenaVM Exports`.
+
+Source: `src/arena/bindings.rs`, `src/arena/ui.rs`, `src/arena/viewer.rs`.

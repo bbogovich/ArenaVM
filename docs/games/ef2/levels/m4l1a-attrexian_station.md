@@ -1,0 +1,92 @@
+# Attrexian station 1a: shuttle bay to the lift (`m4l1a-attrexian_station`)
+
+| | |
+|---|---|
+| Part of | Mission 4, Attrexian station, map 1 of 3 (`m4l1a`, `m4l1b`, `m4l2b`) |
+| Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` spawns the change of level |
+| Leads to | [`m4l1b-attrexian_station`](m4l1b-attrexian_station.md), through a `trigger_changelevel` entity at the top of the end lift |
+| Script | `maps/m4l1a-attrexian_station.scr`, with `maps/m4/m4l1a_dialog.scr`, `maps/m4/m4l1a_intro.scr` and the shared `global_*` scripts |
+| ArenaVM status | Script runs. Not played through. The visit check spent its 45 s inside the two opening scenes. |
+
+## What happens
+
+`M4EntIntro` (from `m4l1a_intro.scr`) shows the Enterprise at the mining station, then
+`cinematic_intro` lands Munro alone in the station's shuttle bay. Its end shows `CommandCenter`
+and `FindDallasCrew` and starts the shuttle-bay fight.
+
+Order of play, from the script and the trigger wiring (roughly; several sections are linked only
+by the map's layout):
+
+1. **Shuttle bay.** A wave battle (`shuttleBayWaveBattle`, spawn group `ShuttleBayGroupOne`) with
+   lurkers that fly in (`swarmLurker*`), then a jump route out (`jumpPuzzle`). Steam vents on the
+   route (`steamJimmy1..3`) can be shut off with the tricorder puzzle `steamPuzzle` (5 s hold).
+   Grated floors drop under the player (`grateFall1`, `grateFall2`) and a crane explodes
+   (`craneExplosion`).
+2. **Damaged hallways.** Ceiling blasts, dust and a body pulled into a hole (`dustDribble1..3`).
+3. **Power room.** Lurkers attack (`powerRoomAttack`); an Attrexian cowering in a corner
+   (`cowergus1`) recovers if the three lurkers eating near him are killed. The tricorder puzzle
+   `cartPuzzle` runs `RestoreCartPower`, which completes `RestoreCartPower` and shows
+   `ActivateCart`.
+4. **Cart.** `CartSwitchTrigger` starts the cart (`CartOperation`), completing `ActivateCart`. A
+   chewer bursts out and derails it through a heavy door (`cartDerail`).
+5. **Attrexians in trouble.** A chewer mauls an Attrexian seen through a broken door
+   (`attrexian_mauled`, `attrexian_mauled2`); two Attrexians hold a barricade against aliens
+   (`attrexian_barricade`). When the attackers die, a scene (`cinematicArm_WeaponsDude_Start`) shows
+   `HelpAttrexian` and the armed Attrexian `weapon_dude` starts following the player, with a boss
+   health bar.
+6. **Decompression.** A hallway breaches (`hallway_decompression_start`): a 35 s air-supply HUD
+   gauge counts down while chewers and wall spawns attack. Reaching the use trigger
+   `hallway_decompression_stop` lowers a blast shield and stops it; otherwise the player is hurt
+   in steps and killed.
+7. **Weapons locker.** The Attrexian opens a locker and a warehouse door while waves attack
+   (`trigger_begin_weapons_locker_sequence`, `trigger_begin_unlock_sequence`). This completes
+   `HelpAttrexian` and shows `GetBackAttrexian`. Picking up the Attrexian rifle here
+   (`attrexianWeaponFound`) sets `game.attrexianWeaponFound`, which changes a line of the closing
+   scene in `m4l1b`.
+8. **Return.** Back at the hallway, `attrexian_followStop` plays a scene, completes
+   `GetBackAttrexian` and runs a call with the Hazard Team (`hazardTeamDialog`).
+9. **Exit.** The use trigger `elevatorTrigger` closes the lift and raises it 864 units
+   (`elevator_transition`) into the `trigger_changelevel` `changeLevel`.
+
+If the Attrexian dies (`weaponDudeDead`), the current objective of the two is marked failed, but
+the mission continues: the door he would have opened is unlocked and his follow trigger enabled.
+
+## Characters
+
+| Character | TIKI | Role |
+|---|---|---|
+| `weapon_dude` | `char/attrexian-m4-pistol-leadplayer-colonist-m.tik` | Escorted Attrexian |
+| Other Attrexians | `char/attrexian-m4-*.tik` (`attrexian_barricade`, `doomedAttrexian`, `chewyAttrexian`, `cowergus1`, `fatass`) | Scripted victims and bystanders |
+| Chell, Chang, Jurot, Sydney | `char/hazardteam_*-cinematic.tik` / `hazardteam_sydney.tik` | Placed at (-4100..-4288, 8224, -160); scene stand-ins |
+
+## Enemies
+
+Lurkers (`char/alien-type1a-lurker.tik`) and chewers (`char/alien-type1b-chewer.tik`), placed and
+spawned in waves through `globalSpawnWave_Start` groups (`ShuttleBayGroupOne`, `wallSpawnSeqOne..
+Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
+
+## Exits, gates and secrets
+
+| What | Where | Notes |
+|---|---|---|
+| Exit | `trigger_changelevel` `changeLevel` at (1376, 6464, 608), map `m4l1b-attrexian_station` | Reached by riding the end lift up; a `trigger_exit` sits at (1376, 6464, 256) |
+| Fail | Air-supply timer, 35 s | Kills the player if the blast shield isn't reached |
+| Puzzles | `steamPuzzle`, `cartPuzzle` | Tricorder puzzles |
+| Secret | `trigger_secret` at (-3200, 8720, -448) | Behind `secretDoor`, a door that breaks when shot, near the steam puzzle |
+| Secret | `trigger_secret` at (2448, 10432, 128) | Behind `secret_exploder` (health 400), near the weapons locker |
+| Secret | `trigger_secret` at (3200, 8704, 544) | In a hidden side-scrolling area: `SideScrollerStartTrigger` puts the player in third person with weapons put away and a camera that scrolls along a corridor (`SideScrollerStart`), until `SideScrollerEndTrigger` returns them. Six golden starships stand along it at x 3176: `gs_idrull-capship`, `gs_galaxy`, `gs_excelsior1`, `gs_centaur`, `gs_constitution`, `gs_akira` |
+
+## ArenaVM status
+
+- `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
+  48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
+  dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five
+  dialogue waits, so the check's 45 s idle limit likely ran out during normal intro playback; the
+  traced script check shows the stand-in Munro walking at 40 to 45 s.
+- Not checked: the side-scroller secret, which needs a forced third-person mode.
+
+## Sources
+
+Read from the player's own data: the level script and its includes, the map's entity lump (read
+from the BSP), and the objective and dialogue text under `loc/eng/`. No dialogue or script bodies
+are copied here.

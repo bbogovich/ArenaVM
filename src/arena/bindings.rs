@@ -39,6 +39,8 @@ const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("+objectives_score", ["Tab", "", "Back"]),
     ("ui_quicksave", ["F5", "", ""]),
     ("ui_quickload", ["F9", "", ""]),
+    // ArenaVM's own: write the state of play to a text file, for debugging.
+    ("arenavm_dump", ["F8", "", ""]),
 ];
 
 #[derive(Clone, Debug, PartialEq)]

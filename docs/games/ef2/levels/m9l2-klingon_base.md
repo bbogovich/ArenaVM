@@ -1,0 +1,86 @@
+# Klingon base: the boss arena (`m9l2-klingon_base`)
+
+| | |
+|---|---|
+| Part of | Mission 9 (Klingon base), level 3 of 3. See [Mission 9](mission-09.md) |
+| Reached from | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), arriving at the `info_player_start` named `m9l1b-to-m9l2` (1152, 512, 0) |
+| Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), after the closing cinematic. Sets `game.globalMissionEnterprise` to 7 |
+| Script | `maps/m9l2-klingon_base.scr` (about 4,600 lines, mostly boss logic), with global scripts for loadout, maths, cinematic effects, accelerated movement and archetypes |
+| ArenaVM status | The intro cinematic plays. Not played through; the boss fight depends on state-machine stages and timing that have not been checked. |
+
+## What happens
+
+The whole level is one boss fight in a circular docking arena with four airlocks.
+
+1. **Intro.** The player is frozen. The armature cinematic `m9l2_klingboss` shows Omag and the
+   Klingon mercenary boss with a crane rig and a shuttle. A side thread
+   (`cinematicArm_Intro_OmagAirlock`) cycles airlock 4's warning lights and doors during it. The end
+   thread shows the boss rig (`boss_rig`, a crane the boss controls), returns control, shows
+   `DefeatKlingonBoss` with the marker on the rig, retracts the dock and starts two think loops
+   (`bossThink_StateEvalLoop`, `bossThink_AttackEvalLoop`).
+2. **The rig.** The rig rotates around the arena's centre (`boss_rig_mover`) and attacks with a
+   scanning beam (`arenaScan_*`, damage to the player inside the beam), flame bursts from wall
+   doors (`arenaFlameburst_*`), and airlocks that open under the player (`arenaAirlock_*`). The only
+   rig damage in the script comes from the vent, through two switches. `switchMoveBoss_Trigger` at
+   (1152, 941, 64) drives the rig toward the vent when the rig allows it
+   (`bossGet_PlayerCanPosition`), and `switchActivateVent_Trigger` at (1152, 1358, 60) fires the
+   vent (`arenaVent_Fire`), which recharges afterwards. The rig takes damage only while it sits over
+   `bossVentSpot` with the vent burning.The state machine also puts the rig into a repair state
+   (`bossAI_EnterRepairState`); when that happens was not checked.
+3. **Phases.** The rig's state machine runs `bossAI_EnterPhase2`, `3` and `4` as its stage rises.
+   Each phase change plays a short scene (`cinematicStageChange_*`) and sets new timings for the flame
+   bursts and scan beam; phase 2 adds the scan attack, phase 3 turns flame bursts off (the airlock attack
+   for phase 3 is switched off in the script). At phase 4 the rig is finished and the boss gets up
+   on foot (`cinematicStageChange_LurokGetup`): the marker moves to `boss_merc`.
+4. **On foot.** The boss (`boss_merc`) fights the player directly with a tetryon weapon. Its death
+   (`bossThink_MercDeath`) completes `DefeatKlingonBoss`. Munro, Picard and Sydney then speak over
+   the radio (placed actors `munro`, `picard`, `sydney`), each line checked against the player
+   still being alive.
+5. **End.** The armature cinematic `m9l2_munro` plays with Munro and the boss, and the arena's
+   airlock door opens. The end thread changes level to `ent-deck1_bridge` with mission number 7.
+
+Falling into any of the four open airlock shafts fires `cinematicDeathAirlock` (triggers at
+(480, 480, -576), (1824, 480, -576), (1824, 1824, -576), (480, 1832, -576)): Munro is blown into
+space and the mission fails.
+
+## Characters
+
+| Character | TIKI | Role |
+|---|---|---|
+| Klingon boss, rig | `char/klingon_boss-crane.tik` (`boss_rig`), `char/klingon_tc-boss-crane.tik` (`boss_rig_cinematic`) | Phase 1 to 3 |
+| Klingon boss, on foot | `char/klingon_merc-boss.tik` (`boss_merc`, and `cinematicMerc` for the scenes) | Phase 4. Script thread names call him Lurok |
+| Munro, Picard, Sydney | `char/hazardteam_munro.tik`, `char/starfleet_picard.tik`, `char/hazardteam_sydney.tik` | Radio voices after the fight |
+| Omag | In the intro cinematic only | |
+
+## Exits, gates and secrets
+
+| What | Where | Notes |
+|---|---|---|
+| Start | `info_player_start` `m9l1b-to-m9l2` (1152, 512, 0) | |
+| Exit | Script, `cinematicArm_End_ArmEnd` | To `ent-deck1_bridge`, mission number 7 |
+| Fail | `cinematicDeathAirlock`, four triggers | Falling into an airlock |
+| Unused | `trigger_useonce` at (-63, 3764, -240), thread `RestoreLiftPower` | The script has no thread of that name |
+
+No secrets or golden starships in this map.
+
+## ArenaVM status
+
+- `--arena-visit-check m9l2-klingon_base` (staged: the player is moved from trigger to trigger;
+  not a play-through): the first trigger it moved the player into was one of the airlock death
+  triggers, during the intro. The check stopped at 45 s with 4 triggers left and 7 threads
+  waiting: the intro's airlock and dock-retract moves (`cinematicArm_Intro_OmagAirlock`,
+  `arenaBossDock_CinematicRetract`, three accelerated moves) and the two switch-use waits. No
+  mission failure was reported. The staged check does not use the switches or fight, so it says
+  little about the boss.
+- `--arena-script-check` with `ARENAVM_TRACE`: the intro cinematic plays from 2 s; 3 characters
+  were fighting at the end; the standing player took no damage in 90 s. Not implemented here: the
+  AI packages `left_arm` and `right_arm` and the AI command `setmyarmormultiplier`, all on the boss.
+- Whether the rig's state machine reaches its stage conditions in ArenaVM, so that the phase
+  threads run, was not checked. ARENAVM.md notes that bosses depending on unimplemented AI
+  conditions won't behave.
+
+## Sources
+
+Read from the player's own data: the level script, the map's entity lump, the boss rig's state
+machine, the cinematic definitions `cins/m9l2_klingboss.cin` and `cins/m9l2_munro.cin`, and the
+objective list. No dialogue or script bodies are copied here.

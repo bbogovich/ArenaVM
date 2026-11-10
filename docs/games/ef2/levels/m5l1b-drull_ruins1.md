@@ -1,0 +1,80 @@
+# Idryll ruins 1b: the ruined city and the queen bug (`m5l1b-drull_ruins1`)
+
+| | |
+|---|---|
+| Part of | Mission 5, Idryll ruins, map 2 of 5 (`m5l1a`, `m5l1b`, `m5l2a`, `m5l2b`, back to `m5l2a`, `m5l2c`) |
+| Reached from | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md), by script |
+| Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md): the end-lift scene (`liftDown`) fires the `trigger_changelevel` `endLevelTrigger` |
+| Script | `maps/m5l1b-drull_ruins1.scr` and the shared `global_*` scripts |
+| ArenaVM status | **Crashes** in the visit check: a stack overflow right after the first trigger. See below. |
+
+## What happens
+
+`ProceedToLifeforms` is shown and completed at once, and `FindScouting`, `EnterRuins` and
+`FindScientists` are shown.
+
+1. **Cave-in.** Just past the start a cave-in (`caveInThread`) drops rocks and a bug emerges; the
+   team comments.
+2. **City gate.** A fractured wall can be shot open (`wallFractureThread`), then the team talks
+   about the city (`introDialog`). The main gate (`openMainGate`) opens on a switch; bugs burst
+   from the ground around it.
+3. **Restore power.** A door at the top of a stairwell (`cityStairsofEvil1_button1_use`) has no
+   power, which shows `RestorePower`. The power panel `cityPowerRestore_button1` (a tricorder
+   puzzle) completes it (`cityPowerRestored`), and the stair door then works.
+4. **Traps.** Falling pillars block paths (`cityGiantPillarofDoom1_fall`, `cityPillarTrap1`), and a
+   floor of cracking tiles gives way (`cityFloorTrap1`), with a warning from Chell first.
+5. **Scouting party.** `cinematicScoutingParty` finds the missing scouts; its end completes
+   `FindScouting`.
+6. **Rooftop.** Chell opens a door while bugs drop on the team (`chellProtectDoor`,
+   `chellProtectFromBugDrop`). A switch reveals a bridge that blinks into being piece by piece
+   (`cityBridgeofDoom1_show`), and a second switch restores another (`cityBridgeRestore`).
+7. **Queen.** In the queen area bugs ambush from holes near canisters. Opening the exit gate
+   (`openExitGate`) starts the fight; the queen bug's kill thread (`queenBugIsDead`) bursts her
+   cocoons and removes the blockade.
+8. **Exit.** Using the lift (`liftDown`) plays a short scene, tries to complete `EnterRuins`, and
+   fires `endLevelTrigger`.
+
+Two slips in `liftDown`: it completes `"EnterRuins "` with a trailing space, which does not match
+the objective name, and it calls `$scriptminro.solid()` for `scriptmunro`.
+
+## Characters
+
+| Character | TIKI | Role |
+|---|---|---|
+| Korban, Chell, Telsia | `char/hazardteam_kourban.tik`, `hazardteam_chell.tik`, `hazardteam_telsia.tik` | Away team |
+| `scriptmunro` | Munro stand-in | End scene |
+
+## Enemies
+
+Bugs: small bugs from walls, ceilings and holes, male bugs from the ground
+(`char/bug_male.tik`), and the queen (`char/bug_queen.tik`, `queenBug`, at (-1152, 14176, 64)).
+Most are spawned through `func_spawn` chains (149 `func_spawn` entities).
+
+## Exits, gates and secrets
+
+| What | Where | Notes |
+|---|---|---|
+| Exit | `endLevelTrigger` (`trigger_changelevel`) at (-1520, 15992, 448), map `m5l2a-drull_ruins1` | Fired by `liftDown` (use once, at (-1244, 15872, 212)) |
+| Gate | Exit gate (`openExitGate`) and the queen fight | The queen's death removes the blockade |
+| Puzzle | `cityPowerRestore_button1` at (-3840, 9316, 112) | Tricorder puzzle |
+| Secrets | `trigger_secret` at (-3448, 9568, 544), (-1336, 10536, 128), (-512, 9664, 1200), (208, 5512, 112) | Golden starships `gs_nebula`, `gs_intrepid`, `gs_galaxy`, `gs_excelsior1` beside them |
+| Secret | `tileSecret` at (1088, 7232, 1408) | Under the cracking floor; `tileSecretBoxGo` breaks a box holding a second `gs_excelsior1` (`tileSecretShip`) |
+
+## ArenaVM status
+
+- `--arena-visit-check m5l1b-drull_ruins1` (staged, not a play-through) walked into
+  `caveInSoundThread` at 0.1 s and the process then **aborted with a stack overflow**. It happened
+  on both runs.
+- Likely cause, from the entity lump: the cave-in trigger targets `t398`, which targets
+  `caveInTrigger3`, and two of the three entities named `caveInTrigger3` are exploding crates
+  (`enviro_drull2_crates_crate3-explode`) whose own `target` is `caveInTrigger3`. Firing that name
+  fires those crates, which fire the name again. This appears to be an unbounded trigger loop in
+  ArenaVM's target firing; the original game presumably guards against it. Not confirmed in the
+  engine code.
+- The 90 s traced script check (which does not walk triggers) ran without crashing and reported
+  20 commands aimed at absent entities.
+
+## Sources
+
+Read from the player's own data: the level script, the map's entity lump (read from the BSP), and
+the objective and dialogue text under `loc/eng/`. No dialogue or script bodies are copied here.

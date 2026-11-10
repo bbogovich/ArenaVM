@@ -20,6 +20,7 @@ extern "C" {
     fn lg_display_refresh_hz() -> i32;
     fn lg_set_window_pixels(width: u32, height: u32) -> i32;
     fn lg_option_held() -> i32;
+    fn lg_caps_lock_on() -> i32;
     fn lg_take_fullscreen_change() -> i32;
 }
 
@@ -66,6 +67,12 @@ pub fn take_fullscreen_change() -> Option<bool> {
 pub fn option_held() -> bool {
     // No arguments; reads the global modifier state, valid before NSApp exists.
     unsafe { lg_option_held() == 1 }
+}
+
+/// Whether Caps Lock is on.
+pub fn caps_lock_on() -> bool {
+    // No arguments; reads the global modifier state.
+    unsafe { lg_caps_lock_on() == 1 }
 }
 
 pub fn window_focused() -> bool {

@@ -194,6 +194,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut crouched = false;
     let mut eye_drop = 0f32;
     let mut ladder_release = 0f32;
+    // Sounds the player's own body makes, from the definition of the model the script gave them.
+    let mut voice = PlayerVoice::default();
     ui.huds.push("healthhud".into());
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
     if let Ok(path) = std::env::var("ARENAVM_GIVE") {
@@ -219,7 +221,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             had_pad = input.connected();
             notice = Some((if had_pad { "Controller connected" } else { "Controller disconnected" }.to_owned(), level.world.time + 3.));
         }
-        let paused = ui.open() && !ui.stack.iter().all(|m| m.name == "levelexit");
+        // Screens the player opens pause the game. Ones the level's script shows, as the credits'
+        // pages, don't, or the script that shows the next one would never run.
+        let paused = ui.stack.iter().any(|m| m.name != "levelexit" && !ui.scripted.contains(&m.name));
+        let pointer = ui.stack.iter().any(|m| m.name != "levelexit");
         let dt = if paused { 0. } else { real_dt };
         time += dt;
         // Choosing a key on the controls screen takes every press until it's chosen.
@@ -244,15 +249,20 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             input.suppress();
         }
         was_open = ui.open();
-        if !paused && args.frames.is_none() {
+        if !pointer && args.frames.is_none() {
             captured = true;
-        } else if paused {
+        } else if pointer {
             captured = false;
         }
+        // The game's own settings: Invert Mouse (or ArenaVM's Invert Look) turns looking up and
+        // down around for the mouse and the right stick alike; 5 is the game's usual sensitivity.
+        let invert = ui.settings.on("m_invert_pitch");
+        look.inverted = invert;
+        look.sensitivity = (ui.settings.number("sensitivity") / 5.).max(0.05);
         look.update(captured, &mut camera.yaw, &mut camera.pitch);
         if !paused {
             // Radians a second at full stick; the player's sensitivity scales it.
-            let turn = input.look(&prefs) * dt;
+            let turn = input.look(&prefs) * dt * vec2(1., if invert { -1. } else { 1. });
             camera.yaw -= turn.x * PAD_YAW;
             camera.pitch = (camera.pitch + turn.y * PAD_PITCH).clamp(-1.5, 1.5);
             // Turning and looking from the keyboard, at the stick's full speed.
@@ -340,8 +350,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let controls = Controls {
                 wish,
                 jump: !frozen && jumping,
-                // Running is the default, as in a first-person shooter; Shift walks.
-                run: !ui.bindings.held(&input, "+speed") && !crouched,
+                // Always Run (the game's `cl_run`, on unless changed) makes Shift walk; off, Shift runs.
+                run: ui.settings.on("cl_run") != ui.bindings.held(&input, "+speed") && !crouched,
                 swim: forward * ui.bindings.axis(&input, "+forward", "+back") + right * ui.bindings.axis(&input, "+moveright", "+moveleft"),
                 rise: ui.bindings.axis(&input, "+moveup", "+movedown"),
                 use_pressed: ui.bindings.pressed(&input, "+use"),
@@ -351,6 +361,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 if let Some(&(_, damage)) = profile.hard_landing.iter().find(|(speed, _)| player.landing_speed > *speed) {
                     let me = level.world.player;
                     level.world.hurt_at(me, damage, None, "falling", None);
+                    voice.say(&mut assets, &mut level.world, "sndland", player.feet);
                 }
             }
             audio.movement(
@@ -410,10 +421,30 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         crate::arena::script::arsenal::tick_view(&mut level.world, &mut assets, world_dt, view_position.is_none() && !flying);
         if !paused {
+            let places = level.world.solid_places();
             if let Some(vm) = &mut level.vm {
                 crate::arena::script::step(vm, &mut level.world, &mut assets, world_dt);
             }
             level.world.tick(world_dt, feet, using);
+            // Any harm, from a fall or a shot, gets a cry of pain, but not one on every hit.
+            if let Some(player) = &level.player {
+                if level.world.player_health < voice.last_health - 0.5 && level.world.player_health > 0. && level.world.time > voice.quiet_until {
+                    let which = ["snd_pain1", "snd_pain2", "snd_pain3"][(level.world.time * 10.) as usize % 3];
+                    voice.say(&mut assets, &mut level.world, which, player.feet);
+                    voice.quiet_until = level.world.time + 0.6;
+                }
+            }
+            voice.last_health = level.world.player_health;
+            // A lift or platform the script moved takes whoever stands on it along.
+            if let Some(player) = level.player.as_mut().filter(|_| !flying) {
+                let carried = level.world.carried(&places, player.feet);
+                if carried != Vec3::ZERO {
+                    player.feet += carried;
+                    if carried.z > 0. {
+                        player.velocity.z = player.velocity.z.max(0.);
+                    }
+                }
+            }
             dress_new_bodies(&mut level, &mut assets);
             let viewer = level.world.view().map_or(camera.position, |v| v.position);
             crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
@@ -496,10 +527,14 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         // Words from the scripts and the interface.
-        let mut queue = std::mem::take(&mut level.world.ui_commands);
-        queue.append(&mut ui.commands);
         let mut asked = Vec::new();
-        for command in queue {
+        let before = ui.stack.iter().map(|m| std::rc::Rc::as_ptr(m)).collect::<Vec<_>>();
+        for command in std::mem::take(&mut level.world.ui_commands) {
+            ui.run(&mut assets, &command, &mut asked);
+        }
+        let shown = ui.stack.iter().filter(|m| !before.contains(&std::rc::Rc::as_ptr(m))).map(|m| m.name.clone()).collect::<Vec<_>>();
+        ui.scripted.extend(shown);
+        for command in std::mem::take(&mut ui.commands) {
             ui.run(&mut assets, &command, &mut asked);
         }
         let mut quit = false;
@@ -523,6 +558,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     ui.stack.clear();
                 }
                 "ui_savegame" | "ui_autosavegame" => save_named = Some("auto".to_owned()),
+                // A button that starts a level thread, as the credits' way back to the menu.
+                "serverthreadtorun" => {
+                    if let Some(thread) = words.get(1) {
+                        level.world.run_thread(thread);
+                    }
+                }
                 _ => {}
             }
         }
@@ -567,6 +608,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if leave {
             ui.stack.clear();
             look.release();
+            audio.silence();
+            audio.stop_over();
             match main_menu(&mut ui, &mut assets, &audio, &maps).await {
                 MenuChoice::Quit => return Ok(()),
                 MenuChoice::Map(found) => pending = Some(found),
@@ -867,8 +910,122 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
             return Ok(());
         }
+        // Developer overlay while Caps Lock is on (if Game Options allows it), and a full dump to
+        // a text file on the Debug Dump key, for whoever is chasing a problem.
+        let overlay = ui.settings.on("arenavm_overlay") && crate::platform::caps_lock_on();
+        let dump = !grabbing && ui.bindings.pressed(&input, "arenavm_dump");
+        if overlay || dump {
+            let facts = Facts { map: &maps[index], camera: &camera, crouched, flying, paused };
+            if overlay {
+                draw_report(&state_report(&level, &ui, &facts, false));
+            }
+            if dump {
+                let text = state_report(&level, &ui, &facts, true).join("\n");
+                let message = match write_dump(&maps[index], &text) {
+                    Ok(path) => format!("Debug dump saved: {}", path.display()),
+                    Err(error) => format!("Debug dump failed: {error:#}"),
+                };
+                println!("{message}");
+                notice = Some((message, level.world.time + 4.));
+            }
+        }
         next_frame().await;
     }
+}
+
+/// The player's sounds by alias, from their model's definition, reloaded if the model changes.
+#[derive(Default)]
+struct PlayerVoice {
+    model: String,
+    aliases: std::collections::BTreeMap<String, Vec<String>>,
+    last_health: f32,
+    quiet_until: f32,
+}
+impl PlayerVoice {
+    fn say(&mut self, assets: &mut Assets, world: &mut World, alias: &str, at: Vec3) {
+        if self.model != world.player_model {
+            self.model = world.player_model.clone();
+            let path = self.model.trim_start_matches("models/").to_owned();
+            self.aliases = crate::arena::models::expand(assets, &path)
+                .or_else(|_| crate::arena::models::expand(assets, &self.model))
+                .map(|text| crate::arena::actors::rig::sections(&text).aliases)
+                .unwrap_or_default();
+        }
+        if let Some(path) = self.aliases.get(alias).and_then(|list| list.first()) {
+            world.events.push(crate::arena::script::world::Event::Sound(crate::arena::script::world::sound_path(path), at));
+        }
+    }
+}
+
+/// What the viewer knows that the level doesn't, for the state report.
+struct Facts<'a> {
+    map: &'a str,
+    camera: &'a Camera,
+    crouched: bool,
+    flying: bool,
+    paused: bool,
+}
+
+/// The state of play as lines of text. Short for the overlay; full, with every thread, trigger,
+/// character, setting and binding, for a dump.
+fn state_report(level: &Level, ui: &crate::arena::ui::Ui, facts: &Facts, full: bool) -> Vec<String> {
+    let mut out = vec![format!("ArenaVM {}  {}  map {}{}", env!("CARGO_PKG_VERSION"), crate::games::active().slug, facts.map, if facts.paused { "  (paused)" } else { "" })];
+    if full {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        out.push(format!("written at unix time {stamp}"));
+    }
+    let c = facts.camera;
+    match &level.player {
+        Some(p) if !facts.flying => out.push(format!(
+            "feet {:.0} {:.0} {:.0}  yaw {:.0}  pitch {:.0}  velocity {:.0} {:.0} {:.0}  {}{}{}",
+            p.feet.x, p.feet.y, p.feet.z, c.yaw.to_degrees(), c.pitch.to_degrees(), p.velocity.x, p.velocity.y, p.velocity.z,
+            if p.grounded { "grounded" } else { "airborne" },
+            if facts.crouched { " crouched" } else { "" },
+            p.ladder.map_or(String::new(), |l| format!(" ladder {l:.0}")),
+        )),
+        _ => out.push(format!("flying at {:.0} {:.0} {:.0}  yaw {:.0}  pitch {:.0}", c.position.x, c.position.y, c.position.z, c.yaw.to_degrees(), c.pitch.to_degrees())),
+    }
+    let feet = level.player.as_ref().filter(|_| !facts.flying).map_or(c.position, |p| p.feet);
+    out.extend(level.world.report(feet, full));
+    match &level.vm {
+        Some(vm) => {
+            out.push(format!("script threads: {}", vm.threads.len()));
+            for thread in vm.threads.iter().take(if full { usize::MAX } else { 8 }) {
+                out.push(format!("  {}", vm.describe(thread)));
+            }
+        }
+        None => out.push("no level script".to_owned()),
+    }
+    let menus = ui.stack.iter().map(|m| if ui.scripted.contains(&m.name) { format!("{} (script)", m.name) } else { m.name.clone() }).collect::<Vec<_>>();
+    out.push(format!("menus: {}", if menus.is_empty() { "none".to_owned() } else { menus.join(", ") }));
+    if full {
+        out.push(format!("huds: {}", ui.huds.join(", ")));
+        out.push("settings:".to_owned());
+        out.extend(ui.settings.lines().into_iter().map(|l| format!("  {l}")));
+        out.push("bindings:".to_owned());
+        out.extend(ui.bindings.write().lines().map(|l| format!("  {l}")));
+    }
+    out
+}
+
+/// The overlay: the report in a dark box at the top left, under the developer line.
+fn draw_report(lines: &[String]) {
+    let size = 16.;
+    let width = lines.iter().map(|l| measure_text(l, None, size as u16, 1.).width).fold(0., f32::max);
+    draw_rectangle(6., 30., width + 12., lines.len() as f32 * size + 10., Color::new(0., 0., 0., 0.65));
+    for (n, line) in lines.iter().enumerate() {
+        draw_text(line, 12., 30. + size * (n as f32 + 1.), size, Color::new(0.85, 1., 0.85, 1.));
+    }
+}
+
+/// A dump goes to `<home>/<game>/dumps/<map>-<time>.txt`.
+fn write_dump(map: &str, text: &str) -> Result<std::path::PathBuf> {
+    let dir = crate::arena::script::savestate::home().join(crate::games::active().slug).join("dumps");
+    std::fs::create_dir_all(&dir)?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let path = dir.join(format!("{map}-{stamp}.txt"));
+    std::fs::write(&path, format!("{text}\n"))?;
+    Ok(path)
 }
 
 /// Directions for the material report: the view centre, and a few around it when capturing.

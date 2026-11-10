@@ -304,6 +304,29 @@ fn next_deadline(
     }
 }
 
+/// Whether Caps Lock is on: its state, not whether the key is held. Elite Force II's developer
+/// overlay follows it. Platforms that can't tell report it off.
+pub fn caps_lock_on() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos::caps_lock_on()
+    }
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        extern "system" {
+            fn GetKeyState(key: i32) -> i16;
+        }
+        const VK_CAPITAL: i32 = 0x14;
+        // Reads the calling thread's keyboard state; the low bit is the toggle.
+        unsafe { GetKeyState(VK_CAPITAL) & 1 != 0 }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        false
+    }
+}
+
 /// Whether the game window is frontmost and has keyboard focus.
 /// (Windows keeps its own Win32 check in `look.rs`, so it never calls this.)
 #[cfg_attr(windows, allow(dead_code))]

@@ -1,0 +1,63 @@
+# Elite Force II: menus
+
+ArenaVM draws the game's own menu screens, the `.urc` files under `loc/Eng/ui/` (and `ui/` for
+HUD screens). They are laid out on a 640 by 480 page, scaled to the window, with the game's
+bitmap fonts and string table. Text is read as Windows-1252. Mouse, keyboard arrows and the
+controller's stick or d-pad all move between widgets; A or a click chooses, B or Esc goes back.
+Hover and click sounds play, on the main menu as well as during play.
+
+## Screens
+
+| Screen | File | In ArenaVM |
+|---|---|---|
+| Main menu | `menu_main.urc` | Works. Shown at start-up with no level behind it |
+| New game | `menu_newgame.urc` | Works; starts `ent-training1`. The chosen skill level is not applied |
+| Game menu during play | `menu_ingame_singleplayer.urc` | Works; Esc or Start opens it and pauses the game |
+| Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | Show, but list saves in ArenaVM's own simple way. See [SAVES.md](SAVES.md) |
+| Controls | `menu_controls.urc` | Works: every command can be rebound. See [CONTROLS.md](CONTROLS.md) |
+| Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The pull-down choices (dialog text, radar, crosshair, data rate) aren't drawn |
+| Video, advanced video, audio | `menu_video.urc`, `menu_advancedvideo.urc`, `menu_audio.urc` | Show, but their settings do nothing |
+| Mission failure | `menu_missionfailure.urc` | Shown two seconds after death or a scripted mission failure; offers reload |
+| Credits | The `credits` level, whose script shows `credits-*.urc` pages one after another | The pages run while the level plays (screens a script opens don't pause the game). The Main Menu button runs the level's own `exitRoutine` (`ServerThreadToRun`). Not hand-tested yet |
+| Secrets, training | `menu_secrets.urc`, `menu_training.urc` | Not checked. See the level notes for `secret1` to `secret3` |
+| Loading screens | `menu_loading-*.urc`, one per mission | Not shown; levels load behind a black screen |
+| Multiplayer (Multimatch, Solomatch, servers, bots) | `menu_multimatch.urc` and others | Not supported |
+
+## Commands the screens send
+
+The screens run console commands. ArenaVM handles the ones single player needs:
+
+| Command | Effect |
+|---|---|
+| `pushmenu`, `showmenu`, `popmenu`, `transitionmenu` | Open and close screens |
+| `ui_addhud`, `ui_removehud` | Show and hide HUD screens |
+| `globalwidgetcommand <widget> enable/disable/title` | Tabs and labels, such as on the controls screen |
+| `map <name>` | Start a level |
+| `ui_save`, `ui_load`, `ui_loadlastsave`, `ui_savegame` | Saves |
+| `exec global/defaultcontrols.cfg` | Reset the controls |
+| `disconnect`, `quit` | Leave the level, quit |
+
+| `set`, `seta` | Change a setting (kept in `settings.cfg`) |
+| `serverthreadtorun <thread>` | Sent by a button with `ServerThreadToRun`: runs that level thread |
+
+Other commands are accepted and ignored.
+
+## How screens are drawn
+
+- Screens are found by the name inside the file, not the file name, so `gameoptions` and `quit`
+  (in `menu_exit.urc`) open.
+- Tabs that stay pressed (`staypressed`, `widgetstate armed`) show their armed colours, so the
+  chosen tab on the controls screen is lit. Hover colours and image tints (`hoverfgcolor`,
+  `shadercolor` and the like) are used.
+- Text breaks at `\n` and wraps inside its box; text shadows are drawn.
+- Widgets that move (`mwc_moveto`) move, so the scrolling credits list scrolls.
+- A full-screen menu covers the world with its fill colour, black unless it names one.
+- Screens the player opens pause the game; screens a level's script opens don't.
+
+## Limits
+
+- `RenderModel` widgets aren't drawn: the turning starfield behind the menus and the controls
+  screen's player preview stay empty.
+- Loading screens and the skill level aren't used.
+
+Source: `src/arena/ui.rs`, `src/arena/viewer.rs`.
