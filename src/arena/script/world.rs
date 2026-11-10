@@ -202,6 +202,8 @@ pub struct World {
     pub secrets: std::collections::BTreeSet<String>,
     /// Secret areas (`trigger_secret`) found on this level.
     pub secret_areas: u32,
+    /// Sounds entities loop (`loopsound`) until `stoploopsound` or `stopsound`, by entity.
+    pub loops: BTreeMap<usize, String>,
     /// The player's own body, drawn while they play through a scene camera, and its model.
     pub player_body: Option<(usize, String)>,
     /// The gameplay database, which characters' `archetype` names their health and sight from.
@@ -1816,12 +1818,20 @@ impl Binding<'_> {
                 world.player_model = text(a);
                 done
             }
-            "playsound" | "loopsound" => {
+            "playsound" => {
                 let origin = world.ents[id].origin;
                 world.events.push(Event::Sound(sound_path(&text(a)), origin));
                 done
             }
-            "stoploopsound" => done,
+            "loopsound" => {
+                world.loops.insert(id, sound_path(&text(a)));
+                done
+            }
+            // A one-shot sound can't be stopped once queued; `stopsound` ends a loop, as a lift's.
+            "stoploopsound" | "stopsound" => {
+                world.loops.remove(&id);
+                done
+            }
             "playdialog" => {
                 let path = sound_path(&text(a));
                 let length = self.assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);
@@ -2032,6 +2042,19 @@ mod tests {
         assert_eq!(next.take_threads().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["arrived"]);
         assert_eq!(next.arrive("nowhere").unwrap().0.z, 48., "an unknown spot is the default start");
         assert_eq!(next.take_threads()[0].0, "plain");
+    }
+    #[test]
+    fn a_loop_lasts_until_stopped_and_target_names_carry_their_dollar() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let sparks = w.add(ent("sparks"));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(sparks), "loopsound", &[Value::Str("Sound\\Fritz.wav".into())]);
+        assert_eq!(binding.world.loops.get(&sparks).map(String::as_str), Some("sound/fritz.wav"));
+        let name = binding.command(None, Some(sparks), "gettargetname", &[]);
+        assert!(matches!(name, Reply::Value(Value::Str(n)) if n == "$sparks"));
+        binding.command(None, Some(sparks), "stopsound", &[]);
+        assert!(binding.world.loops.is_empty());
     }
     #[test]
     fn a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot() {

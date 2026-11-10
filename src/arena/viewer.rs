@@ -241,6 +241,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let fire_at = std::env::var("ARENAVM_FIRE_AT").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.);
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
+    // Looping sounds' names, kept for the life of the program as the audio's loops want them.
+    let mut loop_names = std::collections::HashMap::<String, &'static str>::new();
     // ARENAVM_WALK="seconds [turn]": hold forward from then, turning so many degrees a second.
     let walk_hook = std::env::var("ARENAVM_WALK").ok().map(|s| s.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
@@ -776,6 +778,19 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if changed || level.world.collision_dirty {
             apply_collision(&mut level);
         }
+        // Sounds entities loop keep going at the entity until the script stops them.
+        let mut cues = Vec::new();
+        for (&id, path) in &level.world.loops {
+            let Some(e) = level.world.ents.get(id).filter(|e| !e.removed) else { continue };
+            let name = *loop_names.entry(path.clone()).or_insert_with(|| {
+                if trace_sound {
+                    println!("loop  {:7.2} {path} at {:.0} {:.0} {:.0}", level.world.time, e.origin.x, e.origin.y, e.origin.z);
+                }
+                Box::leak(path.clone().into_boxed_str())
+            });
+            cues.push(crate::audio::LoopCue { clock: None, id: 1000 + id, path: name, origin: e.origin });
+        }
+        audio.loops(&mut assets, cues);
         audio.prepare(&mut assets, &level.scene.world, listener, false, dt);
         audio.update(dt, listener, camera.yaw, false, false);
         if let Some(feet) = body {

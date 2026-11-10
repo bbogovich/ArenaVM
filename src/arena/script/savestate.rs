@@ -91,6 +91,9 @@ pub struct Save {
     pub secrets: std::collections::BTreeSet<String>,
     #[serde(default)]
     pub secret_areas: u32,
+    /// Sounds entities loop, by entity.
+    #[serde(default)]
+    pub loops: BTreeMap<usize, String>,
     pub cinematic: bool,
     pub frozen: bool,
     /// The sky camera entity, by its place in the entity list.
@@ -193,6 +196,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         secrets: world.secrets.clone(),
         secret_areas: world.secret_areas,
+        loops: world.loops.clone(),
         cinematic: world.cinematic,
         frozen: world.frozen,
         sky_origin: world.sky_origin,
@@ -222,6 +226,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.game_vars = save.game_vars.clone();
     world.secrets = save.secrets.clone();
     world.secret_areas = save.secret_areas;
+    world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {
         let (vars, key) = world.vars(name);

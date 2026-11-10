@@ -237,8 +237,10 @@ none is available here yet.
   `watch` keeps it turned to the middle of what it watches. `getTargetName` answers `$name`, as
   the scripts compare it; `getRawTargetname` the bare name.
 - Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
-- Sounds don't loop yet (a `loopsound` plays once), `stopsound` does nothing, and speech isn't
-  positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip
+- A script's `loopsound` keeps its sound going at the entity until `stoploopsound` or `stopsound`
+  (kept in saves); its volume and range arguments aren't used, and loops play at one level
+  (assumed). `stopsound` can't cut short a one-shot sound already playing. A clip's `loopsound`
+  event plays once. Speech isn't positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip
   comes round; an alias with no entry of its own picks among its numbered ones (`snd_wrist` among
   `snd_wrist1`..`3`). A projectile's explosion plays the sound its explosion definition names.
 - Only skeletal models and characters switch clips with full events; vertex-animated props switch
