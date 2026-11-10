@@ -569,6 +569,14 @@ mod tests {
         assert_eq!(log, ["None note 8,5", "None note 3", "None note 5,6,5"]);
     }
     #[test]
+    fn do_while_runs_its_body_first_and_honours_break_and_continue() {
+        let log = run(
+            r#"void main() { float i = 0; do { i++; } while (i < 3); note(i); float j = 10; do { j++; } while (j < 3); note(j); float k = 0; do { k++; if (k == 2) continue; if (k == 4) break; note(k); } while (k < 9); note(k); }"#,
+            1,
+        );
+        assert_eq!(log, ["None note 3", "None note 11", "None note 1", "None note 3", "None note 4"]);
+    }
+    #[test]
     fn wait_suspends_until_its_time_and_threads_run_alongside() {
         let log = run(r#"void other() { note("b"); wait(2); note("d"); } void main() { thread other(); note("a"); wait(1); note("c"); }"#, 3);
         // Step 1 reaches time 1, so main's wait(1) is due at step 2 and other's wait(2) at step 3.

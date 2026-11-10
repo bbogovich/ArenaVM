@@ -413,6 +413,7 @@ impl Parser {
             match word.as_str() {
                 "if" => return self.if_statement(),
                 "while" => return self.while_statement(),
+                "do" if matches!(self.tokens[self.at + 1].0, Token::Sym("{")) => return self.do_statement(),
                 "for" => return self.for_statement(),
                 "return" => {
                     self.next();
@@ -512,6 +513,28 @@ impl Parser {
         self.code.push(Op::Jump(top));
         self.code[exit] = Op::JumpFalse(self.code.len());
         self.finish_loop(top);
+        Ok(())
+    }
+    /// `do statement while ( condition );`: the body runs once before the first test.
+    fn do_statement(&mut self) -> Result<()> {
+        self.next();
+        let top = self.code.len();
+        self.breaks.push(Vec::new());
+        self.continues.push(Vec::new());
+        self.statement()?;
+        let test = self.code.len();
+        if !self.is_word("while") {
+            bail!("line {}: do without while", self.line());
+        }
+        self.next();
+        self.expect("(")?;
+        self.expression()?;
+        self.expect(")")?;
+        self.accept(";");
+        // Loop back while true: jump out when false, else back to the top.
+        self.code.push(Op::JumpFalse(self.code.len() + 2));
+        self.code.push(Op::Jump(top));
+        self.finish_loop(test);
         Ok(())
     }
     fn for_statement(&mut self) -> Result<()> {
