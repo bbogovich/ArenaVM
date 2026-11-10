@@ -305,6 +305,13 @@ impl Actor {
         self.clear_mouth();
         self.lip = lip;
     }
+    /// The face as shown now, for `ARENAVM_TRACE_FACE`: lip row reached and every shape's weight.
+    pub fn face_report(&self) -> String {
+        let lip = self.lip.as_ref().map_or("-".to_owned(), |l| format!("{}/{}", l.next, l.rows.len()));
+        let shapes: Vec<String> = self.weights.iter().filter(|(_, w)| **w > 0.05).map(|(k, w)| format!("{k}={w:.2}")).collect();
+        let found = self.rig.morphs.iter().map(|m| m.targets.len()).sum::<usize>();
+        format!("lip {lip} shapes in rig {found} shown {}", shapes.join(" "))
+    }
     fn clear_mouth(&mut self) {
         if let Some(mouth) = self.mouth.take() {
             self.targets.remove(&mouth);

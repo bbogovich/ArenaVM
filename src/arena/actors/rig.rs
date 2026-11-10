@@ -57,9 +57,14 @@ impl Morphs {
         let (vertices, targets, table, headers) = (int(72)?, int(76)?, int(80)?, int(84)?);
         ensure!(vertices < 200_000 && targets < 1024, "Implausible morph counts");
         let mut result = Self::default();
+        // A vertex no target moves is marked -1; it keeps `u32::MAX`, which finds no delta.
         for v in 0..vertices {
-            let id = int(table + v * 4)? as u32;
-            result.count = result.count.max(id as usize + 1);
+            let bytes = data.get(table + v * 4..table + v * 4 + 4).context("Morph file is cut short")?;
+            let id = i32::from_le_bytes(bytes.try_into()?);
+            let id = if id < 0 { u32::MAX } else { id as u32 };
+            if id != u32::MAX {
+                result.count = result.count.max(id as usize + 1);
+            }
             result.vertex.push(id);
         }
         for t in 0..targets {
@@ -449,6 +454,19 @@ expressions\n{\n exp_a\n {\n MORPH_B 50\n }\n}\n";
         assert_eq!(m.vertex, [1, 0]);
         assert_eq!(m.count, 2);
         assert_eq!(m.targets["morph"], [(1, vec3(1., 2., 3.))]);
+    }
+
+    #[test]
+    fn vertices_no_target_moves_are_kept_not_refused() {
+        let mut d = vec![0u8; 72];
+        d[..4].copy_from_slice(b"MRPH");
+        let push = |d: &mut Vec<u8>, v: i32| d.extend_from_slice(&v.to_le_bytes());
+        for v in [2, 0, 88, 96, -1, 0] {
+            push(&mut d, v);
+        }
+        let m = Morphs::parse(&d).unwrap();
+        assert_eq!(m.vertex, [u32::MAX, 0]);
+        assert_eq!(m.count, 1);
     }
 
     #[test]

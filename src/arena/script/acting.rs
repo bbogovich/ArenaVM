@@ -649,6 +649,10 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
             rotation.inverse() * (target.origin + Vec3::Z * raise - origin)
         });
         let draw = !hidden && origin.distance(camera) < DRAW_DISTANCE;
+        // ARENAVM_TRACE_FACE=<targetname>: print that character's face shapes as they change.
+        if std::env::var("ARENAVM_TRACE_FACE").is_ok_and(|n| n.eq_ignore_ascii_case(&world.ents[id].name)) {
+            println!("face {:7.2} {} draw {draw} {}", world.time, world.ents[id].name, actor.face_report());
+        }
         actor.skin(look, dt, draw);
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
         world.ents[id].actor = Some(actor);

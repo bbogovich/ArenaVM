@@ -293,6 +293,10 @@ impl World {
         self.ents.push(ent);
         id
     }
+    /// Where a named entity stands, for checks that look at it.
+    pub fn origin_of(&self, name: &str) -> Option<Vec3> {
+        self.lookup(name).map(|id| self.ents[id].origin)
+    }
     fn lookup(&self, name: &str) -> Option<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
