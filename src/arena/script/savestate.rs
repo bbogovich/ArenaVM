@@ -88,6 +88,12 @@ pub struct Save {
     pub game_vars: BTreeMap<String, Value>,
     pub cinematic: bool,
     pub frozen: bool,
+    /// The sky camera entity, by its place in the entity list.
+    #[serde(default)]
+    pub sky_origin: Option<usize>,
+    /// Distance fog and its colour.
+    #[serde(default)]
+    pub farplane: (f32, Vec3),
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -182,6 +188,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         cinematic: world.cinematic,
         frozen: world.frozen,
+        sky_origin: world.sky_origin,
+        farplane: world.farplane,
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -197,6 +205,12 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.player_health = save.health;
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
+    if save.farplane.0 > 0. {
+        world.farplane = save.farplane;
+    }
+    if save.sky_origin.is_some() {
+        world.sky_origin = save.sky_origin;
+    }
     world.level_vars.clear();
     world.game_vars = save.game_vars.clone();
     // Older saves kept every variable together, under its full name.

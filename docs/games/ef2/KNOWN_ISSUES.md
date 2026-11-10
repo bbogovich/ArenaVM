@@ -22,7 +22,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Enemy health comes from the TIKI or 100, not `global/gameplay.gdb` | Many enemies are far weaker than in the original (the Stalker: 40 against 1800) |
 | Tricorder minigames, view modes | Puzzles are solved by holding Use; the tricorder shows nothing |
 | Weapon effects | Shots are lines and dots; muzzle flashes, beams and impact sprites aren't drawn |
-| Skies on outdoor maps | Not drawn (reported on the secret maps) |
+| Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
 | Transporter effect | Characters fade in and out, but the beam itself isn't drawn |
 | `RenderModel` widgets | The starfield behind menus and the controls screen's player preview aren't drawn |
 

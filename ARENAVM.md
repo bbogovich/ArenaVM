@@ -172,6 +172,11 @@ none is available here yet.
 - Character aiming turns the whole body and head; arms don't aim up or down.
 - Effects on clips (emitters, tag spawns, attached models, render effects) aren't run, so only
   sounds, speech, morphs, weapon changes, shots and blows take effect.
+- Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
+  `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in
+  it; the script can switch it. `$world.farplane` and `farplane_color` give distance fog and the
+  colour beyond it. Elite Force II uses no `skyParms` far boxes (its one such shader names none).
+  The sky room isn't fogged.
 - Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
 - Sounds don't loop yet, and speech isn't positioned in the room.
 - Only skeletal models and characters switch clips with full events; vertex-animated props switch

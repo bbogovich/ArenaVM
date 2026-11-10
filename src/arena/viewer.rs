@@ -823,11 +823,20 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             z_far: 60000.,
             ..Default::default()
         };
-        clear_background(BLACK);
+        // The level's distance fog; beyond it, its colour.
+        let (far, far_color) = level.world.farplane;
+        if far > 0. {
+            level.scene.atmosphere.distance = far_color.extend(far);
+        }
+        clear_background(if far > 0. { Color::new(far_color.x, far_color.y, far_color.z, 1.) } else { BLACK });
         set_camera(&view);
         let movers = &level.movers;
         let transforms = level.world.transforms(&|model| movers.slide(model));
         level.scene.fades = level.world.fades();
+        // The script's sky camera; until it names one, the one found when the map loaded.
+        if let Some((origin, marker)) = level.world.sky_view() {
+            level.scene.set_sky_view(Some(origin), marker);
+        }
         crate::lighting::select(Vec::new(), eye, &level.scene.world);
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);

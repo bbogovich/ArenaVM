@@ -123,6 +123,10 @@ pub enum Event {
 #[derive(Default)]
 pub struct World {
     pub ents: Vec<Ent>,
+    /// The entity whose position the sky is seen from (`rendereffects +skyorigin`).
+    pub sky_origin: Option<usize>,
+    /// Distance fog: `$world.farplane` and `farplane_color`. No fog at distance 0.
+    pub farplane: (f32, Vec3),
     by_name: BTreeMap<String, Vec<usize>>,
     pub player: usize,
     cam_object: usize,
@@ -383,6 +387,15 @@ impl World {
         }
         out.sort_by_key(|t| t.0);
         out
+    }
+    /// Where the sky is seen from, if a script has chosen a sky camera, and the renderer's id for
+    /// what the camera entity itself draws: its marker brush is not part of the sky.
+    pub fn sky_view(&self) -> Option<(Vec3, Option<usize>)> {
+        // A `script_skyorigin` is the sky camera until a script chooses another.
+        let id = self.sky_origin.or_else(|| self.ents.iter().position(|e| e.class == "script_skyorigin"))?;
+        let e = self.ents.get(id).filter(|e| !e.removed)?;
+        let drawn = e.model.or_else(|| e.map_index.map(|index| PLACED_BASE + index));
+        Some((e.origin, drawn))
     }
     /// The renderer's id for what an entity draws, if it is showing.
     fn render_id(&self, index: usize) -> Option<usize> {
@@ -1433,6 +1446,27 @@ impl Binding<'_> {
         let world = &mut *self.world;
         let moves = |d: f32, axis: Vec3| axis * d;
         match name {
+            "farplane" => {
+                world.farplane.0 = float(a).max(0.);
+                done
+            }
+            "farplane_color" => {
+                world.farplane.1 = vector(a);
+                done
+            }
+            "rendereffects" => {
+                // Only the sky camera is acted on; other render effects are counted as later work.
+                let effects = text(a).to_ascii_lowercase();
+                if effects.contains("+skyorigin") {
+                    world.sky_origin = Some(id);
+                } else if effects.contains("-skyorigin") && world.sky_origin == Some(id) {
+                    world.sky_origin = None;
+                }
+                if !effects.contains("skyorigin") {
+                    *world.deferred.entry(name.to_owned()).or_default() += 1;
+                }
+                done
+            }
             "hide" => {
                 world.ents[id].hidden = true;
                 world.collision_dirty = true;

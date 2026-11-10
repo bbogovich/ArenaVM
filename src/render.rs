@@ -124,6 +124,8 @@ pub struct Scene {
     pub missing: Vec<String>,
     pub triangles: usize,
     sky_origin: Option<Vec3>,
+    /// The renderer id of the sky camera's own entity, left out of the sky view.
+    sky_marker: Option<usize>,
     sky_rotation: Quat,
     sky_motion: Option<crate::sky_sequence::Motion>,
     sky_props: Vec<Batch>,
@@ -937,6 +939,44 @@ impl Scene {
     pub fn set_sky_origin(&mut self, origin: Vec3) {
         self.sky_origin = Some(origin);
     }
+    /// The sky camera a level's script has chosen (`rendereffects +skyorigin`), or none.
+    pub fn set_sky_view(&mut self, origin: Option<Vec3>, marker: Option<usize>) {
+        self.sky_origin = origin;
+        self.sky_marker = marker;
+    }
+    /// The entities standing in the sky room seen from `cluster`'s sky camera: inline models,
+    /// placed models and characters, with their transform carried into the sky view. Alice's sky
+    /// rooms are drawn from the map alone.
+    fn sky_entities(
+        &self,
+        transforms: &[(usize, Vec3, Quat)],
+        cluster: Option<usize>,
+        sky: &(usize, Vec3, Quat),
+    ) -> Vec<(usize, (usize, Vec3, Quat))> {
+        if crate::games::active().id == crate::games::GameId::Alice {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for (i, b) in self.batches.iter().enumerate() {
+            let Some(model) = b.model.filter(|&m| !b.sky && !b.overlay && Some(m) != self.sky_marker) else { continue };
+            let Some(&(id, p, r)) = find_transform(transforms, model) else { continue };
+            let (min, max) = match &b.live {
+                Some(handle) => {
+                    let surface = handle.borrow();
+                    if surface.positions.is_empty() {
+                        continue;
+                    }
+                    (surface.min, surface.max)
+                }
+                None => b.bounds,
+            };
+            let (min, max) = transform_bounds(min, max, Some(&(id, p, r)), Vec3::ZERO);
+            if self.map.visibility.bounds(cluster, min, max) {
+                out.push((i, (id, sky.1 + sky.2 * p, sky.2 * r)));
+            }
+        }
+        out
+    }
     pub async fn fortress_check(assets: &mut Assets) -> Result<()> {
         camera_portal::check(assets).await?;
         let mut scene = Self::load(assets, "fortress1")?;
@@ -1623,6 +1663,7 @@ impl Scene {
             missing,
             triangles,
             sky_origin,
+            sky_marker: None,
             sky_rotation: crate::sky::rotation(name),
             sky_motion: sky_motions.remove("skycamera01"),
             sky_props,
@@ -1899,6 +1940,17 @@ impl Scene {
                         &mut context,
                     );
                 }
+                let entities = self.sky_entities(transforms, cluster, &sky_transform);
+                let pvs = (context.enabled, context.required_pvs);
+                // Already tested against the sky room's visibility where they really stand.
+                (context.enabled, context.required_pvs) = (false, false);
+                for (i, t) in &entities {
+                    if self.batches[*i].transparent() {
+                        continue;
+                    }
+                    draw_batch(&mut self.batches[*i], &self.materials, camera, time, Some(t), offset, true, &mut context);
+                }
+                (context.enabled, context.required_pvs) = pvs;
                 depth_read_only(|| {
                     for b in self
                         .batches
@@ -1928,6 +1980,14 @@ impl Scene {
                             &mut context,
                         );
                     }
+                    (context.enabled, context.required_pvs) = (false, false);
+                    for (i, t) in &entities {
+                        if !self.batches[*i].transparent() {
+                            continue;
+                        }
+                        draw_batch(&mut self.batches[*i], &self.materials, camera, time, Some(t), offset, true, &mut context);
+                    }
+                    (context.enabled, context.required_pvs) = pvs;
                 });
                 clear_view_depth();
                 if let Some(texture) = &mut self.sky_backdrop {
