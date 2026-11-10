@@ -1,0 +1,17 @@
+{
+  "forge": "none",
+  "project": "ArenaVM",
+  "kind": "implementation",
+  "spec": null,
+  "specVersion": null,
+  "labels": [
+    { "name": "engine", "description": "Formats, rendering, collision, audio: what every game shares" },
+    { "name": "scripts", "description": "The level-script compiler and VM, and the commands scripts use" },
+    { "name": "actors", "description": "Characters: skeletons, animation, faces, state machines, AI" },
+    { "name": "game", "description": "Player, weapons, items, HUD, menus, saves, campaign flow" },
+    { "name": "ef2", "description": "Elite Force II support" },
+    { "name": "alice", "description": "Keeping Alice working as Looking Glass had it" },
+    { "name": "extractor", "description": "Export to glTF for Blender and Godot" },
+    { "name": "docs", "description": "The documentation site and per-game documents" }
+  ]
+}
