@@ -32,7 +32,7 @@ command takes a primary and an alternate key and a controller button, saved in
 | Ctrl or C (hold) | Crouch. Crouching in mid-air lifts the legs for high obstacles. |
 | F or E (hold for puzzles) | Use: buttons, consoles, health terminals, doors and puzzles |
 | Tab (hold) | Objectives |
-| Esc | Game menu |
+| Esc | Game menu; in a scene its script lets be skipped, skips it |
 | F5, F9 | Quick save, quick load |
 | Controller | Left stick move, right stick look, RT fire, LT alternate fire, LB and RB change weapon, A jump, B crouch (hold), X use (hold for puzzles), Y reload, Back objectives, Start game menu. In menus: stick or d-pad to move, A to choose, B to go back. |
 | Arrow keys, Page Up/Down, End | Move (up, down), turn (left, right), look up and down, centre the view |
@@ -97,7 +97,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_DRIVE="free; go 1700 1750; go 1960 1100 jump; face 64 -2199 -40; use; climb 3720 -40 440" arenavm --data <discs> --map <map> --frames 200000
                                                     # play the real loop through these steps as a player would:
                                                     # go (walk, crouching or jumping past what holds it up), face,
-                                                    # use, hold, crouch, jump, climb, fire, weapon, wait, free (until
+                                                    # use, hold, crouch, jump, climb, fire, weapon, wait, skip (the scene,
+                                                    # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report; @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step (see src/arena/drive.rs)
@@ -218,6 +219,8 @@ none is available here yet.
   movement and look sticks fixed to the left and right stick; models in menus are
   drawn unlit. The save and load screens list saves in their own simple way. Multimatch
   is not supported.
+- A scene whose script names a `skipthread` is skipped with Esc (or the drive's `skip`): that
+  thread runs and is cleared. Which key the original uses isn't in the data (Esc assumed).
 - Saves can't be made during a scene. A character's AI restarts from the start of its state machine
   on load. Moving platforms and script-driven motion in progress finish at once when loaded.
 - **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,

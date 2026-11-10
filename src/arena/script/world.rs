@@ -146,6 +146,8 @@ pub struct World {
     pub time: f32,
     pub frozen: bool,
     pub cinematic: bool,
+    /// The thread a script gave to run if the player skips the scene (`skipthread`).
+    pub skip_thread: String,
     active_camera: Option<usize>,
     letterbox: (f32, f32, f32, f32),
     fade: Option<Fade>,
@@ -306,7 +308,7 @@ const LATER: &[&str] = &[
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
-    "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "skipthread", "alias",
+    "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
 
@@ -1065,6 +1067,16 @@ impl World {
     fn take_pending(&mut self, id: usize) -> &mut (Vec3, Quat) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
     }
+    /// The player skips the scene: its script's skip thread runs, once. False when there is
+    /// nothing to skip.
+    pub fn skip_scene(&mut self) -> bool {
+        if self.skip_thread.is_empty() || !(self.cinematic || self.frozen) {
+            return false;
+        }
+        let thread = std::mem::take(&mut self.skip_thread);
+        self.run_thread(&thread);
+        true
+    }
     pub fn run_thread(&mut self, name: &str) {
         // Running one of a waiting choice's threads is making that choice.
         if self.branch.as_ref().is_some_and(|b| b.options.iter().any(|o| o.1.eq_ignore_ascii_case(name))) {
@@ -1283,6 +1295,12 @@ impl Host for Binding<'_> {
             }
             "freezeplayer" => {
                 world.frozen = true;
+                done
+            }
+            // What skipping the scene now runs; the scripts clear it with "Null".
+            "skipthread" => {
+                let thread = text(a);
+                world.skip_thread = if thread.is_empty() || thread.eq_ignore_ascii_case("null") { String::new() } else { thread };
                 done
             }
             "releaseplayer" => {

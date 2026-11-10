@@ -301,6 +301,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     ui.stack.pop();
                     ui.clear_focus();
                 }
+            } else if level.world.skip_scene() {
+                // Esc in a scene that can be skipped skips it (assumed: the original's key isn't
+                // in the data).
             } else if !ui.push(&mut assets, "ingame_singleplayer") {
                 captured = !captured;
             }
@@ -356,6 +359,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 if let Some((yaw, pitch)) = driven.face {
                     camera.yaw = yaw;
                     camera.pitch = pitch;
+                }
+                if driven.skip {
+                    level.world.skip_scene();
                 }
                 if let (Some(to), Some(player)) = (driven.teleport, &mut level.player) {
                     player.feet = to;

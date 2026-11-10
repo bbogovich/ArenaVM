@@ -16,6 +16,7 @@
 //! | `fire s [2]` | Hold fire (or the alternate fire) for s seconds |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
+//! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
 //! | `report` | Print the debug dump's first lines |
@@ -34,6 +35,7 @@ enum Step {
     Weapon(usize),
     Wait(f32),
     Free(f32),
+    Skip,
     Level(String),
     Report,
 }
@@ -60,6 +62,8 @@ pub struct Controls {
     /// 0 for the fire, 1 for the alternate fire.
     pub fire: Option<u8>,
     pub weapon: Option<usize>,
+    /// Skip the scene running.
+    pub skip: bool,
 }
 
 /// What the drive needs to know of the game this frame.
@@ -209,6 +213,17 @@ impl Drive {
                 true
             }
             Step::Wait(s) => self.elapsed >= *s,
+            Step::Skip => {
+                if !seen.world.skip_thread.is_empty() && (seen.world.cinematic || seen.world.frozen) {
+                    out.skip = true;
+                    true
+                } else if self.elapsed > 60. {
+                    println!("drive: no scene to skip in 60 s");
+                    true
+                } else {
+                    false
+                }
+            }
             Step::Free(s) => {
                 let over = self.elapsed >= *s;
                 if over {
@@ -314,6 +329,7 @@ fn parse(line: &str) -> Option<Step> {
         "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
+        "skip" => Step::Skip,
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),
         "report" => Step::Report,
