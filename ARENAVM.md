@@ -145,8 +145,9 @@ none is available here yet.
   window keeps the 4:3 height and shows more at the sides. The letterbox bars (0.14 of the height
   each, assumed) then cover what they did on a 4:3 screen.
 - Script fades (`fadein`, `fadeout`, `fade`, `alpha`) blend what an entity draws by its opacity;
-  below 0.05 it is gone and stops being solid. The transporter effect is not drawn: `displayeffect TransportIn`/`TransportOut` only fade the
-  character, over 1.5 s (assumed).
+  below 0.05 it is gone and stops being solid. `displayeffect TransportIn`/`TransportOut` fade the
+  character over 1.5 s (assumed) and draw its body again in the beam shader (`transport`, or
+  `transport-<kind>` for a kind such as `Idryll`, matched by name), strongest half way.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.

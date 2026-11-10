@@ -82,6 +82,11 @@ struct Layer {
     material: usize,
     lit: bool,
 }
+impl Layer {
+    fn share(&self) -> Self {
+        Self { spec: self.spec.clone(), textures: self.textures.clone(), material: self.material, lit: self.lit }
+    }
+}
 struct Batch {
     /// The surface it draws, for matching it to a clip's frames.
     name: String,
@@ -135,6 +140,10 @@ pub struct Scene {
     clip_models: BTreeMap<usize, String>,
     /// Models part way through fading, sorted by id, with their opacity. Only `arena` sets it.
     pub fades: Vec<(usize, f32)>,
+    /// Transporter beams to draw over characters: renderer id, where it stands, shader, strength.
+    pub beams: Vec<(usize, Vec3, Quat, String, f32)>,
+    /// The layers of each beam shader, once loaded.
+    beam_layers: BTreeMap<String, Option<Vec<Layer>>>,
 }
 /// What it takes to dress something new during play.
 struct Bank {
@@ -1688,6 +1697,8 @@ impl Scene {
             bank: Some(Bank { specs, cache, fallback, white }),
             clip_models,
             fades: Vec::new(),
+            beams: Vec::new(),
+            beam_layers: BTreeMap::new(),
         })
     }
     /// A script told a prop with vertex animation to play a clip.
@@ -1748,6 +1759,37 @@ impl Scene {
             }
         }
         gl_use_default_material();
+    }
+    /// Load a beam shader's layers, falling back to `transport`, before `beams` names it.
+    pub fn prepare_beam(&mut self, assets: &mut Assets, shader: &str) {
+        if self.beam_layers.contains_key(shader) {
+            return;
+        }
+        let Some(bank) = &mut self.bank else { return };
+        let name = if bank.specs.contains_key(shader) { shader } else { "transport" };
+        let spec = bank.specs.get(name).cloned();
+        let layers = spec.as_ref().and_then(|spec| {
+            load_layers(assets, name, Some(spec), &bank.specs, &mut bank.cache, &bank.fallback, &bank.white, &mut self.missing).ok()
+        });
+        if let Some(layers) = &layers {
+            let mut fresh = false;
+            for layer in layers {
+                let slot = layer.material;
+                let base = slot % BLEND_COUNT;
+                let stand_in = if slot >= BLEND_COUNT { base } else { 0 };
+                if slot != stand_in && Rc::ptr_eq(&self.materials[slot], &self.materials[stand_in]) {
+                    if let Ok(material) = world_material(slot) {
+                        self.bound_materials.push(material.clone());
+                        self.materials[slot] = material;
+                        fresh = true;
+                    }
+                }
+            }
+            if fresh {
+                self.bind_atlas();
+            }
+        }
+        self.beam_layers.insert(shader.to_owned(), layers);
     }
     /// Batches for a character, drawn wherever the world says entity `id` stands. The handles
     /// are for its body to write its vertices into.
@@ -2068,7 +2110,19 @@ impl Scene {
                 &mut context,
             );
         }
-        if !transparent {
+        if transparent {
+            // A transporter beam: the character's body drawn again in the beam's shader.
+            for (id, origin, rotation, shader, strength) in &self.beams {
+                let Some(Some(layers)) = self.beam_layers.get(shader) else { continue };
+                context.fade = strength.clamp(0., 1.);
+                let t = (*id, *origin, *rotation);
+                for batch in self.batches.iter_mut().filter(|b| b.model == Some(*id) && b.live.is_some()) {
+                    let own = std::mem::replace(&mut batch.layers, layers.iter().map(Layer::share).collect());
+                    draw_batch(batch, &self.materials, camera, time, Some(&t), Vec3::ZERO, false, &mut context);
+                    batch.layers = own;
+                }
+            }
+        } else {
             for portal in &mut self.camera_portals {
                 portal.draw(camera, transforms);
             }

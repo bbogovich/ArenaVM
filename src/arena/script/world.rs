@@ -68,6 +68,8 @@ pub struct Ent {
     /// How see-through scripts have made it: now, and where it's heading.
     pub(super) alpha: Option<f32>,
     pub(super) alpha_fade: Option<(f32, f32, f32, f32)>,
+    /// A transporter beam on it: the shader drawn over its body, and when the beam began.
+    pub(super) beam: Option<(String, f32)>,
     pub(super) on_damage: String,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
@@ -224,6 +226,20 @@ pub fn parse_branches(text: &str) -> BTreeMap<String, Branch> {
         }
     }
     out
+}
+
+/// The shader of a transporter beam of the given kind (`Federation`, `Idryll`, `Romulan`,
+/// `FederationNoAnim`...): the game's shaders are `transport`, `transport-idryll` and so on.
+/// Matching the kind to the shader by name is ArenaVM's reading; the game code holds the real
+/// table. The renderer falls back to `transport` when there is no such shader.
+fn beam_shader(kind: &str) -> String {
+    let kind = kind.trim().to_ascii_lowercase();
+    let kind = kind.trim_end_matches("noanim").trim_end_matches("attach");
+    if kind.is_empty() || kind == "federation" {
+        "transport".into()
+    } else {
+        format!("transport-{kind}")
+    }
 }
 
 /// A branch dialog by name, from whichever `dialog/*.blg` defines it: visits to a deck share the
@@ -411,6 +427,20 @@ impl World {
             (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => Some(PLACED_BASE + index),
             _ => None,
         }
+    }
+    /// Transporter beams under way: the character's renderer id, where it stands, the beam's
+    /// shader and how strong it is now (rising and falling over the effect).
+    pub fn beams(&self) -> Vec<(usize, Vec3, Quat, String, f32)> {
+        let mut out = Vec::new();
+        for (index, e) in self.ents.iter().enumerate() {
+            let Some((shader, start)) = &e.beam else { continue };
+            let t = (self.time - start) / TRANSPORT_TIME;
+            if e.actor.is_none() || e.removed || !(0. ..1.).contains(&t) {
+                continue;
+            }
+            out.push((PLACED_BASE + index, e.origin, e.rotation, shader.clone(), (t * std::f32::consts::PI).sin()));
+        }
+        out
     }
     /// What is showing but not fully opaque, sorted by renderer id, with its opacity. A
     /// character's weapon fades with it.
@@ -1345,13 +1375,20 @@ impl Binding<'_> {
                 return done;
             }
             "displayeffect" => {
-                // No beam is drawn yet; the character fades in or out over the effect's time.
+                // The character fades in or out over the effect's time, inside its beam.
                 let e = &mut self.world.ents[id];
                 let effect = text(a);
-                if effect.eq_ignore_ascii_case("transportin") {
+                let transport = if effect.eq_ignore_ascii_case("transportin") {
                     e.alpha_fade = Some((0., 1., now, TRANSPORT_TIME));
+                    true
                 } else if effect.eq_ignore_ascii_case("transportout") {
                     e.alpha_fade = Some((e.alpha.unwrap_or(1.), 0., now, TRANSPORT_TIME));
+                    true
+                } else {
+                    false
+                };
+                if transport {
+                    e.beam = Some((beam_shader(&text(args.get(1))), now));
                 }
                 return done;
             }

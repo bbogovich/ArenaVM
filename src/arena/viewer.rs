@@ -842,6 +842,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let movers = &level.movers;
         let transforms = level.world.transforms(&|model| movers.slide(model));
         level.scene.fades = level.world.fades();
+        let beams = level.world.beams();
+        for beam in &beams {
+            level.scene.prepare_beam(&mut assets, &beam.3);
+        }
+        level.scene.beams = beams;
         // The script's sky camera; until it names one, the one found when the map loaded.
         if let Some((origin, marker)) = level.world.sky_view() {
             level.scene.set_sky_view(Some(origin), marker);
