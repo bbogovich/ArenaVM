@@ -17,7 +17,7 @@ repository. The code is on the `arenavm` branch.
 | Kind | `implementation` (SpecItOut), forge `none` |
 | Code branch | `arenavm` in `ArenaVM/engine` |
 | Engine version | `0.8.6` (`Cargo.toml`) |
-| Code checked against | `arenavm` at `ea019f5` (2026-11-10) |
+| Code checked against | `arenavm` at `ce446af` (2026-11-10) |
 | Platforms | macOS on Apple silicon first. The Windows build is inherited and has not been compiled since the fork. |
 | Games | Alice (`FAKK` v42 maps), Elite Force II (`EF2!` v20), stock Quake 3 family (`IBSP` v46, viewable only, not run on real data) |
 

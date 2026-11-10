@@ -1,0 +1,26 @@
+# Phase 6 — Actors
+
+Version 0.7.0, app `ArenaVM-ef2-0.7.0`. **First pass done.**
+
+## Delivers
+
+`.st` state machines, `.ai`, actor movement and combat, TIKI events, dialogue with lip-sync.
+
+## Hand test
+
+Crew talk and walk; enemies fight.
+
+## As built
+
+| Item | Where |
+|---|---|
+| Live skeletons: clips with events, crossfades, walking at each clip's travel speed | `src/arena/actors/mod.rs`, `rig.rs` ([actors](../architecture/actors.md)) |
+| Facial morphs, lip-sync, blinking, head turns | `src/arena/actors/mod.rs` |
+| `.cin` cinematics with cast, cameras, cuts and fades | `src/arena/actors/cin.rs`, `src/arena/script/acting.rs` |
+| State machines: parse and run | `src/arena/actors/fsm.rs`, `src/arena/script/brain.rs` |
+| Path-node navigation | `src/arena/actors/nav.rs` |
+| Subtitles | `src/arena/viewer.rs` (`Subtitles`) |
+
+Result: 1,054 characters across the levels have a state machine; enemies patrol, notice,
+approach and fire. Gaps: many behaviours hold position; conditions about unimplemented things are
+false; all shots are instant lines; effects on clips don't run.

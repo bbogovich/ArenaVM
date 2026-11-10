@@ -1,0 +1,90 @@
+# Implementation status
+
+What is built, per phase, as of `arenavm` at `ce446af` (engine version 0.8.6, 2026-11-10). The
+source of truth for results is `ARENAVM.md` on the code branch; this page restates it with the
+measured figures and groups the known gaps.
+
+## Per phase
+
+| Phase | App | Status | Result |
+|---|---|---|---|
+| [0 Fork](implementation-plan/phase-0-fork.md) | `ArenaVM-alice-0.1.0` | Done | Alice validates 36 maps; the bundle tool works |
+| [1 Disc and world](implementation-plan/phase-1-disc-and-world.md) | `ArenaVM-ef2-0.2.0` | Done | All 85 maps load and draw from raw disc contents |
+| [2 Models](implementation-plan/phase-2-models.md) | `ArenaVM-ef2-0.3.0` | Done | Props and characters placed and animated |
+| [3 Extractor](implementation-plan/phase-3-extractor.md) | `ArenaVM-ef2-0.4.0` | Done for X1, X2 | Checked in Blender 5.2; not yet in Godot |
+| [4 Walk](implementation-plan/phase-4-walk.md) | `ArenaVM-ef2-0.5.0` to `0.5.2` | Done, with gaps | Player stands and walks on 83 of 85 maps; terrain; doors; music and ambient sound. 0.5.1: no double-drawn baked props; vertex light overbright. 0.5.2: own head meshes |
+| [5 Scripts](implementation-plan/phase-5-scripts.md) | `ArenaVM-ef2-0.6.0` | Done for the world | All 245 scripts compile (4 functions in one fail); 84 of 85 levels run theirs |
+| [6 Actors](implementation-plan/phase-6-actors.md) | `ArenaVM-ef2-0.7.0` | First pass | Live skeletons, faces, lip-sync, cinematics; 1,054 characters with state machines; enemies patrol, notice, approach, fire |
+| [7 Game](implementation-plan/phase-7-game.md) | `ArenaVM-ef2-0.8.0` to `0.8.6` | First pass, hand-test fixes continuing | Opens on the game's menu; weapons, pickups, armour, death and retry, HUD, menus, objectives, saves, inventory carried; controller; ladders, falling damage, terminals, lifts, rebindable keys, overlay and dump. After 0.8.6: `game.` variables carried and saved |
+| [8 Modding](implementation-plan/phase-8-modding.md) | — | Not started | Provenance stamp in exports only |
+| [9 More games](implementation-plan/phase-9-more-games.md) | — | Not started | `IBSP` v46 layout implemented, never run on real data |
+
+**No whole mission has been played through.** Everything is implemented but checked piece by
+piece and with captures; expect scripts that wait for something not implemented. The training
+levels `ent-training1` to `3` reach their exits in `--arena-visit-check` (part of the gate).
+
+## Known gaps
+
+Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they are in the code.
+
+### Player and world
+
+| Gap | Detail |
+|---|---|
+| Body and eye heights assumed | Standing 92, crouched 54, eye 88. The player model is about 98 units tall; the tutorial's duck pipes leave 66. Speeds and jump come from `game.cfg`. |
+| Ladder climb speed | 150, a guess |
+| Falling damage assumed | Quake 3's thresholds (10 above 775, 5 above 633); EF2's own are in the executable |
+| Prop solidity | Vertex-animated props are a box round their resting mesh; skeletal props aren't solid; whether a prop should be solid isn't read from its definition |
+| Doors | `spawnflags` 64 taken to mean "opens on approach" (inferred); 63 of 751 doors don't test as blocking when closed (not checked whether by design) |
+| Two maps | `m8l1a-drull_ruins2` has no room at its start (opens flying); `m6-deck16_engineering` leaves the player in the air after a short walk. Causes unknown |
+| Script fades | On or off, not blended |
+
+### Game
+
+| Gap | Detail |
+|---|---|
+| Puzzles | Holding Use solves after the set time; the tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) and branching dialogue don't run |
+| Weapons | No charge-up, spread patterns, zoom, tricorder view modes, muzzle flashes, impact effects or knockback; pool size 400 is provisional; skill level not applied |
+| Terminals | `dispenser_instant` taken to mean one press runs to full (inferred) |
+| Menus | Video and audio settings do nothing; sticks fixed to left/right; models behind menus not drawn; simple save and load lists; no multimatch |
+| Saves | Not during scenes; state machines restart on load; motion in progress finishes at once |
+
+### Characters
+
+| Gap | Detail |
+|---|---|
+| AI first pass | Strafing, cover, dodging, alarms, leaps and teleports hold position. Conditions about bone damage, damage type, incoming fire or being in the way are false, so pain reactions, cover and some bosses don't work |
+| Shots | Instant lines from chest height, fixed 50% accuracy; no projectiles, grenades or beams |
+| Aiming | The whole body and head turn; arms don't aim up or down |
+| Clip effects | Emitters, tag spawns, attached models and render effects on clips don't run |
+| Vertex-animated props | Switch clips with no events |
+
+### Rendering and sound
+
+| Gap | Detail |
+|---|---|
+| Multitexture | Single-texture path; a few decorative scrolling layers missing |
+| Model lighting | Placed models at full brightness; the light grid isn't read |
+| Fog | Two maps have more than two fog volumes; the largest two are drawn |
+| Viewscreens | Those showing another camera or a character stay black |
+| Frame rate | About 30 fps on the heaviest maps at Retina resolution |
+| Sound | Sounds don't loop yet; speech isn't positioned |
+
+### Scripts
+
+| Gap | Detail |
+|---|---|
+| Unimplemented commands | Listed by `--arena-script-check` |
+| One script | Four functions in `m7l1b-attrexian_colony.scr` don't compile; cause unknown |
+
+### Extractor and platforms
+
+| Gap | Detail |
+|---|---|
+| Exports | No vertex colours; hidden surface variants exported; no Godot `.tscn`; no RoQ export; not checked in Godot |
+| `--no-data` app | Folder chooser untested |
+| Windows | Not compiled or run since the fork |
+| `IBSP` v46 | Not run on real data |
+
+Per-game gaps, by what they block, are in `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm`
+branch.
