@@ -36,11 +36,10 @@ would have been for the first Elite Force. Staying MIT follows the "MIT by defau
 policy; no GPL code is needed. ioquake3, OpenJK and Lilium Voyager must not be copied in without
 first deciding to move to GPL.
 
-!!! warning "Vault contradiction"
-    A vault memory note from 2026-11-08
-    (`macmods-all-repositories-mit-arenavm-is-a-clean-implementation-no-ioquak.md`) still says the
-    ArenaVM implementation is GPL-2.0-or-later and harvests ioquake3. The plan and the code
-    (`LICENSE-MIT`, `Cargo.toml`) say MIT. That note should be superseded by the developer.
+!!! note "Vault record corrected"
+    An earlier vault memory note (2026-11-08) said the ArenaVM implementation was GPL-2.0-or-later
+    and used ioquake3. It was superseded on 2026-11-10 by a note recording that ArenaVM is MIT,
+    forked from Looking Glass, and copies no GPL code, which matches `LICENSE-MIT` and `Cargo.toml`.
 
 ## DEV-2 — No Godot frontend
 
