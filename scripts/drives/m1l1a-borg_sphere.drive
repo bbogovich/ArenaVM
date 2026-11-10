@@ -1,0 +1,48 @@
+# m1l1a-borg_sphere played through the real game loop: ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive
+# Skips the opening, destroys distribution node 2 (which frees the lift) and power coupling 2
+# (forcefield_green1 across the hall), rides the lift down, frees Chell with the tricorder and
+# walks into seq_chell_letsgo. Stops at forcefield_green3: power coupling 1, which drops it, was
+# not found in sight of anywhere a player can stand (see the level note).
+skip
+free
+wait 2
+free
+go 128 -600
+go 128 -1150
+weapon 2
+wait 2
+face -10 -1066 524
+fire 3
+go 351 -1180
+face 351 -1328 474
+fire 3
+wait 2
+go 900 -1150
+go 900 -950
+go 1112 -832
+wait 2
+face 1127 -759 479
+use
+wait 2
+free
+report
+go 1000 -1150
+go 820 -1700
+go 820 -2000
+go 856 -2152
+free
+go 1260 -2180
+weapon 1
+wait 2
+face 1295 -2260 124
+fire 7
+wait 2
+free
+go 1150 -2150
+go 1450 -2150
+go 1780 -2100
+go 1880 -1852
+free
+report
+go 1780 -1700
+report

@@ -5,7 +5,7 @@
 | Maps | 7, with one branch: `m1l2b` and `m1l2c` are both played, in an order the player chooses |
 | Reached from | [`m0-intro`](m0-intro.md), whose script changes level to `m1l1a-borg_sphere` |
 | Leads to | [Mission 2](mission-02.md), starting at [`m2l0-sfa`](m2l0-sfa.md) |
-| ArenaVM status | Every map reaches its exit in `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS=8 --arena-visit-check m1l1a-borg_sphere` (November 2026), through `m1l2c`, `m1l2b` and `m1l3` to `m2l0-sfa`. Not played through by hand or in the real loop beyond FindChell. |
+| ArenaVM status | Every map reaches its exit in `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS=8 --arena-visit-check m1l1a-borg_sphere` (November 2026), through `m1l2c`, `m1l2b` and `m1l3` to `m2l0-sfa`. In the real loop (November 2026) m1l1a plays to Chell's release and stops at `forcefield_green3`, whose power coupling wasn't found in a player's sight (see the m1l1a note). |
 
 ## Maps in order
 

@@ -6,7 +6,7 @@
 | Reached from | [`m0-intro`](m0-intro.md), whose script spawns a `trigger_changelevel` to this map when it ends |
 | Leads to | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts (tricorder, loadout, cinematic effects) |
-| ArenaVM status | `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` reaches the exit to `m1l1b` (November 2026). In the real loop, scanning the forcefield panel with the tricorder completes FindChell. Not played through by hand. |
+| ArenaVM status | `ARENAVM_VISIT_FIGHT=1 --arena-visit-check` reaches the exit to `m1l1b` (November 2026). In the real loop (`scripts/drives/m1l1a-borg_sphere.drive`, November 2026) the opening is skipped, the node and coupling 2 are shot, the lift is ridden and Chell is freed; the way on is shut by `forcefield_green3`, whose power coupling 1 was not found in sight of anywhere a player can stand (see below). |
 
 ## What happens
 
@@ -70,6 +70,25 @@ Loadout from a new game (`globalLoadout_m1l1a_borg_sphere`): tricorder, phaser, 
 I-Mod, and the structural-integrity view mode. Health 100, armour 50.
 
 ## ArenaVM status
+
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive`
+  (no teleports): Esc (the drive's `skip`) skips the opening through its `skipthread`, FindChell
+  shows at 8 s; the phaser destroys distribution node 2 from the hall (which runs
+  `borgGroup1Dead`) and power coupling 2 from (351, -1180), which drops `forcefield_green1`
+  across the hall. A moveclip brush stands in front of the coupling, and ArenaVM's shots stopped
+  on player clips until then (fixed: shots now pass clips that aren't solid). The lift's use
+  trigger plays the lift scene and takes the player down; the tricorder held on the panel from
+  (1265, -2180) drops the yellow field and completes FindChell at 52 s; the player walks past
+  Chell's cell to `seq_chell_letsgo_trigger`.
+- Blocked there: `forcefield_green3` (y -1640, x 1688 to 1864) is removed only by
+  `powercoupling1_destroy`, set off by damaging `powercoupling1_trigger` at (1414, -1477, 173).
+  Read from the map's brushes, the coupling sits in a shaft (x 1384 to 1576, y -1576 to -1400)
+  walled on every side by solid brushes, with only clip brushes over it and over a sealed duct to
+  the north; captures from inside show the coupling on the shaft's west wall. No standing place
+  with a line of sight to it was found. Chell's line says the field is powered from "the next
+  room". Whether ArenaVM misses an opening (a brush or surface it treats as solid that the game
+  doesn't) or the shot is meant to reach it some other way (splash damage, say) is not
+  established. The staged visit check passes it only because it damages targets directly.
 
 - November 2026: the forcefield panel is a placed `puzzle_object` whose solved thread is a map
   key; ArenaVM read puzzle threads only from script commands, so nothing ran
