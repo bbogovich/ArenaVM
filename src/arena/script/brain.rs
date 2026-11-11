@@ -41,6 +41,13 @@ struct Running {
     moving: bool,
 }
 
+impl Brain {
+    /// The behaviour running now, with its arguments, for traces.
+    pub fn behavior_name(&self) -> String {
+        self.behavior.as_ref().map_or("-".into(), |r| format!("{}({})", r.call.name, r.call.args.join(",")))
+    }
+}
+
 #[derive(Default)]
 pub struct Brain {
     pub master: Option<Layer>,
@@ -295,6 +302,11 @@ impl Context<'_> {
         let limit = data.time.map(|(a, b)| {
             now + if b > a { macroquad::rand::gen_range(a, b) } else { a }
         });
+        // ARENAVM_TRACE_STATES=<targetname or all>: print each state a character's machine enters.
+        if std::env::var("ARENAVM_TRACE_STATES").is_ok_and(|n| n == "all" || n.eq_ignore_ascii_case(&self.world.ents[self.id].name)) {
+            let at = self.world.ents[self.id].origin;
+            println!("state {now:7.2} {} {} {name} at {:.0} {:.0} {:.0}", self.world.ents[self.id].name, if master { "master" } else { "package" }, at.x, at.y, at.z);
+        }
         let layer = Layer { map, state, entered: now, limit };
         if master {
             self.brain.master = Some(layer);

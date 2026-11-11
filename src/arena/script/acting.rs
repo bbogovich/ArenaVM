@@ -317,7 +317,7 @@ pub fn report(world: &World, near: Vec3) -> Vec<String> {
             let name = |l: &Option<super::brain::Layer>| -> String {
                 l.as_ref().map_or("-".into(), |l| l.map.states[l.state].name.clone())
             };
-            format!("{}/{}", name(&b.master), name(&b.package))
+            format!("{}/{} {}", name(&b.master), name(&b.package), b.behavior_name())
         });
         lines.push(format!(
             "{id:>4} {:<20} {:<8} hp {:>4.0} {} ai {} {:>6.0} {:>6.0} {:>5.0} body {clip} torso {torso} state {state} enemy {:?} weapon {}{}",

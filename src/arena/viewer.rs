@@ -282,6 +282,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let capture_every = std::env::var("ARENAVM_CAPTURE_EVERY").ok().and_then(|s| s.trim().parse::<usize>().ok()).filter(|n| *n > 0);
     // ARENAVM_TRACE_FEET: print where the player stands every frame.
     let trace_feet = std::env::var_os("ARENAVM_TRACE_FEET").is_some();
+    // ARENAVM_TRACE_ACTORS=<seconds>: print every character near the player that often (what
+    // `acting::report` says: place, clip, state and behaviour).
+    let trace_actors = std::env::var("ARENAVM_TRACE_ACTORS").ok().and_then(|s| s.trim().parse::<f32>().ok());
+    let mut traced_actors_at = f32::MIN;
     // "seconds x y z", repeated: put the player places at set times, to look at later stages.
     let mut teleports = std::env::var("ARENAVM_TELEPORT").ok().map_or_else(Vec::new, |t| {
         let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
@@ -586,6 +590,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             use_at = None;
         }
         let using = !paused && (ui.bindings.pressed(&input, "+use") || scripted_use || driven.use_pressed);
+        if trace_actors.is_some_and(|every| level.world.time - traced_actors_at >= every) {
+            traced_actors_at = level.world.time;
+            println!("actors {:.2} player {:.0}", level.world.time, feet);
+            for line in crate::arena::script::acting::report(&level.world, feet) {
+                println!("actor {:.2} {line}", level.world.time);
+            }
+        }
         if trace_feet {
             if let Some(p) = &level.player {
                 let held = if level.world.frozen { " frozen" } else if level.world.arsenal.immobile { " immobile" } else { "" };
