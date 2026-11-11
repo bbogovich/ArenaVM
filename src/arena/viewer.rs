@@ -1,7 +1,7 @@
 //! Free-flight map viewer: Phase 1's test tool, and later the game's fly mode.
 use super::movers::{near, Movers};
 use super::script::vm::Vm;
-use super::script::world::{Event, World};
+use super::script::world::{Event, Push, World};
 use super::Args;
 use crate::assets::Assets;
 use crate::collision::{PLAYER_CENTER, PLAYER_HALF};
@@ -520,6 +520,19 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 use_pressed: ui.bindings.pressed(&input, "+use"),
             };
             player.gravity = level.world.gravity;
+            // A push trigger throws the player toward its target, or carries them along.
+            match level.world.push_at(player.feet, height) {
+                Some(Push::Throw(v)) if level.world.vehicle.is_none() => player.knockback(v - player.velocity),
+                Some(Push::Blow(v)) if level.world.vehicle.is_none() => {
+                    let along = v.normalize_or_zero();
+                    let short = v.length() - player.velocity.dot(along);
+                    // Added to how they move, not instead of it, so walking still steers.
+                    if short > 0. {
+                        player.velocity += along * short;
+                    }
+                }
+                _ => {}
+            }
             clock.advance(dt as f64, &level.scene.world, player, controls);
             // In a turret the player stands where it is, looking out from its origin.
             if let Some(origin) = level.world.vehicle.as_ref().and_then(|v| level.world.ents.get(v.ent)).map(|e| e.origin) {
@@ -575,7 +588,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let using = !paused && (ui.bindings.pressed(&input, "+use") || scripted_use || driven.use_pressed);
         if trace_feet {
             if let Some(p) = &level.player {
-                println!("feet {:.2} {:.1} {:.1} {:.1} vz {:.0} {}", level.world.time, p.feet.x, p.feet.y, p.feet.z, p.velocity.z, if p.grounded { "ground" } else { "air" });
+                let held = if level.world.frozen { " frozen" } else if level.world.arsenal.immobile { " immobile" } else { "" };
+                println!("feet {:.2} {:.1} {:.1} {:.1} vz {:.0} {}{held}", level.world.time, p.feet.x, p.feet.y, p.feet.z, p.velocity.z, if p.grounded { "ground" } else { "air" });
             }
         }
         let holding = !paused && (ui.bindings.held(&input, "+use") || driven.use_held);

@@ -765,15 +765,20 @@ pub fn clip_wait(world: &World, assets: &mut Assets, value: Option<&Value>, clip
 pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
     if let Some(solid) = solid {
         solid.bodies_off.set(true);
+        solid.for_characters(true);
     }
     tick_all(world, assets, solid, camera, dt);
     if let Some(solid) = solid {
         solid.bodies_off.set(false);
+        solid.for_characters(false);
     }
 }
 
 fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camera: Vec3, dt: f32) {
     tick_cinematic(world, assets);
+    for (effect, at) in std::mem::take(&mut world.bursts) {
+        super::fx::burst(world, assets, &effect, at, Vec3::Z);
+    }
     run_spawners(world, assets);
     super::arsenal::tick_flying(world, assets, solid, dt);
     super::arsenal::tick_pickups(world, assets);
@@ -813,7 +818,58 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         world.ents[id].actor = Some(actor);
     }
     push_aside(world, solid, dt);
+    pushed_by_triggers(world, solid, dt);
     super::fx::tick(world, solid, dt);
+}
+
+/// Characters in a push trigger go where it sends them (`World::push_at`): thrown, they fly
+/// under the usual gravity until they land; blown, they slide along with it. m4l1a's lurkers
+/// wait in cubbies whose floors are pushers that throw them out into the bay.
+fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
+    let Some(solid) = solid else { return };
+    if dt <= 0. {
+        return;
+    }
+    for id in 0..world.ents.len() {
+        let e = &world.ents[id];
+        let Some(actor) = &e.actor else { continue };
+        if !actor.rig.is_actor() || actor.health <= 0. || e.hidden || e.removed || e.bound.is_some() || world.moved_by_script(id) {
+            continue;
+        }
+        let origin = e.origin;
+        let thrown = actor.thrown;
+        let velocity = match thrown {
+            Some(v) => v,
+            None => match world.push_at(origin, BODY_CENTER.z * 2.) {
+                Some(super::world::Push::Throw(v)) => v,
+                Some(super::world::Push::Blow(v)) => {
+                    let to = origin + (v.truncate() * dt).extend(0.);
+                    let trace = solid.sweep(origin + BODY_CENTER, to + BODY_CENTER, BODY_HALF);
+                    if !trace.start_solid {
+                        world.ents[id].origin = origin.lerp(to, trace.fraction);
+                    }
+                    continue;
+                }
+                None => continue,
+            },
+        };
+        let velocity = velocity - Vec3::Z * crate::movement::GRAVITY * dt;
+        let to = origin + velocity * dt;
+        let trace = solid.sweep(origin + BODY_CENTER, to + BODY_CENTER, BODY_HALF);
+        let mut next = Some(velocity);
+        if trace.start_solid {
+            next = None;
+        } else {
+            world.ents[id].origin = origin.lerp(to, trace.fraction);
+            if trace.fraction < 1. {
+                // Landed, or hit a wall and drops from there.
+                next = if trace.normal.z > 0.7 { None } else { Some(Vec3::Z * velocity.z.min(0.)) };
+            }
+        }
+        if let Some(actor) = &mut world.ents[id].actor {
+            actor.thrown = next;
+        }
+    }
 }
 
 /// A character the player walks into gives way, as a body pushed would: it slides away from the
@@ -996,6 +1052,8 @@ impl World {
                     self.collision_dirty = true;
                     if self.ents[target].triggers_on_death() {
                         // A trigger set off by being destroyed, as cracks in a wall are by shots.
+                        self.fire(target);
+                    } else if self.ents[target].breaks_when_fired() {
                         self.fire(target);
                     } else {
                         let thread = self.ents[target].thread.clone();

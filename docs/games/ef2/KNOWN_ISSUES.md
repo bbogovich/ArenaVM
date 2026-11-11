@@ -90,10 +90,15 @@ What a drive could not do as a player:
   7b's shuttle repair (holding Use on the console stands in for the minigame) and the departure
   into `m4l1a-attrexian_station`. The shuttle's ramp needed `rotateX` moves to turn the entity
   about its own axes (fixed November 2026).
-- Mission 4: `m4l1a` is reached and its bay fight starts; the climb out of the bay (crates, a
-  fallen brace, the catwalk) is not yet driven. Flying lurkers left hanging where their flight
-  ended, `getAngles` returning negative angles, and script-turned brushes blocking unturned were
-  fixed on the way (November 2026). Two bay lurkers stay in their cubbies.
+- Mission 4: `m4l1a` is reached and its shuttle bay is driven (lurkers, the crate stack, the
+  fallen brace, the catwalk and its falling grates) to the walkway at its east end. Flying
+  lurkers left hanging where their flight ended, `getAngles` returning negative angles, and
+  script-turned brushes blocking unturned were fixed on the way, then (November 2026) push
+  triggers, breakable brushes fired by a trigger, characters stopped by player clips instead of
+  monster clips (the cubby lurkers never came out), and the player stopping dead now and then
+  on a slightly tilted floor (a rounding fault in the box sweep). The crates were never the
+  problem: the climb is the stack at x -4440 to -4200, y 8780 to 9050, up to the brace's end by
+  its hinge at y 8810. Lurkers don't knock the player back (no knockback is modelled).
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

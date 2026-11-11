@@ -166,7 +166,13 @@ impl Drive {
                         // Held up by something: try what a player would, in turn: crouch under it,
                         // jump onto it, then jump and pull the legs up.
                         if !seen.frozen && *gait == Gait::Walk {
+                            let before = self.attempt;
                             self.unstick(dt, feet, seen.grounded, &mut out);
+                            if self.attempt != before && std::env::var_os("ARENAVM_TRACE_FEET").is_some() {
+                                let ahead = feet + (to.normalize_or_zero() * 28.).extend(0.);
+                                let names = seen.world.solid_at(&(8..80).step_by(8).map(|z| ahead + Vec3::Z * z as f32).collect::<Vec<_>>());
+                                println!("drive: held up at {where_}: {names:?}");
+                            }
                         }
                         false
                     }

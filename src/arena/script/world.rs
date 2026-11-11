@@ -127,6 +127,15 @@ pub struct View {
     pub fov: f32,
 }
 
+/// What a push trigger does to whoever stands in it (`World::push_at`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Push {
+    /// Set going at this velocity, toward the trigger's target.
+    Throw(Vec3),
+    /// Carried along at this velocity while in it.
+    Blow(Vec3),
+}
+
 pub enum Event {
     Sound(String, Vec3),
     Dialog(String, Vec3),
@@ -208,6 +217,8 @@ pub struct World {
     pub damage_taken: f32,
     /// Things that spawners have been told to produce: spawner entity ids.
     pub spawn_requests: Vec<usize>,
+    /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
+    pub(super) bursts: Vec<(String, Vec3)>,
     pub deaths: Vec<(usize, Option<String>)>,
     pub arsenal: super::arsenal::Arsenal,
     pub objectives: super::objectives::Objectives,
@@ -389,6 +400,11 @@ impl World {
 }
 
 impl Ent {
+    /// A brush that breaks apart when fired (`func_explodeobject`, `func_explodingwall`), as
+    /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
+    pub fn breaks_when_fired(&self) -> bool {
+        matches!(self.class.as_str(), "func_explodeobject" | "func_explodingwall")
+    }
     /// A trigger that goes off when it is destroyed (`triggerondeath`), not when touched.
     pub fn triggers_on_death(&self) -> bool {
         self.key("triggerondeath").is_some_and(|v| v.trim() != "0") && self.durability.is_some()
@@ -671,6 +687,60 @@ impl World {
         out
     }
     /// Everything solid and showing, as it stands now, doors excepted.
+    /// What a push trigger (`trigger_push`, `trigger_pushany`) does to a body with its feet at
+    /// `at`, `height` tall, standing in it. One with a `target` throws it there: in an arc that
+    /// tops out at the target when the target is higher (as Quake 3's jump pads do), else
+    /// straight at it. One without blows it the way its `angles` (or `angle`) face. Both at
+    /// the trigger's `speed`, 1000 without one (assumed). Its spawnflags (4, 16, 20 in the
+    /// maps) aren't read: everything is pushed, the player and characters alike (assumed, from
+    /// m4l1a, where the pushers in the lurkers' cubbies throw the lurkers out into the bay).
+    pub fn push_at(&self, at: Vec3, height: f32) -> Option<Push> {
+        self.ents.iter().find_map(|e| {
+            if e.removed || !e.triggerable || !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany") {
+                return None;
+            }
+            let (min, max) = e.volume?;
+            let shift = e.origin - e.start_origin;
+            let (min, max) = (min + shift, max + shift);
+            if at.x < min.x || at.x > max.x || at.y < min.y || at.y > max.y || at.z + height < min.z || at.z > max.z {
+                return None;
+            }
+            let speed = e.key("speed").and_then(|s| s.trim().parse::<f32>().ok()).filter(|s| *s > 0.).unwrap_or(1000.);
+            if let Some(target) = e.key("target").filter(|t| !t.is_empty()).and_then(|t| self.lookup(t)) {
+                let goal = self.ents[target].origin;
+                let rise = goal.z - at.z;
+                let gravity = self.gravity.filter(|g| *g > 0.).unwrap_or(crate::movement::GRAVITY);
+                if rise > 1. && e.key("speed").is_none() {
+                    let time = (rise / (0.5 * gravity)).sqrt();
+                    let flat = (goal - at).truncate();
+                    return Some(Push::Throw((flat / time).extend(time * gravity)));
+                }
+                return Some(Push::Throw((goal - at).normalize_or_zero() * speed));
+            }
+            let (pitch, yaw) = match (e.key("angles").and_then(crate::interaction::vector), e.key("angle").and_then(|a| a.trim().parse::<f32>().ok())) {
+                (Some(a), _) => (a.x, a.y),
+                (None, Some(yaw)) => (0., yaw),
+                _ => (0., 0.),
+            };
+            let (pitch, yaw) = (pitch.to_radians(), yaw.to_radians());
+            Some(Push::Blow(vec3(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), -pitch.sin()) * speed))
+        })
+    }
+
+    /// A brush that breaks: it is gone, solid no more, and its `doexplosion` effect plays at
+    /// its middle. Its debris, `dmg` and earthquake aren't done.
+    pub(super) fn break_apart(&mut self, id: usize) {
+        let e = &self.ents[id];
+        if let Some(effect) = e.key("doexplosion").filter(|f| !f.is_empty()) {
+            let middle = e.model.and_then(|m| self.model_bounds.get(m)).map_or(Vec3::ZERO, |(lo, hi)| (*lo + *hi) * 0.5);
+            // A brush model's bounds are about its origin (none: the world's).
+            let at = e.origin + middle;
+            self.bursts.push((effect.replace('\\', "/"), at));
+        }
+        self.ents[id].removed = true;
+        self.collision_dirty = true;
+    }
+
     pub fn colliders(&self) -> Vec<Collider> {
         self.ents
             .iter()
@@ -801,6 +871,9 @@ impl World {
         }
         if class == "func_spawn" || class == "func_spawnoutofsight" {
             self.spawn_requests.push(id);
+        }
+        if self.ents[id].breaks_when_fired() {
+            self.break_apart(id);
         }
         if class == "func_door" {
             // A door's leaves share its name and open together, as linked doors do, unless the
@@ -1216,7 +1289,9 @@ impl World {
             let flags = e.key("spawnflags").and_then(|f| f.trim().parse::<i32>().ok()).unwrap_or(0);
             let touch = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple");
             let player_in = !(touch && flags & 1 != 0) && within(feet, reach);
-            let walker = if touch && flags & 8 != 0 { walkers.iter().find(|(_, at)| within(*at, 0.)).map(|(w, _)| *w) } else { None };
+            // A character's whole body counts too, as the player's does (a lurker thrown out of
+            // its cubby crosses the thin trigger that breaks the cubby's grate in a frame or two).
+            let walker = if touch && flags & 8 != 0 { walkers.iter().find(|(_, at)| within(*at, 15.)).map(|(w, _)| *w) } else { None };
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
             let ready = now >= e.next_fire;
@@ -2477,6 +2552,25 @@ mod tests {
         e.delay = 1.;
         e.once = class == "trigger_once";
         w.add(e)
+    }
+    #[test]
+    fn push_triggers_throw_toward_their_target_or_blow_along_their_angles() {
+        let mut w = world();
+        let pad = volume(&mut w, "trigger_pushany", "");
+        w.ents[pad].keys.insert("target".into(), "spot".into());
+        let mut spot = ent("spot");
+        spot.origin = vec3(0., 224., 12.);
+        w.add_named(spot);
+        let Some(Push::Throw(v)) = w.push_at(Vec3::ZERO, 92.) else { panic!("no throw") };
+        // At the top of its arc over the target.
+        let time = v.z / crate::movement::GRAVITY;
+        assert!((v.y * time - 224.).abs() < 1. && v.x.abs() < 0.01, "{v}");
+        assert!(w.push_at(vec3(0., 0., 200.), 92.).is_none(), "above it");
+        w.ents[pad].keys.remove("target");
+        w.ents[pad].keys.insert("angles".into(), "-15 270 0".into());
+        w.ents[pad].keys.insert("speed".into(), "800".into());
+        let Some(Push::Blow(v)) = w.push_at(Vec3::ZERO, 92.) else { panic!("no blow") };
+        assert!((v.length() - 800.).abs() < 0.1 && v.y < -700. && v.z > 100., "{v}");
     }
     #[test]
     fn scripts_read_angles_from_0_to_360() {

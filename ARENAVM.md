@@ -317,6 +317,19 @@ none is available here yet.
   conduits carry it) and 8 lets characters set it off (a console a teammate walks to, small doors
   creatures open). The other bits (4, 16, 32) aren't read. A trigger with no health that is
   marked `destructible` or `triggerondamage` (by the map or a script) goes off at the first hit.
+  A character sets one off with its whole body (15 units round its origin, as the player).
+- Push triggers (`trigger_push`, `trigger_pushany`) push the player and characters alike. One
+  with a `target` and no `speed` throws them in an arc that tops out at the target, as Quake 3's
+  jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
+  blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
+  `speed` it is 1000 (assumed); spawnflags aren't read. Thrown characters fly under gravity
+  until they land (m4l1a's cubby lurkers).
+- Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
+  past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
+  debris models, `dmg` and earthquake aren't done.
+- Player clips (`common/clip`) stop the player only and monster clips (`common/monsterclip`)
+  stop characters only; `moveclip` and `clipall` stop both. Before November 2026 characters were
+  stopped by player clips and walked through monster clips. Alice keeps her own rules.
 - Shots, beams, scans and characters' sight pass through player and monster clips that aren't also
   solid, as Quake 3's shot mask does (an inline model's clip brushes, such as a forcefield's, still
   stop them).

@@ -12,6 +12,8 @@ pub const PLAYER_HALF: Vec3 = Vec3::new(15., 15., 28.);
 pub const PLAYER_CENTER: Vec3 = Vec3::new(0., 0., 28.);
 // Solid plus player-clip. Water, triggers, and monster-only clips are not solid.
 const PLAYER_MASK: i32 = 1 | 0x10000;
+const PLAYER_CLIP: i32 = 0x10000;
+const MONSTER_CLIP: i32 = 0x20000;
 pub const LIQUID_MASK: i32 = 0x08 | 0x10 | 0x20;
 
 #[derive(Clone, Copy, Debug)]
@@ -520,6 +522,11 @@ pub struct World {
     hulls: Vec<Hull>,
     /// Hulls that stop bodies but not shots: player and monster clips with no solid contents.
     clip_only: Vec<bool>,
+    /// What stops each hull's bodies: solid, player clip and monster clip bits.
+    blocks: Vec<i32>,
+    /// The clip bits that don't stop the body moving now: monster clips for the player (the
+    /// default), player clips while characters move (`for_characters`).
+    passes: std::cell::Cell<i32>,
     tree: Option<Node>,
     pub brush_count: usize,
     pub patch_count: usize,
@@ -529,15 +536,25 @@ pub struct World {
 
 impl World {
     pub fn from_bsp(map: &Bsp) -> Result<Self> {
-        Self::from_bsp_mask(map, PLAYER_MASK)
+        // Games other than Alice also keep monster clips, which stop characters only.
+        let alice = crate::games::active().id == crate::games::GameId::Alice;
+        Self::from_bsp_mask(map, if alice { PLAYER_MASK } else { PLAYER_MASK | MONSTER_CLIP })
+    }
+    /// Move characters, not the player, until called again with false: player clips let them
+    /// through and monster clips stop them, as in the Quake 3 family.
+    pub fn for_characters(&self, on: bool) {
+        self.passes.set(if on { PLAYER_CLIP } else { MONSTER_CLIP });
     }
     /// Scripted actors use solid and monster-clip, not Alice's player-only clips.
     pub fn actor_world(map: &Bsp) -> Result<Self> {
-        Self::from_bsp_mask(map, 1 | 0x20000)
+        let world = Self::from_bsp_mask(map, 1 | MONSTER_CLIP)?;
+        world.for_characters(true);
+        Ok(world)
     }
     fn from_bsp_mask(map: &Bsp, mask: i32) -> Result<Self> {
         let mut hulls = Vec::new();
         let mut clip_only = Vec::new();
+        let mut blocks = Vec::new();
         let mut liquids = Vec::new();
         for index in map.world_brushes.clone() {
             let brush = &map.brushes[index];
@@ -581,6 +598,7 @@ impl World {
             if contents & mask != 0 {
                 hulls.push(hull);
                 clip_only.push(contents & 1 == 0);
+                blocks.push(contents & mask);
             }
         }
         let brush_count = hulls.len();
@@ -602,6 +620,7 @@ impl World {
                 ) {
                     hulls.push(hull);
                     clip_only.push(false);
+                    blocks.push(1);
                 }
             }
         }
@@ -630,6 +649,8 @@ impl World {
             brush_count,
             patch_count,
             clip_only,
+            blocks,
+            passes: std::cell::Cell::new(MONSTER_CLIP),
             min: map.world_min,
             max: map.world_max,
         })
@@ -742,10 +763,11 @@ impl World {
     pub fn ledge_trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let query = SweepBounds::new(start, end, half);
         let mut result = Trace::default();
+        let passes = self.passes.get();
         if let Some(tree) = &self.tree {
             tree.visit(&query, &mut |index| {
                 let hull = &self.hulls[index];
-                if query.overlaps(hull.bounds) {
+                if self.blocks.get(index).is_none_or(|b| b & !passes != 0) && query.overlaps(hull.bounds) {
                     clip_hull(hull, start, end, half, &mut result);
                 }
             });
@@ -920,6 +942,8 @@ impl World {
             brush_count: hulls.len(),
             patch_count: 0,
             clip_only: vec![false; hulls.len()],
+            blocks: vec![1; hulls.len()],
+            passes: std::cell::Cell::new(MONSTER_CLIP),
             hulls,
             tree,
             min: Vec3::splat(-10000.),
@@ -957,8 +981,10 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
         let b = p.normal.dot(end) - expanded;
         starts_out |= a >= 0.;
         ends_out |= b >= 0.;
-        // A start exactly on a face is allowed to move along it or out of it.
-        if a >= 0. && b >= a {
+        // A start exactly on a face is allowed to move along it or out of it. A move along a
+        // face it rests on, which rounding makes approach the face by a hair while staying
+        // outside it, misses the hull too: clipping it would stop the move dead at the start.
+        if a >= 0. && (b >= a || (b >= 0. && a - b < 1e-3)) {
             return;
         }
         if a < 0. && b < 0. {
@@ -1050,6 +1076,31 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_move_along_a_face_rounding_brings_closer_is_not_stopped() {
+        // A floor tilted a little, as m4l1a's catwalk grates are, and a body resting on it.
+        let n = vec3(0., 0.0712, 0.9975).normalize();
+        let hull = Hull { planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
+        let half = Vec3::new(15., 15., 28.);
+        let rest = n.abs().dot(half) / n.z + 0.02;
+        let start = Vec3::new(0., 0., rest);
+        let mut trace = Trace::default();
+        clip_hull(&hull, start, start + Vec3::new(2.5, 0., -0.00001), half, &mut trace);
+        assert!(trace.fraction >= 1. && !trace.start_solid, "{trace:?}");
+    }
+    #[test]
+    fn player_clips_stop_the_player_and_monster_clips_stop_characters() {
+        let mut w = World::fixture(&[(vec3(-10., -10., -10.), vec3(10., 10., 10.)), (vec3(90., -10., -10.), vec3(110., 10., 10.))]);
+        w.blocks = vec![PLAYER_CLIP, MONSTER_CLIP];
+        let half = Vec3::splat(1.);
+        let hits = |w: &World| (w.sweep(vec3(-30., 0., 0.), vec3(30., 0., 0.), half).fraction < 1., w.sweep(vec3(70., 0., 0.), vec3(130., 0., 0.), half).fraction < 1.);
+        assert_eq!(hits(&w), (true, false));
+        w.for_characters(true);
+        assert_eq!(hits(&w), (false, true));
+        w.for_characters(false);
+        assert_eq!(hits(&w), (true, false));
+    }
+
+    #[test]
     fn trigger_probe_is_inside_a_brush_in_a_disconnected_volume() {
         let world = super::World::fixture(&[
             (
@@ -1118,8 +1169,9 @@ mod tests {
         world.set_dynamic(vec![Collider::from_hulls(vec![wall])]);
         let mut player = crate::movement::Player::new(vec3(-1761.25, 1867.965, -508.66));
         player.velocity = vec3(97.96471, 83.96974, -200.);
+        // The tangent contact no longer stops the first sweep dead (a move along a face that
+        // stays outside it misses the hull); the landing must still settle cleanly.
         let trace = world.body_trace(player.feet, player.feet + player.velocity / 120.);
-        assert_eq!(trace.fraction, 0.);
         assert!(!trace.start_solid && !trace.all_solid);
         for _ in 0..1200 {
             player.tick(&world, crate::movement::Controls::default());

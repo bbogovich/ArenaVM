@@ -222,6 +222,8 @@ pub struct Actor {
     pub shots: u32,
     /// Its aim's spread now, for weapons whose spread narrows shot by shot.
     pub spread_now: Option<f32>,
+    /// Set going by a push trigger: its velocity, until it lands or hits something. Not saved.
+    pub thrown: Option<Vec3>,
     /// Events of clips that were left, handed back with the next ones.
     pending: Vec<ClipEvent>,
 }
@@ -267,6 +269,7 @@ impl Actor {
             weapon_ready: 0.,
             shots: 0,
             spread_now: None,
+            thrown: None,
             pending: Vec::new(),
             rig,
         }
