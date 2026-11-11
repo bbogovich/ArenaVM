@@ -1299,7 +1299,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if !status.is_empty() {
             draw_text(&status, 12., 46., 20., YELLOW);
         }
-        subtitles.draw(level.world.time);
+        // A screen a level script opened shows its own words (the prologue's scrolling pages, a
+        // conversation's question), so spoken lines aren't captioned over it as well. They keep
+        // their time and show again if they outlast it.
+        if !ui.stack.iter().any(|m| ui.scripted.contains(&m.name)) {
+            subtitles.draw(level.world.time);
+        }
         frame += 1;
         if let (Some(every), Some(path)) = (capture_every, &args.capture) {
             if frame % every as u64 == 0 {

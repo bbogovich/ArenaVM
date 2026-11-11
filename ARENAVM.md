@@ -364,6 +364,10 @@ none is available here yet.
   movement and look sticks fixed to the left and right stick; models in menus are
   drawn unlit. The save and load screens list saves in their own simple way. Multimatch
   is not supported.
+- Moving menu widgets: `mwc_moveto` moves start from the widget's rectangle, or from where a
+  `globalwidgetcommand <name> mwc_setposition x y` put it (the prologue's scrolling pages). While a
+  screen a level script opened is up, spoken lines aren't captioned over it (assumed: the game's
+  menus have no subtitle option, and such screens show their own words).
 - A scene whose script names a `skipthread` is skipped with Esc (or the drive's `skip`): that
   thread runs and is cleared. Which key the original uses isn't in the data (Esc assumed).
 - Saves can't be made during a scene. A character's AI restarts from the start of its state machine
