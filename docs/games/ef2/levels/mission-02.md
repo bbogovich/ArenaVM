@@ -5,7 +5,7 @@
 | Maps | 3, played in a fixed order with no branches |
 | Reached from | [`m1l3-borg_boss`](m1l3-borg_boss.md), the end of [Mission 1](mission-01.md) |
 | Leads to | [`ent-deck8`](ent-deck8.md), the first visit to the Enterprise |
-| ArenaVM status | `m2l0-sfa` and `m2l1-sfa` played to their exits in the real loop (`scripts/drives/`, November 2026); `m2l2-sfa` see its note. |
+| ArenaVM status | `m2l0-sfa` and `m2l1-sfa` played to their exits in the real loop (`scripts/drives/`, November 2026); `m2l2-sfa` driven as far as its barracks wave (see its note). |
 
 ## Maps in order
 

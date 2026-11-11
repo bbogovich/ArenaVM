@@ -1,0 +1,60 @@
+# m2l2-sfa played through the real game loop as far as it goes: ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive
+# The lift down, the first hallway fight and the second wave, Korban's vent, the flame-jet shaft
+# and the barracks junction panel, which starts an eleven-strong spawn wave. The player has not
+# survived that wave yet (see the level note).
+free
+wait 16
+go 3488 -880
+go 3488 -800
+go 3488 -360
+fire 3
+go 3488 -24
+fire 3
+wait 4
+fire 2
+go 3488 428
+fire 2
+wait 6
+fire 2
+wait 3
+fire 2
+wait 3
+fire 2
+wait 3
+fire 2
+wait 3
+fire 2
+# Korban opens the door and a second wave beams in behind, then he finds the vent.
+go 3488 124
+fire 2
+go 3488 -300
+fire 3
+wait 2
+fire 3
+wait 2
+fire 3
+go 3488 -472
+fire 3
+report 14
+go 3498 -520
+wait 12
+report 14
+go 3600 -420 crouch
+go 3738 -426 crouch
+# The vent: flame jets cycle 3 s on, 4 s off, crossed crouching.
+go 3920 -420 crouch
+go 3920 540 crouch
+go 4330 540 crouch
+go 4330 900 crouch
+go 4226 950 crouch
+wait 3
+go 4100 950 crouch
+go 4000 950
+go 3840 882
+# Out of plasma: the burst rifle, then to the barracks junction panel, solved by holding Use.
+weapon 3
+go 3500 880
+go 3240 800
+face 3198 720 160
+hold 12
+report 16

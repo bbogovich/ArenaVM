@@ -6,7 +6,7 @@
 | Reached from | [`m2l1-sfa`](m2l1-sfa.md), after the Telsia scene |
 | Leads to | [`ent-deck8`](ent-deck8.md), after the closing scene with Picard. Sets `game.globalMissionEnterprise` to 1 |
 | Script | `maps/m2l2-sfa.scr`, with global scripts for spawn waves, tricorder route puzzles and moving lifts |
-| ArenaVM status | Loads and runs its opening and first fights. Not played through; the staged check stopped before the final fight. |
+| ArenaVM status | Driven in the real loop to the barracks junction panel (`scripts/drives/m2l2-sfa.drive`, November 2026); the player doesn't survive the barracks wave yet. |
 
 ## What happens
 
@@ -103,6 +103,15 @@ cameras `m2l3_picard_shot1/2`), and several `m2l3` files are present but loaded 
 
 ## ArenaVM status
 
+- November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive`,
+  entered from `m2l1-sfa` or with `--map`): the lift down (its north doors are bound to the cab
+  and slid open by `globalAccelMove`, which needed bound entities to follow their own script
+  moves), the first hallway fight, Korban's door panel and the second wave, the vent he opens,
+  the flame-jet shaft crossed crouching, and the barracks junction panel (held Use solves the
+  route puzzle; `RepairDoorBarracks` completes). The panel starts an eleven-strong spawn wave
+  that kills the player at the panel, so the second lift, the great hall's bat'leth fight and
+  the Picard scene have not been driven. Plasma runs out in the first two fights; the drive
+  changes to the burst rifle.
 - `--arena-visit-check m2l2-sfa` (a staged check that moves the player trigger to trigger, not a
   play-through, and not in story order) stopped at 58 s with 5 triggers left and 3 threads waiting:
   `seqGreatHall_Showdown`, which appears to be waiting for Korban to come within 192 units of the
