@@ -89,6 +89,10 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # in the real loop it answers them instead of the player
     ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check
                                                     # a character's lip-sync row and face shape weights each frame
+    ARENAVM_TRACE_SHAPES=1 ARENAVM_TRACE_FACE=<targetname> ...  # also, for each of its rig's shapes, where it
+                                                    # moves the face at full weight (=vertices: every vertex)
+    ARENAVM_MORPH="morph_a-i 1 morph_brows-up 0.5" ARENAVM_LOOK=tuvok ARENAVM_FOV=5 arenavm --data <discs> --map <map> --frames N --capture out.png
+                                                    # pin every character's face to these shapes only, to look at them
     ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
                                                     # print the scene camera's position, angles and fov each frame
     ARENAVM_GOD=1 ARENAVM_GIVE=<tiki>,<tiki> ARENAVM_SWITCH=7 ARENAVM_FIRE=1 ARENAVM_TRACE_WEAPON=1 arenavm --data <discs> --map <map> --frames N
@@ -175,6 +179,11 @@ none is available here yet.
   than they appear to. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
   `notsolid` on spawning (effect emitters) isn't solid; otherwise its `setsize` isn't used, as it
   doesn't match its mesh.
+- Lip-sync: a `.lip` row's mouth shape is held at full weight until the next one, each shape
+  easing in at 14 a second (assumed). Shape offsets are in the frame of the bone each vertex is
+  weighted to, as the mesh's own offsets are. An expression a line names (`exp_Laugh`) lasts until
+  the next whole expression, `MORPH_Base`/`exp_Base`, or the end of the line; one that only moves
+  lids or brows goes on top. `exp_o_85` and other names no model defines do nothing.
 - A scene camera's field of view is horizontal across a 4:3 screen, as the games were made; a wider
   window keeps the 4:3 height and shows more at the sides. The letterbox bars (0.14 of the height
   each, assumed) then cover what they did on a 4:3 screen.
