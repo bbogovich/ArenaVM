@@ -415,6 +415,9 @@ pub struct Ui {
     pub scripted: std::collections::BTreeSet<String>,
     /// When each screen opened, for widgets that move.
     opened: BTreeMap<String, f64>,
+    /// Widgets put somewhere by `mwc_setposition`, by name: the place, and when. Their moves
+    /// start from there, then.
+    placed: BTreeMap<String, (f32, f32, f64)>,
     /// Which file holds each screen, by the name inside it: `gameoptions` is `menu_gameoption.urc`.
     files: Option<BTreeMap<String, String>>,
     /// The game's settings (`cvars`) that screens show and change, kept between runs.
@@ -644,6 +647,9 @@ impl Ui {
         match self.menu(assets, name) {
             Some(menu) => {
                 self.opened.insert(menu.name.clone(), clock());
+                for w in &menu.widgets {
+                    self.placed.remove(&w.name);
+                }
                 self.commands.extend(menu.on_show.iter().cloned());
                 self.stack.push(menu);
                 true
@@ -776,6 +782,9 @@ impl Ui {
                     let value = parts[2..].join(" ");
                     self.settings.set(&arg, &value);
                 }
+                "globalwidgetcommand" if parts.get(2).is_some_and(|p| p.eq_ignore_ascii_case("mwc_setposition")) => {
+                    self.placed.insert(arg.to_ascii_lowercase(), (number(&parts, 3), number(&parts, 4), clock()));
+                }
                 "globalwidgetcommand" => {
                     if parts.len() > 3 && parts[2].eq_ignore_ascii_case("title") {
                         self.titles.insert(arg.to_ascii_lowercase(), parts[3].clone());
@@ -866,7 +875,7 @@ impl Ui {
             self.focus = None;
         }
         let focus = if depth.is_some() { self.focus } else { None };
-        let since = (clock() - self.opened.get(&menu.name).copied().unwrap_or_else(clock)) as f32;
+        let opened = self.opened.get(&menu.name).copied().unwrap_or_else(clock);
         let mut hovered = None;
         for (index, w) in menu.widgets.iter().enumerate() {
             if !w.name.is_empty() && self.disabled.contains(&w.name) {
@@ -879,7 +888,10 @@ impl Ui {
                 continue;
             }
             let greyed = w.disabled_if.as_ref().is_some_and(|c| c.holds(&self.settings));
-            let (rx, ry) = moved(w, since);
+            let (rx, ry) = match self.placed.get(&w.name) {
+                Some(&(px, py, at)) => moved(w, (px, py), (clock() - at.max(opened)) as f32),
+                None => moved(w, (w.rect[0], w.rect[1]), (clock() - opened) as f32),
+            };
             let x = (ox + rx) * sx;
             let y = (oy + ry) * sy;
             let (width, height) = (w.rect[2] * sx, w.rect[3] * sy);
@@ -1258,10 +1270,11 @@ fn interactive(w: &Widget) -> bool {
     !w.commands.is_empty() || !w.server_thread.is_empty() || w.stay_pressed || (!w.cvar.is_empty() && matches!(w.kind.as_str(), "checkbox" | "slider"))
 }
 
-/// Where a moving widget is, some seconds after its screen opened. Each move takes the widget from
-/// where the last one left it to a new place over its time; a move of no time jumps.
-fn moved(w: &Widget, since: f32) -> (f32, f32) {
-    let (mut x, mut y) = (w.rect[0], w.rect[1]);
+/// Where a moving widget is, some seconds after it started from a place: its own rectangle when its
+/// screen opened, or where `mwc_setposition` put it. Each move takes the widget from where the last
+/// one left it to a new place over its time; a move of no time jumps.
+fn moved(w: &Widget, start: (f32, f32), since: f32) -> (f32, f32) {
+    let (mut x, mut y) = start;
     if w.moves.is_empty() {
         return (x, y);
     }
@@ -1449,6 +1462,22 @@ mod tests {
         assert!(!ui.open());
         ui.run(&mut assets, "map ent-training1", &mut out);
         assert_eq!(out, [vec!["map".to_owned(), "ent-training1".to_owned()]]);
+    }
+
+    #[test]
+    fn a_widget_set_somewhere_moves_on_from_there() {
+        let mut assets = Assets::fixture();
+        let mut ui = Ui::default();
+        let mut out = Vec::new();
+        ui.run(&mut assets, "globalwidgetcommand Scroll mwc_setposition 0 416\\n", &mut out);
+        assert!(out.is_empty());
+        let (x, y, _) = ui.placed["scroll"];
+        let w = Widget { moves: vec![(0., 75., 54.)], ..Widget::default() };
+        assert_eq!(moved(&w, (x, y), 0.), (0., 416.));
+        assert_eq!(moved(&w, (x, y), 27.), (0., 245.5));
+        assert_eq!(moved(&w, (x, y), 60.), (0., 75.));
+        // Without a place, the move starts from the widget's own rectangle.
+        assert_eq!(moved(&w, (w.rect[0], w.rect[1]), 27.), (0., 37.5));
     }
 }
 
