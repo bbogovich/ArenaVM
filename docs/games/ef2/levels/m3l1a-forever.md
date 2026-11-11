@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck1_bridge`](ent-deck1_bridge.md), end of Enterprise visit 1 (`maps/igm1/ent-deck1_bridge-mission1.scr` spawns the change of level) |
 | Leads to | [`m3l1b-forever`](m3l1b-forever.md), by script (`ChangeLevel`) |
 | Script | `maps/m3l1a-forever.scr`, with `maps/igm_common/ent_cin_igm247.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check spent its whole 45 s inside the two opening scenes and visited no trigger. |
+| ArenaVM status | Reached in the real loop from Enterprise visit 1 (November 2026); the opening scenes skip, the drive stops at the cargo bay's door panel, behind crates. |
 
 ## What happens
 
@@ -68,6 +68,16 @@ No fights are scripted on this map.
 
 ## ArenaVM status
 
+- November 2026, real game loop, arriving from the bridge at the end of the visit 1 drive (so
+  with the visit's game variables; that run's automatic save on arrival was used with
+  `ARENAVM_LOAD`): both opening scenes skip, `ExploreShip`, `RestoreGravity` and `ReroutePower`
+  show, and the team follows. No drive past the cargo bay yet: the door panel
+  `CargoBayDoor1Button` (1048, 1228, 64) sits in a pocket in the bay's north-east corner walled
+  in by crates. The 24-unit gap between the crates and the north wall is too narrow, and a
+  climb up the crate stack from the south (1136, 770) to (1136, 801) stops against a tall crate
+  at y 828. In low gravity (`physicsvar gravity 200`) a jump rises about 180 units, so the way in
+  is probably over the crate tops; `--arena-floor-map` with a high `ztop` shows a surface near
+  z 288 over the whole east side, which hides the crate tops. Not an engine fault found so far.
 - `--arena-visit-check m3l1a-forever` (a staged check that moves the player from trigger to
   trigger, not a play-through) stopped at 45 s with 29 triggers left and 27 threads waiting. The
   player was frozen for all 45 s: the Enterprise approach runs about 20 s and the level's own intro
