@@ -102,6 +102,9 @@ struct Motion {
     to_rot: Quat,
     start: f32,
     time: f32,
+    /// For something bound when the move began: its offset from what it is bound to then. The
+    /// move is made from there, so it goes on following what it is bound to.
+    bound_from: Option<Vec3>,
 }
 
 #[derive(Clone, Copy)]
@@ -1208,16 +1211,20 @@ impl World {
                         to_rot: turned_by(e.rotation, spin),
                         start: now,
                         time: e.move_time.max(0.001),
+                        bound_from: e.bound.map(|(_, offset)| offset),
                     });
                 }
             }
             if let Some(m) = e.motion {
                 let t = ((now - m.start) / m.time).clamp(0., 1.);
-                e.origin = m.from.lerp(m.to, t);
                 e.rotation = m.from_rot.slerp(m.to_rot, t);
                 moved = true;
-                if t >= 1. {
-                    e.motion = None;
+                // A bound thing's place is worked out with what it is bound to, below.
+                if m.bound_from.is_none() || e.bound.is_none() {
+                    e.origin = m.from.lerp(m.to, t);
+                    if t >= 1. {
+                        e.motion = None;
+                    }
                 }
             }
             if e.spin != Vec3::ZERO {
@@ -1234,9 +1241,20 @@ impl World {
             if let Some((parent, offset)) = self.ents[index].bound {
                 if parent < self.ents.len() {
                     let (origin, rotation) = (self.ents[parent].origin, self.ents[parent].rotation);
-                    if self.ents[index].motion.is_some() {
-                        // Moved by a script while bound (doors on a lift's cab): it keeps where
-                        // the move takes it, relative to what it is bound to.
+                    if let Some(m) = self.ents[index].motion.filter(|m| m.bound_from.is_some()) {
+                        // Moved by a script while bound (doors on a lift's cab, m4l1a's cart
+                        // tipping over as it runs): the move is made from where it was on what
+                        // it is bound to, which goes on carrying it, and it stays bound where
+                        // the move ends.
+                        let t = ((now - m.start) / m.time).clamp(0., 1.);
+                        let held = m.bound_from.unwrap_or(offset) + rotation.inverse() * (m.to - m.from) * t;
+                        self.ents[index].origin = origin + rotation * held;
+                        if t >= 1. {
+                            self.ents[index].bound = Some((parent, held));
+                            self.ents[index].motion = None;
+                        }
+                    } else if self.ents[index].motion.is_some() {
+                        // Bound after its move began: it goes where the move takes it.
                         let held = rotation.inverse() * (self.ents[index].origin - origin);
                         self.ents[index].bound = Some((parent, held));
                     } else {
@@ -2515,6 +2533,24 @@ mod tests {
         let mut w = World::default();
         w.player = w.add(ent("player"));
         w
+    }
+    #[test]
+    fn a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to() {
+        let mut w = world();
+        let cart = w.add(ent("cart"));
+        let body = w.add(ent("body"));
+        w.ents[body].origin = vec3(10., 0., 0.);
+        w.ents[body].bound = Some((cart, vec3(10., 0., 0.)));
+        w.ents[cart].move_time = 2.;
+        w.take_pending(cart).0 += Vec3::Y * 100.;
+        // The body tips over (a turn, no move) while the cart runs on.
+        w.ents[body].move_time = 0.5;
+        w.take_pending(body).1 += vec3(0., 0., -30.);
+        for _ in 0..25 {
+            w.tick(0.1, Vec3::ZERO, false);
+        }
+        assert!((w.ents[body].origin - vec3(10., 100., 0.)).length() < 0.5, "{}", w.ents[body].origin);
+        assert!(w.ents[body].motion.is_none());
     }
     #[test]
     fn queued_moves_add_up_and_take_the_set_time() {

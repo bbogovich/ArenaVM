@@ -562,6 +562,16 @@ pub fn command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value])
     let mut actor = world.ents[id].actor.take()?;
     let reply = run(world, assets, id, &mut actor, name, args);
     world.ents[id].actor = Some(actor);
+    // `suicide`: the character dies where it stands, as if killed (m4l1a's barricade Attrexian,
+    // whose death lets the chewer turn on the player).
+    if name == "suicide" {
+        if let Some(actor) = &mut world.ents[id].actor {
+            actor.immortal = false;
+            let health = actor.health.max(1.);
+            world.hurt_at(id, health, None, "suicide", None);
+        }
+        return Some(Reply::Value(Value::Float(0.)));
+    }
     reply
 }
 

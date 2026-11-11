@@ -6,7 +6,7 @@
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` spawns the change of level |
 | Leads to | [`m4l1b-attrexian_station`](m4l1b-attrexian_station.md), through a `trigger_changelevel` entity at the top of the end lift |
 | Script | `maps/m4l1a-attrexian_station.scr`, with `maps/m4/m4l1a_dialog.scr`, `maps/m4/m4l1a_intro.scr` and the shared `global_*` scripts |
-| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); the opening scenes play and the shuttle bay is driven to the walkway at its east end. The rest of the level has not been driven. |
+| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); driven in the real loop to the weapon dude's scene (`HelpAttrexian`); the escort, decompression, locker and lift are not yet driven. |
 
 ## What happens
 
@@ -97,6 +97,20 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   (-3605, 8915) and from (-3335, 8865), then a second jump off grate 2 as it drops, onto the
   walkway at x -2900. The player sometimes stopped dead on the tilted grate (fixed). Kept
   as a scratch drive for now.
+- From the walkway (November 2026, real loop): door 3's panel (-2704, 9888), the hallway east,
+  door 2's panel (-2100, 9932), on east through the door at x -880 to the corridor at x -612,
+  south to the power room's door (-690, 9508) and the cart puzzle (held Use, 6 s), which
+  restores the cart's power. The cart switch (-1134, 10138) brings the cart to the turntable;
+  the player jumps onto it (standing on its rim: the tub inside is only 2 units wider than the
+  body) and rides it south until it derails. The cart's body stopped following the cart when
+  the script tipped it, leaving the rider behind (fixed). Then south along the track, east
+  through the room at y 7600, north up the corridor at x -612 to the ladder (-416, 8960), and
+  along the upper floor (z 64) to the barricade (-664, 7584). Its Attrexian's `suicide` did
+  nothing (fixed), and the door at x -880 (`jimmyjuicer`) never opened (fixed: its model has
+  an origin brush). The weapon dude's scene plays and shows `HelpAttrexian`. Health ran low
+  (35) on the way; the phaser does most of the killing. Not yet driven: the escort, the
+  decompression (whose push triggers blow at up to 3000 units a second; whether they push the
+  player in the original is not known), the weapons locker and the lift.
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five

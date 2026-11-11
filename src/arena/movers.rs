@@ -163,6 +163,10 @@ impl Movers {
             let (min, max) = (model.min, model.max);
             match class {
                 "func_door" => {
+                    // A model with an origin brush keeps its bounds about that origin, not where
+                    // it stands (m4l1a's `jimmyjuicer` door): its brushes say where it is.
+                    let collider = Collider::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?;
+                    let (min, max) = collider.extent().unwrap_or((min, max));
                     let direction = direction(float(e, "angle").unwrap_or(0.));
                     let flags = e.get("spawnflags").and_then(|f| f.parse::<u32>().ok()).unwrap_or(0);
                     result.doors.push(Door {
@@ -180,7 +184,7 @@ impl Movers {
                         auto: flags & DOOR_AUTO_OPEN != 0,
                         locked: e.contains_key("lock"),
                         requested: false,
-                        collider: Collider::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?,
+                        collider,
                     });
                 }
                 "trigger_changelevel" => {

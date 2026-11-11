@@ -231,16 +231,19 @@ none is available here yet.
 - A character close in front of the player (within 96 units, 60 degrees each side of where the
   player faces, both assumed) is `IN_THE_WAY`; `MoveFromConeOfFire` steps it 96 units aside, or
   on ahead in a corridor.
-- Something bound to a mover (`bind`) follows it and turns as it turns; moved by a script of its
-  own while bound (doors on a lift's cab), it goes where that move takes it and stays bound
-  there. A script origin starts at its map angles.
+- Something bound to a mover (`bind`) follows it and turns as it turns; moved or turned by a
+  script of its own while bound (doors on a lift's cab, m4l1a's cart tipping as it runs), the
+  move is made from where it was on the mover, which goes on carrying it, and it stays bound
+  where the move ends. Before November 2026 it stood still in the world for the move and was
+  left behind. A script origin starts at its map angles.
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
-- Doors: spawnflag 64 opens a door as someone comes near; a door with spawnflag 32 stays open
+- Doors: spawnflag 64 opens a door as someone comes near (a door whose model has an origin
+  brush is found where its brushes are; such doors never opened before November 2026); a door with spawnflag 32 stays open
   until a script closes it (both inferred from how the maps and scripts use them: every door a
   script both opens and closes has 32); others close after their `wait` (3 s without one).
 - A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
@@ -323,7 +326,7 @@ none is available here yet.
   jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
   blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
   `speed` it is 1000 (assumed); spawnflags aren't read. Thrown characters fly under gravity
-  until they land (m4l1a's cubby lurkers).
+  until they land (m4l1a's cubby lurkers). `suicide` kills the character it is aimed at.
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
   past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
   debris models, `dmg` and earthquake aren't done.
