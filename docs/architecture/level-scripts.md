@@ -211,7 +211,7 @@ Academy's turbolifts run (`9b80be6`, `83d2152`):
 |---|---|---|
 | A `script_origin` starts at its map angles | `World::new` gives `script_origin` entities the rotation of their `angles` (or `angle`) key (`map_angles`); other entities' angles are read elsewhere | `m2l1`'s lecture hall cab turns 180 degrees between stops by turning the pivot it is bound to; `getangles` read 0, so the pivot never turned |
 | A bound entity turns as its parent turns | `Ent::bound_turn` holds the parent's rotation when last followed (set by `bind`); when the parent has turned since, the child turns by the difference. Kept in saves (`EntState::bound_turn`; older saves load unturned) | The cab stayed facing one way while its pivot turned |
-| A bound, turned inline model collides turned | `Ent::placed` turns its collider by its rotation about where the map put it (`Collider::placed`, [collision](collision-movement.md#turned-inline-models)), cached per rotation (`Ent::turned`); `World::colliders`, `solid_at` and the rider test use it. Spinning props and unbound entities stay translated only | The turned cab's back wall stood across the doorway at the top |
+| A bound, turned inline model collides turned | `Ent::placed` turns its collider by its rotation about where the map put it (`Collider::placed`, [collision](collision-movement.md#turned-inline-models)), cached per rotation (`Ent::turned`); `World::colliders`, `solid_at` and the rider test use it. Spinning props stay translated only; since `38f7dc8` an unbound brush model a script turned is turned too, other unbound entities stay translated only | The turned cab's back wall stood across the doorway at the top |
 | A bound entity follows its own script move | While a bound entity has motion under way (`Ent::motion`), its bind offset is recomputed from where the move has taken it, instead of the move being undone | `m2l2`'s first lift binds its north doors to the cab, then slides them open with a script move; they never moved, and the player was shut in at the bottom |
 
 ```mermaid
@@ -375,6 +375,15 @@ Commands added in 0.9.3's commits:
 `physicsvar` and `useentity` are also in `LATER`, so on an entity that doesn't handle them they
 are counted as deferred rather than unknown.
 
+Changed in 0.9.4's commits ([scripted turns](../features/scripted-turns.md)):
+
+| Command | Change | Since |
+|---|---|---|
+| `rotateXup`/`down`, `rotateYup`/`down`, `rotateZup`/`down` | Add to the entity's own pitch, yaw and roll (`Ent::pending` holds the turn as degrees; `turned_by` adds them when the move starts), so pitch and roll turn it about its own axes, not the world's. Deck 7b's shuttle ramp, facing south, now lowers its far end | `3e10cb3` |
+| `getAngles` | Answers each angle from 0 to 360 (`script_angles`); `m4l1a`'s brace loop turns until its roll is below 350 | `38f7dc8` |
+| Any turning move on a brush model | The brush collides turned (`Ent::placed` turns entities with a brush model as well as bound ones) | `38f7dc8` |
+| `createcinematic` after a load | The object restored from a save reads its `.cin` again (`World::read_cinematic`), so `beginCinematic` plays ([saves](../features/saves.md)) | `9060cfa` |
+
 ### Deaths and spawners
 
 `killthread`, `setgroupid` and `groupdeaththread`, whether from the map or a script, are entity
@@ -438,6 +447,8 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::firing` | `world.rs` | Entities the current fire chain passes through (loop guard) |
 | `World::arrive`, `start_threads` | `world.rs` | Arrival at a named or default player start; queued threads |
 | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow` | `world.rs` | Death and group death threads; case-insensitive keys; destroyed triggers; things following paths |
+| `Ent::pending`, `turned_by`, `script_angles`, `World::moved_by_script` | `world.rs` | A move asked for and not started (offset, and turn as pitch-yaw-roll degrees, `3e10cb3`); adding a turn to an entity's own angles; angles as scripts read them, 0 to 360 (`38f7dc8`); whether a script is moving an entity (`38f7dc8`) |
+| `World::create_cinematic`, `World::read_cinematic` | `acting.rs` | A cinematic object and its `.cin`, read again for one restored from a save (`9060cfa`) |
 | `World::hurt`, `World::aim_point` | `acting.rs` | Damage and death; the aim hook's target |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
 | `show_prop`, `Ent::prop`, `World::new_props` | `acting.rs`, `world.rs` | A model with no skeleton made in play, to be drawn; those the renderer hasn't built yet (since `09d4e3d`) |
@@ -530,7 +541,11 @@ impl World {
     pub fn full_bright(&self) -> bool;                    // the mode showing has useFullBright
     pub fn toggle_night_vision(&mut self);                // on: the tricorder's mode is cleared
     pub fn call_volume_for(&self, who: usize) -> Option<usize>;   // be65fb2
+    pub fn read_cinematic(&mut self, assets: &mut Assets, key: &str) -> Cin;   // acting.rs; for a restored object (9060cfa)
+    pub fn player_switch_weapon(&mut self, by: i32, slot: Option<usize>);      // not in a disableinventory vehicle (1380a29)
 }
+fn turned_by(rotation: Quat, by: Vec3) -> Quat;   // pitch, yaw, roll degrees added to the entity's own angles (3e10cb3)
+fn script_angles(rotation: Quat) -> Vec3;         // getAngles: pitch, yaw, roll from 0 to 360 (38f7dc8)
 pub fn parse_view_modes(text: &str) -> BTreeMap<String, ViewModeDef>;   // global/viewmodes.txt
 pub struct ViewModeDef { pub full_bright: bool, pub shown_outside: bool }
 pub const NIGHT_VISION: &str = "nightvision";
@@ -617,6 +632,8 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |
 | A shot target (a conduit, a coupling) takes hits and nothing runs | Does it have a `health`, or `destructible`/`triggerondamage`? Since `8a7088c` a trigger with either mark and no health goes at the first hit; one with neither isn't shootable. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
+| A ramp or brace a script turns rolls the wrong way, or a script's angle loop stops at once | Since `3e10cb3` `rotateX`/`rotateZ` moves turn about the entity's own axes; since `38f7dc8` `getAngles` answers 0 to 360. `ARENAVM_TRACE_PRINT=1` shows what the script prints of its angles ([scripted turns](../features/scripted-turns.md)) |
+| A scene after a load fades to black and never plays | A cinematic object made by `createcinematic` reads its `.cin` again on load since `9060cfa`; before, `beginCinematic` did nothing after a load |
 | A brush that should start hidden or passable doesn't | Its `hide` or `notsolid` map key (since `4fb4bb2`); the F8 dump shows its keys. |
 | `useentity on <path>` in the script check's unknown commands | The thing's model definition has no `classname StationaryVehicle`, so it isn't taken as a vehicle. |
 | An Enterprise turbolift goes nowhere | Since `c0ccc52` the `map` command sets the deck's `trigger_changelevel` destination; the F8 dump shows the entity's `map` key. |

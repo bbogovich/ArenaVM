@@ -58,6 +58,7 @@ sequenceDiagram
         T->>B: think (every 0.1 s, within 4000 units of the player, AI on, no cinematic)
         B->>B: rules → next state; behaviour → walk, face, play clip; torso volley (aim, pre-fire, fire, post-fire)
         T->>A: walk along route at the clip's travel speed
+        T->>A: left in the air with AI on and nothing holding it: fall towards the floor at 600 units/s (assumed, since 38f7dc8)
         T->>A: advance tracks → clip events (sounds, speech, morphs, weapon changes, shots via brain::fire, blows, anim, effects)
         T->>A: face: morph targets, lip-sync, blink; head turns to target
         T->>A: skin (only within 6000 units of the camera, DRAW_DISTANCE)
@@ -184,6 +185,16 @@ Since `3947729`, `c8c725d`, `be65fb2` and `bf08712` teammates ride lifts with th
 | `MoveFromConeOfFire` | Walks 96 units to the first clear of: away from the player's line, the other side, the two diagonals ahead, straight ahead; fails if none is clear |
 | Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. **Inferred** from `m3l2`; distances and speed **assumed**; not verified in a real run ([pushing characters aside](../features/pushing-characters.md)) |
 
+### Characters left in the air
+
+Since `38f7dc8`, in `acting::think` after the walk and before the turn, a character with its AI
+on and a state machine, not walking, not bound, not on a script move (`World::moved_by_script`),
+shown and alive, with a floor within 4096 units below and no footing within 2 units, sweeps its
+body box (`BODY_CENTER`, `BODY_HALF`) down by `FALL_SPEED` (600 units a second, **assumed**) times
+the frame time and stops where the sweep does. It is for flying creatures that the scripts' fly-in
+(`globalFlyin_SpawnLaunch`) spawns where their flight ends, in the air (`m4l1a`'s shuttle bay);
+the flight itself isn't played ([characters left in the air](../features/falling-characters.md)).
+
 ### Health and sight from the gameplay database
 
 Since `2c54ed7`, `give_body` looks up the definition's last `archetype` in `World::gameplay`
@@ -305,7 +316,8 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `World::hurt`, `hurt_at`, `body_colliders`, `walker_near` | `script/acting.rs` | Harm, bodies for collision, door sensing |
 | `World::died` | `script/world.rs` | Death and group death threads |
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
-| `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
+| `World::create_cinematic`, `read_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics; `read_cinematic` reads a `.cin` again for an object restored from a save (since `9060cfa`) |
+| `FALL_SPEED` (600) | `script/acting.rs` | How fast a character left in the air falls (**assumed**, since `38f7dc8`) |
 | `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` waits for `weapon_ready`, aims with the hold's spread, tests each pellet against `TARGET_BOX` and shows the shot with `fx::weapon_fire` (since `5940b9d`); `think` does nothing while `World::ai_held` |
 | `Hold`, `Hold::read`, `Volley`, `Phase`, `Context::volley` | `script/brain.rs` | The gameplay database's `Hold<archetype>` and the `torsoAimAndFireWeapon` volley it drives (since `5940b9d`) |
 | `SPREAD_SCALE` (0.0002), `TARGET_BOX` (32 × 92) | `script/brain.rs` | Radians of aim error a unit of spread; the box a character's bullet must meet (both **assumed**, `5940b9d`) |
@@ -408,6 +420,7 @@ command, so the general handling in `world::Binding` applies.
 | What are the characters in a level doing? | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` prints `acting::report` every 5 s for 90 s. |
 | Counts across all levels | `--arena-script-check` prints characters, those with state machines, those fighting at the end, and levels that played a cinematic. |
 | A teammate blocks a doorway | Is it `pushable` and not `actor_type` `enemy`? It gives way only while the player walks into it within 34 units across ([pushing characters aside](../features/pushing-characters.md)). |
+| A creature hangs in mid-air | Since `38f7dc8` it falls to a floor below if its AI is on and nothing holds it; one bound, walking, moved by a script, hidden, dead, with AI off or with no floor within 4096 units below stays ([characters left in the air](../features/falling-characters.md)) |
 | A character stands still | Its behaviour may have no stand-in, or a condition is about something not implemented (false). AI off (`ai_off`) or a script clip (`scripted_until`) also hold it. |
 | A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
 | A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one, or when the model is neither skeletal nor an item.) |

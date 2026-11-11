@@ -24,15 +24,19 @@ its arrival to the holodeck lesson in `ent-training_weap1`, and since `574e002` 
 and back to deck 8. Since `c0ccc52`, run chained from `m2l2`'s route, it plays the whole visit:
 back on deck 8 as it was left ([levels kept across level changes](kept-levels.md)), the lift to
 deck 7a for Jurot and Chell, the lift to the bridge, and Picard's scene into `m3l1a-forever`.
-Mission 3 is driven in part. `m3l1a-forever` (`23839b1`) plays from that arrival to its exit
-into `m3l1b-forever`, once the level's low gravity ([level gravity](gravity.md)), airlock doors
-that wait for the script and the airlock clip's `notsolid` key ([doors](doors.md)) were in;
+Mission 3 followed. `m3l1a-forever` (`23839b1`) plays from that arrival to its exit into
+`m3l1b-forever`, once the level's low gravity ([level gravity](gravity.md)), airlock doors that
+wait for the script and the airlock clip's `notsolid` key ([doors](doors.md)) were in;
 `m3l1b-forever` (`006d78a`, with `ARENAVM_AIM`) plays to its turbolift into `m3l2-forever` with no
 engine change; and `m3l2-forever` (`8f0a71b`, with `ARENAVM_AIM`) plays from its turbolift, whose
-two door leaves now open together, to the bridge, whose scene completes `RetrieveLogs`. **The
-route stops there:** no way from the bridge to the transporter room has been found, so mission 3
-does not reach its exit, and Enterprise visit 2 and mission 4 have not been reached in the real
-loop (see [Why](#why)).
+two door leaves now open together, to the bridge, whose scene completes `RetrieveLogs`, and since
+`ece5ff1` on to its end: crouching through the low tunnels to the force fields' button, the
+transporter room, and the timed run back to the bridge into `ent-deck1_bridge`. So **mission 3
+plays through in the real loop.** `ent-deck1-visit2` (`3e10cb3`, with `ARENAVM_AIM`) plays
+Enterprise visit 2 from there: the debrief, deck 7b's shuttle bay, Chell, the shuttle repair
+(holding Use on the console stands in for the minigame) and the departure into
+`m4l1a-attrexian_station`. **Mission 4 is reached, not driven:** `m4l1a` plays its opening and
+the start of the shuttle-bay fight, and no route yet climbs out of the bay (see [Why](#why)).
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -157,7 +161,7 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`, to the bridge only) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`; to its end since `ece5ff1`), `ent-deck1-visit2.drive` (since `3e10cb3`) |
 
 ## Why
 
@@ -277,14 +281,46 @@ flowchart LR
       passes Franklin's scene, goes round the middle of the deck (north through the doors at
       (-1104, 2396)) to the Jefferies tube entrance by (-168, 3356), through the tubes (button
       doors at (-256, 3502) and (-252, 4290)) and up the floor hatch into the bridge's east wing;
-      the bridge scene (skipped) completes `RetrieveLogs` and shows `RescueCrew`. **It stops
-      there.** No way to the transporter room (-1296, 691) was found: the hall at y 2064 is closed
-      by fallen wall that moves aside only in the rescue phase; the passage north of it holds a
-      force field whose button is on the far side of that wall; the hidden room's door is locked
-      until the rescue phase; and the corridor past Franklin's blast stays closed. Not yet
-      checked: whether `brokehall_hiddenroom_door2` (a `func_explodeobject`) can be shot open from
-      the room north of it, and whether the hole beside the force fields can be crossed. Assumed
-      not an engine fault until those are ruled out (level note `m3l2-forever.md`).
+      the bridge scene (skipped) completes `RetrieveLogs` and shows `RescueCrew`. From
+      `8f0a71b` the route stopped there, no way to the transporter room (-1296, 691) having been
+      found; since `ece5ff1` it goes on. Back down the west side of the deck to the broken hall at
+      y 2064, force fields close it west of x -1482; a low tunnel on its north side at x -1384
+      (about 70 units high: crouch) leads into crew quarters, and a second tunnel at x -1768 back
+      down into the hall between the fields, beside their button (-1695, 1937), which drops them.
+      The earlier block was not crouching, not an engine fault. Teammates don't follow through
+      the tunnels. The hall goes on west and round the west corridor to the transporter room,
+      whose console plays `m3l2-trans` (its end thread completes `RescueCrew`, shows
+      `RescueChell` and starts the 180 s timer). The run back goes up the west corridor and into
+      the hall as far as x -1924, which runs the collapse that blows the side door at
+      (-2156, 2188) open, then through it, the quarters and the now unlocked hidden room's door,
+      the north corridor and round to the bridge, where the closing scene changes level to
+      `ent-deck1_bridge` with about 107 s of the timer left. The fallen wall and the hidden room's
+      door are the rescue phase's way back, not the way out. Two things had to change: steering
+      diagonally through a sliding door caught the open leaf's edge (the doors at (-1664, 752)
+      and (-2392, 948) open only 80 units), so the drive goes through door middles; and a
+      cinematic object restored from a save had lost its `.cin`, so the transporter scene froze
+      the player behind a black fade after a load until `9060cfa` ([saves](saves.md)).
+    - `ent-deck1-visit2` (`3e10cb3`, with `ARENAVM_AIM`): the bridge's debrief (skipped), Chell's
+      call showing `IGM2GoToShuttleBay`, the east turbolift to deck 7b, the corridors to the bay
+      3 gallery, bay lift 3 down, three talks with Chell (the third starts the shuttle's fault
+      and its 80 s countdown), up the shuttle's rear ramp, round the cabin's side aisle to the
+      left console, `hold` on it with the tricorder (the modulation minigame's stand-in)
+      completes `IGM2RepairShuttle` about 21 s into the countdown, back down the ramp to
+      `triggerBehindShuttle`, whose departure scene (skipped) launches
+      `m4l1a-attrexian_station`. The ramp couldn't be climbed until `3e10cb3` turned
+      `rotateXdown` about the ramp's own pitch axis; before, it rolled the ramp sideways
+      ([scripted turns](scripted-turns.md)).
+    - `m4l1a-attrexian_station`, reached from the visit 2 drive: the Enterprise and landing
+      scenes play (the second can't be skipped in the drive; about 60 s), `CommandCenter` and
+      `FindDallasCrew` show and the bay wave starts. The flying lurkers hung in the air where
+      their flight ended and the fallen brace barely moved, both fixed in `38f7dc8`
+      ([characters left in the air](falling-characters.md), [scripted turns](scripted-turns.md));
+      the lurkers that come down are shot with `ARENAVM_AIM`, and two in cubbies behind grates
+      never come out. **No route goes on from there.** The way out is a climb: the crate stack in
+      the bay's south-west corner, the fallen brace (`busted_brace1`) and the catwalk at about
+      z -200. Attempts so far step off the crates onto the lower braces and fall, or are knocked
+      off by a lurker; that the brace's top is reachable from the crates with a jump is assumed,
+      not checked (level note `m4l1a-attrexian_station.md`).
     - `m2l2`'s barracks and great hall (`5940b9d`, `af83148`): characters fired far too often (a
       mercenary about 20 shots a second, the barracks Romulans about 9 between them) at a fixed
       50% hit chance, so the barracks wave killed the player at the panel.
@@ -326,7 +362,9 @@ flowchart LR
 | `ARENAVM_AIM=1`, `m2l2-sfa.drive` and `ent-deck8-visit1.drive` joined into one drive, `--map m2l2-sfa --frames 200000`, no god mode | `ent-deck8` loads; after the lesson `Back to ent-deck8 as it was left`, the holodeck objective completes and the rifle is taken back; `ent-deck7a` loads, `IGM1VisitLockers` and `IGM1VisitBreifing` complete and `IGM1GoToBridge` shows; `ent-deck1_bridge` loads; Picard's scene skipped; `m3l1a-forever` loads (at `c0ccc52`) |
 | `ARENAVM_LOAD=auto ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive arenavm --data <discs> --frames 200000` after that run | Starts at `m3l1a-forever`'s arrival; the opening scenes skip; the cargo bay panel, the tube doors, the shaft jump, the gravity unit (`RestoreGravity`), the turbolift roof and the airlock; the team comes in and `m3l1b-forever` loads, no teleports (at `23839b1`) |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l1b-forever.drive`, from `m3l1b`'s arrival | No step given up; the lounge's far door shot open after the wait, engineering's console restores power, the Picard scene skipped, the turbolift's power unit; `m3l2-forever` loads (at `006d78a`) |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive`, from `m3l2`'s arrival save | Both turbolift leaves open; Franklin's scene; the tubes and the hatch; the bridge scene skipped, `RetrieveLogs` completes and `RescueCrew` shows. The drive ends on the bridge: the level does not reach its exit (at `8f0a71b`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive`, from `m3l2`'s start | Both turbolift leaves open; Franklin's scene; the tubes and the hatch; the bridge scene skipped, `RetrieveLogs`; the crouch tunnels and the fields' button; the transporter scene, `RescueCrew` done and `RescueChell` shown; the run back; `ent-deck1_bridge` loads with about 107 s of the 180 s timer left (at `ece5ff1`; at `8f0a71b` the drive ended on the bridge) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit2.drive`, from the arrival after `m3l2` | `IGM2GoToShuttleBay` and `IGM2RepairShuttle` complete (about 21 s of the 80 s countdown used); `m4l1a-attrexian_station` loads (at `3e10cb3`) |
+| The two drives chained, from `m3l2`'s start save | `m3l2`, visit 2 and into `m4l1a` without a teleport (regression run at `38f7dc8`) |
 | A drive with `save <name>`, then `ARENAVM_LOAD=<name>` | The second run starts where the first saved |
 | `ARENAVM_TRACE_PRINT=1` with any drive | `script print <time> <text>` for each script `print` |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
@@ -353,7 +391,10 @@ gate; `0af9468` changed only docs, after three real-loop runs from `m3l1a`'s arr
 `23839b1` ran the `m3l1a` route from its arrival save to `m3l1b`'s load, `006d78a` the `m3l1b`
 route to `m3l2`'s load and `8f0a71b` the `m3l2` route to the bridge, each in the real loop; those
 three changed only routes and level notes, and the engine changes they needed (`ee84af6`,
-`4fb4bb2`, `7eb72a5`) each passed the gate. The `m2l2` routes were planned with
+`4fb4bb2`, `7eb72a5`) each passed the gate. `ece5ff1` ran the whole `m3l2` route from the level
+start to `ent-deck1_bridge` and `3e10cb3` the visit 2 route into `m4l1a`, each once in the real
+loop, no teleports or god mode; `38f7dc8` ran both chained from `m3l2`'s start save as a
+regression. Each passed the gate, as did `9060cfa`, the fix `m3l2` needed. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

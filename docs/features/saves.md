@@ -37,6 +37,12 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
   `pushable` flag ([level gravity](gravity.md), [turrets](turrets.md),
   [pushing characters aside](pushing-characters.md)). A save made before `4fb4bb2` keeps the door
   and clip state of its time ([doors](doors.md)).
+- **Cinematics made in play** (since `9060cfa`): a cinematic object made by a script's
+  `createcinematic` is saved by its name only (`cinematic:<name>`). `savestate::apply` now reads
+  the `.cin` again from that name (`World::read_cinematic`, the same reader `createcinematic`
+  uses), so `beginCinematic` on it plays after a load. Before, the restored object had no
+  cinematic data, `beginCinematic` did nothing, and a scene that faded to black first held the
+  player there for good: `m3l2`'s transporter room scene froze after a load.
 - **Also saved** since `1bedc2a` and `360c147`: the secrets taken this game and the level's
   secret areas found ([secrets](secrets.md)), and the sounds entities loop. Since `33c204b`: a
   conversation choice still waiting for its answer, asked again on load
@@ -51,9 +57,10 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/savestate.rs` | `Save` (`setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply`, `home`, `folder`, `write`, `read`, `list` |
+| `src/arena/script/savestate.rs` | `Save` (`setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply` (cinematic objects' files read again since `9060cfa`), `home`, `folder`, `write`, `read`, `list` |
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
 | `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars` |
+| `src/arena/script/acting.rs` | `World::create_cinematic`, `World::read_cinematic` (since `9060cfa`) |
 | `src/arena/viewer.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
 | `src/arena/drive.rs` | `Step::Save`, `Controls::save` |
 
@@ -72,6 +79,8 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
   arriving dropped it (`c0ccc52`'s commit message), so the arrival never ran.
 - **Starting checks from a save.** A route late in a chain (`m3l1a` after `m2l2` and visit 1) can
   be tried again from its arrival save instead of replaying the levels before it.
+- **Content read again, not stored.** A cinematic's `.cin` is game content, so the save keeps its
+  name and the load reads the file from the discs, as the level's own data is (`9060cfa`).
 - **Atomic write.** A crash mid-save leaves the previous save intact.
 
 ## How to test
@@ -83,6 +92,7 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
 | `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`, and driven to its exit in `23839b1`) |
 | A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |
+| In `m3l2-forever`, save outside the transporter room, load, and use the console | `m3l2-trans` plays to its end thread: `RescueCrew` done, `RescueChell` shown (how `9060cfa` was checked) |
 
 Known gaps: no saving during scenes; a character's state machine restarts from its first state
 on load; moving platforms and script motion in progress finish at once when loaded. Player-facing

@@ -28,8 +28,20 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `04bf04d` (0.9.3; `scripts/check.sh` has not changed since
-`7e1b76e`). `ee84af6`, `4fb4bb2`, `7eb72a5` and `7f46d71` each passed it; `23839b1`, `006d78a`
+The gate is unchanged at `9da9435` (0.9.4; `scripts/check.sh` has not changed since
+`7e1b76e`). Each of `9060cfa`, `ece5ff1`, `1380a29`, `3e10cb3` and `38f7dc8` passed it;
+`9da9435` changed only the version. They were also checked in the real game loop: `9060cfa` by
+using `m3l2`'s transporter console from a save made outside the room, which played `m3l2-trans`
+to its end thread (`RescueCrew` done, `RescueChell` shown); `ece5ff1` by one run of the whole
+`m3l2` drive from the level start with `ARENAVM_AIM`, no teleports or god mode, to
+`ent-deck1_bridge` with about 107 s of the 180 s timer left; `3e10cb3` by one run of the visit 2
+drive, which completed `IGM2GoToShuttleBay` and `IGM2RepairShuttle` (about 21 s of the 80 s
+countdown used) and loaded `m4l1a` ([scripted turns](features/scripted-turns.md)); and `38f7dc8`
+by the bay lurkers coming down and being shot, the brace loop running to 348.8, and a regression
+run from `m3l2`'s start save through visit 2 into `m4l1a` without a teleport
+([characters left in the air](features/falling-characters.md)). `1380a29` was checked by unit
+tests only: reaching `m6-exterior`'s stage 2 needs its stage 1 played ([turrets](features/turrets.md)).
+At `04bf04d` (0.9.3) the gate was likewise unchanged. `ee84af6`, `4fb4bb2`, `7eb72a5` and `7f46d71` each passed it; `23839b1`, `006d78a`
 and `8f0a71b` changed only drive routes and level notes, and `04bf04d` only the version. They
 were also checked in the real game loop: `ee84af6` by `m3l1a`'s drive jumping the turbolift shaft
 from the south room (z 0) to the north ledge (z 192) ([level gravity](features/gravity.md));
@@ -99,8 +111,12 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 836 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 127 of them
-(at `04bf04d`: `ee84af6` added `physicsvar_sets_the_players_gravity` and, outside `src/arena`,
+About 841 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 132 of them
+(at `9da9435`: `38f7dc8` added `a_character_left_in_the_air_falls_to_the_floor` and
+`scripts_read_angles_from_0_to_360`; `3e10cb3` added `a_pitch_turn_is_about_the_entitys_own_axis`;
+`1380a29` added `the_model_turns_to_where_the_view_looks` and
+`a_vehicle_with_no_inventory_keeps_the_player_to_its_weapon`, and extended the vehicle-reading
+test with `disableinventory`; `9060cfa`, `ece5ff1` and `9da9435` added none. At `04bf04d`, 127 of 836: `ee84af6` added `physicsvar_sets_the_players_gravity` and, outside `src/arena`,
 `a_script_gravity_scales_the_jump` in `src/movement.rs`; `4fb4bb2` added
 `a_toggle_door_stays_open_and_others_keep_their_wait` and
 `map_keys_notsolid_and_hide_start_a_brush_that_way`; `7eb72a5` added
@@ -129,14 +145,14 @@ test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence, a script's gravity scaling the jump (since `ee84af6`) |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread`, a vector's components read as `v_x` (since `75ee751`) |
-| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, a call volume waiting for everyone it names, a second `moveto` not overshooting, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls, a script's `map` pointing a level change elsewhere and a level's setup depending on the `game.` variables it only reads, less the flags it clears (since `c0ccc52`), `physicsvar` setting the player's gravity (since `ee84af6`), brushes' `notsolid` and `hide` map keys (since `4fb4bb2`), one door leaf fired opening the others of its name unless spawnflag 4 (since `7eb72a5`), a locked vehicle keeping the player in (since `7f46d71`) |
+| Script world | `src/arena/script/world.rs`, `acting.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, a call volume waiting for everyone it names, a second `moveto` not overshooting, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls, a script's `map` pointing a level change elsewhere and a level's setup depending on the `game.` variables it only reads, less the flags it clears (since `c0ccc52`), `physicsvar` setting the player's gravity (since `ee84af6`), brushes' `notsolid` and `hide` map keys (since `4fb4bb2`), one door leaf fired opening the others of its name unless spawnflag 4 (since `7eb72a5`), a locked vehicle keeping the player in (since `7f46d71`), weapon keys doing nothing in a vehicle with `disableinventory` (since `1380a29`), a pitch turn about the entity's own axis at three headings and `getAngles` from 0 to 360 (since `3e10cb3`, `38f7dc8`) |
 | Doors | `src/arena/movers.rs` | A toggle door (spawnflag 32) staying open, others keeping their `wait` or 3 s (since `4fb4bb2`) |
-| Vehicles | `src/arena/script/vehicle.rs` | A stationary vehicle's limits and weapon read from its definition; the view held within them (since `7f46d71`) |
+| Vehicles | `src/arena/script/vehicle.rs` | A stationary vehicle's limits, weapon and `disableinventory` read from its definition; the view held within them (since `7f46d71`); the model turned to where the view looks (since `1380a29`) |
 | Saves | `src/arena/script/savestate.rs` | Round trip; game variables; saving blocked during a camera; a waiting choice, the view modes and night vision kept |
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, energy terminals give ammunition and don't heal, a secret item counted once by where it was, the tricorder stepping through the view modes it has and was given |
 | Gameplay database | `src/arena/gameplay.rs` | Objects, categories, child objects, `N/A` as none, case-insensitive names, later objects overriding |
 | Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
-| Characters | `src/arena/actors/*.rs`, `brain.rs`, `acting.rs` | Turning taking no negative or NaN step (since `22fdee4`), a weapon's hold read from its archetype's `Hold` object (since `5940b9d`), helper nodes kept to a character's node id (since `574e002`), clip events, morph files (untouched vertices marked `-1` kept), a spoken expression replaced by the next whole one and cleared by `MORPH_Base` and the line's end (since `c07ec7f`), state-machine parsing, vision, friends, AI off, lift helper nodes by priority, a character riding a lift, a character in the player's way stepping aside |
+| Characters | `src/arena/actors/*.rs`, `brain.rs`, `acting.rs` | Turning taking no negative or NaN step (since `22fdee4`), a weapon's hold read from its archetype's `Hold` object (since `5940b9d`), helper nodes kept to a character's node id (since `574e002`), a character left in the air falling to the floor (since `38f7dc8`), clip events, morph files (untouched vertices marked `-1` kept), a spoken expression replaced by the next whole one and cleared by `MORPH_Base` and the line's end (since `c07ec7f`), state-machine parsing, vision, friends, AI off, lift helper nodes by priority, a character riding a lift, a character in the player's way stepping aside |
 | Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves, `cvarvisibility` and `cvarcheckdisable` tests, secrets counted once into `g_secretCount`, every controls-screen command bound with no key or pad button doing two things and no reserved key used, an old `bindings.cfg` keeping its keys over a new default |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
 
@@ -327,7 +343,7 @@ Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to 
 `ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere`, since
 `2c72701` one for `m1l1c-borg_sphere`, since `b55f4df` ones for `m1l2a` and `m1l2b`, and since
 `a8a73cd` ones for `m1l2c`, `m1l3-borg_boss` and `m2l0-sfa`, since `9b80be6` one for `m2l1-sfa`,
-since `ca64ba5` `ent-deck8-visit1` (through the holodeck lesson and back since `574e002`, through deck 7a and the bridge into `m3l1a-forever` since `c0ccc52`), since `15e583d` one for `m2l2-sfa` (to `ent-deck8` since `af83148`), since `23839b1` one for `m3l1a-forever`, since `006d78a` one for `m3l1b-forever` and since `8f0a71b` one for `m3l2-forever` (to the bridge only), played through the real game loop
+since `ca64ba5` `ent-deck8-visit1` (through the holodeck lesson and back since `574e002`, through deck 7a and the bridge into `m3l1a-forever` since `c0ccc52`), since `15e583d` one for `m2l2-sfa` (to `ent-deck8` since `af83148`), since `23839b1` one for `m3l1a-forever`, since `006d78a` one for `m3l1b-forever`, since `8f0a71b` one for `m3l2-forever` (to its end since `ece5ff1`) and since `3e10cb3` `ent-deck1-visit2` (Enterprise visit 2 into `m4l1a-attrexian_station`), played through the real game loop
 ([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports. **Since
 `a8a73cd` mission 1 plays through in the real loop from `m1l1a` to `m2l1-sfa`.** Each mission 1
 route ends with a `level` step for the next map, and the later ones were run chained from the
@@ -358,7 +374,8 @@ ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
 | `ent-deck8-visit1.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `ent-training_weap1` with the visit's objectives; since `574e002` the lesson's six mercenaries die and the level changes back to `ent-deck8`, where `igm1holodeck` completes; since `c0ccc52`, run chained from `m2l2`, deck 8 comes back as it was left, then deck 7a (counter 5), the bridge and Picard's scene into `m3l1a-forever` | Deck 8 to the lesson at `ca64ba5`, with `4b6d8cc` and `2d3e1ae`; the lesson part from `--map ent-training_weap1` (rifle given) to deck 8 at 73 s, no god mode, at `574e002`. From `--map ent-deck8` the visit waits in the arrival scene, which needs `m2l2`'s variables. The whole visit chained from `m2l2-sfa.drive` (one drive) into `m3l1a-forever`, no god mode, at `c0ccc52` |
 | `m3l1a-forever.drive` | None | Level changes to `m3l1b-forever` (since `23839b1`; at `0af9468` no route got past the cargo bay's door panel) | From the visit chain's arrival save with `ARENAVM_LOAD`, about 5 minutes of play, at `23839b1`, after `ee84af6` (low gravity) and `4fb4bb2` (airlock doors and clip); the save predates `4fb4bb2`, so it was run with the clip and door state as the map keys now give them |
 | `m3l1b-forever.drive` | None; run with `ARENAVM_AIM=1`, no god mode | Level changes to `m3l2-forever` (the Picard scene skipped) | From `m3l1b`'s arrival, about 4 minutes of play, no step given up, at `006d78a`; no engine change |
-| `m3l2-forever.drive` | None; run with `ARENAVM_AIM=1` | **Does not reach the exit:** ends on the bridge after its scene (skipped) completes `RetrieveLogs`; no way to the transporter room found | From `m3l2`'s arrival save, at `8f0a71b`, after `7eb72a5` (the turbolift's two leaves) |
+| `m3l2-forever.drive` | None; run with `ARENAVM_AIM=1`, no god mode | Level changes to `ent-deck1_bridge` (`RetrieveLogs`, `RescueCrew` and `RescueChell` done) since `ece5ff1`; from `8f0a71b` to then it ended on the bridge | From the level start, about 107 s of the 180 s timer left, at `ece5ff1`, after `7eb72a5` (the turbolift's two leaves) and `9060cfa` (the transporter scene after a load) |
+| `ent-deck1-visit2.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `m4l1a-attrexian_station` (debrief and departure skipped; `IGM2GoToShuttleBay` and `IGM2RepairShuttle` done, the repair by holding Use on the console) | From the arrival save after `m3l2`, about 21 s of the 80 s countdown used, at `3e10cb3`; chained from `m3l2`'s start save into `m4l1a` at `38f7dc8` |
 
 Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
 the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the

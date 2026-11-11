@@ -148,7 +148,15 @@ moved, with no need to rebuild the hull from its corners; the hull's box is the 
 turned corners, a little loose. With no turn it is the plain translation. The script world uses
 it only for entities bound to something that turns, caching the turned shape per rotation
 (`Ent::placed`; [level scripts](../architecture/level-scripts.md#bound-entities-and-turning-lift-cabs)),
-as turning shapes every frame for spinning props would be too slow.
+as turning shapes every frame for spinning props would be too slow. Since `38f7dc8` it also turns
+an unbound entity with a brush model that a script has turned (`m4l1a`'s fallen braces,
+`rotateZdown`): a brush starts unturned, so its whole turn is the script's
+([scripted turns](../features/scripted-turns.md)). Other unbound things keep their shape as made.
+
+A character in the air uses the same collision: since `38f7dc8` one with its AI on, not held by
+a script and with a floor within 4096 units below sweeps its body box down at 600 units a second
+(**assumed**) until `actor_footing` finds it standing
+([characters left in the air](../features/falling-characters.md)).
 
 ### Shots and clip brushes
 
@@ -268,5 +276,6 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server in
 | A shot stops in mid-air, or a target behind an invisible wall can't be hit | Since `3b6cc31` shots pass clip brushes that aren't solid. Still stopped: is the blocker a solid brush, or an inline model (a forcefield's clip brushes stop shots)? The floor map shows clips as floor or `#`. |
 | A character sees or shoots through a wall | `brain::Context::sees` and `brain::fire` use `shot_sweep`: a clip with no solid contents doesn't block sight. |
 | A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). An effect emitter or other model that shouldn't block at all: does its definition's server init say `ghost` or `notsolid`? Since `df6b579` those get no box. `ARENAVM_PROPS=1` prints every prop box as `prop <id> <name> <path>: <min> to <max>`; the drive's `gave up` line names the solid entities ahead. |
-| A turned lift cab's wall blocks its doorway | Since `9b80be6` a bound inline model that has turned collides turned (`Collider::placed`); one that isn't bound, or spins, collides unturned. Check the cab is bound to the pivot that turns. |
+| A turned lift cab's wall blocks its doorway | Since `9b80be6` a bound inline model that has turned collides turned (`Collider::placed`); one that spins collides unturned, and since `38f7dc8` an unbound brush model a script turned collides turned too. Check the cab is bound to the pivot that turns. |
+| A creature hangs in the air | Since `38f7dc8` it falls to a floor below if its AI is on and nothing holds it (bound, walking, script move, hidden, dead); with no floor within 4096 units below it stays. `ARENAVM_TRACE=<map>` with the script check prints where each character is ([characters left in the air](../features/falling-characters.md)) |
 | Where can a player shoot a target from? | `--arena-sight-check "map x y z radius [hx hy hz] [cell]"`; give a half size for a target bigger than a point. No places listed: the way to it is a crawlway, a hole something opens, or a place the check's radius misses (since `df6b579`). |

@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.9.3 (current; 0.9.0 was planned for Phase 8, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.9.4 (current; 0.9.0 was planned for Phase 8, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -75,9 +75,14 @@ Play a mission start to finish, then the campaign.
 | 0.9.2 (`d4db4b4`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.2.app`, built from `d4db4b4` | [packaging](../build/packaging.md) |
 | after 0.9.2 (`ee84af6`) | The player falls by a level's `physicsvar` gravity, kept in saves | [level gravity](../features/gravity.md) |
 | after 0.9.2 (`4fb4bb2`, `7eb72a5`) | Doors with spawnflag 32 wait for a script to close them (inferred); brushes start as their `notsolid` and `hide` keys say; a door's leaves open together (spawnflag 4 apart, assumed); pushable characters give way to the player (not verified in a real run) | [doors](../features/doors.md), [pushing characters aside](../features/pushing-characters.md) |
-| after 0.9.2 (`23839b1`, `006d78a`, `8f0a71b`) | `m3l1a` and `m3l1b` driven to their exits; `m3l2` driven to the bridge (`RetrieveLogs` done), where the route stops: no way to the transporter room found | [drive routes](../features/drive-routes.md) |
+| after 0.9.2 (`23839b1`, `006d78a`, `8f0a71b`) | `m3l1a` and `m3l1b` driven to their exits; `m3l2` driven to the bridge (`RetrieveLogs` done), where the route stopped until `ece5ff1` (below) | [drive routes](../features/drive-routes.md) |
 | after 0.9.2 (`7f46d71`) | `useentity`: the player in `m6-exterior`'s turret, limits and weapon from its model definition, `lock`, saved; checked with teleports and god mode only | [turrets](../features/turrets.md) |
 | 0.9.3 (`04bf04d`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.3.app`, built from `04bf04d` | [packaging](../build/packaging.md) |
+| after 0.9.3 (`9060cfa`) | A cinematic object restored from a save reads its `.cin` again (`m3l2`'s transporter scene after a load) | [saves](../features/saves.md) |
+| after 0.9.3 (`ece5ff1`) | `m3l2` driven to its end by the crouch-height tunnels: mission 3 plays through in the real loop into Enterprise visit 2 | [drive routes](../features/drive-routes.md) |
+| after 0.9.3 (`1380a29`) | The turret's model turns with the view; `disableinventory` blocks the weapon keys (unit tests only) | [turrets](../features/turrets.md) |
+| after 0.9.3 (`3e10cb3`, `38f7dc8`) | `rotateX`/`rotateZ` about the entity's own axes; Enterprise visit 2 driven into `m4l1a`; flying creatures fall to the floor (assumed speed); `getAngles` 0 to 360; script-turned brushes collide turned; `m4l1a`'s route stops in the shuttle bay | [scripted turns](../features/scripted-turns.md), [characters left in the air](../features/falling-characters.md) |
+| 0.9.4 (`9da9435`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.4.app`, built from `9da9435` | [packaging](../build/packaging.md) |
 
 Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
 `m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
@@ -93,6 +98,8 @@ played to their exits in the real loop from player actions (with no teleports si
 **mission 2 plays through in the real loop** too (with the aiming hook); since `574e002` the first
 Enterprise visit's holodeck lesson plays to its end and back to deck 8, and since `c0ccc52` the
 whole visit plays chained from `m2l2` into `m3l1a-forever`. Since `23839b1` and `006d78a` `m3l1a`
-and `m3l1b` play to their exits, and since `8f0a71b` `m3l2` to the bridge, where the route stops:
-**mission 3 is not complete**, and Enterprise visit 2 and mission 4 have not been reached. See [implementation status](../implementation-status.md) and
+and `m3l1b` play to their exits, and since `ece5ff1` `m3l2` to its end, so **mission 3 plays
+through in the real loop**; since `3e10cb3` Enterprise visit 2 plays from there into `m4l1a`.
+Mission 4 is reached but not played: `m4l1a`'s route stops in the shuttle bay, the climb out by
+the crate stack and the fallen brace not yet driven. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

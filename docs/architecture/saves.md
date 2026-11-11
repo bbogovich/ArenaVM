@@ -30,7 +30,7 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `flags` | `game.` variables levels' setups found raised and cleared this game, left out of the comparison; since `c0ccc52`, `#[serde(default)]` |
 | `start_threads` | Threads asked for but not yet started (a player start's arrival thread, when saved on arriving); since `c0ccc52`, `#[serde(default)]` |
 | `gravity` | The gravity a level's `physicsvar` set, if any; restored only when set; since `ee84af6`, `#[serde(default)]` ([level gravity](../features/gravity.md)) |
-| `vehicle` | The vehicle the player is in (`useentity`): entity, facing, view limits, weapon, locked, the weapon held before and the one given; since `7f46d71`, `#[serde(default)]` ([turrets](../features/turrets.md)) |
+| `vehicle` | The vehicle the player is in (`useentity`): entity, facing, view limits, weapon, locked, the weapon held before and the one given; since `7f46d71`, `#[serde(default)]`; `no_inventory` (`disableinventory`) since `1380a29`, `#[serde(default)]` ([turrets](../features/turrets.md)) |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -109,6 +109,11 @@ and `Deserialize` for this.
 Since `09d4e3d`, when `apply` re-creates an entity the level didn't have (something made in play)
 whose `model` key names a `.tik` and which has no actor, it calls `acting::show_prop`, so the
 item or static model is drawn again after loading ([rendering](rendering.md#models-made-in-play)).
+Since `9060cfa`, a re-created entity of class `cinematic` (made by `createcinematic`, saved by its
+name `cinematic:<name>` only) has its `.cin` read again (`World::read_cinematic`), so
+`beginCinematic` plays after a load. Before, it had no cinematic data and `beginCinematic` did
+nothing: `m3l2`'s transporter scene, which fades to black first, held the player there for good
+([saves](../features/saves.md)).
 The scene's skip thread (`World::skip_thread`, since `e212c35`) isn't saved; saves can't be made
 during a scene.
 
@@ -167,6 +172,7 @@ pub struct Save {
 | A conversation choice or view mode lost after loading | The save's `branch`, `view_modes` and `view_mode`; a pre-`33c204b` save has none. Unit test `a_waiting_choice_and_the_view_modes_are_saved`. |
 | Story state lost after loading | Check the save's `game_vars`; a pre-`ce446af` save has them in `level_vars` under `game.` names, sorted on load. |
 | "This save is from a different version" | `version` is not 1. |
+| A scene after a load fades to black and never plays | Since `9060cfa` a cinematic object's `.cin` is read again on load; a missing file is counted as `missing cinematic <name>` in `World::unknown`. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |
 | Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |
 | Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; moving platforms and script motion finish at once when loaded. |

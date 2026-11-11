@@ -190,8 +190,11 @@ Each frame, before the player moves, `run` hands the world's state to the player
   ([level gravity](../features/gravity.md)).
 - **A vehicle** (`7f46d71`): while `World::vehicle` is set the walking input is zero, the
   player's feet are put one eye height below the vehicle's origin with no velocity, and after the
-  camera turns `Vehicle::clamp_view` holds yaw and pitch within the vehicle's limits. Use
-  (`+use`) in an unlocked vehicle calls `World::leave_vehicle` ([turrets](../features/turrets.md)).
+  camera turns `Vehicle::clamp_view` holds yaw and pitch within the vehicle's limits; since
+  `1380a29` the vehicle's entity is then turned to the clamped view (`Vehicle::turned`), so its
+  model follows. Use (`+use`) in an unlocked vehicle calls `World::leave_vehicle`. Since
+  `1380a29` the next, previous and slot weapon keys go through `World::player_switch_weapon`,
+  which ignores them in a vehicle with `disableinventory` ([turrets](../features/turrets.md)).
 - **The push** (`7eb72a5`): the walking input, at most length 1, goes to `World::player_push`,
   which `acting::push_aside` uses to move pushable characters out of the way
   ([pushing characters aside](../features/pushing-characters.md)).
@@ -263,7 +266,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 | `DOOR_TOGGLE` (32), `door_wait` | `movers.rs` | Doors that wait for a script to close them (inferred); a door's open time (since `4fb4bb2`) |
-| `player.gravity`, `World::vehicle`, `World::player_push` | `viewer.rs` (in `run`) | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`); the walking input for pushing characters (since `7eb72a5`) |
+| `player.gravity`, `World::vehicle`, `World::player_push` | `viewer.rs` (in `run`) | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`), its model turned with the view and the weapon keys through `World::player_switch_weapon` (since `1380a29`); the walking input for pushing characters (since `7eb72a5`) |
 
 ## API Reference
 

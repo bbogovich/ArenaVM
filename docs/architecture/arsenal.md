@@ -192,8 +192,11 @@ Since `7f46d71` `useentity` to `$player` puts the player in a stationary vehicle
 counted as `useentity on <path>` among the unknown commands). The weapon held is noted, the
 `setweapon` weapon given and selected, and `World::vehicle` set. `World::leave_vehicle` removes the
 given weapon and selects the one held before (or the first). `lock` and `unlock` on the vehicle's
-entity, the view limits and getting out with Use are in `world.rs` and the game loop. Not done:
-`disableinventory` (weapons can still be changed) and turning the vehicle's model with the view
+entity, the view limits and getting out with Use are in `world.rs` and the game loop. Since
+`1380a29` the vehicle's model turns with the view, and a definition with `disableinventory`
+(`Vehicle::no_inventory`) keeps the player to the vehicle's weapon: the player's weapon keys go
+through `World::player_switch_weapon`, which ignores them then; script and drive selections are
+unchanged. Both are unit-tested only, not yet seen in the real loop
 ([turrets](../features/turrets.md)).
 
 ### Harm to the player
@@ -225,8 +228,8 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `Pickup`, `pickup_of`, `tick_pickups` | Items; `Pickup::Secret` for collectibles (since `1bedc2a`) |
 | `Dispenser`, `dispenser_of`, `tick_dispensers` | Terminals: `kind`, `subtype`, `left`, `most`, `rate`, `regen`, `instant`, `sound`, `running`, `owed` |
 | `player_command` | Script commands to `$player`; `useentity` since `7f46d71` |
-| `Vehicle`, `Vehicle::from_tiki`, `clamp_view` | `script/vehicle.rs`: a stationary vehicle read from its model definition; the view held within its limits (since `7f46d71`) |
-| `World::vehicle`, `World::leave_vehicle` | The vehicle the player is in; getting out, the held weapon back (since `7f46d71`) |
+| `Vehicle`, `Vehicle::from_tiki`, `clamp_view`, `turned` | `script/vehicle.rs`: a stationary vehicle read from its model definition; the view held within its limits (since `7f46d71`); the model's rotation for a view (since `1380a29`) |
+| `World::vehicle`, `World::leave_vehicle`, `World::player_switch_weapon` | The vehicle the player is in; getting out, the held weapon back (since `7f46d71`); the player's weapon keys, ignored in a vehicle with `disableinventory` (since `1380a29`) |
 | `MAX_AMMO` | Provisional pool size (400) |
 
 ## API Reference
@@ -267,13 +270,17 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
 // script/vehicle.rs (since 7f46d71)
 pub struct Vehicle { pub ent: usize, pub yaw: f32, pub yaw_limit: Option<f32>, pub pitch_limit: Option<f32>,
                      pub weapon: String, pub locked: bool, pub held_before: Option<String>,
-                     pub given: Option<String> }
+                     pub given: Option<String>, pub no_inventory: bool }   // no_inventory: disableinventory (1380a29)
 impl Vehicle {
     pub fn from_tiki(ent: usize, yaw: f32, server: &[(String, Vec<String>)]) -> Option<Self>;
     pub fn clamp_view(&self, yaw: f32, pitch: f32) -> (f32, f32);   // radians
+    pub fn turned(yaw: f32, pitch: f32) -> Quat;                    // the model following the view (1380a29)
 }
 // script/world.rs
-impl World { pub fn leave_vehicle(&mut self); }
+impl World {
+    pub fn leave_vehicle(&mut self);
+    pub fn player_switch_weapon(&mut self, by: i32, slot: Option<usize>);   // ignored with no_inventory (1380a29)
+}
 // fx.rs
 pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize,
                   actor: &Actor, event: &ClipEvent) -> bool;          // false: not an effect event

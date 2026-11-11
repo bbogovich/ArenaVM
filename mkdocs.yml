@@ -90,6 +90,8 @@ nav:
       - "Characters on lifts": features/characters-on-lifts.md
       - "Pushing characters aside": features/pushing-characters.md
       - "Turrets": features/turrets.md
+      - "Scripted turns": features/scripted-turns.md
+      - "Characters left in the air": features/falling-characters.md
       - "Enemy combat": features/enemy-combat.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
