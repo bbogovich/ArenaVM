@@ -22,7 +22,7 @@ next map (`[`, `]`), and Return held to run scenes eight times faster.
 |---|---|
 | Header | `CARGO_PKG_VERSION`, profile slug, map, paused; the smoothed frame rate and time (`Facts::frame_ms`); `DrawStats`: surfaces drawn, triangles, draw calls, cluster (`none` with no visibility); with `full`, the Unix time |
 | Player | Feet, yaw, pitch, velocity, grounded or airborne, crouched, ladder speed; or the flying camera |
-| World | `World::report(feet, full)`: what the level's story is waiting for, triggers, characters |
+| World | `World::report(feet, full)`: what the level's story is waiting for, triggers, characters; since `ee84af6` `gravity <n> (set by the level)` when a level set it, and since `7f46d71` `in vehicle <name> (locked), weapon <weapon>` in a turret |
 | Script | `Vm::describe` for each thread (eight in the overlay, all in the dump) |
 | Interface | Open menus, scripted ones marked; with `full`, HUDs, settings and bindings |
 

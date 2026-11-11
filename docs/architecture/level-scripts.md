@@ -357,6 +357,24 @@ none.
 Since `2d3e1ae` `level_ai(0)` holds every character's AI and `level_ai(1)` lets it go
 (`World::ai_held`; [actors](actors.md#state-machines)). Before, it was in `LATER` and ignored.
 
+Since `4fb4bb2` `World::new` starts a brush entity as its map keys say: not solid when its
+`notsolid` key is set (not 0), hidden when its `hide` key is, as the script commands of those
+names would (48 hidden and 6 not-solid brushes across the maps; `m3l1a`'s airlock clip is one).
+Since `7eb72a5` `World::fire` on a `func_door` opens every `func_door` of its name, unless the
+fired one has `spawnflags` bit 4 (**assumed**) ([doors](../features/doors.md)).
+
+Commands added in 0.9.3's commits:
+
+| Command | On | What it does | Since |
+|---|---|---|---|
+| `physicsvar("gravity", n)` | `$world` | Sets `World::gravity`, which the player falls by; other variables ignored ([level gravity](../features/gravity.md)) | `ee84af6` |
+| `useentity(thing)` | `$player` | Puts the player in a stationary vehicle (`arsenal::player_command`; [turrets](../features/turrets.md)) | `7f46d71` |
+| `lock`, `unlock` | the vehicle the player is in | Keeps the player in, or lets Use get out | `7f46d71` |
+| `pushable [0\|1]` | a character | Whether the player can push it aside (`acting::command`; [pushing characters aside](../features/pushing-characters.md)) | `7eb72a5` |
+
+`physicsvar` and `useentity` are also in `LATER`, so on an entity that doesn't handle them they
+are counted as deferred rather than unknown.
+
 ### Deaths and spawners
 
 `killthread`, `setgroupid` and `groupdeaththread`, whether from the map or a script, are entity
@@ -456,6 +474,9 @@ step from `acting::tick` (with any check, or in the game loop).
 | `Ent::bound`, `Ent::bound_turn`, `Ent::turned`, `Ent::placed`, `Ent::solid_shape`, `map_angles` | `world.rs` | What an entity is bound to and the parent's rotation when last followed; its collider turned to its rotation, cached; a `script_origin`'s map angles (since `9b80be6`; own moves while bound since `83d2152`) |
 | `Ent::on_touch`, `Ent::size` | `world.rs` | A touch thread on a thing with no volume, touched by the player against its `setsize` box or 16 units round it (since `ca64ba5`) |
 | `World::ai_held` | `world.rs` | `level_ai(0)`: every character's AI held (since `2d3e1ae`) |
+| `World::gravity`; `physicsvar` in `Binding::command` | `world.rs` | The player's gravity a level set (since `ee84af6`) |
+| `World::new` (`notsolid`, `hide` keys); `World::fire` (door leaves) | `world.rs` | Brushes started as their map keys say (since `4fb4bb2`); a door's leaves opened together (since `7eb72a5`) |
+| `World::vehicle`, `leave_vehicle`; `lock`/`unlock` in `Binding::command` | `world.rs` | The vehicle the player is in (since `7f46d71`) |
 | `Wake::Condition("player")` | `world.rs` | `waitforplayer` until the level's first frame has run (since `4b6d8cc`) |
 | `LATER`, `PLACED_BASE` | `world.rs` | Deferred commands; batch ids of placed models |
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
@@ -596,6 +617,8 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |
 | A shot target (a conduit, a coupling) takes hits and nothing runs | Does it have a `health`, or `destructible`/`triggerondamage`? Since `8a7088c` a trigger with either mark and no health goes at the first hit; one with neither isn't shootable. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
+| A brush that should start hidden or passable doesn't | Its `hide` or `notsolid` map key (since `4fb4bb2`); the F8 dump shows its keys. |
+| `useentity on <path>` in the script check's unknown commands | The thing's model definition has no `classname StationaryVehicle`, so it isn't taken as a vehicle. |
 | An Enterprise turbolift goes nowhere | Since `c0ccc52` the `map` command sets the deck's `trigger_changelevel` destination; the F8 dump shows the entity's `map` key. |
 | A lift waits for ever | Its call volume needs everyone its `requiredentity` names (since `be65fb2`): the dump's trigger line ends `, needs <names>`. Each must stand in the volume; a character that can't reach the lift's helper nodes holds it. |
 | A lift stops past or short of its floor | Since `3947729` a repeated `moveto` is measured from where the move under way ends. |

@@ -24,8 +24,15 @@ its arrival to the holodeck lesson in `ent-training_weap1`, and since `574e002` 
 and back to deck 8. Since `c0ccc52`, run chained from `m2l2`'s route, it plays the whole visit:
 back on deck 8 as it was left ([levels kept across level changes](kept-levels.md)), the lift to
 deck 7a for Jurot and Chell, the lift to the bridge, and Picard's scene into `m3l1a-forever`.
-Mission 3 is not driven: in `m3l1a-forever` the opening scenes skip and the first objectives show,
-but no route to the cargo bay's door panel has been found (`0af9468`; see [Why](#why)).
+Mission 3 is driven in part. `m3l1a-forever` (`23839b1`) plays from that arrival to its exit
+into `m3l1b-forever`, once the level's low gravity ([level gravity](gravity.md)), airlock doors
+that wait for the script and the airlock clip's `notsolid` key ([doors](doors.md)) were in;
+`m3l1b-forever` (`006d78a`, with `ARENAVM_AIM`) plays to its turbolift into `m3l2-forever` with no
+engine change; and `m3l2-forever` (`8f0a71b`, with `ARENAVM_AIM`) plays from its turbolift, whose
+two door leaves now open together, to the bridge, whose scene completes `RetrieveLogs`. **The
+route stops there:** no way from the bridge to the transporter room has been found, so mission 3
+does not reach its exit, and Enterprise visit 2 and mission 4 have not been reached in the real
+loop (see [Why](#why)).
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -150,7 +157,7 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`, to the bridge only) |
 
 ## Why
 
@@ -239,16 +246,45 @@ flowchart LR
       units, so the route stands at (-12240, -2272); on deck 7a Jurot by the lockers and Chell in
       the briefing room bring the counter to 5; on the bridge, walking out of the lift starts
       Picard's scene (`igm1-picard`), whose end changes level to `m3l1a-forever`.
-    - `m3l1a-forever` (`0af9468`, no engine change): reached from the visit's end; both opening
-      scenes skip and `ExploreShip`, `RestoreGravity` and `ReroutePower` show, with the team
-      following. No route to the cargo bay's door panel (`CargoBayDoor1Button`, at (1048, 1228,
-      64)) was found: it sits in a pocket in the bay's north-east corner walled in by crates. The
-      24-unit gap between the crates and the north wall is too narrow, and a climb up the crate
-      stack from the south stops against a tall crate at y 828. The level is in low gravity
-      (`physicsvar gravity 200`, a jump rising about 180 units), so the way in is probably over the
-      crate tops; `--arena-floor-map` with a high `ztop` shows a surface near z 288 over the whole
-      east side, which hides them. No engine fault has been found; the three tries were run from
-      the arrival save with `ARENAVM_LOAD`. `m3l1b` and `m3l2` haven't been driven.
+    - `m3l1a-forever` (`23839b1`, after `ee84af6` and `4fb4bb2`): at `0af9468` the route stopped
+      at the cargo bay's door panel (`CargoBayDoor1Button`), in a pocket walled in by crates. The
+      way in is over the diagonal crate stack, climbed from the west at (740, 1150) and walked
+      along its top (about z 130); from the south a crate wall about 250 high stands. The
+      Jefferies tube doors are manual (the cover, then the lever pulled three times). The
+      turbolift shaft is crossed in one jump from the south room's floor to the north ledge at
+      z 192, which needed `physicsvar gravity`: it was an unknown command, so gravity stayed 800
+      ([level gravity](gravity.md)). The gravity chamber is reached by its ladder (wall switch, then
+      the unit's puzzle); on the way back the call trigger by the north door drops the broken
+      turbolift, whose roof leads to the shaft's ladder, climbed at its west end (x -2755; at
+      x -2724 pipes stop the climb at z 190). The catwalk tubes lead to the airlock, whose panel is
+      used from inside. The team came in only once the airlock doors stayed open (spawnflag 32)
+      and the airlock clip started not solid (its `notsolid` key) ([doors](doors.md)). About 5
+      minutes of play, no teleports; the run used the visit chain's arrival save with
+      `ARENAVM_LOAD`, with the airlock clip and door state as the map keys now give them, since that
+      save predates those fixes.
+    - `m3l1b-forever` (`006d78a`, no engine change, with `ARENAVM_AIM`, no god mode): the script
+      forces the route. The hall north of the start blows up behind the player and broken doors
+      close both side corridors, so it goes west through the observation lounge and out by its far
+      door (shot open), along the north corridor to the Jefferies tube entrance where the team
+      waits, down the tube and under the deck to the observation room by engineering, round the
+      east side to engineering's east door (two aliens), the console, the two attackers at the
+      west door, the Picard scene (skipped), the turbolift's power unit below deck and the
+      turbolift. About 4 minutes of play. The lounge's scare arms its far door about 30 s after
+      the player crosses its trigger, so the drive waits; why it takes that long was not found.
+    - `m3l2-forever` (`8f0a71b`, with `ARENAVM_AIM`): the turbolift's two door leaves share a
+      name and the script fires one; only the first opened, so the player couldn't leave the car
+      until `7eb72a5` opened leaves of one name together ([doors](doors.md)). The route then
+      passes Franklin's scene, goes round the middle of the deck (north through the doors at
+      (-1104, 2396)) to the Jefferies tube entrance by (-168, 3356), through the tubes (button
+      doors at (-256, 3502) and (-252, 4290)) and up the floor hatch into the bridge's east wing;
+      the bridge scene (skipped) completes `RetrieveLogs` and shows `RescueCrew`. **It stops
+      there.** No way to the transporter room (-1296, 691) was found: the hall at y 2064 is closed
+      by fallen wall that moves aside only in the rescue phase; the passage north of it holds a
+      force field whose button is on the far side of that wall; the hidden room's door is locked
+      until the rescue phase; and the corridor past Franklin's blast stays closed. Not yet
+      checked: whether `brokehall_hiddenroom_door2` (a `func_explodeobject`) can be shot open from
+      the room north of it, and whether the hole beside the force fields can be crossed. Assumed
+      not an engine fault until those are ruled out (level note `m3l2-forever.md`).
     - `m2l2`'s barracks and great hall (`5940b9d`, `af83148`): characters fired far too often (a
       mercenary about 20 shots a second, the barracks Romulans about 9 between them) at a fixed
       50% hit chance, so the barracks wave killed the player at the panel.
@@ -288,7 +324,9 @@ flowchart LR
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s. Needs the visit's variables from `m2l2`'s end: started this way the run can wait in the arrival scene |
 | The lesson part of that drive (a file holding the steps from the lesson's start), with `ARENAVM_GIVE=<rifle tiki>` and `--map ent-training_weap1` | All six mercenaries die with no god mode; `ent-deck8` loads (73 s at `574e002`) and `igm1holodeck` completes |
 | `ARENAVM_AIM=1`, `m2l2-sfa.drive` and `ent-deck8-visit1.drive` joined into one drive, `--map m2l2-sfa --frames 200000`, no god mode | `ent-deck8` loads; after the lesson `Back to ent-deck8 as it was left`, the holodeck objective completes and the rifle is taken back; `ent-deck7a` loads, `IGM1VisitLockers` and `IGM1VisitBreifing` complete and `IGM1GoToBridge` shows; `ent-deck1_bridge` loads; Picard's scene skipped; `m3l1a-forever` loads (at `c0ccc52`) |
-| `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` after that run, with a drive for `m3l1a` | Starts at `m3l1a-forever`'s arrival; the opening scenes skip and the first objectives show; no route yet reaches the cargo bay's door panel |
+| `ARENAVM_LOAD=auto ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive arenavm --data <discs> --frames 200000` after that run | Starts at `m3l1a-forever`'s arrival; the opening scenes skip; the cargo bay panel, the tube doors, the shaft jump, the gravity unit (`RestoreGravity`), the turbolift roof and the airlock; the team comes in and `m3l1b-forever` loads, no teleports (at `23839b1`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l1b-forever.drive`, from `m3l1b`'s arrival | No step given up; the lounge's far door shot open after the wait, engineering's console restores power, the Picard scene skipped, the turbolift's power unit; `m3l2-forever` loads (at `006d78a`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive`, from `m3l2`'s arrival save | Both turbolift leaves open; Franklin's scene; the tubes and the hatch; the bridge scene skipped, `RetrieveLogs` completes and `RescueCrew` shows. The drive ends on the bridge: the level does not reach its exit (at `8f0a71b`) |
 | A drive with `save <name>`, then `ARENAVM_LOAD=<name>` | The second run starts where the first saved |
 | `ARENAVM_TRACE_PRINT=1` with any drive | `script print <time> <text>` for each script `print` |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
@@ -311,7 +349,11 @@ gate; `15e583d` changed only a route and docs. `574e002` ran the lesson part fro
 `ent-training_weap1` to `ent-deck8`, and `af83148` the whole `m2l2` route to `ent-deck8`, both
 with no god mode; both passed the gate. `c0ccc52` ran `m2l2-sfa.drive` followed by
 `ent-deck8-visit1.drive` in one real-loop run, no god mode, into `m3l1a-forever`, and passed the
-gate; `0af9468` changed only docs, after three real-loop runs from `m3l1a`'s arrival save. The `m2l2` routes were planned with
+gate; `0af9468` changed only docs, after three real-loop runs from `m3l1a`'s arrival save.
+`23839b1` ran the `m3l1a` route from its arrival save to `m3l1b`'s load, `006d78a` the `m3l1b`
+route to `m3l2`'s load and `8f0a71b` the `m3l2` route to the bridge, each in the real loop; those
+three changed only routes and level notes, and the engine changes they needed (`ee84af6`,
+`4fb4bb2`, `7eb72a5`) each passed the gate. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

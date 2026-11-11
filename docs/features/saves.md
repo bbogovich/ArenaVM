@@ -32,6 +32,11 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
   the run from that save instead of `--map` or the menu; a drive's `save <name>` step saves the
   game under that name where the loop makes saves, so it is refused during a scene like any
   save ([drive routes](drive-routes.md)).
+- **Gravity, vehicles, pushable** (since `ee84af6`, `7f46d71`, `7eb72a5`): a save holds the
+  gravity a level's `physicsvar` set, the vehicle the player is in and each character's
+  `pushable` flag ([level gravity](gravity.md), [turrets](turrets.md),
+  [pushing characters aside](pushing-characters.md)). A save made before `4fb4bb2` keeps the door
+  and clip state of its time ([doors](doors.md)).
 - **Also saved** since `1bedc2a` and `360c147`: the secrets taken this game and the level's
   secret areas found ([secrets](secrets.md)), and the sounds entities loop. Since `33c204b`: a
   conversation choice still waiting for its answer, asked again on load
@@ -76,7 +81,7 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
 | `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (part of the gate) |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
-| `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`) |
+| `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`, and driven to its exit in `23839b1`) |
 | A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |
 
 Known gaps: no saving during scenes; a character's state machine restarts from its first state

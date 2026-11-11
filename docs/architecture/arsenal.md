@@ -183,6 +183,19 @@ Armour takes harm first (`Arsenal::absorb`). A terminal gives health, armour or,
 `World::player_grounded`), `holster` (since `cda5733`: puts the weapon away or brings it out),
 and others listed in the source. It returns `None` for anything else.
 
+### Vehicles
+
+Since `7f46d71` `useentity` to `$player` puts the player in a stationary vehicle.
+`player_command` reads the named thing's model definition (its `model` key, under `models/`);
+`Vehicle::from_tiki` (`script/vehicle.rs`) accepts it only when its `classname` is
+`StationaryVehicle`, taking `restrictrotation`, `restrictpitch` and `setweapon` (anything else is
+counted as `useentity on <path>` among the unknown commands). The weapon held is noted, the
+`setweapon` weapon given and selected, and `World::vehicle` set. `World::leave_vehicle` removes the
+given weapon and selects the one held before (or the first). `lock` and `unlock` on the vehicle's
+entity, the view limits and getting out with Use are in `world.rs` and the game loop. Not done:
+`disableinventory` (weapons can still be changed) and turning the vehicle's model with the view
+([turrets](../features/turrets.md)).
+
 ### Harm to the player
 
 `World::hurt_at` (in `acting.rs`) multiplies harm to the player by the skill level's
@@ -211,7 +224,9 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `fx::sound_event`, `alias`, `model`, `model_path` | Clip sounds; numbered aliases; definitions read once |
 | `Pickup`, `pickup_of`, `tick_pickups` | Items; `Pickup::Secret` for collectibles (since `1bedc2a`) |
 | `Dispenser`, `dispenser_of`, `tick_dispensers` | Terminals: `kind`, `subtype`, `left`, `most`, `rate`, `regen`, `instant`, `sound`, `running`, `owed` |
-| `player_command` | Script commands to `$player` |
+| `player_command` | Script commands to `$player`; `useentity` since `7f46d71` |
+| `Vehicle`, `Vehicle::from_tiki`, `clamp_view` | `script/vehicle.rs`: a stationary vehicle read from its model definition; the view held within its limits (since `7f46d71`) |
+| `World::vehicle`, `World::leave_vehicle` | The vehicle the player is in; getting out, the held weapon back (since `7f46d71`) |
 | `MAX_AMMO` | Provisional pool size (400) |
 
 ## API Reference
@@ -249,6 +264,16 @@ pub struct Dispenser { pub kind: String, pub subtype: String, pub left: f32, pub
 pub fn dispenser_of(assets: &mut Assets, path: &str) -> Option<Dispenser>;
 pub fn tick_dispensers(world: &mut World, using: bool, held: bool, dt: f32);
 pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value]) -> Option<Reply>;
+// script/vehicle.rs (since 7f46d71)
+pub struct Vehicle { pub ent: usize, pub yaw: f32, pub yaw_limit: Option<f32>, pub pitch_limit: Option<f32>,
+                     pub weapon: String, pub locked: bool, pub held_before: Option<String>,
+                     pub given: Option<String> }
+impl Vehicle {
+    pub fn from_tiki(ent: usize, yaw: f32, server: &[(String, Vec<String>)]) -> Option<Self>;
+    pub fn clamp_view(&self, yaw: f32, pitch: f32) -> (f32, f32);   // radians
+}
+// script/world.rs
+impl World { pub fn leave_vehicle(&mut self); }
 // fx.rs
 pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize,
                   actor: &Actor, event: &ClipEvent) -> bool;          // false: not an effect event

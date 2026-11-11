@@ -1,0 +1,77 @@
+# Doors
+
+## What
+
+Doors (`func_door`) slide as their map keys say: direction from `angle`, travel from the size
+less `lip` (8 by default), `speed` (100 by default), sounds, and how long they stay open. They
+open when Use is pressed near them (96 units), when a script asks, or, with `spawnflags` bit 64,
+as someone comes near (**inferred**). A door blocked by the player stops. Since 0.9.3's commits:
+
+- **Toggle doors** (`4fb4bb2`). A door with `spawnflags` bit 32 stays open until a script closes
+  it; others close after their `wait` (3 s without one). Bit 32 is **inferred**: every door a
+  level script both opens and closes carries it (`m3l1a`'s airlock and cargo bay doors, `m3l1b`'s
+  turbolift, `m6l0`'s transporter room).
+- **Brushes start as their map keys say** (`4fb4bb2`). A brush entity's `notsolid` and `hide` keys
+  start it not solid or hidden, as the script commands of those names would. Across the maps 48
+  brushes start hidden and 6 not solid.
+- **Leaves open together** (`7eb72a5`). Firing a `func_door` opens every `func_door` with the same
+  name, so a door of two leaves opens whole. A leaf with `spawnflags` bit 4 opens alone (**assumed**,
+  after Quake's "don't link").
+
+Before, `m3l1a`'s airlock never let the team in: its doors (spawnflags 160) closed 3 s after the
+script opened them, and the invisible airlock clip, which the map marks `notsolid` until the team
+is inside, was solid from the start, so neither the team nor the player could pass the open door.
+And `m3l2` starts in a turbolift whose two door leaves share a name; the script opens them with
+`triggerentity` on the name, which opened only the first leaf, so the player could not leave the
+car.
+
+## How
+
+1. **Wait.** `Movers::load` (`src/arena/movers.rs`) reads each door's `wait` through `door_wait`:
+   -1 (stay open) when `spawnflags & DOOR_TOGGLE` (32) is set, else the map's `wait`, else 3 s. A
+   map `wait` of -1 already meant staying open.
+2. **Map keys on brushes.** `World::new` (`src/arena/script/world.rs`) makes an entity solid
+   unless it is a `script_object` with spawnflag 1 or its `notsolid` key is set to anything but 0,
+   and hidden when its `hide` key is set to anything but 0.
+3. **Linked leaves.** When `World::fire` fires a `func_door`, it reads the door's `spawnflags`;
+   unless bit 4 is set and the door has a name, every `func_door` sharing that name
+   (`World::all_named`) gets an `Event::OpenDoor` for its model. The game loop's movers open each
+   one.
+
+## Where
+
+| File | Symbols |
+|---|---|
+| `src/arena/movers.rs` | `Door`, `DOOR_AUTO_OPEN` (64), `DOOR_TOGGLE` (32, since `4fb4bb2`), `door_wait`, `Movers::load`, `near`, `travel`, `direction` |
+| `src/arena/script/world.rs` | `World::new` (`notsolid` and `hide` keys); `World::fire` (linked leaves); `Event::OpenDoor` |
+| `src/arena/viewer.rs` | `run`: doors wanted by Use, a script or approach; blocked doors stop |
+
+## Why
+
+- **The airlock must stay open.** The team follows the player into `m3l1a`'s airlock only once
+  its doors stay open until the script closes them; with a 3 s close they shut before the team
+  arrived. Every door a script both opens and closes has bit 32, so the bit is read as "wait for
+  the script".
+- **The map says what starts hidden or not solid.** The keys mean what the script commands of
+  the same names do, so a brush starts as a script would have left it. `m3l1a`'s airlock clip is
+  marked `notsolid` until the team is inside; started solid, it blocked the open doorway.
+- **Two leaves, one name.** Scripts fire a door by its name and expect the whole door to open.
+  Quake's doors link leaves that touch unless told not to; ArenaVM links by name, and takes bit
+  4 as the don't-link flag by analogy, unconfirmed.
+
+## How to test
+
+| Test | Expect |
+|---|---|
+| Unit test `a_toggle_door_stays_open_and_others_keep_their_wait` (`movers.rs`) | Pass: flags 160 and 164 stay open; 64 waits 3 s; a map `wait` of -1 or 5 is kept |
+| Unit test `map_keys_notsolid_and_hide_start_a_brush_that_way` (`world.rs`) | Pass |
+| Unit test `firing_one_door_leaf_opens_the_others_of_its_name` (`world.rs`) | Pass: two leaves open together; a leaf with spawnflag 4 opens alone |
+| `ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive` from `m3l1a`'s arrival save | The airlock stays open, the clip doesn't block the doorway, the team comes in and `m3l1b-forever` loads (at `23839b1`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | Both turbolift leaves open and the player leaves the car (at `7eb72a5`) |
+| `scripts/check.sh` | Passes (`4fb4bb2`, `7eb72a5`) |
+
+Known gaps: bits 32, 64 and 4 are read from how the maps use them, not from the game's code; 63 of
+751 doors don't test as blocking when closed (not checked whether by design). Saves made before
+`4fb4bb2` keep the old door and clip state. Doors still close after their `wait`, so a scripted
+route that reaches a door late or at an angle sticks on its frame. See
+[game loop](../architecture/game-loop.md#doors) and [level scripts](../architecture/level-scripts.md).

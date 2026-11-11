@@ -29,6 +29,8 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `kept` | Levels left by a script level change and kept to come back to, by map, each a whole `Save`; since `c0ccc52`, `#[serde(default)]` |
 | `flags` | `game.` variables levels' setups found raised and cleared this game, left out of the comparison; since `c0ccc52`, `#[serde(default)]` |
 | `start_threads` | Threads asked for but not yet started (a player start's arrival thread, when saved on arriving); since `c0ccc52`, `#[serde(default)]` |
+| `gravity` | The gravity a level's `physicsvar` set, if any; restored only when set; since `ee84af6`, `#[serde(default)]` ([level gravity](../features/gravity.md)) |
+| `vehicle` | The vehicle the player is in (`useentity`): entity, facing, view limits, weapon, locked, the weapon held before and the one given; since `7f46d71`, `#[serde(default)]` ([turrets](../features/turrets.md)) |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -37,7 +39,11 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `map_ents` | How many entities the map itself has (the rest were spawned) |
 
 `ActorState` keeps the rig, scale, clip and time, facing, AI flag, health, actor type, state map,
-tendencies, weapons, head target, a walk in progress, enemy, stage and state-machine variables.
+tendencies, weapons, head target, a walk in progress, enemy, stage and state-machine variables;
+since `7eb72a5` also `pushable` (`#[serde(default = "pushable")]`, true for older saves).
+
+Door state is saved as it is, so a save made before `4fb4bb2` keeps the door and brush state of
+its time: `m3l1a`'s airlock clip solid and its doors closing after 3 s ([doors](../features/doors.md)).
 
 ### Data flow
 
@@ -110,7 +116,7 @@ during a scene.
 
 | Symbol | Role |
 |---|---|
-| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b`; `night_vision` since `7d1539a`; `setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52` (`Save` derives `Clone` for `kept`) |
+| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b`; `night_vision` since `7d1539a`; `setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52` (`Save` derives `Clone` for `kept`); `gravity`, `vehicle` since `ee84af6`, `7f46d71`; `ActorState::pushable` since `7eb72a5` |
 | `world::Branch` | A waiting conversation choice, saved as it is |
 | `VERSION` | Save format version (1) |
 | `blocked` | True while a script camera or cinematic runs |
@@ -142,6 +148,8 @@ pub struct Save {
     #[serde(default)] pub kept: BTreeMap<String, Save>,                 // c0ccc52
     #[serde(default)] pub flags: BTreeSet<String>,                      // c0ccc52
     #[serde(default)] pub start_threads: Vec<(String, Option<usize>)>,  // c0ccc52
+    #[serde(default)] pub gravity: Option<f32>,                         // ee84af6
+    #[serde(default)] pub vehicle: Option<super::vehicle::Vehicle>,     // 7f46d71
     // …
 }
 ```

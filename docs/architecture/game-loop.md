@@ -174,6 +174,28 @@ corridor doors no script names. Each frame a door is wanted if Use was pressed n
 units), a script requested it, or it opens on approach and someone is near. A door blocked by the
 player stops. Scripts lock, open and close doors through `World` events.
 
+Since `4fb4bb2` a door's open time is `door_wait`: none (it stays open until a script closes it)
+with `spawnflags` bit 32 (`DOOR_TOGGLE`, **inferred**: every door a script both opens and closes
+has it), else its `wait`, else 3 s. Since `7eb72a5` a script firing one `func_door` sends
+`Event::OpenDoor` for every `func_door` of that name, unless the fired one has bit 4 (**assumed**,
+Quake's "don't link"), so both leaves of a door open ([doors](../features/doors.md)).
+
+### Gravity, vehicles and pushing
+
+Each frame, before the player moves, `run` hands the world's state to the player and back
+(since 0.9.3's commits):
+
+- **Gravity** (`ee84af6`): `player.gravity = level.world.gravity`, the value a level's
+  `physicsvar("gravity", n)` set, so the player falls by it; none is the profile's own
+  ([level gravity](../features/gravity.md)).
+- **A vehicle** (`7f46d71`): while `World::vehicle` is set the walking input is zero, the
+  player's feet are put one eye height below the vehicle's origin with no velocity, and after the
+  camera turns `Vehicle::clamp_view` holds yaw and pitch within the vehicle's limits. Use
+  (`+use`) in an unlocked vehicle calls `World::leave_vehicle` ([turrets](../features/turrets.md)).
+- **The push** (`7eb72a5`): the walking input, at most length 1, goes to `World::player_push`,
+  which `acting::push_aside` uses to move pushable characters out of the way
+  ([pushing characters aside](../features/pushing-characters.md)).
+
 ### Level changes and what carries
 
 A level ends when a trigger or script sets `World::next_level`, the interface asks for `map`, or
@@ -240,6 +262,8 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`) |
 | `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
+| `DOOR_TOGGLE` (32), `door_wait` | `movers.rs` | Doors that wait for a script to close them (inferred); a door's open time (since `4fb4bb2`) |
+| `player.gravity`, `World::vehicle`, `World::player_push` | `viewer.rs` (in `run`) | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`); the walking input for pushing characters (since `7eb72a5`) |
 
 ## API Reference
 
@@ -283,6 +307,8 @@ impl Movers {
 impl Door {
     pub fn tick(&mut self, dt: f32, wanted: bool, blocked: bool) -> Option<&str>;   // a sound to play
 }
+const DOOR_TOGGLE: u32 = 32;                        // inferred (4fb4bb2)
+fn door_wait(flags: u32, wait: Option<f32>) -> f32; // -1 (stay open) with DOOR_TOGGLE, else wait or 3
 ```
 
 ## Debugging
@@ -301,6 +327,10 @@ impl Door {
 | A level returned to replays its arrival, or comes back as left when it shouldn't | Was the change asked for by the script world (only those keep)? Was a scene holding the camera when it was left? Its `setup_vars` against the `game.` variables now; `Back to <map> as it was left` is printed on a return ([levels kept across level changes](../features/kept-levels.md)). |
 | Try a late level again without replaying the chain | `ARENAVM_LOAD=auto` (or a name a drive's `save` step gave) with `--frames`. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
+| A door shuts before the team comes through, or never shuts | Its `spawnflags`: bit 32 waits for a script to close it, others close after `wait` (3 s). A save made before `4fb4bb2` keeps the old state ([doors](../features/doors.md)). |
+| Only one leaf of a door opens | The leaves must share a name and be `func_door`s; bit 4 on the fired leaf keeps it alone (since `7eb72a5`). |
+| The player can't move or turn freely | In a vehicle: the F8 dump's `in vehicle …` line; locked until the script unlocks it ([turrets](../features/turrets.md)). |
+| A jump falls short or floats | The F8 dump's `gravity <n> (set by the level)` line ([level gravity](../features/gravity.md)). |
 | A map won't draw or stand | `--arena-sweep <folder>`, `--arena-walk-check`. |
 | "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |
 | Jump to another map | F1, then backquote for the list, or `[` and `]`. |

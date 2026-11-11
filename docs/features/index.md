@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `d4db4b4` (0.9.2); anything inferred or assumed is marked so.
+against `arenavm` at `04bf04d` (0.9.3); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -17,10 +17,14 @@ against `arenavm` at `d4db4b4` (0.9.2); anything inferred or assumed is marked s
 | Crash reports and the frame-time guard (`ARENAVM_CRASH_AT`) | 7 | `22fdee4` | [crash-reports](crash-reports.md) |
 | Ladders | 7 | 0.8.2, 0.8.4, `425d449` | [ladders](ladders.md) |
 | Falling damage | 7 | 0.8.4 | [falling-damage](falling-damage.md) |
+| Level gravity (`physicsvar`) | 4, 5 | `ee84af6` | [gravity](gravity.md) |
+| Doors (toggle doors, leaves opened together, brushes' `notsolid` and `hide` keys) | 4, 5 | 0.5.0; `4fb4bb2`, `7eb72a5` | [doors](doors.md) |
 | Pickups | 7 | 0.8.0, `ff7879c` | [pickups](pickups.md) |
 | Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Characters on lifts (riders, call volumes, stepping aside) | 6, 7 | `3947729`, `c8c725d`, `be65fb2`, `bf08712` | [characters-on-lifts](characters-on-lifts.md) |
+| Pushing characters aside (`pushable`) | 6 | `7eb72a5` | [pushing-characters](pushing-characters.md) |
+| Turrets (`useentity`, stationary vehicles) | 7 | `7f46d71` | [turrets](turrets.md) |
 | Enemy combat (fire volleys, spread, group attack, node sets) | 6 | `5940b9d`, `574e002` | [enemy-combat](enemy-combat.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
 | Saves | 7 | 0.8.0, `ce446af`, `33c204b`; kept levels, waiting threads, `ARENAVM_LOAD` and the drive's `save` since `c0ccc52` | [saves](saves.md) |
@@ -48,7 +52,7 @@ against `arenavm` at `d4db4b4` (0.9.2); anything inferred or assumed is marked s
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
-| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`, the whole of visit 1 into `m3l1a-forever` and the `save` step in `c0ccc52` (`m3l1a` not driven past its first room, `0af9468`); sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
+| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`, the whole of visit 1 into `m3l1a-forever` and the `save` step in `c0ccc52`, `m3l1a` to its exit in `23839b1`, `m3l1b` in `006d78a`, `m3l2` to the bridge in `8f0a71b` (not to its exit); sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

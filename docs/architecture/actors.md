@@ -182,6 +182,7 @@ Since `3947729`, `c8c725d`, `be65fb2` and `bf08712` teammates ride lifts with th
 | `GotoLiftPosition` | Takes the helper node that targets that volume with the lowest `priority`, skipping nodes another character holds (`Nav::lift_node`), holds it and walks there |
 | `IN_THE_WAY` | True within 96 units of the player and within 60 degrees either side of where the player faces (`Context::in_the_way`; both **assumed**) |
 | `MoveFromConeOfFire` | Walks 96 units to the first clear of: away from the player's line, the other side, the two diagonals ahead, straight ahead; fails if none is clear |
+| Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. **Inferred** from `m3l2`; distances and speed **assumed**; not verified in a real run ([pushing characters aside](../features/pushing-characters.md)) |
 
 ### Health and sight from the gameplay database
 
@@ -298,6 +299,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `script/acting.rs` | Spawners (`func_spawn`): fired, or `spawnnow` |
 | `acting::command` | `script/acting.rs` | Character commands from scripts (`anim`, `walkto`, `runto`, `warpto`, `headwatch`, `morph`, `playdialog`, `ai_on`, `ai_off`, `statemap`, `giveactorweapon`, `actortype`, `health`, `followpath`, `blindlyfollowpath`, …) |
 | `acting::tick`, `report`, `busy` | `script/acting.rs` | Per-frame running (and `ARENAVM_TRACE_FACE`); text report for traces; walking or turning |
+| `push_aside` (private), `Actor::pushable`, `World::player_push` | `script/acting.rs`, `actors/mod.rs`, `script/world.rs` | Characters the player walks into give way; the `pushable` command sets the flag (kept in saves) (since `7eb72a5`) |
 | `World::chain_nodes` | `script/world.rs` | Nodes linked by `target` from a first node (`pub(super)` since `578ec73`) |
 | `World::fades`, `TRANSPORT_TIME` | `script/world.rs` | What is part see-through, for drawing; transport fade time |
 | `World::hurt`, `hurt_at`, `body_colliders`, `walker_near` | `script/acting.rs` | Harm, bodies for collision, door sensing |
@@ -376,7 +378,10 @@ pub struct Weapon { pub name: String, pub damage: f32, pub range: f32, pub sound
                     pub refire: f32, pub hold: Hold }
 pub fn weapon_info(world: &mut World, assets: &mut Assets, actor: &Actor) -> Option<Rc<Weapon>>;
 // actors/mod.rs
-pub struct Actor { /* … */ pub weapon_ready: f32, pub shots: u32, pub spread_now: Option<f32>, /* … */ }
+pub struct Actor { /* … */ pub pushable: bool,   // true by default (7eb72a5)
+                   pub weapon_ready: f32, pub shots: u32, pub spread_now: Option<f32>, /* … */ }
+// script/acting.rs (7eb72a5)
+fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32);   // from tick_all, after the characters
 // actors/nav.rs
 pub struct Node { /* … */ pub priority: i32 }   // `priority`; lowest taken first (be65fb2)
 impl Nav {
@@ -402,6 +407,7 @@ command, so the general handling in `world::Binding` applies.
 |---|---|
 | What are the characters in a level doing? | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` prints `acting::report` every 5 s for 90 s. |
 | Counts across all levels | `--arena-script-check` prints characters, those with state machines, those fighting at the end, and levels that played a cinematic. |
+| A teammate blocks a doorway | Is it `pushable` and not `actor_type` `enemy`? It gives way only while the player walks into it within 34 units across ([pushing characters aside](../features/pushing-characters.md)). |
 | A character stands still | Its behaviour may have no stand-in, or a condition is about something not implemented (false). AI off (`ai_off`) or a script clip (`scripted_until`) also hold it. |
 | A fight goes wrong | `--arena-fight-check <map>` fires a real weapon at each live enemy in turn, from four sides, and prints shots, hits, deaths and any level change. |
 | A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one, or when the model is neither skeletal nor an item.) |

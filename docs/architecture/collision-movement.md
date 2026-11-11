@@ -58,7 +58,7 @@ flowchart TD
     H -->|no| J{"ladder speed set?"}
     J -->|yes| K["vz = climb speed (0 holds)"]
     J -->|no| L["follow the ground plane"]
-    I & K & L --> M["gravity unless held on a ladder"]
+    I & K & L --> M["gravity (a level's, else GRAVITY)<br/>unless held on a ladder"]
     M --> N["slide; try a step up of 18 units"]
     N --> O["ground test: normal.z ≥ 0.65"]
     O --> P{"just landed?"}
@@ -68,6 +68,11 @@ flowchart TD
 The game loop, not `movement.rs`, turns `landings` and `landing_speed` into damage using the
 profile's `hard_landing` table ([falling damage](../features/falling-damage.md)), and decides
 when the player is on a ladder ([ladders](../features/ladders.md)).
+
+Since `ee84af6` the fall uses `Player::gravity` when set, else `GRAVITY` (800). The game loop sets
+it each frame from the world's gravity, which a level's `physicsvar("gravity", n)` gives
+(`m3l1a`'s low gravity); it isn't serialised with the player. Only the player's fall changes
+([level gravity](../features/gravity.md)).
 
 ### Driven movement and footing
 
@@ -197,11 +202,11 @@ flowchart LR
 | `Collider::placed`, `Hull::turned` (private) | `collision.rs` | A movable shape turned about a pivot and moved; one hull's planes and box turned (since `9b80be6`) |
 | `Trace` | `collision.rs` | Fraction, end, normal, start/all solid |
 | `PLAYER_HALF`, `PLAYER_CENTER`, `SKIN` | `collision.rs` | Body box constants (Alice's 56-unit body; EF2 overrides the height) |
-| `Player` | `movement.rs` | Feet, velocity, grounded, `ladder: Option<f32>`, `landings`, `landing_speed`, swimming |
+| `Player` | `movement.rs` | Feet, velocity, grounded, `ladder: Option<f32>`, `landings`, `landing_speed`, swimming; `gravity: Option<f32>` (`#[serde(skip)]`, since `ee84af6`) |
 | `Player::tick`, `Player::spawn`, `Player::new` | `movement.rs` | Step the body; place it |
 | `Controls` | `movement.rs` | `wish`, `jump`, `run`, `use_pressed`, `swim`, `rise` |
 | `FixedClock` | `movement.rs` | Runs `tick` at `FIXED_DT` = 1/120 s regardless of frame rate |
-| `STEP_HEIGHT` (18), `GROUND_Z` (0.65), `GRAVITY` (800) | `movement.rs` | Movement constants |
+| `STEP_HEIGHT` (18), `GROUND_Z` (0.65), `GRAVITY` (800) | `movement.rs` | Movement constants; `GRAVITY` unless `Player::gravity` is set |
 | `drive::Controls`, `drive::Seen` | `src/arena/drive.rs` | What a drive asks of the controls each frame; what it sees (since `425d449`) |
 | `script::World::player_grounded` | `src/arena/script/world.rs` | The player's footing for `isplayeronground` (since `425d449`) |
 | `script::floor_map` | `src/arena/script/mod.rs` | `--arena-floor-map` (since `425d449`) |
@@ -227,6 +232,7 @@ impl Collider {
     pub fn placed(&self, pivot: Vec3, origin: Vec3, rotation: Quat) -> Self;   // turned about pivot, pivot to origin (9b80be6)
 }
 // movement.rs
+pub struct Player { /* … */ #[serde(skip)] pub gravity: Option<f32> }   // a level's physicsvar (ee84af6)
 impl Player {
     pub fn spawn(world: &World, eye: Vec3) -> Option<Self>;   // None: no room to stand
     pub fn tick(&mut self, world: &World, input: Controls);

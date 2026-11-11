@@ -16,6 +16,7 @@ Walk the Enterprise; doors open; ambient sound plays.
 |---|---|
 | Player body with the EF2 profile; collision against brushes, patches, terrain | `src/movement.rs`, `src/collision.rs` ([collision and movement](../architecture/collision-movement.md)) |
 | Doors from map keys; opening on approach (`spawnflags` 64, inferred) | `src/arena/movers.rs` ([game loop](../architecture/game-loop.md#doors)) |
+| In 0.9.3: doors that wait for a script to close them (`spawnflags` 32, inferred), brushes' `notsolid` and `hide` keys (`4fb4bb2`); a door's leaves opened together (`7eb72a5`); a level's `physicsvar` gravity for the player (`ee84af6`) | `src/arena/movers.rs`, `src/arena/script/world.rs`, `src/movement.rs` ([doors](../features/doors.md), [level gravity](../features/gravity.md)) |
 | Music from the level script's soundtrack; ambient sound | `src/audio.rs` ([audio](../architecture/audio.md)) |
 | `--arena-walk-check` | `src/arena/viewer.rs` |
 

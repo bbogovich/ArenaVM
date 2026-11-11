@@ -82,10 +82,14 @@ nav:
       - "Crash reports": features/crash-reports.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
+      - "Level gravity": features/gravity.md
+      - "Doors": features/doors.md
       - "Pickups": features/pickups.md
       - "Dispensers": features/dispensers.md
       - "Lifts and riders": features/lifts.md
       - "Characters on lifts": features/characters-on-lifts.md
+      - "Pushing characters aside": features/pushing-characters.md
+      - "Turrets": features/turrets.md
       - "Enemy combat": features/enemy-combat.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
