@@ -102,6 +102,38 @@ What a drive could not do as a player:
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 
+## Reported by hand testing on 0.9.4, m1l1a (November 2026), fixed
+
+Found with `ARENAVM_TRACE_ACTORS` and `ARENAVM_TRACE_STATES` while walking the player round
+Chang and the drones, not on the drive's route.
+
+- Teammates ran on the spot and could end up in the player. A walk held up (by a wall, a door,
+  the 2 s before it gives up) kept its walking clip, and one that gave up, or was left behind by a
+  new state with a standing behaviour (`HoldPosition` after `MoveRandomDirection`), kept it for
+  good: Chang stood for 7 to 10 s in `walk`. A character's own walk also ignored the player, so a
+  helper node or follow goal at the player's feet took it into the player's body, where the
+  player was stuck; and a teammate the player walked into was pushed straight on, at walking
+  speed, so in a corridor the player drove it ahead (500 units, held to a walk). Now a held-up
+  walker stands in its resting clip, a character's walk stops 40 units from the player (arriving,
+  if it was going to the player; distance assumed), a body the player is already inside doesn't
+  hold the player, and a pushed teammate steps off the player's line first. In the same walk,
+  Chang now never comes within 30 units of the player (528 of 1307 frames before).
+- Drones walked on the spot. `Work` went to its node and was done at once, so the machine went
+  CORE, PATROL, WORK every think (0.1 s), starting `walk` and stopping it each time. A drone at the
+  end of a patrol chain (or one whose next node is missing, as `t1919`'s target `t1920`) did the
+  same, and a patrolling drone stopped for a think at every node. One patrol (`borg_1_22`) crossed
+  `forcefield_blue1`, which is `common/clip` (player clip only), and walked into it for 2 s, gave
+  up and tried again: inline models stopped characters with player clips, which the world's
+  brushes don't. Now `Work` plays the node's `setnodeanim` clip, faced its `angle`, for its `wait`
+  (4 s with none, assumed); a walk to where a character already stands starts no clip; a patrol
+  walks on along its chain without stopping; and player-clip-only inline models let characters
+  through. Assumed, as nothing in the data says what the original does at a chain's end: the
+  drone stands there.
+- In the transporter room the team's weapons stayed, faint, after the team beamed out. A held
+  weapon was faded with its holder but kept drawing below the opacity at which the holder is
+  hidden (0.05). It now takes its holder's opacity, so it goes when the holder goes, and is
+  removed with its holder (checked with captures before and after, 37 s into m1l1a).
+
 ## Reported by hand testing, not yet investigated
 
 - m2l2, once at 99.8 s: a panic, "min > max" in an f32 clamp. Not reproduced by rerunning the

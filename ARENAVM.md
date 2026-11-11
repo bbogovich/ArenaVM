@@ -95,6 +95,11 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # a character's lip-sync row and face shape weights each frame
     ARENAVM_TRACE_SHAPES=1 ARENAVM_TRACE_FACE=<targetname> ...  # also, for each of its rig's shapes, where it
                                                     # moves the face at full weight (=vertices: every vertex)
+    ARENAVM_TRACE_ACTORS=0.1 arenavm --data <discs> --map <map> --frames N
+                                                    # every character within 2000 of the player that often (0: every
+                                                    # frame): place, clip, state, behaviour; to see who moves
+    ARENAVM_TRACE_STATES=<targetname|all> arenavm --data <discs> --map <map> --frames N
+                                                    # each state a character's machine enters, with where it stands
     ARENAVM_MORPH="morph_a-i 1 morph_brows-up 0.5" ARENAVM_LOOK=tuvok ARENAVM_FOV=5 arenavm --data <discs> --map <map> --frames N --capture out.png
                                                     # pin every character's face to these shapes only, to look at them
     ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N
