@@ -56,6 +56,13 @@ teleporters.
 
 ## ArenaVM status
 
+- November 2026, real game loop from deck 8 (`scripts/drives/ent-deck8-visit1.drive`): the
+  lesson loads with the rifle and the visit's objectives. `level_ai(0)` was ignored, so the six
+  mercenaries opened fire from the first frame, about 20 shots a second between them, and a
+  player standing at the start died in about 4 s. It now holds every character's AI until
+  `level_ai(1)` at the end of the grid's fade (4.6 s). Fighting from the start with the aiming
+  hook kills the nearest mercenary; the other five stay out of sight, so a route that hunts
+  them is still to be written, and the trip back to deck 8 has not been driven.
 - `--arena-fight-check ent-training_weap1` (November 2026, after `setgroupid` and `groupdeaththread` were implemented) killed all six and the level changed to `ent-deck8$spawnSpotHoloDeck` at 16 s. The bullets below are from before.
 - **The level can't end in ArenaVM as it stands.** `groupdeaththread` is accepted but only
   counted as deferred, and `setgroupid` is left for a later phase

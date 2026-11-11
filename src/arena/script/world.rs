@@ -160,6 +160,9 @@ pub struct World {
     pub player_warp: Option<Vec3>,
     pub collision_dirty: bool,
     pub(super) start_threads: Vec<(String, Option<usize>)>,
+    /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
+    /// opening, while its grid fades).
+    pub ai_held: bool,
     /// The entities a fire is passing through just now, to stop a chain that loops.
     firing: Vec<usize>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
@@ -342,7 +345,7 @@ const LATER: &[&str] = &[
     "setnodeid", "followpath",
     "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
     "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
-    "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes", "level_ai",
+    "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
@@ -1513,6 +1516,10 @@ impl Host for Binding<'_> {
                 done
             }
             // What skipping the scene now runs; the scripts clear it with "Null".
+            "level_ai" => {
+                world.ai_held = float(a) == 0.;
+                done
+            }
             "skipthread" => {
                 let thread = text(a);
                 world.skip_thread = if thread.is_empty() || thread.eq_ignore_ascii_case("null") { String::new() } else { thread };

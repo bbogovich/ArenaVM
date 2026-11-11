@@ -56,6 +56,16 @@ What a drive could not do as a player:
   left Chell and Telsia in mid-air part way down). Checked by height,
   Chell stands within 2 units of the player's floor and her mesh is 91 units tall (scale 0.95 on
   the large body), Tuvok's 97, with the player's eye at an assumed 88.
+- `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) through the lift (whose doors, bound
+  to the cab, now open), both hallway waves, Korban's vent, the flame-jet shaft and the barracks
+  junction panel. The eleven-strong spawn wave the panel starts kills the player standing at the
+  panel, and the great hall's 28-spawner bat'leth fight is not reached. Characters' fire is
+  heavy: in `ent-training_weap1` six mercenaries fire about 20 shots a second between them at a
+  fixed 50% accuracy (provisional, see ARENAVM.md), so fights in the open are short. A dead
+  player in a drive leaves the game paused on the mission-failure screen, which looks like a
+  stall in the drive's output.
+- Enterprise visit 1 (`scripts/drives/ent-deck8-visit1.drive`) reaches the holodeck lesson;
+  the lesson needs a route that hunts its mercenaries, and the return to deck 8 isn't driven.
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

@@ -117,6 +117,9 @@ struct Context<'a> {
 
 /// One step of a character's mind, for those who have one.
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor) {
+    if world.ai_held {
+        return;
+    }
     // With AI off a character is the script's: its machine must not pose it or move it.
     if !actor.ai || world.time < actor.scripted_until {
         return;
