@@ -262,6 +262,9 @@ pub struct World {
     pub secret_areas: u32,
     /// Sounds entities loop (`loopsound`) until `stoploopsound` or `stopsound`, by entity.
     pub loops: BTreeMap<usize, String>,
+    /// Sounds clips loop (a clip's `loopsound`) for as long as the clip plays, by entity. Not
+    /// saved: the clips start them again.
+    pub clip_loops: BTreeMap<usize, String>,
     /// The player's own body, drawn while they play through a scene camera, and its model.
     pub player_body: Option<(usize, String)>,
     /// The gameplay database, which characters' `archetype` names their health and sight from.

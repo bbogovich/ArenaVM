@@ -114,7 +114,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N
                                                     # hold forward from 2 s of play, turning 30 degrees a second
     ARENAVM_TRACE_SOUND=1 arenavm --data <discs> --map <map> --frames N
-                                                    # print each sound effect played, and each line spoken, with where
+                                                    # print each sound effect played, and each line spoken, with where;
+                                                    # each loop as it starts (`loop`) and ends (`loop end`)
     ARENAVM_DRIVE="free; go 1700 1750; go 1960 1100 jump; face 64 -2199 -40; use; climb 3720 -40 440" arenavm --data <discs> --map <map> --frames 200000
                                                     # play the real loop through these steps as a player would:
                                                     # go (walk, crouching or jumping past what holds it up,
@@ -273,7 +274,9 @@ none is available here yet.
   things keep their usual fall, and the other physics variables are ignored.
 - **Puzzles are simplified.** A puzzle (`puzzle_object`) is solved by holding its item to it for
   its `puzzleobject_timetouse`: holding Use within 128 units, or aiming the tricorder and holding
-  its fire. Its keys come from the map or the script alike; it can't be used until it is told its
+  its fire. While Use is held on it, the item it names (`puzzleobject_itemtouse`, matched by the
+  weapon's name or `typeName`, so either tricorder or the datapad) comes out and scans, with its
+  scan clips and sounds (inferred, not traced in the data). Its keys come from the map or the script alike; it can't be used until it is told its
   item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run: the hold solves
   them, and a script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
 - Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
@@ -434,8 +437,12 @@ none is available here yet.
 - A script's `loopsound` keeps its sound going at the entity until `stoploopsound` or `stopsound`
   (kept in saves); its volume and range arguments aren't used, and loops play at one level
   (assumed). `stopsound` can't cut short a one-shot sound already playing. A clip's `loopsound`
-  event plays once. Speech isn't positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip
-  comes round; an alias with no entry of its own picks among its numbered ones (`snd_wrist` among
+  event keeps its sound going at the entity until the clip is left or ends (not saved; the clip
+  starts it again); a clip that hands on to itself (`last anim fire_idle`) goes round without
+  being left, so its `exit` waits until it really is (the tricorder's scan hum, then its stop).
+  A loopsound in a projectile's or explosion's clip plays once. Speech isn't positioned in the room. Clip sounds play once on `entry` and on `first` each time a looping clip
+  comes round; an event numbered past a clip's last frame goes off as the clip ends (the
+  tricorder's `raise` has ten frames and opens with a sound on frame 13; inferred); an alias with no entry of its own picks among its numbered ones (`snd_wrist` among
   `snd_wrist1`..`3`). A projectile's explosion plays the sound its explosion definition names.
 - A model with no skeleton that a script or spawner creates at run time (an item from `spawnnow`,
   say) is drawn as the map's own props are, in its definition's first skin (a surface named again

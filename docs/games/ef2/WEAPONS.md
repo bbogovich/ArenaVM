@@ -112,6 +112,7 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | Spread patterns on multi-shot weapons | Not done. |
 | Zoom (sniper rifle) | Not done. |
 | Tricorder view modes | Done: alternate fire steps through the available modes; each tints the screen with its `hud/` shader. |
+| Tricorder sounds | Done: opening on `raise`, the beeps on `fire`, the scan hum looped through `fire_idle` while fire is held and stopped (`tricord_stop`) when it is let go, the puzzle beeps on alternate fire, closing on `putaway`. Holding Use on a puzzle brings the tricorder out and scans with it, sounds and all. A tap shorter than the first beep's frame (0.25 s Voyager, 0.5 s STX) is silent, as the clip is cut when fire is let go. The STX's `pre_fire` clip (with `tri_puzz_begin`) isn't played. |
 | Night vision | Done: the `nightvision` key; the world drawn at full brightness under `hud/nightvision`. |
 | Muzzle flashes, impact effects, knockback | Not done. |
 | Pool sizes | One provisional figure, `MAX_AMMO` 400 for every pool. |

@@ -270,6 +270,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
     // Looping sounds' names, kept for the life of the program as the audio's loops want them.
     let mut loop_names = std::collections::HashMap::<String, &'static str>::new();
+    // The loops playing last frame, for ARENAVM_TRACE_SOUND.
+    let mut looping: Vec<(usize, &'static str)> = Vec::new();
     // ARENAVM_WALK="seconds [turn]": hold forward from then, turning so many degrees a second.
     let walk_hook = std::env::var("ARENAVM_WALK").ok().map(|s| s.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
     let mut use_at = std::env::var("ARENAVM_USE").ok().and_then(|s| s.trim().parse::<f32>().ok());
@@ -599,6 +601,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&level.world, Some(&level.scene.world)) };
         let scanned = level.world.scanned;
         level.world.tick_puzzle(world_dt, feet, using, holding, scanned);
+        if !paused {
+            crate::arena::script::arsenal::work_puzzle(&mut level.world, &mut assets, Some(&level.scene.world), holding);
+        }
         super::script::arsenal::tick_dispensers(&mut level.world, using, holding, world_dt);
         if let Some(&(at, to)) = teleports.last() {
             if level.world.time >= at {
@@ -959,15 +964,23 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         // Sounds entities loop keep going at the entity until the script stops them.
         let mut cues = Vec::new();
-        for (&id, path) in &level.world.loops {
+        // A clip's own loop is a second voice at the entity, beside any loop its script set going.
+        let script_loops = level.world.loops.iter().map(|(&id, path)| (1000 + id, id, path));
+        let clip_loops = level.world.clip_loops.iter().map(|(&id, path)| (CLIP_LOOP_IDS + id, id, path));
+        for (cue_id, id, path) in script_loops.chain(clip_loops) {
             let Some(e) = level.world.ents.get(id).filter(|e| !e.removed) else { continue };
-            let name = *loop_names.entry(path.clone()).or_insert_with(|| {
-                if trace_sound {
-                    println!("loop  {:7.2} {path} at {:.0} {:.0} {:.0}", level.world.time, e.origin.x, e.origin.y, e.origin.z);
-                }
-                Box::leak(path.clone().into_boxed_str())
-            });
-            cues.push(crate::audio::LoopCue { clock: None, id: 1000 + id, path: name, origin: e.origin });
+            let name = *loop_names.entry(path.clone()).or_insert_with(|| Box::leak(path.clone().into_boxed_str()));
+            // ARENAVM_TRACE_SOUND: print each loop as it starts and ends.
+            if trace_sound && !looping.iter().any(|(i, p)| *i == cue_id && *p == name) {
+                println!("loop  {:7.2} {path} at {:.0} {:.0} {:.0}", level.world.time, e.origin.x, e.origin.y, e.origin.z);
+            }
+            cues.push(crate::audio::LoopCue { clock: None, id: cue_id, path: name, origin: e.origin });
+        }
+        if trace_sound {
+            for (_, path) in looping.iter().filter(|(i, p)| !cues.iter().any(|c| c.id == *i && c.path == *p)) {
+                println!("loop end {:7.2} {path}", level.world.time);
+            }
+            looping = cues.iter().map(|c| (c.id, c.path)).collect();
         }
         audio.loops(&mut assets, cues);
         audio.prepare(&mut assets, &level.scene.world, listener, false, dt);
@@ -1747,6 +1760,8 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::
 }
 
 /// Units a second up a ladder.
+/// Loop voices for clips' own loops are numbered from here, apart from scripts' (1000 + entity).
+const CLIP_LOOP_IDS: usize = 1_000_000;
 const LADDER_SPEED: f32 = 150.;
 /// How far the eye moves and the view rolls at full lean, and how long it takes to get there.
 /// The data names lean commands but gives none of these (assumed).
