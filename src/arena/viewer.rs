@@ -503,6 +503,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             } else {
                 None
             };
+            // In a turret the player doesn't walk; Use gets out unless the script locked it.
+            let wish = if level.world.vehicle.is_some() { Vec2::ZERO } else { wish };
+            if level.world.vehicle.as_ref().is_some_and(|v| !v.locked) && ui.bindings.pressed(&input, "+use") {
+                level.world.leave_vehicle();
+            }
             // Which way the player is walking, for pushing characters aside.
             level.world.player_push = wish.clamp_length_max(1.);
             let controls = Controls {
@@ -516,6 +521,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             };
             player.gravity = level.world.gravity;
             clock.advance(dt as f64, &level.scene.world, player, controls);
+            // In a turret the player stands where it is, looking out from its origin.
+            if let Some(origin) = level.world.vehicle.as_ref().and_then(|v| level.world.ents.get(v.ent)).map(|e| e.origin) {
+                player.feet = origin - Vec3::Z * crate::games::active().eye;
+                player.velocity = Vec3::ZERO;
+            }
             if player.landings != landings && !frozen {
                 if let Some(&(_, damage)) = profile.hard_landing.iter().find(|(speed, _)| player.landing_speed > *speed) {
                     let me = level.world.player;
@@ -596,6 +606,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let to = at + Vec3::Z * crate::games::active().eye - camera.position;
             camera.yaw = to.y.atan2(to.x);
             camera.pitch = to.z.atan2(to.truncate().length());
+        }
+        // In a turret the view turns only as far as it does.
+        if let Some(vehicle) = &level.world.vehicle {
+            (camera.yaw, camera.pitch) = vehicle.clamp_view(camera.yaw, camera.pitch);
         }
         level.world.arsenal.eye = camera.position + lean_offset;
         level.world.arsenal.forward = camera.forward();

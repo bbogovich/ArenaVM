@@ -244,6 +244,12 @@ none is available here yet.
   until a script closes it (both inferred from how the maps and scripts use them: every door a
   script both opens and closes has 32); others close after their `wait` (3 s without one).
 - A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
+- `$player.useentity($thing)` puts the player in a stationary vehicle (a model whose definition
+  has `classname StationaryVehicle`, such as m6-exterior's turret): the player looks out from its
+  origin and doesn't walk, the view turns no further than its `restrictrotation` and
+  `restrictpitch` allow, and the player works its `setweapon` weapon. `lock` on it keeps the
+  player in; unlocked, Use gets out and the weapon held before comes back. Kept in saves. Not done:
+  `disableinventory` (weapons can still be changed) and the vehicle turning with the view.
 - A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
   spawnflag 4 (assumed, after Quake's "don't link").
 - A character the player walks into slides out of the way at walking speed, or to one side, if

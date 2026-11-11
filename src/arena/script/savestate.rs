@@ -113,6 +113,9 @@ pub struct Save {
     /// The gravity a script set, if any.
     #[serde(default)]
     pub gravity: Option<f32>,
+    /// What the player is in (`useentity`), if anything.
+    #[serde(default)]
+    pub vehicle: Option<super::vehicle::Vehicle>,
     /// A conversation choice waiting for an answer, asked again on load.
     #[serde(default)]
     pub branch: Option<super::world::Branch>,
@@ -238,6 +241,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         sky_origin: world.sky_origin,
         farplane: world.farplane,
         gravity: world.gravity,
+        vehicle: world.vehicle.clone(),
         branch: world.branch.clone(),
         view_modes: world.view_modes.clone(),
         view_mode: world.view_mode.clone(),
@@ -262,6 +266,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.player_health = save.health;
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
+    world.vehicle.clone_from(&save.vehicle);
     if save.gravity.is_some() {
         world.gravity = save.gravity;
     }

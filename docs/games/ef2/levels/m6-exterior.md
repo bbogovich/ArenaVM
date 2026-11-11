@@ -65,11 +65,14 @@ No secrets or collectibles in the entity lump.
   `beginStage1`, showed **ClearHullOfSaboteurs** at 13 s, and stopped at 58 s with no triggers left
   and three threads waiting: `stage1Timer`, `playerRangeCheck` and a `sweepBeam` loop. The three
   sabotage devices are puzzle objects, not triggers, so the check did not visit them.
-- `physicsvar` is counted as not implemented, so the low hull gravity is not applied.
-  `handlesdamage` and `maxbosshealth` are also counted; the script uses them for the Enterprise health
-  bar and the command ship components in stage 2.
-- No handler for `useentity` was found in `src/arena/`, so the script suggests stage 2 cannot be
-  played: the player is not put in the turret.
+- `physicsvar` sets the player's gravity (November 2026), including this level's own changes.
+  `handlesdamage` and `maxbosshealth` are counted as not implemented; the script uses them for the
+  Enterprise health bar and the command ship components in stage 2.
+- `useentity` is implemented (November 2026). Checked in the real loop with teleports and
+  `ARENAVM_GOD` (not a play-through): the three sabotage devices solved by holding Use complete
+  `ClearHullOfSaboteurs`, the end-of-stage scene skips, and `beginStage2` puts the player in the
+  turret, locked, with the Enterprise cannon's view and `DisableIdryllCommandShip` shown. The
+  stage 2 fight itself was not played.
 - Not tested by hand.
 
 ## Sources

@@ -7,6 +7,7 @@ pub mod savestate;
 pub mod brain;
 pub mod lang;
 pub mod vm;
+pub mod vehicle;
 pub mod world;
 use crate::assets::Assets;
 use crate::bsp::Bsp;

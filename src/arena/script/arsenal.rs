@@ -399,6 +399,32 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
             world.arsenal.current = at.or((!world.arsenal.weapons.is_empty()).then_some(0));
             done
         }
+        // Get into a turret or other stationary vehicle and work it (see `vehicle.rs`).
+        "useentity" => {
+            let Some(target) = world.entity_arg(a) else {
+                world.missing_targets += 1;
+                return done;
+            };
+            let e = &world.ents[target];
+            let yaw = e.keys.get("angle").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(0.);
+            let model = e.keys.get("model").cloned().unwrap_or_default();
+            let path = if model.starts_with("models/") { model } else { format!("models/{model}") };
+            let server = binding.assets.read(&path).map(|b| sections(&String::from_utf8_lossy(&b)).server).unwrap_or_default();
+            match super::vehicle::Vehicle::from_tiki(target, yaw, &server) {
+                Some(mut vehicle) => {
+                    vehicle.held_before = world.arsenal.weapon().map(|w| w.name.clone());
+                    if !vehicle.weapon.is_empty() {
+                        give_weapon(world, binding.assets, &vehicle.weapon.clone());
+                        let name = world.arsenal.weapons.last().map(|w| w.name.clone()).unwrap_or_default();
+                        world.arsenal.select(&name);
+                        vehicle.given = Some(name);
+                    }
+                    world.vehicle = Some(vehicle);
+                }
+                None => *world.unknown.entry(format!("useentity on {path}")).or_default() += 1,
+            }
+            done
+        }
         "freeinventory" => {
             world.arsenal.weapons.clear();
             world.arsenal.current = None;

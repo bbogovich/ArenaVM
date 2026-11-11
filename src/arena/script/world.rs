@@ -201,6 +201,8 @@ pub struct World {
     pub player_health: f32,
     /// Which way the player is walking this frame (length up to 1), for pushing characters.
     pub player_push: Vec2,
+    /// What the player is in and working from (`useentity`), if anything.
+    pub vehicle: Option<super::vehicle::Vehicle>,
     pub damage_taken: f32,
     /// Things that spawners have been told to produce: spawner entity ids.
     pub spawn_requests: Vec<usize>,
@@ -366,7 +368,7 @@ const LATER: &[&str] = &[
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
-    "flags", "farplane", "farplane_color", "physicsvar", "watercolor", "dialog", "stopdialog", "alias",
+    "flags", "farplane", "farplane_color", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
 
@@ -840,6 +842,16 @@ impl World {
                 })
         })
     }
+    /// Get out of the vehicle the player is in: its weapon is put back and the one held before
+    /// taken up again.
+    pub fn leave_vehicle(&mut self) {
+        let Some(vehicle) = self.vehicle.take() else { return };
+        if let Some(name) = &vehicle.given {
+            self.arsenal.weapons.retain(|w| &w.name != name);
+        }
+        let back = vehicle.held_before.and_then(|h| self.arsenal.weapons.iter().position(|w| w.name == h));
+        self.arsenal.current = back.or((!self.arsenal.weapons.is_empty()).then_some(0));
+    }
     /// The state of play as text, for the developer overlay (short) and the debug dump (full):
     /// enough to tell where a level's story is and what it waits for.
     pub fn report(&self, feet: Vec3, full: bool) -> Vec<String> {
@@ -862,6 +874,10 @@ impl World {
         out.push(format!("health {:.0}  armor {:.0}  weapon {}  of {}", self.player_health, arsenal.armor, weapon, arsenal.weapons.len()));
         if let Some(g) = self.gravity {
             out.push(format!("gravity {g:.0} (set by the level)"));
+        }
+        if let Some(v) = &self.vehicle {
+            let name = self.ents.get(v.ent).map_or("?", |e| e.name.as_str());
+            out.push(format!("in vehicle {name}{}, weapon {}", if v.locked { " (locked)" } else { "" }, v.given.as_deref().unwrap_or("none")));
         }
         if let Some((text, until)) = &self.centerprint {
             if *until > self.time {
@@ -2231,6 +2247,12 @@ impl Binding<'_> {
                 world.ents[id].bound = None;
                 done
             }
+            "lock" | "unlock" if world.vehicle.as_ref().is_some_and(|v| v.ent == id) => {
+                if let Some(v) = &mut world.vehicle {
+                    v.locked = name == "lock";
+                }
+                done
+            }
             "lock" | "unlock" | "open" | "close" => {
                 if let Some(model) = world.ents[id].model {
                     world.events.push(match name {
@@ -2416,6 +2438,21 @@ mod tests {
         e.delay = 1.;
         e.once = class == "trigger_once";
         w.add(e)
+    }
+    #[test]
+    fn a_locked_vehicle_keeps_the_player_in_until_unlocked() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let turret = w.add(ent("turret"));
+        w.vehicle = Some(super::super::vehicle::Vehicle { ent: turret, yaw: 180., ..Default::default() });
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        b.command(None, Some(turret), "lock", &[]);
+        assert!(w.vehicle.as_ref().unwrap().locked);
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        b.command(None, Some(turret), "unlock", &[]);
+        assert!(!w.vehicle.as_ref().unwrap().locked);
+        w.leave_vehicle();
+        assert!(w.vehicle.is_none());
     }
     #[test]
     fn firing_one_door_leaf_opens_the_others_of_its_name() {
