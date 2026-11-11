@@ -556,6 +556,11 @@ mod tests {
         assert_eq!(log, ["None note 14,v14,2 4 6"]);
     }
     #[test]
+    fn vector_components_read_with_an_underscore() {
+        let log = run(r#"void main() { vector v = '1 2 3'; float x = v_x + v_z; note(x, v_y); }"#, 1);
+        assert_eq!(log, ["None note 4,2"]);
+    }
+    #[test]
     fn functions_declared_later_with_prototypes_and_returns() {
         let log = run(r#"float twice(float x); void main() { note(twice(4)); } float twice(float x) { return x * 2; }"#, 1);
         assert_eq!(log, ["None note 8"]);

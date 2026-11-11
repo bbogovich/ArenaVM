@@ -1088,6 +1088,10 @@ impl World {
             if e.removed || !e.triggerable {
                 continue;
             }
+            // A trigger moved by a script, or bound to something that moves (a lift's panel),
+            // goes with it.
+            let shift = e.origin - e.start_origin;
+            let (min, max) = (min + shift, max + shift);
             // The whole body counts: feet to head, shoulder to shoulder.
             let height = crate::games::active().body;
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
@@ -2050,7 +2054,18 @@ impl Binding<'_> {
                     "getvectorvar" => Value::Vector(Vec3::ZERO),
                     _ => Value::Float(0.),
                 };
-                Reply::Value(world.ents[id].vars.get(&text(a).to_ascii_lowercase()).cloned().unwrap_or(fallback))
+                // A variable not set by a script comes from the map's key of that name, as the
+                // `uservar1`..`4` keys the scripts read (a lift door's direction, say).
+                let key = text(a).to_ascii_lowercase();
+                let from_map = world.ents[id].keys.get(&key).map(|v| match &fallback {
+                    Value::Str(_) => Value::Str(v.clone()),
+                    Value::Vector(_) => {
+                        let n = v.split_whitespace().filter_map(|x| x.parse::<f32>().ok()).collect::<Vec<_>>();
+                        Value::Vector(if n.len() == 3 { Vec3::new(n[0], n[1], n[2]) } else { Vec3::ZERO })
+                    }
+                    _ => Value::Float(v.trim().parse().unwrap_or(0.)),
+                });
+                Reply::Value(world.ents[id].vars.get(&key).cloned().or(from_map).unwrap_or(fallback))
             }
             "bind" => {
                 if let Some(parent) = entity_arg(world, a) {

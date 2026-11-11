@@ -598,6 +598,14 @@ impl Parser {
         } else if let Some(&slot) = self.global_names.get(name) {
             self.code.push(Op::Global(slot));
             true
+        } else if let Some((base, axis @ ("x" | "y" | "z"))) = name.rsplit_once('_') {
+            // `vec_x`: a component of a vector variable, read as `vectorgetx(vec)`.
+            if !base.is_empty() && self.load(base) {
+                self.code.push(Op::Host(format!("vectorget{axis}"), 1));
+                true
+            } else {
+                false
+            }
         } else {
             false
         }
