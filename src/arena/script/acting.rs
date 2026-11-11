@@ -1255,7 +1255,7 @@ mod tests {
         world.ents[other].origin = vec3(500., 0., 0.);
         let collider = crate::collision::Collider::fixture(vec3(-50., -50., -20.), vec3(50., 50., 0.));
         let lift = world.add_named(Ent { name: "lift".into(), class: "script_object".into(), solid: true, collider: Some(collider), ..Default::default() });
-        world.ents[lift].pending = Some((vec3(0., 0., -200.), Quat::IDENTITY));
+        world.ents[lift].pending = Some((vec3(0., 0., -200.), Vec3::ZERO));
         world.ents[lift].move_time = 2.;
         for _ in 0..40 {
             world.tick(0.1, vec3(1000., 0., 0.), false);

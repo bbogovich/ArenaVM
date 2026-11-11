@@ -50,7 +50,9 @@ pub struct Ent {
     pub(super) vars: BTreeMap<String, Value>,
     pub(super) keys: BTreeMap<String, String>,
     pub(super) move_time: f32,
-    pub(super) pending: Option<(Vec3, Quat)>,
+    /// A move asked for and not yet started: the offset, and the turn as pitch, yaw and roll
+    /// in degrees added to the entity's own angles.
+    pub(super) pending: Option<(Vec3, Vec3)>,
     pub(super) motion: Option<Motion>,
     pub(super) spin: Vec3,
     pub(super) bound: Option<(usize, Vec3)>,
@@ -1127,7 +1129,7 @@ impl World {
                         from: e.origin,
                         to: e.origin + offset,
                         from_rot: e.rotation,
-                        to_rot: spin * e.rotation,
+                        to_rot: turned_by(e.rotation, spin),
                         start: now,
                         time: e.move_time.max(0.001),
                     });
@@ -1335,8 +1337,8 @@ impl World {
     pub fn busy(&self, id: usize) -> bool {
         self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || super::acting::busy(e))
     }
-    fn take_pending(&mut self, id: usize) -> &mut (Vec3, Quat) {
-        self.ents[id].pending.get_or_insert((Vec3::ZERO, Quat::IDENTITY))
+    fn take_pending(&mut self, id: usize) -> &mut (Vec3, Vec3) {
+        self.ents[id].pending.get_or_insert((Vec3::ZERO, Vec3::ZERO))
     }
     /// The player skips the scene: its script's skip thread runs, once. False when there is
     /// nothing to skip.
@@ -1502,6 +1504,16 @@ pub fn sound_path(path: &str) -> String {
 pub struct Binding<'a> {
     pub world: &'a mut World,
     pub assets: &'a mut Assets,
+}
+
+/// A rotation with pitch, yaw and roll (degrees) added to its angles, as a script's `rotateX`,
+/// `rotateY` and `rotateZ` moves change an entity's `angles`.
+fn turned_by(rotation: Quat, by: Vec3) -> Quat {
+    if by == Vec3::ZERO {
+        return rotation;
+    }
+    let (yaw, pitch, roll) = rotation.to_euler(EulerRot::ZYX);
+    Quat::from_rotation_z(yaw + by.y.to_radians()) * Quat::from_rotation_y(pitch + by.x.to_radians()) * Quat::from_rotation_x(roll + by.z.to_radians())
 }
 
 /// Forward, right and up for pitch-yaw-roll angles, in the engine's Z-up convention.
@@ -2150,15 +2162,15 @@ impl Binding<'_> {
                 done
             }
             "rotatexup" | "rotatexdown" | "rotateyup" | "rotateydown" | "rotatezup" | "rotatezdown" => {
-                let sign = if name.ends_with("up") { 1. } else { -1. };
-                let degrees = (float(a) * sign).to_radians();
-                let spin = match &name[6..7] {
-                    "x" => Quat::from_rotation_y(degrees),
-                    "y" => Quat::from_rotation_z(degrees),
-                    _ => Quat::from_rotation_x(degrees),
-                };
+                // The entity's own angles change, as its `angles` key would: pitch (x) and roll
+                // (z) turn it about its own axes, not the world's.
+                let degrees = float(a) * if name.ends_with("up") { 1. } else { -1. };
                 let pending = world.take_pending(id);
-                pending.1 = spin * pending.1;
+                match &name[6..7] {
+                    "x" => pending.1.x += degrees,
+                    "y" => pending.1.y += degrees,
+                    _ => pending.1.z += degrees,
+                }
                 done
             }
             "rotatex" => {
@@ -2451,6 +2463,20 @@ mod tests {
         e.once = class == "trigger_once";
         w.add(e)
     }
+    #[test]
+    fn a_pitch_turn_is_about_the_entitys_own_axis() {
+        // A ramp facing west (yaw 180 here, -90 in m3's shuttle) pitched down 18: its back end,
+        // behind it, comes down, whichever way it faces.
+        for yaw in [0f32, -90., 180.] {
+            let start = Quat::from_rotation_z(yaw.to_radians());
+            let turned = turned_by(start, vec3(-18., 0., 0.));
+            let back = turned * vec3(-380., 0., 0.);
+            assert!((back.z + 380. * 18f32.to_radians().sin()).abs() < 0.5, "yaw {yaw}: {back}");
+            assert!(((turned * Vec3::X).truncate().normalize() - (start * Vec3::X).truncate()).length() < 1e-4, "still facing the same way");
+        }
+        assert_eq!(turned_by(Quat::IDENTITY, Vec3::ZERO), Quat::IDENTITY);
+    }
+
     #[test]
     fn a_vehicle_with_no_inventory_keeps_the_player_to_its_weapon() {
         let mut w = World::default();

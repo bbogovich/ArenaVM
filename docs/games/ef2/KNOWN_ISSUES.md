@@ -86,6 +86,10 @@ What a drive could not do as a player:
   transporter room is a crouch-height tunnel beside the broken hall's force fields. The
   transporter scene froze the player after a load, as cinematic objects lost their file in saves
   (fixed November 2026).
+- Enterprise visit 2 is driven whole (`scripts/drives/ent-deck1-visit2.drive`): the bridge, deck
+  7b's shuttle repair (holding Use on the console stands in for the minigame) and the departure
+  into `m4l1a-attrexian_station`. The shuttle's ramp needed `rotateX` moves to turn the entity
+  about its own axes (fixed November 2026).
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

@@ -1,0 +1,69 @@
+# Enterprise visit 2 played through the real game loop, from m3l2's end
+# (scripts/drives/m3l2-forever.drive): ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit2.drive
+# Skips the debrief on the bridge, takes the east turbolift to deck 7b, follows the corridors to
+# the shuttle bay gallery and rides a bay lift down, talks to Chell three times (the shuttle's
+# plasma fault starts its 80 s countdown), walks up the shuttle's rear ramp and round its cabin's
+# side aisle to the left console, holds Use with the tricorder on it (the modulation minigame's
+# stand-in), walks back down the ramp into the departure scene (skipped), which launches
+# m4l1a-attrexian_station.
+wait 3
+skip
+free
+wait 6
+go 2260 -4686
+face 2326 -4690 60
+use
+level ent-deck7b
+wait 3
+go -9600 -3470
+go -9430 -3560
+go -9250 -3680
+go -9400 -3900
+go -9600 -4040
+go -9900 -4140
+go -10304 -4168
+go -10304 -4620
+go -10304 -4760
+go -10380 -5100
+go -10336 -5150
+go -10336 -5300
+go -10263 -5880
+go -10263 -5952
+face -10196 -5953 70
+use
+wait 6
+go -10263 -5800
+go -10500 -5300
+go -11560 -5300
+go -11560 -5864
+face -11480 -5864 -170
+use
+wait 15
+face -11480 -5864 -170
+use
+wait 12
+face -11480 -5864 -170
+use
+wait 10
+go -11560 -5300
+go -11072 -5250
+go -11072 -5450
+go -11072 -5700
+go -11072 -5831
+go -10932 -5831
+go -10932 -5976
+go -11032 -5976
+go -11032 -6036
+face -11012 -6100 -117
+hold 12
+wait 6
+go -11032 -5976
+go -10932 -5976
+go -10932 -5831
+go -11072 -5831
+go -11072 -5700
+go -11072 -5450 scene
+go -11072 -5300 scene
+skip
+free
+level m4l1a-attrexian_station

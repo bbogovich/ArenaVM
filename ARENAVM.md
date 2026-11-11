@@ -252,6 +252,10 @@ none is available here yet.
   the view (yaw and pitch, the whole model: a turret with a separate base would turn its base
   too), and with `disableinventory` the weapon keys do nothing while in it. Kept in saves. The
   turning and the weapon lock are unit-tested only, not yet seen in the real loop.
+- `rotateXup`/`down`, `rotateYup`/`down` and `rotateZup`/`down` change the entity's own pitch,
+  yaw and roll, as its `angles` would: pitch and roll turn it about its own axes, so a shuttle's
+  ramp pitched down lowers its far end whichever way the shuttle faces (they turned it about the
+  world's axes before November 2026, which rolled deck 7b's ramp sideways).
 - A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
   spawnflag 4 (assumed, after Quake's "don't link").
 - A character the player walks into slides out of the way at walking speed, or to one side, if

@@ -66,7 +66,9 @@ from here to `m6l0-attack` has not been established.
 
 ## ArenaVM status
 
-Not played through. Each deck has been run with `--arena-visit-check`, which starts the deck with
+Visits 1 and 2 are played through in the real loop (`scripts/drives/ent-deck8-visit1.drive`,
+`scripts/drives/ent-deck1-visit2.drive`, November 2026); the others have not been. Each deck has
+also been run with `--arena-visit-check`, which starts the deck with
 the mission number unset (0), so each deck runs its default visit: 1 on decks 7a, 7c, 8 and 16, 2
 on the bridge and 7b, 3 on deck 11. The check moves the player from trigger to trigger; it is a
 staged check, not a play-through, and does not follow a visit's steps (talking to the right
@@ -75,7 +77,8 @@ deck's note.
 
 Things the visits depend on that ArenaVM does not do yet (see
 [ARENAVM.md](../../../ARENAVM.md#known-gaps)): branching dialogue (visits 3, 4, 6, 7 and 8 have
-steps that wait on it) and the tricorder minigames (visit 2's shuttle repair, the deck 7a lockers).
+steps that wait on it) and the tricorder minigames (visit 2's shuttle repair, the deck 7a lockers), whose stand-in is to
+hold Use on the puzzle; that is enough for visit 2's repair.
 
 ## Sources
 

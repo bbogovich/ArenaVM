@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 2 and 6); [`ent-deck1_bridge`](ent-deck1_bridge.md) directly (visit 4); [`ent-deck8`](ent-deck8.md) directly (visit 6) |
 | Leads to | [`m4l1a-attrexian_station`](m4l1a-attrexian_station.md) (end of visit 2), [`m9l1a-klingon_base`](m9l1a-klingon_base.md) (end of visit 6), [`ent-deck1_bridge`](ent-deck1_bridge.md) directly (visit 4), other decks by turbolift |
 | Script | `maps/ent-deck7b.scr`, with `maps/igm1..igm8/ent-deck7b-mission<N>.scr`, `maps/igm_common/igm_turbolift.scr`, `maps/global_scripts/global_shuttles.scr` and `global_tricorderMod.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 2) moves through the bay triggers and stops waiting for the player to talk to Chell. |
+| ArenaVM status | Visit 2 played in the real loop (`scripts/drives/ent-deck1-visit2.drive`, November 2026), through the repair to `m4l1a-attrexian_station`. Visits 4 and 6 not checked. |
 
 Hazard Team areas and the shuttle bay: four shuttle pads on lifts (`shuttleBayLift1` to `4`, called
 with `triggerSuttleBayLift*` use triggers), three space doors (left, centre, right) opened from
@@ -60,10 +60,15 @@ No enemies.
   triggers, then stopped at 82 s with 38 triggers left and 16 threads waiting: turbolift button
   waits, crew idle animations and crew waiting to be talked to. No level change was expected: the
   visit waits for the player to talk to Chell.
-- The shuttle repair is a tricorder minigame, which ArenaVM does not run yet; its stand-in is to
-  hold the use key on a puzzle until its set time passes
-  ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)). Whether that solves `tricorderPuzzleShuttle`
-  before the 80-second countdown fails the mission was not checked.
+- November 2026, real game loop, visit 2 (`scripts/drives/ent-deck1-visit2.drive`): out of the
+  lift (its doors face north-east), along the corridors to the bay 3 gallery, down on bay lift 3,
+  three talks with Chell (the third starts the fault and the 80 s countdown), up the shuttle's
+  rear ramp, round the cabin's side aisle (the middle is walled off level with the side doors) to
+  the left console, holding Use on it (the stand-in for the modulation minigame) about 20 s into
+  the countdown completes `IGM2RepairShuttle`; back down the ramp, `triggerBehindShuttle` plays
+  the departure (skipped), which launches `m4l1a-attrexian_station`.
+- The ramp couldn't be climbed before a fix: `rotateXdown` turned the ramp about the world's
+  x axis, rolling it sideways instead of lowering its far end (fixed November 2026).
 - Visits 4 and 6 have not been checked.
 
 ## Sources
