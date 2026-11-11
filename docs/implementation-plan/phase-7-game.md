@@ -1,6 +1,6 @@
 # Phase 7 — Game
 
-Version 0.8.0 to 0.9.1 (current; 0.9.0 was planned for Phase 8, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **First pass done; hand-test fixes continuing.**
+Version 0.8.0 to 0.9.2 (current; 0.9.0 was planned for Phase 8, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)). **First pass done; hand-test fixes continuing.**
 
 ## Delivers
 
@@ -69,6 +69,10 @@ Play a mission start to finish, then the campaign.
 | 0.9.1 (`8b4af99`) | Version for the work above (from `cda5733` to `f9a3fd6`); local app `dist/ArenaVM-ef2-0.9.1.app`, built from `f9a3fd6` | [packaging](../build/packaging.md) |
 | after 0.9.1 (`5940b9d`, `574e002`) | Enemies fire at the data's rate and spread; `groupattack` and `setnodeid`; visit 1's holodeck lesson played and back to deck 8 | [enemy combat](../features/enemy-combat.md) |
 | after 0.9.1 (`af83148`) | `m2l2` driven to `ent-deck8` with no god mode: mission 2 plays through in the real loop; the drive's fire only with something in sight under `ARENAVM_AIM`; `ARENAVM_TRACE_PRINT`; `@file` paths from the launch folder; `;` in drive comments | [drive routes](../features/drive-routes.md) |
+| after 0.9.1 (`22fdee4`) | Frame time clamped to 0 to 0.1 s, turning takes no negative or NaN step; crash reports (`<home>/ef2/crash-<time>.txt`); `ARENAVM_CRASH_AT` | [crash reports](../features/crash-reports.md) |
+| after 0.9.1 (`c0ccc52`) | Levels left by a script level change kept and restored (assumed rule); `map` command; saves keep waiting threads and kept levels; `ARENAVM_LOAD`, the drive's `save`; Enterprise visit 1 driven from `m2l2` to `m3l1a-forever` | [levels kept across level changes](../features/kept-levels.md) |
+| after 0.9.1 (`0af9468`) | `m3l1a-forever` reached, not driven past its first room (the cargo bay's door panel behind crates) | [implementation status](../implementation-status.md) |
+| 0.9.2 (`d4db4b4`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.2.app`, built from `d4db4b4` | [packaging](../build/packaging.md) |
 
 Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
 `m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
@@ -82,5 +86,7 @@ played to their exits in the real loop from player actions (with no teleports si
 `m1l1c` to the end-of-hallway lift, and since `b55f4df` and `a8a73cd` the rest of mission 1. Since
 `9b80be6` `m2l1` plays to `m2l2`, which since `af83148` is driven to `ent-deck8` with no god mode, so
 **mission 2 plays through in the real loop** too (with the aiming hook); since `574e002` the first
-Enterprise visit's holodeck lesson plays to its end and back to deck 8. See [implementation status](../implementation-status.md) and
+Enterprise visit's holodeck lesson plays to its end and back to deck 8, and since `c0ccc52` the
+whole visit plays chained from `m2l2` into `m3l1a-forever`. Mission 3 is not playable yet:
+`m3l1a`'s drive stops in its first room (`0af9468`). See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

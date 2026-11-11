@@ -4,7 +4,10 @@
 
 Saves and quick saves that restore a level as it was, running scripts included: F5 and F9, the
 game's save and load screens, an `auto` save at every level change, and "load last save" after
-death. Inventory and the game's `game.` variables carry from level to level.
+death. Inventory and the game's `game.` variables carry from level to level. Since `c0ccc52` a
+save also holds the levels kept to come back to ([levels kept across level
+changes](kept-levels.md)) and the threads waiting to start, and a check can start from a save
+(`ARENAVM_LOAD`) or make one from a drive (`save <name>`).
 
 ## How
 
@@ -18,7 +21,17 @@ death. Inventory and the game's `game.` variables carry from level to level.
   discs, then `savestate::apply` puts the saved state into it, doors and the camera are restored,
   and the player stands at the saved feet. The freshly loaded level's arrival thread (its
   player start's `thread`, see [spawn spots](spawn-spots.md)) is dropped, so only the saved
-  threads run.
+  threads run, with those the save was waiting to start (`Save::start_threads`, since
+  `c0ccc52`; before, they were dropped too, so an `auto` save made on arriving lost the arrival
+  thread).
+- **Kept levels** (since `c0ccc52`): every save holds the levels left by a script level change and
+  kept to come back to (`Save::kept`, each a `Save` itself), the flags levels' setups cleared
+  (`Save::flags`) and the `game.` variables this level's setup used (`Save::setup_vars`); loading
+  a save restores them ([levels kept across level changes](kept-levels.md)).
+- **For checks** (since `c0ccc52`): `ARENAVM_LOAD=<save>` (`auto`, `quick` or a slot name) starts
+  the run from that save instead of `--map` or the menu; a drive's `save <name>` step saves the
+  game under that name where the loop makes saves, so it is refused during a scene like any
+  save ([drive routes](drive-routes.md)).
 - **Also saved** since `1bedc2a` and `360c147`: the secrets taken this game and the level's
   secret areas found ([secrets](secrets.md)), and the sounds entities loop. Since `33c204b`: a
   conversation choice still waiting for its answer, asked again on load
@@ -33,10 +46,11 @@ death. Inventory and the game's `game.` variables carry from level to level.
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/savestate.rs` | `Save`, `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply`, `home`, `folder`, `write`, `read`, `list` |
+| `src/arena/script/savestate.rs` | `Save` (`setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply`, `home`, `folder`, `write`, `read`, `list` |
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
 | `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars` |
-| `src/arena/viewer.rs` | `write_save`, `load_save`, `restore`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave` |
+| `src/arena/viewer.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
+| `src/arena/drive.rs` | `Step::Save`, `Controls::save` |
 
 ## Why
 
@@ -48,6 +62,11 @@ death. Inventory and the game's `game.` variables carry from level to level.
   number, visit number, choices) in `game.` variables; when every variable lived per level, the
   Enterprise visits and mission branches were lost at each level change. Older saves are sorted
   into the two scopes by name on load.
+- **Threads waiting to start are part of the state.** A save made in the frame a level arrives
+  (the `auto` save) holds the arrival thread not yet started; on visit 1 an automatic save made on
+  arriving dropped it (`c0ccc52`'s commit message), so the arrival never ran.
+- **Starting checks from a save.** A route late in a chain (`m3l1a` after `m2l2` and visit 1) can
+  be tried again from its arrival save instead of replaying the levels before it.
 - **Atomic write.** A crash mid-save leaves the previous save intact.
 
 ## How to test
@@ -57,6 +76,8 @@ death. Inventory and the game's `game.` variables carry from level to level.
 | `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (part of the gate) |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
+| `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`) |
+| A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |
 
 Known gaps: no saving during scenes; a character's state machine restarts from its first state
 on load; moving platforms and script motion in progress finish at once when loaded. Player-facing

@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `af83148` (0.9.1 plus three commits). No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `d4db4b4` (0.9.2). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -99,7 +99,7 @@ sequenceDiagram
 | Level scripts | [level scripts](level-scripts.md) | `src/arena/script/lang.rs`, `vm.rs`, `world.rs`, `mod.rs` |
 | Player arsenal and items | [arsenal](arsenal.md) | `src/arena/script/arsenal.rs`, `src/arena/script/fx.rs` |
 | Interface | [ui](ui.md) | `src/arena/ui.rs`, `src/arena/ui_model.rs`, `src/arena/bindings.rs` |
-| Game loop | [game loop](game-loop.md) | `src/arena/viewer.rs`, `src/arena/movers.rs` |
+| Game loop | [game loop](game-loop.md) | `src/arena/viewer.rs`, `src/arena/movers.rs`, `src/arena/crash.rs` (since `22fdee4`) |
 | Saves | [saves](saves.md) | `src/arena/script/savestate.rs` |
 | Audio | [audio](audio.md) | `src/audio.rs`, `src/audio/` |
 | Extractor | [extractor](extractor.md) | `src/arena/extract.rs`, `src/arena/gltf.rs`, `tools/blender/` |
@@ -131,7 +131,7 @@ Every module is listed with one line in the [code map](../code-map.md).
 | `arena::command` | `src/arena/mod.rs` | Parses arena options; true when the arena path handled the run |
 | `arena::Args` | `src/arena/mod.rs` | Every option the arena path accepts |
 | `games::detect`, `games::active` | `src/games/mod.rs` | Profile from the first map's magic; the running profile |
-| `arena::viewer::run` | `src/arena/viewer.rs` | The arena game loop |
+| `arena::viewer::run` | `src/arena/viewer.rs` | The arena game loop; installs the crash hook (`arena::crash::install`, since `22fdee4`) and keeps levels left by script level changes (since `c0ccc52`) |
 | `viewer::run` | `src/viewer.rs` | Looking Glass's Alice loop |
 
 ## API Reference

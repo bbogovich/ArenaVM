@@ -21,7 +21,11 @@ to `m2l2-sfa` in the real loop, and `m2l2-sfa` (`15e583d`, to its end since `af8
 `ARENAVM_AIM` and no god mode) plays to `ent-deck8`, so **mission 2 plays through in the real
 loop**. `ent-deck8-visit1` (`ca64ba5`, with `ARENAVM_AIM`) plays the first Enterprise visit from
 its arrival to the holodeck lesson in `ent-training_weap1`, and since `574e002` through the lesson
-and back to deck 8.
+and back to deck 8. Since `c0ccc52`, run chained from `m2l2`'s route, it plays the whole visit:
+back on deck 8 as it was left ([levels kept across level changes](kept-levels.md)), the lift to
+deck 7a for Jurot and Chell, the lift to the bridge, and Picard's scene into `m3l1a-forever`.
+Mission 3 is not driven: in `m3l1a-forever` the opening scenes skip and the first objectives show,
+but no route to the cargo bay's door panel has been found (`0af9468`; see [Why](#why)).
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -64,13 +68,15 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
     | `level name` | Wait until that level has loaded (at most 300 s) |
     | `report [n]` | Print the first n lines of the debug dump (12 if not given; the count since `3947729`) |
+    | `save name` | Save the game under that name where the loop makes saves (refused during a scene, like any save), so a later run can start there with `ARENAVM_LOAD=name` (since `c0ccc52`; [saves](saves.md)) |
 
     `weapon n` counts what is carried, so a weapon's slot depends on how the level was entered
     (its own loadout with `--map`, or what was carried in from the level before). A `go … jump`
     jumps at every touch of the ground for its whole leg, so a route reaches the take-off point
     with a plain `go` first. Each mission 1 route ends with `level <next map>`, so routes can be
     run one after another in one run, carrying the inventory as a player would; `m1l2a`'s weapon
-    slots assume it was entered from `m1l1c`. Since `9b80be6` the words after the point may come
+    slots assume it was entered from `m1l1c`. A drive reads one file, so routes run chained are
+    joined into one drive. Since `9b80be6` the words after the point may come
     in any order (`go x y crouch scene`). The route-writing rules are in
     [workflows](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).
 
@@ -78,7 +84,8 @@ only by the staged visit check, which teleports to triggers and kills targets di
    (`Seen`: the map, the eye, the feet, whether the player is on the ground, whether a freeze, an
    immobile flag or a scene camera holds them, and the script world) and gets back `Controls`:
    a direction to walk, a yaw and pitch to look along, a teleport, jump, crouch, Use pressed and
-   held, fire, a weapon slot and, since `e212c35`, a skip (`World::skip_scene`). The loop adds them to the keys' own: the walk direction to the
+   held, fire, a weapon slot, since `e212c35` a skip (`World::skip_scene`) and since `c0ccc52` a
+   save name (`drive_save`, taken where saves are made). The loop adds them to the keys' own: the walk direction to the
    wished movement and to the ladder push, crouch and jump to the bindings' `+movedown` and
    `+moveup`, Use to `+use`, and fire to `+attackleft` or `+attackright`. Since `af83148`, when
    `ARENAVM_AIM` is set the drive's fire is dropped in any frame where `World::aim_point` finds
@@ -133,9 +140,9 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick`, `finished`, `unstick`, `watch_objectives`), `Step`, `Gait`, `Controls`, `Seen`, `parse` |
+| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick`, `finished`, `unstick`, `watch_objectives`), `Step` (`Save` since `c0ccc52`), `Gait`, `Controls` (`save` since `c0ccc52`), `Seen`, `parse` |
 | `src/main.rs` | `run`: an `@` drive path made absolute before the working folder moves (since `af83148`) |
-| `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
+| `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `drive_save` and `ARENAVM_LOAD` (since `c0ccc52`); levels kept across level changes (`kept`, `return_to`, since `c0ccc52`); `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/vm.rs` | `print`, `printint`, `printfloat`, `printvector` printed under `ARENAVM_TRACE_PRINT` (since `af83148`) |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
 | `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`); `route_check` (since `463cf5b`) |
@@ -143,7 +150,7 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`) |
 
 ## Why
 
@@ -219,6 +226,29 @@ flowchart LR
       mercenary kept to its own `setnodeid` nodes, the shotgun mercenaries come to the player and
       the route walks to the three pistol mercenaries' posts; the last death returns the player
       to deck 8 ([enemy combat](enemy-combat.md)).
+    - The rest of visit 1 (`c0ccc52`): chained from `m2l2`, the return from the lesson replayed
+      deck 8's arrival, because `setupMission1Deck8` runs from `main` on every load and resets
+      the step counter, and only the player start's `justLoadedDeckThread` handles a return. A
+      level the scripts leave is now kept and comes back as it was left (the rule for setting it
+      up afresh is **assumed**; [levels kept across level changes](kept-levels.md)), so the return
+      runs `holoMissionIGM1Over`: Korban's line, the rifle taken back, the door unlocked, counter
+      3. Then the turbolift went nowhere: the script command `map`, which points a deck's
+      `trigger_changelevel` at the next deck, was ignored. And an automatic save made on arriving
+      dropped the arrival thread; saves now keep threads waiting to start. On deck 8 the holodeck
+      door opens from its inside panel at (-12554, -624), and the lift button answers within 84
+      units, so the route stands at (-12240, -2272); on deck 7a Jurot by the lockers and Chell in
+      the briefing room bring the counter to 5; on the bridge, walking out of the lift starts
+      Picard's scene (`igm1-picard`), whose end changes level to `m3l1a-forever`.
+    - `m3l1a-forever` (`0af9468`, no engine change): reached from the visit's end; both opening
+      scenes skip and `ExploreShip`, `RestoreGravity` and `ReroutePower` show, with the team
+      following. No route to the cargo bay's door panel (`CargoBayDoor1Button`, at (1048, 1228,
+      64)) was found: it sits in a pocket in the bay's north-east corner walled in by crates. The
+      24-unit gap between the crates and the north wall is too narrow, and a climb up the crate
+      stack from the south stops against a tall crate at y 828. The level is in low gravity
+      (`physicsvar gravity 200`, a jump rising about 180 units), so the way in is probably over the
+      crate tops; `--arena-floor-map` with a high `ztop` shows a surface near z 288 over the whole
+      east side, which hides them. No engine fault has been found; the three tries were run from
+      the arrival save with `ARENAVM_LOAD`. `m3l1b` and `m3l2` haven't been driven.
     - `m2l2`'s barracks and great hall (`5940b9d`, `af83148`): characters fired far too often (a
       mercenary about 20 shots a second, the barracks Romulans about 9 between them) at a fixed
       50% hit chance, so the barracks wave killed the player at the panel.
@@ -257,6 +287,9 @@ flowchart LR
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive arenavm --data <discs> --map m2l2-sfa --frames 200000` | The lift's doors open at the bottom; both hallway waves, Korban's vent, the flame-jet shaft (crouched); `RepairDoorBarracks` completes at the junction panel; the barracks waves, the second lift, the great hall's waves; `EscapeFacility` completes, Picard's scene is skipped and `ent-deck8` loads (454 s at `af83148`), with no god mode |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s. Needs the visit's variables from `m2l2`'s end: started this way the run can wait in the arrival scene |
 | The lesson part of that drive (a file holding the steps from the lesson's start), with `ARENAVM_GIVE=<rifle tiki>` and `--map ent-training_weap1` | All six mercenaries die with no god mode; `ent-deck8` loads (73 s at `574e002`) and `igm1holodeck` completes |
+| `ARENAVM_AIM=1`, `m2l2-sfa.drive` and `ent-deck8-visit1.drive` joined into one drive, `--map m2l2-sfa --frames 200000`, no god mode | `ent-deck8` loads; after the lesson `Back to ent-deck8 as it was left`, the holodeck objective completes and the rifle is taken back; `ent-deck7a` loads, `IGM1VisitLockers` and `IGM1VisitBreifing` complete and `IGM1GoToBridge` shows; `ent-deck1_bridge` loads; Picard's scene skipped; `m3l1a-forever` loads (at `c0ccc52`) |
+| `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` after that run, with a drive for `m3l1a` | Starts at `m3l1a-forever`'s arrival; the opening scenes skip and the first objectives show; no route yet reaches the cargo bay's door panel |
+| A drive with `save <name>`, then `ARENAVM_LOAD=<name>` | The second run starts where the first saved |
 | `ARENAVM_TRACE_PRINT=1` with any drive | `script print <time> <text>` for each script `print` |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
 | `arenavm --data <discs> --arena-sight-check "<map> x y z 512 [hx hy hz]"` | A count of places with a clear shot, then the nearest, `, crouched` where only a crouched body fits |
@@ -276,7 +309,9 @@ or god mode. Those two commits changed only routes and docs; the engine changes 
 `4b6d8cc`, `ca64ba5` and `2d3e1ae` the deck 8 route into the lesson. The engine commits passed the
 gate; `15e583d` changed only a route and docs. `574e002` ran the lesson part from
 `ent-training_weap1` to `ent-deck8`, and `af83148` the whole `m2l2` route to `ent-deck8`, both
-with no god mode; both passed the gate. The `m2l2` routes were planned with
+with no god mode; both passed the gate. `c0ccc52` ran `m2l2-sfa.drive` followed by
+`ent-deck8-visit1.drive` in one real-loop run, no god mode, into `m3l1a-forever`, and passed the
+gate; `0af9468` changed only docs, after three real-loop runs from `m3l1a`'s arrival save. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

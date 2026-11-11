@@ -79,6 +79,7 @@ nav:
       - "Aim and zoom": features/aim-zoom.md
       - "Lean, holster and pause": features/lean-holster-pause.md
       - "Developer overlay and debug dump": features/developer-overlay.md
+      - "Crash reports": features/crash-reports.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
       - "Pickups": features/pickups.md
@@ -88,6 +89,7 @@ nav:
       - "Enemy combat": features/enemy-combat.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
+      - "Levels kept across level changes": features/kept-levels.md
       - "Game variables": features/game-variables.md
       - "Spawn spots": features/spawn-spots.md
       - "Death threads and spawning": features/death-threads.md

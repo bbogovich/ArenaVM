@@ -11,6 +11,7 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 | `src/arena/viewer.rs` | `run` (the loop), `load_level`, `show_loading`, the main menu, saves glue, overlay and dump, frame counters, `sweep` and `walk_check` |
 | `src/arena/movers.rs` | Doors and other brush entities from the map's keys; teleporters and level exits |
 | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the loop (since `425d449`) |
+| `src/arena/crash.rs` | The panic hook: crash reports from the loop (since `22fdee4`) |
 
 Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
 [inherited Alice code](alice.md).
@@ -28,6 +29,7 @@ dressed, one `acting::tick` to pose everyone. `start(level)` makes the camera fr
 
 ```mermaid
 flowchart TD
+    Z["frame time clamped 0..0.1 s"] --> A
     A["input.update; ARENAVM_PRESS advanced (real time);<br/>pause key: game_paused, pausehud;<br/>menus pause play (scripted screens don't)"] --> B["Esc / Start: skip a scene that has<br/>a skipthread, else game menu"]
     B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings;<br/>held still while paused"]
     C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face, jump, crouch,<br/>use, fire, weapon, tp)"]
@@ -50,10 +52,10 @@ flowchart TD
     O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
     P --> Q["teleporters, level exits;<br/>script loops → Audio::loops"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
-    R --> S["pending level → show_loading → load_level;<br/>autosave 'auto'"]
+    R --> S["pending level: keep the level left (script change)<br/>or clear the kept ones → show_loading → load_level;<br/>return_to a kept level if its setup holds; autosave 'auto'"]
     S --> T["camera: script view (fov at 4:3 height) or player<br/>(leaned eye and roll; fov eased to the weapon's zoom);<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
     T --> TV["view mode: full bright if useFullBright;<br/>hud/ shader as a full-screen quad"]
-    TV --> U["Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
+    TV --> U["state report kept each second (crash::keep);<br/>ARENAVM_CRASH_AT; Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -182,7 +184,29 @@ name$spot` does the same for the first level. `Carry` takes health, armour, weap
 weapon, ammunition pools, clips, `game.` variables and, since `1bedc2a`, the secrets taken this
 game into the new level, on top of what its
 script gives ([game variables](../features/game-variables.md)). Each level change writes the
-`auto` save.
+`auto` save, which since `c0ccc52` holds the kept levels and flags too.
+
+Since `c0ccc52` a level change asked for by the script world (`World::next_level`) keeps the
+level being left: `run` captures it as a `Save` into `kept`, by map name (not while a scene holds
+the camera), and adds its `setup_flags` to `flags`. Any other change (the interface's `map`
+word, a level exit `Movers` finds, the menu, a developer key) clears both. After the next level
+loads fresh, its kept entry, if any, is taken out; when `World::setup_holds` finds its
+`setup_vars` unchanged among the carried `game.` variables (flags left out), `return_to` restores
+it, re-queues the fresh arrival threads, empties the arsenal for the carried one, and stands the
+player at the fresh arrival, printing `Back to <map> as it was left`. The rule is **assumed**
+([levels kept across level changes](../features/kept-levels.md)). `ARENAVM_LOAD=<save>` starts
+the loop from a save, whose kept levels and flags it takes.
+
+### Frame time and crash reports
+
+Since `22fdee4` the frame time the loop steps with is `get_frame_time().clamp(0., 0.1)`, and the
+overlay's is never below 0: macroquad measures it by the wall clock, so a clock correction could
+make it negative and every rate built on it clamp with crossed bounds (the likely cause of a
+"min > max" panic in `m2l2`). `run` installs `crash::install` before the first level; each second
+it keeps the full state report (`crash::keep`), and a panic writes the panic, a backtrace and that
+text to `<home>/<game>/crash-<Unix seconds>.txt`, then exits with code 101 on the main thread.
+`ARENAVM_CRASH_AT=<seconds>` panics at that time of play
+([crash reports](../features/crash-reports.md)).
 
 When the loop runs with `--frames`, its last line reads `At the end: <map> at <t> s of play,
 <shots> shots, <hits> hits, health <n>, armour <n>, ammunition {…}, player at …, objectives …`
@@ -201,7 +225,10 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
-| `write_save`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue |
+| `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
+| `kept`, `flags`, `keep_left`, `return_to` | `viewer.rs` (in `run`) | Levels left by a script level change, kept by map; flags left out of the setup comparison; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
+| `drive_save`, `ARENAVM_LOAD` | `viewer.rs` (in `run`) | A drive's `save` step, taken where saves are made; a save to start from (since `c0ccc52`) |
+| `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
 | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer.rs` | Overlay and dump, with the frame counters |
 | `show_loading` | `viewer.rs` | A level's loading screen for one frame before it loads |
 | `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
@@ -231,6 +258,14 @@ impl Presses {
     fn pressed(&self, command: &str) -> bool;
     fn held(&self, command: &str) -> bool;
 }
+// crash.rs (since 22fdee4)
+pub fn install();              // panic hook: <home>/<game>/crash-<time>.txt, exit 101 on main
+pub fn keep(text: String);     // the state report kept for a crash report
+// viewer.rs (since c0ccc52)
+fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -> savestate::Save;
+fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool,
+              kept: &BTreeMap<String, savestate::Save>, flags: &BTreeSet<String>, name: &str) -> Result<()>;
+fn return_to(level: &mut Level, assets: &mut Assets, save: &savestate::Save, camera: &mut Camera);
 // drive.rs (since 425d449)
 impl Drive {
     pub fn from_env() -> Option<Self>;                     // ARENAVM_DRIVE, or @file
@@ -262,6 +297,9 @@ impl Door {
 | A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
+| A panic in play | Since `22fdee4` the report is in `<home>/<game>/crash-<time>.txt`: panic, backtrace, state from up to a second before. `ARENAVM_CRASH_AT=3` checks the hook ([crash reports](../features/crash-reports.md)). |
+| A level returned to replays its arrival, or comes back as left when it shouldn't | Was the change asked for by the script world (only those keep)? Was a scene holding the camera when it was left? Its `setup_vars` against the `game.` variables now; `Back to <map> as it was left` is printed on a return ([levels kept across level changes](../features/kept-levels.md)). |
+| Try a late level again without replaying the chain | `ARENAVM_LOAD=auto` (or a name a drive's `save` step gave) with `--frames`. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
 | A map won't draw or stand | `--arena-sweep <folder>`, `--arena-walk-check`. |
 | "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |

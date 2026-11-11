@@ -25,6 +25,10 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 | `branch` | A conversation choice still waiting for its answer (`World::branch`, a `Branch`); since `33c204b`, `#[serde(default)]` |
 | `view_modes`, `view_mode` | The tricorder view modes the scripts made available, and the one in use; since `33c204b`, `#[serde(default)]` |
 | `night_vision` | Whether night vision is on; since `7d1539a`, `#[serde(default)]` ([night vision](../features/night-vision.md)) |
+| `setup_vars` | The `game.` variables the level's setup read and didn't write, with their values; since `c0ccc52`, `#[serde(default)]` ([levels kept across level changes](../features/kept-levels.md)) |
+| `kept` | Levels left by a script level change and kept to come back to, by map, each a whole `Save`; since `c0ccc52`, `#[serde(default)]` |
+| `flags` | `game.` variables levels' setups found raised and cleared this game, left out of the comparison; since `c0ccc52`, `#[serde(default)]` |
+| `start_threads` | Threads asked for but not yet started (a player start's arrival thread, when saved on arriving); since `c0ccc52`, `#[serde(default)]` |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
 | `vm` | `VmState`: every thread's frames, stack and wait |
@@ -59,16 +63,28 @@ flowchart TD
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
-    FL --> AP["apply: drop the arrival thread; entities, actors,<br/>variables (old saves sorted by name), secrets,<br/>waiting choice, view modes, sound loops, threads"]
+    FL --> AP["apply: drop the fresh arrival thread, queue the save's<br/>start_threads; setup_vars; entities, actors,<br/>variables (old saves sorted by name), secrets,<br/>waiting choice, view modes, sound loops, threads"]
     AP --> D["doors, camera, feet + 0.5"]
 ```
 
-Names: `quick` (F5/F9), `auto` (written at every level change), and names chosen on the save
-screen. `list` gives saves most recent first.
+Names: `quick` (F5/F9), `auto` (written at every level change), names chosen on the save
+screen, and since `c0ccc52` names a drive's `save <name>` step gives. `list` gives saves most
+recent first. `ARENAVM_LOAD=<name>` (since `c0ccc52`) starts a run from a save through
+`load_save`, before `--map` or the menu is considered.
 
-`apply` clears `World::start_threads` first: loading a level queues its player start's thread
-(`World::arrive`, see [spawn spots](../features/spawn-spots.md)), but a restored level has
-already arrived, so only the saved threads run. Script-set death threads and group ids
+`apply` replaces `World::start_threads` with the save's: loading a level queues its player
+start's thread (`World::arrive`, see [spawn spots](../features/spawn-spots.md)), but a restored
+level has already arrived, so only the saved threads run, with those the save was waiting to
+start. Until `c0ccc52` `apply` cleared them, and a save made in the frame a level arrived lost
+the arrival thread. `apply` also ends setup noting (`World::setup_reads` to none) and restores
+`World::setup_vars`.
+
+Since `c0ccc52` the game loop keeps levels left by a script level change as `Save`s
+(`viewer::capture`) and restores one on return with `return_to`; `write_save` puts these
+(`kept`) and the flags in every save it writes, and loading a save restores both into the loop.
+A kept level is captured only when `blocked` is false. See
+[levels kept across level changes](../features/kept-levels.md) and
+[game loop](game-loop.md#level-changes-and-what-carries). Script-set death threads and group ids
 (`killthread`, `setgroupid`, `groupdeaththread`) and spawner commands are entity keys, so they are
 saved with `EntState`'s keys.
 
@@ -94,7 +110,7 @@ during a scene.
 
 | Symbol | Role |
 |---|---|
-| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b`; `night_vision` since `7d1539a` |
+| `Save`, `EntState`, `ActorState` | The record; `Save::branch`, `view_modes`, `view_mode` since `33c204b`; `night_vision` since `7d1539a`; `setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52` (`Save` derives `Clone` for `kept`) |
 | `world::Branch` | A waiting conversation choice, saved as it is |
 | `VERSION` | Save format version (1) |
 | `blocked` | True while a script camera or cinematic runs |
@@ -102,7 +118,7 @@ during a scene.
 | `home`, `folder` | `~/Library/Application Support/ArenaVM` (or `ARENAVM_HOME`); `<home>/saves/<game>` |
 | `write`, `read`, `list` | Files |
 | `Vm::snapshot`, `Vm::restore`, `VmState` | Script threads (in `vm.rs`) |
-| `write_save`, `load_save`, `restore` | Glue in `viewer.rs` |
+| `write_save`, `capture`, `load_save`, `restore`, `return_to` | Glue in `viewer.rs`; `write_save` takes the kept levels and flags, `capture` makes a `Save` without writing it, `return_to` restores a kept level (since `c0ccc52`) |
 
 ## API Reference
 
@@ -122,6 +138,10 @@ pub struct Save {
     #[serde(default)] pub view_modes: Vec<String>,
     #[serde(default)] pub view_mode: String,
     #[serde(default)] pub night_vision: bool,   // 7d1539a
+    #[serde(default)] pub setup_vars: BTreeMap<String, Value>,          // c0ccc52
+    #[serde(default)] pub kept: BTreeMap<String, Save>,                 // c0ccc52
+    #[serde(default)] pub flags: BTreeSet<String>,                      // c0ccc52
+    #[serde(default)] pub start_threads: Vec<(String, Option<usize>)>,  // c0ccc52
     // …
 }
 ```
@@ -131,7 +151,9 @@ pub struct Save {
 | Symptom | Check |
 |---|---|
 | A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. |
-| A level's set-up runs again after loading | `apply` should have cleared `start_threads` (since `1ffd7d8`). |
+| A level's set-up runs again after loading | `apply` drops the fresh level's arrival thread (since `1ffd7d8`) and queues only the save's `start_threads` (since `c0ccc52`). |
+| An arrival thread doesn't run after loading an arrival save | The save's `start_threads`; a pre-`c0ccc52` save has none. |
+| A level returned to comes back fresh, or comes back stale | The save's `kept` entry for it and its `setup_vars` against the `game_vars` now, less `flags` ([levels kept across level changes](../features/kept-levels.md)). |
 | A looping sound missing or stuck after loading | The save's `loops` (entity index → sound path); a pre-`360c147` save has none. |
 | Secrets taken this game lost after loading | The save's `secrets`; the overall count is in `settings.cfg`, not the save. |
 | A conversation choice or view mode lost after loading | The save's `branch`, `view_modes` and `view_mode`; a pre-`33c204b` save has none. Unit test `a_waiting_choice_and_the_view_modes_are_saved`. |

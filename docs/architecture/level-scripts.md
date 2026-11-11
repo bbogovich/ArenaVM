@@ -101,6 +101,15 @@ the worklist printed by `--arena-script-check`.
 
 `World::vars` picks the map and key. Added in `ce446af` ("Game variables last the whole game").
 
+Since `c0ccc52`, while a level sets up (its first script step; `World::setup_reads` is set by
+`World::new` and taken by `World::end_setup`, which `script::step` calls), `World::note_var`
+notes each `game.` variable read (`getfloatvar`, `getstringvar`, `getvectorvar`,
+`doesvarexist`) with its value and each one written (`set…var`, `removevar`). The variables read
+and not written become `World::setup_vars`; one read raised and then written is a flag
+(`World::setup_flags`). The game loop uses them to decide whether a kept level comes back as it was
+left (`World::setup_holds`; **assumed** rule, [levels kept across level
+changes](../features/kept-levels.md)).
+
 An entity's own variables (`setfloatvar`, `getfloatvar` and their string and vector kinds) live on
 the entity. Since `75ee751` reading one that no script has set falls back to the map's key of
 that name (`Ent::keys`), as a float, text or three-number vector: the turbolift doors' direction
@@ -334,6 +343,11 @@ otherwise the default start (the one with no `targetname`). It queues that start
 gives the eye and facing. The game loop and every headless check arrive through it. Feature page:
 [spawn spots](../features/spawn-spots.md).
 
+Since `c0ccc52` the entity command `map` sets the entity's `map` key, the level a
+`trigger_changelevel` goes to: the Enterprise turbolift points its deck's level change at the
+next deck this way (**inferred** from the scripts' use; before, ignored). `World::start_thread_public`
+lets the game loop queue a thread as a player start's is, for a level returned to.
+
 Since `4b6d8cc` `waitforplayer` waits (`Wake::Condition("player")`) until the level's first frame
 has run, as the player appears only after it, so the start's thread sees what `main` set up.
 On `ent-deck8` the start's `justLoadedDeckThread` loads the visit's objectives by the visit
@@ -435,6 +449,8 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::skill`, `player_damage_scale`, `set_skill` | `world.rs` | The skill level scripts read; the harm scale it gives (since `33c204b`) |
 | `World::solid_at` | `world.rs` | Solid entities at given points: what holds a driven player up |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
+| `World::setup_reads`, `setup_vars`, `setup_flags`, `note_var`, `end_setup`, `setup_holds` | `world.rs` | What a level's setup read of the `game.` variables; flags it cleared; whether a kept level's setup still holds (since `c0ccc52`) |
+| `World::start_thread_public`; `map` in `Binding::command` | `world.rs` | Queue a thread from the game loop; a level change's map set by a script (since `c0ccc52`) |
 | `getfloatvar`, `getstringvar`, `getvectorvar` in `Binding::method`; `Ent::keys` | `world.rs` | An entity's variable, or the map's key of that name when unset (since `75ee751`) |
 | `Parser::load` | `lang.rs` | A name as a value; `name_x`/`_y`/`_z` as a vector's component (since `75ee751`) |
 | `Ent::bound`, `Ent::bound_turn`, `Ent::turned`, `Ent::placed`, `Ent::solid_shape`, `map_angles` | `world.rs` | What an entity is bound to and the parent's rotation when last followed; its collider turned to its rotation, cached; a `script_origin`'s map angles (since `9b80be6`; own moves while bound since `83d2152`) |
@@ -548,7 +564,13 @@ impl World {
 }
 // mod.rs
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>);
-pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);
+pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);   // then World::end_setup (c0ccc52)
+// world.rs (c0ccc52)
+impl World {
+    pub fn setup_holds(setup: &BTreeMap<String, Value>, game_vars: &BTreeMap<String, Value>,
+                       flags: &BTreeSet<String>) -> bool;
+    pub fn start_thread_public(&mut self, name: &str, current: Option<usize>);
+}
 pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()>;
 pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()>;   // name may end in $spot
 pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()>;   // "map x0 y0 x1 y1 cell ztop"
@@ -574,6 +596,7 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |
 | A shot target (a conduit, a coupling) takes hits and nothing runs | Does it have a `health`, or `destructible`/`triggerondamage`? Since `8a7088c` a trigger with either mark and no health goes at the first hit; one with neither isn't shootable. |
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
+| An Enterprise turbolift goes nowhere | Since `c0ccc52` the `map` command sets the deck's `trigger_changelevel` destination; the F8 dump shows the entity's `map` key. |
 | A lift waits for ever | Its call volume needs everyone its `requiredentity` names (since `be65fb2`): the dump's trigger line ends `, needs <names>`. Each must stand in the volume; a character that can't reach the lift's helper nodes holds it. |
 | A lift stops past or short of its floor | Since `3947729` a repeated `moveto` is measured from where the move under way ends. |
 | A lift's doors both slide the same way, or its panel sends it nowhere | The script reads the map's `uservar` keys with `getfloatvar`/`getstringvar`; since `75ee751` an unset variable falls back to the key. The F8 dump lists an entity's keys. |

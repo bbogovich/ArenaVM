@@ -27,6 +27,9 @@ next map (`[`, `]`), and Return held to run scenes eight times faster.
 | Interface | Open menus, scripted ones marked; with `full`, HUDs, settings and bindings |
 
 `draw_report` draws the overlay; `write_dump` writes `<home>/<game>/dumps/<map>-<unix time>.txt`.
+Since `22fdee4` the same full report is also built once a second and kept for a crash report,
+which writes it with the panic and a backtrace if the loop panics
+([crash reports](crash-reports.md)).
 The overlay follows the Caps Lock *state*, read through the platform layer (`caps_lock_on`), so it
 stays on without holding a key. `ARENAVM_TRACE_FRAME=1` prints the same counters every frame,
 with the frame time split into simulation, world and interface; see
@@ -49,7 +52,8 @@ with the frame time split into simulation, world and interface; see
 - **Hand tests need to say where a level is stuck.** Scripts wait on conditions that may not be
   implemented yet; the overlay shows which thread waits for what without stopping play.
 - **A dump can be attached to a bug.** A text file with the whole state is easier to share and
-  compare than a screenshot.
+  compare than a screenshot. A crash report carries the same text from up to a second before the
+  crash (since `22fdee4`).
 - **Caps Lock, not a held key.** A toggle that leaves both hands free; a Game Options checkbox
   turns it off for ordinary play.
 

@@ -76,7 +76,7 @@ fix (see [implementation status](../implementation-status.md)).
 | 4 Walk | 0.5.x |
 | 5 Scripts | 0.6.0 |
 | 6 Actors | 0.7.0 |
-| 7 Game | 0.8.x, then 0.9.x (now 0.9.1, at `8b4af99`; the local app is `dist/ArenaVM-ef2-0.9.1.app`, built from `f9a3fd6`. 0.9.0's, `dist/ArenaVM-ef2-0.9.0.app`, is built, at `74c2911`; 0.8.9's, `dist/ArenaVM-ef2-0.8.9.app`, is built, at `0f63681`; 0.8.8's, `dist/ArenaVM-ef2-0.8.8.app`, at `2419813`) |
+| 7 Game | 0.8.x, then 0.9.x (now 0.9.2, at `d4db4b4`; the local app is `dist/ArenaVM-ef2-0.9.2.app`, built from `d4db4b4`. 0.9.1's, `dist/ArenaVM-ef2-0.9.1.app`, is built, from `f9a3fd6`; 0.9.0's, `dist/ArenaVM-ef2-0.9.0.app`, is built, at `74c2911`; 0.8.9's, `dist/ArenaVM-ef2-0.8.9.app`, is built, at `0f63681`; 0.8.8's, `dist/ArenaVM-ef2-0.8.8.app`, at `2419813`) |
 | 8 Modding | 0.9.0 was planned; the number went to Phase 7's mission 1 release, so Phase 8's is not yet decided ([DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)) |
 | 9 More games | 1.0.0 (planned) |
 
