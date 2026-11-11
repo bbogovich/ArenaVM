@@ -6,7 +6,7 @@
 | Reached from | [`m3l1b-forever`](m3l1b-forever.md), by script |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), by script; sets `game.globalMissionEnterprise` to 2 |
 | Script | `maps/m3l2-forever.scr`, with `maps/m3/m3l2_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check reached the bridge trigger and then stalled; `RetrieveLogs` never completed. |
+| ArenaVM status | Driven in the real loop to the bridge, `RetrieveLogs` done (November 2026, `scripts/drives/m3l2-forever.drive`); the way to the transporter room was not found |
 
 ## What happens
 
@@ -66,6 +66,23 @@ Lurkers (`char/alien-type1a-lurker.tik`), mostly spawned in groups by triggers n
 
 ## ArenaVM status
 
+- November 2026, real game loop: `scripts/drives/m3l2-forever.drive` (with `ARENAVM_AIM`) plays
+  from the arrival at the end of `m3l1b` to the bridge: out of the turbolift, Franklin's scene,
+  round the middle of the deck (north through the doors at (-1104, 2396)) to the Jefferies tube
+  entrance by (-168, 3356), through the tubes (button doors at (-256, 3502) and (-252, 4290)) and
+  up the floor hatch into the bridge's east wing, then the bridge scene (skipped), which
+  completes `RetrieveLogs` and shows `RescueCrew`. Leaving the turbolift needed both door leaves
+  to open when the script fires one (fixed November 2026).
+- Stops there: no way from the bridge to the transporter room (-1296, 691) was found. The hall
+  at y 2064 is closed by fallen wall (`brokehall_brokehallwalls1`, which only moves aside in the
+  rescue phase) at x -1484; the passage north of it at x -1384 holds the force field whose
+  button (-1695, 1937) is on the far side of that wall; the hidden room's door
+  (`brokehall1_hiddenroom1_door1`, (-1580, 2792)) is locked until the rescue phase; and the
+  corridor past Franklin's blast at x -624, y 752 stays closed. The path nodes route through the
+  locked hidden room. Not yet checked: whether `brokehall_hiddenroom_door2` (a
+  `func_explodeobject` at (-2156, 2188)) can be shot open from the room north of it, and whether
+  the hole beside the force fields can be crossed. Assumed not an engine fault until one of
+  those is ruled out.
 - `--arena-visit-check m3l2-forever` (staged, not a play-through) showed `RetrieveLogs`, walked
   into the Franklin trigger and 30 more, reached `onTheBridge` at 39 s, then stopped at 86 s with
   74 triggers left and 16 threads waiting. The eight listed were door-button helpers, so the thread

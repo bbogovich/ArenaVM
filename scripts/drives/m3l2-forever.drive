@@ -1,0 +1,80 @@
+# m3l2-forever (USS Dallas, the bridge and the race back to Chell) played through the real game
+# loop as far as the bridge, from the arrival at the end of m3l1b
+# (scripts/drives/m3l1b-forever.drive): ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive
+# Out of the turbolift (its two door leaves open together), up the corridor past Franklin's
+# scene, round the middle of the deck (the hall west of the start is blocked) to the Jefferies
+# tube entrance, through the tubes (two button doors) and up the floor hatch into the bridge's
+# east wing, then into the bridge, whose scene plays and completes RetrieveLogs. The way from the
+# bridge to the transporter room was not found (see the level note).
+wait 2
+weapon 3
+go 70 -170
+wait 3
+go 10 -110
+go -30 -60
+go 0 100
+go 30 300
+go 30 568 scene
+wait 10
+fire 3
+go 30 1200
+fire 2
+go 30 1700
+fire 3
+go 30 1900
+fire 4
+fire 4
+go 30 2064
+go -600 2064
+fire 2
+go -1100 2064
+fire 2
+go -1104 2300
+wait 1
+go -1104 2500
+fire 2
+go -1104 2700
+fire 2
+go -1100 2920
+fire 2
+go -500 2930
+fire 2
+go 30 2940
+fire 2
+go 40 3356
+fire 2
+go -100 3356
+go -200 3356
+wait 1
+go -340 3356
+climb -400 3356 -430
+go -270 3400
+go -270 3450
+wait 1
+face -316 3512 -370
+use
+wait 1.5
+face -316 3512 -370
+use
+wait 1
+go -270 3550
+go -270 4240
+wait 1
+face -228 4279 -370
+use
+wait 1.5
+face -228 4279 -370
+use
+wait 1
+go -272 4360
+go -272 4410
+climb -272 4440 -40
+wait 2
+climb -272 4440 0
+go -272 4380
+go -500 4272
+go -900 4272
+go -1100 4050
+go -1100 3925 scene
+skip
+free
