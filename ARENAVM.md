@@ -198,6 +198,9 @@ none is available here yet.
 - A character close in front of the player (within 96 units, 60 degrees each side of where the
   player faces, both assumed) is `IN_THE_WAY`; `MoveFromConeOfFire` steps it 96 units aside, or
   on ahead in a corridor.
+- Something bound to a mover (`bind`) follows it and turns as it turns; moved by a script of its
+  own while bound (doors on a lift's cab), it goes where that move takes it and stays bound
+  there. A script origin starts at its map angles.
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.

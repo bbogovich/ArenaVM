@@ -1087,7 +1087,14 @@ impl World {
             if let Some((parent, offset)) = self.ents[index].bound {
                 if parent < self.ents.len() {
                     let (origin, rotation) = (self.ents[parent].origin, self.ents[parent].rotation);
-                    self.ents[index].origin = origin + rotation * offset;
+                    if self.ents[index].motion.is_some() {
+                        // Moved by a script while bound (doors on a lift's cab): it keeps where
+                        // the move takes it, relative to what it is bound to.
+                        let held = rotation.inverse() * (self.ents[index].origin - origin);
+                        self.ents[index].bound = Some((parent, held));
+                    } else {
+                        self.ents[index].origin = origin + rotation * offset;
+                    }
                     // It turns as what it is bound to turns.
                     let was = self.ents[index].bound_turn;
                     if rotation.angle_between(was) > 1e-5 {
