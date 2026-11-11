@@ -1717,6 +1717,47 @@ mod tests {
     }
 
     #[test]
+    fn a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node() {
+        let open = Solid::fixture(&[]);
+        let node = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect::<std::collections::BTreeMap<_, _>>();
+        let nodes = [
+            node(&[("classname", "info_helpernode"), ("origin", "60 0 0"), ("setnodeanim", "working_idle"), ("wait", "3"), ("spawnflags", "2")]),
+            node(&[("classname", "info_helpernode"), ("origin", "0 300 0"), ("spawnflags", "16"), ("targetname", "a"), ("target", "b")]),
+            node(&[("classname", "info_helpernode"), ("origin", "200 300 0"), ("spawnflags", "16"), ("targetname", "b"), ("target", "c")]),
+            node(&[("classname", "info_helpernode"), ("origin", "400 300 0"), ("spawnflags", "16"), ("targetname", "c")]),
+        ];
+        let work = "state START\n{\n Behavior Work ( \"walk\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        w.nav = crate::arena::actors::nav::Nav::from_entities(&nodes);
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10), ("working_idle", 4)], "", Some(work));
+        run(&mut w, &mut assets, Some(&open), 2.);
+        assert_eq!(body_clip(&w, id), "working_idle", "at the node: {}", w.ents[id].origin);
+        assert_eq!(master_state(&w, id), "START", "working for the node's wait");
+        run(&mut w, &mut assets, Some(&open), 2.5);
+        assert_eq!(master_state(&w, id), "DONE");
+
+        let patrol = "state START\n{\n Behavior Patrol ( \"walk\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        w.nav = crate::arena::actors::nav::Nav::from_entities(&nodes);
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", Some(patrol));
+        w.ents[id].origin = vec3(0., 290., 0.);
+        let mut stops = 0;
+        for _ in 0..200 {
+            w.time += 0.05;
+            tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+            let at_end = w.ents[id].origin.distance(vec3(400., 300., 0.)) < 8.;
+            if master_state(&w, id) == "START" && w.time > 0.3 && !at_end && body_clip(&w, id) != "walk" {
+                stops += 1;
+            }
+        }
+        assert_eq!(stops, 0, "walked a to c without stopping");
+        assert_eq!(master_state(&w, id), "DONE", "the chain's end ends the patrol: {}", w.ents[id].origin);
+        assert!(w.ents[id].origin.distance(vec3(400., 300., 0.)) < 8.);
+    }
+
+    #[test]
     fn a_character_the_player_walks_into_steps_off_the_players_line() {
         let open = Solid::fixture(&[]);
         let (mut w, mut assets) = world();

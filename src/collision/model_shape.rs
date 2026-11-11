@@ -236,6 +236,7 @@ impl Template {
                 rotation,
                 hulls: std::sync::OnceLock::new(),
             })),
+            player_clip_only: false,
         }
     }
     pub fn counts(&self) -> (usize, usize) {
