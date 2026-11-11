@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck1_bridge`](ent-deck1_bridge.md), end of Enterprise visit 1 (`maps/igm1/ent-deck1_bridge-mission1.scr` spawns the change of level) |
 | Leads to | [`m3l1b-forever`](m3l1b-forever.md), by script (`ChangeLevel`) |
 | Script | `maps/m3l1a-forever.scr`, with `maps/igm_common/ent_cin_igm247.scr` and the shared `global_*` scripts |
-| ArenaVM status | Reached in the real loop from Enterprise visit 1 (November 2026); the opening scenes skip, the drive stops at the cargo bay's door panel, behind crates. |
+| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/m3l1a-forever.drive` |
 
 ## What happens
 
@@ -68,16 +68,24 @@ No fights are scripted on this map.
 
 ## ArenaVM status
 
-- November 2026, real game loop, arriving from the bridge at the end of the visit 1 drive (so
-  with the visit's game variables; that run's automatic save on arrival was used with
-  `ARENAVM_LOAD`): both opening scenes skip, `ExploreShip`, `RestoreGravity` and `ReroutePower`
-  show, and the team follows. No drive past the cargo bay yet: the door panel
-  `CargoBayDoor1Button` (1048, 1228, 64) sits in a pocket in the bay's north-east corner walled
-  in by crates. The 24-unit gap between the crates and the north wall is too narrow, and a
-  climb up the crate stack from the south (1136, 770) to (1136, 801) stops against a tall crate
-  at y 828. In low gravity (`physicsvar gravity 200`) a jump rises about 180 units, so the way in
-  is probably over the crate tops; `--arena-floor-map` with a high `ztop` shows a surface near
-  z 288 over the whole east side, which hides the crate tops. Not an engine fault found so far.
+- November 2026, real game loop: `scripts/drives/m3l1a-forever.drive` plays the level from the
+  arrival at the end of Enterprise visit 1 (the visit chain's automatic save on arrival, with
+  `ARENAVM_LOAD`) to its exit into `m3l1b`, no teleports, about 5 minutes of play. The route:
+  - The cargo bay door panel's pocket is reached over the diagonal crate stack, climbed from the
+    west at (740, 1150) and walked along its top (about z 130), not from the south, where a
+    crate wall about 250 high stands.
+  - The Jefferies tube doors here are manual: use the cover, then pull the lever three times.
+  - The turbolift shaft is crossed in one low-gravity jump from the south room's floor to the
+    north ledge (z 192). This needed `physicsvar gravity` (fixed November 2026: it was an
+    unknown command, so gravity stayed 800 and the jump was impossible).
+  - The gravity chamber's floor is reached by its ladder; its wall switch, then the unit's puzzle.
+  - On the way back the call trigger by the north door drops the broken turbolift; its roof is
+    the way to the shaft's ladder, climbed at its west end (x -2755; at x -2724 pipes stop the
+    climb at z 190) to the upper deck and the level 2 door.
+  - The catwalk tubes lead to the airlock's ladder; the shuttle bay door panel is used from
+    inside the airlock. The team came in only once the airlock doors stayed open (their
+    spawnflag 32) and the invisible airlock clip started not solid (its `notsolid` map key)
+    (both fixed November 2026).
 - `--arena-visit-check m3l1a-forever` (a staged check that moves the player from trigger to
   trigger, not a play-through) stopped at 45 s with 29 triggers left and 27 threads waiting. The
   player was frozen for all 45 s: the Enterprise approach runs about 20 s and the level's own intro
@@ -85,9 +93,7 @@ No fights are scripted on this map.
   `ExploreShip` was shown. This is a limit of the check, not evidence of a stall.
 - The 90 s traced script check shows the teammates reaching their post-intro positions at about
   65 s.
-- Not checked: the three routing puzzles (ArenaVM solves puzzles by holding use; the routing
-  minigame itself does not run) and the airlock call volume, which uses `requiredentity`, a
-  command the script check lists as not implemented.
+- The three routing puzzles are solved by holding Use (the routing minigame itself does not run).
 
 ## Sources
 

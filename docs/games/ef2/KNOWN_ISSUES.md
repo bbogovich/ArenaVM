@@ -76,9 +76,12 @@ What a drive could not do as a player:
   levels kept when left and restored on coming back (deck 8 set its visit up again on every load),
   the `map` command the turbolift uses, and saves keeping threads waiting to start (an automatic
   save on arriving dropped the arrival thread) (fixed November 2026).
-- Mission 3 (`m3l1a-forever`) is reached from visit 1 and its opening plays, but no route to
-  the cargo bay's door panel has been found yet: it sits behind crates, probably reached by
-  low-gravity jumps over their tops (see the level note). m3l1b and m3l2 have not been driven.
+- Mission 3: `m3l1a-forever` is driven from visit 1's arrival to its exit
+  (`scripts/drives/m3l1a-forever.drive`). It needed the level's low gravity (`physicsvar`, an
+  unknown command before), airlock doors that stay open until the script closes them
+  (spawnflag 32) and the airlock's clip starting not solid as its map key says (all fixed
+  November 2026). Saves made before these fixes keep the old door and clip state. m3l1b and
+  m3l2 have not been driven.
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 
