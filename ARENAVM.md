@@ -240,6 +240,9 @@ none is available here yet.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
+- A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
+  in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
+  things keep their usual fall, and the other physics variables are ignored.
 - **Puzzles are simplified.** A puzzle (`puzzle_object`) is solved by holding its item to it for
   its `puzzleobject_timetouse`: holding Use within 128 units, or aiming the tricorder and holding
   its fire. Its keys come from the map or the script alike; it can't be used until it is told its

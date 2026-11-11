@@ -61,6 +61,9 @@ pub struct Player {
     pub knockback_time: f32,
     #[serde(default)]
     pub updraft_time: f32,
+    /// Gravity a level script set (EF2's `physicsvar`); none is the usual `GRAVITY`.
+    #[serde(skip)]
+    pub gravity: Option<f32>,
     #[serde(default)]
     pub script_motion: u8,
     /// Per-frame presentation from a controller-owned rope; the grip itself is
@@ -150,6 +153,7 @@ impl Player {
             rope_cooldown: 0.,
             knockback_time: 0.,
             updraft_time: 0.,
+            gravity: None,
             script_motion: 0,
             script_rope_rise: 0.,
             script_rope_length: None,
@@ -339,7 +343,7 @@ impl Player {
         let gravity = if self.updraft_time > 0. {
             -GRAVITY * 0.25
         } else {
-            GRAVITY
+            self.gravity.unwrap_or(GRAVITY)
         };
         if self.steam {
             // The original damps rising/falling velocity above +/-50 per contact.
@@ -902,6 +906,22 @@ mod tests {
             assert_eq!(stats.sanity(), 100.);
             assert!(p.grounded && p.jumps == 1);
         }
+    }
+    #[test]
+    fn a_script_gravity_scales_the_jump() {
+        // Alice's jump speed (400) under a quarter of the gravity rises four times as high.
+        let world = floor();
+        let mut p = Player::new(Vec3::Z * 0.04);
+        p.gravity = Some(GRAVITY * 0.25);
+        p.tick(&world, Controls::default());
+        let floor = p.feet.z;
+        let mut apex = floor;
+        for tick in 0..600 {
+            p.tick(&world, Controls { jump: tick == 0, ..Default::default() });
+            apex = apex.max(p.feet.z);
+        }
+        assert!((apex - floor - 400.).abs() < 4., "apex {}", apex - floor);
+        assert!(p.grounded);
     }
     fn floor() -> World {
         World::fixture(&[(vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.))])

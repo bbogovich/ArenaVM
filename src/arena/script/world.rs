@@ -143,6 +143,8 @@ pub struct World {
     pub sky_origin: Option<usize>,
     /// Distance fog: `$world.farplane` and `farplane_color`. No fog at distance 0.
     pub farplane: (f32, Vec3),
+    /// The player's gravity from `$world.physicsvar("gravity", n)`; none is the game's own (800).
+    pub gravity: Option<f32>,
     by_name: BTreeMap<String, Vec<usize>>,
     pub player: usize,
     cam_object: usize,
@@ -362,7 +364,7 @@ const LATER: &[&str] = &[
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "scale", "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
-    "flags", "farplane", "farplane_color", "watercolor", "dialog", "stopdialog", "alias",
+    "flags", "farplane", "farplane_color", "physicsvar", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
 
@@ -839,6 +841,9 @@ impl World {
             format!("{} (clip {}, {} {})", w.name, arsenal.loaded(), w.modes[0].ammo, pool)
         });
         out.push(format!("health {:.0}  armor {:.0}  weapon {}  of {}", self.player_health, arsenal.armor, weapon, arsenal.weapons.len()));
+        if let Some(g) = self.gravity {
+            out.push(format!("gravity {g:.0} (set by the level)"));
+        }
         if let Some((text, until)) = &self.centerprint {
             if *until > self.time {
                 out.push(format!("centerprint: {text}"));
@@ -1911,6 +1916,14 @@ impl Binding<'_> {
                 world.farplane.0 = float(a).max(0.);
                 done
             }
+            // Only gravity is set by the data (low gravity on the Dallas, none outside the
+            // Enterprise); other physics variables are taken and ignored.
+            "physicsvar" => {
+                if text(a).eq_ignore_ascii_case("gravity") {
+                    world.gravity = Some(float(args.get(1)));
+                }
+                done
+            }
             // Tricorder view modes: which the player may use, and what shows only in one.
             "addavailableviewmode" => {
                 let mode = text(a).to_ascii_lowercase();
@@ -2636,6 +2649,18 @@ mod tests {
         assert_eq!(get(&mut b, "level.securityAccess"), Value::Float(0.));
         b.command(None, None, "removevar", &[name("game.igm4holodeck")]);
         assert!(next.game_vars.is_empty());
+    }
+    #[test]
+    fn physicsvar_sets_the_players_gravity() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let id = w.add(Ent { name: "world".into(), class: "worldspawn".into(), ..Default::default() });
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        b.command(None, Some(id), "physicsvar", &[Value::Str("Gravity".into()), Value::Float(200.)]);
+        assert_eq!(w.gravity, Some(200.));
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        b.command(None, Some(id), "physicsvar", &[Value::Str("airaccelerate".into()), Value::Float(1.)]);
+        assert_eq!(w.gravity, Some(200.), "other variables leave gravity alone");
     }
     #[test]
     fn a_levels_setup_depends_on_the_game_variables_it_only_reads() {

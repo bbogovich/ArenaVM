@@ -512,6 +512,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 rise: ui.bindings.axis(&input, "+moveup", "+movedown"),
                 use_pressed: ui.bindings.pressed(&input, "+use"),
             };
+            player.gravity = level.world.gravity;
             clock.advance(dt as f64, &level.scene.world, player, controls);
             if player.landings != landings && !frozen {
                 if let Some(&(_, damage)) = profile.hard_landing.iter().find(|(speed, _)| player.landing_speed > *speed) {
