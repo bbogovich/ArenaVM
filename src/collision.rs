@@ -707,8 +707,13 @@ impl World {
     pub fn sweep_geometry(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut result = self.ledge_trace(start, end, half);
         let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
-        for collider in self.dynamic.iter().chain(bodies) {
+        for (i, collider) in self.dynamic.iter().chain(bodies).enumerate() {
             let t = collider.trace(start, end, half);
+            // A person who has walked into the player (a character a script sends to where the
+            // player stands) doesn't hold the player fast: the player can step out of them.
+            if i >= self.dynamic.len() && t.start_solid {
+                continue;
+            }
             result.start_solid |= t.start_solid;
             result.all_solid |= t.all_solid;
             if t.fraction < result.fraction {

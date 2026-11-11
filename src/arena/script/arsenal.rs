@@ -68,6 +68,14 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
             ("setstartzoom", [fov, ..]) => weapon.zoom_range.0 = fov.parse().unwrap_or(0.),
             ("setendzoom", [fov, ..]) => weapon.zoom_range.1 = fov.parse().unwrap_or(0.),
             ("setzoomtime", [time, ..]) => weapon.zoom_time = time.parse().unwrap_or(0.),
+            // `regenammo <amount> <seconds>`: the first mode's ammunition comes back by so much
+            // every so often (the phaser: 3 every 0.05 s, while it isn't fired).
+            ("regenammo", [amount, time, ..]) => {
+                let (amount, time) = (amount.parse::<f32>().unwrap_or(0.), time.parse::<f32>().unwrap_or(0.));
+                if time > 0. {
+                    weapon.modes[0].regen = amount / time;
+                }
+            }
             ("modeset", [mode, key, rest @ ..]) => {
                 let slot = match mode.to_ascii_lowercase().as_str() {
                     "mode1" => 0,

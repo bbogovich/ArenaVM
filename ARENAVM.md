@@ -354,6 +354,11 @@ none is available here yet.
 - Pause (`pause`): stops the game, with the HUD's `pausehud` sign, until pressed again; not taken
   while a menu is open. A HUD screen marked `fullscreen` (the zoom scope) is drawn over the world,
   not instead of it, and HUD images in a filter blend darken by their brightness.
+- A weapon's `regenammo <amount> <seconds>` (the phaser: 3 every 0.05 s) refills its first
+  mode's ammunition while it isn't fired; it was ignored before November 2026, so the phaser
+  never came back. `regentime` in `gameplay.gdb` isn't read.
+- A character standing inside the player's body (one a script walks to where the player is)
+  doesn't hold the player: the player can walk out of it.
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
   multi-shot weapons, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in.
