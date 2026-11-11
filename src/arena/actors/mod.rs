@@ -620,9 +620,10 @@ impl Actor {
     }
 }
 
-/// Turn from `from` towards `to`, in degrees, by up to `step`.
+/// Turn from `from` towards `to`, in degrees, by up to `step` (none if it isn't positive).
 pub fn turn_towards(from: f32, to: f32, step: f32) -> f32 {
     let delta = (to - from + 180.).rem_euclid(360.) - 180.;
+    let step = step.max(0.);
     from + delta.clamp(-step, step)
 }
 pub const fn turn_rate() -> f32 {
@@ -732,5 +733,8 @@ mod tests {
         assert_eq!(turn_towards(350., 10., 5.), 355.);
         assert_eq!(turn_towards(10., 350., 5.), 5.);
         assert_eq!(turn_towards(0., 2., 5.), 2.);
+        // A step of no time (or a broken one) turns nothing rather than panicking.
+        assert_eq!(turn_towards(0., 90., -1.), 0.);
+        assert_eq!(turn_towards(0., 90., f32::NAN), 0.);
     }
 }

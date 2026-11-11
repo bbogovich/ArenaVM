@@ -129,6 +129,11 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # path is read from where the command is given
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
                                                     # print what level scripts `print` (their own warnings)
+    ARENAVM_CRASH_AT=5 arenavm --data <discs> --map <map> --frames N
+                                                    # panic at 5 s of play, to check the crash report: a panic
+                                                    # in the real loop writes the panic, a backtrace and the
+                                                    # debug dump's text (kept each second) to
+                                                    # <home>/<game>/crash-<time>.txt, then ends the program
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
                                                     # the floor's height over an area, a character a cell, to plan a drive
     arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1"

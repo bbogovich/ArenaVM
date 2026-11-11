@@ -9,6 +9,7 @@ pub mod models;
 pub mod movers;
 pub mod script;
 pub mod bindings;
+pub mod crash;
 pub mod ui;
 pub mod ui_model;
 pub mod viewer;

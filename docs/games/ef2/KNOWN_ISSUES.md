@@ -76,6 +76,13 @@ What a drive could not do as a player:
 
 ## Reported by hand testing, not yet investigated
 
+- m2l2, once at 99.8 s: a panic, "min > max" in an f32 clamp. Not reproduced by rerunning the
+  m2l2 drive. Every clamp in `src/` whose bounds come from a variable was checked; the likely
+  cause is the frame time, which macroquad takes from the wall clock, so a clock correction can
+  make it negative and every rate built on it (turning, leaning, zoom) clamps with crossed
+  bounds. The frame time is now never below 0, and turning takes no negative or broken step
+  (November 2026). A panic in the real loop now writes `crash-<time>.txt` (the panic, a
+  backtrace and the debug dump's text) to `<home>/ef2/`, for the next one.
 - ent-deck11 visit 3, Telsia's scene (from about 9.6 s, her lines from `cam2`): the shot looked down
   past the top of Munro's head. Scene cameras were cropped top and bottom on wide windows (fixed:
   the field of view now keeps the 4:3 height). What remains is the data: `cams/cam_igm3_deck11_2.cam`

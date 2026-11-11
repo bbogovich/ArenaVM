@@ -161,6 +161,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     if let Some(folder) = &args.sweep {
         return sweep(&mut assets, folder).await;
     }
+    crate::arena::crash::install();
+    // `ARENAVM_CRASH_AT=<seconds>` panics then, to check the crash report.
+    let crash_at = std::env::var("ARENAVM_CRASH_AT").ok().and_then(|s| s.trim().parse::<f32>().ok());
+    let mut kept_at = f32::NEG_INFINITY;
     let maps = super::maps(&assets);
     anyhow::ensure!(!maps.is_empty(), "No maps in the game data");
     let chosen = args
@@ -288,9 +292,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     }
     loop {
         let frame_start = std::time::Instant::now();
-        let raw_ms = get_frame_time() * 1000.;
+        // Macroquad times frames by the wall clock, which can step back (a clock correction), so
+        // a frame can come out negative; it is taken as no time, or every rate built on it (turns,
+        // leaning, zoom) would clamp with its bounds crossed.
+        let real_dt = get_frame_time().clamp(0., 0.1);
+        let raw_ms = get_frame_time().max(0.) * 1000.;
         frame_ms = if frame_ms == 0. { raw_ms } else { frame_ms * 0.9 + raw_ms * 0.1 };
-        let real_dt = get_frame_time().min(0.1);
         input.update(&prefs, crate::platform::window_focused());
         if input.connected() != had_pad {
             had_pad = input.connected();
@@ -1255,6 +1262,16 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // a text file on the Debug Dump key, for whoever is chasing a problem.
         let overlay = ui.settings.on("arenavm_overlay") && crate::platform::caps_lock_on();
         let dump = !grabbing && ui.bindings.pressed(&input, "arenavm_dump");
+        // The dump's text is kept each second for a crash report.
+        let keep = (time - kept_at).abs() >= 1.;
+        if keep {
+            kept_at = time;
+            let facts = Facts { map: &maps[index], camera: &camera, crouched, flying, paused, frame_ms };
+            crate::arena::crash::keep(state_report(&level, &ui, &facts, true).join("\n"));
+        }
+        if crash_at.is_some_and(|at| level.world.time >= at) {
+            panic!("ARENAVM_CRASH_AT: a crash asked for at {:.1} s of play", level.world.time);
+        }
         if overlay || dump {
             let facts = Facts { map: &maps[index], camera: &camera, crouched, flying, paused, frame_ms };
             if overlay {
