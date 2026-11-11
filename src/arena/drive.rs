@@ -133,6 +133,13 @@ impl Drive {
     pub fn tick(&mut self, dt: f32, seen: &Seen) -> Controls {
         let mut out = Controls::default();
         self.watch_objectives(seen);
+        // A dead player leaves the game on the mission-failure screen: say so and stop, rather
+        // than wait there looking like a stall.
+        if seen.world.player_health <= 0. && self.at < self.steps.len() {
+            println!("drive {:7.2} {} the player died during [{}] {}", seen.world.time, seen.map, self.at + 1, self.steps[self.at].0);
+            self.at = self.steps.len();
+            return out;
+        }
         let Some((text, step)) = self.steps.get(self.at) else { return out };
         let where_ = seen.feet.map_or("flying".to_owned(), |f| format!("{:.0} {:.0} {:.0}", f.x, f.y, f.z));
         if !self.started {

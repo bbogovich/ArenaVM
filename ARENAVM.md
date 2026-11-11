@@ -125,7 +125,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # no scene holds the player), level, tp, report [lines],
                                                     # save <name> (for ARENAVM_LOAD); @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
-                                                    # after the last step (see src/arena/drive.rs). With
+                                                    # after the last step, or as soon as the player dies (see src/arena/drive.rs). With
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
                                                     # is in its sights, so ammunition isn't wasted. An @file
                                                     # path is read from where the command is given
