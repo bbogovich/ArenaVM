@@ -314,12 +314,18 @@ impl Context<'_> {
             self.brain.package = Some(layer);
             self.brain.hurt = false;
         }
+        // The machine's own walk belongs to the behaviour that started it; a new state ends it.
+        // (A walk a script gave is not careful, and goes on.)
+        let mut leftover = None;
         if !master {
             self.brain.result = None;
             self.brain.torso_result = None;
             self.brain.behavior = None;
             self.brain.torso = None;
             self.brain.volley = None;
+            if self.actor.walk.as_ref().is_some_and(|w| w.careful) {
+                leftover = self.actor.walk.take().map(|w| w.clip.to_ascii_lowercase());
+            }
         }
         if let Some(clip) = self.first_passing(&data.legs) {
             let same = self.actor.body.as_ref().is_some_and(|t| t.name == clip.to_ascii_lowercase());
@@ -340,6 +346,12 @@ impl Context<'_> {
         if let Some(call) = data.torso_behavior {
             self.brain.torso = Some(Running { call, start: now, moving: false });
             self.brain.volley = None;
+        }
+        // Still in the old walk's clip with nowhere to go: it stands, rather than walking on the spot.
+        if let Some(clip) = leftover {
+            if self.actor.walk.is_none() && self.actor.body.as_ref().is_some_and(|t| t.name == clip) {
+                self.actor.rest(self.assets);
+            }
         }
     }
     fn number(args: &[String], i: usize, or: f32) -> f32 {
@@ -565,6 +577,7 @@ impl Context<'_> {
                     _ if moving => {
                         if self.actor.walk.as_ref().is_some_and(|w| w.failed) {
                             self.actor.walk = None;
+                            self.actor.rest(self.assets);
                             self.brain.result = Some(false);
                         } else if self.actor.walk.is_none() {
                             self.brain.result = Some(true);

@@ -872,8 +872,8 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
     }
 }
 
-/// A character the player walks into gives way, as a body pushed would: it slides away from the
-/// player at the player's walking speed, or to one side when something stops it, if it is
+/// A character the player walks into gives way, as a body pushed would: it steps aside off the
+/// player's line at the player's speed, or straight on when something stops that, if it is
 /// `pushable` and not an enemy. Inferred from m3l2, where a teammate left with its AI off stands
 /// in the only doorway the player has and the script makes it pushable again for that moment.
 fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
@@ -882,7 +882,8 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
         return;
     }
     let feet = world.ents[world.player].origin;
-    let step = crate::games::active().walk_speed * push.length() * dt;
+    // As fast as the player comes on, so they are not held to a walk behind it.
+    let step = crate::games::active().run_speed * push.length() * dt;
     for id in 0..world.ents.len() {
         let e = &world.ents[id];
         let Some(actor) = &e.actor else { continue };
@@ -897,7 +898,10 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
         let origin = e.origin;
         let ahead = push.normalize_or_zero();
         let side = vec2(-ahead.y, ahead.x) * if ahead.perp_dot(away) >= 0. { 1. } else { -1. };
-        for dir in [ahead, side, -side] {
+        // Out of the player's way first, to its own side; straight on only when that is blocked.
+        // (Pushed straight on, a teammate in a corridor was driven ahead of the player all the
+        // way along it, the player held up behind.)
+        for dir in [side, (side + ahead).normalize(), ahead, -side] {
             let moved = origin + (dir * step).extend(0.);
             let clear = solid.is_none_or(|s| s.sweep(origin + BODY_CENTER, moved + BODY_CENTER, BODY_HALF).fraction >= 1.);
             if clear {
@@ -939,6 +943,18 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
     }
 }
 
+/// How near a character's own walk comes to the player: the two bodies' half widths (15 and 12)
+/// and a little room, so neither can end up inside the other (assumed distance).
+pub(super) const PERSONAL_SPACE: f32 = 40.;
+
+/// Would a step from `from` to `to` take a body into the player's space at `player`? Only steps
+/// that close in count, so one already too near can always step away.
+pub(super) fn crowds(from: Vec3, to: Vec3, player: Vec3) -> bool {
+    let before = from.truncate().distance(player.truncate());
+    let after = to.truncate().distance(player.truncate());
+    after < PERSONAL_SPACE && after < before && (to.z - player.z).abs() < 80.
+}
+
 fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, dt: f32) -> Vec<ClipEvent> {
     let events = if world.ents[id].hidden { Vec::new() } else { actor.advance(dt) };
     let origin = world.ents[id].origin;
@@ -963,7 +979,15 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                         let lift = BODY_CENTER + Vec3::Z * 16.;
                         s.sweep(origin + lift, moved + lift, BODY_HALF - Vec3::Z * 16.).fraction < 1.
                     });
-                    if blocked {
+                    // The player is a body in the way too: a character's own walk never takes it
+                    // into the player. One walking to where the player stands (following, closing
+                    // in, a node the player is on) is there; anyone else waits for the way to clear.
+                    let player = world.ents[world.player].origin;
+                    let crowding = crowds(origin, moved, player);
+                    if crowding && walk.path.back().is_some_and(|end| end.truncate().distance(player.truncate()) < PERSONAL_SPACE * 2.) {
+                        arrived = true;
+                        moved = origin;
+                    } else if blocked || crowding {
                         walk.stalled += dt;
                         walk.failed = walk.stalled > 2.;
                         moved = origin;
@@ -984,6 +1008,18 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     if arrived {
         actor.walk = None;
         actor.rest(assets);
+    }
+    // A walker held up stands still rather than walking on the spot, and walks again when it can.
+    if let Some(walk) = &actor.walk {
+        let clip = walk.clip.to_ascii_lowercase();
+        let walking = actor.body.as_ref().is_some_and(|t| t.name == clip);
+        let waiting = walk.careful && walk.stalled > 0.;
+        if waiting && walking {
+            actor.rest(assets);
+        } else if !waiting && !walking && walk.careful {
+            let clip = walk.clip.clone();
+            actor.play(assets, &clip, true);
+        }
     }
     // A character left in the air with its AI on, as a flying creature that lands where its
     // flight ended (m4l1a's swarm), falls to the floor at FALL_SPEED (assumed); one a script
@@ -1137,6 +1173,13 @@ impl World {
             .iter()
             .filter(|e| e.solid && !e.hidden && !e.removed && e.origin.distance(near) < 256.)
             .filter(|e| e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
+            // One the player is already inside (a script put it there, or it was pushed in) does
+            // not hold the player: they can walk out of it rather than being stuck.
+            .filter(|e| {
+                let off = (e.origin - near).abs();
+                let reach = 12. + crate::collision::PLAYER_HALF.x;
+                !(off.x < reach && off.y < reach && off.z < 80.)
+            })
             .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-12., -12., 0.), e.origin + vec3(12., 12., 80.)))
             .collect()
     }
@@ -1633,5 +1676,63 @@ mod tests {
         let second = run.view(2.).unwrap();
         assert_eq!(second.position, vec3(1000., 1., 0.));
         assert!((second.yaw + std::f32::consts::FRAC_PI_2).abs() < 0.001, "{}", second.yaw);
+    }
+
+    fn body_clip(world: &World, id: usize) -> String {
+        world.ents[id].actor.as_ref().unwrap().body.as_ref().map_or(String::new(), |t| t.name.clone())
+    }
+
+    #[test]
+    fn a_follower_stops_at_the_player_rather_than_walking_into_them() {
+        let open = Solid::fixture(&[]);
+        // Closing in to no distance at all: only the player's body can stop it.
+        let machine = "state START\n{\n Behavior CloseInOnPlayer ( \"walk\" , 0 )\n states\n {\n THERE : BEHAVIOR_SUCCESS\n }\n}\nstate THERE\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", Some(machine));
+        w.ents[0].origin = vec3(200., 0., 0.);
+        run(&mut w, &mut assets, Some(&open), 4.);
+        let gap = w.ents[id].origin.truncate().distance(w.ents[0].origin.truncate());
+        assert!(gap >= 27., "outside the player's body: {gap}");
+        assert_eq!(master_state(&w, id), "THERE", "being next to the player is arriving");
+        assert_eq!(body_clip(&w, id), "idle", "and it stands there");
+    }
+
+    #[test]
+    fn a_walker_held_up_stands_instead_of_walking_on_the_spot() {
+        let wall = Solid::fixture(&[(vec3(40., -200., -10.), vec3(60., 200., 200.))]);
+        let (mut w, mut assets) = world();
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", None);
+        let actor = w.ents[id].actor.as_mut().unwrap();
+        actor.play(&mut assets, "walk", true);
+        actor.walk = Some(Walk { path: VecDeque::from([vec3(200., 0., 0.)]), clip: "walk".into(), after: None, careful: true, stalled: 0., failed: false });
+        run(&mut w, &mut assets, Some(&wall), 1.);
+        let x = w.ents[id].origin.x;
+        assert!(x < 40., "stopped by the wall: {x}");
+        assert_eq!(body_clip(&w, id), "idle", "no walking clip without walking");
+        // The way clears: it walks again, in its walking clip.
+        run(&mut w, &mut assets, None, 0.2);
+        assert_eq!(body_clip(&w, id), "walk");
+        assert!(w.ents[id].origin.x > x);
+    }
+
+    #[test]
+    fn a_character_the_player_walks_into_steps_off_the_players_line() {
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", None);
+        w.ents[id].origin = vec3(30., 2., 0.);
+        w.player_push = vec2(1., 0.);
+        for _ in 0..6 {
+            w.time += 0.05;
+            tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+            w.ents[0].origin.x += 300. * 0.05;
+            let p = w.ents[0].origin;
+            if w.ents[id].origin.truncate().distance(p.truncate()) > 34. {
+                break;
+            }
+        }
+        let moved = w.ents[id].origin - vec3(30., 2., 0.);
+        assert!(moved.y > 20. && moved.x.abs() < moved.y, "aside, not driven on ahead: {moved}");
     }
 }
