@@ -244,6 +244,10 @@ none is available here yet.
   until a script closes it (both inferred from how the maps and scripts use them: every door a
   script both opens and closes has 32); others close after their `wait` (3 s without one).
 - A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
+- A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
+  spawnflag 4 (assumed, after Quake's "don't link").
+- A character the player walks into slides out of the way at walking speed, or to one side, if
+  it is `pushable` (the default) and not an enemy (inferred; how far and how fast is assumed).
 - A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
   in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
   things keep their usual fall, and the other physics variables are ignored.

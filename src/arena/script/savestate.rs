@@ -9,6 +9,10 @@ use macroquad::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 
+fn pushable() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct ActorState {
     pub rig: String,
@@ -21,6 +25,8 @@ pub struct ActorState {
     pub health: f32,
     pub max_health: f32,
     pub immortal: bool,
+    #[serde(default = "pushable")]
+    pub pushable: bool,
     pub actor_type: String,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
@@ -191,6 +197,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     health: a.health,
                     max_health: a.max_health,
                     immortal: a.immortal,
+                    pushable: a.pushable,
                     actor_type: a.actor_type.clone(),
                     statemap: a.statemap.clone(),
                     tendencies: a.tendencies.clone(),
@@ -339,6 +346,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.health = saved.health;
         actor.max_health = saved.max_health;
         actor.immortal = saved.immortal;
+        actor.pushable = saved.pushable;
         actor.actor_type.clone_from(&saved.actor_type);
         actor.statemap.clone_from(&saved.statemap);
         actor.tendencies.clone_from(&saved.tendencies);

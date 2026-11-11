@@ -199,6 +199,8 @@ pub struct World {
     /// Shots in the air: from, to, and when they vanish.
     pub tracers: Vec<(Vec3, Vec3, f32)>,
     pub player_health: f32,
+    /// Which way the player is walking this frame (length up to 1), for pushing characters.
+    pub player_push: Vec2,
     pub damage_taken: f32,
     /// Things that spawners have been told to produce: spawner entity ids.
     pub spawn_requests: Vec<usize>,
@@ -794,8 +796,20 @@ impl World {
             self.spawn_requests.push(id);
         }
         if class == "func_door" {
-            if let Some(model) = self.ents[id].model {
-                self.events.push(Event::OpenDoor(model));
+            // A door's leaves share its name and open together, as linked doors do, unless the
+            // fired one has spawnflag 4 (assumed: Quake's "don't link"). m3l2's turbolift door is
+            // opened by `triggerentity` on one leaf.
+            let flags = self.ents[id].key("spawnflags").and_then(|f| f.trim().parse::<u32>().ok()).unwrap_or(0);
+            let name = self.ents[id].name.clone();
+            let leaves = if flags & 4 == 0 && !name.is_empty() {
+                self.all_named(&name).into_iter().filter(|&o| self.ents[o].class == "func_door").collect::<Vec<_>>()
+            } else {
+                vec![id]
+            };
+            for leaf in leaves {
+                if let Some(model) = self.ents[leaf].model {
+                    self.events.push(Event::OpenDoor(model));
+                }
             }
         }
         if once {
@@ -2402,6 +2416,26 @@ mod tests {
         e.delay = 1.;
         e.once = class == "trigger_once";
         w.add(e)
+    }
+    #[test]
+    fn firing_one_door_leaf_opens_the_others_of_its_name() {
+        let mut w = world();
+        let leaf = |w: &mut World, model: usize, flags: &str| {
+            let mut e = ent("lift_doors");
+            e.class = "func_door".into();
+            e.model = Some(model);
+            e.keys.insert("spawnflags".into(), flags.into());
+            w.add(e)
+        };
+        let a = leaf(&mut w, 3, "0");
+        leaf(&mut w, 4, "0");
+        w.fire(a);
+        let opened = w.events.iter().filter(|e| matches!(e, Event::OpenDoor(_))).count();
+        assert_eq!(opened, 2);
+        w.events.clear();
+        let c = leaf(&mut w, 5, "4");
+        w.fire(c);
+        assert_eq!(w.events.iter().filter(|e| matches!(e, Event::OpenDoor(_))).count(), 1, "spawnflag 4 keeps a leaf alone");
     }
     #[test]
     fn map_keys_notsolid_and_hide_start_a_brush_that_way() {

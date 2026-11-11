@@ -503,6 +503,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             } else {
                 None
             };
+            // Which way the player is walking, for pushing characters aside.
+            level.world.player_push = wish.clamp_length_max(1.);
             let controls = Controls {
                 wish,
                 jump: !frozen && jumping,

@@ -203,6 +203,8 @@ pub struct Actor {
     pub health: f32,
     pub max_health: f32,
     pub immortal: bool,
+    /// The player can push it aside by walking into it (`pushable`); on unless a script says not.
+    pub pushable: bool,
     pub actor_type: String,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
@@ -251,6 +253,7 @@ impl Actor {
             health: 100.,
             max_health: 100.,
             immortal: false,
+            pushable: true,
             actor_type: String::new(),
             statemap: String::new(),
             tendencies: BTreeMap::new(),

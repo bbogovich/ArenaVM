@@ -712,6 +712,10 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             actor.immortal = a.is_none_or(|v| float(Some(v)) != 0.);
             done
         }
+        "pushable" => {
+            actor.pushable = a.is_none_or(|v| float(Some(v)) != 0.);
+            done
+        }
         "health" => {
             actor.health = float(a);
             actor.max_health = actor.max_health.max(actor.health);
@@ -806,7 +810,44 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
         world.ents[id].actor = Some(actor);
     }
+    push_aside(world, solid, dt);
     super::fx::tick(world, solid, dt);
+}
+
+/// A character the player walks into gives way, as a body pushed would: it slides away from the
+/// player at the player's walking speed, or to one side when something stops it, if it is
+/// `pushable` and not an enemy. Inferred from m3l2, where a teammate left with its AI off stands
+/// in the only doorway the player has and the script makes it pushable again for that moment.
+fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
+    let push = world.player_push;
+    if push.length_squared() < 0.01 || dt <= 0. {
+        return;
+    }
+    let feet = world.ents[world.player].origin;
+    let step = crate::games::active().walk_speed * push.length() * dt;
+    for id in 0..world.ents.len() {
+        let e = &world.ents[id];
+        let Some(actor) = &e.actor else { continue };
+        if !actor.pushable || actor.actor_type == "enemy" || actor.health <= 0. || e.hidden || e.removed || !e.solid {
+            continue;
+        }
+        let away = (e.origin - feet).truncate();
+        // Touching: the player's half width (15) and the character's (14), and a little more.
+        if away.length() > 34. || (e.origin.z - feet.z).abs() > 64. || away.normalize_or_zero().dot(push.normalize_or_zero()) < 0.3 {
+            continue;
+        }
+        let origin = e.origin;
+        let ahead = push.normalize_or_zero();
+        let side = vec2(-ahead.y, ahead.x) * if ahead.perp_dot(away) >= 0. { 1. } else { -1. };
+        for dir in [ahead, side, -side] {
+            let moved = origin + (dir * step).extend(0.);
+            let clear = solid.is_none_or(|s| s.sweep(origin + BODY_CENTER, moved + BODY_CENTER, BODY_HALF).fraction >= 1.);
+            if clear {
+                world.ents[id].origin = moved;
+                break;
+            }
+        }
+    }
 }
 
 /// The weapon a character holds rides on its hand, and changes when it does.
