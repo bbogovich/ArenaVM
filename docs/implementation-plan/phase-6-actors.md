@@ -26,11 +26,12 @@ Crew talk and walk; enemies fight.
 | After 0.8.7, in 0.8.8: health and vision distance from the character's archetype in `global/gameplay.gdb` (`2c54ed7`) | `src/arena/gameplay.rs`, `src/arena/script/acting.rs` ([gameplay database](../features/gameplay-database.md)) |
 | After 0.8.8: a `turntoangle` past 180 finishes; spawners make items with no skeleton (not drawn) and play `spawneffectname` (`425d449`) | `src/arena/script/acting.rs` ([actors](../architecture/actors.md#death-and-spawning)) |
 | After 0.8.8: models with no skeleton made in play drawn, spawners' paths read from inside `models/` (`09d4e3d`); sight and shots pass clip brushes that aren't solid (`3b6cc31`); `getstage` and the `SnipeEnemy` behaviour (`9a95dae`, not yet run in a level) | `src/arena/script/acting.rs`, `src/render.rs`, `src/collision.rs`, `src/arena/script/brain.rs` ([actors](../architecture/actors.md#state-machines), [rendering](../architecture/rendering.md#models-made-in-play)) |
-| After 0.9.0: a spoken line's expressions cleared by the next whole one, `MORPH_Base`/`exp_Base` and the line's end, lid and brow ones layered (assumed); `ARENAVM_MORPH`, `ARENAVM_TRACE_SHAPES`; the mouth shapes checked and found right (`c07ec7f`, merged `8f639c3`). `level_ai(0)` holds every character's AI (`2d3e1ae`) | `src/arena/actors/mod.rs`, `src/arena/script/acting.rs`, `brain.rs` ([lip-sync](../features/lip-sync.md), [actors](../architecture/actors.md#state-machines)) |
+| After 0.9.0: a spoken line's expressions cleared by the next whole one, `MORPH_Base`/`exp_Base` and the line's end, lid and brow ones layered (assumed); `ARENAVM_MORPH`, `ARENAVM_TRACE_SHAPES`; the mouth shapes checked and found right (`c07ec7f`, merged `8f639c3`). `level_ai(0)` holds every character's AI (`2d3e1ae`). After 0.9.1: characters fire volleys from the gameplay database's `Hold` objects at the weapon's own rate, with the hold's spread (unit assumed) and hits against a box about the target (assumed) (`5940b9d`); `groupattack` and `setnodeid` node sets (`574e002`) | `src/arena/actors/mod.rs`, `src/arena/script/acting.rs`, `brain.rs` ([lip-sync](../features/lip-sync.md), [actors](../architecture/actors.md#state-machines)) |
 
 Result: 1,054 characters across the levels have a state machine; enemies patrol, notice,
 approach and fire. Until `62df245` no character's morph file loaded, so no mouth moved; the developer has since
 confirmed lip-sync by hand. Gaps: many behaviours hold position; conditions about unimplemented things are
 false; characters' shots are instant (shown by their weapon's effects since `b03b4dd`); effect events run on
 every skeletal model's clips, but attached models and render effects on clips don't run; only health
-and vision are taken from the gameplay database.
+and vision are taken from the gameplay database for characters, and since `5940b9d` the `Hold` objects for their fire
+([enemy combat](../features/enemy-combat.md)).

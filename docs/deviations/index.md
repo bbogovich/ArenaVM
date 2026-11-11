@@ -184,14 +184,18 @@ marked "assumed" where it is defined.
 | How long a zoom takes without `setzoomtime` | 0.2 s from the normal view to a 10-degree one | The zoom's rate in `run`, `src/arena/viewer.rs` | `cda5733` |
 | How close the player must come to touch a scripted model | Against its `setsize` box, or within 16 units round its origin when it has none (the player's body 15 units round the feet, as for triggers) | The `ontouch` loop in `World::tick`, `src/arena/script/world.rs` | `ca64ba5` |
 | How a line's expressions combine | A whole expression (any shape that isn't a lid or a brow) replaces the line's previous whole one; a lid- or brow-only expression goes on top. The data names expressions and `MORPH_Base`/`exp_Base`, not how they combine | `Actor::lip_shapes`, `clear_lip_shapes`, `Actor::face`, `src/arena/actors/mod.rs`; [lip-sync](../features/lip-sync.md) | `c07ec7f` (before: every expression stayed until its shapes were unset) |
+| The unit of a hold's spread | 0.0002 radians of aim error for each unit of `spreadx`/`spready`, each way, capped at 0.2: the scale ArenaVM reads the player's `bulletspread` at. The data gives the numbers with no unit | `SPREAD_SCALE`, `brain::fire`, `src/arena/script/brain.rs`; [enemy combat](../features/enemy-combat.md) | `5940b9d` (before: no spread; every shot hit on a fixed 50% roll) |
+| What a character's bullet must meet to hit | A box 32 units wide and 92 tall standing on the target's origin: the player's standing height, and the width shots at characters use | `TARGET_BOX`, `brain::fire`, `src/arena/script/brain.rs` | `5940b9d` (before: the 50% roll, with a clear line) |
+| How often a character fires with no fire clip | One shot at once, no more than one a second, then the post-fire clip | `Context::volley`, `shoot_now`, `src/arena/script/brain.rs` | `5940b9d` (the one-a-second figure is older) |
 
 ## Open questions
 
 | Question | What ArenaVM does | Where it is recorded |
 |---|---|---|
-| The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`) | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
+| The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`). Since `5940b9d` the separate `Hold` objects are, for characters' fire only | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
 | Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
 | In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
+| What do the arguments of `torsoAimAndFireWeapon` mean (the state machines give it numbers)? | Not read: the volley comes from the weapon's `Hold` object (`5940b9d`); what the numbers change isn't in the data | `ARENAVM.md`; [enemy combat](../features/enemy-combat.md) |
 | How does adaptive armour (`armor "AdaptiveArmor"`, on `m1l3`'s boss) behave? | Not modelled: the boss falls to the i-mod in about 15 s and the arena's nodes and panels are never needed (`a8a73cd`). Its rules aren't in the data (no `gameplay.gdb` entry), and the boss's i-mod resistance is commented out of its definition. Checked again in `f9a3fd6`: the only mentions are the bare `armor` line in the Borg and Borg boss aidata definitions; the `.st` state machines, `gameplay.gdb` and the `m1l3` script give no resistances, adaptation rate or tie to the nodes, so any rule would be invented | `docs/games/ef2/levels/m1l3-borg_boss.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
 
 ### Resolved questions
@@ -201,6 +205,17 @@ marked "assumed" where it is defined.
 | In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | By crawling in. No standing place outside the shaft has a shot at it (`--arena-sight-check`); shooting the plasma conduit by Chell's cell leaves a crouch-high hole into a tunnel, which leads through a tube room and along a crawlway into the bottom of the shaft, and the coupling is shot from there. ArenaVM had blocked the hole with spark emitters as solid boxes, though their definitions spawn them `ghost`; a `ghost` or `notsolid` definition now makes a model unsolid. The `m1l1a` drive reaches the exit. From `ce059f9` to `df6b579` this was open, and the drive stopped there | `df6b579`; `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md` |
 | In `m1l1c`, how does a player get round `forcefield_green9` and `_10` to the main lift? Power coupling 3 and distribution node 2, which drop green9, are in sight only from south of it | Green9 is the way on, not a gate behind the player: the top of the end-of-hallway lift leads west and south into the room where coupling 3 and node 2 sit, both south of green9. With green9 down the corridor runs north to an upper deck; node 3 and coupling 4 are shot from there, green10 drops, and the way east leads to the main lift. No engine fault blocked the route. Open from `2c72701` | `b55f4df`; `docs/games/ef2/levels/m1l1c-borg_sphere.md` |
 | Should a lift's call volume wait for the entity its `requiredentity` names? | Yes: it goes off only when the player and everyone named stand in it, and while the player stands in it the named characters walk to its helper nodes (`GotoLiftPosition`). A script's `requiredentity` adds a name (inferred, below). Open from `2c72701` | `be65fb2`; [characters on lifts](../features/characters-on-lifts.md) |
+
+### Changed tool behaviour
+
+Changes to how ArenaVM's own tools read their input, recorded because older notes and routes
+assume the earlier behaviour.
+
+| Behaviour | Before | Now | Since |
+|---|---|---|---|
+| Where an `ARENAVM_DRIVE=@file` path is read from | After start-up had moved the working folder (an app's binary to its per-game folder, `platform::init_working_dir`), so a relative path silently ran no drive; the workflows said to give the path absolutely | `run` (`src/main.rs`) makes the path absolute from the folder the command was given in before the working folder moves; a file that can't be read prints `drive: can't read <path>: <error>` | `af83148` |
+| A `;` inside a drive file's comment | Steps were split at `;` before `#` cut comments, so a `;` in a comment ended it and the rest was read as a step; the workflows said to write comments without `;` | `#` cuts each line first, then `;` splits what is left (`Drive::from_env`) | `af83148` |
+| The drive's `fire` under `ARENAVM_AIM` | Held the trigger for the step's time whatever was in view, so the level's plasma ran out in the first fights | Pulls the trigger only while `World::aim_point` finds something in sight (`run`, `src/arena/viewer.rs`), as a player saving ammunition would; without `ARENAVM_AIM` unchanged | `af83148` |
 
 ## Inferred behaviours (not deviations, but not confirmed)
 
@@ -259,6 +274,9 @@ marked "assumed" where it is defined.
 | `waitforplayer` waits until the level's first frame has run, as the player appears after it, so `main`'s set-up comes first | `waitforplayer` in `Binding::command`, `src/arena/script/world.rs` (`4b6d8cc`) |
 | A thing with a touch thread (`ontouch`) and no trigger volume is touched as a trigger is, by the player only | `World::tick`, `src/arena/script/world.rs` (`ca64ba5`) |
 | `level_ai(0)` holds every character's state machine until `level_ai(1)` | `World::ai_held`; `brain::think`, `src/arena/script/brain.rs` (`2d3e1ae`) |
+| A character with a node id (`setnodeid`) uses only helper nodes with that `nodeid` or none: the maps give each placed character its own set (`ent-training_weap1`'s six, 101 to 106) | `Nav::helper`, `src/arena/actors/nav.rs`; `Context::node_id`, `src/arena/script/brain.rs` (`574e002`) |
+| Characters told of an enemy by `groupattack` keep it while it lives, in sight or not (the group knows where it is); only those with no enemy of their own take it | `Context::group_attack`, `look_round`, `src/arena/script/brain.rs` (`574e002`) |
+| A character weapon's firing rate is the length of its definition's clip that carries the `shoot` event | `read_weapon`, `src/arena/script/acting.rs`; `brain::fire` (`5940b9d`) |
 | A HUD screen marked `fullscreen` (the zoom scope) is drawn over the world, not instead of it; a HUD image in a filter blend darkens by its brightness | `Ui::draw_menu` and the HUD image loader, `src/arena/ui.rs` (`cda5733`) |
 | A zoom's field of view is horizontal across a 4:3 screen, as a scene camera's is | The zoom in `run`, `src/arena/viewer.rs` (`cda5733`) |
 | The tricorder's alternate fire steps through its `hasmodes` that the scripts made available, in the tricorder's order, then back to none; the mode ends when the tricorder is put away | `change_view_mode`, `tick_view`, `src/arena/script/arsenal.rs` (`ca3e78e`) |

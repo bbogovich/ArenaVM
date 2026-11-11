@@ -17,11 +17,11 @@ taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming
 (`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled.
 
 Mission 2 followed: `m2l1-sfa` (`9b80be6`, with `ARENAVM_CHOICE=1` for the career question) plays
-to `m2l2-sfa` in the real loop, so **`m2l1` to `m2l2` works end to end**; `m2l2-sfa` (`15e583d`,
-with `ARENAVM_AIM`) is driven as far as the barracks junction panel, whose eleven-strong spawn
-wave kills the player there; and `ent-deck8-visit1` (`ca64ba5`, with `ARENAVM_AIM`) plays the
-first Enterprise visit from its arrival to the holodeck lesson in `ent-training_weap1`, which is
-not finished there yet.
+to `m2l2-sfa` in the real loop, and `m2l2-sfa` (`15e583d`, to its end since `af83148`, with
+`ARENAVM_AIM` and no god mode) plays to `ent-deck8`, so **mission 2 plays through in the real
+loop**. `ent-deck8-visit1` (`ca64ba5`, with `ARENAVM_AIM`) plays the first Enterprise visit from
+its arrival to the holodeck lesson in `ent-training_weap1`, and since `574e002` through the lesson
+and back to deck 8.
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -35,14 +35,16 @@ only by the staged visit check, which teleports to triggers and kills targets di
 ## How
 
 1. **Reading the route.** `Drive::from_env` reads `ARENAVM_DRIVE`; a value starting with `@` is a
-   file to read instead, its path taken as given. The path is read after start-up has chosen the
-   working folder, and an app's binary moves to its per-game folder
-   (`~/Library/Application Support/ArenaVM/<game>`; [packaging](../build/packaging.md#how-the-app-finds-its-data)),
-   so a relative path can miss: give it as an absolute path. A file that can't be read means no
-   drive at all, with nothing printed. The text is split into steps at
-   `;` and new lines **before** comments are cut, then `#` cuts the rest of each step: a `;` inside
-   a comment ends the comment there, and what follows it is read as a step. A step that can't be
-   read is printed (`drive: can't read step '…'`) and left out.
+   file to read instead. Since `af83148` a relative path is found from the folder the command was
+   given in: `run` (`src/main.rs`) makes it absolute before `platform::init_working_dir` moves the
+   working folder (an app's binary moves to its per-game folder,
+   `~/Library/Application Support/ArenaVM/<game>`; [packaging](../build/packaging.md#how-the-app-finds-its-data)).
+   A file that can't be read prints `drive: can't read <path>: <error>` and runs no drive. The text
+   is cut line by line: `#` ends each line's step text (a comment runs to the end of its line, `;`
+   included), then `;` splits what is left into steps. A step that can't be read is printed
+   (`drive: can't read step '…'`) and left out. Before `af83148` a relative path was read from the
+   moved working folder and silently ran no drive, and `;` split the text before comments were
+   cut, so a `;` in a comment started a step.
 2. **The steps.**
 
     | Step | Does |
@@ -55,7 +57,7 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `hold s` | Hold Use for s seconds |
     | `crouch s` | Hold crouch for s seconds |
     | `jump` | Press jump once |
-    | `fire s [2] [crouch]` | Hold fire (or, with `2`, the alternate fire) for s seconds; with `crouch`, crouched (since `463cf5b`) |
+    | `fire s [2] [crouch]` | Hold fire (or, with `2`, the alternate fire) for s seconds; with `crouch`, crouched (since `463cf5b`). With `ARENAVM_AIM`, the trigger is pulled only while something is in the aim's sights (since `af83148`) |
     | `weapon n` | Change to the nth weapon carried, counting from 1 |
     | `wait s` | Do nothing for s seconds |
     | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` and a scene holds the player; after 60 s with nothing to skip, prints so and goes on (since `e212c35`; [scene skipping](scene-skipping.md)) |
@@ -78,7 +80,10 @@ only by the staged visit check, which teleports to triggers and kills targets di
    a direction to walk, a yaw and pitch to look along, a teleport, jump, crouch, Use pressed and
    held, fire, a weapon slot and, since `e212c35`, a skip (`World::skip_scene`). The loop adds them to the keys' own: the walk direction to the
    wished movement and to the ladder push, crouch and jump to the bindings' `+movedown` and
-   `+moveup`, Use to `+use`, and fire to `+attackleft` or `+attackright`.
+   `+moveup`, Use to `+use`, and fire to `+attackleft` or `+attackright`. Since `af83148`, when
+   `ARENAVM_AIM` is set the drive's fire is dropped in any frame where `World::aim_point` finds
+   nothing in sight (`driven_fire` in `run`), so a long `fire` step doesn't empty the weapon at
+   walls.
 4. **Getting past what holds the player up.** In a plain `go`, every half second the drive checks
    how far the feet moved. Under 12 units, it tries, for 1.5 s each and in turn, what a player
    would: crouch under it, jump onto it, then jump and pull the legs up (a crouch jump). When a
@@ -113,11 +118,11 @@ only by the staged visit check, which teleports to triggers and kills targets di
 
 ```mermaid
 flowchart LR
-    E["ARENAVM_DRIVE<br/>(steps, or @file)"] --> D["Drive::from_env"]
+    E["ARENAVM_DRIVE<br/>(steps, or @file)"] --> M["main::run: @ path made absolute<br/>(af83148)"] --> D["Drive::from_env"]
     D --> T["Drive::tick(dt, Seen)"]
     S["Seen: map, eye, feet, grounded,<br/>frozen, World"] --> T
     T --> C["drive::Controls: wish, face,<br/>teleport, jump, crouch, use, fire, weapon, skip"]
-    C --> L["run: added to keys and sticks"]
+    C --> L["run: added to keys and sticks;<br/>fire only with aim_point in sight (ARENAVM_AIM)"]
     L --> P["Player, ladders, tick_puzzle,<br/>scan_target, pull_trigger"]
     P --> W["World: triggers, doors, objectives, scan"]
     W --> O["prints: drive, objective, scan lines"]
@@ -128,15 +133,17 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/drive.rs` | `Drive` (`from_env`, `tick`, `finished`, `unstick`, `watch_objectives`), `Step`, `Gait`, `Controls`, `Seen`, `parse` |
-| `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
+| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick`, `finished`, `unstick`, `watch_objectives`), `Step`, `Gait`, `Controls`, `Seen`, `parse` |
+| `src/main.rs` | `run`: an `@` drive path made absolute before the working folder moves (since `af83148`) |
+| `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
+| `src/arena/script/vm.rs` | `print`, `printint`, `printfloat`, `printvector` printed under `ARENAVM_TRACE_PRINT` (since `af83148`) |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
 | `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`); `route_check` (since `463cf5b`) |
 | `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`); `Args::route_check`, `--arena-route-check` (since `463cf5b`) |
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`), `m2l2-sfa.drive` (since `15e583d`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`) |
 
 ## Why
 
@@ -207,11 +214,24 @@ flowchart LR
       mercenaries fired from the first frame and killed a player standing at the start in about
       4 s ([actors](../architecture/actors.md#state-machines)).
 
-  What stops the routes now is the fighting, not the engine: `m2l2`'s barracks wave of eleven
-  kills the player at the panel, and in the lesson the five mercenaries out of sight need a route
-  that hunts them. Characters fire a lot (about 20 shots a second between six, at a fixed 50%
-  accuracy), so fights in the open are short. A dead player leaves the game paused on the
-  mission-failure screen, which looks like a stall in the drive's output.
+    - The lesson's mercenaries (`574e002`): only the nearest engaged, because `groupattack` did
+      nothing and characters took any combat node in range. With the group told and each
+      mercenary kept to its own `setnodeid` nodes, the shotgun mercenaries come to the player and
+      the route walks to the three pistol mercenaries' posts; the last death returns the player
+      to deck 8 ([enemy combat](enemy-combat.md)).
+    - `m2l2`'s barracks and great hall (`5940b9d`, `af83148`): characters fired far too often (a
+      mercenary about 20 shots a second, the barracks Romulans about 9 between them) at a fixed
+      50% hit chance, so the barracks wave killed the player at the panel.
+      With fire at the data's rate the wave can be fought, and it turned out not to be eleven at
+      once but four waves of one to three, each beaming in when the last is dead; a Romulan
+      holding a cover node out of sight held the rest back, which `ARENAVM_TRACE_PRINT` and the
+      deaths showed. The way to the upper floor is the stairs on the barracks' west side, found
+      with `--arena-floor-map`: the path nodes lead up a 100-unit wall. And the drive's `fire`
+      held the trigger with nothing in sight, so the level's 150 plasma ran out early; under
+      `ARENAVM_AIM` it now fires only with a target in its sights.
+
+  A dead player leaves the game paused on the mission-failure screen, which looks like a stall in
+  the drive's output.
 - **The boss with the aiming hook.** `m1l3`'s route takes the i-mod and fires while
   `ARENAVM_AIM` keeps the boss in view; the boss dies in about 15 s and the arena's nodes and
   panels are never needed. Its definition gives it adaptive armour, which isn't modelled and whose
@@ -234,8 +254,10 @@ flowchart LR
 | The same with `m1l2c-borg_sphere`, chained from `m1l2b` | Generator 3's power cup shot through a window; generator 3 done at 90 s; `m1l3-borg_boss` loaded. Started directly, the second visit isn't set up and the field blocks the corridor |
 | `ARENAVM_AIM=1` and the same with `m1l3-borg_boss`, chained into `m2l0-sfa.drive` | The boss dies in about 15 s; `m2l0-sfa` loaded; both its scenes skipped; `m2l1-sfa` loaded |
 | `ARENAVM_CHOICE=1 ARENAVM_DRIVE=@scripts/drives/m2l1-sfa.drive arenavm --data <discs> --map m2l1-sfa --frames 200000` | The conversation, the right-hand lift down, the Tuvok scene skipped, the lecture hall lift (its cab turned) up to the headmaster, Telsia's call and the courtyard scene; choice 1 taken; `m2l2-sfa` loaded |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive arenavm --data <discs> --map m2l2-sfa --frames 200000` | The lift's doors open at the bottom; both hallway waves, Korban's vent, the flame-jet shaft (crouched); `RepairDoorBarracks` completes at the junction panel. The barracks wave then kills the player (the drive appears to stall on the mission-failure screen) |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive arenavm --data <discs> --map m2l2-sfa --frames 200000` | The lift's doors open at the bottom; both hallway waves, Korban's vent, the flame-jet shaft (crouched); `RepairDoorBarracks` completes at the junction panel; the barracks waves, the second lift, the great hall's waves; `EscapeFacility` completes, Picard's scene is skipped and `ent-deck8` loads (454 s at `af83148`), with no god mode |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s. Needs the visit's variables from `m2l2`'s end: started this way the run can wait in the arrival scene |
+| The lesson part of that drive (a file holding the steps from the lesson's start), with `ARENAVM_GIVE=<rifle tiki>` and `--map ent-training_weap1` | All six mercenaries die with no god mode; `ent-deck8` loads (73 s at `574e002`) and `igm1holodeck` completes |
+| `ARENAVM_TRACE_PRINT=1` with any drive | `script print <time> <text>` for each script `print` |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
 | `arenavm --data <discs> --arena-sight-check "<map> x y z 512 [hx hy hz]"` | A count of places with a clear shot, then the nearest, `, crouched` where only a crouched body fits |
 | `arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"` | A grid of depths, `#` and `.` |
@@ -252,7 +274,9 @@ or god mode. Those two commits changed only routes and docs; the engine changes 
 (`3947729` to `bf08712`) each passed the gate. `9b80be6` ran the `m2l1` route to
 `m2l2-sfa`; `83d2152` and `15e583d` the `m2l2` route to the barracks panel;
 `4b6d8cc`, `ca64ba5` and `2d3e1ae` the deck 8 route into the lesson. The engine commits passed the
-gate; `15e583d` changed only a route and docs. The `m2l2` routes were planned with
+gate; `15e583d` changed only a route and docs. `574e002` ran the lesson part from
+`ent-training_weap1` to `ent-deck8`, and `af83148` the whole `m2l2` route to `ent-deck8`, both
+with no god mode; both passed the gate. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

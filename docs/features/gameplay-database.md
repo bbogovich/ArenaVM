@@ -53,7 +53,9 @@ give the tricorder scan's captions (`Description1` to `3`, since `425d449`;
 [puzzles and tricorder scanning](puzzles-scanning.md)).
 
 Not used yet: `fov`, `playerhatemodifier`, the per-damage-type `PainChance` children, the other
-skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects.
+skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects' own figures
+(damage). Since `5940b9d` the `Hold<weapon archetype>` objects are read: they set how characters
+aim and fire, and their spread ([enemy combat](enemy-combat.md)).
 
 ## Where
 
@@ -62,7 +64,8 @@ skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects
 | `src/arena/gameplay.rs` | `Gameplay` (`load`, `parse`, `object`), `Object` (`category`, `values`, `children`; `text`, `number`, `child`) |
 | `src/arena/script/mod.rs` | `start_level` sets `World::gameplay` |
 | `src/arena/script/world.rs` | `World::gameplay` |
-| `src/arena/script/acting.rs` | `give_body`: archetype health and `visiondistance` |
+| `src/arena/script/acting.rs` | `give_body`: archetype health and `visiondistance`; `weapon_info`, which reads an actor weapon's hold (since `5940b9d`) |
+| `src/arena/script/brain.rs` | `Hold::read`: the `Hold<archetype>` object (since `5940b9d`) |
 
 ## Why
 
@@ -76,7 +79,8 @@ skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects
 - **Weapon objects left alone.** The weapon definitions already give damage, and the database's
   weapon figures differ a little: the burst rifle's bullet does 13 in its definition and 15 in
   the database. Which one the original uses isn't known, so ArenaVM keeps the definitions' and
-  does not read the weapon objects.
+  does not read the weapon objects. The `Hold` objects are another matter: nothing else in the
+  data says how a character fires, so they are read (`5940b9d`).
 
 !!! note "Open: burst rifle damage, 13 or 15"
     The burst rifle's damage per bullet is 13 by its weapon definition and 15 by
@@ -88,6 +92,7 @@ skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects
 | Test | Expect |
 |---|---|
 | Unit test `reads_objects_children_and_later_overrides` (`src/arena/gameplay.rs`) | Category, case-insensitive keys and names, `N/A` as none, a child object's values, a later object adding `fov`, a quoted name found |
+| Unit test `hold_comes_from_the_weapons_archetype` (`src/arena/script/brain.rs`) | A `HoldMercPistol` object read into a weapon's hold (since `5940b9d`) |
 | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | Characters' health in the 5 s reports reflects their archetype |
 | `--arena-fight-check <map>` on a map with a Stalker | Many more hits to kill it than before `2c54ed7` |
 | `scripts/check.sh` | Passes; its training visits shoot enemies |

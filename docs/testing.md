@@ -28,8 +28,15 @@ The script runs with `set -eu`, so the first failing step stops it. Since `7e1b7
 step covers all four training levels, `m0-intro` and `credits` (before: `ent-training1` to `3`),
 and runs with the fight hook so that targets which must be shot are shot.
 
-The gate is unchanged at `f9a3fd6` (0.9.0 plus eleven commits; `scripts/check.sh` has not
-changed since `7e1b76e`). Each engine commit from `cda5733` to `c07ec7f` passed it (`ca64ba5` was
+The gate is unchanged at `af83148` (0.9.1 plus three commits; `scripts/check.sh` has not
+changed since `7e1b76e`). Each of `5940b9d`, `574e002` and `af83148` passed it; `8b4af99`
+changed only the version. They were also checked in the real game loop: the fire rate by counting
+`npc shot` lines with `ARENAVM_TRACE_WEAPON` and `ARENAVM_GOD` (243 shots in 12 s before, 41
+after, for `ent-training_weap1`'s engaged mercenary; about 9 shots a second before and 1.2 after
+at `m2l2`'s barracks panel); the group and node changes with the lesson part of the visit 1 drive,
+no god mode, to `ent-deck8` at 73 s; and `af83148` with the whole `m2l2` drive to `ent-deck8` at
+454 s, no god mode ([enemy combat](features/enemy-combat.md)). At `f9a3fd6` the gate was likewise
+unchanged. Each engine commit from `cda5733` to `c07ec7f` passed it (`ca64ba5` was
 run with `2d3e1ae`'s change built in; `9b80be6`'s run noted the save check taking 37 s); the merge
 `8f639c3` brings in `c07ec7f`, and `15e583d` and `f9a3fd6` changed only a route and docs. They
 were also checked in the real game loop: lean, aim, holster and pause on `ent-training_weap1`
@@ -73,8 +80,9 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-About 826 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 118 of them
-(at `f9a3fd6`: `75ee751` added the vector-component test and `c07ec7f` the spoken-expression
+About 827 `#[test]` functions, none needing game data. The EF2 path (`src/arena`) has 119 of them
+(at `af83148`: `5940b9d` added the hold test and `574e002` extended the helper-node test with node
+ids; `af83148` added none. At `f9a3fd6`, 118: `75ee751` added the vector-component test and `c07ec7f` the spoken-expression
 test; the other commits since `74c2911` added none, and are checked by the drive routes and
 captures. At `74c2911`, 116: `3947729` added the lift-riding and repeated-`moveto` tests, `be65fb2` the call
 volume and lift node tests, `e85bff1` the two default-binding tests, `bf08712` the step-aside
@@ -99,7 +107,7 @@ test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 | Arsenal | `src/arena/script/arsenal.rs` | Clips and pools, reload, armour first, rays, terminals heal until full, energy terminals give ammunition and don't heal, a secret item counted once by where it was, the tricorder stepping through the view modes it has and was given |
 | Gameplay database | `src/arena/gameplay.rs` | Objects, categories, child objects, `N/A` as none, case-insensitive names, later objects overriding |
 | Effects and sounds | `src/arena/script/fx.rs` | A sound alias with no entry picks among its numbered ones; a path stays a path |
-| Characters | `src/arena/actors/*.rs`, `brain.rs`, `acting.rs` | Clip events, morph files (untouched vertices marked `-1` kept), a spoken expression replaced by the next whole one and cleared by `MORPH_Base` and the line's end (since `c07ec7f`), state-machine parsing, vision, friends, AI off, lift helper nodes by priority, a character riding a lift, a character in the player's way stepping aside |
+| Characters | `src/arena/actors/*.rs`, `brain.rs`, `acting.rs` | A weapon's hold read from its archetype's `Hold` object (since `5940b9d`), helper nodes kept to a character's node id (since `574e002`), clip events, morph files (untouched vertices marked `-1` kept), a spoken expression replaced by the next whole one and cleared by `MORPH_Base` and the line's end (since `c07ec7f`), state-machine parsing, vision, friends, AI off, lift helper nodes by priority, a character riding a lift, a character in the player's way stepping aside |
 | Interface | `src/arena/ui.rs`, `bindings.rs` | Screens, quoted commands, string table, fonts, controller focus, Windows-1252 text, key moves, `cvarvisibility` and `cvarcheckdisable` tests, secrets counted once into `g_secretCount`, every controls-screen command bound with no key or pad button doing two things and no reserved key used, an old `bindings.cfg` keeping its keys over a new default |
 | Extractor | `src/arena/extract.rs`, `gltf.rs` | GLB container, Z-up inches to Y-up metres, bind-pose recovery |
 
@@ -142,7 +150,7 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 
 | Variable | Value | Effect |
 |---|---|---|
-| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire` (`crouch` since `463cf5b`), `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report [lines]` (the count since `3947729`); `go … scene` ends a walk when a scene takes the player (since `9b80be6`). Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
+| `ARENAVM_DRIVE` | steps separated by `;` or lines, or `@file` (a path from the folder the command is given in, since `af83148`; a `#` comment runs to the end of its line, `;` included) | Plays the level through the real loop as a player would: `go`, `face`, `climb`, `tp`, `use`, `hold`, `crouch`, `jump`, `fire` (`crouch` since `463cf5b`), `weapon`, `wait`, `skip` (since `e212c35`), `free`, `level`, `report [lines]` (the count since `3947729`); `go … scene` ends a walk when a scene takes the player (since `9b80be6`); with `ARENAVM_AIM`, `fire` pulls the trigger only while something is in its sights (since `af83148`). Prints each step, objective and scan; with `--frames`, ends 4 s after the last step (since `425d449`; [drive routes](features/drive-routes.md)) |
 | `ARENAVM_PRESS` | `"seconds command [hold], …"` | Presses a bound command (`+aim`, `+leanleft`, `+leanright`, `+holster`, `pause`) at that many seconds of the run, held for the seconds given. Counted on the run's time, not play time, so a pause can be ended (since `cda5733`; [lean, holster and pause](features/lean-holster-pause.md), [aim and zoom](features/aim-zoom.md)) |
 | `ARENAVM_MORPH` | `"<shape> <weight> …"` | Shows every character's face in those shapes only (a missing weight is 1), to look at them; with `ARENAVM_LOOK` and a small `ARENAVM_FOV` (since `c07ec7f`) |
 | `ARENAVM_TRACE_SHAPES` | any; `vertices` | With `ARENAVM_TRACE_FACE`, also prints where each of the rig's shapes moves the face (since `c07ec7f`) |
@@ -156,7 +164,8 @@ put the player somewhere and act without anyone at the keys. Combine them with `
 | `ARENAVM_FIRE_AT` | seconds | Holds the trigger only from that time of play (since `ca3e78e`) |
 | `ARENAVM_SWITCH` | seconds | Changes to the next weapon at that time of play, once (since `41bf7d0`) |
 | `ARENAVM_GOD` | any | The player takes no harm (health kept at 100), so a check can keep firing (since `41bf7d0`) |
-| `ARENAVM_TRACE_WEAPON` | any | Prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the hands start a clip (read in `arsenal::tick_view`; since `41bf7d0`, view modes since `ca3e78e`) |
+| `ARENAVM_TRACE_WEAPON` | any | Prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the hands start a clip (read in `arsenal::tick_view`; since `41bf7d0`, view modes since `ca3e78e`); since `5940b9d` also `npc shot <time> <id> <name> <weapon>` for each character's shot (`brain::fire`) |
+| `ARENAVM_TRACE_PRINT` | any | Prints `script print <time> <text>` for what level scripts `print` (`print`, `printint`, `printfloat`, `printvector`), their own warnings and progress (since `af83148`; read in `Vm`) |
 | `ARENAVM_TRACE_SOUND` | any | Prints `sound <time> <path> at <x> <y> <z>` for each effect sound played (since `17f8def`); `dialog <time> <path> at <x> <y> <z>` for each line spoken (since `051c2d7`); `loop <time> <path> at <x> <y> <z>` the first time a script loop of that sound starts in the run (since `360c147`) |
 | `ARENAVM_WALK` | `"seconds [degrees]"` | From that time of play, holds forward and, with a second number, turns that many degrees a second (since `bde9ede`; how the fixed-camera level was walked) |
 | `ARENAVM_AIM` | any | Each frame, turns the view to the nearest live enemy or target in sight within 4096 units (`World::aim_point`); with `ARENAVM_FIRE` it plays shooting galleries |
@@ -279,12 +288,13 @@ Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to 
 `ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere`, since
 `2c72701` one for `m1l1c-borg_sphere`, since `b55f4df` ones for `m1l2a` and `m1l2b`, and since
 `a8a73cd` ones for `m1l2c`, `m1l3-borg_boss` and `m2l0-sfa`, since `9b80be6` one for `m2l1-sfa`,
-since `ca64ba5` `ent-deck8-visit1`, and since `15e583d` one for `m2l2-sfa`, played through the real game loop
+since `ca64ba5` `ent-deck8-visit1` (through the holodeck lesson and back since `574e002`), and since `15e583d` one for `m2l2-sfa` (to `ent-deck8` since `af83148`), played through the real game loop
 ([drive routes](features/drive-routes.md)). Since `ae0249c` no route teleports. **Since
 `a8a73cd` mission 1 plays through in the real loop from `m1l1a` to `m2l1-sfa`.** Each mission 1
 route ends with a `level` step for the next map, and the later ones were run chained from the
-route before, carrying the inventory (`m1l2a`'s weapon slots assume `m1l1c`'s). Give the `@` path
-absolutely when the working folder may differ (an app's binary moves to its per-game folder):
+route before, carrying the inventory (`m1l2a`'s weapon slots assume `m1l1c`'s). Since `af83148`
+an `@` path is read from the folder the command was given in, even though the program then moves
+to its home folder, and a path that can't be read prints `drive: can't read <path>: <error>`:
 
 ```sh
 ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
@@ -305,8 +315,8 @@ ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
 | `m1l3-borg_boss.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `m2l0-sfa` | The boss dies in about 15 s (adaptive armour not modelled), at `a8a73cd` |
 | `m2l0-sfa.drive` | None | Level changes to `m2l1-sfa` (both scenes skipped) | Chained from `m1l3`, at `a8a73cd` |
 | `m2l1-sfa.drive` | None; run with `ARENAVM_CHOICE=1` | Level changes to `m2l2-sfa` (the Tuvok scene skipped; choice 1 runs `careerOption1`) | At `9b80be6`, after `75ee751` (turbolifts) |
-| `m2l2-sfa.drive` | None; run with `ARENAVM_AIM=1` | The barracks junction panel (`RepairDoorBarracks` completes); the eleven-strong wave the panel starts then kills the player | At `15e583d`, after `83d2152` (the lift's bound doors) |
-| `ent-deck8-visit1.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `ent-training_weap1` with the visit's objectives; the lesson isn't finished (only the nearest mercenary falls) | At `ca64ba5`, with `4b6d8cc` and `2d3e1ae` |
+| `m2l2-sfa.drive` | None; run with `ARENAVM_AIM=1`, no god mode | Level changes to `ent-deck8` (`RepairDoorBarracks` and `EscapeFacility` done, Picard's scene skipped; since `af83148`; from `15e583d` the route ended at the barracks panel) | 454 s, health 100, at `af83148`, after `83d2152` (the lift's bound doors) and `5940b9d` (enemies' fire rate) |
+| `ent-deck8-visit1.drive` | None; run with `ARENAVM_AIM=1` | Level changes to `ent-training_weap1` with the visit's objectives; since `574e002` the lesson's six mercenaries die and the level changes back to `ent-deck8`, where `igm1holodeck` completes | Deck 8 to the lesson at `ca64ba5`, with `4b6d8cc` and `2d3e1ae`; the lesson part from `--map ent-training_weap1` (rifle given) to deck 8 at 73 s, no god mode, at `574e002`. From `--map ent-deck8` the visit waits in the arrival scene, which needs `m2l2`'s variables |
 
 Passing looks like an `objective … done` line for each lesson and a `drive … finished` line on
 the next level; a step that can't be done prints `drive: gave up on '<step>'` and what is in the

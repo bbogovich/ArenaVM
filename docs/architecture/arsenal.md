@@ -112,6 +112,13 @@ units behind their rock). Nearer boxes still win. Since `3b6cc31` the world swee
 wall test, the beam end, the scan's first wall and characters' sight and shots
 ([collision and movement](collision-movement.md#shots-and-clip-brushes)).
 
+Characters' shots use the same pieces differently (since `5940b9d`; [enemy
+combat](../features/enemy-combat.md)): `brain::fire` sweeps each pellet with `shot_sweep` and
+tests only its target, with `ray_box` against a box 32 wide and 92 tall about the target's feet
+(**assumed**), so a pellet the spread sends past the box misses; a projectile weapon's shot goes
+through `launch` like the player's. The spread is read at 0.0002 radians a unit, the scale the
+player's own `bulletspread` is read at here (`shoot`).
+
 ### Tricorder view modes
 
 The tricorder's alternate fire clip sends `changemode`, and `change_view_mode` moves
@@ -192,11 +199,11 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `Arsenal::zoom_fov`, `step_zoom`, `end_zoom`, `choose` | The fov the zoom wants (0: none); a zoom stage stepped or ended; a weapon chosen, raising holstered hands (since `cda5733`) |
 | `read_weapon`, `give_weapon`, `weapon_path` | Weapon definitions to `PlayerWeapon` |
 | `Arsenal::give`, `select`, `cycle`, `loaded`, `reload`, `absorb` | Inventory operations |
-| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes); the sweep is `shot_sweep` since `3b6cc31` |
+| `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes); the sweep is `shot_sweep` since `3b6cc31`; `ray_box` also tests characters' bullets against their target's box (`brain::fire`, since `5940b9d`) |
 | `scan_target`, `SCAN_RANGE` | The tricorder scan's target; its reach (640, assumed); since `425d449` |
 | `release_charge`, `reload_view`, `play_view`, `view_shoots`, `clip_hands_on` | Charged shots; reloading with the hands' clip; playing the hands' clips |
 | `change_view_mode` | The tricorder's `changemode`: next usable view mode, then none |
-| `Round`, `read_round`, `Flying`, `launch`, `tick_flying` | Projectiles; `Round::explosion` and `Round::mark`, `Flying::id` and `Flying::shown` for their effects |
+| `Round`, `read_round`, `Flying`, `launch`, `tick_flying` | Projectiles, the player's and characters' (`brain::fire` launches along its spread); `Round::explosion` and `Round::mark`, `Flying::id` and `Flying::shown` for their effects |
 | `tick_view` | Hands on screen: put away, raise, idle, dry, release; ends a view mode; since `cda5733` no hands while holstered, the zoom ended when the hands change, the hands hidden while zoomed |
 | `fx::Fx`, `fx::Shot` | Effects and emitters alive; the last shot, for the clip's effects |
 | `fx::clip_event`, `weapon_fire`, `launch`, `burst`, `mark`, `tick`, `draws` | Effects of clip events, characters' shots, projectiles, explosions and marks; each step; what to draw |
@@ -228,6 +235,8 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool);
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32);
 pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, skip: usize)
     -> (f32, Option<usize>);
+pub fn ray_box(from: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<f32>;   // distance along the ray
+pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize);
 pub const SCAN_RANGE: f32 = 640.;
 pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize>;   // a puzzle, else an archetype
 pub enum Pickup { Ammo(String, i32), Health(f32), Armor(f32), Weapon(String), Secret }
@@ -267,7 +276,7 @@ pub enum Shape {
 |---|---|
 | Does firing reach a kill? | `--arena-fight-check <map>` (compression rifle, nearest enemy): shots, hits, enemies dead, clip, player health. |
 | Start a hand test armed | `ARENAVM_GIVE=<weapon .tik>[,<weapon .tik>…] ARENAVM_FIRE=1 arenavm --data <discs> --map <map>`; `ARENAVM_FIRE=2` holds the alternate fire, `ARENAVM_FIRE_AT=<s>` from then; `ARENAVM_SWITCH=<s>` changes to the next weapon; `ARENAVM_GOD=1` takes no harm |
-| Which clip are the hands in? | `ARENAVM_TRACE_WEAPON=1` prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the clip changes. |
+| Which clip are the hands in? | `ARENAVM_TRACE_WEAPON=1` prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the clip changes, and since `5940b9d` `npc shot <time> <id> <name> <weapon>` for each character's shot. |
 | Which sound played? | `ARENAVM_TRACE_SOUND=1` prints `sound <time> <path> at <x y z>` for each effect sound (and `dialog` and `loop` lines since `051c2d7` and `360c147`). |
 | A shot shows as a line or a ball | Its weapon's firing clip (characters) or its projectile's definition showed nothing: `fx::weapon_fire` or `Flying::shown` was false. |
 | An effect is a grey square or missing | `Scene::effect_layers` holds `None` for a shader with no image; a `.tik` temporary model draws in its first surface's shader. |
@@ -282,4 +291,4 @@ pub enum Shape {
 | Aim doesn't zoom | Only a weapon with `setzoomfov` zooms (the sniper rifle); aim is read only while the player can fight. `ARENAVM_PRESS="1 +aim 3"` with `--capture` shows it without hands. |
 | The zoom stays on, or a stage is skipped | Each `setzoomstage` event steps once; `endzoom` (the put-away clip) or a weapon change ends it. `ARENAVM_TRACE_WEAPON=1` prints each clip the hands start. |
 | The hands are gone and nothing fires | `Arsenal::holstered`: press holster again, or choose a weapon. A script's `$player.holster` turns it over too. |
-| Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, slower turning while zoomed, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |
+| Weapon details missing | Not done: charge time changing the shot, spread patterns on the player's multi-shot weapons (characters' pellets each take the hold's spread since `5940b9d`), slower turning while zoomed, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |

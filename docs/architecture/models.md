@@ -99,13 +99,24 @@ it in `World::gameplay`; characters take their health and vision from it
 ([actors](actors.md#health-and-sight-from-the-gameplay-database)). Feature page:
 [gameplay database](../features/gameplay-database.md).
 
+Since `5940b9d` an actor weapon's definition joins the database the same way: its `archetype`
+names a `Hold<archetype>` object (`HoldMercPistol` for `MercPistol`), which `brain::Hold::read`
+turns into how a character fires it: clip names for aim, pre-fire, fire and post-fire, aim and
+fire times (-1 as none), `ShotCount`, `spreadx`/`spready`, `InitialSpreadX` and
+`SpreadMultiplier` ([enemy combat](../features/enemy-combat.md)). `acting::read_weapon` also reads
+the definition's `bulletcount` and the length of the clip that carries its `shoot` event, which
+sets how often the weapon can fire.
+
 ```mermaid
 flowchart LR
     G[("global/*.gdb")] --> L["Gameplay::load / parse"]
     L --> O["objects: name → Object<br/>category, values, children"]
     T["TIKI archetype"] --> Q["Gameplay::object(name)"]
+    W["actor weapon TIKI archetype"] -->|"Hold + archetype"| Q
     O --> Q
     Q --> N["Object::number / text / child"]
+    N --> C["characters: health, visiondistance"]
+    N --> H["brain::Hold (since 5940b9d)"]
 ```
 
 ## Key Symbols
@@ -131,6 +142,7 @@ flowchart LR
 | `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
 | `Gameplay`, `Gameplay::load`, `parse`, `object` | `arena/gameplay.rs` | Every `.gdb` under `global/`, merged by object name |
 | `Object`, `Object::text`, `number`, `child` | `arena/gameplay.rs` | One object: category, values (`N/A` gives `None`), child objects |
+| `brain::Hold`, `Hold::read` | `arena/script/brain.rs` | An actor weapon's `Hold<archetype>` object read for characters' fire (since `5940b9d`) |
 
 ## API Reference
 
@@ -166,6 +178,10 @@ impl Object {
     pub fn number(&self, key: &str) -> Option<f32>;
     pub fn child(&self, name: &str) -> Option<&Object>;
 }
+// arena/script/brain.rs (5940b9d)
+impl Hold {
+    pub fn read(gameplay: &Gameplay, weapon: &Weapon) -> Self;   // Hold<weapon.archetype>; none: <name>_fire once
+}
 ```
 
 ## Debugging
@@ -180,5 +196,6 @@ impl Object {
 | A prop is drawn twice and flickers | `make_static 1` entities must be skipped (`baked_into_map`). |
 | A face never moves | Its `.skm` didn't load: `ARENAVM_TRACE_FACE` shows `shapes in rig 0`. Before `62df245` every file was refused for its `-1` entries ([lip-sync](../features/lip-sync.md)). |
 | A character doesn't animate | Is it live? `is_live`: characters always; skeletal models a script can reach. Vertex-animated props switch clips with no events (known gap). |
-| A figure from `gameplay.gdb` isn't used | Is the definition's `archetype` the object's name, and is the value `N/A`? Only `health` and `visiondistance` are applied so far. |
+| A figure from `gameplay.gdb` isn't used | Is the definition's `archetype` the object's name, and is the value `N/A`? Applied so far: `health` and `visiondistance`, the scan's descriptions, `SkillLevel-PlayerDamage`, and since `5940b9d` the `Hold` objects for characters' fire. |
+| A character's weapon ignores its `Hold` object | The actor weapon definition's `archetype` must be the object's name without `Hold`; a clip value that is a number is ignored as a clip. `ARENAVM_TRACE_WEAPON=1` prints each character's shot. |
 | Extra surfaces in exports | Exports show every surface a definition names, including variants hidden at run time (known gap). |

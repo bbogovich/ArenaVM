@@ -12,7 +12,7 @@ Characters and animated props in play: their clips, walking, faces and lip-sync,
 | `src/arena/actors/nav.rs` | `Nav`: the map's path nodes as a graph; edges tested on first use; routes |
 | `src/arena/actors/cin.rs` | `.cin` armature cinematics and `.kfc` camera paths |
 | `src/arena/script/acting.rs` | Script commands that act on a character; per-frame running of characters and cinematics; harm |
-| `src/arena/script/brain.rs` | Runs the state machines: states, conditions, behaviours |
+| `src/arena/script/brain.rs` | Runs the state machines: states, conditions, behaviours; characters' fire volleys and shots (`Hold`, since `5940b9d`) |
 | `src/arena/gameplay.rs` | The gameplay databases (`global/*.gdb`) a definition's `archetype` names its figures from (since `2c54ed7`) |
 
 The state machines are the game's. ArenaVM implements what their words mean; no behaviour is
@@ -28,6 +28,8 @@ flowchart LR
     PC --> RIG["acting::rig_for → Rig"]
     RIG --> GB["acting::give_body → Actor"]
     GDB["global/*.gdb → World::gameplay"] -->|"archetype: health,<br/>visiondistance"| GB
+    GDB -->|"Hold + weapon archetype"| WI["acting::weapon_info → Weapon::hold"]
+    WI --> BR
     GB --> NB["World::new_bodies → Scene::add_live"]
     ST[".st / .ai files"] --> SM["brain::state_map → fsm::StateMap"]
     SM --> BR["Brain: master and package layers"]
@@ -54,9 +56,9 @@ sequenceDiagram
     T->>C: run the cinematic, if any (cast clips, camera)
     loop each character
         T->>B: think (every 0.1 s, within 4000 units of the player, AI on, no cinematic)
-        B->>B: rules → next state; behaviour → walk, face, fire, play clip
+        B->>B: rules → next state; behaviour → walk, face, play clip; torso volley (aim, pre-fire, fire, post-fire)
         T->>A: walk along route at the clip's travel speed
-        T->>A: advance tracks → clip events (sounds, speech, morphs, weapon changes, shots, blows, anim, effects)
+        T->>A: advance tracks → clip events (sounds, speech, morphs, weapon changes, shots via brain::fire, blows, anim, effects)
         T->>A: face: morph targets, lip-sync, blink; head turns to target
         T->>A: skin (only within 6000 units of the camera, DRAW_DISTANCE)
     end
@@ -96,7 +98,7 @@ for the player's hands `ready` and `changemode`, go to the arsenal
 | Think | Every 0.1 s (`THINK`); looks for enemies every 0.5 s (`LOOK`); vision 1500 units (`VISION`) unless the definition's `visiondistance` or, since `2c54ed7`, its archetype's sets it; idle beyond 4000 units of the player (`ACTIVE_RANGE`) |
 
 Behaviours with a stand-in: closing in on an enemy or the player, wandering, backing away,
-helper nodes, patrol and work, attacks (`doattack`, `simplemelee`, `stationaryfirecombat`,
+helper nodes, patrol and work, the fire volley (`torsoAimAndFireWeapon`, below), attacks (`doattack`, `simplemelee`, `stationaryfirecombat`,
 `dobeamattack`), playing an animation, and since `be65fb2` and `bf08712` going to a lift
 (`GotoLiftPosition`) and stepping out of the player's way (`MoveFromConeOfFire`). Behaviours with
 no stand-in hold position: strafing, cover, dodging, alarms, leaps, teleports. Conditions about
@@ -116,12 +118,56 @@ succeeds; it fails as soon as the enemy is out of sight. How its arguments are r
 reached (`Brain::stage`, moved by `gotonextstage` and `gotostage`; 0 with no state machine), which
 boss scripts read. Neither has yet been run in a level that uses it.
 
-Characters' shots are instant, from about chest height (`HEIGHT` = 56), with a fixed 50%
-accuracy. Since `3b6cc31` their sight (`Context::sees`) and their shots (`brain::fire`) are traced
+### Fire volleys and shots
+
+Since `5940b9d` characters fire at the rate and spread the data gives
+([enemy combat](../features/enemy-combat.md)). `acting::weapon_info` reads the actor weapon's
+definition once: its `archetype`, `bulletcount` and `Weapon::refire` (the length of its clip with a
+`shoot` event), and `Hold::read` takes the gameplay database's `Hold<archetype>` object. The torso
+behaviour `torsoAimAndFireWeapon` runs `Context::volley` while the enemy is in sight:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Aim: torsoAimAndFireWeapon, enemy in sight
+    Aim --> PreFire: AimTimeMin..Max passed (or no aim clip)
+    PreFire --> Fire: pre-fire clip ended (or none)
+    Fire --> Fire: ShotCount not reached or FireTime not up, clip again
+    Fire --> PostFire: enough shots, time up, or one play
+    PostFire --> [*]: clip ended → behaviour succeeds
+    Aim --> [*]: enemy out of sight → fails
+    Fire --> [*]: enemy out of sight → fails
+```
+
+The fire clip's `fire` events call `brain::fire`, which fires nothing until `Actor::weapon_ready`
+(the last shot's time plus `refire`), so a clip that asks every frame fires at the weapon's rate.
+Shots leave from about chest height (`HEIGHT` = 56) with a random aim error of up to the hold's
+`spreadx`/`spready` times `SPREAD_SCALE` (0.0002 radians, **assumed**), a sniper's spread
+narrowing from `InitialSpreadX` by `SpreadMultiplier` a shot (`Actor::spread_now`). A weapon that
+names a projectile launches it (`arsenal::launch`); otherwise each of its `bulletcount` pellets hits
+if its line meets `TARGET_BOX` (32 wide, 92 tall about the target's feet, **assumed**) before a
+wall (`arsenal::ray_box`). Before, the fire clip looped and every shot hit on a fixed 50% roll,
+about 20 shots a second for a mercenary shotgun. The arguments of `torsoAimAndFireWeapon` aren't
+read, and skill doesn't change enemies.
+
+Since `3b6cc31` their sight (`Context::sees`) and their shots (`brain::fire`) are traced
 with `shot_sweep`, so clip brushes that aren't solid don't block them
 ([shots and clip brushes](collision-movement.md#shots-and-clip-brushes)). Since `b03b4dd` `brain::fire` shows each one with its weapon's own firing effects
 (`fx::weapon_fire`: muzzle flash, beam, impacts); only a weapon that shows nothing gets a line.
-They fire no projectiles or grenades (known gap).
+Projectiles show only their trails; grenade and torpedo models aren't drawn (known gap).
+
+### Groups and node sets
+
+Since `574e002` a state machine's `groupattack` (`Context::group_attack`) gives the character's
+enemy to every live character with a brain in its `setgroupid` group that has none, marked
+`Brain::told_enemy`; `look_round` keeps a told enemy while it lives, out of sight or not, until
+`clearcurrentenemy` or `forgetenemies`. Before, `groupattack` was bookkeeping that did nothing, so
+in `ent-training_weap1` only the nearest of six mercenaries engaged.
+
+A character with a node id (`setnodeid`, a map key, or a script command kept as that key since
+`574e002`; before, the command was deferred) uses only helper nodes whose `nodeid` is the same or
+that have none (`Nav::helper`'s `node_id`, from `Context::node_id`): for `work`, patrol and the
+`VALID_…_NODE_IN_RANGE` conditions, not lift nodes. That this is the rule is **inferred** from the
+maps, which give each placed character its own set of combat nodes.
 
 ### Lifts and the player's way
 
@@ -143,8 +189,9 @@ Since `2c54ed7`, `give_body` looks up the definition's last `archetype` in `Worl
 (every `global/*.gdb`, read by `Gameplay::load` at `start_level`). The object's `health`, when
 above 0, replaces the definition's `health` (the Stalker: 1800 against 40), and its
 `visiondistance` the brain's vision. A map's `health` key and a script's `health` command come
-later and still override. The database's `fov`, `playerhatemodifier`, `PainChance` children and
-weapon objects aren't used. Feature page: [gameplay database](../features/gameplay-database.md).
+later and still override. Since `5940b9d` the `Hold<weapon archetype>` objects drive characters'
+fire (above). The database's `fov`, `playerhatemodifier`, `PainChance` children and weapon
+objects (the weapons' own damage figures) aren't used. Feature page: [gameplay database](../features/gameplay-database.md).
 
 ### The player's body
 
@@ -224,7 +271,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 
 | Symbol | File | Role |
 |---|---|---|
-| `Actor` | `actors/mod.rs` | Tracks, walk, turn, head, face weights, lip, health, actor type, weapons, `brain`, `scripted_until` |
+| `Actor` | `actors/mod.rs` | Tracks, walk, turn, head, face weights, lip, health, actor type, weapons, `brain`, `scripted_until`; since `5940b9d` `weapon_ready`, `shots`, `spread_now` |
 | `Actor::play`, `play_torso`, `rest`, `morph`, `unmorph`, `speak`, `advance`, `skin` | `actors/mod.rs` | Per-character operations |
 | `Actor::face_report` | `actors/mod.rs` | Mesh height, lip row reached, shapes in the rig and shown, for `ARENAVM_TRACE_FACE` |
 | `Actor::lip_shapes`, `clear_lip_shapes` (private) | `actors/mod.rs` | Shapes a spoken line's expressions set, and whether a whole expression set each; cleared all, or only the whole ones (since `c07ec7f`) |
@@ -239,7 +286,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `parse_lip`, `parse_dialogue` | `actors/mod.rs` | `.lip` rows of shapes; `.dlg` lines (used for subtitles) |
 | `StateMap`, `State`, `Rule`, `Cond`, `Call` | `actors/fsm.rs` | Parsed state machine |
 | `fsm::expand`, `parse_packages` | `actors/fsm.rs` | Includes and defines; behaviour packages |
-| `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes |
+| `Nav`, `Nav::route`, `nearest`, `helper` | `actors/nav.rs` | Path-node graph, routes, helper nodes; `helper` keeps to a character's node id (`Node::id` from `nodeid`) since `574e002` |
 | `Nav::lift_node`, `Node::priority` | `actors/nav.rs` | The lift helper node a character takes, by `priority`, one character a node (since `be65fb2`) |
 | `Context::in_the_way`; `gotoliftposition`, `movefromconeoffire` | `script/brain.rs` | `IN_THE_WAY` and the side to step to (since `bf08712`); the lift and step-aside behaviours |
 | `World::carry_riders`, `World::call_volume_for` | `script/world.rs` | Characters carried by what they stand on (since `3947729`); the call volume that wants a character (since `be65fb2`) |
@@ -257,7 +304,11 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `World::died` | `script/world.rs` | Death and group death threads |
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
 | `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
-| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` shows the shot with `fx::weapon_fire`; `think` does nothing while `World::ai_held` |
+| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` waits for `weapon_ready`, aims with the hold's spread, tests each pellet against `TARGET_BOX` and shows the shot with `fx::weapon_fire` (since `5940b9d`); `think` does nothing while `World::ai_held` |
+| `Hold`, `Hold::read`, `Volley`, `Phase`, `Context::volley` | `script/brain.rs` | The gameplay database's `Hold<archetype>` and the `torsoAimAndFireWeapon` volley it drives (since `5940b9d`) |
+| `SPREAD_SCALE` (0.0002), `TARGET_BOX` (32 × 92) | `script/brain.rs` | Radians of aim error a unit of spread; the box a character's bullet must meet (both **assumed**, `5940b9d`) |
+| `Weapon` (`archetype`, `bullets`, `refire`, `hold`), `weapon_info`, `read_weapon` (private) | `script/acting.rs` | An actor weapon as its definition and hold give it; `accuracy` removed in `5940b9d` |
+| `Context::group_attack`, `node_id`, `Brain::told_enemy` | `script/brain.rs` | `groupattack`; the character's `setnodeid`; an enemy its group gave it (since `574e002`) |
 | `World::ai_held`; `level_ai` in `Binding::command` | `script/world.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
@@ -307,12 +358,33 @@ pub fn sections(text: &str) -> Sections;
 pub struct Brain { /* … */ pub stage: i32, /* … */ }   // getstage answers it (9a95dae)
 // think returns at once while World::ai_held (level_ai(0), 2d3e1ae)
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
+// One shot of the actor's weapon at target; false while the weapon's shoot clip still runs (5940b9d)
+pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor,
+            target: Option<usize>) -> bool;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hold {
+    pub aim: String, pub aim_time: (f32, f32), pub prefire: String, pub fire: String,
+    pub fire_time: (f32, f32), pub postfire: String, pub shots: u32,    // times: -1 for none
+    pub spread: Vec2, pub initial_spread: f32, pub spread_multiplier: f32,
+}
+impl Hold {
+    pub fn read(gameplay: &Gameplay, weapon: &Weapon) -> Self;   // Hold<archetype>, else <name>_fire once
+}
+// script/acting.rs
+pub struct Weapon { pub name: String, pub damage: f32, pub range: f32, pub sound: String,
+                    pub projectile: String, pub archetype: String, pub bullets: u32,
+                    pub refire: f32, pub hold: Hold }
+pub fn weapon_info(world: &mut World, assets: &mut Assets, actor: &Actor) -> Option<Rc<Weapon>>;
+// actors/mod.rs
+pub struct Actor { /* … */ pub weapon_ready: f32, pub shots: u32, pub spread_now: Option<f32>, /* … */ }
 // actors/nav.rs
 pub struct Node { /* … */ pub priority: i32 }   // `priority`; lowest taken first (be65fb2)
 impl Nav {
     pub fn from_entities(entities: &[BTreeMap<String, String>]) -> Self;
     pub fn route(&mut self, solid: &Solid, from: Vec3, to: Vec3) -> Option<VecDeque<Vec3>>;
     pub fn lift_node(&mut self, volume: &str, who: usize) -> Option<usize>;   // volume: lower-case name; held for `who`
+    // node_id 0: any node; else only nodes with that nodeid or none (574e002)
+    pub fn helper(&self, p: Vec3, range: f32, kind: u32, work: bool, who: usize, node_id: i32) -> Option<usize>;
 }
 // script/world.rs
 impl World {
@@ -335,6 +407,9 @@ command, so the general handling in `world::Binding` applies.
 | A fight never ends | The death threads: `killthread`, `setgroupid`, `groupdeaththread` keys in the F8 dump. A spawned wave missing: does the spawner have a `modelname`? (`spawnnow` returns `NULL` without one, or when the model is neither skeletal nor an item.) |
 | A scene stalls on a character turning | Since `425d449` a `turntoangle` past 180 finishes. `ARENAVM_TRACE=<map> --arena-script-check` shows the character's state every 5 s. |
 | A spawned item can't be seen | Since `09d4e3d` models with no skeleton made in play are drawn; see [rendering](rendering.md#models-made-in-play). Before, they could be picked up and scanned but not seen. |
+| Characters fire too much or too little | `ARENAVM_TRACE_WEAPON=1` prints `npc shot <time> <id> <name> <weapon>` for each shot (since `5940b9d`). Check the weapon definition's `archetype` names a `Hold` object in `gameplay.gdb`; with none, the fire clip plays once a volley. A weapon fires no faster than its `shoot` clip runs. |
+| Only one of a group fights | `groupattack` in its state machine tells the rest of its `setgroupid` group (since `574e002`); the F8 dump's `setgroupid` keys must match. |
+| A character never goes to its post, or goes to another's | Its `setnodeid` limits it to helper nodes with that `nodeid` or none (since `574e002`); compare the keys in the F8 dump. |
 | A sniper never fires | `SnipeEnemy` runs since `9a95dae`: it needs the enemy in sight for its whole aim time, and fails when the enemy is hidden. |
 | A boss's stage scene picks the wrong part | `getstage` answers `Brain::stage` since `9a95dae`; the stage moves only on `gotonextstage` and `gotostage` in its state machine. |
 | Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |

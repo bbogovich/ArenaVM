@@ -85,6 +85,7 @@ nav:
       - "Dispensers": features/dispensers.md
       - "Lifts and riders": features/lifts.md
       - "Characters on lifts": features/characters-on-lifts.md
+      - "Enemy combat": features/enemy-combat.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
       - "Game variables": features/game-variables.md

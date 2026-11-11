@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `f9a3fd6` (0.9.0 plus eleven commits); anything inferred or assumed is marked so.
+against `arenavm` at `af83148` (0.9.1 plus three commits); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -20,6 +20,7 @@ against `arenavm` at `f9a3fd6` (0.9.0 plus eleven commits); anything inferred or
 | Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Characters on lifts (riders, call volumes, stepping aside) | 6, 7 | `3947729`, `c8c725d`, `be65fb2`, `bf08712` | [characters-on-lifts](characters-on-lifts.md) |
+| Enemy combat (fire volleys, spread, group attack, node sets) | 6 | `5940b9d`, `574e002` | [enemy-combat](enemy-combat.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
 | Saves | 7 | 0.8.0, `ce446af`, `33c204b` | [saves](saves.md) |
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
@@ -45,7 +46,7 @@ against `arenavm` at `f9a3fd6` (0.9.0 plus eleven commits); anything inferred or
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
-| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
+| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

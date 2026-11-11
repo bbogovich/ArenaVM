@@ -8,7 +8,7 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `f9a3fd6` (0.9.0 plus eleven commits). No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `af83148` (0.9.1 plus three commits). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview
@@ -17,7 +17,7 @@ cited; plan phases are.
 
 ```mermaid
 flowchart TD
-    M["main() → run()<br/>src/main.rs"] --> P["platform::init_working_dir()<br/>app bundle? set working folder, data path"]
+    M["main() → run()<br/>src/main.rs<br/>(@ drive path made absolute)"] --> P["platform::init_working_dir()<br/>app bundle? set working folder, data path"]
     P --> S{"data_setup::command()<br/>setup-helper commands?"}
     S -->|handled| X["exit"]
     S -->|no| A{"arena::command()<br/>src/arena/mod.rs"}
@@ -127,7 +127,7 @@ Every module is listed with one line in the [code map](../code-map.md).
 
 | Symbol | File | Role |
 |---|---|---|
-| `run` | `src/main.rs` | Start-up order: platform, setup commands, arena path, then Alice |
+| `run` | `src/main.rs` | Start-up order: an `ARENAVM_DRIVE=@file` path made absolute (since `af83148`), platform, setup commands, arena path, then Alice |
 | `arena::command` | `src/arena/mod.rs` | Parses arena options; true when the arena path handled the run |
 | `arena::Args` | `src/arena/mod.rs` | Every option the arena path accepts |
 | `games::detect`, `games::active` | `src/games/mod.rs` | Profile from the first map's magic; the running profile |
