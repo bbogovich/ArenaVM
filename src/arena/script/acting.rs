@@ -775,6 +775,9 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         // ARENAVM_TRACE_FACE=<targetname>: print that character's face shapes as they change.
         if std::env::var("ARENAVM_TRACE_FACE").is_ok_and(|n| n.eq_ignore_ascii_case(&world.ents[id].name)) {
             println!("face {:7.2} {} at {:.0} draw {draw} {}", world.time, world.ents[id].name, world.ents[id].origin, actor.face_report());
+            if std::env::var_os("ARENAVM_TRACE_SHAPES").is_some() {
+                actor.shape_report().iter().for_each(|line| println!("shape {line}"));
+            }
         }
         actor.skin(look, dt, draw);
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);

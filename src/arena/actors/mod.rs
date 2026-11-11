@@ -145,6 +145,15 @@ pub fn parse_dialogue(text: &str) -> Vec<(String, String)> {
     out
 }
 
+fn pinned_morph() -> &'static Option<Vec<(String, f32)>> {
+    static PIN: std::sync::OnceLock<Option<Vec<(String, f32)>>> = std::sync::OnceLock::new();
+    PIN.get_or_init(|| {
+        let text = std::env::var("ARENAVM_MORPH").ok()?;
+        let words: Vec<&str> = text.split_whitespace().collect();
+        Some(words.chunks(2).map(|c| (c[0].to_ascii_lowercase(), c.get(1).and_then(|w| w.parse().ok()).unwrap_or(1.))).collect())
+    })
+}
+
 /// A shape that moves the lips. Only one shows at a time, unlike brows and lids.
 fn is_mouth(name: &str) -> bool {
     matches!(
@@ -182,6 +191,9 @@ pub struct Actor {
     weights: BTreeMap<String, f32>,
     pub lip: Option<Lip>,
     mouth: Option<String>,
+    /// Shapes the spoken line's expressions set, cleared by its `MORPH_Base` or its end, and
+    /// whether a whole expression (not only lids or brows) set each.
+    lip_shapes: Vec<(String, bool)>,
     next_blink: f32,
     blink: f32,
     /// World pose of every bone, from the last time it was skinned, in the character's space.
@@ -225,6 +237,7 @@ impl Actor {
             weights: BTreeMap::new(),
             lip: None,
             mouth: None,
+            lip_shapes: Vec::new(),
             next_blink: 2. + macroquad::rand::gen_range(0., 4.),
             blink: 0.,
             global: vec![Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO }; bones],
@@ -310,6 +323,7 @@ impl Actor {
     }
     pub fn speak(&mut self, lip: Option<Lip>) {
         self.clear_mouth();
+        self.clear_lip_shapes(false);
         self.lip = lip;
     }
     /// The face as shown now, for `ARENAVM_TRACE_FACE`: lip row reached and every shape's weight.
@@ -319,6 +333,13 @@ impl Actor {
         let found = self.rig.morphs.iter().map(|m| m.targets.len()).sum::<usize>();
         let (lo, hi) = self.live.iter().map(|h| h.borrow()).fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), l| (lo.min(l.min.z), hi.max(l.max.z)));
         format!("mesh z {lo:.0}..{hi:.0} lip {lip} shapes in rig {found} shown {}", shapes.join(" "))
+    }
+    fn clear_lip_shapes(&mut self, only_whole: bool) {
+        let (gone, kept) = std::mem::take(&mut self.lip_shapes).into_iter().partition(|(_, whole)| *whole || !only_whole);
+        self.lip_shapes = kept;
+        for (shape, _) in gone {
+            self.targets.remove(&shape);
+        }
     }
     fn clear_mouth(&mut self) {
         if let Some(mouth) = self.mouth.take() {
@@ -335,18 +356,38 @@ impl Actor {
                         "morph_eyes_base" => {
                             self.targets.retain(|k, _| !k.contains("brow") && !k.contains("lid"));
                         }
+                        // The face back to rest: the mouth and what the line's expressions set.
+                        "morph_base" | "exp_base" | "exp_morph_base" => {
+                            self.clear_mouth();
+                            self.clear_lip_shapes(false);
+                        }
                         w if is_mouth(w) => {
                             self.clear_mouth();
                             self.targets.insert(w.to_owned(), 1.);
                             self.mouth = Some(w.to_owned());
                         }
-                        w => self.morph(w, None),
+                        w => {
+                            let shapes = match self.rig.expressions.get(w) {
+                                Some(list) => list.iter().map(|(shape, _)| shape.clone()).collect(),
+                                None if w.starts_with("morph_") => vec![w.to_owned()],
+                                None => Vec::new(),
+                            };
+                            // A whole expression replaces the line's last one; one that only
+                            // moves lids or brows goes on top of it.
+                            let whole = shapes.iter().any(|k| !k.contains("lid") && !k.contains("brow"));
+                            if whole {
+                                self.clear_lip_shapes(true);
+                            }
+                            self.morph(w, None);
+                            self.lip_shapes.extend(shapes.into_iter().map(|k| (k, whole)));
+                        }
                     }
                 }
                 lip.next += 1;
             }
             if lip.next >= lip.rows.len() {
                 self.clear_mouth();
+                self.clear_lip_shapes(false);
             } else {
                 self.lip = Some(lip);
             }
@@ -377,6 +418,58 @@ impl Actor {
             }
         }
         self.weights.retain(|_, v| v.abs() > 0.002);
+        // ARENAVM_MORPH="<shape> <weight> ...": show only those shapes, to look at them.
+        if let Some(pinned) = pinned_morph() {
+            self.weights = pinned.iter().cloned().collect();
+        }
+    }
+    /// Where each of the rig's shapes moves its vertices at full weight, in the character's
+    /// space under the current pose: count moved, mean and largest move, where they sit, the
+    /// mean stored offset, the mean move above and below their middle, and the bones they ride.
+    pub fn shape_report(&self) -> Vec<String> {
+        let rig = &self.rig;
+        let mut names: Vec<&String> = rig.morphs.iter().flat_map(|m| m.targets.keys()).collect();
+        names.sort();
+        names.dedup();
+        let mut out = Vec::new();
+        for name in names {
+            let (mut n, mut sum, mut big, mut at) = (0, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
+            let (mut raw, mut bones, mut moves) = (Vec3::ZERO, std::collections::BTreeSet::new(), Vec::new());
+            for &index in &rig.drawn {
+                let Some((set, start)) = rig.surface_morphs[index] else { continue };
+                let Some(rows) = rig.morphs[set].targets.get(name) else { continue };
+                for (j, vertex) in rig.skeleton.surfaces[index].vertices.iter().enumerate() {
+                    let Some(&id) = rig.morphs[set].vertex.get(start + j) else { continue };
+                    let Some((_, delta)) = rows.iter().find(|(r, _)| *r == id) else { continue };
+                    let place = |d: Vec3| -> Vec3 { vertex.weights.iter().map(|w| self.global[w.bone].point(w.offset + d) * w.amount).sum() };
+                    let rest = place(Vec3::ZERO);
+                    let moved = place(*delta) - rest;
+                    n += 1;
+                    sum += moved;
+                    raw += *delta;
+                    at += rest;
+                    bones.extend(vertex.weights.iter().map(|w| rig.skeleton.bones[w.bone].name.clone()));
+                    moves.push((rest, moved));
+                    if std::env::var("ARENAVM_TRACE_SHAPES").is_ok_and(|v| v == "vertices") {
+                        let (p, d) = (rest, *delta);
+                        out.push(format!("vertex {name} {index} {j} {} {} {} {} {} {} {} {} {}", p.x, p.y, p.z, moved.x, moved.y, moved.z, d.x, d.y, d.z));
+                    }
+                    if moved.length() > big.length() {
+                        big = moved;
+                    }
+                }
+            }
+            if n > 0 {
+                let centre = at / n as f32;
+                let half = |above: bool| {
+                    let l: Vec<Vec3> = moves.iter().filter(|(p, m)| (p.z > centre.z) == above && m.length() > 0.05).map(|(_, m)| *m).collect();
+                    (l.len(), l.iter().copied().sum::<Vec3>() / l.len().max(1) as f32)
+                };
+                out.push(format!("{name}: {n} vertices, mean move {:.2}, largest {:.2}, around {:.1}", sum / n as f32, big, centre));
+                out.push(format!("  raw mean delta {:.2}; above centre {:?}, below {:?}; bones {:?}", raw / n as f32, half(true), half(false), bones));
+            }
+        }
+        out
     }
     /// Run the clock on the clips and face, and hand back what their events asked for.
     pub fn advance(&mut self, dt: f32) -> Vec<ClipEvent> {
@@ -586,6 +679,29 @@ mod tests {
         assert_eq!(count(&mut t, 1.), 1, "last");
         assert!(t.done());
         assert_eq!(count(&mut t, 1.), 0, "nothing after the end");
+    }
+
+    #[test]
+    fn a_spoken_expression_ends_with_its_line_or_its_morph_base() {
+        let mut rig = Rig::fixture(&[]);
+        rig.expressions.insert("exp_laugh".into(), vec![("morph_e".into(), 1.), ("morph_m-b-p".into(), 0.35)]);
+        rig.expressions.insert("exp_fear".into(), vec![("morph_brows-up".into(), 1.), ("morph_q-w".into(), 1.)]);
+        rig.expressions.insert("exp_eyes_relaxed".into(), vec![("morph_lid-lshut".into(), 0.25)]);
+        let mut actor = Actor::new(Rc::new(rig), 1.);
+        actor.speak(Some(parse_lip("h\n0 exp_Laugh\n1 EXP_Eyes_Relaxed exp_Fear\n2\n")));
+        actor.face(0.06);
+        let mut shown: Vec<&String> = actor.targets.keys().collect();
+        shown.sort();
+        assert_eq!(shown, ["morph_brows-up", "morph_lid-lshut", "morph_q-w"], "fear replaces laugh, the lids stay");
+        actor.speak(Some(parse_lip("h\n0 exp_Laugh\n1 MORPH_A-I\n2 MORPH_Base\n3 exp_Laugh\n4\n")));
+        actor.face(0.06);
+        assert!(actor.targets.contains_key("morph_e") && actor.targets.contains_key("morph_a-i"));
+        actor.face(0.05);
+        assert!(actor.targets.is_empty(), "MORPH_Base puts the face back to rest: {:?}", actor.targets);
+        actor.face(0.05);
+        assert!(actor.targets.contains_key("morph_e"));
+        actor.face(0.1);
+        assert!(actor.targets.is_empty(), "the line has ended: {:?}", actor.targets);
     }
 
     #[test]
