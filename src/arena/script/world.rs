@@ -1432,6 +1432,7 @@ impl Host for Binding<'_> {
             Wake::Condition(what) if what == "dialog" => {
                 self.world.ents.iter().any(|e| e.speaking_until > self.world.time)
             }
+            Wake::Condition(what) if what == "player" => self.world.time <= 0.,
             _ => false,
         }
     }
@@ -1468,7 +1469,9 @@ impl Host for Binding<'_> {
                 Some(id) => Reply::Wait(Wake::Dialog(id)),
                 None => Reply::Wait(Wake::Condition("dialog".into())),
             },
-            "waitforplayer" | "cinematic" | "noncinematic" if name == "waitforplayer" => done,
+            // The player appears once the level's first frame has run, so a thread the player's
+            // start runs (Enterprise decks' `justLoadedDeckThread`) sees what `main` set up.
+            "waitforplayer" => Reply::Wait(Wake::Condition("player".into())),
             // Settings scripts read: only the skill level is known to them.
             "getcvarfloat" | "getcvarint" | "getcvar" => {
                 let skill = text(a).eq_ignore_ascii_case("skill");

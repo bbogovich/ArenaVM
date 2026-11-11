@@ -70,6 +70,10 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026: the deck's objectives didn't load. The player start's `justLoadedDeckThread`
+  ran before `main` had read the visit number, so it loaded `IGM0`. `waitforplayer` now waits for
+  the level's first frame, as the player appears after it, and visit 1 shows its three
+  objectives after the arrival scene.
 - `--arena-visit-check ent-deck8` runs visit 1 (mission number unset). It stopped at 45 s with 31
   triggers left and none visited, 34 threads waiting (turbolift button, crew idle animations,
   crew waiting to be used). The player is held by the arrival sequence the whole time, and the
