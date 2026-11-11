@@ -33,6 +33,9 @@ pub struct Mode {
 #[derive(Debug, Default)]
 pub struct PlayerWeapon {
     pub name: String,
+    /// The kind of item it is (`typeName`), which puzzles name as the item to use on them: the
+    /// Voyager and STX tricorders and the Romulan datapad are all `Tricorder`.
+    pub type_name: String,
     pub path: String,
     pub view: String,
     /// `MODE1`, `MODE2`, and `MODE3`, the phaser's weak beam when it is out of ammunition.
@@ -61,6 +64,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
     for (command, args) in &found.server {
         match (command.as_str(), args.as_slice()) {
             ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
+            ("typename", [name, ..]) => weapon.type_name = name.to_ascii_lowercase(),
             ("weaponviewmodel", [view, ..]) => weapon.view = view.replace('\\', "/").to_ascii_lowercase(),
             ("hasscanner", _) => weapon.scanner = true,
             ("hasmodes", modes) => weapon.view_modes = modes.iter().map(|m| m.to_ascii_lowercase()).collect(),
@@ -252,6 +256,12 @@ impl Arsenal {
             }
             None => false,
         }
+    }
+    /// The slot of the weapon that is this item, by its name or its kind (`typeName`).
+    pub fn item_slot(&self, item: &str) -> Option<usize> {
+        let item = item.trim().to_ascii_lowercase();
+        let current = self.current.filter(|&c| self.weapons.get(c).is_some_and(|w| w.name == item || w.type_name == item));
+        current.or_else(|| self.weapons.iter().position(|w| w.name == item || w.type_name == item))
     }
     pub fn cycle(&mut self, by: i32) {
         let count = self.weapons.len() as i32;
@@ -658,6 +668,23 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
     if !view_shoots(world) {
         shoot(world, assets, solid, None);
     }
+}
+
+/// A puzzle is being worked with Use held: the item it needs (`puzzleobject_itemtouse`, the
+/// tricorder) comes out and scans it, with its scan's clips and sounds, for as long as it runs.
+/// Inferred from the puzzles' item and the tricorder's scan clips; not traced in the data. Only
+/// while Use is held: a scan the player's fire started is theirs to hold.
+pub fn work_puzzle(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, using_held: bool) {
+    if !using_held {
+        return;
+    }
+    let Some((id, _)) = world.puzzle else { return };
+    let Some(item) = world.ents[id].key("puzzleobject_itemtouse").map(str::to_owned) else { return };
+    let Some(slot) = world.arsenal.item_slot(&item) else { return };
+    if world.arsenal.current != Some(slot) || world.arsenal.holstered {
+        world.arsenal.choose(slot);
+    }
+    pull_trigger(world, assets, solid, 0);
 }
 
 /// A charged mode was let go: fire it, with the clip that goes with it.
@@ -1205,6 +1232,19 @@ mod tests {
         assert_eq!(w.view_mode, "tracegas", "tripwire wasn't given");
         change_view_mode(&mut w);
         assert_eq!(w.view_mode, "");
+    }
+
+    #[test]
+    fn a_puzzle_finds_its_item_by_kind_and_prefers_the_one_in_hand() {
+        let mut a = Arsenal::default();
+        a.give(rifle());
+        let kind = |name: &str| Rc::new(PlayerWeapon { name: name.into(), type_name: "tricorder".into(), ..PlayerWeapon::default() });
+        a.give(kind("tricorder"));
+        a.give(kind("tricorder-stx"));
+        assert_eq!(a.item_slot("Tricorder"), Some(1), "the first by its name or kind");
+        a.select("tricorder-stx");
+        assert_eq!(a.item_slot(" tricorder "), Some(2), "the one in hand is that kind too");
+        assert_eq!(a.item_slot("Datapad"), None);
     }
 
     #[test]

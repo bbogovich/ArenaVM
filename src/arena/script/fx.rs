@@ -73,11 +73,15 @@ pub fn alias(aliases: &BTreeMap<String, Vec<String>>, name: &str) -> Option<Stri
     key.contains('/').then_some(key)
 }
 
-/// A `sound` or `loopsound` event at a place. Sounds don't loop yet, so a loop plays once.
+/// The sound file a `sound` or `loopsound` event names, through the model's aliases.
+pub fn event_sound(aliases: &BTreeMap<String, Vec<String>>, event: &ClipEvent) -> Option<String> {
+    alias(aliases, event.args.first()?).map(|path| sound_path(&path))
+}
+
+/// A `sound` or `loopsound` event at a place, with nothing to keep a loop going: it plays once.
 pub fn sound_event(world: &mut World, aliases: &BTreeMap<String, Vec<String>>, event: &ClipEvent, at: Vec3) {
-    let Some(name) = event.args.first() else { return };
-    if let Some(path) = alias(aliases, name) {
-        world.events.push(Event::Sound(sound_path(&path), at));
+    if let Some(path) = event_sound(aliases, event) {
+        world.events.push(Event::Sound(path, at));
     }
 }
 

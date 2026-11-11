@@ -247,15 +247,36 @@ pub fn say_from(world: &mut World, assets: &mut Assets, id: usize, line: &str) {
     say(world, assets, id, None, line);
 }
 
+/// A clip's `loopsound` stops once the clip that started it is left or has ended.
+fn end_clip_loop(world: &mut World, id: usize, actor: &mut Actor) {
+    let Some((clip, path)) = &actor.clip_loop else { return };
+    let playing = actor.body.as_ref().is_some_and(|t| t.name == *clip && (t.looping || !t.done()));
+    if playing {
+        return;
+    }
+    if world.clip_loops.get(&id) == Some(path) {
+        world.clip_loops.remove(&id);
+    }
+    actor.clip_loop = None;
+}
+
 /// What a clip's event asks for, at the moment it goes off.
 fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, solid: Option<&Solid>, event: &ClipEvent) {
     let first = event.args.first().map(String::as_str).unwrap_or("");
     let number = |i: usize| event.args.get(i).and_then(|a| a.trim_end_matches(',').parse::<f32>().ok());
     match event.command.as_str() {
         "playdialog" => say(world, assets, id, Some(actor), first),
-        "sound" | "loopsound" => {
+        "sound" => {
             let origin = world.ents[id].origin;
             super::fx::sound_event(world, &actor.rig.aliases, event, origin);
+        }
+        // A clip's loop keeps going at the entity for as long as the clip does (`tick_all`
+        // ends it): the tricorder's scan hums while its `fire_idle` is held.
+        "loopsound" => {
+            if let (Some(path), Some(clip)) = (super::fx::event_sound(&actor.rig.aliases, event), actor.body.as_ref().map(|t| t.name.clone())) {
+                world.clip_loops.insert(id, path.clone());
+                actor.clip_loop = Some((clip, path));
+            }
         }
         "shoot" => super::arsenal::shoot(world, assets, solid, event.args.first().map(String::as_str)),
         // The hands: `raise` says when the weapon can fire.
@@ -266,10 +287,13 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
             world.arsenal.step_zoom(event.args.iter().filter_map(|a| a.parse::<f32>().ok()).collect());
         }
         "endzoom" if world.arsenal.view_ent == Some(id) => world.arsenal.end_zoom(),
-        // One clip handing on to the next as it ends.
-        "anim" => {
-            actor.play(assets, first, false);
-        }
+        // One clip handing on to the next as it ends; one handing on to itself loops.
+        "anim" => match actor.body.as_mut() {
+            Some(track) if track.name.eq_ignore_ascii_case(first) => track.repeat(),
+            _ => {
+                actor.play(assets, first, false);
+            }
+        },
         "fire" => {
             let target = actor.brain.as_ref().and_then(|b| b.enemy);
             super::brain::fire(world, assets, solid, id, actor, target);
@@ -799,6 +823,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         for event in &events {
             apply_event(world, assets, id, &mut actor, solid, event);
         }
+        end_clip_loop(world, id, &mut actor);
         let e = &world.ents[id];
         let (origin, rotation, hidden) = (e.origin, e.rotation, e.hidden);
         let look = actor.head_target.and_then(|t| world.ents.get(t)).map(|target| {

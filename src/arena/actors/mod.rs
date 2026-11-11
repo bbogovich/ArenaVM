@@ -79,7 +79,9 @@ impl Track {
                 When::Last => !self.finished && after >= frames && !first,
                 When::Exit => false,
                 When::Frame(n) => {
-                    let n = n as f32;
+                    // A frame past the clip's end goes off as it ends: the tricorder's `raise`
+                    // has ten frames and opens with a sound on frame 13.
+                    let n = (n as f32).min(frames);
                     (first && n == 0.) || {
                         // A looping clip passes its frames again on every cycle.
                         let cycle = |t: f32| if self.looping { (t / frames).floor() } else { 0. };
@@ -98,6 +100,16 @@ impl Track {
         }
         if !self.looping && self.time >= duration {
             self.finished = true;
+        }
+    }
+    /// Keep on with this clip, round again, rather than start it afresh: a clip that hands on to
+    /// itself as it ends (`last anim fire_idle`) loops without being left, so nothing of its
+    /// `exit` goes off and what it started at its entry keeps going.
+    pub fn repeat(&mut self) {
+        self.looping = true;
+        if self.finished || self.time >= self.animation.duration() {
+            self.time = 0.;
+            self.finished = false;
         }
     }
     pub fn pose(&self) -> Vec<Transform> {
@@ -226,6 +238,9 @@ pub struct Actor {
     pub thrown: Option<Vec3>,
     /// Events of clips that were left, handed back with the next ones.
     pending: Vec<ClipEvent>,
+    /// A sound a clip's `loopsound` keeps going, with that clip's name: it lasts while the clip
+    /// does.
+    pub clip_loop: Option<(String, String)>,
 }
 
 impl Actor {
@@ -271,6 +286,7 @@ impl Actor {
             spread_now: None,
             thrown: None,
             pending: Vec::new(),
+            clip_loop: None,
             rig,
         }
     }
@@ -684,6 +700,29 @@ mod tests {
             fired += count(&mut t, 0.05);
         }
         assert_eq!(fired, 20, "200 frames of a ten frame loop");
+    }
+
+    #[test]
+    fn a_frame_past_the_end_goes_off_as_the_clip_ends() {
+        let mut t = track(10, false, vec![When::Frame(13)]);
+        assert_eq!(count(&mut t, 0.3), 0);
+        assert_eq!(count(&mut t, 0.3), 1, "at the end");
+        assert_eq!(count(&mut t, 0.3), 0, "once");
+        let mut looped = track(10, true, vec![When::Frame(36)]);
+        let fired: usize = (0..45).map(|_| count(&mut looped, 0.05)).sum();
+        assert_eq!(fired, 4, "once a cycle");
+    }
+
+    #[test]
+    fn a_clip_that_hands_on_to_itself_keeps_going_round() {
+        let mut t = track(10, false, vec![When::Frame(0), When::Frame(5), When::Entry]);
+        assert_eq!(count(&mut t, 0.01), 2, "frame 0 and entry");
+        assert_eq!(count(&mut t, 1.), 1, "frame 5");
+        assert!(t.done());
+        t.repeat();
+        assert!(!t.done() && t.looping);
+        let fired: usize = (0..9).map(|_| count(&mut t, 0.05)).sum();
+        assert_eq!(fired, 1, "frame 5 again, but not its entry");
     }
 
     #[test]
