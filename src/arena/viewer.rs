@@ -608,8 +608,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             camera.pitch = to.z.atan2(to.truncate().length());
         }
         // In a turret the view turns only as far as it does.
+        // and its model turns with it.
         if let Some(vehicle) = &level.world.vehicle {
             (camera.yaw, camera.pitch) = vehicle.clamp_view(camera.yaw, camera.pitch);
+            let ent = vehicle.ent;
+            if let Some(e) = level.world.ents.get_mut(ent) {
+                e.rotation = crate::arena::script::vehicle::Vehicle::turned(camera.yaw, camera.pitch);
+            }
         }
         level.world.arsenal.eye = camera.position + lean_offset;
         level.world.arsenal.forward = camera.forward();
@@ -637,14 +642,14 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 level.world.arsenal.cycle(1);
             }
             if ui.bindings.pressed(&input, "nextinv") {
-                level.world.arsenal.cycle(1);
+                level.world.player_switch_weapon(1, None);
             }
             if ui.bindings.pressed(&input, "previnv") {
-                level.world.arsenal.cycle(-1);
+                level.world.player_switch_weapon(-1, None);
             }
             for slot in 0..6 {
-                if ui.bindings.pressed(&input, &format!("warpinv {}", slot + 1)) && slot < level.world.arsenal.weapons.len() {
-                    level.world.arsenal.choose(slot);
+                if ui.bindings.pressed(&input, &format!("warpinv {}", slot + 1)) {
+                    level.world.player_switch_weapon(0, Some(slot));
                 }
             }
             if ui.bindings.pressed(&input, "+reload") {

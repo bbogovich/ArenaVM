@@ -842,6 +842,18 @@ impl World {
                 })
         })
     }
+    /// The player changing weapon, by the next or previous key (`by`) or a slot: not while in a
+    /// vehicle that keeps the player to its weapon.
+    pub fn player_switch_weapon(&mut self, by: i32, slot: Option<usize>) {
+        if self.vehicle.as_ref().is_some_and(|v| v.no_inventory) {
+            return;
+        }
+        match slot {
+            Some(slot) if slot < self.arsenal.weapons.len() => self.arsenal.choose(slot),
+            Some(_) => {}
+            None => self.arsenal.cycle(by),
+        }
+    }
     /// Get out of the vehicle the player is in: its weapon is put back and the one held before
     /// taken up again.
     pub fn leave_vehicle(&mut self) {
@@ -2439,6 +2451,23 @@ mod tests {
         e.once = class == "trigger_once";
         w.add(e)
     }
+    #[test]
+    fn a_vehicle_with_no_inventory_keeps_the_player_to_its_weapon() {
+        let mut w = World::default();
+        w.arsenal.weapons = vec![std::rc::Rc::new(Default::default()), std::rc::Rc::new(Default::default())];
+        w.arsenal.choose(1);
+        w.vehicle = Some(super::super::vehicle::Vehicle { no_inventory: true, ..Default::default() });
+        w.player_switch_weapon(1, None);
+        w.player_switch_weapon(0, Some(0));
+        assert_eq!(w.arsenal.current, Some(1));
+        w.vehicle.as_mut().unwrap().no_inventory = false;
+        w.player_switch_weapon(0, Some(0));
+        assert_eq!(w.arsenal.current, Some(0));
+        w.vehicle = None;
+        w.player_switch_weapon(1, None);
+        assert_eq!(w.arsenal.current, Some(1));
+    }
+
     #[test]
     fn a_locked_vehicle_keeps_the_player_in_until_unlocked() {
         let mut assets = crate::assets::Assets::fixture();

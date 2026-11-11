@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck1_bridge_redalert`](m6-deck1_bridge_redalert.md) |
 | Leads to | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md) directly, with no Enterprise visit between the missions |
 | Script | `maps/m6-exterior.scr`, with `maps/m6/m6-exterior_globals.scr`, `_cinematics.scr`, `_stage1.scr`, `_stage2.scr`, `global_acceleratedMovement` and `global_cinematicFX` |
-| ArenaVM status | Stage 1 plays; stage 2 puts the player in the turret (`useentity`), checked with teleports and god mode only. The turret's model does not turn with the view, and weapon switching is not blocked while in it. The stage 2 fight was not played. |
+| ArenaVM status | Stage 1 plays; stage 2 puts the player in the turret (`useentity`), checked with teleports and god mode only. The turret's model turning with the view and the weapon lock (`disableinventory`) are unit-tested, not seen in a run. The stage 2 fight was not played. |
 
 ## What happens
 
@@ -72,7 +72,8 @@ No secrets or collectibles in the entity lump.
   `ARENAVM_GOD` (not a play-through): the three sabotage devices solved by holding Use complete
   `ClearHullOfSaboteurs`, the end-of-stage scene skips, and `beginStage2` puts the player in the
   turret, locked, with the Enterprise cannon's view and `DisableIdryllCommandShip` shown. The
-  stage 2 fight itself was not played.
+  stage 2 fight itself was not played. Since then the turret's model turns with the view and its
+  `disableinventory` blocks weapon changes (unit tests only).
 - Not tested by hand.
 
 ## Sources

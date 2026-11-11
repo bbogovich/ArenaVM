@@ -248,8 +248,10 @@ none is available here yet.
   has `classname StationaryVehicle`, such as m6-exterior's turret): the player looks out from its
   origin and doesn't walk, the view turns no further than its `restrictrotation` and
   `restrictpitch` allow, and the player works its `setweapon` weapon. `lock` on it keeps the
-  player in; unlocked, Use gets out and the weapon held before comes back. Kept in saves. Not done:
-  `disableinventory` (weapons can still be changed) and the vehicle turning with the view.
+  player in; unlocked, Use gets out and the weapon held before comes back. Its model turns with
+  the view (yaw and pitch, the whole model: a turret with a separate base would turn its base
+  too), and with `disableinventory` the weapon keys do nothing while in it. Kept in saves. The
+  turning and the weapon lock are unit-tested only, not yet seen in the real loop.
 - A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
   spawnflag 4 (assumed, after Quake's "don't link").
 - A character the player walks into slides out of the way at walking speed, or to one side, if

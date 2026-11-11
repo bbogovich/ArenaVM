@@ -2,7 +2,9 @@
 //! Its model definition says what it is (`classname StationaryVehicle`), how far the view may
 //! turn from where it faces (`restrictrotation`, `restrictpitch`, in degrees either side) and the
 //! weapon it fires (`setweapon`). While in it the player stands at its origin, looking out from
-//! it, and doesn't walk; `lock` on it keeps the player in, and Use gets out when it is unlocked.
+//! it, and doesn't walk; the vehicle's model turns with the view; with `disableinventory` the
+//! player can't change weapon. `lock` on it keeps the player in, and Use gets out when it is
+//! unlocked.
 
 /// The vehicle the player is in.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -23,6 +25,9 @@ pub struct Vehicle {
     /// The vehicle's weapon as the player carries it, taken away on getting out.
     #[serde(default)]
     pub given: Option<String>,
+    /// The player can't change weapon while in it (`disableinventory`).
+    #[serde(default)]
+    pub no_inventory: bool,
 }
 
 impl Vehicle {
@@ -45,7 +50,14 @@ impl Vehicle {
             locked: false,
             held_before: None,
             given: None,
+            no_inventory: get("disableinventory").is_some(),
         })
+    }
+
+    /// How the vehicle's model is turned to follow a view of this yaw and pitch (radians, pitch
+    /// up positive), as the player's own weapon is.
+    pub fn turned(yaw: f32, pitch: f32) -> macroquad::math::Quat {
+        macroquad::math::Quat::from_rotation_z(yaw) * macroquad::math::Quat::from_rotation_y(-pitch)
     }
 
     /// The view turned only as far as the vehicle lets it: yaw and pitch in radians.
@@ -88,6 +100,7 @@ mod tests {
         let v = Vehicle::from_tiki(7, 180., &turret()).unwrap();
         assert_eq!((v.ent, v.yaw_limit, v.pitch_limit), (7, Some(90.), Some(30.)));
         assert_eq!(v.weapon, "models/weapons/worldmodel-enterprise.tik");
+        assert!(v.no_inventory, "disableinventory keeps the player to its weapon");
         let not = vec![("classname".to_owned(), vec!["ScriptModel".to_owned()])];
         assert!(Vehicle::from_tiki(7, 0., &not).is_none());
     }
@@ -101,5 +114,12 @@ mod tests {
         assert!((pitch - 30f32.to_radians()).abs() < 1e-5);
         let (yaw, _) = v.clamp_view(std::f32::consts::PI + 0.5, 0.);
         assert!((yaw - (std::f32::consts::PI + 0.5)).abs() < 1e-5, "within the limit it is left alone");
+    }
+
+    #[test]
+    fn the_model_turns_to_where_the_view_looks() {
+        let forward = |yaw: f32, pitch: f32| Vehicle::turned(yaw, pitch) * macroquad::math::Vec3::X;
+        assert!((forward(std::f32::consts::FRAC_PI_2, 0.) - macroquad::math::Vec3::Y).length() < 1e-5);
+        assert!(forward(0., 0.4).z > 0.3, "looking up raises its front");
     }
 }
