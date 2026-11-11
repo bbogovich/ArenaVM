@@ -1,0 +1,39 @@
+# Enterprise visit 1 played through the real game loop, from m2l2's end:
+# ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive (--map ent-deck8 starts it)
+# Skips the arrival scene, walks to the armory for Korban's scene (skipped), opens the holodeck
+# and takes the field assault rifle from its stand into ent-training_weap1.
+skip
+free
+go -9968 -1440
+go -10088 -1452
+go -10236 -1716
+go -10364 -1940
+go -10660 -2180
+go -11104 -2260
+go -11580 -2132
+go -11804 -1900
+go -11888 -1732
+go -12104 -1312 scene
+go -12192 -1312 scene
+skip
+free
+report 12
+go -12192 -1312
+go -12288 -1216
+go -12400 -876
+# The holodeck doors open from their panel.
+go -12465 -730
+face -12422 -696 62
+use
+wait 2
+go -12488 -548
+go -12488 -340
+level ent-training_weap1
+# The holodeck lesson: AI waits for the grid to fade (level_ai), then the mercenaries come.
+# Fired at from the start only the nearest falls, the rest stay out of sight, so the lesson
+# is not finished here yet (see the ent-training_weap1 note).
+wait 4
+fire 3
+wait 2
+fire 3
+report 16

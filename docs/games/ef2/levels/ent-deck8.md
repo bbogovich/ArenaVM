@@ -6,7 +6,7 @@
 | Reached from | `m2l2-sfa` (visit 1), `m4l2b-attrexian_station` (visit 3), `m8l1b`/`m8l2b-drull_ruins2` (visit 6), `m10l2b-romulan_installation` (visit 8); weapon lessons [`ent-training_weap1`](ent-training_weap1.md), [`weap3`](ent-training_weap3.md), [`weap4`](ent-training_weap4.md); the turbolift |
 | Leads to | Other decks by turbolift; [`ent-deck7b`](ent-deck7b.md) directly (visit 6); the weapon lessons; [`m10l1-romulan_installation`](m10l1-romulan_installation.md) (end of visit 7) |
 | Script | `maps/ent-deck8.scr`, with `maps/igm1..igm8/ent-deck8-mission<N>.scr`, `maps/igm1,4,6,7/holodeck_IGM<N>.scr`, `maps/igm_common/igm_turbolift.scr` and `maps/igm_common/ent_cin_igm168.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 1) is held by the arrival cutscene until it gives up. |
+| ArenaVM status | Visit 1 played in the real loop from arrival to the holodeck lesson (`scripts/drives/ent-deck8-visit1.drive`, November 2026); the lesson itself isn't finished there yet. |
 
 Deck 8 is the hub of the between-mission visits: four of the eight visits start here, and every
 holodeck weapon lesson starts from its armory and holodeck. Rooms used by the script: transporter
@@ -70,6 +70,12 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive`):
+  the arrival scene (skipped), the walk to the armory and Korban's scene (skipped;
+  `IGM1VisitArmory` completes, `IGM1HoloDeck` shows), the holodeck doors from their panel, and
+  the field assault rifle on the stand, which changes level to `ent-training_weap1`. Touching
+  the rifle needed touch threads (`ontouch`) on things with no trigger volume: the player now
+  touches a scripted model by standing against its `setsize` box, or 16 units round it (assumed).
 - November 2026: the deck's objectives didn't load. The player start's `justLoadedDeckThread`
   ran before `main` had read the visit number, so it loaded `IGM0`. `waitforplayer` now waits for
   the level's first frame, as the player appears after it, and visit 1 shows its three

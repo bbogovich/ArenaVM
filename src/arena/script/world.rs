@@ -1169,6 +1169,26 @@ impl World {
                 self.fire(id);
             }
         }
+        // A thing with no volume that a script gave a touch thread (`ontouch`), such as a weapon on
+        // a stand: the player touches it by standing against its box, its `setsize` or 16 units
+        // round it (assumed), as a trigger is touched.
+        let height = crate::games::active().body;
+        for id in 0..self.ents.len() {
+            let e = &self.ents[id];
+            if e.on_touch.is_empty() || e.volume.is_some() || e.removed || e.hidden || id == self.player {
+                continue;
+            }
+            let (lo, hi) = e.size.map_or((Vec3::splat(-16.), Vec3::splat(16.)), |(lo, hi)| (lo, hi));
+            let (min, max) = (e.origin + lo, e.origin + hi);
+            let inside = feet.x + 15. >= min.x && feet.x - 15. <= max.x && feet.y + 15. >= min.y && feet.y - 15. <= max.y && feet.z + height >= min.z && feet.z <= max.z;
+            let was_inside = e.inside;
+            self.ents[id].inside = inside;
+            if inside && !was_inside {
+                let touch = self.ents[id].on_touch.clone();
+                self.ents[id].activator = Some(self.player);
+                self.start_thread(&touch, Some(id));
+            }
+        }
         // Anything with a use hook, such as a character or a console, answers from close by: only
         // the one the player faces, so a crowd doesn't all start talking at once.
         if using {
