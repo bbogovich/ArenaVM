@@ -331,6 +331,14 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         if state.carried {
             e.actor = None;
         }
+        // A cinematic object made in play: its file is read again.
+        if state.class == "cinematic" && e.cin.is_none() {
+            if let Some(key) = state.name.strip_prefix("cinematic:") {
+                let parsed = world.read_cinematic(assets, key);
+                world.ents[id].cin = Some(std::rc::Rc::new(parsed));
+            }
+        }
+        let e = &mut world.ents[id];
         let Some(saved) = &state.actor else {
             e.actor = None;
             // Something made in play with a model and no skeleton is drawn again.

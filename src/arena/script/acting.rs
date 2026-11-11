@@ -1074,19 +1074,20 @@ impl World {
     /// `createcinematic`: an object scripts hold on to, and the file behind it.
     pub fn create_cinematic(&mut self, assets: &mut Assets, name: &str) -> usize {
         let key = name.to_ascii_lowercase();
-        let path = format!("cins/{key}.cin");
-        let parsed = assets
-            .read(&path)
-            .map(|b| cin::parse(&String::from_utf8_lossy(&b)))
-            .unwrap_or_else(|_| {
-                *self.unknown.entry(format!("missing cinematic {key}")).or_default() += 1;
-                Cin::default()
-            });
+        let parsed = self.read_cinematic(assets, &key);
         self.add_named(Ent {
             name: format!("cinematic:{key}"),
             class: "cinematic".into(),
             cin: Some(Rc::new(parsed)),
             ..Default::default()
+        })
+    }
+    /// The `.cin` file behind a cinematic object, read again for one restored from a save (a
+    /// save holds only its name).
+    pub fn read_cinematic(&mut self, assets: &mut Assets, key: &str) -> Cin {
+        assets.read(&format!("cins/{key}.cin")).map(|b| cin::parse(&String::from_utf8_lossy(&b))).unwrap_or_else(|_| {
+            *self.unknown.entry(format!("missing cinematic {key}")).or_default() += 1;
+            Cin::default()
         })
     }
     /// `beginCinematic`: the cast takes its marks and the cameras take over.
