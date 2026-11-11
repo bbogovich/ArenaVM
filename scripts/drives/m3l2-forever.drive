@@ -4,8 +4,14 @@
 # Out of the turbolift (its two door leaves open together), up the corridor past Franklin's
 # scene, round the middle of the deck (the hall west of the start is blocked) to the Jefferies
 # tube entrance, through the tubes (two button doors) and up the floor hatch into the bridge's
-# east wing, then into the bridge, whose scene plays and completes RetrieveLogs. The way from the
-# bridge to the transporter room was not found (see the level note).
+# east wing, then into the bridge, whose scene plays and completes RetrieveLogs. Then back down
+# the west side of the deck to the broken hall, crouching through the low tunnel beside its force
+# fields into the crew quarters and down the second tunnel to the fields' button; past the fields,
+# round the west corridor to the transporter room (go through door middles: a leaf edge stops the
+# player). Its console plays the beaming scene and starts the 180 s race back to Chell: back up
+# the west corridor, into the hall far enough to set off its collapse (which blows the side door
+# open), through the side door and the quarters to the north corridor, and round to the bridge,
+# whose scene ends the level (to ent-deck1_bridge).
 wait 2
 weapon 3
 go 70 -170
@@ -78,3 +84,115 @@ go -1100 4050
 go -1100 3925 scene
 skip
 free
+wait 12
+go -1248 3808
+go -1352 3856
+go -1424 3784
+fire 1
+go -1872 3744
+go -2064 3744
+go -2152 3648
+fire 1
+go -2152 3264
+go -2152 3072
+go -2064 2976
+fire 1
+go -1680 2920
+go -1100 2920
+go -1104 2700
+fire 1
+go -1104 2400
+go -1104 2200
+go -1104 2064
+fire 1
+go -1364 2080
+go -1384 2136
+go -1384 2380 crouch
+go -1384 2500 crouch
+go -1768 2500
+go -1768 2380 crouch
+go -1768 2140 crouch
+go -1768 2060
+go -1700 1975
+face -1695 1937 64
+use
+wait 3
+go -2056 2104
+go -2360 1944
+fire 1
+go -2352 1536
+fire 1
+go -2352 1344
+fire 1
+go -2392 1000
+go -2392 900
+fire 1
+go -2344 816
+fire 1
+go -1864 800
+go -1720 752
+go -1640 752
+go -1536 768
+fire 1
+go -1296 848
+go -1296 760
+face -1296 691 86
+use
+wait 3
+free
+wait 3
+go -1296 848
+go -1536 760
+go -1640 752
+go -1720 752
+fire 1
+go -1864 800
+go -2344 816
+fire 2
+go -2392 900
+go -2392 1000
+fire 2
+go -2352 1344
+fire 3
+go -2352 1536
+fire 2
+go -2360 1944
+fire 3
+go -2156 2060
+fire 2
+go -1900 2060
+fire 2
+go -2156 2100
+fire 2
+go -2156 2300
+go -2112 2272
+fire 1
+go -1948 2476
+fire 2
+go -1652 2540
+fire 2
+go -1580 2700
+go -1580 2760
+wait 1
+use
+go -1580 2830
+fire 2
+go -1680 2880
+fire 1
+go -2064 2976
+fire 2
+go -2152 3072
+go -2152 3264
+fire 2
+go -2152 3648
+fire 2
+go -2064 3744
+fire 2
+go -1872 3744
+fire 2
+go -1424 3784 scene
+go -1352 3856 scene
+go -1384 3828 scene
+skip
+free
+level ent-deck1_bridge

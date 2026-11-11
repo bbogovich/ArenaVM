@@ -6,7 +6,7 @@
 | Reached from | [`m3l1b-forever`](m3l1b-forever.md), by script |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), by script; sets `game.globalMissionEnterprise` to 2 |
 | Script | `maps/m3l2-forever.scr`, with `maps/m3/m3l2_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Driven in the real loop to the bridge, `RetrieveLogs` done (November 2026, `scripts/drives/m3l2-forever.drive`); the way to the transporter room was not found |
+| ArenaVM status | Played to its end in the real loop (November 2026, `scripts/drives/m3l2-forever.drive`): the bridge, the transporter room, the race back to Chell and on to `ent-deck1_bridge` |
 
 ## What happens
 
@@ -73,16 +73,25 @@ Lurkers (`char/alien-type1a-lurker.tik`), mostly spawned in groups by triggers n
   up the floor hatch into the bridge's east wing, then the bridge scene (skipped), which
   completes `RetrieveLogs` and shows `RescueCrew`. Leaving the turbolift needed both door leaves
   to open when the script fires one (fixed November 2026).
-- Stops there: no way from the bridge to the transporter room (-1296, 691) was found. The hall
-  at y 2064 is closed by fallen wall (`brokehall_brokehallwalls1`, which only moves aside in the
-  rescue phase) at x -1484; the passage north of it at x -1384 holds the force field whose
-  button (-1695, 1937) is on the far side of that wall; the hidden room's door
-  (`brokehall1_hiddenroom1_door1`, (-1580, 2792)) is locked until the rescue phase; and the
-  corridor past Franklin's blast at x -624, y 752 stays closed. The path nodes route through the
-  locked hidden room. Not yet checked: whether `brokehall_hiddenroom_door2` (a
-  `func_explodeobject` at (-2156, 2188)) can be shot open from the room north of it, and whether
-  the hole beside the force fields can be crossed. Assumed not an engine fault until one of
-  those is ruled out.
+- From the bridge to the transporter room: back down the west side of the deck to the broken
+  hall at y 2064, where force fields close it west of x -1482. A low tunnel on the north side at
+  x -1384 (crouch; about 70 units high) leads into crew quarters, and a second tunnel at x -1768
+  leads back down into the hall between the fields, beside their button (-1695, 1937). Using it
+  drops the fields; the hall goes on west and round the west corridor to the transporter room.
+  Teammates don't follow through the tunnels (`forcefieldUnfuckery`). The fallen wall and the
+  hidden room's door are the rescue phase's way back, not the way out.
+- The transporter console plays `m3l2-trans` (its end thread completes `RescueCrew`, shows
+  `RescueChell` and starts the 180 s timer). Back up the west corridor, walking into the hall as
+  far as x -1924 (`triggerAlienGroup4_spawn_ab`) runs `brokehall_hiddenroom_ab`, which blows the
+  side door at (-2156, 2188) open; through it and the quarters, the hidden room's door
+  (-1580, 2792) is unlocked, then the north corridor round to the bridge, where `temp_levelend`
+  plays the closing scene and the level changes to `ent-deck1_bridge`. The drive arrives with
+  about 100 s of the timer left.
+- Two things stopped earlier attempts. A cinematic object restored from a save had lost its
+  `.cin`, so the transporter scene froze the player behind a black fade after a load (fixed
+  November 2026). And a drive steering diagonally through a sliding door catches the open leaf's
+  edge (the doors at (-1664, 752) and (-2392, 948) open only 80 units): the drive goes through
+  their middles.
 - `--arena-visit-check m3l2-forever` (staged, not a play-through) showed `RetrieveLogs`, walked
   into the Franklin trigger and 30 more, reached `onTheBridge` at 39 s, then stopped at 86 s with
   74 triggers left and 16 threads waiting. The eight listed were door-button helpers, so the thread

@@ -82,9 +82,10 @@ What a drive could not do as a player:
   November 2026). Saves made before these fixes keep the old door and clip state.
   `m3l1b-forever` is driven to its exit too (`scripts/drives/m3l1b-forever.drive`), with no
   engine change; its lounge door arms about 30 s after its scare starts (not explained).
-  `m3l2-forever` is driven as far as the bridge (`scripts/drives/m3l2-forever.drive`,
-  `RetrieveLogs` done); the way from there to the transporter room was not found (see the level
-  note), so Enterprise visit 2 and mission 4 have not been reached in the real loop.
+  `m3l2-forever` is driven to its end (`scripts/drives/m3l2-forever.drive`): the way to the
+  transporter room is a crouch-height tunnel beside the broken hall's force fields. The
+  transporter scene froze the player after a load, as cinematic objects lost their file in saves
+  (fixed November 2026).
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 
