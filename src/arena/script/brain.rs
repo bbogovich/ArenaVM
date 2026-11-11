@@ -64,6 +64,8 @@ pub struct Brain {
     next_shot: f32,
     pub was_stalled: f32,
     volley: Option<Volley>,
+    /// Its enemy came from its group (`groupattack`), not its own eyes.
+    told_enemy: bool,
 }
 
 /// Where a `torsoAimAndFireWeapon` volley is.
@@ -185,6 +187,26 @@ impl Context<'_> {
         }
         self.transitions(false);
     }
+    /// The helper node id the map or a script gave it (`setnodeid`), or 0.
+    fn node_id(&self) -> i32 {
+        self.world.ents[self.id].key("setnodeid").and_then(|v| v.trim().parse::<f32>().ok()).map_or(0, |v| v as i32)
+    }
+    /// `groupattack`: everyone in its group (`setgroupid`) with no enemy of their own takes on
+    /// this one's, and keeps it while it lives (the group knows where it is).
+    fn group_attack(&mut self) {
+        let Some(enemy) = self.brain.enemy else { return };
+        let Some(group) = self.world.ents[self.id].key("setgroupid").map(str::to_owned).filter(|g| !g.is_empty()) else { return };
+        for (other, e) in self.world.ents.iter_mut().enumerate() {
+            if other == self.id || e.removed || e.key("setgroupid") != Some(group.as_str()) {
+                continue;
+            }
+            let Some(brain) = e.actor.as_mut().filter(|a| a.ai && a.health > 0.).and_then(|a| a.brain.as_mut()) else { continue };
+            if brain.enemy.is_none() {
+                brain.enemy = Some(enemy);
+                brain.told_enemy = true;
+            }
+        }
+    }
     fn distance_to(&self, other: usize) -> f32 {
         self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
     }
@@ -212,10 +234,11 @@ impl Context<'_> {
     }
     fn look_round(&mut self) {
         if let Some(enemy) = self.brain.enemy {
-            if self.alive(enemy) && self.distance_to(enemy) < self.brain.vision * 1.5 {
+            if self.alive(enemy) && (self.brain.told_enemy || self.distance_to(enemy) < self.brain.vision * 1.5) {
                 return;
             }
             self.brain.enemy = None;
+            self.brain.told_enemy = false;
         }
         if !self.actor.ai {
             return;
@@ -332,7 +355,11 @@ impl Context<'_> {
                 self.brain.vars.insert(a.to_ascii_lowercase(), Self::number(&call.args, 1, 0.));
             }
             "selectclosestenemy" | "evaluateenemies" => self.look_round(),
-            "clearcurrentenemy" | "forgetenemies" => self.brain.enemy = None,
+            "clearcurrentenemy" | "forgetenemies" => {
+                self.brain.enemy = None;
+                self.brain.told_enemy = false;
+            }
+            "groupattack" => self.group_attack(),
             "attackplayer" => self.brain.enemy = Some(self.world.player),
             "turntowardsenemy" => {
                 if let Some(enemy) = self.brain.enemy {
@@ -365,7 +392,7 @@ impl Context<'_> {
                 };
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
-            "incontext" | "setposturestate" | "printmessage" | "groupattack" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "setactorflag" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
+            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "setactorflag" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
             other => self.counted("command", other),
         }
     }
@@ -475,7 +502,7 @@ impl Context<'_> {
                     self.brain.node = volume.and_then(|v| self.world.nav.lift_node(&v, self.id));
                 } else if call.name == "work" && self.brain.node.is_none() {
                     let from = self.world.ents[self.id].origin;
-                    self.brain.node = self.world.nav.helper(from, 512., 0, true, self.id);
+                    self.brain.node = self.world.nav.helper(from, 512., 0, true, self.id, self.node_id());
                 }
                 let point = self.brain.node.map(|n| self.world.nav.nodes[n].origin);
                 match point {
@@ -514,7 +541,7 @@ impl Context<'_> {
             let target = self.world.nav.nodes[n].target.clone();
             self.world.nav.by_name(&target)
         });
-        self.brain.node = next.or_else(|| self.world.nav.helper(from, 1024., kind::PATROL, false, self.id));
+        self.brain.node = next.or_else(|| self.world.nav.helper(from, 1024., kind::PATROL, false, self.id, self.node_id()));
     }
     fn run_behaviors(&mut self) {
         let now = self.world.time;
@@ -707,7 +734,7 @@ impl Context<'_> {
     }
     fn helper_in_range(&mut self, range: f32, kind_flag: u32, work: bool) -> bool {
         let from = self.world.ents[self.id].origin;
-        let found = self.world.nav.helper(from, range, kind_flag, work, self.id);
+        let found = self.world.nav.helper(from, range, kind_flag, work, self.id, self.node_id());
         if found.is_some() {
             self.brain.node = found;
         }

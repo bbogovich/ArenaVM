@@ -342,7 +342,7 @@ fn find_branch(assets: &mut Assets, name: &str) -> Option<Branch> {
 const LATER: &[&str] = &[
     // Actors: Phase 6.
     "follow_actor", "attack", "aggressive", "immortal",
-    "setnodeid", "followpath",
+    "followpath",
     "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
     "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
     "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes",
@@ -2241,8 +2241,8 @@ impl Binding<'_> {
                 done
             }
             // What a character's death sets off, kept as keys as the map would give them.
-            "killthread" | "groupdeaththread" | "setgroupid" => {
-                let value = if name == "setgroupid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
+            "killthread" | "groupdeaththread" | "setgroupid" | "setnodeid" => {
+                let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
                 world.ents[id].keys.insert(name.to_owned(), value);
                 done
             }

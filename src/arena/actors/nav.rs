@@ -179,11 +179,15 @@ impl Nav {
         Some(path)
     }
     /// The nearest free helper node of a kind within range. Work nodes are those with an animation.
-    pub fn helper(&self, p: Vec3, range: f32, kind: u32, work: bool, who: usize) -> Option<usize> {
+    /// The nearest helper node of a kind within range that no one else holds. A character given
+    /// a node id (`setnodeid`) uses only nodes with that id or none: maps give each character its
+    /// own set this way (inferred from the maps; ent-training_weap1's six each have theirs).
+    pub fn helper(&self, p: Vec3, range: f32, kind: u32, work: bool, who: usize, node_id: i32) -> Option<usize> {
         self.nodes
             .iter()
             .enumerate()
             .filter(|(_, n)| n.helper && n.origin.distance(p) <= range)
+            .filter(|(_, n)| node_id == 0 || n.id == 0 || n.id == node_id)
             .filter(|(_, n)| if work { !n.anim.is_empty() } else { n.flags & kind != 0 })
             .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
             .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
@@ -251,12 +255,14 @@ mod tests {
     #[test]
     fn helpers_are_chosen_by_kind_range_and_who_holds_them() {
         let mut nav = sample();
-        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1), Some(1));
-        assert_eq!(nav.helper(Vec3::ZERO, 50., kind::PATROL, false, 1), None, "out of range");
-        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1), Some(2));
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1, 0), Some(1));
+        assert_eq!(nav.helper(Vec3::ZERO, 50., kind::PATROL, false, 1, 0), None, "out of range");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 0), Some(2));
         nav.reserved.insert(1, 9);
-        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1), None, "held by another");
-        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 9), Some(1), "its own");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1, 0), None, "held by another");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 9, 0), Some(1), "its own");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 7), Some(2), "its node id");
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 3), None, "another's node id");
     }
 
     #[test]

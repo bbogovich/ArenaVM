@@ -65,8 +65,13 @@ What a drive could not do as a player:
   about 3 shots a second in bursts for that mercenary (fixed November 2026, see ARENAVM.md). A dead
   player in a drive leaves the game paused on the mission-failure screen, which looks like a
   stall in the drive's output.
-- Enterprise visit 1 (`scripts/drives/ent-deck8-visit1.drive`) reaches the holodeck lesson;
-  the lesson needs a route that hunts its mercenaries, and the return to deck 8 isn't driven.
+- Enterprise visit 1 (`scripts/drives/ent-deck8-visit1.drive`) plays the holodeck lesson to its
+  end and returns to deck 8 with the holodeck objective done (the lesson part checked from the
+  lesson's own start; from `--map ent-deck8` the drive waits in the arrival scene, which needs the
+  visit's variables from m2l2's end). Only the nearest mercenary used to
+  engage: `groupattack` did nothing and characters took any combat node in range; now the group
+  is told of the player and each keeps to its own `setnodeid` nodes, so the shotgun mercenaries
+  come and the route finds the three pistol mercenaries at their posts (fixed November 2026).
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

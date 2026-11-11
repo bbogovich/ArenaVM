@@ -131,6 +131,13 @@ ARENAVM.md). Measured with `ARENAVM_TRACE_WEAPON`: in `ent-training_weap1` the s
 about 1.7 s between bursts); at m2l2's barracks panel the Romulans' fire fell from about 9 shots a
 second between them to about 1.2.
 
+Alerting and position (November 2026): `groupattack` (in the human and Klingon mercenaries'
+machines, among others) now tells the rest of the character's `setgroupid` group of its enemy,
+and characters keep to the helper nodes of their own `setnodeid`. In `ent-training_weap1` that
+brings the three shotgun mercenaries to the player once the first engages (their combat package
+closes in), while the three pistol mercenaries hold their own combat nodes and must be found, as
+the map's node sets suggest the lesson intends.
+
 ### What each state machine uses that has no stand-in
 
 Produced by scanning every `.st` under each `ai/<Faction>/` folder (with includes) against the

@@ -56,6 +56,15 @@ teleporters.
 
 ## ArenaVM status
 
+- November 2026, real game loop, no god mode: the lesson part of
+  `scripts/drives/ent-deck8-visit1.drive`, run from `--map ent-training_weap1` with the rifle
+  given (`ARENAVM_GIVE`), plays the lesson to its end and back to deck 8, where `igm1holodeck`
+  completes (73 s). The whole visit drive started with `--map ent-deck8` sat in the arrival scene
+  for 20 minutes without a step: it needs the visit's game variables from m2l2's end. Each mercenary has its own combat nodes (`setnodeid` 101 to 106 on the
+  characters, `nodeid` on the helper nodes); the shotgun mercenaries close in once `groupattack`
+  tells their group 123 of the player, and the route walks to the pistol mercenaries' posts
+  (`enemy2` at the west balcony, `enemy3` down the ramp, `enemy5` across the lower floor) with the
+  aiming hook. The bullet below about the other five staying out of sight is from before.
 - November 2026, real game loop from deck 8 (`scripts/drives/ent-deck8-visit1.drive`): the
   lesson loads with the rifle and the visit's objectives. `level_ai(0)` was ignored, so the six
   mercenaries opened fire from the first frame, about 20 shots a second between them, and a

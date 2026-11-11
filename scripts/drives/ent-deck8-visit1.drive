@@ -1,7 +1,8 @@
 # Enterprise visit 1 played through the real game loop, from m2l2's end:
 # ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive (--map ent-deck8 starts it)
 # Skips the arrival scene, walks to the armory for Korban's scene (skipped), opens the holodeck
-# and takes the field assault rifle from its stand into ent-training_weap1.
+# and takes the field assault rifle from its stand into ent-training_weap1, plays the lesson and
+# returns to deck 8.
 skip
 free
 go -9968 -1440
@@ -29,11 +30,41 @@ wait 2
 go -12488 -548
 go -12488 -340
 level ent-training_weap1
-# The holodeck lesson: AI waits for the grid to fade (level_ai), then the mercenaries come.
-# Fired at from the start only the nearest falls, the rest stay out of sight, so the lesson
-# is not finished here yet (see the ent-training_weap1 note).
+# The holodeck lesson: AI waits for the grid to fade (level_ai). The shotgun mercenaries come to
+# the player once their group is told of the player (groupattack); the pistol mercenaries hold
+# their own combat nodes (setnodeid), so the route goes to each in turn. When the last dies the
+# level returns to deck 8, where the rifle is taken back and the holodeck objective completes.
+wait 5
+fire 4
+fire 4
+fire 4
+go 3680 -1152
+go 3680 -640
+fire 3
+go 3632 -176
+fire 3
+go 3552 160
+fire 3
+go 3328 544
+fire 4
+go 3248 640
+fire 4
+go 3328 1056
+fire 3
+go 3640 1408
+fire 4
+go 3696 1520
+fire 4
+report 10
+go 3720 1472
+go 4032 1152
+fire 3
+go 4288 1088
+fire 3
+go 4448 1008
+fire 3
+go 4704 752
+fire 4
+level ent-deck8
 wait 4
-fire 3
-wait 2
-fire 3
-report 16
+report 12

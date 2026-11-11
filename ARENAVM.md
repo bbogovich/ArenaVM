@@ -318,6 +318,10 @@ none is available here yet.
   32 wide and 92 tall about the target (assumed). The arguments of `torsoAimAndFireWeapon` aren't
   read (their meaning isn't in the data). Skill doesn't change enemies: the data's only skill
   table is `SkillLevel-PlayerDamage`. `ARENAVM_TRACE_WEAPON` prints each character's shot.
+- A character's state machine's `groupattack` gives its enemy to everyone in its group
+  (`setgroupid`) who has none, and they keep it while it lives, out of sight or not. A character
+  with a node id (`setnodeid`, from the map or a script) uses only helper nodes with that `nodeid`
+  or none (inferred from the maps, which give each placed character its own set of combat nodes).
 - Gameplay databases (`global/*.gdb`) are read. A character's `archetype` there gives its health
   and vision distance, over its definition's own figures (Elite Force II's Stalker: 1800 against
   its definition's 40); map keys and scripts still override. The skill level chosen on the New
