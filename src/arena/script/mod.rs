@@ -73,6 +73,7 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
 pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32) {
     let mut binding = Binding { world, assets };
     vm.step(dt, &mut binding);
+    world.end_setup();
 }
 
 /// Compile and run every level's script with no window, for `--arena-script-check`. What it

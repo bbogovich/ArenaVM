@@ -6,7 +6,7 @@
 | Reached from | `m2l2-sfa` (visit 1), `m4l2b-attrexian_station` (visit 3), `m8l1b`/`m8l2b-drull_ruins2` (visit 6), `m10l2b-romulan_installation` (visit 8); weapon lessons [`ent-training_weap1`](ent-training_weap1.md), [`weap3`](ent-training_weap3.md), [`weap4`](ent-training_weap4.md); the turbolift |
 | Leads to | Other decks by turbolift; [`ent-deck7b`](ent-deck7b.md) directly (visit 6); the weapon lessons; [`m10l1-romulan_installation`](m10l1-romulan_installation.md) (end of visit 7) |
 | Script | `maps/ent-deck8.scr`, with `maps/igm1..igm8/ent-deck8-mission<N>.scr`, `maps/igm1,4,6,7/holodeck_IGM<N>.scr`, `maps/igm_common/igm_turbolift.scr` and `maps/igm_common/ent_cin_igm168.scr` |
-| ArenaVM status | Visit 1 played in the real loop from arrival to the holodeck lesson (`scripts/drives/ent-deck8-visit1.drive`, November 2026); the lesson itself isn't finished there yet. |
+| ArenaVM status | Visit 1 played in the real loop from m2l2's end through the lesson, deck 7a and the bridge into `m3l1a-forever` (`scripts/drives/ent-deck8-visit1.drive`, November 2026). |
 
 Deck 8 is the hub of the between-mission visits: four of the eight visits start here, and every
 holodeck weapon lesson starts from its armory and holodeck. Rooms used by the script: transporter
@@ -70,6 +70,16 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026, real game loop, chained from m2l2's drive so the visit has m2l2's game
+  variables (`scripts/drives/m2l2-sfa.drive` then `ent-deck8-visit1.drive`): the arrival, the
+  armory, the lesson and back, then the lift to deck 7a, and from there the bridge. Back from the
+  lesson the deck replayed its arrival scene: `setupMission1Deck8` runs from `main` on every load
+  and resets the step counter to 0, so the visit could never reach 5 steps; only the player
+  start's `justLoadedDeckThread` handles a return. A level the scripts leave is now kept and comes
+  back as it was left (ARENAVM.md, known gaps), so the return runs `holoMissionIGM1Over`
+  (Korban's line, the rifle taken back, the door unlocked, counter 3) and the lift goes to 7a.
+  The holodeck door opens from its inside panel at (-12554, -624); the lift button answers within
+  84 units of the player, so the drive stands at (-12240, -2272).
 - November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive`):
   the arrival scene (skipped), the walk to the armory and Korban's scene (skipped;
   `IGM1VisitArmory` completes, `IGM1HoloDeck` shows), the holodeck doors from their panel, and

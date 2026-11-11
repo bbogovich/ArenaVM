@@ -71,6 +71,11 @@ What a drive could not do as a player:
   engage: `groupattack` did nothing and characters took any combat node in range; now the group
   is told of the player and each keeps to its own `setnodeid` nodes, so the shotgun mercenaries
   come and the route finds the three pistol mercenaries at their posts (fixed November 2026).
+- Enterprise visit 1 is driven whole (`scripts/drives/ent-deck8-visit1.drive`), chained from
+  m2l2's drive: deck 8, the lesson, deck 7a, the bridge and on into `m3l1a-forever`. It needed
+  levels kept when left and restored on coming back (deck 8 set its visit up again on every load),
+  the `map` command the turbolift uses, and saves keeping threads waiting to start (an automatic
+  save on arriving dropped the arrival thread) (fixed November 2026).
 - Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

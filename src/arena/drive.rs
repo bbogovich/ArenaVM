@@ -20,6 +20,7 @@
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
 //! | `report [n]` | Print the debug dump's first n lines (12) |
+//! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
 use macroquad::math::{vec2, Vec2, Vec3};
 
 enum Step {
@@ -38,6 +39,7 @@ enum Step {
     Skip,
     Level(String),
     Report(usize),
+    Save(String),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -64,6 +66,8 @@ pub struct Controls {
     pub weapon: Option<usize>,
     /// Skip the scene running.
     pub skip: bool,
+    /// Save the game under this name.
+    pub save: Option<String>,
 }
 
 /// What the drive needs to know of the game this frame.
@@ -246,6 +250,10 @@ impl Drive {
                 }
                 seen.map.eq_ignore_ascii_case(name) || over
             }
+            Step::Save(name) => {
+                out.save = Some(name.clone());
+                true
+            }
             Step::Report(lines) => {
                 for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(*lines) {
                     println!("  {line}");
@@ -344,6 +352,7 @@ fn parse(line: &str) -> Option<Step> {
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),
         "report" => Step::Report(n(1).map_or(12, |n| n as usize)),
+        "save" => Step::Save(words.get(1)?.to_string()),
         _ => return None,
     })
 }

@@ -56,6 +56,8 @@ teleporters.
 
 ## ArenaVM status
 
+- November 2026: played from deck 8 within the whole visit 1 drive, chained from m2l2; the
+  return lands on deck 8 as it was left, at `spawnSpotHoloDeck` (see [deck 8](ent-deck8.md)).
 - November 2026, real game loop, no god mode: the lesson part of
   `scripts/drives/ent-deck8-visit1.drive`, run from `--map ent-training_weap1` with the rifle
   given (`ARENAVM_GIVE`), plays the lesson to its end and back to deck 8, where `igm1holodeck`

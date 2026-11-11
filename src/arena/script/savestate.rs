@@ -68,7 +68,7 @@ pub struct EntState {
     pub alpha: Option<f32>,
 }
 
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Save {
     pub version: u32,
     pub map: String,
@@ -114,6 +114,19 @@ pub struct Save {
     pub view_mode: String,
     #[serde(default)]
     pub night_vision: bool,
+    /// The `game.` variables the level's setup used, as they were once it was set up.
+    #[serde(default)]
+    pub setup_vars: BTreeMap<String, Value>,
+    /// Levels left earlier and kept to come back to, by map (see the viewer's level changes).
+    #[serde(default)]
+    pub kept: BTreeMap<String, Save>,
+    /// Flags levels' setups have cleared this game (see `World::setup_flags`).
+    #[serde(default)]
+    pub flags: std::collections::BTreeSet<String>,
+    /// Threads asked for but not yet started, as a player start's arrival thread is when a
+    /// game is saved on arriving.
+    #[serde(default)]
+    pub start_threads: Vec<(String, Option<usize>)>,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -218,6 +231,10 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         view_modes: world.view_modes.clone(),
         view_mode: world.view_mode.clone(),
         night_vision: world.night_vision,
+        setup_vars: world.setup_vars.clone(),
+        kept: BTreeMap::new(),
+        flags: Default::default(),
+        start_threads: world.start_threads.clone(),
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -228,8 +245,9 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
 /// Put a freshly loaded level into the saved state.
 pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut Assets) {
     world.time = save.time;
-    // Only the saved threads run: not the arrival thread of the freshly loaded level.
-    world.start_threads.clear();
+    // Only the saved threads run, and those the save was waiting to start: not the arrival
+    // thread of the freshly loaded level.
+    world.start_threads.clone_from(&save.start_threads);
     world.player_health = save.health;
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
@@ -247,6 +265,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.view_modes.clone_from(&save.view_modes);
     world.view_mode.clone_from(&save.view_mode);
     world.night_vision = save.night_vision;
+    world.setup_reads = None;
+    world.setup_vars.clone_from(&save.setup_vars);
     world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {

@@ -6,7 +6,7 @@
 | Reached from | `m3l2-forever` (visit 2), `m5l2c-drull_ruins1` (visit 4), `m9l2-klingon_base` (visit 7), [`ent-training_weap2`](ent-training_weap2.md), [`ent-deck7b`](ent-deck7b.md) directly (visit 4), the turbolift |
 | Leads to | [`m3l1a-forever`](m3l1a-forever.md) (end of visit 1), [`m6l0-attack`](m6l0-attack.md) (end of visit 4), [`ent-deck7b`](ent-deck7b.md) directly (visit 4), other decks by turbolift |
 | Script | `maps/ent-deck1_bridge.scr`, with `maps/igm1..igm8/ent-deck1_bridge-mission<N>.scr`, `maps/igm_common/igm_turbolift.scr` and `maps/igm_common/ent_cin_igm247.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 2) is held by the opening cutscene until it gives up. |
+| ArenaVM status | Visit 1 played in the real loop (`scripts/drives/ent-deck8-visit1.drive`, November 2026): Picard's scene launches `m3l1a-forever`. |
 
 The bridge, Picard's ready room and the observation lounge. Visits 2, 4 and 7 start here, and visit 1
 ends here.
@@ -65,6 +65,12 @@ No secret on this deck.
 
 ## ArenaVM status
 
+- November 2026, real game loop, visit 1 (`scripts/drives/ent-deck8-visit1.drive`, by the lift
+  from deck 7a): walking out of the lift into `triggerBridge` starts `igm1-picard`; skipped, its
+  end thread completes `IGM1GoToBridge`, sets the mission number to 2 and changes level to
+  `m3l1a-forever`. The bridge is then kept as it was left; in visit 2 the mission number it read
+  on arriving has changed, so it is set up afresh (see ARENAVM.md, levels come back as they were
+  left).
 - `--arena-visit-check ent-deck1_bridge` runs visit 2 (mission number unset). It stopped at 45 s
   with 15 triggers left and none visited, 24 threads waiting (those listed are turbolift button
   waits). The `igm2_debrief` cutscene is 72 s long (per the `--arena-script-check` trace) and holds

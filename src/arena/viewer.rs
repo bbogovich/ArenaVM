@@ -178,7 +178,14 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut ui = crate::arena::ui::Ui::load(&mut assets);
     let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
     let mut start_save = None;
+    // `ARENAVM_LOAD=<save>` starts from a saved game (`auto`, `quick`, a slot), for checks.
+    let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()));
     let mut index = match chosen {
+        _ if loaded.is_some() => {
+            let (index, save) = loaded.expect("checked");
+            start_save = Some(save);
+            index
+        }
         Some(index) => index,
         None if args.frames.is_some() => 0,
         None => match main_menu(&mut ui, &mut assets, &audio, &maps).await {
@@ -210,6 +217,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut frame = 0u64;
     let mut fullbright = false;
     let mut pending: Option<usize> = None;
+    // Levels left by a level change, kept to come back to (see `keep_level`), and whether the
+    // change pending is one.
+    let mut kept: std::collections::BTreeMap<String, crate::arena::script::savestate::Save> = Default::default();
+    let mut flags = std::collections::BTreeSet::new();
+    let mut keep_left = false;
+    // A drive's `save` step, taken where saves are made.
+    let mut drive_save: Option<String> = None;
     let mut status = String::new();
     let mut subtitles = Subtitles::default();
     let mut last_voice = (String::new(), -1f32);
@@ -289,6 +303,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     }
     if let Some(save) = start_save.take() {
         restore(&mut level, &mut assets, &save, &mut camera);
+        kept.clone_from(&save.kept);
+        flags.clone_from(&save.flags);
     }
     loop {
         let frame_start = std::time::Instant::now();
@@ -393,6 +409,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 }
                 if driven.skip {
                     level.world.skip_scene();
+                }
+                if driven.save.is_some() {
+                    drive_save.clone_from(&driven.save);
                 }
                 if let (Some(to), Some(player)) = (driven.teleport, &mut level.player) {
                     player.feet = to;
@@ -730,6 +749,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 Some(found) => {
                     carry = Some(Carry::from(&level.world));
                     pending = Some(found);
+                    keep_left = true;
                     arrive_at = spot.to_owned();
                 }
                 None => status = format!("The script asked for a map that isn't there: {next}"),
@@ -777,7 +797,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let mut quit = false;
         let mut load_named: Option<String> = None;
         let mut leave = false;
-        let mut save_named: Option<String> = None;
+        let mut save_named: Option<String> = drive_save.take();
         for words in asked {
             match words[0].to_ascii_lowercase().as_str() {
                 "map" => {
@@ -817,7 +837,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if crate::arena::script::savestate::blocked(&level.world) {
                 notice = Some(("Can't save during a scene".to_owned(), level.world.time + 2.));
             } else {
-                match write_save(&level, &maps[index], &camera, flying, &name) {
+                match write_save(&level, &maps[index], &camera, flying, &kept, &flags, &name) {
                     Ok(()) => {
                         last_save = name;
                         notice = Some(("Game saved".to_owned(), level.world.time + 2.));
@@ -835,6 +855,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 level = load_level(&mut assets, &maps[index])?;
                 audio.load(&mut assets, &maps[index], &level.scene.map);
                 restore(&mut level, &mut assets, &save, &mut camera);
+                kept.clone_from(&save.kept);
+                flags.clone_from(&save.flags);
                 flying = level.player.is_none();
                 clock = FixedClock::default();
                 dead_since = None;
@@ -863,6 +885,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                         level = load_level(&mut assets, &maps[index])?;
                         audio.load(&mut assets, &maps[index], &level.scene.map);
                         restore(&mut level, &mut assets, &save, &mut camera);
+                        kept.clone_from(&save.kept);
+                        flags.clone_from(&save.flags);
                         flying = level.player.is_none();
                         dead_since = None;
                     }
@@ -969,11 +993,29 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         if let Some(next) = pending.take() {
+            // A level the scripts leave is kept, to be come back to as it was left; any other
+            // change of map (the menu, a developer key) starts afresh.
+            flags.extend(level.world.setup_flags.iter().cloned());
+            if std::mem::take(&mut keep_left) {
+                if !crate::arena::script::savestate::blocked(&level.world) {
+                    kept.insert(maps[index].clone(), capture(&level, &maps[index], &camera, flying));
+                }
+            } else {
+                kept.clear();
+                flags.clear();
+            }
             index = next;
             let held = carry.take();
             let spot = std::mem::take(&mut arrive_at);
             show_loading(&mut ui, &mut assets, &maps[index]).await;
             level = load_level(&mut assets, &if spot.is_empty() { maps[index].clone() } else { format!("{}${spot}", maps[index]) })?;
+            let game_vars = held.as_ref().map_or_else(Default::default, |h| h.game_vars.clone());
+            if let Some(save) = kept.remove(&maps[index]) {
+                if World::setup_holds(&save.setup_vars, &game_vars, &flags) {
+                    return_to(&mut level, &mut assets, &save, &mut camera);
+                    println!("Back to {} as it was left", maps[index]);
+                }
+            }
             if let Some(held) = held {
                 held.apply(&mut level.world);
             }
@@ -982,7 +1024,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             flying = level.player.is_none();
             clock = FixedClock::default();
             dead_since = None;
-            if write_save(&level, &maps[index], &camera, flying, "auto").is_ok() {
+            if write_save(&level, &maps[index], &camera, flying, &kept, &flags, "auto").is_ok() {
                 last_save = "auto".to_owned();
             }
         }
@@ -1556,13 +1598,18 @@ impl Carry {
     }
 }
 
-fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, name: &str) -> Result<()> {
-    use crate::arena::script::savestate;
+fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, kept: &std::collections::BTreeMap<String, crate::arena::script::savestate::Save>, flags: &std::collections::BTreeSet<String>, name: &str) -> Result<()> {
+    let mut save = capture(level, map, camera, flying);
+    save.kept.clone_from(kept);
+    save.flags.clone_from(flags);
+    crate::arena::script::savestate::write(&save, name)?;
+    Ok(())
+}
+
+fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -> crate::arena::script::savestate::Save {
     let feet = level.player.as_ref().filter(|_| !flying).map_or(camera.position, |p| p.feet);
     let doors = level.movers.doors.iter().map(|d| (d.position, d.state_code(), d.state_remaining(), d.locked, d.requested)).collect();
-    let save = savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors);
-    savestate::write(&save, name)?;
-    Ok(())
+    crate::arena::script::savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors)
 }
 
 fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script::savestate::Save)> {
@@ -1575,6 +1622,32 @@ fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script
     };
     let index = maps.iter().position(|m| *m == save.map)?;
     Some((index, save))
+}
+
+/// Coming back to a kept level: it is as it was left, with the player at the arrival spot and
+/// the spot's thread run, carrying what the player carries now (applied after this). Whether
+/// the original keeps a level this way isn't documented; the scripts expect it (EF2's Enterprise
+/// decks set themselves up from scratch in `main` and handle a return in their arrival thread,
+/// and call `dontSaveOrientation` before leaving), so it is assumed. A level is only kept while
+/// the `game.` variables its setup read hold what they did once it was set up, so a later visit
+/// that changes them (another mission number) sets the level up afresh.
+fn return_to(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::savestate::Save, camera: &mut Camera) {
+    let arrival_threads = level.world.take_threads();
+    let feet = level.player.as_ref().map(|p| p.feet);
+    restore(level, assets, save, camera);
+    for (thread, current) in arrival_threads {
+        level.world.start_thread_public(&thread, current);
+    }
+    let a = &mut level.world.arsenal;
+    a.weapons.clear();
+    a.current = None;
+    a.ammo.clear();
+    a.clips.clear();
+    *camera = start(level);
+    if let (Some(player), Some(feet)) = (&mut level.player, feet) {
+        player.feet = feet;
+        player.velocity = Vec3::ZERO;
+    }
 }
 
 fn restore(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::savestate::Save, camera: &mut Camera) {

@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 1, 3, 7); [`ent-deck11`](ent-deck11.md) or [`ent-deck7c`](ent-deck7c.md) directly (visit 8) |
 | Leads to | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md) (end of visit 3), [`m11l1a-drull_ruins3`](m11l1a-drull_ruins3.md) (end of visit 8), other decks by turbolift |
 | Script | `maps/ent-deck7a.scr`, with `maps/igm1..igm8/ent-deck7a-mission<N>.scr` and `maps/igm_common/igm_turbolift.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 1) visits the conversation triggers and stops with no level change, as expected. |
+| ArenaVM status | Visit 1 played in the real loop (`scripts/drives/ent-deck8-visit1.drive`, November 2026): Jurot, Chell and the lift to the bridge. |
 
 The Hazard Team's deck: the operations and briefing room, the locker room, and halls. Three visits
 end with a briefing here.
@@ -50,6 +50,12 @@ No enemies.
 
 ## ArenaVM status
 
+- November 2026, real game loop, visit 1 (`scripts/drives/ent-deck8-visit1.drive`, arriving by
+  the lift from deck 8 with the step counter at 3): talking to Jurot by the lockers completes
+  `IGM1VisitLockers`, talking to Chell in the briefing room completes `IGM1VisitBreifing` and
+  shows `IGM1GoToBridge` (counter 5), and the lift button changes level to the bridge. The lift
+  needed the script command `map`, which points the deck's `trigger_changelevel` at the next
+  deck; it was ignored, so no lift went anywhere (fixed). The button answers within 84 units.
 - `--arena-visit-check ent-deck7a` runs visit 1 (mission number unset). It walked into the three overheard
   conversations (Katcherside and Devaldenebro, Alison and Stockman, Tuvok and Chang) and the
   locked-door triggers, then stopped at 62 s with 17 triggers left and 18 threads waiting: turbolift

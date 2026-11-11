@@ -121,7 +121,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # or with `scene` until a scene takes over), face,
                                                     # use, hold, crouch, jump, climb, fire [crouch], weapon, wait, skip (the scene,
                                                     # once it can be skipped), free (until
-                                                    # no scene holds the player), level, tp, report [lines]; @file reads them
+                                                    # no scene holds the player), level, tp, report [lines],
+                                                    # save <name> (for ARENAVM_LOAD); @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step (see src/arena/drive.rs). With
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
@@ -129,6 +130,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # path is read from where the command is given
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
                                                     # print what level scripts `print` (their own warnings)
+    ARENAVM_LOAD=auto arenavm --data <discs> --frames N
+                                                    # start from a saved game (auto, quick, a slot name)
     ARENAVM_CRASH_AT=5 arenavm --data <discs> --map <map> --frames N
                                                     # panic at 5 s of play, to check the crash report: a panic
                                                     # in the real loop writes the panic, a backtrace and the
@@ -195,6 +198,16 @@ none is available here yet.
 
 - **A whole mission has not been played through.** Everything is implemented, but only checked
   piece by piece and with captures; expect scripts that wait for something not implemented.
+- **Levels come back as they were left (assumed).** A level a script changes away from is kept
+  in memory; changing back to it restores it as it was (characters, threads, doors, objectives),
+  puts the player at the arrival spot and runs that spot's thread, with what the player carries
+  now. EF2's Enterprise decks need this: each sets its visit up from scratch in `main` (the
+  arrival scene, the step counter reset) and handles a return only in its arrival thread, and
+  scripts call `dontSaveOrientation` before leaving. The rule for when a kept level is set up
+  afresh instead is ArenaVM's: when a `game.` variable its setup (its script's first step)
+  read, and did not itself clear, has changed since, as the mission number does between visits.
+  Flags one level's setup clears for the next (`game.globalTurboliftRide`) don't count. Saves
+  keep the kept levels; any other change of map (the menu, a developer key) drops them.
 - Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
   than they appear to. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
   `notsolid` on spawning (effect emitters) isn't solid; otherwise its `setsize` isn't used, as it

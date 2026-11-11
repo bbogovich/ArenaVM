@@ -169,6 +169,15 @@ pub struct World {
     /// the next level and into saves. The rest (`level.` or no prefix) belong to this level.
     pub(super) level_vars: BTreeMap<String, Value>,
     pub game_vars: BTreeMap<String, Value>,
+    /// The `game.` variables the level's script reads while it sets the level up (its first
+    /// step), with the value read, and none for those it writes too. What is left once it is set
+    /// up are the variables it depends on: a level the player comes back to is restored as it
+    /// was left only while they still hold (see the viewer's `return_to`).
+    pub(super) setup_reads: Option<BTreeMap<String, Option<Value>>>,
+    pub setup_vars: BTreeMap<String, Value>,
+    /// `game.` variables the setup found set and then cleared: flags one level raises for the
+    /// next to act on (a lift ride), which say nothing about whether a level is still current.
+    pub setup_flags: std::collections::BTreeSet<String>,
     /// How often each command not yet implemented was asked for.
     pub unknown: BTreeMap<String, u32>,
     pub deferred: BTreeMap<String, u32>,
@@ -437,6 +446,7 @@ impl World {
             player_health: 100.,
             letterbox: (0., 0., 0., 0.),
             model_bounds: std::sync::Arc::new(map.models.iter().map(|m| (m.min, m.max)).collect()),
+            setup_reads: Some(Default::default()),
             ..Default::default()
         };
         for (index, e) in map.entities.iter().enumerate() {
@@ -732,6 +742,10 @@ impl World {
         let (eye, thread) = (e.origin + Vec3::Z * 48., e.thread.clone());
         self.start_thread(&thread, Some(id));
         Some((eye, yaw))
+    }
+    /// Run a thread from the next script step, as a player start's thread is.
+    pub fn start_thread_public(&mut self, name: &str, current: Option<usize>) {
+        self.start_thread(name, current);
     }
     pub(super) fn start_thread(&mut self, name: &str, current: Option<usize>) {
         if !name.is_empty() {
@@ -1308,6 +1322,30 @@ impl World {
     pub(super) fn set_fade(&mut self, fade: Option<Fade>) {
         self.fade = fade;
     }
+    /// The level's first script step is over: note what the `game.` variables it used hold now.
+    pub(super) fn end_setup(&mut self) {
+        if let Some(reads) = self.setup_reads.take() {
+            self.setup_vars = reads.into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
+        }
+    }
+    /// A script reading or writing a variable by name, noted while the level sets up.
+    fn note_var(&mut self, name: &str, write: bool) {
+        let key = name.trim().to_ascii_lowercase();
+        let (Some(reads), Some(rest)) = (&mut self.setup_reads, key.strip_prefix("game.")) else { return };
+        if write {
+            let raised = |v: &Value| !matches!(v, Value::Null) && *v != Value::Float(0.) && *v != Value::Str(String::new());
+            if reads.get(rest).is_some_and(|v| v.as_ref().is_some_and(raised)) {
+                self.setup_flags.insert(rest.to_owned());
+            }
+            reads.insert(rest.to_owned(), None);
+        } else if !reads.contains_key(rest) {
+            reads.insert(rest.to_owned(), Some(self.game_vars.get(rest).cloned().unwrap_or(Value::Null)));
+        }
+    }
+    /// Whether the `game.` variables the level's setup used still hold what they did then.
+    pub fn setup_holds(setup: &BTreeMap<String, Value>, game_vars: &BTreeMap<String, Value>, flags: &std::collections::BTreeSet<String>) -> bool {
+        setup.iter().filter(|(k, _)| !flags.contains(*k)).all(|(k, v)| game_vars.get(k).unwrap_or(&Value::Null) == v)
+    }
     pub fn take_threads(&mut self) -> Vec<(String, Option<usize>)> {
         std::mem::take(&mut self.start_threads)
     }
@@ -1564,6 +1602,7 @@ impl Host for Binding<'_> {
                 done
             }
             "doesvarexist" => {
+                world.note_var(&text(a), false);
                 let (vars, key) = world.vars(&text(a));
                 Reply::Value(Value::Float(vars.contains_key(&key) as i32 as f32))
             }
@@ -1600,6 +1639,7 @@ impl Host for Binding<'_> {
             }
             "createcinematic" => Reply::Value(Value::Entity(world.create_cinematic(self.assets, &text(a)))),
             "setfloatvar" | "setstringvar" | "setvectorvar" => {
+                world.note_var(&text(a), true);
                 let (vars, key) = world.vars(&text(a));
                 vars.insert(key, args.get(1).cloned().unwrap_or(Value::Null));
                 done
@@ -1610,10 +1650,12 @@ impl Host for Binding<'_> {
                     "getvectorvar" => Value::Vector(Vec3::ZERO),
                     _ => Value::Float(0.),
                 };
+                world.note_var(&text(a), false);
                 let (vars, key) = world.vars(&text(a));
                 Reply::Value(vars.get(&key).cloned().unwrap_or(fallback))
             }
             "removevar" => {
+                world.note_var(&text(a), true);
                 let (vars, key) = world.vars(&text(a));
                 vars.remove(&key);
                 done
@@ -2266,6 +2308,12 @@ impl Binding<'_> {
                 world.ents[id].keys.insert("spawnspot".into(), text(a));
                 done
             }
+            // A level change's map, set by a script (the turbolift points its deck's
+            // `trigger_changelevel` at the next deck).
+            "map" => {
+                world.ents[id].keys.insert("map".into(), text(a));
+                done
+            }
             _ => {
                 let _ = current;
                 self.other(name)
@@ -2400,8 +2448,10 @@ mod tests {
         let mut assets = crate::assets::Assets::fixture();
         let mut binding = Binding { world: &mut w, assets: &mut assets };
         binding.command(None, Some(b), "spawnspot", &[Value::Str("fromM1".into())]);
+        // A script can point it at another map, as a turbolift does.
+        binding.command(None, Some(b), "map", &[Value::Str("m3".into())]);
         w.fire(b);
-        assert_eq!(w.next_level.as_deref(), Some("m2$fromM1"));
+        assert_eq!(w.next_level.as_deref(), Some("m3$fromM1"));
         // The next level: two starts, the default one and a named one with its own thread.
         let mut next = world();
         for (name, z, thread) in [("", 0., "plain"), ("fromm1", 100., "arrived")] {
@@ -2586,6 +2636,39 @@ mod tests {
         assert_eq!(get(&mut b, "level.securityAccess"), Value::Float(0.));
         b.command(None, None, "removevar", &[name("game.igm4holodeck")]);
         assert!(next.game_vars.is_empty());
+    }
+    #[test]
+    fn a_levels_setup_depends_on_the_game_variables_it_only_reads() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = World { setup_reads: Some(BTreeMap::new()), ..Default::default() };
+        w.game_vars.insert("mission".into(), Value::Float(1.));
+        w.game_vars.insert("liftride".into(), Value::Float(1.));
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        let name = |s: &str| Value::Str(s.into());
+        b.command(None, None, "getfloatvar", &[name("game.Mission")]);
+        // Read, then cleared by the setup itself: a flag, not something the setup depends on.
+        b.command(None, None, "getfloatvar", &[name("game.liftRide")]);
+        b.command(None, None, "setfloatvar", &[name("game.liftRide"), Value::Float(0.)]);
+        b.command(None, None, "getfloatvar", &[name("level.local")]);
+        w.end_setup();
+        assert_eq!(w.setup_vars, BTreeMap::from([("mission".to_owned(), Value::Float(1.))]));
+        assert!(w.setup_flags.contains("liftride"));
+        let mut later = w.game_vars.clone();
+        later.insert("liftride".into(), Value::Float(1.));
+        let none = Default::default();
+        assert!(World::setup_holds(&w.setup_vars, &later, &none));
+        later.insert("mission".into(), Value::Float(2.));
+        assert!(!World::setup_holds(&w.setup_vars, &later, &none));
+        // A flag another level's setup cleared is no reason to set a level up again.
+        let mut other = World { setup_reads: Some(BTreeMap::new()), ..Default::default() };
+        other.game_vars.insert("flag".into(), Value::Float(0.));
+        let mut b = Binding { world: &mut other, assets: &mut assets };
+        b.command(None, None, "getfloatvar", &[name("game.flag")]);
+        other.end_setup();
+        let mut now = other.game_vars.clone();
+        now.insert("flag".into(), Value::Float(1.));
+        assert!(!World::setup_holds(&other.setup_vars, &now, &none));
+        assert!(World::setup_holds(&other.setup_vars, &now, &w.setup_flags.iter().map(|_| "flag".to_owned()).collect()));
     }
     #[test]
     fn localised_paths_lose_their_neutral_prefix() {
