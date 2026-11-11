@@ -2146,6 +2146,15 @@ impl Binding<'_> {
                 world.collision_dirty = true;
                 done
             }
+            // `hurt <amount>` and `kill`: damage from the script itself, as m4l1a's air supply
+            // running out hurts the player in growing steps and then kills them.
+            "hurt" | "kill" => {
+                let amount = if name == "kill" { 100_000. } else { float(a) };
+                if amount > 0. {
+                    world.hurt_at(id, amount, None, "script", None);
+                }
+                done
+            }
             "remove" => {
                 world.ents[id].removed = true;
                 world.collision_dirty = true;

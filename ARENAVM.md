@@ -329,7 +329,9 @@ none is available here yet.
   jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
   blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
   `speed` it is 1000 (assumed); spawnflags aren't read. Thrown characters fly under gravity
-  until they land (m4l1a's cubby lurkers). `suicide` kills the character it is aimed at.
+  until they land (m4l1a's cubby lurkers). `suicide` kills the character it is aimed at;
+  `hurt <amount>` and `kill` hurt or kill whatever they are aimed at, the player included
+  (m4l1a's air supply).
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
   past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
   debris models, `dmg` and earthquake aren't done.

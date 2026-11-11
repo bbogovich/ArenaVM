@@ -108,9 +108,17 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   along the upper floor (z 64) to the barricade (-664, 7584). Its Attrexian's `suicide` did
   nothing (fixed), and the door at x -880 (`jimmyjuicer`) never opened (fixed: its model has
   an origin brush). The weapon dude's scene plays and shows `HelpAttrexian`. Health ran low
-  (35) on the way; the phaser does most of the killing. Not yet driven: the escort, the
-  decompression (whose push triggers blow at up to 3000 units a second; whether they push the
-  player in the original is not known), the weapons locker and the lift.
+  (35) on the way; the phaser does most of the killing, and it never recharged (fixed: its
+  `regenammo`).
+- The escort: stand in `escort_trigger` (-1024, 8224) once the weapon dude waits by it; after
+  the wall spawn and 10 s the locked door opens. North up the hallway into the decompression
+  room and straight to its stop panel (-856, 9312): from the hallway's end (-960, 9150) go by
+  (-930, 9220) to (-900, 9280), keeping east of the push triggers that blow toward the breach
+  (x -1344 to -912, up to 3000 units a second; whether they push the player in the original is
+  not known), and press Use. Reached about 8 s into the 35 s. The weapon dude ran into the
+  player's body there and held them fast (fixed), and the air supply running out did nothing,
+  as `hurt` and `kill` weren't commands (fixed: it now kills the player). Not yet driven: the
+  weapons locker, the return and the lift.
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five
