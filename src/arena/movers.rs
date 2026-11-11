@@ -39,6 +39,21 @@ pub struct Door {
 /// including ordinary corridor doors no script ever names.
 const DOOR_AUTO_OPEN: u32 = 64;
 
+/// `spawnflags` bit on doors that stay open until told to close. Inferred: every door a level
+/// script both opens and closes carries it (m3l1a's airlock and cargo bay doors, m3l1b's
+/// turbolift, m6l0's transporter room), and the airlock must stay open for the team to follow.
+const DOOR_TOGGLE: u32 = 32;
+
+/// Seconds a door stays open: none for a door that waits to be closed, else its `wait` (3 s
+/// without one).
+fn door_wait(flags: u32, wait: Option<f32>) -> f32 {
+    if flags & DOOR_TOGGLE != 0 {
+        -1.
+    } else {
+        wait.unwrap_or(3.)
+    }
+}
+
 /// A map angle: yaw in degrees, with -1 up and -2 down.
 pub fn direction(angle: f32) -> Vec3 {
     match angle {
@@ -155,7 +170,7 @@ impl Movers {
                         direction,
                         travel: travel(min, max, direction, float(e, "lip").unwrap_or(8.)).max(0.),
                         speed: float(e, "speed").filter(|s| *s > 0.).unwrap_or(100.),
-                        wait: float(e, "wait").unwrap_or(3.),
+                        wait: door_wait(flags, float(e, "wait")),
                         position: 0.,
                         state: State::Closed,
                         min,
@@ -216,6 +231,14 @@ mod tests {
         assert_eq!(direction(-1.), Vec3::Z);
         assert_eq!(direction(-2.), -Vec3::Z);
         assert!((direction(90.) - Vec3::Y).length() < 1e-5);
+    }
+    #[test]
+    fn a_toggle_door_stays_open_and_others_keep_their_wait() {
+        assert_eq!(door_wait(160, None), -1.);
+        assert_eq!(door_wait(164, Some(10.)), -1.);
+        assert_eq!(door_wait(64, None), 3.);
+        assert_eq!(door_wait(128, Some(-1.)), -1.);
+        assert_eq!(door_wait(0, Some(5.)), 5.);
     }
     #[test]
     fn a_door_slides_its_extent_less_the_lip() {

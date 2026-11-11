@@ -484,7 +484,12 @@ impl World {
             model,
             map_index: Some(index),
             // Inferred: clips around player starts carry this flag and no script ever clears them.
-            solid: !(class == "script_object" && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0)),
+            // A map's `notsolid` key is the command said on spawning (m3l1a's airlock clip,
+            // made solid only once the team is inside).
+            solid: !(class == "script_object" && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0))
+                && flag("notsolid").is_none_or(|v| v == 0.),
+            // So is `hide` (a light panel shown only once its door unlocks).
+            hidden: flag("hide").is_some_and(|v| v != 0.),
             triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
             thread: e.get("thread").cloned().unwrap_or_default(),
@@ -2397,6 +2402,27 @@ mod tests {
         e.delay = 1.;
         e.once = class == "trigger_once";
         w.add(e)
+    }
+    #[test]
+    fn map_keys_notsolid_and_hide_start_a_brush_that_way() {
+        let mut map = crate::interaction::tests::fixture();
+        let brush = |name: &str, key: Option<&str>| {
+            let mut e = BTreeMap::from([
+                ("classname".to_owned(), "script_object".to_owned()),
+                ("model".to_owned(), "*1".to_owned()),
+                ("targetname".to_owned(), name.to_owned()),
+            ]);
+            if let Some(k) = key {
+                e.insert(k.to_owned(), "1".to_owned());
+            }
+            e
+        };
+        map.entities = vec![brush("clip", Some("notsolid")), brush("light", Some("hide")), brush("wall", None)];
+        let w = World::new(&map);
+        let get = |n: &str| &w.ents[w.all_named(n)[0]];
+        assert!(!get("clip").solid && !get("clip").hidden);
+        assert!(get("light").hidden && get("light").solid);
+        assert!(get("wall").solid && !get("wall").hidden);
     }
     #[test]
     fn a_once_trigger_fires_once_and_a_multiple_waits_between_firings() {

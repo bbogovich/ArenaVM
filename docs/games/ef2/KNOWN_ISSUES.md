@@ -79,7 +79,7 @@ What a drive could not do as a player:
 - Mission 3 (`m3l1a-forever`) is reached from visit 1 and its opening plays, but no route to
   the cargo bay's door panel has been found yet: it sits behind crates, probably reached by
   low-gravity jumps over their tops (see the level note). m3l1b and m3l2 have not been driven.
-- Doors close 3 s after opening (their `wait`), so a scripted route that reaches a door late or
+- Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 
 ## Reported by hand testing, not yet investigated

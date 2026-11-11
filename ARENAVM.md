@@ -240,6 +240,10 @@ none is available here yet.
 - Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
+- Doors: spawnflag 64 opens a door as someone comes near; a door with spawnflag 32 stays open
+  until a script closes it (both inferred from how the maps and scripts use them: every door a
+  script both opens and closes has 32); others close after their `wait` (3 s without one).
+- A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
 - A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
   in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
   things keep their usual fall, and the other physics variables are ignored.
