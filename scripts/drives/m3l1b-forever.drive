@@ -1,0 +1,152 @@
+# m3l1b-forever (USS Dallas, engineering and the turbolift) played through the real game loop,
+# from the arrival at the end of m3l1a (scripts/drives/m3l1a-forever.drive):
+# ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l1b-forever.drive
+# The hall north of the start blows up behind the player and broken doors close both side
+# corridors, so the way is west through the observation lounge (its far door is shot open once
+# the lounge's scare has run, about 30 s after it starts), the Jefferies tubes under the ship to
+# the east, round the east side to engineering, then the turbolift's power below deck.
+wait 2
+go -372 1380
+go -372 1500
+go -372 1650
+go -372 1780
+wait 2
+go -800 1780
+go -1300 1780
+go -1300 2188
+face -1416 2188 60
+use
+wait 2
+go -1500 2188
+go -1600 2416
+wait 35
+go -1550 2700
+go -1520 2956
+weapon 2
+wait 1.5
+face -1424 2956 70
+fire 3
+wait 1
+go -1300 2956
+go -1300 3392
+go -800 3392
+go -460 3392
+wait 3
+# The team stays at the Jefferies tube entrance; down its ladder and through the tubes alone.
+face -460 3256 70
+use
+wait 2
+go -460 3200
+go -460 3040
+climb -460 2990 -440
+wait 1
+go -400 3100
+face -325 3076 -370
+use
+wait 2
+go -200 3120
+go -90 3120
+go -90 2780
+go 300 2780
+go 400 2740
+go 400 2700
+wait 1
+face 356 2672 -370
+use
+wait 3
+go 400 2600
+go 400 2540
+climb 400 2510 -80
+wait 2
+climb 400 2510 10
+go 400 2600
+# Out of the observation room, round the east side (through the east lounge past its broken
+# door) to engineering's east door, where the first aliens attack.
+weapon 3
+go 400 2300
+go 400 1800
+wait 2
+go 900 1790
+go 1450 1790
+go 1450 2188
+face 1640 2188 60
+use
+wait 2
+go 1550 2188
+go 1800 2188
+go 1800 2956
+face 1640 2956 60
+use
+wait 2
+go 1504 2956
+wait 2
+go 1504 3392
+wait 2
+go 1200 3392
+fire 3
+go 1000 3392
+fire 3
+go 700 3392
+fire 2
+go 450 3392
+wait 3
+go 358 3392
+wait 12
+face 392 3392 70
+use
+wait 3
+# The engineering console restores power and opens the west door on the team's two attackers.
+go 250 3392
+go 200 3550
+go 190 3640
+face 128 3720 48
+hold 12
+wait 3
+go 150 3450
+go 0 3392
+fire 3
+go -150 3392
+fire 3
+go -300 3392
+fire 3
+fire 3
+wait 4
+skip
+free
+# The Picard scene leaves the player by engineering's north side; the turbolift's power unit
+# is below the deck next to it.
+go 250 3800
+go 250 3450
+go 300 3392
+go 450 3392
+go 900 3392
+go 1170 3392
+go 1170 3800
+go 1170 4204
+go 1170 4500
+wait 3
+go 1250 4204
+face 1310 4204 70
+use
+wait 2
+go 1450 4204
+go 1530 4204
+climb 1560 4204 -200
+go 1400 4210
+face 1312 4223 -152
+use
+wait 4
+face 1340 4188 -192
+hold 12
+wait 4
+go 1530 4204
+climb 1560 4204 0
+go 1450 4204
+go 1250 4204
+go 1170 4500
+go 1190 4600
+wait 2
+go 1270 4620
+face 1268 4561 69
+use
+level m3l2-forever

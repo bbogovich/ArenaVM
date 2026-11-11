@@ -80,8 +80,10 @@ What a drive could not do as a player:
   (`scripts/drives/m3l1a-forever.drive`). It needed the level's low gravity (`physicsvar`, an
   unknown command before), airlock doors that stay open until the script closes them
   (spawnflag 32) and the airlock's clip starting not solid as its map key says (all fixed
-  November 2026). Saves made before these fixes keep the old door and clip state. m3l1b and
-  m3l2 have not been driven.
+  November 2026). Saves made before these fixes keep the old door and clip state.
+  `m3l1b-forever` is driven to its exit too (`scripts/drives/m3l1b-forever.drive`), with no
+  engine change; its lounge door arms about 30 s after its scare starts (not explained).
+  m3l2 has not been driven.
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

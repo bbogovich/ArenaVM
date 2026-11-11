@@ -5,7 +5,7 @@
 | Maps | 3, in a straight line, no branches |
 | Reached from | [`ent-deck1_bridge`](ent-deck1_bridge.md), end of Enterprise visit 1 (`maps/igm1/ent-deck1_bridge-mission1.scr`) |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), Enterprise visit 2 (`game.globalMissionEnterprise` set to 2) |
-| ArenaVM status | `m3l1a` is played to its exit in the real loop (`scripts/drives/m3l1a-forever.drive`, November 2026). `m3l1b` and `m3l2` are not driven yet: in `--arena-visit-check`, `m3l1b` stalled at the engineering puzzle and `m3l2` after the bridge scene began. |
+| ArenaVM status | `m3l1a` and `m3l1b` are played to their exits in the real loop (`scripts/drives/`, November 2026). `m3l2` is not driven yet: in `--arena-visit-check` it stalled after the bridge scene began. |
 
 ## Maps in order
 

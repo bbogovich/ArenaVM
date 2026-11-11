@@ -6,7 +6,7 @@
 | Reached from | [`m3l1a-forever`](m3l1a-forever.md), by script |
 | Leads to | [`m3l2-forever`](m3l2-forever.md), by script (`enterTurbolift`) |
 | Script | `maps/m3l1b-forever.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check walked 58 triggers but never completed `RestorePower`, the first objective. |
+| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/m3l1b-forever.drive` |
 
 ## What happens
 
@@ -61,16 +61,27 @@
 
 ## ArenaVM status
 
+- November 2026, real game loop: `scripts/drives/m3l1b-forever.drive` (with `ARENAVM_AIM`)
+  plays the level from the arrival at the end of `m3l1a` to the turbolift's change of level to
+  `m3l2`, no teleports and no god mode, about 4 minutes of play. The route, which the script
+  forces: the hall north of the start blows up behind the player and broken doors close both
+  side corridors at y 2476, so the way is west through the observation lounge, out by its far
+  door (shot open), along the north corridor to the Jefferies tube entrance, where the team
+  waits; down the tube's ladder, east and south under the deck to the observation room by
+  engineering; round the east side through the east lounge to engineering's east door (two
+  aliens on the way); the console, the two attackers at the west door, the Picard scene
+  (skipped); then the turbolift corridor, the power unit below deck and the turbolift.
+- The observation lounge's scare (`sequenceLoungeAlienSpoof`) arms its far door about 30 s
+  after the player crosses its trigger, so the drive waits there. Why it takes that long was not
+  found (observed, not explained).
+- Team positions from `m3l1a` are kept in `game.*` variables, which ArenaVM carries across a
+  change of level; that the team starts where it stood was not checked.
 - `--arena-visit-check m3l1b-forever` (staged, not a play-through) showed `RestorePower` at start,
   walked into 58 triggers in order, and stopped at 114 s with 58 triggers left and 10 threads
   waiting (door-button helpers, two banging broken doors and a sound pan). `RestorePower` never
   completed: the engineering console is a puzzle object, not a trigger, and the check did not solve
   it, so nothing after it ran.
 - The 90 s traced script check reported no commands aimed at absent entities.
-- The team positions handed over from `m3l1a` are kept in `game.*` variables. ArenaVM appears not
-  to carry script variables across a change of level (only health, armour, weapons and ammo are
-  carried, from reading `src/arena/viewer.rs`), so the team would start at its placed spots.
-  Not checked in play.
 
 ## Sources
 
