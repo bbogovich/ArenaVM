@@ -54,6 +54,10 @@ pub struct Ent {
     pub(super) motion: Option<Motion>,
     pub(super) spin: Vec3,
     pub(super) bound: Option<(usize, Vec3)>,
+    /// The rotation of what it is bound to when last followed, so it turns as that turns.
+    pub(super) bound_turn: Quat,
+    /// Its solid shape turned to its last rotation, kept as turning a shape is slow.
+    pub(super) turned: std::cell::RefCell<Option<(Quat, Collider)>>,
     pub(super) speaking_until: f32,
     pub(super) camera: Option<CameraRig>,
     /// What a camera keeps turned towards (`watch`), whatever its path says.
@@ -403,6 +407,26 @@ impl Ent {
     }
 }
 
+impl Ent {
+    /// Its solid shape where it stands now, turned as it is turned.
+    pub(super) fn solid_shape(&self) -> Option<Collider> {
+        Some(self.placed(self.collider.as_ref()?, self.origin))
+    }
+    /// A shape of this entity moved so its starting point is at `at`. One bound to something
+    /// that turns (a lift's cab on its pivot) is turned too; others that turn, such as spinning
+    /// props, keep their shape unturned, as turning it every frame is too slow.
+    fn placed(&self, shape: &Collider, at: Vec3) -> Collider {
+        if self.bound.is_none() || self.spin != Vec3::ZERO || self.rotation.angle_between(Quat::IDENTITY) < 1e-4 {
+            return shape.translated(at - self.start_origin);
+        }
+        let mut cache = self.turned.borrow_mut();
+        if cache.as_ref().is_none_or(|(r, _)| r.angle_between(self.rotation) > 1e-5) {
+            *cache = Some((self.rotation, shape.placed(self.start_origin, Vec3::ZERO, self.rotation)));
+        }
+        cache.as_ref().map(|(_, c)| c.translated(at)).unwrap()
+    }
+}
+
 impl World {
     pub fn new(map: &Bsp) -> Self {
         let mut world = Self {
@@ -438,7 +462,9 @@ impl World {
             name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
             class: class.clone(),
             origin,
-            rotation: Quat::IDENTITY,
+            // A script origin is a pivot the scripts turn things about (a lift cab's), so it
+            // starts turned as the map gives it; other entities' angles are read elsewhere.
+            rotation: if class == "script_origin" { map_angles(e) } else { Quat::IDENTITY },
             start_origin: origin,
             model,
             map_index: Some(index),
@@ -621,8 +647,7 @@ impl World {
             .iter()
             .filter(|e| e.solid && !e.hidden && !e.removed && e.alpha.is_none_or(|a| a >= 0.05))
             .filter_map(|e| {
-                let collider = e.collider.as_ref()?;
-                Some(collider.translated(e.origin - e.start_origin))
+                e.solid_shape()
             })
             .collect()
     }
@@ -633,7 +658,7 @@ impl World {
             .iter()
             .filter(|e| e.solid && !e.hidden && !e.removed && e.alpha.is_none_or(|a| a >= 0.05))
             .filter(|e| e.collider.as_ref().is_some_and(|c| {
-                let c = c.translated(e.origin - e.start_origin);
+                let c = e.placed(c, e.origin);
                 points.iter().any(|p| c.contains(*p))
             }))
             .map(|e| format!("{} {} (model {:?})", e.class, e.name, e.model))
@@ -657,8 +682,8 @@ impl World {
                 continue;
             }
             let Some(shape) = e.collider.as_ref() else { continue };
-            let then = shape.translated(was - e.start_origin);
-            let now = shape.translated(e.origin - e.start_origin);
+            let then = e.placed(shape, was);
+            let now = e.placed(shape, e.origin);
             let at = |c: &crate::collision::Collider, dz: f32| base.iter().any(|o| c.contains(feet + o.extend(dz)));
             if !(at(&then, -2.) || at(&now, 0.5)) {
                 continue;
@@ -1063,6 +1088,12 @@ impl World {
                 if parent < self.ents.len() {
                     let (origin, rotation) = (self.ents[parent].origin, self.ents[parent].rotation);
                     self.ents[index].origin = origin + rotation * offset;
+                    // It turns as what it is bound to turns.
+                    let was = self.ents[index].bound_turn;
+                    if rotation.angle_between(was) > 1e-5 {
+                        self.ents[index].rotation = (rotation * was.inverse() * self.ents[index].rotation).normalize();
+                        self.ents[index].bound_turn = rotation;
+                    }
                 }
             }
             if self.ents[index].origin != previous[index] {
@@ -1361,6 +1392,16 @@ fn angle_vectors(angles: Vec3) -> (Vec3, Vec3, Vec3) {
             * Quat::from_rotation_x(angles.z.to_radians()),
     )
 }
+/// An entity's `angles` (pitch yaw roll) or `angle` (yaw) key as a rotation.
+fn map_angles(e: &BTreeMap<String, String>) -> Quat {
+    let angles = match (e.get("angles").and_then(|s| crate::interaction::vector(s)), e.get("angle").and_then(|s| s.trim().parse::<f32>().ok())) {
+        (Some(a), _) => a,
+        (None, Some(yaw)) => vec3(0., yaw, 0.),
+        _ => return Quat::IDENTITY,
+    };
+    Quat::from_rotation_z(angles.y.to_radians()) * Quat::from_rotation_y(angles.x.to_radians()) * Quat::from_rotation_x(angles.z.to_radians())
+}
+
 fn rotation_vectors(rotation: Quat) -> (Vec3, Vec3, Vec3) {
     (rotation * Vec3::X, rotation * -Vec3::Y, rotation * Vec3::Z)
 }
@@ -2071,6 +2112,7 @@ impl Binding<'_> {
                 if let Some(parent) = entity_arg(world, a) {
                     let offset = world.ents[parent].rotation.inverse() * (world.ents[id].origin - world.ents[parent].origin);
                     world.ents[id].bound = Some((parent, offset));
+                    world.ents[id].bound_turn = world.ents[parent].rotation;
                 }
                 done
             }

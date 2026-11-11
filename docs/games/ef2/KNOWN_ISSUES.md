@@ -43,7 +43,11 @@ What a drive could not do as a player:
   `m1l3` and `m2l0` are played to their exits (`scripts/drives/`), reaching `m2l1-sfa`; `forcefield_green9` turned out to be the way on, not a gate
   behind the player (see the level note). Call volumes now wait for everyone their
   `requiredentity` names, and teammates walk to the lift's helper nodes when the player stands in
-  one (fixed November 2026). The other branch order (m1l2c first) and mission 2 past m2l0 were not driven.
+  one (fixed November 2026). The other branch order (m1l2c first) was not driven.
+- Mission 2: `m2l1-sfa` is played to `m2l2-sfa` (`scripts/drives/m2l1-sfa.drive`, with
+  `ARENAVM_CHOICE`). Its turbolifts needed map `uservar` keys, trigger volumes that move with a
+  bound panel, `vec_x` component reads, and script origins turned by their map angles with bound
+  cabs turning and colliding with them (fixed November 2026).
 - Characters were not carried by lifts: one standing on a lift stayed in the air when it moved
   and then sank toward its next path node, and a lift whose call volume fired again on the way
   (`m1l1c`'s start lift) went 16 units past its stop. Both fixed (November 2026): characters ride

@@ -94,6 +94,28 @@ impl Hull {
             bounds: Bounds { min: self.bounds.min + offset, max: self.bounds.max + offset },
         }
     }
+    /// Turned by `rotation` about `pivot`, which moves to `origin`. Every plane of a convex hull
+    /// still bounds it once turned, so the planes are turned as they are; the box round it is
+    /// the box round its turned corners, a little loose.
+    fn turned(&self, pivot: Vec3, origin: Vec3, rotation: Quat) -> Self {
+        let planes = self
+            .planes
+            .iter()
+            .map(|p| {
+                let normal = rotation * p.normal;
+                Plane { normal, distance: p.distance - p.normal.dot(pivot) + normal.dot(origin) }
+            })
+            .collect();
+        let (lo, hi) = (self.bounds.min, self.bounds.max);
+        let mut bounds = Bounds { min: Vec3::splat(f32::MAX), max: Vec3::splat(f32::MIN) };
+        for i in 0..8 {
+            let corner = Vec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
+            let at = origin + rotation * (corner - pivot);
+            bounds.min = bounds.min.min(at);
+            bounds.max = bounds.max.max(at);
+        }
+        Self { planes, bounds }
+    }
     fn transformed(source: &[Plane], origin: Vec3, rotation: Quat) -> Result<Self> {
         let mut vertices = Vec::<Vec3>::new();
         for (i, a) in source.iter().enumerate() {
@@ -296,6 +318,15 @@ impl Collider {
                 })
                 .collect(),
         )
+    }
+    /// The same solid turned by `rotation` about `pivot` and moved so that `pivot` lands on
+    /// `origin`: an inline model that a script has moved and turned.
+    pub fn placed(&self, pivot: Vec3, origin: Vec3, rotation: Quat) -> Self {
+        if rotation.angle_between(Quat::IDENTITY) < 1e-4 {
+            return self.translated(origin - pivot);
+        }
+        let hulls = self.hulls.iter().map(|h| h.turned(pivot, origin, rotation)).collect::<Vec<_>>();
+        Self::from_hulls(hulls)
     }
     /// The same solid moved by `offset`. Mover paths use it every frame, so it reuses the
     /// transformed hull code rather than re-reading the map.

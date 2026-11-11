@@ -58,6 +58,8 @@ pub struct EntState {
     pub move_time: f32,
     pub spin: Vec3,
     pub bound: Option<(usize, Vec3)>,
+    #[serde(default)]
+    pub bound_turn: Option<Quat>,
     pub durability: Option<f32>,
     pub actor: Option<ActorState>,
     pub picked: bool,
@@ -157,6 +159,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 move_time: e.move_time,
                 spin: e.spin,
                 bound: e.bound,
+                bound_turn: Some(e.bound_turn),
                 durability: e.durability,
                 alpha: e.alpha_fade.map_or(e.alpha, |f| Some(f.1)),
                 picked: e.pickup.is_some() && e.removed,
@@ -283,6 +286,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.move_time = state.move_time;
         e.spin = state.spin;
         e.bound = state.bound;
+        e.bound_turn = state.bound_turn.unwrap_or(Quat::IDENTITY);
         e.durability = state.durability;
         e.alpha = state.alpha;
         if state.carried {

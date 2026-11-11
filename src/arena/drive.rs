@@ -5,7 +5,7 @@
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow |
 //! | `face x y z` | Turn to look at the point |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
 //! | `tp x y z` | Put the player there |
@@ -23,7 +23,7 @@
 use macroquad::math::{vec2, Vec2, Vec3};
 
 enum Step {
-    Go(Vec2, Option<f32>, Gait),
+    Go(Vec2, Option<f32>, Gait, bool),
     Face(Vec3),
     Climb(Vec3),
     Teleport(Vec3),
@@ -133,10 +133,10 @@ impl Drive {
             self.free += dt;
         }
         let done = match step {
-            Step::Go(goal, height, gait) => match seen.feet {
+            Step::Go(goal, height, gait, until_scene) => match seen.feet {
                 Some(feet) => {
                     let to = *goal - feet.truncate();
-                    if to.length() < 20. {
+                    if to.length() < 20. || (*until_scene && seen.frozen) {
                         true
                     } else if self.free > 30. {
                         println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
@@ -313,12 +313,15 @@ fn parse(line: &str) -> Option<Step> {
     let point = |i: usize| Some(Vec3::new(n(i)?, n(i + 1)?, n(i + 2)?));
     Some(match words.first()?.to_ascii_lowercase().as_str() {
         "go" => {
-            let gait = match words.last().map(|w| w.to_ascii_lowercase()).as_deref() {
-                Some("jump") => Gait::Jump,
-                Some("crouch") => Gait::Crouch,
-                _ => Gait::Walk,
+            let has = |word: &str| words.iter().skip(1).any(|w| w.eq_ignore_ascii_case(word));
+            let gait = if has("jump") {
+                Gait::Jump
+            } else if has("crouch") {
+                Gait::Crouch
+            } else {
+                Gait::Walk
             };
-            Step::Go(vec2(n(1)?, n(2)?), n(3), gait)
+            Step::Go(vec2(n(1)?, n(2)?), n(3), gait, has("scene"))
         }
         "face" => Step::Face(point(1)?),
         "climb" => Step::Climb(point(1)?),

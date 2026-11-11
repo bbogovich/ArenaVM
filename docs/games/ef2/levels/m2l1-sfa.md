@@ -6,7 +6,7 @@
 | Reached from | [`m2l0-sfa`](m2l0-sfa.md), after its closing cinematic |
 | Leads to | [`m2l2-sfa`](m2l2-sfa.md), after the Telsia scene at the end |
 | Script | `maps/m2l1-sfa.scr`, with `maps/m2/m2l1_dialog.scr`, `maps/m2/m2_turbolift.scr` and `maps/m2/m2_objectiveFinder.scr` |
-| ArenaVM status | The first half runs. The ending's branching dialogue now runs, but the staged check doesn't reach the Telsia scene. |
+| ArenaVM status | Played in the real loop to `m2l2-sfa` (`scripts/drives/m2l1-sfa.drive`, November 2026). |
 
 ## What happens
 
@@ -83,6 +83,18 @@ No `trigger_secret` or golden starship collectible in the entity lump.
 
 ## ArenaVM status
 
+- November 2026, real game loop (`ARENAVM_CHOICE=1 ARENAVM_DRIVE=@scripts/drives/m2l1-sfa.drive`):
+  the opening conversation, the visitor page, the right-hand lift down, the Tuvok scene
+  (skipped), the lecture hall lift up, the headmaster, Telsia's call, the lift down, and
+  Telsia in the courtyard; choice 1 runs `careerOption1` and the level changes to `m2l2-sfa`.
+  The turbolifts needed four engine fixes: map `uservar` keys read by `getfloatvar`/
+  `getstringvar` (the doors' directions), trigger volumes that follow a bound panel, vector
+  components read as `vec_x`, and script origins that start at their map angles with bound
+  cabs turning (and colliding) with them.
+- The broken-turbolift errand (Porter, Harry, the phase inverter) is switched off by the
+  script itself: `triggerGameTurboLift_Blow` and `triggerGamePickupPhaseInverter` are made
+  untriggerable at load and nothing makes them triggerable again, so the lecture hall lift just
+  works, as it does here.
 - `--arena-visit-check m2l1-sfa` (a staged check that moves the player trigger to trigger, not a
   play-through, and not in story order) stopped at 69 s with 30 triggers left and 40 threads
   waiting. `MeetVisitor` and `MeetTelsia` were shown and `GoToHeadmaster` completed out of order.
