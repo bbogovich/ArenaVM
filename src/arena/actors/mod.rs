@@ -215,6 +215,11 @@ pub struct Actor {
     /// The carried weapon's entity.
     pub carried: Option<usize>,
     pub carried_name: String,
+    /// When its weapon has finished its last shot and can fire again, and how many it has fired.
+    pub weapon_ready: f32,
+    pub shots: u32,
+    /// Its aim's spread now, for weapons whose spread narrows shot by shot.
+    pub spread_now: Option<f32>,
     /// Events of clips that were left, handed back with the next ones.
     pending: Vec<ClipEvent>,
 }
@@ -256,6 +261,9 @@ impl Actor {
             scripted_until: 0.,
             carried: None,
             carried_name: String::new(),
+            weapon_ready: 0.,
+            shots: 0,
+            spread_now: None,
             pending: Vec::new(),
             rig,
         }

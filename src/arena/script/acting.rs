@@ -27,8 +27,14 @@ pub struct Weapon {
     pub damage: f32,
     pub range: f32,
     pub sound: String,
-    pub accuracy: f32,
     pub projectile: String,
+    /// The gameplay database's name for it, which names how it is held (`Hold<archetype>`).
+    pub archetype: String,
+    /// Bullets in each shot (a shotgun's pellets).
+    pub bullets: u32,
+    /// How long its own firing clip runs: it can't fire again until that ends.
+    pub refire: f32,
+    pub hold: super::brain::Hold,
 }
 
 /// The weapon an actor has in hand: one of those given to it, by the name it answers to.
@@ -40,7 +46,17 @@ pub fn weapon_info(world: &mut World, assets: &mut Assets, actor: &Actor) -> Opt
     for path in &actor.weapons {
         let key = path.replace('\\', "/").to_ascii_lowercase();
         let key = if key.starts_with("models/") { key } else { format!("models/{key}") };
-        let found = world.weapons.entry(key.clone()).or_insert_with(|| read_weapon(assets, &key).map(Rc::new)).clone();
+        let gameplay = world.gameplay.clone();
+        let found = world
+            .weapons
+            .entry(key.clone())
+            .or_insert_with(|| {
+                read_weapon(assets, &key).map(|mut w| {
+                    w.hold = super::brain::Hold::read(&gameplay, &w);
+                    Rc::new(w)
+                })
+            })
+            .clone();
         if let Some(weapon) = found {
             if weapon.name == wanted {
                 return Some(weapon);
@@ -58,12 +74,14 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
     for (command, args) in &found.server {
         match (command.as_str(), args.as_slice()) {
             ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
+            ("archetype", [name, ..]) => weapon.archetype = name.trim_matches('"').to_owned(),
             ("maxrange", [range, ..]) => weapon.range = range.parse().unwrap_or(weapon.range),
             ("modeset", [mode, key, value, ..]) if mode.eq_ignore_ascii_case("mode1") => {
                 match key.to_ascii_lowercase().as_str() {
                     "bulletdamage" => weapon.damage = value.parse().unwrap_or(weapon.damage),
                     "bulletrange" => weapon.range = value.parse().unwrap_or(weapon.range),
                     "projectile" => weapon.projectile = value.replace('\\', "/").to_ascii_lowercase(),
+                    "bulletcount" => weapon.bullets = value.parse().unwrap_or(1),
                     _ => {}
                 }
             }
@@ -79,6 +97,11 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
         .find(|e| e.command == "sound" && e.args.first().is_some_and(|a| a.contains('/')));
     if let Some(event) = sound {
         weapon.sound = sound_path(&event.args[0]);
+    }
+    // The clip that lets go its shot (`shoot`) runs before the weapon can fire again.
+    let shooting = found.clips.iter().find(|(_, clip)| clip.events.iter().any(|e| e.command == "shoot")).map(|(name, _)| name.clone());
+    if let (Some(name), Ok(Some(rig))) = (shooting, Rig::load(assets, path)) {
+        weapon.refire = rig.clip(assets, &name).map_or(0., |a| a.duration());
     }
     (!weapon.name.is_empty()).then_some(weapon)
 }

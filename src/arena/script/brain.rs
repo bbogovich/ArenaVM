@@ -1,6 +1,7 @@
 //! Running a character's state machines: which state it is in, what its conditions see, and its
 //! behaviours. The machines themselves are the game's; this is what their words mean.
 use super::acting::Weapon;
+use super::arsenal::ray_box;
 use super::world::{Event, World};
 use crate::arena::actors::fsm::{Call, Cond, Rule, StateMap};
 use crate::arena::actors::nav::{kind, Nav};
@@ -20,6 +21,12 @@ const VISION: f32 = 1500.;
 /// Past this from the player, a character waits.
 const ACTIVE_RANGE: f32 = 4000.;
 const HEIGHT: Vec3 = vec3(0., 0., 56.);
+/// Radians of aim error for each unit of a hold's `spreadx`/`spready`, as the player's own
+/// `bulletspread` is read (assumed).
+const SPREAD_SCALE: f32 = 0.0002;
+/// What a character's bullet must meet to hit someone, about their feet (assumed: the player's
+/// standing height, and the width shots at characters use).
+const TARGET_BOX: (Vec3, Vec3) = (vec3(-16., -16., 0.), vec3(16., 16., 92.));
 
 pub struct Layer {
     pub map: Rc<StateMap>,
@@ -56,6 +63,25 @@ pub struct Brain {
     pub follow_range: (f32, f32),
     next_shot: f32,
     pub was_stalled: f32,
+    volley: Option<Volley>,
+}
+
+/// Where a `torsoAimAndFireWeapon` volley is.
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    Aim,
+    PreFire,
+    Fire,
+    PostFire,
+}
+
+struct Volley {
+    phase: Phase,
+    started: bool,
+    until: f32,
+    /// The character's shot count when the volley began, and the fire clip's plays so far.
+    shots: u32,
+    plays: u32,
 }
 
 impl Brain {
@@ -258,6 +284,7 @@ impl Context<'_> {
             self.brain.torso_result = None;
             self.brain.behavior = None;
             self.brain.torso = None;
+            self.brain.volley = None;
         }
         if let Some(clip) = self.first_passing(&data.legs) {
             let same = self.actor.body.as_ref().is_some_and(|t| t.name == clip.to_ascii_lowercase());
@@ -277,6 +304,7 @@ impl Context<'_> {
         }
         if let Some(call) = data.torso_behavior {
             self.brain.torso = Some(Running { call, start: now, moving: false });
+            self.brain.volley = None;
         }
     }
     fn number(args: &[String], i: usize, or: f32) -> f32 {
@@ -551,22 +579,99 @@ impl Context<'_> {
                 }
             }
         }
-        if let Some(torso) = &self.brain.torso {
-            if torso.call.name == "torsoaimandfireweapon" && self.brain.torso_result.is_none() {
-                let target = self.brain.enemy.filter(|e| self.sees(*e));
-                match target {
-                    Some(enemy) => {
-                        self.face(self.world.ents[enemy].origin);
-                        let clip = format!("{}_fire", self.actor.weapon);
-                        let playing = self.actor.torso.as_ref().is_some_and(|t| t.name == clip);
-                        if !playing && !self.actor.play_torso(self.assets, &clip, true) && now >= self.brain.next_shot {
-                            self.shoot_now();
+        let volley = self.brain.torso.as_ref().is_some_and(|t| t.call.name == "torsoaimandfireweapon");
+        if volley && self.brain.torso_result.is_none() {
+            match self.brain.enemy.filter(|e| self.sees(*e)) {
+                Some(enemy) => {
+                    self.face(self.world.ents[enemy].origin);
+                    self.volley();
+                }
+                None => {
+                    self.actor.torso = None;
+                    self.brain.volley = None;
+                    self.brain.torso_result = Some(false);
+                }
+            }
+        }
+    }
+    /// One step of `torsoAimAndFireWeapon`: aim, pre-fire, fire and post-fire, as the weapon's
+    /// hold says (see `Hold`). A clip the character doesn't have is passed over.
+    fn volley(&mut self) {
+        let now = self.world.time;
+        let hold = super::acting::weapon_info(self.world, self.assets, self.actor).map(|w| w.hold.clone());
+        let hold = hold.unwrap_or_else(|| Hold { fire: format!("{}_fire", self.actor.weapon), ..Hold::default() });
+        let torso_done = |actor: &Actor| actor.torso.as_ref().is_none_or(|t| t.done());
+        for _ in 0..5 {
+            let shots = self.actor.shots;
+            let v = self.brain.volley.get_or_insert(Volley { phase: Phase::Aim, started: false, until: 0., shots, plays: 0 });
+            match v.phase {
+                Phase::Aim => {
+                    if !v.started {
+                        v.started = true;
+                        v.until = now + between(hold.aim_time);
+                        if hold.aim_time.1 <= 0. || !self.actor.play_torso(self.assets, &hold.aim, true) {
+                            v.phase = Phase::PreFire;
+                            v.started = false;
+                            continue;
                         }
                     }
-                    None => {
-                        self.actor.torso = None;
-                        self.brain.torso_result = Some(false);
+                    if now < v.until {
+                        return;
                     }
+                    v.phase = Phase::PreFire;
+                    v.started = false;
+                }
+                Phase::PreFire | Phase::PostFire => {
+                    let clip = if v.phase == Phase::PreFire { &hold.prefire } else { &hold.postfire };
+                    if !v.started {
+                        v.started = true;
+                        if !clip.is_empty() && self.actor.play_torso(self.assets, clip, false) {
+                            return;
+                        }
+                    } else if !torso_done(self.actor) {
+                        return;
+                    }
+                    if v.phase == Phase::PostFire {
+                        self.actor.torso = None;
+                        self.brain.volley = None;
+                        self.brain.torso_result = Some(true);
+                        return;
+                    }
+                    v.phase = Phase::Fire;
+                    v.started = false;
+                }
+                Phase::Fire => {
+                    if !v.started {
+                        v.started = true;
+                        v.until = now + between(hold.fire_time);
+                        if self.actor.play_torso(self.assets, &hold.fire, false) {
+                            return;
+                        }
+                        // No firing clip to say when: one shot now, at most one a second (assumed).
+                        v.phase = Phase::PostFire;
+                        v.started = false;
+                        if now >= self.brain.next_shot {
+                            self.shoot_now();
+                        }
+                        continue;
+                    } else if !torso_done(self.actor) && !(hold.shots == 0 && hold.fire_time.1 > 0. && now >= v.until) {
+                        return;
+                    } else {
+                        v.plays = v.plays.saturating_add(1);
+                    }
+                    let fired = self.actor.shots.wrapping_sub(v.shots);
+                    let enough = if hold.shots > 0 {
+                        fired >= hold.shots || v.plays >= hold.shots
+                    } else if hold.fire_time.1 > 0. {
+                        now >= v.until
+                    } else {
+                        true
+                    };
+                    if !enough && self.actor.play_torso(self.assets, &hold.fire, false) {
+                        return;
+                    }
+                    v.phase = Phase::PostFire;
+                    v.started = false;
                 }
             }
         }
@@ -676,43 +781,80 @@ impl Context<'_> {
     }
 }
 
-/// The weapon's shot, from what its definition says: a line to the target and its damage.
-pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>) {
-    let Some(weapon) = super::acting::weapon_info(world, assets, actor) else { return };
+/// The weapon's shot, from what its definition says, aimed with its hold's spread. A weapon
+/// still in its last shot's firing clip doesn't fire: a clip that asks on every frame
+/// (`every fire`) fires as often as the weapon's own clip lets it. True if it fired.
+pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>) -> bool {
+    let Some(weapon) = super::acting::weapon_info(world, assets, actor) else { return false };
+    if world.time < actor.weapon_ready {
+        return false;
+    }
+    actor.weapon_ready = world.time + weapon.refire;
+    actor.shots += 1;
     let origin = world.ents[id].origin;
+    // ARENAVM_TRACE_WEAPON: each character's shot too, to count how often they fire.
+    if std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
+        println!("npc shot {:.2} {id} {} {}", world.time, world.ents[id].name, weapon.name);
+    }
     if !weapon.sound.is_empty() {
         world.events.push(Event::Sound(weapon.sound.clone(), origin));
     }
-    let Some(target) = target else { return };
+    let Some(target) = target else { return true };
     let from = origin + HEIGHT;
-    let raise = if target == world.player { HEIGHT } else { HEIGHT };
-    let to = world.ents[target].origin + raise;
+    let to = world.ents[target].origin + HEIGHT;
     if from.distance(to) > weapon.range {
-        return;
+        return true;
     }
+    // The spread now: a narrowing one starts wide and closes in shot by shot.
+    let hold = &weapon.hold;
+    let spread = if hold.initial_spread > hold.spread.x {
+        let now = actor.spread_now.map_or(hold.initial_spread, |s| (s * hold.spread_multiplier).max(hold.spread.x));
+        actor.spread_now = Some(now);
+        vec2(now, now * hold.spread.y / hold.spread.x.max(1.))
+    } else {
+        hold.spread
+    };
+    let ahead = (to - from).normalize_or_zero();
+    let across = ahead.cross(Vec3::Z).normalize_or_zero();
+    let up = across.cross(ahead);
+    let aim = |s: Vec2| {
+        let jitter = |a: f32| if a > 0. { macroquad::rand::gen_range(-a, a) } else { 0. };
+        (ahead + across * jitter((s.x * SPREAD_SCALE).min(0.2)) + up * jitter((s.y * SPREAD_SCALE).min(0.2))).normalize_or_zero()
+    };
     if !weapon.projectile.is_empty() {
         let path = weapon.projectile.clone();
-        super::arsenal::launch(world, assets, &path, from, (to - from).normalize_or_zero(), id);
-        return;
+        super::arsenal::launch(world, assets, &path, from, aim(spread), id);
+        return true;
     }
-    let mut end = to;
-    let mut clear = true;
-    if let Some(solid) = solid {
-        let trace = solid.shot_sweep(from, to, Vec3::splat(1.));
-        if trace.fraction < 1. {
-            end = from.lerp(to, trace.fraction);
-            clear = false;
+    // Each bullet goes its own way; it hits if its line meets the target before a wall.
+    let (lo, hi) = (world.ents[target].origin + TARGET_BOX.0, world.ents[target].origin + TARGET_BOX.1);
+    let mut damage = 0.;
+    let mut shown_end = to;
+    let mut any_hit = false;
+    for _ in 0..weapon.bullets.max(1) {
+        let direction = aim(spread);
+        let mut reach = weapon.range;
+        if let Some(solid) = solid {
+            let trace = solid.shot_sweep(from, from + direction * reach, Vec3::splat(1.));
+            reach *= trace.fraction;
         }
+        let hit = ray_box(from, direction, lo, hi).filter(|t| *t <= reach);
+        if let Some(t) = hit {
+            damage += weapon.damage;
+            any_hit = true;
+            reach = t;
+        }
+        shown_end = from + direction * reach;
     }
-    let hits = clear && macroquad::rand::gen_range(0f32, 1.) < weapon.accuracy;
     // The weapon's own firing effects show the shot; a line only if it has none.
-    let shown = actor.carried.is_some_and(|w| super::fx::weapon_fire(world, assets, solid, w, from, end, hits));
+    let shown = actor.carried.is_some_and(|w| super::fx::weapon_fire(world, assets, solid, w, from, shown_end, any_hit));
     if !shown {
-        world.tracers.push((from, end, world.time + 0.08));
+        world.tracers.push((from, shown_end, world.time + 0.08));
     }
-    if hits {
-        world.hurt(target, weapon.damage, Some(id));
+    if damage > 0. {
+        world.hurt(target, damage, Some(id));
     }
+    true
 }
 
 /// A plain weapon when the definition is silent; every firing weapon in the data says.
@@ -723,7 +865,84 @@ pub fn default_weapon() -> Weapon {
         damage: 5.,
         range: 2000.,
         sound: String::new(),
-        accuracy: 0.5,
         projectile: String::new(),
+        archetype: String::new(),
+        bullets: 1,
+        refire: 0.,
+        hold: Hold::default(),
+    }
+}
+
+/// How a character holds and fires a weapon: the gameplay database's `Hold<archetype>` object
+/// for the weapon's archetype (`HoldMercPistol`). `torsoAimAndFireWeapon` runs a volley from it:
+/// the aim clip for a time between `AimTimeMin` and `AimTimeMax`, the pre-fire clip, the fire
+/// clip until `ShotCount` shots are away or for a time between `FireTimeMin` and `FireTimeMax`
+/// (once if neither is given), then the post-fire clip. A time of -1 means none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hold {
+    pub aim: String,
+    pub aim_time: (f32, f32),
+    pub prefire: String,
+    pub fire: String,
+    pub fire_time: (f32, f32),
+    pub postfire: String,
+    pub shots: u32,
+    /// Aim error across and up (`spreadx`, `spready`), on the scale the player's own
+    /// `bulletspread` is read (assumed: the data gives no unit).
+    pub spread: Vec2,
+    /// A spread that starts wide and narrows by `SpreadMultiplier` with each shot, down to
+    /// `spread` (the snipers').
+    pub initial_spread: f32,
+    pub spread_multiplier: f32,
+}
+
+impl Hold {
+    pub fn read(gameplay: &crate::arena::gameplay::Gameplay, weapon: &Weapon) -> Self {
+        let plain = Self { fire: format!("{}_fire", weapon.name), ..Self::default() };
+        let Some(o) = (!weapon.archetype.is_empty()).then(|| gameplay.object(&format!("Hold{}", weapon.archetype))).flatten() else {
+            return plain;
+        };
+        let clip = |key: &str| o.text(key).filter(|v| v.parse::<f32>().is_err()).unwrap_or("").to_ascii_lowercase();
+        let time = |a: &str, b: &str| (o.number(a).unwrap_or(-1.), o.number(b).unwrap_or(-1.));
+        Self {
+            aim: clip("Aim"),
+            aim_time: time("AimTimeMin", "AimTimeMax"),
+            prefire: clip("PreFire"),
+            fire: Some(clip("Fire")).filter(|c| !c.is_empty()).unwrap_or(plain.fire),
+            fire_time: time("FireTimeMin", "FireTimeMax"),
+            postfire: clip("PostFire"),
+            shots: o.number("ShotCount").unwrap_or(0.).max(0.) as u32,
+            spread: vec2(o.number("spreadx").unwrap_or(0.), o.number("spready").unwrap_or(0.)),
+            initial_spread: o.number("InitialSpreadX").unwrap_or(0.),
+            spread_multiplier: o.number("SpreadMultiplier").unwrap_or(1.),
+        }
+    }
+}
+
+fn between((a, b): (f32, f32)) -> f32 {
+    if b > a { macroquad::rand::gen_range(a, b) } else { a }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hold_comes_from_the_weapons_archetype() {
+        let g = crate::arena::gameplay::Gameplay::parse(
+            "OBJECT HoldMercPistol Animations\n{\n    string Aim mercpistol_aim\n    float AimTimeMax 0.3\n    float AimTimeMin 0.25\n    string Fire mercpistol_fire\n    float FireTimeMax -1\n    float FireTimeMin -1\n    string PostFire mercpistol_postfire\n    float spreadx 100\n    float spready 100\n    float ShotCount 3\n}\n",
+        );
+        let weapon = Weapon { name: "mercpistol".into(), archetype: "MercPistol".into(), ..default_weapon() };
+        let hold = Hold::read(&g, &weapon);
+        assert_eq!(hold.aim, "mercpistol_aim");
+        assert_eq!(hold.aim_time, (0.25, 0.3));
+        assert_eq!(hold.fire_time, (-1., -1.));
+        assert_eq!(hold.postfire, "mercpistol_postfire");
+        assert_eq!(hold.prefire, "");
+        assert_eq!(hold.shots, 3);
+        assert_eq!(hold.spread, vec2(100., 100.));
+        // A weapon with no hold fires its own clip once.
+        let plain = Hold::read(&g, &Weapon { name: "x".into(), ..default_weapon() });
+        assert_eq!((plain.fire.as_str(), plain.shots), ("x_fire", 0));
     }
 }

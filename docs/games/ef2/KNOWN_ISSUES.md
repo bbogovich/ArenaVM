@@ -59,9 +59,10 @@ What a drive could not do as a player:
 - `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) through the lift (whose doors, bound
   to the cab, now open), both hallway waves, Korban's vent, the flame-jet shaft and the barracks
   junction panel. The eleven-strong spawn wave the panel starts kills the player standing at the
-  panel, and the great hall's 28-spawner bat'leth fight is not reached. Characters' fire is
-  heavy: in `ent-training_weap1` six mercenaries fire about 20 shots a second between them at a
-  fixed 50% accuracy (provisional, see ARENAVM.md), so fights in the open are short. A dead
+  panel, and the great hall's 28-spawner bat'leth fight is not reached. Characters' fire was
+  heavy (one shotgun mercenary in `ent-training_weap1` fired 20 shots a second at a fixed 50%
+  accuracy); it now follows the weapon's hold in `gameplay.gdb` and the weapon's own firing clip,
+  about 3 shots a second in bursts for that mercenary (fixed November 2026, see ARENAVM.md). A dead
   player in a drive leaves the game paused on the mission-failure screen, which looks like a
   stall in the drive's output.
 - Enterprise visit 1 (`scripts/drives/ent-deck8-visit1.drive`) reaches the holodeck lesson;

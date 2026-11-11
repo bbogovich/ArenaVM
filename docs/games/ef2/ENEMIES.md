@@ -118,12 +118,18 @@ mode, and the M11 photon rebel has no `useactorweapon`; how those two attack is 
 ## ArenaVM AI status
 
 ARENAVM.md, "AI is a first pass": behaviours with no stand-in hold position; conditions about
-things that don't exist yet are false; shots are instant lines from about chest height at a fixed
-50% accuracy; vision range is provisional (`VISION` 1500 units unless a state machine sets it);
-arms don't aim; clip effects (emitters, tag spawns) don't run.
+things that don't exist yet are false; bullets are instant lines from about chest height, and an
+actor weapon that names a projectile launches it; vision range is provisional (`VISION` 1500 units
+unless a state machine or the archetype sets it); arms don't aim.
 
-Note from the source (not a run): `brain.rs` `fire` launches the actor weapon's projectile when its
-definition names one, which is newer than ARENAVM.md's "no projectiles" line. Not checked in game.
+How often and how well they fire comes from the data (November 2026): `torsoAimAndFireWeapon`
+plays the volley the gameplay database's `Hold<weapon archetype>` object describes (aim time,
+pre-fire, `ShotCount` shots or `FireTime`, post-fire), a weapon fires no faster than its own
+`shoot` clip runs, and shots take the hold's `spreadx`/`spready` as aim error (scale assumed, see
+ARENAVM.md). Measured with `ARENAVM_TRACE_WEAPON`: in `ent-training_weap1` the shotgun mercenary
+`enemy1` fired 243 shots in 12 s before (20 a second) and 41 after (bursts of five 0.2 s apart,
+about 1.7 s between bursts); at m2l2's barracks panel the Romulans' fire fell from about 9 shots a
+second between them to about 1.2.
 
 ### What each state machine uses that has no stand-in
 

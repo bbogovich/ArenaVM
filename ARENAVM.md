@@ -102,6 +102,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_GOD=1 ARENAVM_GIVE=<tiki>,<tiki> ARENAVM_SWITCH=7 ARENAVM_FIRE=1 ARENAVM_TRACE_WEAPON=1 arenavm --data <discs> --map <map> --frames N
                                                     # start with these weapons, hold fire, change to the next at 7 s
                                                     # of play, take no harm; print each clip the hands start
+                                                    # and each character's shot (`npc shot <time> <id> <name>`)
                                                     # (ARENAVM_FIRE=2 holds the alternate fire, and
                                                     # ARENAVM_FIRE_AT=<seconds> waits until then)
     ARENAVM_PRESS="1 +aim 3, 5 +holster, 6 pause, 7 +leanleft 2" arenavm --data <discs> --map <map> --frames N --capture out.png
@@ -305,7 +306,18 @@ none is available here yet.
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,
   characters don't take cover, and bosses that depend on those won't behave. Characters' bullets
   are instant shots from about chest height, shown by their weapon's own effects (a line if it has
-  none). Tuning such as accuracy (a fixed 50%) is provisional.
+  none).
+- Characters fire as the data says: `torsoAimAndFireWeapon` runs a volley from the gameplay
+  database's `Hold<weapon archetype>` (`HoldMercPistol`): the aim clip for `AimTimeMin`..`Max`,
+  the pre-fire clip, the fire clip until `ShotCount` shots or for `FireTimeMin`..`Max`, then the
+  post-fire clip. A weapon can't fire again until its own `shoot` clip has run, so a character clip
+  that asks on every frame (`every fire`) fires at the weapon's rate. Shots and projectiles leave
+  with a random aim error of up to `spreadx`/`spready` times 0.0002 radians each way (the scale the
+  player's `bulletspread` is read at; assumed: the data gives no unit), narrowing from
+  `InitialSpreadX` by `SpreadMultiplier` a shot for snipers; a bullet hits if its line meets a box
+  32 wide and 92 tall about the target (assumed). The arguments of `torsoAimAndFireWeapon` aren't
+  read (their meaning isn't in the data). Skill doesn't change enemies: the data's only skill
+  table is `SkillLevel-PlayerDamage`. `ARENAVM_TRACE_WEAPON` prints each character's shot.
 - Gameplay databases (`global/*.gdb`) are read. A character's `archetype` there gives its health
   and vision distance, over its definition's own figures (Elite Force II's Stalker: 1800 against
   its definition's 40); map keys and scripts still override. The skill level chosen on the New
