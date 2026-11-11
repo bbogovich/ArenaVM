@@ -62,6 +62,10 @@ Play a mission start to finish, then the campaign.
 | 0.9.0 (`463cf5b`) | `--arena-route-check`; the drive's `fire … crouch` | [drive routes](../features/drive-routes.md) |
 | 0.9.0 (`b55f4df`, `a8a73cd`) | `m1l1c` to its exit, then `m1l2a`, `m1l2b`, `m1l2c`, `m1l3` and `m2l0` driven: mission 1 played through in the real loop to `m2l1-sfa` | [drive routes](../features/drive-routes.md) |
 | 0.9.0 (`74c2911`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.0.app` | [packaging](../build/packaging.md) |
+| after 0.9.0 (`cda5733`) | Aim and the sniper rifle's zoom stages with the `zoomhud` scope; holster; pause with `pausehud`; lean (assumed figures); full-screen HUDs over the world; `ARENAVM_PRESS` | [aim and zoom](../features/aim-zoom.md), [lean, holster and pause](../features/lean-holster-pause.md) |
+| after 0.9.0 (`75ee751`, `9b80be6`, `83d2152`) | The Academy's turbolifts; the drive's `go … scene`; `m2l1` driven to `m2l2`; `m2l2`'s first lift opens | [drive routes](../features/drive-routes.md) |
+| after 0.9.0 (`4b6d8cc`, `ca64ba5`, `2d3e1ae`) | Enterprise visit 1 driven from deck 8 into the holodeck lesson | [drive routes](../features/drive-routes.md) |
+| after 0.9.0 (`15e583d`) | `m2l2` driven to the barracks junction panel; the barracks wave kills the player there | [implementation status](../implementation-status.md) |
 
 Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
 `m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
@@ -72,5 +76,6 @@ piece by piece. As of `7e1b76e` the opening runs without hands from the training
 played to their exits in the real loop from player actions (with no teleports since
 `ae0249c`), and the staged visit check takes mission 1 from `m1l1a` to `m2l1-sfa`. Since
 `df6b579` and `8a7088c` the real loop plays `m1l1a` and `m1l1b` to their exits, since `2c72701`
-`m1l1c` to the end-of-hallway lift, and since `b55f4df` and `a8a73cd` the rest of mission 1. See [implementation status](../implementation-status.md) and
+`m1l1c` to the end-of-hallway lift, and since `b55f4df` and `a8a73cd` the rest of mission 1. Since
+`9b80be6` `m2l1` plays to `m2l2`, which since `15e583d` is driven to its barracks panel. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

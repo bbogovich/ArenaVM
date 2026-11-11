@@ -103,6 +103,12 @@ no stand-in hold position: strafing, cover, dodging, alarms, leaps, teleports. C
 things that don't exist yet (bone damage, damage type, incoming fire) are false;
 `PLAYER_IN_CALL_VOLUME` and `IN_THE_WAY` answer since `be65fb2` and `bf08712` (below).
 
+Since `2d3e1ae` a script's `level_ai(0)` holds every character's AI: `World::ai_held` is set,
+and `brain::think` returns at once for every character until `level_ai(1)` clears it, so no
+state machine runs, poses or moves anyone. `ent-training_weap1` says `level_ai(0)` while the
+holodeck grid fades and `level_ai(1)` after; before, the command was counted as deferred and
+ignored, and the six mercenaries fired from the first frame.
+
 Since `9a95dae` two more pieces run. The torso behaviour `SnipeEnemy` (snipers) turns the
 character to its enemy for the first argument's seconds (2 if none), then fires once and
 succeeds; it fails as soon as the enemy is out of sight. How its arguments are read is
@@ -159,7 +165,16 @@ had targets and no mouth moved. Expressions in the definition name sets of targe
 A line's `.lip` file, found beside its sound (`acting::say`), gives rows of shape names that
 `Actor::face` reaches at 20 a second (`LIP_RATE`): one mouth shape at a time (`is_mouth`),
 `morph_mouth_base` and `morph_eyes_base` to rest, anything else a shape or expression. Shown
-weights ease towards what is asked at `MORPH_RATE` (14 a second). Blinks are scheduled; the head
+weights ease towards what is asked at `MORPH_RATE` (14 a second). Since `c07ec7f` (merged as
+`8f639c3`) a line's expressions are tracked in `Actor::lip_shapes`, each with whether a whole
+expression (any shape not a lid or a brow) set it: a whole expression clears the line's earlier
+whole ones and replaces them, lid- and brow-only ones go on top (**assumed**), and `MORPH_Base`,
+`exp_Base`, `exp_morph_base`, the line's last row and the next line clear them all
+(`clear_lip_shapes`). Before, expressions stayed set after their line and piled up. Shape
+offsets are in the frame of the bone each vertex is weighted to and are added to the vertex's
+bone offsets before skinning; checked shape by shape, with no jaw bone in the rigs.
+`ARENAVM_MORPH` pins every face's shown weights to given shapes, and `Actor::shape_report`
+(printed with `ARENAVM_TRACE_SHAPES`) says where each shape moves the face. Blinks are scheduled; the head
 turns towards a watch target at up to 360°/s. Speech said twice in quick succession, once for
 the face and once for the sound, plays once. Feature page:
 [lip-sync and face morphs](../features/lip-sync.md).
@@ -212,6 +227,8 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Actor` | `actors/mod.rs` | Tracks, walk, turn, head, face weights, lip, health, actor type, weapons, `brain`, `scripted_until` |
 | `Actor::play`, `play_torso`, `rest`, `morph`, `unmorph`, `speak`, `advance`, `skin` | `actors/mod.rs` | Per-character operations |
 | `Actor::face_report` | `actors/mod.rs` | Mesh height, lip row reached, shapes in the rig and shown, for `ARENAVM_TRACE_FACE` |
+| `Actor::lip_shapes`, `clear_lip_shapes` (private) | `actors/mod.rs` | Shapes a spoken line's expressions set, and whether a whole expression set each; cleared all, or only the whole ones (since `c07ec7f`) |
+| `Actor::shape_report`, `pinned_morph` (private) | `actors/mod.rs` | Where each of the rig's shapes moves the face, for `ARENAVM_TRACE_SHAPES`; `ARENAVM_MORPH`'s pinned shapes (since `c07ec7f`) |
 | `Lip`, `is_mouth`, `LIP_RATE` (20), `MORPH_RATE` (14) | `actors/mod.rs` | Lip rows; mouth shapes; rates of the face |
 | `Walk` | `actors/mod.rs` | A walk over a list of points: clip, clip after, careful, stalled |
 | `Morphs`, `Morphs::parse` | `actors/rig.rs` | `.skm` file: per-vertex morph vertex (`u32::MAX` for `-1`), count, targets |
@@ -240,7 +257,8 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `World::died` | `script/world.rs` | Death and group death threads |
 | `World::aim_point` | `script/acting.rs` | Nearest live enemy or target in sight, for `ARENAVM_AIM` |
 | `World::create_cinematic`, `begin_cinematic`, `end_cinematic`, `CinRun` | `script/acting.rs` | Cinematics |
-| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` shows the shot with `fx::weapon_fire` |
+| `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` shows the shot with `fx::weapon_fire`; `think` does nothing while `World::ai_held` |
+| `World::ai_held`; `level_ai` in `Binding::command` | `script/world.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
 | `Context::sees` | `script/brain.rs` | Line of sight, traced with `shot_sweep` since `3b6cc31` |
@@ -273,6 +291,7 @@ impl Actor {
     pub fn morph(&mut self, name: &str, amount: Option<f32>);
     pub fn speak(&mut self, lip: Option<Lip>);
     pub fn face_report(&self) -> String;
+    pub fn shape_report(&self) -> Vec<String>;   // ARENAVM_TRACE_SHAPES (c07ec7f)
 }
 pub fn parse_lip(text: &str) -> Lip;
 // actors/rig.rs
@@ -286,6 +305,7 @@ pub struct EmitterDef { pub kind: String, pub args: Vec<String>, pub block: Bloc
 pub fn sections(text: &str) -> Sections;
 // script/brain.rs
 pub struct Brain { /* … */ pub stage: i32, /* … */ }   // getstage answers it (9a95dae)
+// think returns at once while World::ai_held (level_ai(0), 2d3e1ae)
 pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor);
 // actors/nav.rs
 pub struct Node { /* … */ pub priority: i32 }   // `priority`; lowest taken first (be65fb2)
@@ -318,6 +338,9 @@ command, so the general handling in `world::Binding` applies.
 | A sniper never fires | `SnipeEnemy` runs since `9a95dae`: it needs the enemy in sight for its whole aim time, and fails when the enemy is hidden. |
 | A boss's stage scene picks the wrong part | `getstage` answers `Brain::stage` since `9a95dae`; the stage moves only on `gotonextstage` and `gotostage` in its state machine. |
 | Characters don't follow a path | Since `578ec73` `followpath` and `blindlyfollowpath` walk characters along node chains. Does the path name an entity? (`missing_targets` in `--arena-script-check`.) `ARENAVM_TRACE_FACE=<name>` prints the character's origin every frame. |
+| Enemies stand still at a level's start, then all act at once | A script's `level_ai(0)` holds every character until `level_ai(1)` (since `2d3e1ae`); a holodeck lesson holds them while its grid fades. A script that never says `level_ai(1)` leaves them held. |
+| A face snarls or gapes, or keeps an expression after a line | Since `c07ec7f` a line's expressions end at the next whole one, `MORPH_Base`/`exp_Base` or the line's end. The face trace after the line should show no shapes left but blinks and what scripts set; shapes a script's `morph` set stay until `unmorph`. |
+| A shape looks wrong | Pin it alone: `ARENAVM_MORPH="<shape> 1" ARENAVM_LOOK=<name> ARENAVM_FOV=5 --capture out.png`; `ARENAVM_TRACE_SHAPES=1` with the face trace reports its vertices, moves and bones (`=vertices` for every vertex). The common `c-t` shape lifting the lips is the original's own animation. |
 | A mouth doesn't move | `ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> --arena-script-check`: `shapes in rig 0` means its morph files didn't load; `lip -` means the line had no `.lip`. For a look, `ARENAVM_LOOK=<name> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400` with `--capture`. |
 | A character pops in or out | A fade should blend (since `1473278`); below 0.05 opacity it is not drawn. Opacity isn't in the dump; capture the moment with `ARENAVM_LOOK=<name> ARENAVM_CAPTURE_EVERY=60 --capture`. |
 | In the game | The F8 dump lists every character with its state, and since `3947729` its position and mesh height (`at x y z, mesh z lo to hi`). |

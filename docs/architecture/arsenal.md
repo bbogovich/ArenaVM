@@ -17,7 +17,9 @@ per shot, clip size, starting ammunition, range, spread, damage, regeneration, m
 melee, `loopfire` (the clip keeps going while held) and `maxchargetime` (held to charge). A weapon
 with no firing mode is a tool (the tricorder). `hasmodes` gives the tricorder's view modes
 (`PlayerWeapon::view_modes`, since `ca3e78e`), and `hasscanner` marks a weapon whose fire scans
-(`PlayerWeapon::scanner`, since `425d449`).
+(`PlayerWeapon::scanner`, since `425d449`). Since `cda5733` four more lines are read for the
+zoom: `setzoomfov` (`zoom_fov`), `setstartzoom` and `setendzoom` (`zoom_range`: widest,
+narrowest) and `setzoomtime` (`zoom_time`).
 
 Ammunition lives in named pools (`Arsenal::ammo`) shared between weapons; each weapon keeps its
 own clip (`Arsenal::clips`). Pools are capped at `MAX_AMMO` = 400, a provisional figure: the
@@ -59,6 +61,34 @@ The hands play the weapon's own clips: `putaway` before the next weapon's `raise
 `charge_idle`, `anim` hand-ons, and the no-ammunition clips. `Arsenal::held`, `firing`,
 `charging`, `lowering` and `dry` carry the state between `pull_trigger`, `shoot` and `tick_view`.
 Feature page: [weapon animations](../features/weapon-animations.md).
+
+### Aim, zoom and holster
+
+Since `cda5733` ([aim and zoom](../features/aim-zoom.md),
+[lean, holster and pause](../features/lean-holster-pause.md)):
+
+| Piece | What it does |
+|---|---|
+| `Arsenal::aiming` | Set by the game loop while `+aim` is held and the player can fight |
+| `Arsenal::step_zoom` | The hands' `setzoomstage a b …` event (from `apply_event`): a new list starts from none; each event moves `zoom_stage` to the next of its fields of view, then back to none (**assumed**) |
+| `Arsenal::end_zoom` | The hands' `endzoom` event; also called by `tick_view` whenever the hands change |
+| `Arsenal::zoom_fov` | 0 with no weapon, holstered or lowering hands; else the narrower of the weapon's `zoom_fov` while aiming and the stage's fov, clamped into `zoom_range` when it is given. Horizontal across 4:3. The game loop draws with it and shows `zoomhud`; `tick_view` hides the hands while it is above 0 |
+| `Arsenal::holstered` | Turned over by `+holster` and by a script's `holster` to `$player` (`player_command`). `tick_view` wants no hands while it is set, so `putaway` plays; `pull_trigger` fires nothing; a view mode ends |
+| `Arsenal::choose` | Takes out the weapon in a slot and clears `holstered`; `select`, `cycle`, the number keys and the drive's `weapon` all go through it |
+
+```mermaid
+flowchart LR
+    AIM["+aim held"] --> A["Arsenal::aiming"]
+    EV["hands' setzoomstage"] --> SZ["step_zoom → zoom_stage"]
+    EZ["hands' endzoom; hands change"] --> E0["end_zoom"]
+    A & SZ & E0 --> ZF["zoom_fov"]
+    ZF --> LOOP["game loop: fov, zoomhud"]
+    ZF --> HID["tick_view: hands hidden"]
+    HO["+holster, $player holster"] --> H["holstered"]
+    CH["choose (select, cycle, keys, drive)"] -->|clears| H
+    H --> TV["tick_view: putaway / raise"]
+    H --> PT["pull_trigger: no fire"]
+```
 
 ### Effects and sounds
 
@@ -143,7 +173,8 @@ Armour takes harm first (`Arsenal::absorb`). A terminal gives health, armour or,
 
 `player_command` handles script commands aimed at the player entity before any other handling:
 `give` (a weapon), `use` (select one), `take`, `isplayeronground` (since `425d449`, from
-`World::player_grounded`), and others listed in the source. It returns `None` for anything else.
+`World::player_grounded`), `holster` (since `cda5733`: puts the weapon away or brings it out),
+and others listed in the source. It returns `None` for anything else.
 
 ### Harm to the player
 
@@ -156,8 +187,9 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 
 | Symbol | Role |
 |---|---|
-| `Arsenal` | Weapons, current, ammo pools, clips, armour, flags (`no_damage`, `immobile`), viewmodel entity, eye and aim, shots and hits; hands' state `held`, `firing`, `charging`, `lowering`, `dry` |
-| `PlayerWeapon`, `Mode` | A weapon, its three modes (`MODE3`: no-ammunition beam), view modes and `scanner` (`hasscanner`); `Mode::loopfire`, `max_charge` |
+| `Arsenal` | Weapons, current, ammo pools, clips, armour, flags (`no_damage`, `immobile`), viewmodel entity, eye and aim, shots and hits; hands' state `held`, `firing`, `charging`, `lowering`, `dry`; since `cda5733` `holstered`, `aiming`, `zoom_stage`, `zoom_stages` |
+| `PlayerWeapon`, `Mode` | A weapon, its three modes (`MODE3`: no-ammunition beam), view modes and `scanner` (`hasscanner`); since `cda5733` `zoom_fov`, `zoom_range`, `zoom_time`; `Mode::loopfire`, `max_charge` |
+| `Arsenal::zoom_fov`, `step_zoom`, `end_zoom`, `choose` | The fov the zoom wants (0: none); a zoom stage stepped or ended; a weapon chosen, raising holstered hands (since `cda5733`) |
 | `read_weapon`, `give_weapon`, `weapon_path` | Weapon definitions to `PlayerWeapon` |
 | `Arsenal::give`, `select`, `cycle`, `loaded`, `reload`, `absorb` | Inventory operations |
 | `pull_trigger`, `shoot`, `trace`, `ray_box` | Firing and hit tests; `shoot` takes the mode a clip's `shoot MODEn` names; `trace`'s margin past the world sweep (2, or 48 for volumes); the sweep is `shot_sweep` since `3b6cc31` |
@@ -165,7 +197,7 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `release_charge`, `reload_view`, `play_view`, `view_shoots`, `clip_hands_on` | Charged shots; reloading with the hands' clip; playing the hands' clips |
 | `change_view_mode` | The tricorder's `changemode`: next usable view mode, then none |
 | `Round`, `read_round`, `Flying`, `launch`, `tick_flying` | Projectiles; `Round::explosion` and `Round::mark`, `Flying::id` and `Flying::shown` for their effects |
-| `tick_view` | Hands on screen: put away, raise, idle, dry, release; ends a view mode |
+| `tick_view` | Hands on screen: put away, raise, idle, dry, release; ends a view mode; since `cda5733` no hands while holstered, the zoom ended when the hands change, the hands hidden while zoomed |
 | `fx::Fx`, `fx::Shot` | Effects and emitters alive; the last shot, for the clip's effects |
 | `fx::clip_event`, `weapon_fire`, `launch`, `burst`, `mark`, `tick`, `draws` | Effects of clip events, characters' shots, projectiles, explosions and marks; each step; what to draw |
 | `fx::read_spawn`, `Spawn` | A `( ... )` block's settings |
@@ -183,6 +215,15 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
 pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, named: Option<&str>);  // named: "MODE1".."MODE3"
 pub fn reload_view(world: &mut World, assets: &mut Assets) -> bool;   // false: nothing to reload
 pub fn change_view_mode(world: &mut World);
+// since cda5733
+pub struct PlayerWeapon { /* … */ pub zoom_fov: f32, pub zoom_range: (f32, f32), pub zoom_time: f32 }
+pub struct Arsenal { /* … */ pub holstered: bool, pub aiming: bool, zoom_stage: usize, zoom_stages: Vec<f32> }
+impl Arsenal {
+    pub fn choose(&mut self, slot: usize);           // also clears holstered
+    pub fn zoom_fov(&self) -> f32;                   // horizontal across 4:3; 0: no zoom
+    pub fn step_zoom(&mut self, stages: Vec<f32>);   // a setzoomstage event
+    pub fn end_zoom(&mut self);                      // an endzoom event, or the hands changing
+}
 pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool);
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32);
 pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, skip: usize)
@@ -238,4 +279,7 @@ pub enum Shape {
 | A shot stops on something nothing draws | Before `3b6cc31` clip brushes stopped shots (`m1l1a`'s power coupling 2 behind a moveclip). Now only solid brushes, inline models and bodies stop them; see [shots and clip brushes](collision-movement.md#shots-and-clip-brushes). |
 | The scan shows nothing | The weapon in hand must have `hasscanner` and its primary fire must be running; the thing must be an open puzzle or have an `archetype` with `Description1`, and lie before the first wall within 640 units. `ARENAVM_DRIVE` prints `scan … on …` as the target changes. |
 | Harm seems too high or low | The skill level: `skill` in `settings.cfg` (0–3) and `SkillLevel-PlayerDamage` in the gameplay database; falls are never scaled. |
-| Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, zoom, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |
+| Aim doesn't zoom | Only a weapon with `setzoomfov` zooms (the sniper rifle); aim is read only while the player can fight. `ARENAVM_PRESS="1 +aim 3"` with `--capture` shows it without hands. |
+| The zoom stays on, or a stage is skipped | Each `setzoomstage` event steps once; `endzoom` (the put-away clip) or a weapon change ends it. `ARENAVM_TRACE_WEAPON=1` prints each clip the hands start. |
+| The hands are gone and nothing fires | `Arsenal::holstered`: press holster again, or choose a weapon. A script's `$player.holster` turns it over too. |
+| Weapon details missing | Not done: charge time changing the shot, spread patterns on multi-shot weapons, slower turning while zoomed, knockback, `changeidle`; dynamic lights, swipes, beam segments; projectile models (grenades, torpedoes); the tricorder's radar and screen skins, and its minigames (known gaps). |

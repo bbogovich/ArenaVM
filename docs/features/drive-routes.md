@@ -16,6 +16,13 @@ Routes are kept in `scripts/drives/` on the code branch: the first three trainin
 taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming hook
 (`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled.
 
+Mission 2 followed: `m2l1-sfa` (`9b80be6`, with `ARENAVM_CHOICE=1` for the career question) plays
+to `m2l2-sfa` in the real loop, so **`m2l1` to `m2l2` works end to end**; `m2l2-sfa` (`15e583d`,
+with `ARENAVM_AIM`) is driven as far as the barracks junction panel, whose eleven-strong spawn
+wave kills the player there; and `ent-deck8-visit1` (`ca64ba5`, with `ARENAVM_AIM`) plays the
+first Enterprise visit from its arrival to the holodeck lesson in `ent-training_weap1`, which is
+not finished there yet.
+
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
 with a clear shot at a target; `--arena-route-check` (since `463cf5b`) prints the way a character
@@ -40,7 +47,7 @@ only by the staged visit check, which teleports to triggers and kills targets di
 
     | Step | Does |
     |---|---|
-    | `go x y [z] [jump\|crouch]` | Walk to the point (within 20 units), facing it, and up or down to height z if given; with `jump` it jumps whenever on the ground, with `crouch` it stays crouched. Gives up after 30 s of free play |
+    | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it, and up or down to height z if given; with `jump` it jumps whenever on the ground, with `crouch` it stays crouched. With `scene` (since `9b80be6`) the step is also done when a scene takes hold of the player on the way, so a `skip` can follow. Gives up after 30 s of free play |
     | `face x y z` | Turn to look at the point |
     | `climb x y z` | Push towards x y looking up (or down) until the feet are within 12 units of height z: ladders |
     | `tp x y z` | Put the player's feet there, at rest |
@@ -61,7 +68,8 @@ only by the staged visit check, which teleports to triggers and kills targets di
     jumps at every touch of the ground for its whole leg, so a route reaches the take-off point
     with a plain `go` first. Each mission 1 route ends with `level <next map>`, so routes can be
     run one after another in one run, carrying the inventory as a player would; `m1l2a`'s weapon
-    slots assume it was entered from `m1l1c`. The route-writing rules are in
+    slots assume it was entered from `m1l1c`. Since `9b80be6` the words after the point may come
+    in any order (`go x y crouch scene`). The route-writing rules are in
     [workflows](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).
 
 3. **Each frame.** While the game isn't paused, `run` hands `Drive::tick` what it can see
@@ -128,7 +136,7 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`), `m2l2-sfa.drive` (since `15e583d`) |
 
 ## Why
 
@@ -180,6 +188,30 @@ flowchart LR
   out of the player's way (`bf08712`); see [characters on lifts](characters-on-lifts.md). Two
   drive additions came with them: `fire … crouch`, as `m1l2b`'s generator 1 power cup can only
   be hit crouched, and the route check (`463cf5b`).
+- **Mission 2 and the first Enterprise visit, the same way.** Each stop was an engine gap, fixed
+  in its own commit:
+    - `m2l1`'s turbolifts (`75ee751`, `9b80be6`): the doors' directions and the cab panels'
+      destinations are map `uservar` keys that `getfloatvar`/`getstringvar` didn't read; the cab
+      panel's trigger volume stayed where the map put it when the cab moved; the script reads
+      vector components as `vec_x`; and the lecture hall lift turns its cab 180 degrees on a
+      `script_origin` whose map angles were ignored, with bound cabs neither turning nor colliding
+      turned ([level scripts](../architecture/level-scripts.md#bound-entities-and-turning-lift-cabs)).
+      The route's `go … scene` ends a walk when the Tuvok scene takes the player, so `skip`
+      follows.
+    - `m2l2`'s first lift (`83d2152`): its doors are bound to the cab and slid open by a script
+      move, which the bind put back every frame, shutting the player in.
+    - Deck 8's visit 1 (`4b6d8cc`, `ca64ba5`): `waitforplayer` returned at once, so the visit
+      loaded no objectives; and the holodeck lesson starts when the player touches the rifle on its
+      stand, a scripted model with a touch thread and no trigger volume.
+    - The lesson in `ent-training_weap1` (`2d3e1ae`): `level_ai(0)` was ignored, so the six
+      mercenaries fired from the first frame and killed a player standing at the start in about
+      4 s ([actors](../architecture/actors.md#state-machines)).
+
+  What stops the routes now is the fighting, not the engine: `m2l2`'s barracks wave of eleven
+  kills the player at the panel, and in the lesson the five mercenaries out of sight need a route
+  that hunts them. Characters fire a lot (about 20 shots a second between six, at a fixed 50%
+  accuracy), so fights in the open are short. A dead player leaves the game paused on the
+  mission-failure screen, which looks like a stall in the drive's output.
 - **The boss with the aiming hook.** `m1l3`'s route takes the i-mod and fires while
   `ARENAVM_AIM` keeps the boss in view; the boss dies in about 15 s and the arena's nodes and
   panels are never needed. Its definition gives it adaptive armour, which isn't modelled and whose
@@ -201,6 +233,9 @@ flowchart LR
 | The same with `m1l2b-borg_sphere`, arriving from `m1l2a` | The main lift carries all three down; generator 1 done at 102 s (its power cup shot with `fire … crouch`), generator 2 at 197 s; `m1l2c-borg_sphere` loaded (about 260 s) |
 | The same with `m1l2c-borg_sphere`, chained from `m1l2b` | Generator 3's power cup shot through a window; generator 3 done at 90 s; `m1l3-borg_boss` loaded. Started directly, the second visit isn't set up and the field blocks the corridor |
 | `ARENAVM_AIM=1` and the same with `m1l3-borg_boss`, chained into `m2l0-sfa.drive` | The boss dies in about 15 s; `m2l0-sfa` loaded; both its scenes skipped; `m2l1-sfa` loaded |
+| `ARENAVM_CHOICE=1 ARENAVM_DRIVE=@scripts/drives/m2l1-sfa.drive arenavm --data <discs> --map m2l1-sfa --frames 200000` | The conversation, the right-hand lift down, the Tuvok scene skipped, the lecture hall lift (its cab turned) up to the headmaster, Telsia's call and the courtyard scene; choice 1 taken; `m2l2-sfa` loaded |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive arenavm --data <discs> --map m2l2-sfa --frames 200000` | The lift's doors open at the bottom; both hallway waves, Korban's vent, the flame-jet shaft (crouched); `RepairDoorBarracks` completes at the junction panel. The barracks wave then kills the player (the drive appears to stall on the mission-failure screen) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
 | `arenavm --data <discs> --arena-sight-check "<map> x y z 512 [hx hy hz]"` | A count of places with a clear shot, then the nearest, `, crouched` where only a crouched body fits |
 | `arenavm --data <discs> --arena-floor-map "<map> x0 y0 x1 y1 32 ztop"` | A grid of depths, `#` and `.` |
@@ -214,6 +249,10 @@ changed only docs and a route, and relied on the gate run at `8a7088c`). `b55f4d
 into `m1l2a` and on into `m1l2b` in one run, and `m1l2b` from its `m1l2a` arrival into `m1l2c`;
 `a8a73cd` ran `m1l2b` into `m1l2c` and `m1l3` into `m2l0` and `m2l1-sfa`; all with no teleports
 or god mode. Those two commits changed only routes and docs; the engine changes they needed
-(`3947729` to `bf08712`) each passed the gate.
+(`3947729` to `bf08712`) each passed the gate. `9b80be6` ran the `m2l1` route to
+`m2l2-sfa`; `83d2152` and `15e583d` the `m2l2` route to the barracks panel;
+`4b6d8cc`, `ca64ba5` and `2d3e1ae` the deck 8 route into the lesson. The engine commits passed the
+gate; `15e583d` changed only a route and docs. The `m2l2` routes were planned with
+`--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

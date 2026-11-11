@@ -100,6 +100,19 @@ choice is **inferred**, the game code holding the real one. `Ui::draw_screen` dr
 itself; the game loop's `show_loading` shows it for one frame before each level load. Feature
 page: [loading screens](../features/loading-screens.md).
 
+### HUD screens: the scope and the pause sign
+
+`Ui::huds` lists the HUD screens drawn over play: the scripts' (`ui_addhud`, `ui_removehud`) and
+those the game loop sets each frame, the weapon panel (`weaphud<pool>`) and, since `cda5733`,
+`zoomhud` while a weapon's zoom is on and `pausehud` while the `pause` command holds the game
+([aim and zoom](../features/aim-zoom.md), [lean, holster and pause](../features/lean-holster-pause.md)).
+Two drawing rules changed with them:
+
+| Rule | Before | Since `cda5733` |
+|---|---|---|
+| A screen marked `fullscreen` | Filled the window with its fill colour (black), hiding the world | Only when it is a menu; a HUD in `Ui::huds` drawn outside a menu stack (`Ui::draw_menu` with no depth) goes over the world. The zoom scope is one |
+| An image whose first stage blends as a filter (`filter`, or the double filter) | Drawn as an opaque picture | `Ui::image` turns each pixel black with an opacity of how much it darkens: `1 − brightness` for a filter, `1 − brightness / 0.5` for a double filter (mid grey leaves what is under it). The scope's scan lines |
+
 ### Widgets that test settings
 
 Since `1bedc2a` three widget keys are read. `cvarvisibility <cvar> <value> [op]`
@@ -169,6 +182,7 @@ have. Used for every script, menu and string file.
 | `Settings::add_secrets`, `SECRETS_TAKEN` | `ui.rs` | Collectibles counted once each into `g_secretcount`; the list kept as `arenavm_secretstaken` (since `1bedc2a`) |
 | `Condition`, `Condition::holds`, `Widget::shown_if`, `disabled_if`, `disabled_fg` | `ui.rs` | `cvarvisibility`, `cvarcheckdisable`, `disabledfgcolor` (since `1bedc2a`) |
 | `Stats` | `ui.rs` | What the HUD reads; `secrets_found`, `secrets_total` since `1bedc2a` |
+| `Ui::huds`, `Ui::draw_menu` (private), `Ui::image` (private) | `ui.rs` | HUD screens shown (`zoomhud`, `pausehud` since `cda5733`); a full-screen HUD drawn over the world; filter-blend images as darkening |
 | `game_text` | `ui.rs` | Windows-1252 decoding |
 | `add_to_controls`, `add_to_game_options` | `ui.rs` | ArenaVM's two additions |
 | `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD` | `bindings.rs` | Key slots; `DEFAULTS` covers every command on the controls screen (since `e85bff1`) and every pad button but Start (since `6703a32`) |
@@ -239,4 +253,6 @@ pub fn game_text(bytes: &[u8]) -> String;
 | A default key does two things | It shouldn't: `every_command_on_the_screen_has_a_key_and_no_key_does_two_things` checks the defaults, reserved keys included. |
 | A menu model is black or a solid block | Check its layers' blends in `stage_image`: added layers take brightness as alpha, opaque ones drop alpha. |
 | The wrong loading screen | `Ui::loading_screen` tries the name cut shorter; the training levels get `loading-ent` and `m6-exterior` `loading-m6` (known). |
+| The world goes black behind a HUD | A HUD marked `fullscreen` is drawn over the world since `cda5733`; before, it filled the screen as a menu does. Check the screen is in `Ui::huds` (the overlay's `menus:` line lists open menus, not HUDs). |
+| A HUD image is a solid block | A filter-blend image should darken by its brightness since `cda5733`; an additive one takes brightness as alpha; check the shader's first stage's blend. |
 | Known gaps | Video and audio settings do nothing; movement and look sticks are fixed to left and right; menu models are unlit and ignore `visibilityProperty`; multimatch isn't supported. |

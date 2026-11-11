@@ -208,6 +208,18 @@ flowchart TD
 Before `7d1539a` the tricorder's tint was an absolute sprite 24 units across, added only when
 the hands were drawn; a quad fitted to the view covers any window shape and needs no hands.
 
+### The player's view: zoom and lean
+
+Since `cda5733` the camera the game loop gives `Scene::draw` changes in two ways
+([aim and zoom](../features/aim-zoom.md), [lean, holster and pause](../features/lean-holster-pause.md)):
+
+| Change | How |
+|---|---|
+| Zoom | `Camera3D::fovy` for the player's view is `player_fovy`: the weapon's zoom fov, horizontal across 4:3 and turned into a vertical one as a scene camera's is, eased in over the weapon's `setzoomtime` (0.2 s if none, **assumed**). The hands aren't drawn while zoomed; the scope is a HUD screen ([interface](ui.md#hud-screens-the-scope-and-the-pause-sign)) |
+| Lean | The eye is moved aside by the lean offset, and `Camera3D::up` is the world's up turned about the facing by the lean roll; the hands, drawn from `Arsenal::eye` and `Arsenal::rotation`, move and roll with it. A scene camera keeps the world's up |
+
+Nothing in `Scene` changed: both are the camera it is handed.
+
 ### Culling and draw counts
 
 `draw_batch` culls a batch by the view frustum (its bounds, then each part's) and by the BSP
@@ -246,6 +258,7 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `Scene::draw_effects`, `effect_layers` | `render.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
 | `Scene::has_shader` | `render.rs` | Whether the game's shaders define a name (the view-mode tint) |
 | `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite, beam or (since `7d1539a`) `Quad` by its four corners, colour |
+| `player_fovy`, `lean_offset`, `lean_roll` (in `run`) | `arena/viewer.rs` | The player's vertical fov eased to a weapon's zoom; the leaned eye and the roll of the camera's up (since `cda5733`) |
 | `World::shown_view_mode`, `World::full_bright` | `arena/script/world.rs` | The view mode showing; whether it draws the world unlit at full brightness (since `7d1539a`) |
 | `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
 | `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |

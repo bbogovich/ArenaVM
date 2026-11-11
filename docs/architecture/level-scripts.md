@@ -32,6 +32,11 @@ runs once before the first test, and `break` and `continue` work in it (`continu
 test). Until `3801d26` the compiler didn't know `do`, compiled the word as an expression and
 the trailing `while` as a loop with an empty body, which spun until cut short by `BUDGET`.
 
+Since `75ee751` a name ending `_x`, `_y` or `_z` that isn't a variable itself reads that component
+of the vector variable before it (`Parser::load`: `vec_x` compiles as `vectorgetx(vec)`). The
+Academy's turbolift script reads positions this way; before, the name compiled as unknown (0)
+and the lift warped the player to the map's origin.
+
 ### Running
 
 ```mermaid
@@ -95,17 +100,33 @@ the worklist printed by `--arena-script-check`.
 | `level.` or none | This level only | Level state |
 
 `World::vars` picks the map and key. Added in `ce446af` ("Game variables last the whole game").
+
+An entity's own variables (`setfloatvar`, `getfloatvar` and their string and vector kinds) live on
+the entity. Since `75ee751` reading one that no script has set falls back to the map's key of
+that name (`Ent::keys`), as a float, text or three-number vector: the turbolift doors' direction
+and the cab panels' destinations are the map's `uservar1` to `uservar4` keys. Before, they read
+0 or empty, so both doors slid the same way and the panels sent the cab nowhere.
 Saves from before keep working: their variables are sorted into the two scopes by name. Feature
 page: [game variables](../features/game-variables.md).
 
 ### Triggers
 
-`World::tick` moves entities with queued motion, keeps bound entities at their offset, then tests
-trigger volumes against the whole body (feet to head, the profile's `body` height). Use triggers
+`World::tick` moves entities with queued motion, keeps bound entities with what they are bound to
+([below](#bound-entities-and-turning-lift-cabs)), then tests trigger volumes against the whole body (feet to head, the profile's `body` height). Use triggers
 (`trigger_use`, `trigger_useonce`) answer the Use key from 64 units; others from 15. Touch,
 use and fire threads start; `fire` follows `target` names and asks for a map on
 `trigger_changelevel`, as `map$spot` when the trigger names a spawn spot. See
 [use selection](../features/use-selection.md) and [lifts and riders](../features/lifts.md).
+
+Since `75ee751` a trigger's volume goes with its entity: the test shifts the volume by how far
+the entity has moved from where the map put it (`origin − start_origin`), so a panel bound to a
+lift's cab can be used at the cab's other stop.
+
+Since `ca64ba5` a thing with a touch thread (`ontouch`) and no trigger volume (a scripted model,
+such as the rifle on its stand that starts deck 8's holodeck lesson) is touched by the player too:
+when the player's body (15 units round the feet, feet to head) meets its `setsize` box, or a box
+16 units round its origin when it has none (**assumed**), its thread starts with the player as
+activator, once per entry, as a trigger's does. Before, only trigger volumes ran touch threads.
 
 Since `8f87d91` touch triggers (`trigger_once`, `trigger_multiple`) read two `spawnflags` bits,
 both **inferred** from how the maps use them:
@@ -170,6 +191,29 @@ not characters can travel a spline path (`followpath`, `Ent::follow`); `World::t
 first, at the path nodes' speeds. Characters take `followpath` and `blindlyfollowpath` in
 `acting::command` instead and walk the node chain (since `578ec73`, see
 [actors](actors.md#paths)).
+
+### Bound entities and turning lift cabs
+
+`bind` keeps an entity at an offset from another (`Ent::bound`: parent and offset in the
+parent's frame); `World::tick` puts it back there after the parent moves. Three changes let the
+Academy's turbolifts run (`9b80be6`, `83d2152`):
+
+| Change | How | Why it was needed |
+|---|---|---|
+| A `script_origin` starts at its map angles | `World::new` gives `script_origin` entities the rotation of their `angles` (or `angle`) key (`map_angles`); other entities' angles are read elsewhere | `m2l1`'s lecture hall cab turns 180 degrees between stops by turning the pivot it is bound to; `getangles` read 0, so the pivot never turned |
+| A bound entity turns as its parent turns | `Ent::bound_turn` holds the parent's rotation when last followed (set by `bind`); when the parent has turned since, the child turns by the difference. Kept in saves (`EntState::bound_turn`; older saves load unturned) | The cab stayed facing one way while its pivot turned |
+| A bound, turned inline model collides turned | `Ent::placed` turns its collider by its rotation about where the map put it (`Collider::placed`, [collision](collision-movement.md#turned-inline-models)), cached per rotation (`Ent::turned`); `World::colliders`, `solid_at` and the rider test use it. Spinning props and unbound entities stay translated only | The turned cab's back wall stood across the doorway at the top |
+| A bound entity follows its own script move | While a bound entity has motion under way (`Ent::motion`), its bind offset is recomputed from where the move has taken it, instead of the move being undone | `m2l2`'s first lift binds its north doors to the cab, then slides them open with a script move; they never moved, and the player was shut in at the bottom |
+
+```mermaid
+flowchart TD
+    P["parent moved or turned"] --> M{"child on a script move?"}
+    M -->|yes| H["offset = parent⁻¹ · (child − parent): it stays where the move took it"]
+    M -->|no| O["child = parent + parent rotation · offset"]
+    H & O --> T{"parent turned since bound_turn?"}
+    T -->|yes| R["child rotation turned by the difference; bound_turn updated"]
+    R --> C["Ent::placed: collider turned about start_origin (cached)"]
+```
 
 ### Scene cameras
 
@@ -290,6 +334,15 @@ otherwise the default start (the one with no `targetname`). It queues that start
 gives the eye and facing. The game loop and every headless check arrive through it. Feature page:
 [spawn spots](../features/spawn-spots.md).
 
+Since `4b6d8cc` `waitforplayer` waits (`Wake::Condition("player")`) until the level's first frame
+has run, as the player appears only after it, so the start's thread sees what `main` set up.
+On `ent-deck8` the start's `justLoadedDeckThread` loads the visit's objectives by the visit
+number `main` sets; returning at once, it loaded the objectives of visit 0 and visit 1 showed
+none.
+
+Since `2d3e1ae` `level_ai(0)` holds every character's AI and `level_ai(1)` lets it go
+(`World::ai_held`; [actors](actors.md#state-machines)). Before, it was in `LATER` and ignored.
+
 ### Deaths and spawners
 
 `killthread`, `setgroupid` and `groupdeaththread`, whether from the map or a script, are entity
@@ -382,6 +435,12 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::skill`, `player_damage_scale`, `set_skill` | `world.rs` | The skill level scripts read; the harm scale it gives (since `33c204b`) |
 | `World::solid_at` | `world.rs` | Solid entities at given points: what holds a driven player up |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
+| `getfloatvar`, `getstringvar`, `getvectorvar` in `Binding::method`; `Ent::keys` | `world.rs` | An entity's variable, or the map's key of that name when unset (since `75ee751`) |
+| `Parser::load` | `lang.rs` | A name as a value; `name_x`/`_y`/`_z` as a vector's component (since `75ee751`) |
+| `Ent::bound`, `Ent::bound_turn`, `Ent::turned`, `Ent::placed`, `Ent::solid_shape`, `map_angles` | `world.rs` | What an entity is bound to and the parent's rotation when last followed; its collider turned to its rotation, cached; a `script_origin`'s map angles (since `9b80be6`; own moves while bound since `83d2152`) |
+| `Ent::on_touch`, `Ent::size` | `world.rs` | A touch thread on a thing with no volume, touched by the player against its `setsize` box or 16 units round it (since `ca64ba5`) |
+| `World::ai_held` | `world.rs` | `level_ai(0)`: every character's AI held (since `2d3e1ae`) |
+| `Wake::Condition("player")` | `world.rs` | `waitforplayer` until the level's first frame has run (since `4b6d8cc`) |
 | `LATER`, `PLACED_BASE` | `world.rs` | Deferred commands; batch ids of placed models |
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
 | `parse_camera_path`, `sound_length`, `sound_path` | `world.rs` | `.cam` paths; sound length from headers; localised dialogue paths |
@@ -473,7 +532,13 @@ impl Ent {
     pub fn required(&self) -> Vec<String>;   // requiredentity names, lower case (be65fb2)
     pub fn is_call_volume(&self) -> bool;
     pub fn destination_of(&self) -> Vec3;    // where a move under way ends
+    pub(super) fn solid_shape(&self) -> Option<Collider>;   // its collider where it stands, turned if bound (9b80be6)
+    fn placed(&self, shape: &Collider, at: Vec3) -> Collider;
 }
+pub struct Ent { /* … */ pub(super) bound: Option<(usize, Vec3)>, pub(super) bound_turn: Quat,
+                 pub(super) turned: RefCell<Option<(Quat, Collider)>> }
+pub struct World { /* … */ pub ai_held: bool }   // level_ai(0) (2d3e1ae)
+fn map_angles(e: &BTreeMap<String, String>) -> Quat;   // `angles` or `angle`, for script_origin
 // acting.rs
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize>;
 pub fn show_prop(world: &mut World, id: usize);   // since 09d4e3d
@@ -511,6 +576,14 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | A script's comparison of a target name never matches | `getTargetName` answers `$name` since `bde9ede`; `getRawTargetname` the bare name. |
 | A lift waits for ever | Its call volume needs everyone its `requiredentity` names (since `be65fb2`): the dump's trigger line ends `, needs <names>`. Each must stand in the volume; a character that can't reach the lift's helper nodes holds it. |
 | A lift stops past or short of its floor | Since `3947729` a repeated `moveto` is measured from where the move under way ends. |
+| A lift's doors both slide the same way, or its panel sends it nowhere | The script reads the map's `uservar` keys with `getfloatvar`/`getstringvar`; since `75ee751` an unset variable falls back to the key. The F8 dump lists an entity's keys. |
+| A panel on a lift works only at one stop | Since `75ee751` trigger volumes move with their entity; before, the volume stayed where the map put it. |
+| The player is warped to the map's origin | A `vec_x` read compiled as unknown before `75ee751`; `--arena-script-check` lists unknown names. |
+| A cab turns but its walls block the doorway, or it doesn't turn | Is it bound to a `script_origin` (which starts at its map angles since `9b80be6`)? Bound inline models turn and collide turned since `9b80be6`; a drive's `go` that gives up prints the solid entities just ahead (`World::solid_at`, which tests the turned shape). |
+| Doors bound to a lift don't open | Since `83d2152` a bound entity's own script move isn't undone by the bind. |
+| A start thread runs before `main` has set things up | `waitforplayer` waits for the first frame since `4b6d8cc`; a thread that doesn't call it still runs at once. |
+| Touching a scripted model does nothing | Since `ca64ba5` things with an `ontouch` thread and no volume are touched against their `setsize` box or 16 units round them; a hidden or removed one isn't. |
+| Enemies fire from the first frame of a lesson | `level_ai(0)` is acted on since `2d3e1ae`; `ARENAVM_TRACE_SOUND=1` shows when fire starts. |
 | A route between two places is unknown | `--arena-route-check` prints the path-node route as `go` lines (since `463cf5b`). |
 | Night vision does nothing, or the world is unlit | `World::night_vision` and `full_bright`; the dump's `view mode:` line. A missing `global/viewmodes.txt` leaves `view_mode_defs` empty: night vision then tints but isn't full bright. |
 | Something shows only through the tricorder | It has a `viewmode`: it is drawn only while `World::view_mode` matches. `ARENAVM_TRACE_WEAPON=1` prints the mode in use and those available. |

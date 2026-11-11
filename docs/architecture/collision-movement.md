@@ -131,6 +131,20 @@ is not a place to stand in sight: in `m1l1a` it showed power coupling 1's shaft 
 standing place outside, and the crawlway was found instead
 ([workflows](../workflows/index.md#finding-where-a-player-can-shoot-a-target-from)).
 
+### Turned inline models
+
+Until `9b80be6` a moving inline model (a door, a lift cab) collided only moved: its collider was
+the map's shape translated (`Collider::translated`). `m2l1`'s lecture hall cab turns 180 degrees
+on its pivot between stops, so its back wall, drawn turned, still collided where it started,
+across the doorway. `Collider::placed(pivot, origin, rotation)` now gives the shape turned about
+`pivot` and moved so `pivot` lands on `origin`. Each convex hull is turned as it is: a turned
+plane still bounds a turned convex hull, so each plane's normal is turned and its distance
+moved, with no need to rebuild the hull from its corners; the hull's box is the box round its
+turned corners, a little loose. With no turn it is the plain translation. The script world uses
+it only for entities bound to something that turns, caching the turned shape per rotation
+(`Ent::placed`; [level scripts](../architecture/level-scripts.md#bound-entities-and-turning-lift-cabs)),
+as turning shapes every frame for spinning props would be too slow.
+
 ### Shots and clip brushes
 
 The player's collision world holds clip brushes as well as solid ones: brushes that stop bodies
@@ -180,6 +194,7 @@ flowchart LR
 | `World::clip_only` (private) | `collision.rs` | Per static hull: a clip brush that isn't solid (since `3b6cc31`) |
 | `World::set_dynamic`, `set_bodies`, `set_body_height`, `crouched`, `room_for` | `collision.rs` | Per-frame layers and the body |
 | `Collider` | `collision.rs` | One movable shape: `model`, `triangles`, `box_bounds`, `translated`, `contains`, `touches`, `rider_feet` |
+| `Collider::placed`, `Hull::turned` (private) | `collision.rs` | A movable shape turned about a pivot and moved; one hull's planes and box turned (since `9b80be6`) |
 | `Trace` | `collision.rs` | Fraction, end, normal, start/all solid |
 | `PLAYER_HALF`, `PLAYER_CENTER`, `SKIN` | `collision.rs` | Body box constants (Alice's 56-unit body; EF2 overrides the height) |
 | `Player` | `movement.rs` | Feet, velocity, grounded, `ladder: Option<f32>`, `landings`, `landing_speed`, swimming |
@@ -206,6 +221,10 @@ impl World {
     pub fn set_body_height(&self, height: f32);       // a Cell: callable through &World
     pub fn crouched(&self) -> bool;
     pub fn room_for(&self, feet: Vec3, height: f32) -> bool;
+}
+impl Collider {
+    pub fn translated(&self, offset: Vec3) -> Self;
+    pub fn placed(&self, pivot: Vec3, origin: Vec3, rotation: Quat) -> Self;   // turned about pivot, pivot to origin (9b80be6)
 }
 // movement.rs
 impl Player {
@@ -243,4 +262,5 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server in
 | A shot stops in mid-air, or a target behind an invisible wall can't be hit | Since `3b6cc31` shots pass clip brushes that aren't solid. Still stopped: is the blocker a solid brush, or an inline model (a forcefield's clip brushes stop shots)? The floor map shows clips as floor or `#`. |
 | A character sees or shoots through a wall | `brain::Context::sees` and `brain::fire` use `shot_sweep`: a clip with no solid contents doesn't block sight. |
 | A prop blocks more than it shows | Vertex-animated props are solid as a box round their resting mesh (known gap). An effect emitter or other model that shouldn't block at all: does its definition's server init say `ghost` or `notsolid`? Since `df6b579` those get no box. `ARENAVM_PROPS=1` prints every prop box as `prop <id> <name> <path>: <min> to <max>`; the drive's `gave up` line names the solid entities ahead. |
+| A turned lift cab's wall blocks its doorway | Since `9b80be6` a bound inline model that has turned collides turned (`Collider::placed`); one that isn't bound, or spins, collides unturned. Check the cab is bound to the pivot that turns. |
 | Where can a player shoot a target from? | `--arena-sight-check "map x y z radius [hx hy hz] [cell]"`; give a half size for a target bigger than a point. No places listed: the way to it is a crawlway, a hole something opens, or a place the check's radius misses (since `df6b579`). |

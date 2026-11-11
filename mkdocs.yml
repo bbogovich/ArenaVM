@@ -76,6 +76,8 @@ nav:
       - "Menus and settings": features/menus-settings.md
       - "Bindings and controls": features/bindings.md
       - "Default controls": features/default-controls.md
+      - "Aim and zoom": features/aim-zoom.md
+      - "Lean, holster and pause": features/lean-holster-pause.md
       - "Developer overlay and debug dump": features/developer-overlay.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
@@ -88,7 +90,7 @@ nav:
       - "Game variables": features/game-variables.md
       - "Spawn spots": features/spawn-spots.md
       - "Death threads and spawning": features/death-threads.md
-      - "Lip-sync and face morphs": features/lip-sync.md
+      - "Lip-sync, expressions and face morphs": features/lip-sync.md
       - "Fading": features/fading.md
       - "Branching dialogue": features/branching-dialogue.md
       - "Script cameras": features/script-cameras.md

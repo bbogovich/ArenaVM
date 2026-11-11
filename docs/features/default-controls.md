@@ -23,17 +23,17 @@ a controller button.
 | `+speed` | Walk instead of run (hold) | Shift | |
 | `+moveup` | Jump; let go of a ladder | Space | |
 | `+movedown` | Crouch (hold) | C | Ctrl |
-| `+leanleft`, `+leanright` | Lean (not acted on yet) | Q, E | |
-| `+aim` | Weapon aim or zoom (not acted on yet) | Mouse 3 | Z |
+| `+leanleft`, `+leanright` | [Lean](lean-holster-pause.md) (hold; since `cda5733`) | Q, E | |
+| `+aim` | [Weapon aim or zoom](aim-zoom.md) (hold; since `cda5733`) | Mouse 3 | Z |
 | `+attackleft`, `+attackright` | Fire, alternate fire | Mouse 1, Mouse 2 | |
 | `+use` | Use; hold for puzzles | F | |
-| `+holster` | Holster the weapon (not acted on yet) | H | |
+| `+holster` | [Holster the weapon](lean-holster-pause.md), or bring it out (since `cda5733`) | H | |
 | `+reload` | Reload | R | |
 | `warpinv 1` to `warpinv 6` | Choose a weapon | 1 to 6 | |
 | `nextinv`, `previnv` | Next, previous weapon | Wheel Up, Wheel Down | |
 | `+objectives_score` | Objectives (hold) | Tab | |
 | `nightvision` | [Night vision](night-vision.md) on or off | N | |
-| `pause` | Pause (not acted on yet; the game menu pauses) | P | |
+| `pause` | [Pause](lean-holster-pause.md), with the pause sign, until pressed again (since `cda5733`) | P | |
 | `ui_quicksave`, `ui_quickload` | Quick save, quick load | F5, F9 | |
 | `messagemode`, `teammessagemode` | Chat (multiplayer; not acted on) | Y, U | |
 | `taunt 1`, `taunt 2` | Taunts (multiplayer; not acted on) | 7, 8 | |
@@ -56,9 +56,9 @@ Esc opens the game menu, or skips a scene that can be skipped, and can't be rebo
 | Y | `+reload` | Reload | |
 | LB, RB | `previnv`, `nextinv` | Previous, next weapon | |
 | Left stick click | `+speed` | Walk instead of run (hold) | |
-| Right stick click | `+aim` | Aim or zoom (not acted on yet) | |
+| Right stick click | `+aim` | Aim or zoom (hold) | |
 | D-pad up | `nightvision` | Night vision | Move between items |
-| D-pad down | `+holster` | Holster (not acted on yet) | Move between items |
+| D-pad down | `+holster` | Holster | Move between items |
 | D-pad left, right | `warpinv 1`, `warpinv 2` | First, second weapon (the tricorder, once given, is usually first) | Move between items |
 | Back (View) | `+objectives_score` | Objectives (hold) | |
 | Start (Menu) | (fixed) | Game menu; skips a scene that can be skipped | Back |
@@ -86,8 +86,9 @@ the game menu; any can be given one on the controls screen.
 5. **The controller in menus.** Menus read the d-pad, the left stick, A, B and Start directly, not
    through the bindings, so binding the d-pad doesn't stop them navigating; the press that closes
    a menu isn't read again by play. Start is never a binding.
-6. **Not acted on.** Lean, aim, holster, pause and the multiplayer commands have keys so the
-   screen is complete, but nothing in play reads them yet.
+6. **Not acted on.** The multiplayer commands have keys so the screen is complete, but nothing
+   in play reads them. Lean, aim, holster and pause were in the same state until `cda5733`
+   ([aim and zoom](aim-zoom.md), [lean, holster and pause](lean-holster-pause.md)).
 
 ```mermaid
 flowchart TD

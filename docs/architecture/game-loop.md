@@ -28,17 +28,18 @@ dressed, one `acting::tick` to pose everyone. `start(level)` makes the camera fr
 
 ```mermaid
 flowchart TD
-    A["input.update; menus pause play<br/>(scripted screens don't)"] --> B["Esc / Start: skip a scene that has<br/>a skipthread, else game menu"]
-    B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings"]
+    A["input.update; ARENAVM_PRESS advanced (real time);<br/>pause key: game_paused, pausehud;<br/>menus pause play (scripted screens don't)"] --> B["Esc / Start: skip a scene that has<br/>a skipthread, else game menu"]
+    B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings;<br/>held still while paused"]
     C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face, jump, crouch,<br/>use, fire, weapon, tp)"]
     DR --> D{"flying (V)?"}
     D -->|yes| E["free camera; Q/E down/up; Shift faster"]
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
     F --> G["landing → hard_landing damage + sound"]
-    E & G --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, tick_dispensers, teleports (hook)"]
+    G --> LN["lean: eased offset (cut by shot_sweep) and roll"]
+    E & LN --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, tick_dispensers, teleports (hook)"]
     H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
     AIM --> NV["nightvision key or ARENAVM_NIGHTVISION:<br/>World::toggle_night_vision"]
-    NV --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload; tick_view"]
+    NV --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload, holster;<br/>Arsenal::aiming from +aim; tick_view"]
     I --> J["script::step; World::tick (characters carried by lifts);<br/>pain sounds; carried() for the player;<br/>apply_collision if anything moved; acting::tick"]
     J --> K["events → audio, subtitles, doors, music"]
     K --> L["player_warp; next_level → carry inventory and game. variables;<br/>keep the $spot to arrive at"]
@@ -50,9 +51,9 @@ flowchart TD
     P --> Q["teleporters, level exits;<br/>script loops → Audio::loops"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
     R --> S["pending level → show_loading → load_level;<br/>autosave 'auto'"]
-    S --> T["camera: script view (fov at 4:3 height) or player;<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
+    S --> T["camera: script view (fov at 4:3 height) or player<br/>(leaned eye and roll; fov eased to the weapon's zoom);<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
     T --> TV["view mode: full bright if useFullBright;<br/>hud/ shader as a full-screen quad"]
-    TV --> U["Settings::add_secrets; HUD (also when played<br/>through a camera), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
+    TV --> U["Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -82,7 +83,8 @@ with `aspect = min(window width / height, 4/3)`: `fovy = 2·atan(tan(fov/2) / as
 clamped to 10–150°. A window wider than 4:3 keeps the 4:3 height and shows more at the sides
 (Hor+), and the letterbox bars cover what they did on 4:3. Until `4650e3f` the window's own
 aspect was used, which cropped every scene top and bottom on a wide window. The player's own
-view is a vertical 75° (`ARENAVM_FOV` changes it for checks). See
+view is a vertical 75° (`ARENAVM_FOV` changes it for checks), narrowed since `cda5733` by a
+weapon's zoom, which is horizontal across 4:3 like a scene camera's (below). See
 [script cameras](../features/script-cameras.md).
 
 Since `bde9ede` a cued camera that doesn't hold the player (`World::played_through_camera`) is
@@ -129,6 +131,21 @@ exists becomes a `LoopCue` handed to `Audio::loops` ([audio](audio.md#looping-so
 Since `1bedc2a` the loop passes `World::secrets` to `Settings::add_secrets` and fills the
 statistics `secrets_found` and `secrets_total` before drawing the interface
 ([secrets](../features/secrets.md)).
+
+### The player's view: pause, lean and zoom
+
+Since `cda5733` the loop acts on four commands the controls screen had bound but nothing read
+([lean, holster and pause](../features/lean-holster-pause.md), [aim and zoom](../features/aim-zoom.md)):
+
+| Command | In `run` |
+|---|---|
+| `pause` | With no menu open, turns `game_paused` over. While set: `pausehud` is in `Ui::huds`, the frame's game time step is 0 (`paused`, as with a menu open), and the yaw and pitch are put back after the mouse is read |
+| `+leanleft`, `+leanright` | `lean` (-1 to 1) eases towards what is held at `1 / LEAN_TIME` a second, 0 while flying, paused, frozen or under a scene camera. `lean_offset` is the camera's right times `lean × LEAN_DISTANCE`, cut short by a `shot_sweep` of a 4-unit box from the eye; `lean_roll` is `lean × LEAN_ANGLE`. The offset is added to the drawn eye and `Arsenal::eye`; the roll turns `Arsenal::rotation` and the camera's up direction about the facing |
+| `+holster` | When the player can fight, turns `Arsenal::holstered` over; the crosshair isn't drawn while holstered. Every weapon choice goes through `Arsenal::choose`, which clears it |
+| `+aim` | `Arsenal::aiming` while the player can fight and it is held. `Arsenal::zoom_fov` (horizontal across 4:3) is turned into a vertical fov; `player_fovy` moves towards it at a rate that covers the normal view to 10 degrees in the weapon's `setzoomtime` (0.2 s if none, **assumed**), on real time. While zoomed `zoomhud` is in `Ui::huds`. A scene camera's fov is used as before |
+
+Each command also answers `ARENAVM_PRESS`, whose `Presses` counts the run's real time, so a
+pause it presses can be ended by a later press.
 
 ### Frame counters
 
@@ -190,6 +207,9 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
 | `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
+| `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |
+| `game_paused`, `lean`, `lean_offset`, `lean_roll`, `player_fovy` | `viewer.rs` (in `run`) | The pause command's state; the lean and what it does to the view; the player's vertical fov, eased to the weapon's zoom (since `cda5733`) |
+| `Presses` (`from_env`, `advance`, `pressed`, `held`) | `viewer.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`) |
 | `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`) |
 | `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
@@ -201,6 +221,16 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 pub fn config() -> macroquad::conf::Conf;
 pub async fn run(assets: Assets, args: Args) -> Result<()>;
 pub fn walk_check(assets: &mut Assets) -> Result<()>;
+const LEAN_DISTANCE: f32 = 24.;   // units; assumed (cda5733)
+const LEAN_ANGLE: f32 = 12.;      // degrees; assumed
+const LEAN_TIME: f32 = 0.2;       // seconds to full lean; assumed
+struct Presses { clock: f32, list: Vec<(f32, String, f32)>, pressed: Vec<String> }   // ARENAVM_PRESS
+impl Presses {
+    fn from_env() -> Self;                  // "seconds command [hold], …"
+    fn advance(&mut self, dt: f32);         // real time, so a pause can be ended
+    fn pressed(&self, command: &str) -> bool;
+    fn held(&self, command: &str) -> bool;
+}
 // drive.rs (since 425d449)
 impl Drive {
     pub fn from_env() -> Option<Self>;                     // ARENAVM_DRIVE, or @file
@@ -228,7 +258,7 @@ impl Door {
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
 | Play a level as a player would, without hands | `ARENAVM_DRIVE=@scripts/drives/<map>.drive` with `--map <map> --frames 200000`: the real loop driven step by step, printing steps, objectives and scans ([drive routes](../features/drive-routes.md)). |
-| Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU`, `ARENAVM_NIGHTVISION` with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
+| Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU`, `ARENAVM_NIGHTVISION`, `ARENAVM_PRESS` (bound commands at set times) with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
@@ -237,3 +267,6 @@ impl Door {
 | "The script asked for a map that isn't there" | `next_level` named a map not in the data (after dropping any `$spot`). |
 | Jump to another map | F1, then backquote for the list, or `[` and `]`. |
 | A scene drags | With developer mode on, hold Return: script and world run eight times faster. |
+| The game stays still and the pause sign shows | The `pause` command was pressed (P by default); press it again. It isn't taken while a menu is open. In a drive, a dead player's mission-failure screen also pauses play. |
+| Lean, holster or aim does nothing | Lean is 0 while flying, paused, frozen or under a scene camera; holster and aim need the player able to fight. Aim zooms only a weapon with `setzoomfov`. Try `ARENAVM_PRESS="1 +leanright 3"` with `--capture`. |
+| The view stays zoomed, or the scope stays up | `Arsenal::zoom_fov` must fall to 0: let go of aim, or the zoom stage must come back to none (`endzoom` or a weapon change ends it). `ARENAVM_TRACE_WEAPON=1` shows the hands' clips. |

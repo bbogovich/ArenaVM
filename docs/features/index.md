@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `74c2911` (0.9.0); anything inferred or assumed is marked so.
+against `arenavm` at `f9a3fd6` (0.9.0 plus eleven commits); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -10,7 +10,9 @@ against `arenavm` at `74c2911` (0.9.0); anything inferred or assumed is marked s
 | EF2 map loading | 1 | 0.2.0, fixes to 0.8.2 | [map-loading](map-loading.md) |
 | Menus and settings | 7 | 0.8.0 to 0.8.5 | [menus-settings](menus-settings.md) |
 | Bindings and controls | 7 | 0.8.1, 0.8.4, `e85bff1` | [bindings](bindings.md) |
-| Default controls (keyboard and Xbox controller) | 7 | `e85bff1`, `6703a32` | [default-controls](default-controls.md) |
+| Default controls (keyboard and Xbox controller) | 7 | `e85bff1`, `6703a32`; lean, aim, holster and pause acted on since `cda5733` | [default-controls](default-controls.md) |
+| Aim and zoom | 7 | `cda5733` | [aim-zoom](aim-zoom.md) |
+| Lean, holster and pause; `ARENAVM_PRESS` | 7 | `cda5733` | [lean-holster-pause](lean-holster-pause.md) |
 | Developer overlay and debug dump | 7 | 0.8.5 | [developer-overlay](developer-overlay.md) |
 | Ladders | 7 | 0.8.2, 0.8.4, `425d449` | [ladders](ladders.md) |
 | Falling damage | 7 | 0.8.4 | [falling-damage](falling-damage.md) |
@@ -23,7 +25,7 @@ against `arenavm` at `74c2911` (0.9.0); anything inferred or assumed is marked s
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
 | Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e`, spawned items drawn since `09d4e3d` | [death-threads](death-threads.md) |
-| Lip-sync and face morphs | 6 | 0.7.0, `62df245` | [lip-sync](lip-sync.md) |
+| Lip-sync, expressions and face morphs | 6 | 0.7.0, `62df245`; expressions cleared and layered since `c07ec7f` (merged `8f639c3`) | [lip-sync](lip-sync.md) |
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
 | Branching dialogue | 6, 7 | `ad04fa1`, saved since `33c204b` | [branching-dialogue](branching-dialogue.md) |
 | Script cameras | 5 | 0.6.0, `4650e3f` | [script-cameras](script-cameras.md) |
@@ -43,7 +45,7 @@ against `arenavm` at `74c2911` (0.9.0); anything inferred or assumed is marked s
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
-| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
+| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content
