@@ -792,6 +792,10 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     for id in 0..world.ents.len() {
         let Some(mut actor) = world.ents[id].actor.take() else { continue };
         if world.ents[id].removed {
+            // What it held goes with it.
+            if let Some(held) = actor.carried.take() {
+                world.ents[held].removed = true;
+            }
             continue;
         }
         super::brain::think(world, assets, solid, id, &mut actor);
@@ -935,8 +939,11 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
     }
     let Some(held) = actor.carried else { return };
     let bone = actor.bone("tag_Rhand");
+    // It fades as its holder does (a transporter beam), and is gone when the holder is.
+    let alpha = world.ents[id].alpha;
     let e = &mut world.ents[held];
     e.hidden = hidden || !draw;
+    e.alpha = alpha;
     if let Some(bone) = bone {
         e.origin = origin + rotation * bone.translation;
         e.rotation = rotation * bone.rotation;
@@ -1755,6 +1762,23 @@ mod tests {
         assert_eq!(stops, 0, "walked a to c without stopping");
         assert_eq!(master_state(&w, id), "DONE", "the chain's end ends the patrol: {}", w.ents[id].origin);
         assert!(w.ents[id].origin.distance(vec3(400., 300., 0.)) < 8.);
+    }
+
+    #[test]
+    fn a_held_weapon_fades_with_its_holder_and_goes_with_it() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "", None);
+        let held = w.add_named(Ent { name: "gun".into(), class: "weapon".into(), ..Default::default() });
+        w.ents[id].actor.as_mut().unwrap().carried = Some(held);
+        w.ents[id].alpha = Some(0.4);
+        run(&mut w, &mut assets, None, 0.1);
+        assert_eq!(w.ents[held].alpha, Some(0.4));
+        w.ents[id].alpha = Some(0.);
+        run(&mut w, &mut assets, None, 0.1);
+        assert!(w.fades().iter().all(|(_, a)| *a > 0.), "nothing at no opacity is drawn");
+        w.ents[id].removed = true;
+        run(&mut w, &mut assets, None, 0.1);
+        assert!(w.ents[held].removed);
     }
 
     #[test]
