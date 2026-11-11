@@ -557,7 +557,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         let view_position = level.world.view();
-        if let Some(at) = level.world.aim_point(Some(&level.scene.world), camera.position, 4096.).filter(|_| auto_aim) {
+        let in_sights = level.world.aim_point(Some(&level.scene.world), camera.position, 4096.).filter(|_| auto_aim);
+        if let Some(at) = in_sights {
             let to = at - camera.position;
             camera.yaw = to.y.atan2(to.x);
             camera.pitch = to.z.atan2(to.truncate().length());
@@ -576,10 +577,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         crate::arena::script::acting::tick_player_body(&mut level.world, &mut assets, played, camera.yaw, moving);
         let fighting = (view_position.is_none() || played) && !flying && !paused && level.world.player_health > 0.;
         let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
+        // A drive aiming with ARENAVM_AIM pulls the trigger only with something in its sights, as
+        // a player saving ammunition would.
+        let driven_fire = driven.fire.filter(|_| !auto_aim || in_sights.is_some());
         if fighting {
-            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) || driven.fire == Some(0) {
+            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) || driven_fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
-            } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) || driven.fire == Some(1) {
+            } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) || driven_fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
             }
             if god {

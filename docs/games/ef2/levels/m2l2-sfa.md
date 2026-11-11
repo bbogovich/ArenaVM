@@ -103,15 +103,25 @@ cameras `m2l3_picard_shot1/2`), and several `m2l3` files are present but loaded 
 
 ## ArenaVM status
 
-- November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive`,
-  entered from `m2l1-sfa` or with `--map`): the lift down (its north doors are bound to the cab
-  and slid open by `globalAccelMove`, which needed bound entities to follow their own script
-  moves), the first hallway fight, Korban's door panel and the second wave, the vent he opens,
-  the flame-jet shaft crossed crouching, and the barracks junction panel (held Use solves the
-  route puzzle; `RepairDoorBarracks` completes). The panel starts an eleven-strong spawn wave
-  that kills the player at the panel, so the second lift, the great hall's bat'leth fight and
-  the Picard scene have not been driven. Plasma runs out in the first two fights; the drive
-  changes to the burst rifle.
+- November 2026, real game loop, no god mode (`ARENAVM_AIM=1
+  ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive`, entered from `m2l1-sfa` or with `--map`): played
+  to `ent-deck8`. The lift down, the hallway fights, Korban's vent and the flame-jet shaft, the
+  barracks junction panel, then its spawn wave, which is four waves of one to three
+  (`globalSpawnWave_Setup("spawnBarracks1_", 11, 4, 1, 3, 10)`), each beaming in only when the
+  last is dead, so the route hunts through the barracks and climbs the stairs on its west side
+  (about (3200, 1650)) to the upper floor. The wave's death makes `triggerSeqBarracks1_Wave1`
+  live; the second lift rises with four Romulans, Korban rides it down with the player, the two
+  Romulans below die and he opens the great hall. There the player takes up the bat'leth but the
+  route uses the burst rifle; four waves of two to four (28 spawners, nodes 60 and 61) fall to
+  Korban and the player, `commonEndLevel` runs, the holodeck fades in, and walking to the exit
+  starts Picard's scene, skipped, which changes level to `ent-deck8` at 454 s of play;
+  the player ended on 100 health.
+- What it took: enemies firing at the data's rate (fix package 11); the drive's `fire` pulling the
+  trigger only with an enemy in sight, so the level's 150 plasma lasts (the burst rifle ran dry in
+  the first fights before); the stairs found with `--arena-floor-map`, as the path nodes route a
+  character up a 100-unit wall at (3580, 1780). Earlier the "eleven-strong wave" looked like a
+  stall: one Romulan of the first wave holding a cover node out of sight keeps the next waves
+  from coming, which `ARENAVM_TRACE_PRINT` and the deaths showed.
 - `--arena-visit-check m2l2-sfa` (a staged check that moves the player trigger to trigger, not a
   play-through, and not in story order) stopped at 58 s with 5 triggers left and 3 threads waiting:
   `seqGreatHall_Showdown`, which appears to be waiting for Korban to come within 192 units of the
@@ -123,8 +133,6 @@ cameras `m2l3_picard_shot1/2`), and several `m2l3` files are present but loaded 
   aimed at absent entities.
 - The barracks junction panel is a tricorder route puzzle; ArenaVM solves it by holding use for
   its set time rather than running the minigame ([ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
-- The final fight depends on the whole 28-spawner wave dying; with the first-pass AI this has not
-  been checked.
 
 ## Sources
 

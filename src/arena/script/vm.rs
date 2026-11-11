@@ -476,7 +476,18 @@ impl Vm {
                 value(r * float(a))
             }
             "getleveltime" => value(self.time),
-            "print" | "printint" | "printfloat" | "printvector" => value(0.),
+            "print" | "printint" | "printfloat" | "printvector" => {
+                // ARENAVM_TRACE_PRINT: show what scripts print, as the original's console would.
+                if std::env::var_os("ARENAVM_TRACE_PRINT").is_some() {
+                    let text = match a {
+                        Some(Value::Str(s)) => s.trim_end().to_owned(),
+                        Some(other) => format!("{other:?}"),
+                        None => String::new(),
+                    };
+                    println!("script print {:.2} {text}", self.time);
+                }
+                value(0.)
+            }
             "sindegrees" => value(float(a).to_radians().sin()),
             "cosdegrees" => value(float(a).to_radians().cos()),
             "arctandegrees" => value(float(a).atan().to_degrees()),

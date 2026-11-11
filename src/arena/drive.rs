@@ -97,12 +97,19 @@ impl Drive {
     pub fn from_env() -> Option<Self> {
         let text = std::env::var("ARENAVM_DRIVE").ok()?;
         let text = match text.strip_prefix('@') {
-            Some(path) => std::fs::read_to_string(path.trim()).ok()?,
+            Some(path) => match std::fs::read_to_string(path.trim()) {
+                Ok(text) => text,
+                Err(error) => {
+                    println!("drive: can't read {path}: {error}");
+                    return None;
+                }
+            },
             None => text,
         };
         let mut steps = Vec::new();
-        for line in text.split(['\n', ';']) {
-            let line = line.split('#').next().unwrap_or("").trim();
+        // A comment runs to the end of its line, `;` in it included.
+        for line in text.lines().flat_map(|l| l.split('#').next().unwrap_or("").split(';')) {
+            let line = line.trim();
             if line.is_empty() {
                 continue;
             }

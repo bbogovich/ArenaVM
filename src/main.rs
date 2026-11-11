@@ -162,6 +162,13 @@ fn main() {
 }
 
 fn run() -> Result<()> {
+    // A drive read from a file (`ARENAVM_DRIVE=@path`) is found from where the command was given,
+    // before the working folder moves to the game's home.
+    if let Some(path) = std::env::var("ARENAVM_DRIVE").ok().and_then(|v| v.strip_prefix('@').map(str::to_owned)) {
+        if let Ok(full) = std::fs::canonicalize(path.trim()) {
+            std::env::set_var("ARENAVM_DRIVE", format!("@{}", full.display()));
+        }
+    }
     platform::init_working_dir()?;
     if data_setup::command()? {
         return Ok(()); // fork: data check/import commands for the setup helpers

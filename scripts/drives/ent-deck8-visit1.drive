@@ -31,7 +31,7 @@ go -12488 -548
 go -12488 -340
 level ent-training_weap1
 # The holodeck lesson: AI waits for the grid to fade (level_ai). The shotgun mercenaries come to
-# the player once their group is told of the player (groupattack); the pistol mercenaries hold
+# the player once their group is told of the player (groupattack) - the pistol mercenaries hold
 # their own combat nodes (setnodeid), so the route goes to each in turn. When the last dies the
 # level returns to deck 8, where the rifle is taken back and the holodeck objective completes.
 wait 5

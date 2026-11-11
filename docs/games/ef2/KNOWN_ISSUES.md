@@ -56,10 +56,9 @@ What a drive could not do as a player:
   left Chell and Telsia in mid-air part way down). Checked by height,
   Chell stands within 2 units of the player's floor and her mesh is 91 units tall (scale 0.95 on
   the large body), Tuvok's 97, with the player's eye at an assumed 88.
-- `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) through the lift (whose doors, bound
-  to the cab, now open), both hallway waves, Korban's vent, the flame-jet shaft and the barracks
-  junction panel. The eleven-strong spawn wave the panel starts kills the player standing at the
-  panel, and the great hall's 28-spawner bat'leth fight is not reached. Characters' fire was
+- `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) to its end and into `ent-deck8`, with no
+  god mode (November 2026): the barracks waves, the second lift, the great hall and Picard's
+  scene. Characters' fire was
   heavy (one shotgun mercenary in `ent-training_weap1` fired 20 shots a second at a fixed 50%
   accuracy); it now follows the weapon's hold in `gameplay.gdb` and the weapon's own firing clip,
   about 3 shots a second in bursts for that mercenary (fixed November 2026, see ARENAVM.md). A dead

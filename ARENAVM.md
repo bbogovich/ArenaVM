@@ -123,7 +123,12 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report [lines]; @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
-                                                    # after the last step (see src/arena/drive.rs)
+                                                    # after the last step (see src/arena/drive.rs). With
+                                                    # ARENAVM_AIM, `fire` pulls the trigger only while something
+                                                    # is in its sights, so ammunition isn't wasted. An @file
+                                                    # path is read from where the command is given
+    ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
+                                                    # print what level scripts `print` (their own warnings)
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
                                                     # the floor's height over an area, a character a cell, to plan a drive
     arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1"
