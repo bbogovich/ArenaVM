@@ -226,6 +226,8 @@ pub struct Collider {
     hulls: std::sync::Arc<Vec<Hull>>,
     bounds: Option<Bounds>,
     lazy: Option<std::sync::Arc<model_shape::Placed>>,
+    /// Made only of player clip: it stops the player, and characters pass (a Borg forcefield).
+    pub(crate) player_clip_only: bool,
 }
 /// A brush-entity or moving liquid volume, published by a level controller each frame.
 /// `contents` carries the liquid bits (`LIQUID_MASK`); the volume may move between frames.
@@ -305,6 +307,7 @@ impl Collider {
             hulls: std::sync::Arc::new(hulls),
             bounds,
             lazy: None,
+            player_clip_only: false,
         }
     }
     pub fn triangles(triangles: &[[Vec3; 3]], origin: Vec3, rotation: Quat) -> Self {
@@ -328,7 +331,7 @@ impl Collider {
             return self.translated(origin - pivot);
         }
         let hulls = self.hulls.iter().map(|h| h.turned(pivot, origin, rotation)).collect::<Vec<_>>();
-        Self::from_hulls(hulls)
+        Self { player_clip_only: self.player_clip_only, ..Self::from_hulls(hulls) }
     }
     /// The same solid moved by `offset`. Mover paths use it every frame, so it reuses the
     /// transformed hull code rather than re-reading the map.
@@ -337,7 +340,7 @@ impl Collider {
             return self.clone();
         }
         let hulls = self.hulls.iter().map(|h| h.translated(offset)).collect::<Vec<_>>();
-        Self::from_hulls(hulls)
+        Self { player_clip_only: self.player_clip_only, ..Self::from_hulls(hulls) }
     }
     pub fn model(
         map: &Bsp,
@@ -351,18 +354,22 @@ impl Collider {
             .get(index)
             .ok_or_else(|| anyhow::anyhow!("Invalid inline model {index}"))?;
         let mut hulls = Vec::new();
+        let mut clip_only = true;
         for i in model.brushes.clone() {
             let brush = &map.brushes[i];
-            if solids_only && map.shaders[brush.shader].contents & PLAYER_MASK == 0 {
+            let contents = map.shaders[brush.shader].contents;
+            if solids_only && contents & PLAYER_MASK == 0 {
                 continue;
             }
+            clip_only &= contents & PLAYER_MASK == PLAYER_CLIP;
             let planes = map.side_planes[brush.sides.clone()]
                 .iter()
                 .map(|&p| map.planes[p])
                 .collect::<Vec<_>>();
             hulls.push(Hull::transformed(&planes, origin, rotation)?);
         }
-        Ok(Self::from_hulls(hulls))
+        let any = !hulls.is_empty();
+        Ok(Self { player_clip_only: solids_only && any && clip_only, ..Self::from_hulls(hulls) })
     }
     pub fn trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut out = Trace::default();
@@ -707,11 +714,14 @@ impl World {
     pub fn sweep_geometry(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut result = self.ledge_trace(start, end, half);
         let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
-        for (i, collider) in self.dynamic.iter().chain(bodies).enumerate() {
+        // Player clips let characters through, in an inline model as in the world.
+        let characters = self.passes.get() & PLAYER_CLIP != 0;
+        let solids = self.dynamic.iter().filter(|c| !(characters && c.player_clip_only)).map(|c| (c, false));
+        for (collider, body) in solids.chain(bodies.iter().map(|c| (c, true))) {
             let t = collider.trace(start, end, half);
             // A person who has walked into the player (a character a script sends to where the
             // player stands) doesn't hold the player fast: the player can step out of them.
-            if i >= self.dynamic.len() && t.start_solid {
+            if body && t.start_solid {
                 continue;
             }
             result.start_solid |= t.start_solid;
@@ -753,7 +763,9 @@ impl World {
             });
         }
         let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
-        for collider in self.dynamic.iter().chain(bodies) {
+        // Player clips let characters through, in an inline model as in the world.
+        let characters = self.passes.get() & PLAYER_CLIP != 0;
+        for collider in self.dynamic.iter().filter(|c| !(characters && c.player_clip_only)).chain(bodies) {
             let t = collider.trace(start, end, half);
             result.start_solid |= t.start_solid;
             result.all_solid |= t.all_solid;
@@ -1080,6 +1092,17 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_player_clip_model_stops_the_player_and_lets_characters_through() {
+        let mut world = World::fixture(&[]);
+        let mut field = Collider::fixture(Vec3::new(40., -100., 0.), Vec3::new(50., 100., 100.));
+        field.player_clip_only = true;
+        world.set_dynamic(vec![field.translated(Vec3::ZERO)]);
+        let (a, b) = (Vec3::new(0., 0., 40.), Vec3::new(100., 0., 40.));
+        assert!(world.sweep(a, b, Vec3::splat(12.)).fraction < 1., "the player is stopped");
+        world.for_characters(true);
+        assert!(world.sweep(a, b, Vec3::splat(12.)).fraction >= 1., "a character passes");
+    }
     #[test]
     fn a_move_along_a_face_rounding_brings_closer_is_not_stopped() {
         // A floor tilted a little, as m4l1a's catwalk grates are, and a body resting on it.

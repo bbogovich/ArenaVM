@@ -14,6 +14,8 @@ use std::rc::Rc;
 
 /// How often a character reconsiders, in seconds.
 const THINK: f32 = 0.1;
+/// How long `work` plays a work node's clip when the node gives no `wait` (assumed).
+const WORK_TIME: f32 = 4.;
 /// How often it looks round for someone to fight.
 const LOOK: f32 = 0.5;
 /// How far it can notice an enemy if nothing sets otherwise.
@@ -39,6 +41,15 @@ struct Running {
     call: Call,
     start: f32,
     moving: bool,
+    /// `work`: at its node, playing the node's clip until then.
+    until: Option<f32>,
+}
+
+impl Brain {
+    /// The behaviour running now, with its arguments, for traces.
+    pub fn behavior_name(&self) -> String {
+        self.behavior.as_ref().map_or("-".into(), |r| format!("{}({})", r.call.name, r.call.args.join(",")))
+    }
 }
 
 #[derive(Default)]
@@ -295,6 +306,11 @@ impl Context<'_> {
         let limit = data.time.map(|(a, b)| {
             now + if b > a { macroquad::rand::gen_range(a, b) } else { a }
         });
+        // ARENAVM_TRACE_STATES=<targetname or all>: print each state a character's machine enters.
+        if std::env::var("ARENAVM_TRACE_STATES").is_ok_and(|n| n == "all" || n.eq_ignore_ascii_case(&self.world.ents[self.id].name)) {
+            let at = self.world.ents[self.id].origin;
+            println!("state {now:7.2} {} {} {name} at {:.0} {:.0} {:.0}", self.world.ents[self.id].name, if master { "master" } else { "package" }, at.x, at.y, at.z);
+        }
         let layer = Layer { map, state, entered: now, limit };
         if master {
             self.brain.master = Some(layer);
@@ -302,12 +318,18 @@ impl Context<'_> {
             self.brain.package = Some(layer);
             self.brain.hurt = false;
         }
+        // The machine's own walk belongs to the behaviour that started it; a new state ends it.
+        // (A walk a script gave is not careful, and goes on.)
+        let mut leftover = None;
         if !master {
             self.brain.result = None;
             self.brain.torso_result = None;
             self.brain.behavior = None;
             self.brain.torso = None;
             self.brain.volley = None;
+            if self.actor.walk.as_ref().is_some_and(|w| w.careful) {
+                leftover = self.actor.walk.take().map(|w| w.clip.to_ascii_lowercase());
+            }
         }
         if let Some(clip) = self.first_passing(&data.legs) {
             let same = self.actor.body.as_ref().is_some_and(|t| t.name == clip.to_ascii_lowercase());
@@ -326,8 +348,14 @@ impl Context<'_> {
             self.start_behavior(call);
         }
         if let Some(call) = data.torso_behavior {
-            self.brain.torso = Some(Running { call, start: now, moving: false });
+            self.brain.torso = Some(Running { call, start: now, moving: false, until: None });
             self.brain.volley = None;
+        }
+        // Still in the old walk's clip with nowhere to go: it stands, rather than walking on the spot.
+        if let Some(clip) = leftover {
+            if self.actor.walk.is_none() && self.actor.body.as_ref().is_some_and(|t| t.name == clip) {
+                self.actor.rest(self.assets);
+            }
         }
     }
     fn number(args: &[String], i: usize, or: f32) -> f32 {
@@ -408,6 +436,10 @@ impl Context<'_> {
     fn go(&mut self, point: Vec3, clip: &str) -> bool {
         let Some(solid) = self.solid else { return false };
         let from = self.world.ents[self.id].origin;
+        // Already there: nothing to walk, and no walking clip to start and stop at once.
+        if from.truncate().distance(point.truncate()) <= 8. && (from.z - point.z).abs() < 32. {
+            return true;
+        }
         let Some(path) = self.world.nav.route(solid, from, point) else { return false };
         self.walk_path(path, clip);
         true
@@ -532,7 +564,59 @@ impl Context<'_> {
             "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
             other => self.counted("behavior", other),
         }
-        self.brain.behavior = Some(Running { call, start: now, moving });
+        self.brain.behavior = Some(Running { call, start: now, moving, until: None });
+    }
+    /// `work` at its node: face the way the node does and play its clip (`setnodeanim`) for the
+    /// node's `wait` seconds, then the behaviour is done (as m1l1a's drones at their consoles; a
+    /// node with no wait is worked for WORK_TIME, assumed). With no clip it is done on arrival.
+    fn work_at_node(&mut self) {
+        let now = self.world.time;
+        let until = self.brain.behavior.as_ref().and_then(|r| r.until);
+        match until {
+            Some(until) => {
+                if now >= until {
+                    self.actor.rest(self.assets);
+                    self.brain.result = Some(true);
+                }
+            }
+            None => {
+                let node = self.brain.node.map(|n| self.world.nav.nodes[n].clone());
+                let Some(node) = node.filter(|n| !n.anim.is_empty()) else {
+                    self.brain.result = Some(true);
+                    return;
+                };
+                if !self.actor.play(self.assets, &node.anim, true) {
+                    self.brain.result = Some(true);
+                    return;
+                }
+                if let Some(angle) = node.angle {
+                    self.actor.turn = Some(angle);
+                }
+                let wait = if node.wait > 0. { node.wait } else { WORK_TIME };
+                if let Some(running) = &mut self.brain.behavior {
+                    running.until = Some(now + wait);
+                }
+            }
+        }
+    }
+    /// A patrol walks its chain of nodes without stopping at each: nearing the node it walks to,
+    /// the way on to that node's target is added to the walk. At the chain's end the walk ends
+    /// and the behaviour is done. (Inferred: m1l1a's drones walk their loops; stopping and
+    /// starting at every node made them hitch.)
+    fn extend_patrol(&mut self) {
+        let Some(solid) = self.solid else { return };
+        let from = self.world.ents[self.id].origin;
+        let last = self.actor.walk.as_ref().filter(|w| w.path.len() == 1).and_then(|w| w.path.front().copied());
+        let Some(last) = last.filter(|p| p.truncate().distance(from.truncate()) <= 32.) else { return };
+        let Some(node) = self.brain.node.filter(|&n| self.world.nav.nodes[n].origin.distance(last) < 1.) else { return };
+        let target = self.world.nav.nodes[node].target.clone();
+        let Some(next) = self.world.nav.by_name(&target).filter(|&n| n != node) else { return };
+        let to = self.world.nav.nodes[next].origin;
+        let Some(route) = self.world.nav.route(solid, last, to) else { return };
+        self.brain.node = Some(next);
+        if let Some(walk) = &mut self.actor.walk {
+            walk.path.extend(route);
+        }
     }
     /// On along a patrol route: its node's target, or the nearest one to start from.
     fn next_patrol_node(&mut self) {
@@ -553,7 +637,10 @@ impl Context<'_> {
                     _ if moving => {
                         if self.actor.walk.as_ref().is_some_and(|w| w.failed) {
                             self.actor.walk = None;
+                            self.actor.rest(self.assets);
                             self.brain.result = Some(false);
+                        } else if self.actor.walk.is_none() && name == "work" {
+                            self.work_at_node();
                         } else if self.actor.walk.is_none() {
                             self.brain.result = Some(true);
                         } else if name == "closeinonenemy" {
@@ -563,6 +650,8 @@ impl Context<'_> {
                                 self.actor.rest(self.assets);
                                 self.brain.result = Some(true);
                             }
+                        } else if name == "patrol" {
+                            self.extend_patrol();
                         } else if name == "closeinonplayer" || name == "groupfollow" {
                             let wanted = if name == "groupfollow" { number(0, 256.) } else { number(1, 256.) };
                             if self.distance_to(self.world.player) <= wanted {

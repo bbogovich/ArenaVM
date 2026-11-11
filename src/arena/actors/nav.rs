@@ -22,6 +22,8 @@ pub struct Node {
     pub angle: Option<f32>,
     /// Which of a group of helper nodes is taken first, lowest first (`priority`).
     pub priority: i32,
+    /// How long a character stays at it (`wait`, seconds), as a work node's.
+    pub wait: f32,
 }
 
 #[derive(Default)]
@@ -69,6 +71,7 @@ impl Nav {
                 anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
                 priority: lookup("priority").and_then(|v| v.parse().ok()).unwrap_or(0),
+                wait: lookup("wait").and_then(|v| v.parse().ok()).unwrap_or(0.),
             });
         }
         nav
