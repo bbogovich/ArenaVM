@@ -6,7 +6,7 @@
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` spawns the change of level |
 | Leads to | [`m4l1b-attrexian_station`](m4l1b-attrexian_station.md), through a `trigger_changelevel` entity at the top of the end lift |
 | Script | `maps/m4l1a-attrexian_station.scr`, with `maps/m4/m4l1a_dialog.scr`, `maps/m4/m4l1a_intro.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check spent its 45 s inside the two opening scenes. |
+| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); the opening scenes and the start of the shuttle-bay fight play. The climb out of the bay has not been driven. |
 
 ## What happens
 
@@ -77,6 +77,21 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
 | Secret | `trigger_secret` at (3200, 8704, 544) | In a hidden side-scrolling area: `SideScrollerStartTrigger` puts the player in third person with weapons put away and a camera that scrolls along a corridor (`SideScrollerStart`), until `SideScrollerEndTrigger` returns them. Six golden starships stand along it at x 3176: `gs_idrull-capship`, `gs_galaxy`, `gs_excelsior1`, `gs_centaur`, `gs_constitution`, `gs_akira` |
 
 ## ArenaVM status
+
+- November 2026, real game loop, arriving from `scripts/drives/ent-deck1-visit2.drive`: the
+  Enterprise and landing scenes play (the second can't be skipped in the drive; it runs about
+  60 s), `CommandCenter` and `FindDallasCrew` show, and the bay wave starts. The flying lurkers
+  hung in the air where their flight ended, and the fallen brace barely moved (its loop reads
+  `getAngles` and expects 0 to 360); both fixed. The lurkers that come down are killed with
+  `ARENAVM_AIM`; two spawned in cubbies behind grates (-3200, 11456) and (-3968, 8576) stay in
+  their wait state and never come out (not looked into).
+- The way out is a climb: the crate stack in the bay's south-west corner (about (-4420, 9010) to
+  (-4290, 8990), feet at about -245 on top), then onto the fallen brace (`busted_brace1`, x -4224
+  to -4096, sloping from the catwalk at y 8800 down to y 9024) and the catwalk east at about
+  z -200 along y 8912, past the steam vents and the falling grates. Attempts so far step off the
+  crates onto the lower braces and fall to the floor, or are knocked off by a lurker; the next
+  try should clear the lurkers first and step onto the brace's high end. Assumed, not checked:
+  that the brace's top is reachable from the crates with a jump.
 
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of

@@ -433,10 +433,13 @@ impl Ent {
         Some(self.placed(self.collider.as_ref()?, self.origin))
     }
     /// A shape of this entity moved so its starting point is at `at`. One bound to something
-    /// that turns (a lift's cab on its pivot) is turned too; others that turn, such as spinning
-    /// props, keep their shape unturned, as turning it every frame is too slow.
+    /// that turns (a lift's cab on its pivot), or a brush a script turned (m4l1a's fallen
+    /// braces, `rotateZdown`), is turned too; spinning props keep their shape unturned, as
+    /// turning it every frame is too slow. A brush starts unturned, so its turn is all the
+    /// script's; other unbound things keep their shape as it was made.
     fn placed(&self, shape: &Collider, at: Vec3) -> Collider {
-        if self.bound.is_none() || self.spin != Vec3::ZERO || self.rotation.angle_between(Quat::IDENTITY) < 1e-4 {
+        let turnable = self.bound.is_some() || self.model.is_some();
+        if !turnable || self.spin != Vec3::ZERO || self.rotation.angle_between(Quat::IDENTITY) < 1e-4 {
             return shape.translated(at - self.start_origin);
         }
         let mut cache = self.turned.borrow_mut();
@@ -1334,6 +1337,10 @@ impl World {
         let t = if time > 0. { ((self.time - start) / time).clamp(0., 1.) } else { 1. };
         from + (to - from) * t
     }
+    /// A script is moving it (`moveto`, `rotate`...).
+    pub(super) fn moved_by_script(&self, id: usize) -> bool {
+        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some())
+    }
     pub fn busy(&self, id: usize) -> bool {
         self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || super::acting::busy(e))
     }
@@ -1514,6 +1521,17 @@ fn turned_by(rotation: Quat, by: Vec3) -> Quat {
     }
     let (yaw, pitch, roll) = rotation.to_euler(EulerRot::ZYX);
     Quat::from_rotation_z(yaw + by.y.to_radians()) * Quat::from_rotation_y(pitch + by.x.to_radians()) * Quat::from_rotation_x(roll + by.z.to_radians())
+}
+
+/// A rotation as a script reads it with `getAngles`: pitch, yaw and roll in degrees from 0 to
+/// 360. Scripts rely on the range: m4l1a's falling brace turns until its roll is below 350.
+fn script_angles(rotation: Quat) -> Vec3 {
+    let (z, y, x) = rotation.to_euler(EulerRot::ZYX);
+    let wrap = |r: f32| {
+        let d = r.to_degrees().rem_euclid(360.);
+        if d >= 359.9995 { 0. } else { d }
+    };
+    vec3(wrap(y), wrap(z), wrap(x))
 }
 
 /// Forward, right and up for pitch-yaw-roll angles, in the engine's Z-up convention.
@@ -2219,10 +2237,7 @@ impl Binding<'_> {
                 done
             }
             "getorigin" => Reply::Value(Value::Vector(world.ents[id].origin)),
-            "getangles" => {
-                let (z, y, x) = world.ents[id].rotation.to_euler(EulerRot::ZYX);
-                Reply::Value(Value::Vector(vec3(y.to_degrees(), z.to_degrees(), x.to_degrees())))
-            }
+            "getangles" => Reply::Value(Value::Vector(script_angles(world.ents[id].rotation))),
             // Scripts compare `getTargetName()` with "$name"; the raw form has no `$`.
             "gettargetname" => Reply::Value(Value::Str(format!("${}", world.ents[id].name))),
             "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
@@ -2463,6 +2478,14 @@ mod tests {
         e.once = class == "trigger_once";
         w.add(e)
     }
+    #[test]
+    fn scripts_read_angles_from_0_to_360() {
+        let a = script_angles(Quat::from_rotation_x(-5f32.to_radians()));
+        assert!((a.z - 355.).abs() < 0.01 && a.x == 0. && a.y == 0., "{a}");
+        let a = script_angles(Quat::from_rotation_z(-90f32.to_radians()));
+        assert!((a.y - 270.).abs() < 0.01, "{a}");
+    }
+
     #[test]
     fn a_pitch_turn_is_about_the_entitys_own_axis() {
         // A ramp facing west (yaw 180 here, -90 in m3's shuttle) pitched down 18: its back end,

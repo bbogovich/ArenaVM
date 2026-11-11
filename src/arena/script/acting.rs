@@ -15,6 +15,8 @@ use std::rc::Rc;
 /// Where a skinned character is checked against the floor.
 const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
 const BODY_HALF: Vec3 = vec3(14., 14., 38.);
+/// How fast a character left in the air falls, units a second (assumed).
+const FALL_SPEED: f32 = 600.;
 /// Beyond this a character is not worth skinning.
 const DRAW_DISTANCE: f32 = 6000.;
 /// Cinematic frames a second.
@@ -927,6 +929,24 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         actor.walk = None;
         actor.rest(assets);
     }
+    // A character left in the air with its AI on, as a flying creature that lands where its
+    // flight ended (m4l1a's swarm), falls to the floor at FALL_SPEED (assumed); one a script
+    // holds (bound, moving, walking) or with its AI off stays where it is put.
+    let e = &world.ents[id];
+    if actor.ai && actor.brain.is_some() && actor.walk.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
+        if let Some(solid) = solid {
+            let drop = FALL_SPEED * dt;
+            // Only towards a floor: with none below (a void, a test's open space) it stays.
+            let floor = solid.sweep(origin + BODY_CENTER, origin + BODY_CENTER - Vec3::Z * 4096., BODY_HALF).fraction < 1.;
+            if floor && solid.actor_footing(origin, BODY_CENTER, BODY_HALF, 2.).is_none() {
+                let below = origin - Vec3::Z * drop;
+                let trace = solid.sweep(origin + BODY_CENTER, below + BODY_CENTER, BODY_HALF);
+                if !trace.start_solid {
+                    world.ents[id].origin = origin.lerp(below, trace.fraction);
+                }
+            }
+        }
+    }
     if let Some(want) = actor.turn {
         actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
         // Angles past 180 (`turntoangle 280`) are the same heading as their negative.
@@ -1313,6 +1333,16 @@ mod tests {
         w.ents[0].origin = vec3(500., 0., 0.);
         run(&mut w, &mut assets, Some(&wall), 1.);
         assert_eq!(master_state(&w, id), "WAIT", "the wall hides the player");
+    }
+
+    #[test]
+    fn a_character_left_in_the_air_falls_to_the_floor() {
+        let floor = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.))]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+        w.ents[id].origin = vec3(0., 0., 300.);
+        run(&mut w, &mut assets, Some(&floor), 1.);
+        assert!(w.ents[id].origin.z.abs() < 1., "{:?}", w.ents[id].origin);
     }
 
     #[test]
