@@ -91,6 +91,9 @@ I-Mod, and the structural-integrity view mode. Health 100, armour 50.
   boxes round their mesh, though their definitions make them `ghost` (fixed: a model whose definition
   is `ghost` or `notsolid` is not a solid prop). The drive then crawls back, walks through where the
   green field stood and on to the `trigger_changelevel`, and `m1l1b-borg_sphere` loads.
+  The drive is run without `ARENAVM_AIM`, which would turn its aimed shots to the nearest drone.
+  Its step after the hall passes the lift corridor's west wall at x 940: at x 900 it grazed the
+  wall's corner and the player could stand there 30 s (November 2026).
 
 - November 2026: the forcefield panel is a placed `puzzle_object` whose solved thread is a map
   key; ArenaVM read puzzle threads only from script commands, so nothing ran

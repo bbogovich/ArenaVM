@@ -104,11 +104,15 @@ What a drive could not do as a player:
   the bay it needed scripted turns of bound things to keep them carried (the cart's body left
   its rider behind), `suicide`, doors whose model has an origin brush opening on approach,
   the phaser's `regenammo`, `hurt`/`kill`, and the player held fast inside a character.
-- The m1l1a and m1l1b drives, re-run in November 2026 with a fresh home folder, stop part way
-  on the commit this work started from (9da9435) as on the current one: m1l1a at the lift
-  (`go 820 -1700`; the lift isn't taken down) and m1l1b at the yellow forcefield
-  (`forcefield_modulate_3` stays up after the tricorder is held on its panel). So these stops
-  predate the November 2026 mission 4 work; not looked into further.
+- The m1l1a and m1l1b drives were recorded (November 2026) as stopping at the lift and at the
+  yellow forcefield on 9da9435 and later. Those runs had `ARENAVM_AIM=1` set, which turns the view
+  to the nearest enemy and fires only with one in its sights, so the shots these routes aim with
+  `face` (distribution node 2, the conduits, the tricorder on its panel) never landed; 0.9.2 stops
+  at the same places with it. Run as their headers say, without it, both play to their exits on
+  0.9.5 (checked with a fresh home folder, alone and with four runs at once). m1l1a also stood 30 s
+  at `go 900 -950`: that waypoint grazes the corner of a wall (x up to 900, y -1028 to -956), and
+  whether the player slid past it depended on a few units of where the step before ended; it was
+  not Chang, who is 400 units away then. The route now passes at x 940.
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

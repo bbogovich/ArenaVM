@@ -5,6 +5,8 @@
 # Below: across the electrified pit to the second yellow field and power coupling 1 (drops the
 # green field into Chang's room), back to Chang, then the plasma conduit by the lift, its tubes
 # and power coupling 2 (drops the green field up top), the lift up and on to the exit.
+# Run without ARENAVM_AIM: it turns the view to the nearest enemy and fires only with one in
+# its sights, so the shots and the tricorder this route aims with `face` never reach their targets.
 skip
 free
 wait 4
