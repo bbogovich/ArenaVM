@@ -148,6 +148,15 @@ Chang and the drones, not on the drive's route.
   hidden (0.05). It now takes its holder's opacity, so it goes when the holder goes, and is
   removed with its holder (checked with captures before and after, 37 s into m1l1a).
 
+## Found walking m1l1a as a hand tester would, on 0.9.5 (November 2026), fixed
+
+- Walking back up the first corridor, the player was held up for 5 s by Chang, who stands there
+  (`POSITIONAL_COMBAT_GOTO_COMBAT_NODE_FAILED`, at about (128, -780)); the player ended up on his
+  head. He was pushed aside 26 units and then no further: a pushed teammate gave way only while
+  within 34 units of the player by distance, but the bodies are boxes, so one half aside (26
+  across, 27 ahead, 37 apart) still overlapped the player's line. Touching is now measured along
+  each axis, so he steps on until the player can pass (2 s for the same 400 units, not 7).
+
 ## Reported by hand testing, not yet investigated
 
 - m2l2, once at 99.8 s: a panic, "min > max" in an f32 clamp. Not reproduced by rerunning the

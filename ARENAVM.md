@@ -272,8 +272,9 @@ none is available here yet.
   below, bound, walking or moved by a script stays where it is.
 - A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
   spawnflag 4 (assumed, after Quake's "don't link").
-- A character the player walks into slides out of the way at walking speed, or to one side, if
-  it is `pushable` (the default) and not an enemy (inferred; how far and how fast is assumed).
+- A character the player walks into steps off the player's line at the player's speed (straight
+  on only when that is blocked), if it is `pushable` (the default) and not an enemy, until the
+  two bodies' boxes no longer meet across that line (inferred; how far and how fast is assumed).
 - A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
   in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
   things keep their usual fall, and the other physics variables are ignored.

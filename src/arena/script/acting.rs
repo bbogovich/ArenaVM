@@ -930,8 +930,11 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
             continue;
         }
         let away = (e.origin - feet).truncate();
-        // Touching: the player's half width (15) and the character's (14), and a little more.
-        if away.length() > 34. || (e.origin.z - feet.z).abs() > 64. || away.normalize_or_zero().dot(push.normalize_or_zero()) < 0.3 {
+        // Touching: the player's half width (15) and the character's (14), and a little more. The
+        // bodies are boxes, so it is measured along each axis: by distance, one half stepped aside
+        // (26 across, 27 ahead, 37 apart) still overlapped the player's box and held it up, with
+        // nothing pushing it further (Chang in m1l1a's first corridor).
+        if away.x.abs() > 34. || away.y.abs() > 34. || (e.origin.z - feet.z).abs() > 64. || away.normalize_or_zero().dot(push.normalize_or_zero()) < 0.3 {
             continue;
         }
         let origin = e.origin;
@@ -1834,5 +1837,22 @@ mod tests {
         }
         let moved = w.ents[id].origin - vec3(30., 2., 0.);
         assert!(moved.y > 20. && moved.x.abs() < moved.y, "aside, not driven on ahead: {moved}");
+    }
+
+    #[test]
+    fn a_character_half_out_of_the_players_way_steps_clear_of_it() {
+        // Half aside, diagonally ahead, it still overlaps the held-up player's box across the
+        // line: it goes on stepping until the player can pass.
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", None);
+        w.ents[id].origin = vec3(27., 26., 0.);
+        w.player_push = vec2(1., 0.);
+        for _ in 0..10 {
+            w.time += 0.05;
+            tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+        }
+        let across = w.ents[id].origin.y;
+        assert!(across >= 12. + crate::collision::PLAYER_HALF.x, "still in the player's way: {across}");
     }
 }
