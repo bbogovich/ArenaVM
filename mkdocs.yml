@@ -74,21 +74,26 @@ nav:
       - "Per-game profiles": features/game-profiles.md
       - "EF2 map loading": features/map-loading.md
       - "Menus and settings": features/menus-settings.md
+      - "Moving menu widgets and captions": features/menu-widget-motion.md
       - "Bindings and controls": features/bindings.md
       - "Default controls": features/default-controls.md
       - "Aim and zoom": features/aim-zoom.md
       - "Lean, holster and pause": features/lean-holster-pause.md
       - "Developer overlay and debug dump": features/developer-overlay.md
       - "Crash reports": features/crash-reports.md
+      - "Developer trace hooks": features/trace-hooks.md
       - "Ladders": features/ladders.md
       - "Falling damage": features/falling-damage.md
       - "Level gravity": features/gravity.md
       - "Doors": features/doors.md
+      - "Push triggers and breakable brushes": features/push-triggers.md
+      - "Character clips and bodies": features/character-clips.md
       - "Pickups": features/pickups.md
       - "Dispensers": features/dispensers.md
       - "Lifts and riders": features/lifts.md
       - "Characters on lifts": features/characters-on-lifts.md
       - "Pushing characters aside": features/pushing-characters.md
+      - "AI movement": features/ai-movement.md
       - "Turrets": features/turrets.md
       - "Scripted turns": features/scripted-turns.md
       - "Characters left in the air": features/falling-characters.md
@@ -110,6 +115,7 @@ nav:
       - "Loading screens": features/loading-screens.md
       - "Weapon animations": features/weapon-animations.md
       - "Weapon sounds": features/weapon-sounds.md
+      - "Clip sounds and the tricorder's scan": features/clip-sounds.md
       - "Weapon effects": features/weapon-effects.md
       - "Tricorder view modes": features/tricorder-view-modes.md
       - "Night vision": features/night-vision.md

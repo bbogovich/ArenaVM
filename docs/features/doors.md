@@ -17,6 +17,10 @@ as someone comes near (**inferred**). A door blocked by the player stops. Since 
 - **Leaves open together** (`7eb72a5`). Firing a `func_door` opens every `func_door` with the same
   name, so a door of two leaves opens whole. A leaf with `spawnflags` bit 4 opens alone (**assumed**,
   after Quake's "don't link").
+- **Doors with an origin brush open on approach** (`ad05f01`). A door whose model has an origin
+  brush keeps its BSP bounds about that origin, so its "someone near" box sat at the world's
+  centre and the door never opened (`m4l1a`'s `jimmyjuicer`, the door at x -880). Door bounds now
+  come from the door's brushes.
 
 Before, `m3l1a`'s airlock never let the team in: its doors (spawnflags 160) closed 3 s after the
 script opened them, and the invisible airlock clip, which the map marks `notsolid` until the team
@@ -37,12 +41,15 @@ car.
    unless bit 4 is set and the door has a name, every `func_door` sharing that name
    (`World::all_named`) gets an `Event::OpenDoor` for its model. The game loop's movers open each
    one.
+4. **Bounds from the brushes.** Since `ad05f01` `Movers::load` builds the door's collider first
+   and takes its bounds from `Collider::extent`, falling back to the model's BSP bounds only when
+   the collider has none; the approach test (`near`) uses them.
 
 ## Where
 
 | File | Symbols |
 |---|---|
-| `src/arena/movers.rs` | `Door`, `DOOR_AUTO_OPEN` (64), `DOOR_TOGGLE` (32, since `4fb4bb2`), `door_wait`, `Movers::load`, `near`, `travel`, `direction` |
+| `src/arena/movers.rs` | `Door`, `DOOR_AUTO_OPEN` (64), `DOOR_TOGGLE` (32, since `4fb4bb2`), `door_wait`, `Movers::load` (bounds from the collider since `ad05f01`), `near`, `travel`, `direction` |
 | `src/arena/script/world.rs` | `World::new` (`notsolid` and `hide` keys); `World::fire` (linked leaves); `Event::OpenDoor` |
 | `src/arena/viewer.rs` | `run`: doors wanted by Use, a script or approach; blocked doors stop |
 
@@ -58,6 +65,8 @@ car.
 - **Two leaves, one name.** Scripts fire a door by its name and expect the whole door to open.
   Quake's doors link leaves that touch unless told not to; ArenaVM links by name, and takes bit
   4 as the don't-link flag by analogy, unconfirmed.
+- **Where the door is, not where its origin is.** A brush model's BSP bounds are about its origin
+  brush when it has one; its brushes say where it stands in the world.
 
 ## How to test
 
@@ -68,7 +77,8 @@ car.
 | Unit test `firing_one_door_leaf_opens_the_others_of_its_name` (`world.rs`) | Pass: two leaves open together; a leaf with spawnflag 4 opens alone |
 | `ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive` from `m3l1a`'s arrival save | The airlock stays open, the clip doesn't block the doorway, the team comes in and `m3l1b-forever` loads (at `23839b1`) |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | Both turbolift leaves open and the player leaves the car (at `7eb72a5`) |
-| `scripts/check.sh` | Passes (`4fb4bb2`, `7eb72a5`) |
+| `scripts/drives/m4l1a-attrexian_station.drive` (from the cart-puzzle save) | The `jimmyjuicer` door at x -880 opens as the player comes near, into the weapon dude's scene (at `ad05f01`) |
+| `scripts/check.sh` | Passes (`4fb4bb2`, `7eb72a5`, `ad05f01`) |
 
 Known gaps: bits 32, 64 and 4 are read from how the maps use them, not from the game's code; 63 of
 751 doors don't test as blocking when closed (not checked whether by design). Saves made before

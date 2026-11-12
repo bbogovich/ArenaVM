@@ -196,6 +196,33 @@ flowchart LR
     D --> SS
 ```
 
+### Player clips, monster clips and bodies
+
+Since `5e4bff7` the player and characters are stopped by different clips, as in the Quake 3
+family ([character clips and bodies](../features/character-clips.md)). For games other than
+Alice, `World::from_bsp_mask` keeps monster clips (`MONSTER_CLIP`, 0x20000) as well as the player
+mask, and records each hull's bits (`blocks`). `passes` holds the clip bit that lets a body
+through now: `MONSTER_CLIP` for the player (the default), `PLAYER_CLIP` (0x10000) while
+`for_characters(true)` is on, which `acting::tick_all` sets around the characters' moves. Since
+`9c18211` an inline model built only of player clip (`Collider::player_clip_only`) is skipped
+while characters move, as the world's player clips are. `moveclip` and `clipall` stop both.
+
+| Mover | Player clip | Monster clip | Before `5e4bff7` |
+|---|---|---|---|
+| The player | Stops | Passes | Same |
+| Characters | Pass (inline models too, since `9c18211`) | Stop | Player clips stopped them; monster clips didn't |
+
+Two more changes to the sweep, both from driving `m4l1a`:
+
+- **Bodies the player is inside** (`cb55b46`, `31d1730`). In `sweep_geometry`, a character's
+  body collider whose trace starts solid is skipped when the move ends no nearer the body's
+  middle (in the floor plane) than it started, so the player can walk away from a character a
+  script sent into them, but not further in.
+- **Rounding on tilted faces** (`5e4bff7`). The hull clip lets a start exactly on a face through
+  when the move stays outside the face and approaches it by under 0.001, as well as when it moves
+  along or away from it; before, such a move on `m4l1a`'s slightly tilted grate was clipped at
+  fraction 0 with a floor normal, and the player stopped dead.
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -219,6 +246,9 @@ flowchart LR
 | `script::World::player_grounded` | `src/arena/script/world.rs` | The player's footing for `isplayeronground` (since `425d449`) |
 | `script::floor_map` | `src/arena/script/mod.rs` | `--arena-floor-map` (since `425d449`) |
 | `script::sight_check` | `src/arena/script/mod.rs` | `--arena-sight-check`: places to stand or crouch with a clear shot at a point (since `df6b579`) |
+| `PLAYER_CLIP`, `MONSTER_CLIP`, `World::blocks`, `World::passes`, `World::for_characters` | `src/collision.rs` | Which clips stop the player and which stop characters (since `5e4bff7`) |
+| `Collider::player_clip_only` | `src/collision.rs` | An inline model of player clip only, passed by characters (since `9c18211`) |
+| `World::sweep_geometry` | `src/collision.rs` | Skips a body the player is inside for moves away from it (since `cb55b46`, `31d1730`) |
 | `acting::place_cast`, `acting::ghost_model` (private) | `src/arena/script/acting.rs` | Placed models' prop boxes; a definition that is `ghost` or `notsolid` gets none (since `df6b579`) |
 
 ## API Reference
@@ -266,6 +296,9 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server in
 
 | Symptom | Check |
 |---|---|
+| A character is held at an opening the player can't pass, or walks through a monster clip | Since `5e4bff7` characters pass player clips and stop at monster clips; is `for_characters` set around the move (`acting::tick_all`)? A brush model of player clip only passes characters since `9c18211`. |
+| The player stops dead on a slightly tilted floor | Fixed in `5e4bff7` (rounding in the hull clip); `ARENAVM_TRACE_FEET` shows `vz 0` and no movement where it happens. |
+| The player is held inside a character | Since `cb55b46`/`31d1730` only moves further in are stopped; walk away from the body's middle. |
 | The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
 | Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. Use cells of about 20 units: narrow beams and walkways fall between 50-unit cells (`ent-training3`'s beam walkway shows at 20 and not at 50). |
 | A level waits on `isplayeronground` | `World::player_grounded` comes from `Player::grounded` each frame (since `425d449`); flying (V) makes it false. |

@@ -1,0 +1,97 @@
+# AI movement: following, working and patrols
+
+## What
+
+Faults found by hand-testing `m1l1a-borg_sphere` on 0.9.4, walking the player round Chang and the
+drones with the new [trace hooks](trace-hooks.md), were fixed in the `ai-movement` branch (merged
+in `46c4db7`). None of them was on a drive's route.
+
+- **Held-up walkers stand** (`83c54d7`). A walk held up (by a wall, a door, the 2 s before it
+  gives up) kept its walking clip, and one that gave up, or that a new state with a standing
+  behaviour left behind (`HoldPosition` after `MoveRandomDirection`), kept it for good: Chang stood
+  7 to 10 s in `walk`. Now a held-up walker rests and walks again when it can; a new package state
+  ends the machine's own walk (rest, unless the new behaviour walks); a failed walk rests. A walk
+  a script gave goes on.
+- **Walks stop short of the player** (`83c54d7`). A character's own walk ignored the player, so a
+  helper node or follow goal at the player's feet took it into the player's body. Now it stops 40
+  units from the player (**assumed**), and arrives if the player was where it was going; anyone
+  else waits for the way to clear.
+- **Pushed teammates step sideways** (`83c54d7`). A teammate the player walked into was pushed
+  straight on at walking speed, so in a corridor the player drove it 500 units ahead. Now it steps
+  off the player's line, to its own side, at the player's speed, and straight on only when the side
+  is blocked ([pushing characters aside](pushing-characters.md)).
+- **Drones work at their nodes** (`9c18211`). `Work` went to its node and succeeded at once, so a
+  drone's machine went CORE, PATROL, WORK every think (0.1 s), starting and stopping `walk` (277
+  state entries in 39 s for one drone). Now `Work` faces the node's `angle` and plays its
+  `setnodeanim` clip for the node's `wait`, 4 s with none (**assumed**); `borg_1_11` plays
+  `working_idle` for 5 s at a time. A walk to where the character already stands starts no clip.
+- **Patrols don't pause** (`9c18211`). A patrol stopped for a think at every node. Now, nearing
+  each node, the way on to that node's target is added to the walk (**inferred**). At the chain's
+  end (or a missing next node, as `t1919`'s target `t1920`) the drone stands there (**assumed**:
+  nothing in the data says what the original does).
+- **Player-clip forcefields pass characters** (`9c18211`): see [character clips and
+  bodies](character-clips.md).
+- **Carried weapons fade with their holder** (`082c2ca`). In `m1l1a`'s transporter room the
+  team's weapons stayed, faint, after `TransportOut`: the weapon was given its holder's opacity in
+  the fades list, but an entity is hidden only below 0.05 opacity of its own, which the weapon
+  hadn't. It now takes its holder's opacity each frame and is removed with its holder.
+
+In the same walk after the fixes, Chang never came within 30 units of the player (528 of 1307
+frames before), and no sampled frame played a moving clip without moving (60 of 274 before).
+
+## How
+
+1. **Personal space.** `crowds(from, to, player)` (`src/arena/script/acting.rs`) says whether a
+   step closes in to within `PERSONAL_SPACE` (40) of the player; only steps that close in count,
+   so one already too near can step away. In `think`, a character's own walk that would crowd the
+   player ends there, arriving when the goal was the player's spot.
+2. **Standing when held.** `think` puts a walker that didn't move this frame in its resting clip
+   and back into its walking clip when it moves again. In `brain.rs`, a package state change ends
+   the machine's walk unless the new behaviour walks, and a character left in the old walk's clip
+   with nowhere to go stands.
+3. **The push aside.** `push_aside` steps a pushable non-enemy off the player's line to its own
+   side at the player's speed; straight on only when the side is blocked.
+4. **Work.** `Context::work_at_node` (`brain.rs`) turns the character to the node's angle, plays
+   the node's clip and holds it for `Node::wait` (from `nav.rs`) or `WORK_TIME`; with no clip the
+   behaviour is done on arrival.
+5. **Patrol.** `Context::extend_patrol` adds the next leg as the walker nears its node; at the
+   chain's end the walk and the behaviour end.
+6. **Held weapons.** `carry_weapon` gives the weapon its holder's opacity; `tick_all` removes the
+   weapon with its holder.
+
+## Where
+
+| File | Symbols |
+|---|---|
+| `src/arena/script/acting.rs` | `PERSONAL_SPACE` (40, assumed), `crowds`; the walk in `think`; `push_aside`; `carry_weapon`; tests `a_follower_stops_at_the_player_rather_than_walking_into_them`, `a_walker_held_up_stands_instead_of_walking_on_the_spot`, `a_character_the_player_walks_into_steps_off_the_players_line`, `a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node`, `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
+| `src/arena/script/brain.rs` | `WORK_TIME` (4, assumed); `Context::work_at_node`, `Context::extend_patrol`; a state change ending the machine's walk; `Brain::behavior_name` (for traces) |
+| `src/arena/actors/nav.rs` | `Node::wait` |
+| `src/collision.rs` | `Collider::player_clip_only` ([character clips and bodies](character-clips.md)) |
+
+## Why
+
+- **Seen, not guessed.** Each fault was found with `ARENAVM_TRACE_ACTORS` and
+  `ARENAVM_TRACE_STATES` showing a clip with no motion, or a state machine cycling every think.
+- **A distance, not a collision.** Making the player solid to characters' walks would hold both;
+  stopping a walk 40 units off keeps them apart and still lets a follower arrive. The figure is
+  the two half widths (15 and 12) and some room, ArenaVM's choice.
+- **Work and patrol nodes.** The nodes carry `setnodeanim` clips and `wait` values that only make
+  sense if a worker stays and plays them; a patrol that stops at each node hitches, which the
+  levels don't show. What the original does at a chain's end isn't in the data.
+- **The weapon's own opacity.** Fading the weapon through the fades list never hid it, since
+  hiding reads the entity's own opacity; copying the holder's each frame hides both together.
+
+## How to test
+
+| Test | Expect |
+|---|---|
+| The five unit tests above (`acting.rs`) | Pass |
+| `ARENAVM_TRACE_ACTORS=0.1 ARENAVM_TRACE_STATES=all`, walking the player into and round Chang in `m1l1a` | Chang keeps more than 30 units from the player; no moving clip without motion |
+| `ARENAVM_TRACE_STATES=borg_1_11` in `m1l1a` | `working_idle` for about 5 s at a time, not WORK every 0.1 s |
+| A capture 37 s into `m1l1a` | No weapons left floating over the empty transporter pads |
+| `scripts/check.sh` | Should pass; the commits (`83c54d7`, `9c18211`, `082c2ca`) record unit tests and real-loop checks, not a gate run |
+
+Known gaps: the 40-unit space and the 4 s work time are assumed; what a patrol does at its
+chain's end is assumed. These fixes were checked by hand-walking, not by the `m1l1a` drive, which
+still stops at the lift (see [drive routes](drive-routes.md)). See
+[actors](../architecture/actors.md#walking-working-and-patrols).

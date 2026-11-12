@@ -16,6 +16,15 @@ Routes are kept in `scripts/drives/` on the code branch: the first three trainin
 taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming hook
 (`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled.
 
+!!! warning "Mission 1's first two drives stop part way at 0.9.5"
+    Re-run in November 2026 with a fresh home folder, the `m1l1a` and `m1l1b` drives **stop part
+    way**: `m1l1a` at the lift (`go 820 -1700`; the lift isn't taken down) and `m1l1b` at the
+    yellow forcefield (`forcefield_modulate_3` stays up after the tricorder is held on its
+    panel). They stop the same way on `9da9435` (0.9.4), the commit the 0.9.5 work started from,
+    so the stops predate it; the cause is under investigation (`KNOWN_ISSUES.md`, `35fee47`).
+    Mission 1 is therefore **not** shown playing through by its drives at `a74249e`; the claim
+    above is what the routes did when they were made.
+
 Mission 2 followed: `m2l1-sfa` (`9b80be6`, with `ARENAVM_CHOICE=1` for the career question) plays
 to `m2l2-sfa` in the real loop, and `m2l2-sfa` (`15e583d`, to its end since `af83148`, with
 `ARENAVM_AIM` and no god mode) plays to `ent-deck8`, so **mission 2 plays through in the real
@@ -35,8 +44,15 @@ transporter room, and the timed run back to the bridge into `ent-deck1_bridge`. 
 plays through in the real loop.** `ent-deck1-visit2` (`3e10cb3`, with `ARENAVM_AIM`) plays
 Enterprise visit 2 from there: the debrief, deck 7b's shuttle bay, Chell, the shuttle repair
 (holding Use on the console stands in for the minigame) and the departure into
-`m4l1a-attrexian_station`. **Mission 4 is reached, not driven:** `m4l1a` plays its opening and
-the start of the shuttle-bay fight, and no route yet climbs out of the bay (see [Why](#why)).
+`m4l1a-attrexian_station`. Since `35fee47`, `m4l1a-attrexian_station.drive` (with `ARENAVM_AIM`)
+plays `m4l1a` from the start of the shuttle-bay fight (where the visit 2 drive ends) to the lift into `m4l1b-attrexian_station` with no teleports: the
+shuttle bay (lurkers, the crate stack, the fallen brace, the catwalk and its falling grates), the
+hallways, the cart puzzle and ride, the barricade, the escort, the decompression, the weapons
+locker and the lift. It needed push triggers and breakable brushes, clip rules for characters, a
+fix to the box sweep on tilted floors, bound things carried through their own turns, `suicide`,
+`hurt` and `kill`, origin-brush doors, the phaser's `regenammo` and the player walking out of a
+character (see [Why](#why)). **Mission 4 is not played through:** `m4l1b`, `m4l2b` and Enterprise
+visit 3 have no routes.
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -106,13 +122,17 @@ only by the staged visit check, which teleports to triggers and kills targets di
    how far the feet moved. Under 12 units, it tries, for 1.5 s each and in turn, what a player
    would: crouch under it, jump onto it, then jump and pull the legs up (a crouch jump). When a
    `go` gives up, it prints how far short it stopped and the solid entities just ahead
-   (`World::solid_at`).
+   (`World::solid_at`). Since `5e4bff7`, with `ARENAVM_TRACE_FEET`, it also prints `drive: held
+   up at <where>: <names>` when it starts trying to get unstuck ([trace hooks](trace-hooks.md)).
 5. **What it prints.** `drive <time> <map> [<n>] <step>  (feet x y z)` as each step starts;
    `objective <time> <map> shown|done <name>` as objectives change; `scan <time> <map> on <class>
    <name> [<description keys>]` when the [tricorder scan](puzzles-scanning.md) moves to something;
    `drive <time> <map> finished` after the last step.
 6. **Ending.** With `--frames`, a run whose drive has finished ends 4 s later with the usual last
-   line, so a large frame count can be given and the drive decides when the run is over.
+   line, so a large frame count can be given and the drive decides when the run is over. Since
+   `2bf6b77`, when the player dies with steps left the drive prints `drive <time> <map> the player
+   died during [<n>] <step>` and finishes, so the run ends instead of waiting on the
+   mission-failure screen.
 7. **Sight check.** `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` lists, nearest
    first, the places within `radius` where the player's standing or crouched eye has a clear shot
    (`shot_sweep`) at the point or at a box round it, after 5 s of the level's script, as
@@ -151,7 +171,7 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick`, `finished`, `unstick`, `watch_objectives`), `Step` (`Save` since `c0ccc52`), `Gait`, `Controls` (`save` since `c0ccc52`), `Seen`, `parse` |
+| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick` (the end on the player's death since `2bf6b77`, the held-up line since `5e4bff7`), `finished`, `unstick`, `watch_objectives`), `Step` (`Save` since `c0ccc52`), `Gait`, `Controls` (`save` since `c0ccc52`), `Seen`, `parse` |
 | `src/main.rs` | `run`: an `@` drive path made absolute before the working folder moves (since `af83148`) |
 | `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `drive_save` and `ARENAVM_LOAD` (since `c0ccc52`); levels kept across level changes (`kept`, `return_to`, since `c0ccc52`); `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/vm.rs` | `print`, `printint`, `printfloat`, `printvector` printed under `ARENAVM_TRACE_PRINT` (since `af83148`) |
@@ -161,7 +181,7 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`; to its end since `ece5ff1`), `ent-deck1-visit2.drive` (since `3e10cb3`) |
+| `scripts/drives/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`; to its end since `ece5ff1`), `ent-deck1-visit2.drive` (since `3e10cb3`); `m4l1a-attrexian_station.drive` (since `35fee47`) |
 
 ## Why
 
@@ -310,17 +330,33 @@ flowchart LR
       `m4l1a-attrexian_station`. The ramp couldn't be climbed until `3e10cb3` turned
       `rotateXdown` about the ramp's own pitch axis; before, it rolled the ramp sideways
       ([scripted turns](scripted-turns.md)).
-    - `m4l1a-attrexian_station`, reached from the visit 2 drive: the Enterprise and landing
-      scenes play (the second can't be skipped in the drive; about 60 s), `CommandCenter` and
-      `FindDallasCrew` show and the bay wave starts. The flying lurkers hung in the air where
-      their flight ended and the fallen brace barely moved, both fixed in `38f7dc8`
-      ([characters left in the air](falling-characters.md), [scripted turns](scripted-turns.md));
-      the lurkers that come down are shot with `ARENAVM_AIM`, and two in cubbies behind grates
-      never come out. **No route goes on from there.** The way out is a climb: the crate stack in
-      the bay's south-west corner, the fallen brace (`busted_brace1`) and the catwalk at about
-      z -200. Attempts so far step off the crates onto the lower braces and fall, or are knocked
-      off by a lurker; that the brace's top is reachable from the crates with a jump is assumed,
-      not checked (level note `m4l1a-attrexian_station.md`).
+    - `m4l1a-attrexian_station` (`35fee47`, with `ARENAVM_AIM`), reached from the visit 2 drive:
+      the Enterprise and landing scenes play (the second can't be skipped in the drive; about
+      60 s) and the bay wave starts. The flying lurkers hung in the air where their flight ended
+      and the fallen brace barely moved, both fixed in `38f7dc8` ([characters left in the
+      air](falling-characters.md), [scripted turns](scripted-turns.md)). Two lurkers in cubbies
+      behind grates never came out: the cubby floors are push triggers, the grates
+      `func_explodeobject`s broken by a thin trigger, the openings player clip, and none of the
+      three worked (`5e4bff7`, [push triggers and breakable brushes](push-triggers.md),
+      [character clips and bodies](character-clips.md)). The crates were never the problem: the
+      climb is the stack at x -4440 to -4200, y 8780 to 9050, jumped up from the floor north of
+      it, then onto the fallen brace by its hinge (-4160, 8820), down it onto the bent catwalk
+      and along it at y 8912; each falling grate is crossed with one running jump over its hole.
+      The player now and then stopped dead on the tilted grate, a rounding fault in the box
+      sweep (`5e4bff7`; 8 of 8 runs past the first grate after, about 1 in 3 stalled before).
+      Past the bay: the cart's body, bound to the cart, stopped when the script tipped it and
+      dropped its rider (`ad05f01`, [scripted turns](scripted-turns.md)); the barricade
+      Attrexian's `suicide` did nothing, and the `jimmyjuicer` door, whose model has an origin
+      brush, never opened (`ad05f01`, [death threads](death-threads.md), [doors](doors.md)); the
+      phaser never recharged (`regenammo`, `cb55b46`); the weapon dude ran into the player's body
+      in the decompression hallway and held them fast (`cb55b46`, `31d1730`); and the air supply
+      running out did nothing, as `hurt` and `kill` weren't commands (`e99c0bd`). The drive heals
+      at the east health console after the weapons locker's waves, since at 30 health the player
+      died on the way back; a death there now ends the drive (`2bf6b77`). The level's whole route
+      was pieced together from runs between saves and checked as two runs: from the bay save to
+      the weapon dude's scene, and from there into `m4l1b`. The fights are not the same twice,
+      and the player arrives in `m4l1b` with 10 to 60 health so far. `GetBackAttrexian` is never
+      listed (not looked into).
     - `m2l2`'s barracks and great hall (`5940b9d`, `af83148`): characters fired far too often (a
       mercenary about 20 shots a second, the barracks Romulans about 9 between them) at a fixed
       50% hit chance, so the barracks wave killed the player at the panel.
@@ -332,8 +368,13 @@ flowchart LR
       held the trigger with nothing in sight, so the level's 150 plasma ran out early; under
       `ARENAVM_AIM` it now fires only with a target in its sights.
 
-  A dead player leaves the game paused on the mission-failure screen, which looks like a stall in
-  the drive's output.
+  A dead player leaves the game paused on the mission-failure screen; until `2bf6b77` that looked
+  like a stall in the drive's output, and since then the drive says where the player died and
+  ends.
+- **Routes that worked can stop later.** The `m1l1a` and `m1l1b` drives, re-run in November 2026,
+  stop at the lift and at `forcefield_modulate_3`, on `9da9435` as on `a74249e`. The gate doesn't
+  run routes, so such a regression is only seen when a route is re-run; these stops are recorded,
+  not explained.
 - **The boss with the aiming hook.** `m1l3`'s route takes the i-mod and fires while
   `ARENAVM_AIM` keeps the boss in view; the boss dies in about 15 s and the arena's nodes and
   panels are never needed. Its definition gives it adaptive armour, which isn't modelled and whose
@@ -348,8 +389,8 @@ flowchart LR
 | `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | No teleports and no step given up; every lesson's objective shown and done, `crouchjumpt1` included; the level changes to `ent-training2` (about 115 s in `425d449`'s run) |
 | The same with `ent-training2` | No teleports; every objective done; the level changes to `ent-training3` (at 75 s) |
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |
-| The same with `m1l1a-borg_sphere` | No teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown |
-| The same with `m1l1b-borg_sphere` | No teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s |
+| The same with `m1l1a-borg_sphere` | **At `9da9435` and `a74249e`: stops at the lift (`go 820 -1700`), not yet explained.** When made: no teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown |
+| The same with `m1l1b-borg_sphere` | **At `9da9435` and `a74249e`: stops at the yellow forcefield (`forcefield_modulate_3` stays up), not yet explained.** When made: no teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s |
 | The same with `m1l1c-borg_sphere` | No teleports and no step given up; Chell rides the start lift down; SaveTelsia completed and MainLift shown at 114 s; Chell and Telsia gather on the end lift; MainLift completed at 231 s and `m1l2a-borg_sphere` loaded |
 | The same with `m1l2a-borg_sphere`, chained from `m1l1c` | The yellow field's panel solved by holding Use; FindImod done; `m1l2b-borg_sphere` loaded by the west exit (about 75 s) |
 | The same with `m1l2b-borg_sphere`, arriving from `m1l2a` | The main lift carries all three down; generator 1 done at 102 s (its power cup shot with `fire … crouch`), generator 2 at 197 s; `m1l2c-borg_sphere` loaded (about 260 s) |
@@ -365,6 +406,8 @@ flowchart LR
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive`, from `m3l2`'s start | Both turbolift leaves open; Franklin's scene; the tubes and the hatch; the bridge scene skipped, `RetrieveLogs`; the crouch tunnels and the fields' button; the transporter scene, `RescueCrew` done and `RescueChell` shown; the run back; `ent-deck1_bridge` loads with about 107 s of the 180 s timer left (at `ece5ff1`; at `8f0a71b` the drive ended on the bridge) |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit2.drive`, from the arrival after `m3l2` | `IGM2GoToShuttleBay` and `IGM2RepairShuttle` complete (about 21 s of the 80 s countdown used); `m4l1a-attrexian_station` loads (at `3e10cb3`) |
 | The two drives chained, from `m3l2`'s start save | `m3l2`, visit 2 and into `m4l1a` without a teleport (regression run at `38f7dc8`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m4l1a-attrexian_station.drive`, from the start of the bay fight (where `ent-deck1-visit2.drive` ends) or the bay save | The bay fight, the climb, the catwalk, the cart, the barricade, the escort, the decompression stopped about 8 s into its 35 s, `HelpAttrexian` done at the weapons locker, the return scene and the lift; `m4l1b-attrexian_station` loads, with 10 to 60 health so far (at `35fee47`, checked as two runs split at the weapon dude's scene) |
+| A drive whose player dies | `the player died during [<n>] <step>`, then the run ends (since `2bf6b77`) |
 | A drive with `save <name>`, then `ARENAVM_LOAD=<name>` | The second run starts where the first saved |
 | `ARENAVM_TRACE_PRINT=1` with any drive | `script print <time> <text>` for each script `print` |
 | `arenavm --data <discs> --arena-route-check "<map> x0 y0 z0 x1 y1 z1"` | `route from … to …, <n> steps:` and `go` lines, or `no route` |
@@ -394,7 +437,13 @@ three changed only routes and level notes, and the engine changes they needed (`
 `4fb4bb2`, `7eb72a5`) each passed the gate. `ece5ff1` ran the whole `m3l2` route from the level
 start to `ent-deck1_bridge` and `3e10cb3` the visit 2 route into `m4l1a`, each once in the real
 loop, no teleports or god mode; `38f7dc8` ran both chained from `m3l2`'s start save as a
-regression. Each passed the gate, as did `9060cfa`, the fix `m3l2` needed. The `m2l2` routes were planned with
+regression. Each passed the gate, as did `9060cfa`, the fix `m3l2` needed. `35fee47` ran the
+`m4l1a` route as two runs, from the bay save to the weapon dude's scene and from there into
+`m4l1b`, after the engine changes it needed (`5e4bff7`, `ad05f01`, `cb55b46`, `e99c0bd`,
+`2bf6b77`, `31d1730`); of those, `5e4bff7`, `ad05f01`, `e99c0bd` and `31d1730` record a gate pass,
+and `cb55b46` and `2bf6b77` record unit tests or a real-loop check. The same commit records that the `m1l1a`
+and `m1l1b` drives, re-run with a fresh home folder, stop part way on `9da9435` as on the current
+commit. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

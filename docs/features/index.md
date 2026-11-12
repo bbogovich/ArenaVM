@@ -2,30 +2,35 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `9da9435` (0.9.4); anything inferred or assumed is marked so.
+against `arenavm` at `a74249e` (0.9.5); anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
 | Per-game profiles | 0, 7 | 0.1.0, extended to 0.8.5 | [game-profiles](game-profiles.md) |
 | EF2 map loading | 1 | 0.2.0, fixes to 0.8.2 | [map-loading](map-loading.md) |
 | Menus and settings | 7 | 0.8.0 to 0.8.5 | [menus-settings](menus-settings.md) |
+| Moving menu widgets and captions over script screens (`mwc_setposition`; captions hidden, assumed) | 7 | `5fd1a84` (merged `bbf1629`) | [menu-widget-motion](menu-widget-motion.md) |
 | Bindings and controls | 7 | 0.8.1, 0.8.4, `e85bff1` | [bindings](bindings.md) |
 | Default controls (keyboard and Xbox controller) | 7 | `e85bff1`, `6703a32`; lean, aim, holster and pause acted on since `cda5733` | [default-controls](default-controls.md) |
 | Aim and zoom | 7 | `cda5733` | [aim-zoom](aim-zoom.md) |
 | Lean, holster and pause; `ARENAVM_PRESS` | 7 | `cda5733` | [lean-holster-pause](lean-holster-pause.md) |
 | Developer overlay and debug dump | 7 | 0.8.5 | [developer-overlay](developer-overlay.md) |
 | Crash reports and the frame-time guard (`ARENAVM_CRASH_AT`) | 7 | `22fdee4` | [crash-reports](crash-reports.md) |
+| Developer trace hooks for characters, sounds and drives (`ARENAVM_TRACE_ACTORS`, `ARENAVM_TRACE_STATES`, loop lines, held-up and death lines) | 6, 7 | `37f91fa`, `6eead51`, `5e4bff7`, `2bf6b77` | [trace-hooks](trace-hooks.md) |
 | Ladders | 7 | 0.8.2, 0.8.4, `425d449` | [ladders](ladders.md) |
 | Falling damage | 7 | 0.8.4 | [falling-damage](falling-damage.md) |
 | Level gravity (`physicsvar`) | 4, 5 | `ee84af6` | [gravity](gravity.md) |
-| Doors (toggle doors, leaves opened together, brushes' `notsolid` and `hide` keys) | 4, 5 | 0.5.0; `4fb4bb2`, `7eb72a5` | [doors](doors.md) |
+| Doors (toggle doors, leaves opened together, brushes' `notsolid` and `hide` keys, origin-brush doors) | 4, 5 | 0.5.0; `4fb4bb2`, `7eb72a5`, `ad05f01` | [doors](doors.md) |
+| Push triggers and breakable brushes (`trigger_push`, `func_explodeobject`; speed assumed) | 4, 5 | `5e4bff7` | [push-triggers](push-triggers.md) |
+| Character clips and bodies (player and monster clips, player-clip models, the player inside a character, tilted floors) | 4, 6 | `5e4bff7`, `9c18211`, `cb55b46`, `31d1730` | [character-clips](character-clips.md) |
 | Pickups | 7 | 0.8.0, `ff7879c` | [pickups](pickups.md) |
 | Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Characters on lifts (riders, call volumes, stepping aside) | 6, 7 | `3947729`, `c8c725d`, `be65fb2`, `bf08712` | [characters-on-lifts](characters-on-lifts.md) |
-| Pushing characters aside (`pushable`) | 6 | `7eb72a5` | [pushing-characters](pushing-characters.md) |
+| Pushing characters aside (`pushable`) | 6 | `7eb72a5`; off the player's line first since `83c54d7` | [pushing-characters](pushing-characters.md) |
+| AI movement: following, working and patrols (held-up walkers rest, walks stop 40 units from the player, assumed; work clips, 4 s assumed; patrols without pauses; held weapons fade) | 6 | `83c54d7`, `9c18211`, `082c2ca` (merged `46c4db7`) | [ai-movement](ai-movement.md) |
 | Turrets (`useentity`, stationary vehicles) | 7 | `7f46d71`; model turned with the view and `disableinventory` since `1380a29` | [turrets](turrets.md) |
-| Scripted turns (`rotateX`/`rotateZ` about the entity's own axes, `getAngles` 0 to 360, script-turned brushes colliding turned) | 5 | `3e10cb3`, `38f7dc8` | [scripted-turns](scripted-turns.md) |
+| Scripted turns (`rotateX`/`rotateZ` about the entity's own axes, `getAngles` 0 to 360, script-turned brushes colliding turned, bound things carried through their own turns) | 5 | `3e10cb3`, `38f7dc8`, `ad05f01` | [scripted-turns](scripted-turns.md) |
 | Characters left in the air (flying creatures fall to the floor, speed assumed) | 6 | `38f7dc8` | [falling-characters](falling-characters.md) |
 | Enemy combat (fire volleys, spread, group attack, node sets) | 6 | `5940b9d`, `574e002` | [enemy-combat](enemy-combat.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
@@ -33,7 +38,7 @@ against `arenavm` at `9da9435` (0.9.4); anything inferred or assumed is marked s
 | Levels kept across level changes (the setup rule, assumed; the `map` command) | 5, 7 | `c0ccc52` | [kept-levels](kept-levels.md) |
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
-| Death threads and spawning | 6, 7 | `9e535cd`, `7e1b76e`, spawned items drawn since `09d4e3d` | [death-threads](death-threads.md) |
+| Death threads and spawning (`suicide`, `hurt`, `kill`) | 6, 7 | `9e535cd`, `7e1b76e`, spawned items drawn since `09d4e3d`; `suicide` `ad05f01`, `hurt`/`kill` `e99c0bd` | [death-threads](death-threads.md) |
 | Lip-sync, expressions and face morphs | 6 | 0.7.0, `62df245`; expressions cleared and layered since `c07ec7f` (merged `8f639c3`) | [lip-sync](lip-sync.md) |
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
 | Branching dialogue | 6, 7 | `ad04fa1`, saved since `33c204b` | [branching-dialogue](branching-dialogue.md) |
@@ -41,10 +46,11 @@ against `arenavm` at `9da9435` (0.9.4); anything inferred or assumed is marked s
 | Performance and draw batching | 1, 7 | `c5d0a79`, `8c969d5`, `daac0ba` | [performance](performance.md) |
 | Skies and sky cameras | 1, 5 | `481551e` | [skies](skies.md) |
 | Menu models | 7 | `07060d2`, rotate offset `67f11ee` | [menu-models](menu-models.md) |
-| Transporter beam | 6 | `e24fcb9` | [transporter-beam](transporter-beam.md) |
+| Transporter beam | 6 | `e24fcb9`; held weapons fade with their holder since `082c2ca` | [transporter-beam](transporter-beam.md) |
 | Loading screens | 7 | `0404192` | [loading-screens](loading-screens.md) |
 | Weapon animations | 7 | `41bf7d0` | [weapon-animations](weapon-animations.md) |
 | Weapon sounds | 7 | `17f8def` | [weapon-sounds](weapon-sounds.md) |
+| Clip sounds and the tricorder's scan (clip `loopsound` loops, self-handing clips, late frame events, the item out on Use, inferred) | 6, 7 | `6eead51` (merged `e7d5ef8`) | [clip-sounds](clip-sounds.md) |
 | Weapon effects | 6, 7 | `b03b4dd` | [weapon-effects](weapon-effects.md) |
 | Tricorder view modes | 7 | `ca3e78e`, saved since `33c204b`, full-screen tint `7d1539a` | [tricorder-view-modes](tricorder-view-modes.md) |
 | Night vision | 7 | `7d1539a` | [night-vision](night-vision.md) |
@@ -54,7 +60,7 @@ against `arenavm` at `9da9435` (0.9.4); anything inferred or assumed is marked s
 | Fixed-camera levels | 5, 7 | `bde9ede` | [fixed-camera-levels](fixed-camera-levels.md) |
 | Skill levels | 7 | `33c204b` | [skill-levels](skill-levels.md) |
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
-| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`, the whole of visit 1 into `m3l1a-forever` and the `save` step in `c0ccc52`, `m3l1a` to its exit in `23839b1`, `m3l1b` in `006d78a`, `m3l2` to the bridge in `8f0a71b` and to its end in `ece5ff1`, Enterprise visit 2 into `m4l1a` in `3e10cb3`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
+| Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`, the whole of visit 1 into `m3l1a-forever` and the `save` step in `c0ccc52`, `m3l1a` to its exit in `23839b1`, `m3l1b` in `006d78a`, `m3l2` to the bridge in `8f0a71b` and to its end in `ece5ff1`, Enterprise visit 2 into `m4l1a` in `3e10cb3`, `m4l1a` to its exit in `35fee47`; the drive ends when the player dies since `2bf6b77`; the `m1l1a` and `m1l1b` routes stop part way at `9da9435` and `a74249e` (not explained); sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content

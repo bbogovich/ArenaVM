@@ -201,6 +201,21 @@ first, at the path nodes' speeds. Characters take `followpath` and `blindlyfollo
 `acting::command` instead and walk the node chain (since `578ec73`, see
 [actors](actors.md#paths)).
 
+### Push triggers and breakable brushes
+
+Since `5e4bff7` (driving `m4l1a`'s shuttle bay) push triggers and breakable brushes act
+([push triggers and breakable brushes](../features/push-triggers.md)):
+
+| Entity | What happens | Where |
+|---|---|---|
+| `trigger_push`, `trigger_pushany` | `World::push_at(feet, height)` gives a `Push`: `Throw` toward the `target` (an arc topping out there with no `speed`, as Quake 3's jump pads; else straight at it), or `Blow` along the `angles`; speed 1000 without one (**assumed**); spawnflags not read. The game loop applies it to the player (`run`), `acting::pushed_by_triggers` to characters (`Actor::thrown`, not saved) | `world.rs`, `acting.rs`, `viewer.rs` |
+| `func_explodeobject`, `func_explodingwall` | Fired, or shot past their health: `World::break_apart` removes the brush, rebuilds collision and queues its `doexplosion` in `World::bursts`, played by `tick_all`. Debris, `dmg` and earthquake not done | `world.rs`, `acting.rs` |
+| Touch triggers flagged for characters (8) | A character sets one off with its whole body, 15 units round its origin, as the player does | `World::tick` |
+
+Scripts also gained three ways to do harm: `suicide` (a character command, `ad05f01`), and `hurt
+<amount>` and `kill` on any entity, the player included (`e99c0bd`), through `World::hurt_at`
+([death threads](../features/death-threads.md)).
+
 ### Bound entities and turning lift cabs
 
 `bind` keeps an entity at an offset from another (`Ent::bound`: parent and offset in the
@@ -213,13 +228,15 @@ Academy's turbolifts run (`9b80be6`, `83d2152`):
 | A bound entity turns as its parent turns | `Ent::bound_turn` holds the parent's rotation when last followed (set by `bind`); when the parent has turned since, the child turns by the difference. Kept in saves (`EntState::bound_turn`; older saves load unturned) | The cab stayed facing one way while its pivot turned |
 | A bound, turned inline model collides turned | `Ent::placed` turns its collider by its rotation about where the map put it (`Collider::placed`, [collision](collision-movement.md#turned-inline-models)), cached per rotation (`Ent::turned`); `World::colliders`, `solid_at` and the rider test use it. Spinning props stay translated only; since `38f7dc8` an unbound brush model a script turned is turned too, other unbound entities stay translated only | The turned cab's back wall stood across the doorway at the top |
 | A bound entity follows its own script move | While a bound entity has motion under way (`Ent::motion`), its bind offset is recomputed from where the move has taken it, instead of the move being undone | `m2l2`'s first lift binds its north doors to the cab, then slides them open with a script move; they never moved, and the player was shut in at the bottom |
+| A bound entity's own move is made on its parent (since `ad05f01`) | A move started while bound records its offset (`Motion::bound_from`); the bound pass places it at that offset plus the share of the move done, in the parent's frame, so the parent goes on carrying it, and re-binds it at the new offset when the move ends. A thing bound after its move began still goes where the move takes it | `m4l1a`'s cart body tips (`rotateXdown`) while the cart runs; it stood still in the world for the move and dropped the player riding the cart short of the derail |
 
 ```mermaid
 flowchart TD
     P["parent moved or turned"] --> M{"child on a script move?"}
-    M -->|yes| H["offset = parent⁻¹ · (child − parent): it stays where the move took it"]
+    M -->|"yes, began while bound (ad05f01)"| B["child = parent + parent rotation · (bound_from + share of move)"]
+    M -->|"yes, began before the bind"| H["offset = parent⁻¹ · (child − parent): it stays where the move took it"]
     M -->|no| O["child = parent + parent rotation · offset"]
-    H & O --> T{"parent turned since bound_turn?"}
+    B & H & O --> T{"parent turned since bound_turn?"}
     T -->|yes| R["child rotation turned by the difference; bound_turn updated"]
     R --> C["Ent::placed: collider turned about start_origin (cached)"]
 ```
@@ -495,6 +512,9 @@ step from `acting::tick` (with any check, or in the game loop).
 | `start_level`, `step`, `compile_script` | `mod.rs` | Entry points |
 | `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map`, `sight_check`, `route_check` | `mod.rs` | Headless checks; `floor_map` since `425d449`, `sight_check` since `df6b579`, `route_check` since `463cf5b` |
 | `Parser::do_statement` | `lang.rs` | `do … while` |
+| `Push`, `World::push_at`, `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts` | `world.rs` | Push triggers and breakable brushes (since `5e4bff7`) |
+| `Motion::bound_from` | `world.rs` | A bound entity's own move made on its parent (since `ad05f01`) |
+| `hurt`, `kill` arms of `Binding::method`; `suicide` | `world.rs`; `acting.rs` | Harm from a script (since `e99c0bd`, `ad05f01`) |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |
 
 ## API Reference
@@ -622,6 +642,9 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | A level stops part way | `--arena-visit-check <map>` walks into each trigger and prints objectives, the level's end, or the threads still waiting (`Vm::describe`). Add `ARENAVM_VISIT_FIGHT=1` where enemies or targets must be shot, `ARENAVM_VISIT_LEVELS=n` to follow level changes. |
 | A level starts at the wrong place, or its set-up never runs | The level change's spot: `--map 'name$spot'`; `World::arrive` runs the start's `thread`. |
 | A fight that counts deaths never ends | Is the death thread a key (`killthread`, `setgroupid`, `groupdeaththread`)? F8 dump shows keys; `--arena-fight-check <map>` reports `level ends:` when the fight's thread changes level. |
+| A character waits in a cubby, or a grate never breaks | Since `5e4bff7` push triggers throw characters and `func_explodeobject` breaks when fired; is the character's way out player clip (it now passes) or monster clip (it now stops)? See [character clips and bodies](../features/character-clips.md). |
+| A bound thing is left behind, or a rider dropped | Since `ad05f01` a bound entity's own move or turn is made on its parent; a move begun before the `bind` still isn't. |
+| A scene waits on a death that never comes | `suicide` (since `ad05f01`) and `hurt`/`kill` (since `e99c0bd`) are commands now; `ARENAVM_TRACE_PRINT` shows what the script prints while it waits. |
 | Stack overflow while firing | Should not happen since `53d498d`: `World::firing` stops looping chains. |
 | What is the script waiting for, in play? | Caps Lock overlay: the first eight threads; F8 dump: all of them. |
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |

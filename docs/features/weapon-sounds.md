@@ -7,7 +7,9 @@ right moments:
 
 - a clip's `entry` sound plays once, as the clip is entered, not again each time a looping clip
   comes round (`first` and `start` sounds still play every cycle);
-- a `loopsound` plays, once (sounds don't loop yet);
+- a `loopsound` plays, once (sounds didn't loop yet; since `6eead51` a clip's `loopsound` loops
+  while its clip plays, and only a projectile's or explosion's plays once: see
+  [clip sounds and the tricorder's scan](clip-sounds.md));
 - a sound alias with no entry of its own picks at random among the aliases that add a number to
   its name (`snd_wrist` among `snd_wrist1` to `snd_wrist3`);
 - a projectile going off plays what its explosion definition plays as it starts.
@@ -70,8 +72,8 @@ flowchart TD
   (**inferred**).
 - **Explosions from their definitions.** The explosion definition already names its sound and
   debris, so reading it replaces the one fixed file and serves both sounds and effects.
-- **`loopsound` once.** The mixer has no looping effects yet; playing the sound once is closer
-  than silence.
+- **`loopsound` once.** The mixer had no looping effects then; playing the sound once was closer
+  than silence. Script loops followed in `360c147`, and clips' own loops in `6eead51`.
 
 ## How to test
 
@@ -84,5 +86,5 @@ flowchart TD
 
 `17f8def` was checked with the sound trace as above.
 
-Known gaps (`ARENAVM.md`): sounds don't loop (a `loopsound` plays once); `stopsound` does nothing;
-speech isn't positioned in the room.
+Known gaps (`ARENAVM.md`): a `loopsound` in a projectile's or explosion's clip plays once;
+`stopsound` can't cut short a one-shot sound; speech isn't positioned in the room.

@@ -69,7 +69,8 @@ origin) and hands the list to `Audio::loops`, the looping voices Looking Glass a
 cue new this frame starts looping, a cue gone stops, and the voice follows its entity, a moving
 lift's included. At most 32 play at once, all at one volume (0.6, **assumed**): the
 command's volume and range arguments aren't used. Loops are saved. `stopsound` can't cut short a
-one-shot sound already playing, and a clip's own `loopsound` event (below) still plays once.
+one-shot sound already playing. Until `6eead51` a clip's own `loopsound` event (below) played
+once; since then it loops too, as a second voice at the entity.
 
 ```mermaid
 flowchart LR
@@ -78,6 +79,9 @@ flowchart LR
     WL --> GL["game loop: LoopCue { id: 1000 + entity, path, origin }"]
     GL --> AL["Audio::loops: start new, keep, stop missing"]
     WL --> SV["Save::loops"]
+    CL["clip event: loopsound (6eead51)"] --> WC["World::clip_loops[entity] = path<br/>ended with its clip"]
+    WC --> GC["game loop: LoopCue { id: CLIP_LOOP_IDS + entity }"]
+    GC --> AL
 ```
 
 ### Sounds from definitions
@@ -96,9 +100,15 @@ flowchart LR
 ```
 
 `entry` sounds go off once as a clip is entered, `first` and `start` ones each time a looping
-clip comes round. A clip event's `loopsound` plays once (a script's `loopsound` loops; see
-above). Feature page:
-[weapon sounds](../features/weapon-sounds.md).
+clip comes round. Since `6eead51` a clip event's `loopsound` goes into `World::clip_loops` and
+lasts while its clip plays (ended by `acting::end_clip_loop`; not saved, the clip starts it
+again); the game loop makes it a `LoopCue` with id `CLIP_LOOP_IDS` (1,000,000) plus the entity,
+apart from the entity's script loop. A `loopsound` in a projectile's or explosion's clip still
+plays once (`fx::event_sound` resolves the file either way). A clip that hands on to itself goes
+round without being left, so its `exit` sound waits (the tricorder's hum, then `tricord_stop`),
+and an event numbered past a clip's last frame goes off at its end (**inferred**). Feature pages:
+[weapon sounds](../features/weapon-sounds.md), [clip sounds and the tricorder's
+scan](../features/clip-sounds.md).
 
 ## Key Symbols
 
@@ -116,6 +126,8 @@ above). Feature page:
 | `fx::sound_event`, `fx::alias`, `fx::burst` | `arena/script/fx.rs` | Clip sounds; alias with numbered variants; an explosion's sounds |
 | `Audio::loops`, `LoopCue` | `audio.rs` | Looping, positioned voices, given the full list each frame (inherited; used for script loops since `360c147`) |
 | `World::loops` | `arena/script/world.rs` | Sounds entities loop until stopped |
+| `World::clip_loops`, `CLIP_LOOP_IDS` | `arena/script/world.rs`, `arena/viewer.rs` | Clips' own loops, for as long as the clip plays (since `6eead51`) |
+| `fx::event_sound`, `acting::end_clip_loop` | `arena/script/fx.rs`, `arena/script/acting.rs` | A `sound`/`loopsound` event's file; a clip loop ended with its clip (since `6eead51`) |
 
 ## API Reference
 
@@ -146,5 +158,6 @@ pub fn alias(aliases: &BTreeMap<String, Vec<String>>, name: &str) -> Option<Stri
 | Which effect sounds play, and where? | `ARENAVM_TRACE_SOUND=1` prints `sound <time> <path> at <x y z>` for each `Event::Sound` the loop plays, `dialog <time> <path> at <x y z>` for each line spoken (since `051c2d7`), and `loop <time> <path> at <x y z>` the first time a sound path loops in the run (since `360c147`). |
 | A looping sound never stops | Is `stoploopsound` or `stopsound` sent to the same entity? `World::loops` holds one sound per entity. Removing the entity also ends it. |
 | A sound alias plays nothing | `fx::alias`: is there an alias of that name, or numbered ones (`name1`, `name2`…)? A name without `/` and with no alias is dropped. |
+| A loop outlives its clip, or restarts each cycle | Since `6eead51` `ARENAVM_TRACE_SOUND` prints `loop` as each loop starts and `loop end` as it ends; a clip whose `last anim` names itself should loop without being left (`Track::repeat`). |
 | A held weapon's sound restarts | It should be on `entry` (once); `first` sounds repeat each cycle. |
-| Known gaps | A script loop's volume and range aren't used (one level, assumed); `stopsound` can't cut short a one-shot sound; a clip's `loopsound` event plays once; speech isn't positioned in the room. |
+| Known gaps | A script loop's volume and range aren't used (one level, assumed); `stopsound` can't cut short a one-shot sound; a `loopsound` in a projectile's or explosion's clip plays once; speech isn't positioned in the room. |

@@ -21,6 +21,13 @@ scripts expect:
   (`rotateZdown` on `m4l1a`'s fallen braces) collides in its turned shape. Before, only an entity
   bound to something that turns collided turned; an unbound brush kept its unturned collision.
 
+- **A bound thing's own turn keeps it carried** (since `ad05f01`). Something bound to a mover and
+  moved or turned by a script of its own stood still in the world for the move and was re-bound
+  wherever it was left. `m4l1a`'s cart body tips over (`rotateXdown`) while the cart runs, so it
+  stopped and the player riding it was dropped short of the derail. Now the move is made from its
+  place on what it is bound to, which goes on carrying it, and it stays bound where the move
+  ends.
+
 `rotateX`, `rotateY` and `rotateZ` (a constant spin, degrees a second) are unchanged, and
 spinning props keep their shape unturned.
 
@@ -44,6 +51,12 @@ spinning props keep their shape unturned.
    not spinning. The turned shape is cached (`Ent::turned`) as for bound entities. A brush starts
    unturned, so any turn it has is the script's; other unbound things keep their shape as it was
    made.
+5. **Bound moves** (since `ad05f01`). A `Motion` started while the entity is bound records its
+   offset on the parent (`Motion::bound_from`). `World::tick` then doesn't place the entity by
+   the move itself; the bound pass places it at the parent's origin plus the parent's rotation
+   applied to that offset and the share of the move done so far (in the parent's frame), and at
+   the end re-binds it at the new offset. A thing bound after its move began still goes where the
+   move takes it.
 
 ```mermaid
 flowchart TD
@@ -58,7 +71,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Ent::pending` (offset and pitch-yaw-roll turn, since `3e10cb3`); `turned_by`, `script_angles` (`38f7dc8`); the `rotatexup` … `rotatezdown` and `getangles` arms of `Binding::method`; `World::tick` (starting a move); `Ent::placed` (brush models turned, `38f7dc8`) |
+| `src/arena/script/world.rs` | `Ent::pending` (offset and pitch-yaw-roll turn, since `3e10cb3`); `turned_by`, `script_angles` (`38f7dc8`); the `rotatexup` … `rotatezdown` and `getangles` arms of `Binding::method`; `World::tick` (starting a move); `Ent::placed` (brush models turned, `38f7dc8`); `Motion::bound_from` and the bound pass of `World::tick` (`ad05f01`); test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` |
 | `src/arena/script/acting.rs` | A test lift's pending move written as `(offset, Vec3::ZERO)` |
 
 ## Why
@@ -70,6 +83,8 @@ flowchart TD
   exactly what changing `angles` does, and it keeps the yaw a script sees unchanged by a pitch.
 - **The range is what the scripts test.** `m4l1a`'s brace loop compares the roll with 350, which
   only works on a 0 to 360 scale; nothing in the scripts driven so far relies on negative angles.
+- **A bound thing stays bound.** The cart's body is bound to the cart so that it rides with it;
+  its own tip is a change to where it sits on the cart, not a reason to leave it.
 - **Brushes turn their collision; props don't.** A turned brace or ramp is walked on or blocks
   the way, so it must collide as drawn. Turning a shape every frame is too slow for spinning
   props, which keep the old behaviour.
@@ -82,9 +97,12 @@ flowchart TD
 | Unit test `scripts_read_angles_from_0_to_360` (`world.rs`, `38f7dc8`) | Pass: a roll of -5 reads 355, a yaw of -90 reads 270 |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit2.drive`, from the arrival after `m3l2` | The shuttle's ramp lowers its far end; the drive walks up it, completes `IGM2RepairShuttle` and loads `m4l1a-attrexian_station` (at `3e10cb3`) |
 | `m4l1a-attrexian_station` in the real loop, the bay fight | The fallen brace's loop runs to a roll of about 348.8 (at `38f7dc8`) |
-| `scripts/check.sh` | Passes (`3e10cb3`, `38f7dc8`) |
+| Unit test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` (`world.rs`, `ad05f01`) | Pass: a body tipping while its cart moves 100 units ends with the cart |
+| `scripts/drives/m4l1a-attrexian_station.drive`, the bay | The drive climbs the crate stack onto the fallen brace by its hinge and walks down it onto the catwalk (at `5e4bff7`) |
+| The same, from the cart-puzzle save | The player rides the cart to the derail (at `ad05f01`) |
+| `scripts/check.sh` | Passes (`3e10cb3`, `38f7dc8`, `ad05f01`) |
 
-Known gaps: there is no unit test of a script-turned brush's collision, and no run has yet
-checked it by walking on or against a turned brace. The climb onto the fallen brace that the turn sets up has not been driven. See
+Known gaps: there is no unit test of a script-turned brush's collision; since `5e4bff7` the
+`m4l1a` drive walks on the turned brace, which is the only run check of it. See
 [level scripts](../architecture/level-scripts.md) and
 [collision and movement](../architecture/collision-movement.md).

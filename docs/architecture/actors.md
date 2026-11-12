@@ -77,7 +77,7 @@ A clip's events come from its definition (`rig::sections`). When each goes off (
 | `last`, `end` | `Last` | When the clip ends; on a looping clip, once per cycle (since `41bf7d0`) |
 | `exit` | `Exit` | When the clip is left, finished or replaced (since `41bf7d0`; before, as `last`) |
 | `every` | `Every` | Each frame |
-| a number | `Frame(n)` | At that frame |
+| a number | `Frame(n)` | At that frame; one past the clip's last frame goes off as the clip ends (since `6eead51`, **inferred**: the tricorder's ten-frame `raise` sounds on frame 13) |
 
 `Actor::play` keeps a replaced clip's `exit` events in `Actor::pending`; `Actor::advance` hands
 them back before the new clip's. A `( ... )` block on the line after an event is kept as
@@ -87,6 +87,12 @@ them back before the new clip's. A `( ... )` block on the line after an event is
 for the player's hands `ready` and `changemode`, go to the arsenal
 ([weapon animations](../features/weapon-animations.md)); commands it doesn't know go to
 `fx::clip_event` ([weapon effects](../features/weapon-effects.md)).
+
+Since `6eead51` a clip's `loopsound` goes into `World::clip_loops` and lasts while that clip
+plays (`end_clip_loop` ends it when the clip is left or has ended; not saved), and a clip whose
+`last anim` names itself goes round with `Track::repeat` instead of being left and entered again,
+so its `exit` events wait until it really is left ([clip sounds and the tricorder's
+scan](../features/clip-sounds.md)).
 
 ### State machines
 
@@ -183,7 +189,23 @@ Since `3947729`, `c8c725d`, `be65fb2` and `bf08712` teammates ride lifts with th
 | `GotoLiftPosition` | Takes the helper node that targets that volume with the lowest `priority`, skipping nodes another character holds (`Nav::lift_node`), holds it and walks there |
 | `IN_THE_WAY` | True within 96 units of the player and within 60 degrees either side of where the player faces (`Context::in_the_way`; both **assumed**) |
 | `MoveFromConeOfFire` | Walks 96 units to the first clear of: away from the player's line, the other side, the two diagonals ahead, straight ahead; fails if none is clear |
-| Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. **Inferred** from `m3l2`; distances and speed **assumed**; not verified in a real run ([pushing characters aside](../features/pushing-characters.md)) |
+| Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. Since `83c54d7` at the running speed, off the player's line first (its own side, the diagonal, straight on, the other side). **Inferred** from `m3l2`; distances **assumed**; seen in a hand walk round Chang in `m1l1a` ([pushing characters aside](../features/pushing-characters.md)) |
+| The player inside a character | Since `cb55b46` and `31d1730` a character body the player's sweep starts inside doesn't stop a move away from its middle; a move further in is stopped ([character clips and bodies](../features/character-clips.md)) |
+
+### Walking, working and patrols
+
+Faults seen in a hand test of `m1l1a` with the new trace hooks were fixed in the `ai-movement`
+branch (`83c54d7`, `9c18211`, `082c2ca`; merged `46c4db7`; [AI movement](../features/ai-movement.md)):
+
+| Piece | What it does |
+|---|---|
+| Personal space | `acting::crowds(from, to, player)`: a step that closes in to within `PERSONAL_SPACE` (40, **assumed**) of the player. In `think` a character's own walk stops there, arriving if its goal was the player's spot; others wait for the way to clear |
+| Held-up walkers | A walker that didn't move stands in its resting clip and walks again when it can; a new package state ends the machine's own walk unless the new behaviour walks; a failed walk rests (`brain.rs`). A script's walk goes on |
+| `work` | `Context::work_at_node`: faces the node's `angle`, plays its `setnodeanim` clip for its `wait` (`Node::wait`) or `WORK_TIME` (4 s, **assumed**); done on arrival with no clip. Before, done at once, so the machine cycled CORE, PATROL, WORK every think |
+| Patrols | `Context::extend_patrol`: nearing a node, the way on to its target is added to the walk, so the patrol doesn't stop (**inferred**); at the chain's end the walker stands (**assumed**). A walk to where the character already stands starts no clip |
+| Clips for characters | `tick_all` moves characters with `Solid::for_characters(true)`: player clips (and player-clip-only inline models, such as `m1l1a`'s `forcefield_blue1`) let them through, monster clips stop them (since `5e4bff7`, `9c18211`; [character clips and bodies](../features/character-clips.md)) |
+| Held weapons | `carry_weapon` gives the weapon its holder's opacity each frame; `tick_all` removes it with its holder (`082c2ca`), so it goes when its holder beams out |
+| Thrown characters | `pushed_by_triggers`: a push trigger throws or blows a character (`Actor::thrown`, under gravity until it lands; since `5e4bff7`, [push triggers](../features/push-triggers.md)) |
 
 ### Characters left in the air
 
@@ -327,6 +349,11 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
 | `Context::sees` | `script/brain.rs` | Line of sight, traced with `shot_sweep` since `3b6cc31` |
+| `PERSONAL_SPACE`, `crowds` | `script/acting.rs` | A character's own walk stops 40 units from the player (since `83c54d7`; **assumed**) |
+| `WORK_TIME`, `Context::work_at_node`, `Context::extend_patrol`, `Node::wait` | `script/brain.rs`, `actors/nav.rs` | Work clips and unbroken patrols (since `9c18211`) |
+| `pushed_by_triggers`, `Actor::thrown` | `script/acting.rs`, `actors/mod.rs` | Characters thrown or blown by push triggers (since `5e4bff7`) |
+| `Track::repeat`, `end_clip_loop`, `World::clip_loops` | `actors/mod.rs`, `script/acting.rs`, `script/world.rs` | A clip handing on to itself loops; a clip's `loopsound` lasts while the clip does; late frame events fire at the clip's end (since `6eead51`; [clip sounds](../features/clip-sounds.md)) |
+| `Brain::behavior_name` | `script/brain.rs` | The running behaviour for `ARENAVM_TRACE_ACTORS` (since `37f91fa`) |
 
 ## API Reference
 
@@ -417,7 +444,9 @@ command, so the general handling in `world::Binding` applies.
 
 | Symptom | Check |
 |---|---|
-| What are the characters in a level doing? | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` prints `acting::report` every 5 s for 90 s. |
+| What are the characters in a level doing? | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` prints `acting::report` every 5 s for 90 s. In the real loop, since `37f91fa`, `ARENAVM_TRACE_ACTORS=<seconds>` prints it (with the running behaviour) for characters within 2000 units of the player, and `ARENAVM_TRACE_STATES=<targetname\|all>` each state a machine enters ([trace hooks](../features/trace-hooks.md)). |
+| A character walks on the spot, or a drone hitches | Since `83c54d7` and `9c18211` held-up walkers rest and patrols don't pause; `ARENAVM_TRACE_STATES` shows a machine re-entering states every think (as `Work` did). |
+| A teammate ends up inside the player | Since `83c54d7` characters' own walks stop 40 units off; one a script walks in can still overlap, and the player can then walk away from it ([character clips and bodies](../features/character-clips.md)). |
 | Counts across all levels | `--arena-script-check` prints characters, those with state machines, those fighting at the end, and levels that played a cinematic. |
 | A teammate blocks a doorway | Is it `pushable` and not `actor_type` `enemy`? It gives way only while the player walks into it within 34 units across ([pushing characters aside](../features/pushing-characters.md)). |
 | A creature hangs in mid-air | Since `38f7dc8` it falls to a floor below if its AI is on and nothing holds it; one bound, walking, moved by a script, hidden, dead, with AI off or with no floor within 4096 units below stays ([characters left in the air](../features/falling-characters.md)) |

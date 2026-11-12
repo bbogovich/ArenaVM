@@ -2,16 +2,23 @@
 
 ## What
 
-Since `7eb72a5` a character the player walks into gives way: it slides on, away from the player,
-at the player's walking speed, or to one side when something stops it. Only characters that are
+Since `7eb72a5` a character the player walks into gives way. Since `83c54d7` it steps off the
+player's line first, to its own side, at the player's speed, and straight on only when the side is
+blocked; before, it slid straight on at walking speed, so in a corridor the player drove a
+teammate 500 units ahead, held to a walk behind it ([AI movement](ai-movement.md)). Only characters that are
 `pushable` and not enemies give way. Every character is pushable unless a script says
 `pushable 0`; the `pushable` command sets it again, and it is kept in saves.
 
 That characters give way is **inferred**: in `m3l2-forever` a teammate is left standing in the
 only doorway the player has, with its AI off, and the script makes it pushable again for that
-moment. How far and how fast a character moves is **assumed** (`ARENAVM.md`). It has not been
-seen working in a real run: the `m3l2` drive left the turbolift once both door leaves opened
-([doors](doors.md)), and no step of it is recorded as pushing a teammate.
+moment. How far and how fast a character moves is **assumed** (`ARENAVM.md`). The `m3l2` drive
+left the turbolift once both door leaves opened ([doors](doors.md)), and no step of it is recorded
+as pushing a teammate; since `83c54d7` the push was seen in a hand walk into and round Chang in
+`m1l1a`, where he steps aside and never comes within 30 units of the player.
+
+Since `cb55b46` and `31d1730` a character the player is already inside (one a script walked to
+the player's spot) doesn't hold the player, who can walk away from it but not further in
+([character clips and bodies](character-clips.md)).
 
 This is separate from teammates stepping out of the player's way on their own (`IN_THE_WAY`,
 `MoveFromConeOfFire`; [characters on lifts](characters-on-lifts.md)), which their state machines
@@ -28,9 +35,11 @@ decide.
    within 34 units of the player's feet across (the player's half width 15, a character's 14,
    and a little more), within 64 units up or down, and in the direction the player is walking
    (a cosine of at least 0.3).
-3. **Where it goes.** The step is the profile's walking speed times the push's length times the
-   frame time. It tries straight on, then to the side the character already stands toward, then
-   the other side, and takes the first move its body box can sweep without hitting anything.
+3. **Where it goes.** The step is the profile's running speed (since `83c54d7`; before, its
+   walking speed) times the push's length times the frame time. It tries the side the character
+   already stands toward, then half way between that side and straight on, then straight on,
+   then the other side (since `83c54d7`; before: straight on, its side, the other side), and
+   takes the first move its body box can sweep without hitting anything.
 4. **Saves.** `ActorState::pushable` (default true for older saves) keeps the flag.
 
 ## Where
@@ -54,9 +63,10 @@ decide.
 
 | Test | Expect |
 |---|---|
-| `scripts/check.sh` | Passes (`7eb72a5`); there is no unit test of `push_aside` |
-| Walk into a teammate (for example Chell in `m3l1a-forever`) | It slides away at walking speed, or to one side against a wall; an enemy does not move |
+| Unit test `a_character_the_player_walks_into_steps_off_the_players_line` (`acting.rs`, since `83c54d7`) | Pass |
+| `scripts/check.sh` | Passes (`7eb72a5`); `83c54d7` records unit tests and a hand walk, not a gate run |
+| Walk into a teammate (for example Chang in `m1l1a`, with `ARENAVM_TRACE_ACTORS=0.1`) | It steps off the player's line, straight on only against a wall; an enemy does not move |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | The player leaves the turbolift and reaches Franklin's scene (at `7eb72a5`); this run doesn't show whether a teammate was pushed |
 
-Known gaps: not verified in a real run; the distances and speed are assumed. See
+Known gaps: seen by hand walking, not on a drive's route; the distances are assumed. See
 [actors](../architecture/actors.md).

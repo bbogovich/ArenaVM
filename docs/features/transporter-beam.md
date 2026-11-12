@@ -7,6 +7,12 @@ shimmers with the transporter beam while it fades: its body is drawn a second ti
 beam shader, an additive scrolling sparkle, which rises and falls over the 1.5 s effect. Before,
 the character only faded ([fading](fading.md)).
 
+Since `082c2ca` a weapon a character holds fades and goes with it. In `m1l1a`'s transporter room
+the team's weapons stayed, faint, over the empty pads after `TransportOut`: the weapon was given
+its holder's opacity in the fades list, but an entity is hidden only when its own opacity is below
+0.05, and the weapon had none of its own. It now takes its holder's opacity each frame and is
+removed with its holder ([AI movement](ai-movement.md)).
+
 ## How
 
 1. **Choosing the shader.** The game's `fx.shader` has `transport`, `transport-borg`,
@@ -43,6 +49,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/world.rs` | `beam_shader`, `Ent::beam`, `World::beams`, `TRANSPORT_TIME`; `displayeffect` in `Binding::method` |
 | `src/arena/viewer.rs` | `prepare_beam` and `scene.beams` in `run` |
+| `src/arena/script/acting.rs` | `carry_weapon` (the holder's opacity, since `082c2ca`); `tick_all` (the weapon removed with its holder); test `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
 | `src/render.rs` | `Scene::beams`, `Scene::beam_layers`, `Scene::prepare_beam`, `Layer::share`; the beam drawing in `Scene::draw` |
 
 ## Why
@@ -62,9 +69,11 @@ flowchart TD
 | Test | Expect |
 |---|---|
 | `ARENAVM_CAPTURE_EVERY=<frames> arenavm --data <discs> --map m1l1a-borg_sphere --frames N --capture out.png` over the opening beam-out | At its peak the team members shimmer with the beam texture while fading |
+| A capture 37 s into `m1l1a` | No weapons left floating over the empty pads (at `082c2ca`; four before) |
 | `scripts/check.sh` | Passes |
 
-There is no unit test of the beam; `e24fcb9` was checked by capture and the gate.
+There is no unit test of the beam; `e24fcb9` was checked by capture and the gate. The held
+weapon's fade has a unit test since `082c2ca`.
 
 Known gaps (`KNOWN_ISSUES.md`): the beam's sound and particles aren't played; the kind-to-shader
 match is by name.

@@ -9,6 +9,12 @@ character. Things that are not characters can also set something off when destro
 (`triggerondeath`), remove what they name (`killtarget`) and travel a spline path
 (`followpath`).
 
+Scripts can also kill and hurt directly. Since `ad05f01` `suicide` kills the character it is
+aimed at (`m4l1a`'s barricade Attrexian, whose death the next scene waits for); since `e99c0bd`
+`hurt <amount>` and `kill` damage whatever they are aimed at, the player included (`m4l1a`'s air
+supply hurts the player in growing steps when it runs out, then kills them). Before, none of the
+three was a command, so the barricade scene waited for good and the player lived on with no air.
+
 ## How
 
 1. **Kept as keys.** `killthread`, `setgroupid` and `groupdeaththread` from a script are stored as
@@ -62,8 +68,8 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid`, `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow`, `followpath`, `nouse` in `Binding::method`; `killtarget` in `World::fire_one`; path following in `World::tick` |
-| `src/arena/script/acting.rs` | `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
+| `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid`, `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow`, `followpath`, `nouse` in `Binding::method`; `hurt` and `kill` in `Binding::method` (`World::hurt_at`, a kill as 100,000 damage, since `e99c0bd`); `killtarget` in `World::fire_one`; path following in `World::tick` |
+| `src/arena/script/acting.rs` | `suicide` in the character commands (`World::hurt_at` for the character's whole health, since `ad05f01`); `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
 | `src/arena/script/mod.rs` | `fight_check`; `visit_level` with `ARENAVM_VISIT_FIGHT` |
 
 ## Why
@@ -88,6 +94,8 @@ flowchart TD
 | `arenavm --data <discs> --arena-fight-check ent-training_weap1` | Ends with `level ends:` (also `_weap2` to `_weap4`) |
 | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check secret1` | `reached its exit` (also `secret3`, `m6-deck1_bridge_redalert`) |
 | `ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map ent-training4 --frames N` | Both waves of targets are shot and play continues to the next level |
+| `m4l1a-attrexian_station` from the escort save, waiting in the decompression hallway | The player dies once the 35 s of air run out; pressing the stop panel in time stops the countdown (at `e99c0bd`) |
+| `scripts/drives/m4l1a-attrexian_station.drive` | The barricade Attrexian dies by `suicide` and the weapon dude's scene follows (at `ad05f01`) |
 
 Introduced in `9e535cd` ("Death threads, group death threads and spawnnow work from scripts");
 `triggerondeath`, `killtarget` and `followpath` in `7e1b76e`. After 0.8.6.

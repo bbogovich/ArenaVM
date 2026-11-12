@@ -159,6 +159,20 @@ draws its descriptions (`World::scan_lines`, string-table keys) through `Ui::say
 is hidden for a puzzle whose timer screen is `emptyhud`. Feature page:
 [puzzles and tricorder scanning](../features/puzzles-scanning.md).
 
+### Moving widgets and captions over script screens
+
+A widget's `mwc_moveto` moves take it from where the last left it to a new place over its time
+(`moved`). Since `5fd1a84` (merged `bbf1629`) `Ui::run` takes `globalwidgetcommand <name>
+mwc_setposition x y` and records the place and time in `Ui::placed`; the widget's moves then
+start from there, timed from the later of the place's time and the menu's opening. Before, the
+command was ignored and moves started from the widget's own rectangle, so `m0-intro`'s two
+prologue pages slid down over each other. Opening a menu clears its widgets' places.
+
+The game loop draws spoken lines' subtitles only while no screen a level script opened
+(`Ui::scripted`) is on the stack (**assumed**: the game's menus have no subtitle option, and such
+screens show their own words). Feature page: [moving menu widgets and
+captions](../features/menu-widget-motion.md).
+
 ### Text
 
 The game's text files are Windows-1252, not UTF-8 (the apostrophe is byte 0x92).
@@ -190,6 +204,7 @@ have. Used for every script, menu and string file.
 | `Bindings::read_over_defaults` | `bindings.rs` | A saved file laid over the defaults; new defaults give up keys the file uses (since `e85bff1`) |
 | `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
 | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice` | `viewer.rs` | Menu loop outside a level |
+| `Ui::placed`, `moved`, `Ui::scripted` | `ui.rs` | `mwc_setposition` places and the moves from them (since `5fd1a84`); screens a script opened, over which captions aren't drawn |
 
 ## API Reference
 
@@ -238,6 +253,8 @@ pub fn game_text(bytes: &[u8]) -> String;
 
 | Symptom | Check |
 |---|---|
+| Moving labels overlap or start in the wrong place | Does the menu's `showcommand` place them with `globalwidgetcommand <name> mwc_setposition`? Honoured since `5fd1a84`; `Ui::placed` holds the places. |
+| No subtitles while a screen is up | Since `5fd1a84` captions are hidden while a screen a level script opened is up (assumed); they show again if the line outlasts it. |
 | A screen doesn't open | Its name may differ from its file: `Ui::menu_files` maps names from first lines. Open it directly with `ARENAVM_MENU=<name>`. |
 | Which screens are open? | The overlay's `menus:` line; scripted screens are marked `(script)`. |
 | Settings or keys look wrong | The F8 dump lists every changed setting and every binding. Delete `settings.cfg` or `bindings.cfg` to return to defaults. |

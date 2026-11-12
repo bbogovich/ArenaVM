@@ -19,6 +19,12 @@ where the world sweep stopped counts, and shootable volumes set into a wall take
 the wall within 48 units of them (**assumed**). The `ent-training3` conduit and cracks break when
 shot.
 
+Since `6eead51`, while Use is held on a puzzle, the item it names (`puzzleobject_itemtouse`,
+matched by the weapon's name or `typeName`, so either tricorder or the datapad) comes out and
+scans, with its scan clips and sounds (**inferred**, not traced in the data); before, the hold
+solved it with nothing in hand moving or heard ([clip sounds and the tricorder's
+scan](clip-sounds.md)).
+
 ## How
 
 1. **Puzzle keys.** `puzzleobject_itemtouse`, `_timetouse`, `_solvedthread`, `_itemusedthread`,

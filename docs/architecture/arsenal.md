@@ -19,7 +19,13 @@ with no firing mode is a tool (the tricorder). `hasmodes` gives the tricorder's 
 (`PlayerWeapon::view_modes`, since `ca3e78e`), and `hasscanner` marks a weapon whose fire scans
 (`PlayerWeapon::scanner`, since `425d449`). Since `cda5733` four more lines are read for the
 zoom: `setzoomfov` (`zoom_fov`), `setstartzoom` and `setendzoom` (`zoom_range`: widest,
-narrowest) and `setzoomtime` (`zoom_time`).
+narrowest) and `setzoomtime` (`zoom_time`). Since `cb55b46`, `regenammo <amount> <seconds>`
+sets the first mode's regeneration to amount over seconds (the phaser: 3 every 0.05 s, with
+`regenonlywhenidle`), so its ammunition refills while it isn't fired; before, it was never read
+and the phaser stayed dry in `m4l1a`'s fights (it went from 10 back to 400 between fights after).
+`regentime` in `gameplay.gdb` isn't read. Since `6eead51` `typeName` is read too
+(`PlayerWeapon::type_name`, lower-cased): the Voyager and STX tricorders and the Romulan datapad
+are all `Tricorder`, the name puzzles give as their item.
 
 Ammunition lives in named pools (`Arsenal::ammo`) shared between weapons; each weapon keeps its
 own clip (`Arsenal::clips`). Pools are capped at `MAX_AMMO` = 400, a provisional figure: the
@@ -149,6 +155,13 @@ flowchart LR
     S --> C["captions (Ui::say)"]
 ```
 
+Since `6eead51`, while Use is held on a puzzle, `work_puzzle` (called by the game loop each
+unpaused frame) brings out the item the puzzle names (`puzzleobject_itemtouse`), found by
+`Arsenal::item_slot` by weapon name or `typeName`, the one in hand first, and holds its fire, so
+the tricorder's scan clips and sounds run while the puzzle is worked (**inferred**). A scan the
+player's own fire started is left to the player. Feature page: [clip sounds and the tricorder's
+scan](../features/clip-sounds.md).
+
 ### Items and terminals
 
 ```mermaid
@@ -231,6 +244,8 @@ falls are neither scaled (**assumed**) nor absorbed. Feature page:
 | `Vehicle`, `Vehicle::from_tiki`, `clamp_view`, `turned` | `script/vehicle.rs`: a stationary vehicle read from its model definition; the view held within its limits (since `7f46d71`); the model's rotation for a view (since `1380a29`) |
 | `World::vehicle`, `World::leave_vehicle`, `World::player_switch_weapon` | The vehicle the player is in; getting out, the held weapon back (since `7f46d71`); the player's weapon keys, ignored in a vehicle with `disableinventory` (since `1380a29`) |
 | `MAX_AMMO` | Provisional pool size (400) |
+| `regenammo` in `read_weapon`; `Mode::regen` | A weapon's ammunition coming back while it isn't fired (`regenammo` read since `cb55b46`) |
+| `work_puzzle`, `Arsenal::item_slot`, `PlayerWeapon::type_name` | The puzzle's item brought out and scanning while Use is held (since `6eead51`) |
 
 ## API Reference
 
@@ -306,6 +321,8 @@ pub enum Shape {
 
 | Symptom | Check |
 |---|---|
+| The phaser stays empty | Since `cb55b46` `regenammo` refills it while it isn't fired; `ARENAVM_TRACE_WEAPON` shows `loaded <n>` as clips start. |
+| Holding Use on a puzzle shows no tricorder | Since `6eead51` the item named by `puzzleobject_itemtouse` comes out; is a weapon of that name or `typeName` carried? |
 | Does firing reach a kill? | `--arena-fight-check <map>` (compression rifle, nearest enemy): shots, hits, enemies dead, clip, player health. |
 | Start a hand test armed | `ARENAVM_GIVE=<weapon .tik>[,<weapon .tik>…] ARENAVM_FIRE=1 arenavm --data <discs> --map <map>`; `ARENAVM_FIRE=2` holds the alternate fire, `ARENAVM_FIRE_AT=<s>` from then; `ARENAVM_SWITCH=<s>` changes to the next weapon; `ARENAVM_GOD=1` takes no harm |
 | Which clip are the hands in? | `ARENAVM_TRACE_WEAPON=1` prints `weapon <time> <hands> clip <clip> loaded <n> view mode <mode> of <available>` each time the clip changes, and since `5940b9d` `npc shot <time> <id> <name> <weapon>` for each character's shot. |

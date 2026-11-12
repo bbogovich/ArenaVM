@@ -38,7 +38,7 @@ flowchart TD
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
     F --> G["landing → hard_landing damage + sound"]
     G --> LN["lean: eased offset (cut by shot_sweep) and roll"]
-    E & LN --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, tick_dispensers, teleports (hook)"]
+    E & LN --> H["set_skill; player_grounded; scan_target → World::scanned;<br/>tick_puzzle, work_puzzle (the item out on Use), tick_dispensers,<br/>teleports (hook); push triggers on the player"]
     H --> AIM["ARENAVM_AIM: face World::aim_point;<br/>ARENAVM_LOOK: face a named entity"]
     AIM --> NV["nightvision key or ARENAVM_NIGHTVISION:<br/>World::toggle_night_vision"]
     NV --> I["tick_player_body (played through a camera);<br/>weapons: fire, cycle, warpinv, reload, holster;<br/>Arsenal::aiming from +aim; tick_view"]
@@ -55,7 +55,7 @@ flowchart TD
     R --> S["pending level: keep the level left (script change)<br/>or clear the kept ones → show_loading → load_level;<br/>return_to a kept level if its setup holds; autosave 'auto'"]
     S --> T["camera: script view (fov at 4:3 height) or player<br/>(leaned eye and roll; fov eased to the weapon's zoom);<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
     T --> TV["view mode: full bright if useFullBright;<br/>hud/ shader as a full-screen quad"]
-    TV --> U["state report kept each second (crash::keep);<br/>ARENAVM_CRASH_AT; Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME; ARENAVM_CAPTURE_EVERY"]
+    TV --> U["state report kept each second (crash::keep);<br/>ARENAVM_CRASH_AT; Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, subtitles<br/>(not over a script's screen), overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME, _ACTORS; ARENAVM_CAPTURE_EVERY"]
 ```
 
 ### Data flow
@@ -178,7 +178,10 @@ Since `4fb4bb2` a door's open time is `door_wait`: none (it stays open until a s
 with `spawnflags` bit 32 (`DOOR_TOGGLE`, **inferred**: every door a script both opens and closes
 has it), else its `wait`, else 3 s. Since `7eb72a5` a script firing one `func_door` sends
 `Event::OpenDoor` for every `func_door` of that name, unless the fired one has bit 4 (**assumed**,
-Quake's "don't link"), so both leaves of a door open ([doors](../features/doors.md)).
+Quake's "don't link"), so both leaves of a door open ([doors](../features/doors.md)). Since
+`ad05f01` a door's bounds, which the approach test uses, come from its brushes
+(`Collider::extent`): a door whose model has an origin brush (`m4l1a`'s `jimmyjuicer`) had its
+BSP bounds about that origin, so its near box sat at the world's centre and it never opened.
 
 ### Gravity, vehicles and pushing
 
@@ -198,6 +201,18 @@ Each frame, before the player moves, `run` hands the world's state to the player
 - **The push** (`7eb72a5`): the walking input, at most length 1, goes to `World::player_push`,
   which `acting::push_aside` uses to move pushable characters out of the way
   ([pushing characters aside](../features/pushing-characters.md)).
+- **Push triggers** (`5e4bff7`): `World::push_at(player.feet, height)`; out of a vehicle, a
+  `Throw` replaces the player's velocity (`Player::knockback`), a `Blow` adds what the velocity
+  lacks along it ([push triggers and breakable brushes](../features/push-triggers.md)).
+- **Puzzles worked with Use** (`6eead51`): `arsenal::work_puzzle` brings out the puzzle's item
+  and holds its fire while Use is held ([clip sounds](../features/clip-sounds.md)).
+
+In 0.9.5, also in `run`: script loops and clips' own loops become `LoopCue`s (clips' from
+`CLIP_LOOP_IDS`, `6eead51`), with `loop`/`loop end` lines under `ARENAVM_TRACE_SOUND`; subtitles
+are drawn only while no screen a level script opened is up (`5fd1a84`); `ARENAVM_TRACE_ACTORS`
+prints the characters near the player (`37f91fa`); and the `feet` trace marks `frozen` and
+`immobile` (`5e4bff7`). A drive whose player dies ends there (`2bf6b77`;
+[trace hooks](../features/trace-hooks.md)).
 
 ### Level changes and what carries
 
@@ -267,6 +282,8 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 | `DOOR_TOGGLE` (32), `door_wait` | `movers.rs` | Doors that wait for a script to close them (inferred); a door's open time (since `4fb4bb2`) |
 | `player.gravity`, `World::vehicle`, `World::player_push` | `viewer.rs` (in `run`) | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`), its model turned with the view and the weapon keys through `World::player_switch_weapon` (since `1380a29`); the walking input for pushing characters (since `7eb72a5`) |
+| `World::push_at`, `Push` | `viewer.rs` (in `run`), `script/world.rs` | Push triggers on the player (since `5e4bff7`) |
+| `CLIP_LOOP_IDS`; `ARENAVM_TRACE_ACTORS` in `run` | `viewer.rs` | Clips' loop voices (since `6eead51`); characters traced near the player (since `37f91fa`) |
 
 ## API Reference
 
@@ -318,6 +335,8 @@ fn door_wait(flags: u32, wait: Option<f32>) -> f32; // -1 (stay open) with DOOR_
 
 | Symptom | Check |
 |---|---|
+| A door with an origin brush never opens on approach | Fixed in `ad05f01`: door bounds come from the brushes. |
+| A drive's output stops | Since `2bf6b77` a dead player ends the drive with `the player died during [n] <step>`; otherwise read the last `drive` line and `ARENAVM_TRACE_FEET` (`frozen`, `immobile`, `drive: held up at`). |
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |

@@ -13,8 +13,9 @@ bound to something, is walking, is being moved by a script, is hidden, is dead, 
 off. Characters still don't fly: the flight itself is not played, only the landing.
 
 Two of the bay's lurkers, spawned in cubbies behind grates at (-3200, 11456) and (-3968, 8576),
-stay in their wait state and never come out; that is not this feature and has not been looked
-into (`m4l1a` level note).
+stayed in their wait state and never came out; that was not this feature. Since `5e4bff7` they
+come out: the cubby floors are push triggers that throw them at their grates, which break
+([push triggers and breakable brushes](push-triggers.md)).
 
 ## How
 
@@ -54,9 +55,10 @@ into (`m4l1a` level note).
 | Test | Expect |
 |---|---|
 | Unit test `a_character_left_in_the_air_falls_to_the_floor` (`acting.rs`) | Pass: a character 300 units above a floor ends within 1 unit of it after 1 s |
-| `m4l1a-attrexian_station` in the real loop, arriving from `scripts/drives/ent-deck1-visit2.drive`, with `ARENAVM_AIM` | The bay lurkers come down to the floor and are shot (at `38f7dc8`); two stay in their cubbies |
+| `m4l1a-attrexian_station` in the real loop, arriving from `scripts/drives/ent-deck1-visit2.drive`, with `ARENAVM_AIM` | The bay lurkers come down to the floor and are shot (at `38f7dc8`); since `5e4bff7` the cubby lurkers come out too |
 | `scripts/check.sh` | Passes (`38f7dc8`) |
 
-Known gaps: the fall speed is assumed; the flight before the landing isn't played; the two
-cubby lurkers in `m4l1a`'s bay don't come out (open, see [deviations](../deviations/index.md)).
+Known gaps: the fall speed is assumed; the flight before the landing isn't played. The two cubby
+lurkers in `m4l1a`'s bay, open at `38f7dc8`, come out since `5e4bff7` (resolved, see
+[deviations](../deviations/index.md)).
 See [actors](../architecture/actors.md) and [enemy combat](enemy-combat.md).
