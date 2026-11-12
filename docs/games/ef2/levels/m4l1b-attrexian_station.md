@@ -6,7 +6,7 @@
 | Reached from | [`m4l1a-attrexian_station`](m4l1a-attrexian_station.md), through its `trigger_changelevel` |
 | Leads to | [`m4l2b-attrexian_station`](m4l2b-attrexian_station.md), by script (`end_level`) |
 | Script | `maps/m4l1b-attrexian_station.scr`, with `maps/m4/m4l1b_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check reached the command-core fight but did not finish it, and the pod launch timed out. |
+| ArenaVM status | Played in the real loop from the opening lift to the control room (November 2026); the pod launch is not yet reached. The visit check reached the command-core fight but did not finish it. |
 
 ## What happens
 
@@ -73,6 +73,18 @@ Command-core waves use `globalSpawnWave_Start` groups `commandCoreGroupOne..Four
   presses use once every 2 s and stays 1 s per trigger) or an engine gap was not established. It
   stopped at 174 s with 15 triggers left; the waiting threads were spawn waves and light
   blinkers, and `HelpDefendStation` was not completed.
+
+- November 2026, real game loop from a save made on the opening lift (`ARENAVM_AIM=1`, no
+  teleports, not yet a drive in `scripts/drives/`): the save had kept the player mid-ride over an
+  empty shaft (fixed: a rider is saved where its platform is going). From the top the hallways
+  play through, past both hallway scenes, to the control room (route by
+  `--arena-route-check`; the doorway into the control room's corridor is only about 64 wide at
+  (7078, 3066), so a route through (7105, 3069) wedges on its jamb). The control-room scene
+  plays and `LaunchPod` shows at 84 s. Not established yet: how the player reaches the pod
+  launch trigger (`controlRoom_seq03_launchPod`, (8044, 3744, 2420), on the upper level). The
+  lift `controlRoomLift` (top at about z 2184, 72 above the control-room floor) was not climbed
+  onto from (7584, 3569), and its use trigger was not reached; the 35 s timer ran out. Next:
+  look at it with captures and `ARENAVM_TRACE_FEET` while `lift_activate` lowers it.
 
 ## Sources
 

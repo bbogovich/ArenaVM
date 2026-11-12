@@ -43,6 +43,14 @@ What a drive could not do as a player:
   behind the player (see the level note). Call volumes now wait for everyone their
   `requiredentity` names, and teammates walk to the lift's helper nodes when the player stands in
   one (fixed November 2026). The other branch order (m1l2c first) was not driven.
+- Played on as one game from `m1l1a` (each level's drive after the last, November 2026), the
+  plasma weapons ran dry in `m1l1c` (no ammunition is found on the way, and a game played from
+  the start gets none from the loadouts), and power coupling 3 was never broken. The drives
+  were written level by level, each starting with a fresh loadout. From coupling 3 on they now
+  shoot with the phaser, and pick it again after a tricorder panel (holding Use on a panel
+  takes the tricorder out, and it stays out). With that, `m1l1a` to `m1l2c` played into
+  `m1l3` in one game (two runs, the second from a save before generator 2's cup), and `m1l3`
+  and `m2l0` into `m2l1` (with `ARENAVM_AIM`).
 - Mission 2: `m2l1-sfa` is played to `m2l2-sfa` (`scripts/drives/m2l1-sfa.drive`, with
   `ARENAVM_CHOICE`). Its turbolifts needed map `uservar` keys, trigger volumes that move with a
   bound panel, `vec_x` component reads, and script origins turned by their map angles with bound

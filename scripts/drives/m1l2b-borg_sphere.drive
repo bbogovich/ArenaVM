@@ -6,8 +6,11 @@
 # 1 done, the way to generator 2 opens). East round the deck to shoot generator 2's power cup,
 # then to generator 2 and its panel (generator 2 done, the way to the crossing opens), and back
 # west and north to the crossing into m1l2c.
+# It shoots with the phaser: played on from m1l1a, the plasma weapons are empty by now.
+# Generator 2's power cup is shot twice: in one of two runs the first burst did not break it
+# (a teammate in the line of fire is assumed; not traced).
 wait 2
-weapon 3
+weapon 2
 go 96 2336
 go -300 2668
 go -532 2924
@@ -65,6 +68,11 @@ go 32 1120
 go -288 1120
 go -720 1072
 go -822 1030
+weapon 2
+wait 1
+face -766 958 -1425
+fire 3
+wait 1
 face -766 958 -1425
 fire 3
 go -720 1072

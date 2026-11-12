@@ -4,8 +4,9 @@
 # the room where generator 3's power cup is shot through a window, back west to the generator,
 # a wait while Chell starts on it, Use held at its panel (generator 3 done), and the ending scene
 # into m1l3.
+# It shoots with the phaser: played on from m1l1a, the plasma weapons are empty by now.
 wait 2
-weapon 3
+weapon 2
 go -3216 3356
 go -3168 3692
 go -3216 4068
