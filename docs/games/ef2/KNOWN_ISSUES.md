@@ -51,6 +51,10 @@ What a drive could not do as a player:
   takes the tricorder out, and it stays out). With that, `m1l1a` to `m1l2c` played into
   `m1l3` in one game (two runs, the second from a save before generator 2's cup), and `m1l3`
   and `m2l0` into `m2l1` (with `ARENAVM_AIM`).
+  Not yet explained: in one of four runs that played `m1l1a` on into `m1l1c`, the end-of-hallway
+  lift did not rise within the drive's 35 s wait (its call volume waits for Chell and Telsia), and
+  the drive went on from below. Not reproduced since, alone or played on, with
+  `ARENAVM_TRACE_ACTORS` (three runs); where the two stood that time was not traced.
 - Mission 2: `m2l1-sfa` is played to `m2l2-sfa` (`scripts/drives/m2l1-sfa.drive`, with
   `ARENAVM_CHOICE`). Its turbolifts needed map `uservar` keys, trigger volumes that move with a
   bound panel, `vec_x` component reads, and script origins turned by their map angles with bound
