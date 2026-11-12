@@ -6,7 +6,7 @@
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` spawns the change of level |
 | Leads to | [`m4l1b-attrexian_station`](m4l1b-attrexian_station.md), through a `trigger_changelevel` entity at the top of the end lift |
 | Script | `maps/m4l1a-attrexian_station.scr`, with `maps/m4/m4l1a_dialog.scr`, `maps/m4/m4l1a_intro.scr` and the shared `global_*` scripts |
-| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); driven in the real loop to the weapon dude's scene (`HelpAttrexian`); the escort, decompression, locker and lift are not yet driven. |
+| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); driven in the real loop from start to exit (`scripts/drives/m4l1a-attrexian_station.drive`), no teleports. |
 
 ## What happens
 
@@ -117,8 +117,22 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   (x -1344 to -912, up to 3000 units a second; whether they push the player in the original is
   not known), and press Use. Reached about 8 s into the 35 s. The weapon dude ran into the
   player's body there and held them fast (fixed), and the air supply running out did nothing,
-  as `hurt` and `kill` weren't commands (fixed: it now kills the player). Not yet driven: the
-  weapons locker, the return and the lift.
+  as `hurt` and `kill` weren't commands (fixed: it now kills the player).
+- The weapons locker and the exit: east along the upper floor to the locker trigger (336,
+  10432), where wall and warehouse waves come while the weapon dude works the locker; holding
+  that spot with the phaser completes `HelpAttrexian`. The drive then heals at the health
+  console (2064, 10240; Use, then hold) and takes the Idryll ammunition there, since the waves
+  leave the player near 30 health and the way back has more lurkers (at 30 the player died on
+  the way). Back west and south to the barricade room, where `attrexian_followTrigger` plays
+  the return scene; then south through the indecision door, east along the corridor at y 6470
+  to the lift door's panel (1068, 6376), into the lift and Use on its panel (1536, 6464, bound
+  to the lift, which the script raised 160 units at the start). The lift rises into
+  `m4l1b-attrexian_station`. `GetBackAttrexian` is never listed (not looked into).
+- `scripts/drives/m4l1a-attrexian_station.drive` is the whole level, pieced together from the
+  runs between saves above. Checked as two runs: from the bay save to the weapon dude's scene,
+  and from there to the lift into `m4l1b`. The fights are not the same twice, and the player
+  arrives in `m4l1b` with little health (10 to 60 in the runs so far); the drive ends early if
+  the player dies.
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five

@@ -90,9 +90,10 @@ What a drive could not do as a player:
   7b's shuttle repair (holding Use on the console stands in for the minigame) and the departure
   into `m4l1a-attrexian_station`. The shuttle's ramp needed `rotateX` moves to turn the entity
   about its own axes (fixed November 2026).
-- Mission 4: `m4l1a` is driven from its start to the weapon dude's scene: the shuttle bay
-  (lurkers, the crate stack, the fallen brace, the catwalk and its falling grates), the
-  hallways, the cart puzzle and ride, and the barricade. Flying
+- Mission 4: `m4l1a` is driven from its start to its exit into `m4l1b`
+  (`scripts/drives/m4l1a-attrexian_station.drive`): the shuttle bay (lurkers, the crate stack,
+  the fallen brace, the catwalk and its falling grates), the hallways, the cart puzzle and ride,
+  the barricade, the escort, the decompression, the weapons locker and the lift. Flying
   lurkers left hanging where their flight ended, `getAngles` returning negative angles, and
   script-turned brushes blocking unturned were fixed on the way, then (November 2026) push
   triggers, breakable brushes fired by a trigger, characters stopped by player clips instead of
@@ -101,7 +102,13 @@ What a drive could not do as a player:
   problem: the climb is the stack at x -4440 to -4200, y 8780 to 9050, up to the brace's end by
   its hinge at y 8810. Lurkers don't knock the player back (no knockback is modelled). Past
   the bay it needed scripted turns of bound things to keep them carried (the cart's body left
-  its rider behind), `suicide`, and doors whose model has an origin brush opening on approach.
+  its rider behind), `suicide`, doors whose model has an origin brush opening on approach,
+  the phaser's `regenammo`, `hurt`/`kill`, and the player held fast inside a character.
+- The m1l1a and m1l1b drives, re-run in November 2026 with a fresh home folder, stop part way
+  on the commit this work started from (9da9435) as on the current one: m1l1a at the lift
+  (`go 820 -1700`; the lift isn't taken down) and m1l1b at the yellow forcefield
+  (`forcefield_modulate_3` stays up after the tricorder is held on its panel). So these stops
+  predate the November 2026 mission 4 work; not looked into further.
 - Doors close 3 s after opening (their `wait`, unless flagged to wait for a script), so a scripted route that reaches a door late or
   at an angle sticks on the frame; a player walking straight through does not.
 

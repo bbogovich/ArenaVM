@@ -5,7 +5,7 @@
 | Maps | 3, in a straight line: `m4l1a`, `m4l1b`, `m4l2b`. There is no `m4l2a` map |
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` changes level to `m4l1a-attrexian_station` |
 | Leads to | [`ent-deck8`](ent-deck8.md), Enterprise visit 3 (`game.globalMissionEnterprise` set to 3) |
-| ArenaVM status | Reached from Enterprise visit 2 in the real loop (November 2026); `m4l1a`'s opening and shuttle bay are driven, the rest not yet. Not played through. `m4l1a` and `m4l2b` were still in their opening scenes at the visit check's 45 s limit; `m4l1b` reached the command-core fight but did not finish it, and its pod launch timed out. |
+| ArenaVM status | Reached from Enterprise visit 2 in the real loop (November 2026); `m4l1a` is driven to its exit into `m4l1b`; `m4l1b` and `m4l2b` not yet. Not played through. `m4l1a` and `m4l2b` were still in their opening scenes at the visit check's 45 s limit; `m4l1b` reached the command-core fight but did not finish it, and its pod launch timed out. |
 
 ## Maps in order
 

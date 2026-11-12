@@ -1,0 +1,257 @@
+# m4l1a-attrexian_station played through the real game loop, from the start of the shuttle-bay
+# fight (the end of scripts/drives/ent-deck1-visit2.drive) to the lift into m4l1b. Use with
+# ARENAVM_AIM=1. Pieced together from runs between saves; see the level note.
+# The bay fight and the crate stack up to the fallen brace, the catwalk and its falling grates:
+fire 4
+fire 4
+go -3900 10500
+fire 4
+go -3900 9800
+fire 3
+go -4160 9300
+fire 4
+fire 4
+fire 4
+go -4280 9080
+go -4280 9020 jump
+go -4340 9020 jump
+go -4430 9020 jump
+go -4430 8900 jump
+go -4370 8810 jump
+go -4300 8810 jump
+go -4225 8805 jump
+go -4160 8820 jump
+go -4090 8900
+go -3950 8900
+go -3880 8912
+go -3760 8920
+go -3605 8915
+jump
+go -3420 8865
+go -3335 8865
+jump
+go -3110 8865
+go -2950 8880 jump
+go -2880 8912
+# The hallways and their door panels:
+go -2830 9300
+go -2830 9900
+go -2730 9960
+face -2704 9888 -132
+use
+wait 2
+go -2600 10016
+go -2300 10016
+fire 3
+go -2100 10000
+face -2100 9932 -132
+use
+wait 2
+go -1900 10016
+# East to the power room and the cart puzzle:
+go -1500 10016
+go -1300 10016
+fire 3
+go -1150 9950
+fire 4
+go -950 10016
+go -760 10016
+go -612 10016
+go -612 9508
+fire 2
+go -700 9508
+go -780 9508
+fire 3
+go -760 9330
+fire 2
+face -740 9282 -148
+hold 6
+wait 1
+# The cart: its switch, jump on, ride it to the derail:
+go -780 9508
+go -700 9508
+go -612 9508
+go -612 10016
+go -760 10016
+go -950 10016
+fire 2
+go -1134 10090
+fire 4
+fire 4
+face -1134 10138 -107
+use
+wait 6
+go -1124 10016 jump
+wait 1
+crouch 22
+wait 8
+fire 3
+fire 3
+# South along the track; the phaser from here on:
+weapon 2
+go -1120 8800
+fire 3
+go -1120 8500
+go -1120 8000
+fire 3
+go -1120 7700
+fire 3
+weapon 2
+fire 3
+fire 3
+fire 3
+fire 3
+fire 3
+# East, north to the ladder, along the upper floor to the barricade:
+go -1000 7600
+go -800 7600
+fire 2
+go -664 7600
+fire 4
+fire 4
+fire 4
+go -612 7700
+go -612 8960
+go -450 8960
+climb -416 8960 100
+go -500 8960
+go -576 8904
+go -608 8480
+go -608 8096
+fire 2
+go -608 7700
+fire 3
+go -608 7584
+go -664 7584
+fire 4
+fire 4
+fire 4
+fire 4
+fire 4
+wait 6
+fire 5
+fire 5
+fire 5
+# Through the jimmyjuicer door to the weapon dude's scene:
+go -900 7584
+go -960 7350
+go -980 7250 scene
+skip
+free
+go -1040 7190 scene
+skip
+free
+wait 2
+# The escort and the decompression (35 s of air):
+go -976 7600
+go -1000 8100
+wait 4
+go -1024 8224
+fire 4
+fire 4
+fire 4
+wait 3
+# The locked door opens about 10 s after the escort trigger, once the weapon dude is done.
+wait 12
+go -1024 8400
+go -1024 8700
+go -1030 8950
+go -960 9150
+go -930 9220
+go -900 9280
+face -856 9312 116
+use
+wait 1
+use
+hold 2
+fire 3
+fire 3
+wait 4
+# The weapons locker:
+fire 4
+go -800 9550
+go -250 9600
+fire 4
+fire 4
+go -250 10000
+fire 4
+go -250 10450
+fire 3
+go 250 10450
+go 336 10432
+wait 3
+fire 4
+fire 4
+fire 4
+wait 5
+fire 4
+fire 4
+wait 6
+fire 4
+fire 4
+fire 4
+fire 4
+fire 4
+wait 10
+# Health at the east console, then back to the barricade room:
+fire 3
+go 512 10408
+go 912 10352
+fire 2
+go 1088 10432
+go 1408 10460
+go 1696 10400
+go 1952 10336
+go 2010 10300
+face 2064 10240 140
+go 2224 10432
+go 2290 10480
+go 2030 10285
+face 2064 10240 130
+use
+hold 8
+go 1952 10336
+go 1696 10400
+go 1408 10460
+go 1088 10432
+go 912 10352
+go 512 10408
+go 345 10432
+go 250 10450
+go -250 10450
+fire 2
+go -250 9600
+fire 2
+go -800 9550
+go -930 9220
+go -960 9150
+go -1024 8700
+fire 2
+go -1024 8300
+go -1000 8100
+go -976 7600
+go -1000 7350 scene
+skip
+free
+wait 3
+# The exit lift:
+fire 3
+go -1024 6900
+go -1024 6750
+go -1024 6480
+fire 2
+go 0 6470
+go 1000 6470
+go 1040 6410
+face 1068 6376 124
+use
+wait 3
+go 1250 6470
+go 1368 6464
+go 1470 6464
+face 1536 6464 128
+use
+wait 2
+use
+level m4l1b-attrexian_station
+wait 3
