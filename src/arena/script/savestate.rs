@@ -153,6 +153,8 @@ pub fn blocked(world: &World) -> bool {
 }
 
 pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32, doors: Vec<(f32, u8, f32, bool, bool)>) -> Save {
+    // A platform on its way is saved where it was going; its rider goes with it.
+    let feet = feet + world.ride_remaining(feet);
     let held = world.ents.iter().filter_map(|e| e.actor.as_ref().and_then(|a| a.carried)).collect::<Vec<_>>();
     let ents = world
         .ents

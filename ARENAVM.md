@@ -387,7 +387,8 @@ none is available here yet.
 - A scene whose script names a `skipthread` is skipped with Esc (or the drive's `skip`): that
   thread runs and is cleared. Which key the original uses isn't in the data (Esc assumed).
 - Saves can't be made during a scene. A character's AI restarts from the start of its state machine
-  on load. Moving platforms and script-driven motion in progress finish at once when loaded.
+  on load. Moving platforms and script-driven motion in progress finish at once when loaded,
+  and a player saved standing on one is carried to where it ends.
 - **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,
   dodging, alarms, leaps, teleports. Conditions about things that don't exist yet are false: bone
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,

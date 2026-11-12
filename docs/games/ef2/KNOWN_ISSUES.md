@@ -157,6 +157,14 @@ Chang and the drones, not on the drive's route.
   across, 27 ahead, 37 apart) still overlapped the player's line. Touching is now measured along
   each axis, so he steps on until the player can pass (2 s for the same 400 units, not 7).
 
+## Found continuing mission 4 (November 2026), fixed
+
+- A game saved during m4l1b's opening lift ride (the elevator rises 1184 units under the player)
+  loaded with the player in the air over the empty shaft: the save keeps a moving platform where
+  it was going, but kept the player where they stood, so they fell 3000 units to the shaft's
+  bottom. The player is now saved where the platform under them will carry them (checked: saved
+  3 s into the ride at z 1275, loaded at the top, z 2112).
+
 ## Reported by hand testing, not yet investigated
 
 - m2l2, once at 99.8 s: a panic, "min > max" in an f32 clamp. Not reproduced by rerunning the

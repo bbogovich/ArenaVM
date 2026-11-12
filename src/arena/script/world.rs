@@ -804,6 +804,33 @@ impl World {
         }
         Vec3::ZERO
     }
+    /// How far something standing at `feet` is still to be carried by what it stands on: the
+    /// rest of that platform's motion under way (or of the platform it is bound to). A save
+    /// keeps a moving platform where it was going, so whoever rides it goes there too, or a lift
+    /// saved mid-ride leaves its rider in the air over an empty shaft (m4l1b's opening lift).
+    pub fn ride_remaining(&self, feet: Vec3) -> Vec3 {
+        let base = [vec2(0., 0.), vec2(12., 0.), vec2(-12., 0.), vec2(0., 12.), vec2(0., -12.)];
+        for e in &self.ents {
+            if e.removed || !e.solid {
+                continue;
+            }
+            // What moves it: itself, or the top of what it is bound to.
+            let mut root = e;
+            for _ in 0..8 {
+                match root.bound.and_then(|(parent, _)| self.ents.get(parent)) {
+                    Some(parent) => root = parent,
+                    None => break,
+                }
+            }
+            let Some(motion) = root.motion else { continue };
+            let Some(shape) = e.collider.as_ref() else { continue };
+            let now = e.placed(shape, e.origin);
+            if base.iter().any(|o| now.contains(feet + o.extend(-2.))) {
+                return motion.to - root.origin;
+            }
+        }
+        Vec3::ZERO
+    }
     /// A character has just died: its own death thread runs (`killthread`), and when it was the
     /// last of its group alive (`setgroupid`), the group's (`groupdeaththread`).
     pub fn died(&mut self, id: usize) {
@@ -2563,6 +2590,29 @@ mod tests {
         }
         assert!((w.ents[body].origin - vec3(10., 100., 0.)).length() < 0.5, "{}", w.ents[body].origin);
         assert!(w.ents[body].motion.is_none());
+    }
+    #[test]
+    fn a_rider_is_carried_to_where_its_moving_platform_is_going() {
+        let mut w = world();
+        let lift = w.add(ent("lift"));
+        w.ents[lift].solid = true;
+        w.ents[lift].collider = Some(Collider::box_bounds(vec3(-32., -32., -16.), vec3(32., 32., 0.)));
+        let cab = w.add(ent("cab"));
+        w.ents[cab].solid = true;
+        w.ents[cab].collider = Some(Collider::box_bounds(vec3(100., -32., -16.), vec3(164., 32., 0.)));
+        w.ents[cab].bound = Some((lift, Vec3::ZERO));
+        w.ents[lift].move_time = 8.;
+        w.take_pending(lift).0 += Vec3::Z * 1000.;
+        w.tick(0.001, Vec3::ZERO, false);
+        w.tick(2., Vec3::ZERO, false);
+        let up = w.ents[lift].origin.z;
+        assert!(up > 1. && up < 999., "{up}");
+        let rest = w.ride_remaining(vec3(0., 0., up));
+        assert!((rest.z - (1000. - up)).abs() < 0.01, "{rest}");
+        // On what is bound to it, too; and nothing for one standing off it.
+        let cab_top = w.ents[cab].origin.z;
+        assert!((w.ride_remaining(vec3(132., 0., cab_top)).z - (1000. - up)).abs() < 0.01);
+        assert_eq!(w.ride_remaining(vec3(300., 0., up)), Vec3::ZERO);
     }
     #[test]
     fn queued_moves_add_up_and_take_the_set_time() {
