@@ -720,9 +720,13 @@ impl World {
         for (collider, body) in solids.chain(bodies.iter().map(|c| (c, true))) {
             let t = collider.trace(start, end, half);
             // A person who has walked into the player (a character a script sends to where the
-            // player stands) doesn't hold the player fast: the player can step out of them.
+            // player stands) doesn't hold the player fast: the player can step away from them,
+            // though not on into them.
             if body && t.start_solid {
-                continue;
+                let middle = collider.extent().map_or(start, |(lo, hi)| (lo + hi) * 0.5);
+                if (end - middle).truncate().length() >= (start - middle).truncate().length() {
+                    continue;
+                }
             }
             result.start_solid |= t.start_solid;
             result.all_solid |= t.all_solid;

@@ -368,7 +368,7 @@ none is available here yet.
   mode's ammunition while it isn't fired; it was ignored before November 2026, so the phaser
   never came back. `regentime` in `gameplay.gdb` isn't read.
 - A character standing inside the player's body (one a script walks to where the player is)
-  doesn't hold the player: the player can walk out of it.
+  doesn't hold the player: the player can walk away from it, not further into it.
 - Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
   multi-shot weapons, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in.
