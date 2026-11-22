@@ -772,6 +772,28 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
+        "followcombatrange" | "followcombatrangemin" => {
+            if let Some(brain) = &mut actor.brain {
+                if name == "followcombatrange" {
+                    brain.follow_combat_range.0 = float(a);
+                } else {
+                    brain.follow_combat_range.1 = float(a);
+                }
+            }
+            done
+        }
+        "setactivationdelay" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.activation.1 = float(a);
+            }
+            done
+        }
+        "startactivationtimer" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.activation.0 = world.time;
+            }
+            done
+        }
         "removeactorweapon" => {
             actor.weapon.clear();
             done
@@ -1076,7 +1098,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
             Some(next) => {
                 let d = (*next - origin).truncate();
                 let want = d.y.atan2(d.x).to_degrees();
-                actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
+                actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate_for(actor.turn_speed) * dt);
                 let mut moved = origin + (d.normalize_or_zero() * step).extend(0.);
                 if careful {
                     // Doors take a moment to open, so stop and wait before calling it blocked.
@@ -1145,7 +1167,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         }
     }
     if let Some(want) = actor.turn {
-        actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate() * dt);
+        actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate_for(actor.turn_speed) * dt);
         // Angles past 180 (`turntoangle 280`) are the same heading as their negative.
         let off = (actors::turn_towards(actor.facing, want, 1.) - want).rem_euclid(360.);
         if off.min(360. - off) < 0.5 {
@@ -1623,6 +1645,56 @@ mod tests {
             run(&mut w, &mut assets, Some(&open), 1.);
             assert_eq!(master_state(&w, id), "WAIT", "{why}");
         }
+    }
+
+    #[test]
+    fn ranges_are_strict_and_height_bands_go_flat() {
+        let open = Solid::fixture(&[]);
+        let machine = |cond: &str| format!("state START\n{{\n states\n {{\n NEAR : {cond}\n }}\n}}\nstate NEAR\n{{\n states\n {{\n }}\n}}\n");
+        let near = |cond: &str, player: Vec3| {
+            let (mut w, mut assets) = world();
+            let m = machine(cond);
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(Box::leak(m.into_boxed_str())));
+            w.ents[0].origin = player;
+            run(&mut w, &mut assets, Some(&open), 0.5);
+            master_state(&w, id) == "NEAR"
+        };
+        assert!(!near("PLAYER_RANGE ( 100 )", vec3(100., 0., 0.)), "strictly nearer");
+        assert!(near("PLAYER_RANGE ( 100 )", vec3(99., 0., 0.)));
+        assert!(!near("PLAYER_RANGE ( 100 , 32 )", vec3(50., 0., 40.)), "above the band");
+        assert!(near("PLAYER_RANGE ( 100 , 32 )", vec3(99., 0., 30.)), "within the band, measured flat");
+    }
+
+    #[test]
+    fn rotate_to_entity_turns_at_its_speed_until_it_faces_the_target() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n Behavior RotateToEntity ( 15 , \"idle\" , \"player\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(machine));
+        w.ents[0].origin = vec3(0., 500., 0.);
+        // A quarter turn at 15 (90 degrees a second here) takes about a second, not 15.
+        run(&mut w, &mut assets, Some(&open), 0.5);
+        assert_eq!(master_state(&w, id), "START", "still turning");
+        run(&mut w, &mut assets, Some(&open), 1.5);
+        assert_eq!(master_state(&w, id), "DONE");
+        let facing = w.ents[id].actor.as_ref().unwrap().facing;
+        assert!((facing - 90.).abs() < 1.5, "{facing}");
+    }
+
+    #[test]
+    fn a_chance_rolled_once_a_state_is_false_after_its_roll() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n states\n {\n HIT : CHANCE ( 0.05 , 1 )\n }\n}\nstate HIT\n{\n states\n {\n }\n}\n";
+        let mut hits = 0;
+        for _ in 0..40 {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(machine));
+            w.ents[0].origin = vec3(500., 0., 0.);
+            run(&mut w, &mut assets, Some(&open), 3.);
+            hits += (master_state(&w, id) == "HIT") as u32;
+        }
+        // Rolled every think for 3 s, a 5% chance would all but always come up; once, rarely.
+        assert!(hits < 12, "{hits} of 40");
     }
 
     #[test]

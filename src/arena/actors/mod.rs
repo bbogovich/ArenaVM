@@ -195,6 +195,9 @@ pub struct Actor {
     pub torso: Option<Track>,
     pub walk: Option<Walk>,
     pub turn: Option<f32>,
+    /// A behaviour's own turn speed, in the game's units (`RotateToEntity`, `Watch`,
+    /// `WatchEntity`), while it runs; `None` is the usual rate. See `turn_rate_for`.
+    pub turn_speed: Option<f32>,
     pub head_target: Option<usize>,
     head: (f32, f32),
     pub facing: f32,
@@ -321,6 +324,7 @@ impl Actor {
             torso: None,
             walk: None,
             turn: None,
+            turn_speed: None,
             head_target: None,
             head: (0., 0.),
             facing: 0.,
@@ -732,6 +736,13 @@ pub fn turn_towards(from: f32, to: f32, step: f32) -> f32 {
 }
 pub const fn turn_rate() -> f32 {
     TURN_RATE
+}
+/// The game's default turn speed (gamex86.dll movement component, `0x10117726`: 60). Its unit
+/// isn't known, so a behaviour's speed turns at that share of `TURN_RATE` (assumed).
+const GAME_TURN_SPEED: f32 = 60.;
+/// Degrees a second for a turn speed in the game's units, or the usual rate.
+pub fn turn_rate_for(speed: Option<f32>) -> f32 {
+    speed.filter(|s| *s > 0.).map_or(TURN_RATE, |s| TURN_RATE * s / GAME_TURN_SPEED)
 }
 
 #[cfg(test)]

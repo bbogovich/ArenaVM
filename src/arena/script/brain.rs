@@ -109,6 +109,14 @@ pub struct Brain {
     node: Option<usize>,
     pub vision: f32,
     pub follow_range: (f32, f32),
+    /// `followcombatrange` / `followcombatrangemin`: the follow ranges while it has an enemy
+    /// (gamex86.dll actor `+0xaf4`/`+0xaf8`, defaults 512 and 256).
+    pub follow_combat_range: (f32, f32),
+    /// `setactivationdelay` and `startactivationtimer`: `ACTIVATION_DELAY_DONE` once the timer's
+    /// start plus the delay has passed (gamex86.dll actor `+0xa70`/`+0xa74`, both 0 at first).
+    pub activation: (f32, f32),
+    /// `CHANCE ( p , 1 )` rolls once a state: the ones rolled since the state began.
+    rolled: std::collections::BTreeSet<String>,
     next_shot: f32,
     pub was_stalled: f32,
     volley: Option<Volley>,
@@ -144,7 +152,7 @@ struct Volley {
 
 impl Brain {
     pub fn new() -> Self {
-        Self { vision: VISION, follow_range: (384., 256.), ..Self::default() }
+        Self { vision: VISION, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
     }
 }
 
@@ -302,6 +310,25 @@ impl Context<'_> {
             !trace.start_solid && trace.fraction >= 1.
         })
     }
+    /// gamex86.dll's distance test (`0x100c4cb4`): strictly nearer than `max`, origin to origin.
+    /// A height band (args 2 and 3, the low end defaulting to minus the high) is checked first,
+    /// and then the distance is flat; so it is with arg 4 set. A band of 0 is no band (assumed:
+    /// the data's `( x , 0 , 0 , 1 )` means flat).
+    fn within(&self, other: usize, max: f32, args: &[String]) -> bool {
+        let d = self.world.ents[other].origin - self.world.ents[self.id].origin;
+        let high = Self::number(args, 1, 0.);
+        let low = Self::number(args, 2, -high);
+        let banded = high != 0. || low != 0.;
+        if banded && (d.z > high || d.z < low) {
+            return false;
+        }
+        let flat = banded || Self::number(args, 3, 0.) != 0.;
+        let distance = if flat { d.truncate().length() } else { d.length() };
+        distance < max
+    }
+    fn follow_ranges(&self) -> (f32, f32) {
+        if self.brain.enemy.is_some() { self.brain.follow_combat_range } else { self.brain.follow_range }
+    }
     fn alive(&self, other: usize) -> bool {
         let e = &self.world.ents[other];
         !e.removed && !e.hidden && e.actor.as_ref().is_none_or(|a| a.health > 0.)
@@ -391,6 +418,7 @@ impl Context<'_> {
         }
         let layer = Layer { map, state, entered: now, limit };
         self.brain.other_died = false;
+        self.brain.rolled.clear();
         if master {
             self.brain.master = Some(layer);
         } else {
@@ -406,6 +434,7 @@ impl Context<'_> {
             self.brain.behavior = None;
             self.brain.torso = None;
             self.brain.volley = None;
+            self.actor.turn_speed = None;
             if self.actor.walk.as_ref().is_some_and(|w| w.careful) {
                 leftover = self.actor.walk.take().map(|w| w.clip.to_ascii_lowercase());
             }
@@ -482,6 +511,10 @@ impl Context<'_> {
                 self.world.events.push(Event::Sound(super::world::sound_path(a), origin));
             }
             "visiondistance" => self.brain.vision = Self::number(&call.args, 0, VISION),
+            "setactivationdelay" => self.brain.activation.1 = Self::number(&call.args, 0, 0.),
+            "startactivationtimer" => self.brain.activation.0 = self.world.time,
+            "followcombatrange" => self.brain.follow_combat_range.0 = Self::number(&call.args, 0, 512.),
+            "followcombatrangemin" => self.brain.follow_combat_range.1 = Self::number(&call.args, 0, 256.),
             "actortype" => self.actor.actor_type = a.to_ascii_lowercase(),
             "setmasterstate" => {
                 if let Some(map) = self.brain.master.as_ref().map(|l| l.map.clone()) {
@@ -499,7 +532,7 @@ impl Context<'_> {
                 };
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
-            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
+            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
             other => {
                 if !self.actor.flag_command(other, &call.args) {
                     self.counted("command", other);
@@ -552,7 +585,27 @@ impl Context<'_> {
         let clip = call.args.first().cloned().unwrap_or_default();
         let number = |i: usize, or: f32| Self::number(&call.args, i, or);
         let mut moving = false;
+        // A behaviour's own turn speed lasts while it runs (gamex86.dll saves the old speed at
+        // its Begin and puts it back at its End).
+        self.actor.turn_speed = None;
         match call.name.as_str() {
+            // `RotateToEntity ( speed , clip [, "player"] )` (gamex86.dll `0x10042010`).
+            "rotatetoentity" => {
+                self.actor.turn_speed = Some(number(0, 60.));
+                if let Some(c) = call.args.get(1) {
+                    self.actor.play(self.assets, c, true);
+                }
+            }
+            // `Watch ( speed )`, default 360 (`0x1015d5cc`).
+            "watch" => self.actor.turn_speed = Some(number(0, 360.)),
+            // `WatchEntity ( time , speed , clip … )`: arg 2 a speed (Derived from its Begin,
+            // `0x10056c90`).
+            "watchentity" => {
+                self.actor.turn_speed = Some(number(1, 60.));
+                if let Some(c) = call.args.get(2) {
+                    self.actor.play(self.assets, c, true);
+                }
+            }
             "closeinonenemy" => {
                 if let Some(point) = self.enemy_point() {
                     moving = self.go(point, &clip);
@@ -644,7 +697,7 @@ impl Context<'_> {
             "playanim" => {
                 self.actor.play(self.assets, &clip, false);
             }
-            "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
+            "holdposition" | "hibernate" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -752,14 +805,47 @@ impl Context<'_> {
                             }
                         }
                     }
-                    "watchentity" | "rotatetoentity" => {
+                    "watchentity" => {
                         if let Some(point) = self.enemy_point() {
                             self.face(point);
                         }
                         if now - start >= number(0, 1.) {
+                            self.actor.turn_speed = None;
                             self.brain.result = Some(true);
                         }
                     }
+                    // Done when facing it to within 1.5 degrees; with nothing to turn to it fails
+                    // (gamex86.dll Evaluate `0x100426b0`).
+                    "rotatetoentity" => {
+                        let player = args.get(2).is_some_and(|a| a.eq_ignore_ascii_case("player"));
+                        let target = if player { Some(self.world.player) } else { self.brain.enemy };
+                        match target {
+                            Some(target) => {
+                                let d = self.world.ents[target].origin - self.world.ents[self.id].origin;
+                                let want = d.y.atan2(d.x).to_degrees();
+                                let off = (want - self.actor.facing + 180.).rem_euclid(360.) - 180.;
+                                if off.abs() < 1.5 {
+                                    self.actor.turn = None;
+                                    self.actor.turn_speed = None;
+                                    self.brain.result = Some(true);
+                                } else {
+                                    self.face(self.world.ents[target].origin);
+                                }
+                            }
+                            None => {
+                                self.actor.turn_speed = None;
+                                self.brain.result = Some(false);
+                            }
+                        }
+                    }
+                    // It keeps watching its enemy; with none it is done (`0x1015d5cc`).
+                    "watch" => match self.enemy_point() {
+                        Some(point) => self.face(point),
+                        None => {
+                            self.actor.turn_speed = None;
+                            self.brain.result = Some(true);
+                        }
+                    },
                     "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" | "playanim" => {
                         if self.actor.body.as_ref().is_none_or(|t| t.done()) {
                             self.brain.result = Some(true);
@@ -996,12 +1082,36 @@ impl Context<'_> {
             "BEHAVIOR_DONE" => self.brain.result.is_some(),
             "TORSO_BEHAVIOR_DONE" => self.brain.torso_result.is_some(),
             "TORSO_BEHAVIOR_FAILED" => self.brain.torso_result == Some(false),
-            "CHANCE" => macroquad::rand::gen_range(0f32, 1.) < number(0, 0.5),
-            "RANGE" | "ENEMY_WITHIN_RANGE" | "ANY_ENEMY_IN_RANGE" => enemy_range.is_some_and(|d| d <= number(0, 256.)),
-            "PLAYER_RANGE" => self.distance_to(self.world.player) <= number(0, 256.),
+            // With a second argument of 1 it rolls once in a state, and is false after that.
+            "CHANCE" => {
+                let once = number(1, 0.) == 1.;
+                let key = c.args.join(",");
+                if once && !self.brain.rolled.insert(key) {
+                    false
+                } else {
+                    macroquad::rand::gen_range(0f32, 1.) < number(0, 0.5)
+                }
+            }
+            "RANGE" | "ANY_ENEMY_IN_RANGE" => match self.brain.enemy {
+                Some(enemy) => self.within(enemy, number(0, 256.), &c.args),
+                None => false,
+            },
+            // `ENEMY_WITHIN_RANGE ( min , max )`: both ends included (gamex86.dll, Read).
+            "ENEMY_WITHIN_RANGE" => {
+                let (low, high) = if c.args.len() >= 2 { (number(0, 0.), number(1, 256.)) } else { (0., number(0, 256.)) };
+                enemy_range.is_some_and(|d| d >= low && d <= high)
+            }
+            "PLAYER_RANGE" => {
+                // Arg 2 is a height either way, arg 3 flat (Derived).
+                let h = number(1, 0.);
+                let flat = number(2, 0.);
+                let args = [String::new(), h.to_string(), (-h).to_string(), flat.to_string()];
+                self.within(self.world.player, number(0, 256.), &args)
+            }
             "PLAYER_NEAR_ME" => self.distance_to(self.world.player) <= 128.,
-            "FOLLOW_TARGET_OUT_OF_RANGE" => self.distance_to(self.world.player) > self.brain.follow_range.0,
-            "WITHIN_FOLLOW_TARGET_MIN_RANGE" => self.distance_to(self.world.player) <= self.brain.follow_range.1,
+            // While it has an enemy the combat pair applies (gamex86.dll `0x100f9ab0`/`0x100fa150`).
+            "FOLLOW_TARGET_OUT_OF_RANGE" => self.distance_to(self.world.player) >= self.follow_ranges().0,
+            "WITHIN_FOLLOW_TARGET_MIN_RANGE" => self.distance_to(self.world.player) <= self.follow_ranges().1,
             "SHOW_PAIN" | "PAIN" | "SMALL_PAIN" | "ATTACKED" => self.brain.hurt,
             "ATTACKED_BY_PLAYER" => self.brain.hurt_by_player,
             "ACTORTYPE" => self.actor.actor_type.eq_ignore_ascii_case(first),
@@ -1037,7 +1147,8 @@ impl Context<'_> {
                 now - self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) > number(1, 0.)
             }
             "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
-            "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" | "ACTIVATION_DELAY_DONE" => true,
+            "ACTIVATION_DELAY_DONE" => now >= self.brain.activation.0 + self.brain.activation.1,
+            "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" => true,
             "TALKING" => self.world.ents[self.id].speaking_until > now,
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
