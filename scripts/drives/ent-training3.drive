@@ -12,7 +12,7 @@ go 256 -1480
 free
 weapon 1
 wait 2
-face 392 -1320 -56
+aim scanobject
 fire 3
 report
 free
@@ -44,7 +44,7 @@ go -2848 -1880
 free
 weapon 1
 go -2700 -2050
-face -2626 -2084 68
+aim archetype_panel2
 fire 4
 report
 go -2800 -2400
@@ -53,7 +53,7 @@ go -2792 -3340
 free
 report
 weapon 2
-face -2695 -3632 390
+aim plasmaconduit1
 fire 3
 wait 2
 report
@@ -62,15 +62,15 @@ go -2010 -3500
 free
 weapon 2
 go -1820 -3650
-face -1785 -3830 337
+aim structuralcrack
 fire 1.5
-face -1760 -3863 289
+aim structuralcrack0
 fire 1.5
-face -1785 -3957 385
+aim structuralcrack1
 fire 1.5
-face -1931 -3951 353
+aim structuralcrack2
 fire 1.5
-face -1665 -3903 321
+aim structuralcrack3
 fire 1.5
 report
 wait 10

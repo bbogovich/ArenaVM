@@ -6,7 +6,7 @@
 # green field into Chang's room), back to Chang, then the plasma conduit by the lift, its tubes
 # and power coupling 2 (drops the green field up top), the lift up and on to the exit.
 # Run without ARENAVM_AIM: it turns the view to the nearest enemy and fires only with one in
-# its sights, so the shots and the tricorder this route aims with `face` never reach their targets.
+# its sights, so the shots and the tricorder this route aims with `aim` never reach their targets.
 skip
 free
 wait 4
@@ -15,7 +15,7 @@ wait 2
 go 3700 60
 go 3900 60
 go 3900 140
-face 4032 138 145
+aim plasmaconduit1
 fire 3
 wait 2
 go 3985 140
@@ -23,9 +23,9 @@ go 4040 140 crouch
 go 4840 140
 go 4840 -150
 go 4757 -290
-face 4709 -368 140
+aim powercoupling3
 fire 3
-face 4874 -358 170
+aim dis_node1_trigger
 fire 3
 wait 2
 go 4840 -150
@@ -44,7 +44,7 @@ go 5600 -1850
 go 5780 -1900
 weapon 1
 wait 2
-face 5807 -2001 126
+aim forcefieldpanel_1
 fire 7
 wait 1
 weapon 4
@@ -68,13 +68,13 @@ go 6780 -3520 jump
 go 6960 -3700
 weapon 1
 wait 2
-face 6967 -3784 -2437
+aim forcefieldpanel_2
 fire 9
 wait 1
 weapon 4
 wait 2
 go 7150 -3670
-face 7256 -3652 -2370
+aim powercoupling1_trigger
 fire 3
 wait 2
 go 6960 -3700
@@ -92,7 +92,7 @@ wait 3
 report
 go 6100 -1880
 go 6334 -1500
-face 6335 -1369 -2384
+aim plasma1_trigger
 fire 3
 wait 2
 go 6334 -1340 crouch
@@ -102,7 +102,7 @@ go 6737 -925 crouch
 go 6737 -720 crouch
 go 6737 -600 crouch
 go 6680 -520 crouch
-face 6607 -434 -2420
+aim powercoupling2_trigger
 fire 3
 wait 4
 go 6721 -608 jump

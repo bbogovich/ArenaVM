@@ -5,7 +5,7 @@
 # along the crawlway under the corridor into the shaft that holds power coupling 1. Shooting it
 # drops forcefield_green3, and the drive crawls back and walks on to the exit to m1l1b.
 # Run without ARENAVM_AIM: it turns the view to the nearest enemy and fires only with one in
-# its sights, so the shots and the tricorder this route aims with `aim` and `face` never reach their targets.
+# its sights, so the shots and the tricorder this route aims with `aim` never reach their targets.
 # Shots aim at the middle of what each target is hit on (`aim <targetname>`), from in front of it
 # with a clear view (`--arena-sight-check`).
 skip
@@ -41,7 +41,7 @@ free
 go 1260 -2180
 weapon 1
 wait 2
-face 1295 -2260 124
+aim forcefieldpanel_1
 fire 7
 wait 2
 free

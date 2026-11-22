@@ -26,7 +26,7 @@ go -2452 2220
 go -2532 2272
 go -2652 2332
 go -2506 2728 crouch
-face -2546 2752 -1450
+aim generator1fieldpower
 fire 3 crouch
 wait 4
 go -2652 2332
@@ -70,10 +70,10 @@ go -720 1072
 go -822 1030
 weapon 2
 wait 1
-face -766 958 -1425
+aim generator2fieldpower
 fire 3
 wait 1
-face -766 958 -1425
+aim generator2fieldpower
 fire 3
 go -720 1072
 go -288 1120

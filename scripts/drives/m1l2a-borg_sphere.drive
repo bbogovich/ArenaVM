@@ -22,7 +22,7 @@ go -260 -1400
 go -960 -1440
 weapon 2
 wait 1
-face -1055 -1439 410
+aim disnode1_plasma
 fire 3
 wait 2
 go -260 -1250

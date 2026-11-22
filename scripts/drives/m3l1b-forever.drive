@@ -24,7 +24,7 @@ go -1550 2700
 go -1520 2956
 weapon 2
 wait 1.5
-face -1424 2956 70
+aim loungealienspoof_doorbreak2
 fire 3
 wait 1
 go -1300 2956

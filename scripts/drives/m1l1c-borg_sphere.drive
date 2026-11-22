@@ -5,7 +5,8 @@
 # watches the reunion scene, shoots power coupling 2 and waits on the end-of-hallway lift for
 # Chell and Telsia (its call volume needs both). Up top: south and east to power coupling 3
 # (forcefield_green9 down), north through green9 and along the upper corridors to distribution
-# node 3 and power coupling 4 (forcefield_green10 down), east past green10 and round to the
+# node 3, whose destruction also blows power coupling 4 (forcefield_green10 down: the script's
+# dis_node3_destroy runs greenForceField_10_down), east past green10 and round to the
 # bridge to the main lift, which ends the level into m1l2a. From power coupling 3 on it shoots
 # with the phaser: played on from m1l1a, the plasma weapons are empty by then (no ammunition
 # is found on the way, and the loadout gives none to a game played from the start).
@@ -35,11 +36,11 @@ go 2125 -2075
 go 2125 -1700
 go 2125 -1150
 go 2650 -1050
-face 2730 -1164 -77
+aim dis_node1_trigger
 fire 3
 wait 2
 go 2200 -880
-face 2201 -771 -80
+aim plasma6_trigger
 fire 3
 wait 2
 go 2200 -700 crouch
@@ -49,7 +50,7 @@ go 1810 -350
 go 1810 -150
 go 1810 -50
 go 1900 50
-face 1954 160 -100
+aim powercoupling1_trigger
 fire 3
 wait 2
 go 1810 -50
@@ -61,7 +62,7 @@ go 2190 -880
 wait 15
 skip
 free
-face 2895 -1179 -87
+aim powercoupling2_trigger
 fire 3
 wait 2
 go 2950 -1020
@@ -81,7 +82,7 @@ go 830 -3740
 go 1125 -3948
 weapon 2
 wait 1
-face 1033 -3944 193
+aim powercoupling3_trigger
 fire 3
 wait 2
 go 1970 -3740
@@ -91,13 +92,10 @@ go 2560 -1820
 go 3000 -1820
 go 3000 -2300
 go 3623 -2281
-face 3659 -2373 133
+aim dis_node3_trigger
 fire 3
 wait 2
 go 3296 -2363
-face 3444 -2391 134
-fire 3
-wait 2
 go 4100 -2300
 go 4120 -1800
 go 4600 -1800
