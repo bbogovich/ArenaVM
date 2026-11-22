@@ -329,6 +329,21 @@ impl Context<'_> {
         let distance = if flat { d.truncate().length() } else { d.length() };
         distance < max
     }
+    /// Room to step that way (`LEFT_CLEAR`, `RIGHT_CLEAR`, `REAR_CLEAR`): its body swept that far
+    /// meets nothing and there is floor to stand on at the end (gamex86.dll: a box trace with its
+    /// own size, then a walk check at `0x1011422c`). Turned from the way it faces (whether the
+    /// game turns from its facing or its movement is Open; assumed the facing).
+    fn side_clear(&self, turn: f32, distance: f32) -> bool {
+        let Some(solid) = self.solid else { return true };
+        let from = self.world.ents[self.id].origin;
+        let way = Vec2::from_angle((self.actor.facing + turn).to_radians());
+        let to = from + (way * distance).extend(0.);
+        let center = vec3(0., 0., 40.);
+        let half = vec3(14., 14., 38.);
+        let lift = Vec3::Z * 18.;
+        let trace = solid.sweep(from + center + lift, to + center + lift, half);
+        !trace.start_solid && trace.fraction >= 1. && solid.actor_footing(to, center, half, 32.).is_some()
+    }
     fn follow_ranges(&self) -> (f32, f32) {
         if self.brain.enemy.is_some() { self.brain.follow_combat_range } else { self.brain.follow_range }
     }
@@ -1181,7 +1196,9 @@ impl Context<'_> {
                 })
             }
             "ACTIVATION_DELAY_DONE" => now >= self.brain.activation.0 + self.brain.activation.1,
-            "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" => true,
+            "LEFT_CLEAR" => self.side_clear(90., number(0, 64.)),
+            "RIGHT_CLEAR" => self.side_clear(-90., number(0, 64.)),
+            "REAR_CLEAR" => self.side_clear(180., number(0, 64.)),
             "TALKING" => self.world.ents[self.id].speaking_until > now,
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),

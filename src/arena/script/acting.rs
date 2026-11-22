@@ -1739,6 +1739,24 @@ mod tests {
     }
 
     #[test]
+    fn a_side_is_clear_with_room_and_floor_there() {
+        // A wall 40 units to its left; floor everywhere.
+        let solid = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.)), (vec3(-100., 40., 0.), vec3(100., 60., 200.))]);
+        let machine = |cond: &str| format!("state START\n{{\n states\n {{\n YES : {cond}\n }}\n}}\nstate YES\n{{\n states\n {{\n }}\n}}\n");
+        let clear = |cond: &str| {
+            let (mut w, mut assets) = world();
+            let m = machine(cond);
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(Box::leak(m.into_boxed_str())));
+            w.ents[0].origin = vec3(-1000., 0., 0.);
+            run(&mut w, &mut assets, Some(&solid), 0.3);
+            master_state(&w, id) == "YES"
+        };
+        assert!(!clear("LEFT_CLEAR ( 64 )"), "the wall");
+        assert!(clear("RIGHT_CLEAR ( 64 )"));
+        assert!(clear("REAR_CLEAR ( 64 )"));
+    }
+
+    #[test]
     fn a_chance_rolled_once_a_state_is_false_after_its_roll() {
         let open = Solid::fixture(&[]);
         let machine = "state START\n{\n states\n {\n HIT : CHANCE ( 0.05 , 1 )\n }\n}\nstate HIT\n{\n states\n {\n }\n}\n";
