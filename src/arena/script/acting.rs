@@ -1203,6 +1203,39 @@ impl World {
             .find(|(id, p)| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(*id))
             .map(|(_, p)| p)
     }
+    /// For drives: the point to aim at on the entity named `name` (a script's `targetname`, without
+    /// the `$`): the middle of the posed model drawn for it, or else the centre of the box a shot
+    /// can hit, of its placed model, of its brush model or of its volume. When several share the name, the first one shown is taken.
+    pub fn aim_centre(&self, name: &str) -> Option<(Vec3, &'static str)> {
+        let name = name.trim_start_matches('$');
+        let named = || self.ents.iter().filter(|e| !e.removed && e.name.eq_ignore_ascii_case(name));
+        let e = named().find(|e| !e.hidden).or_else(|| named().next())?;
+        let hidden = if e.hidden { " (hidden)" } else { "" };
+        let found = |how: &'static str, shown: &'static str| if shown.is_empty() { how } else { "hidden" };
+        if let Some(actor) = &e.actor {
+            // A model (a character, or a prop such as a power coupling) is aimed at the middle of
+            // what is drawn; one not drawn yet at a character's chest.
+            return Some(match actor.drawn_bounds() {
+                Some((lo, hi)) => (e.origin + e.rotation * ((lo + hi) * 0.5), found("drawn model", hidden)),
+                None => (e.origin + Vec3::Z * 48., found("chest", hidden)),
+            });
+        }
+        let shift = e.origin - e.start_origin;
+        if let Some((min, max)) = self.damage_bounds_of(e) {
+            return Some(((min + max) * 0.5, found("damage box", hidden)));
+        }
+        // A placed model is solid in a box round what it draws (see the props' colliders).
+        if let Some((min, max)) = e.collider.as_ref().and_then(|c| c.extent()).filter(|_| e.model.is_none()) {
+            return Some(((min + max) * 0.5 + shift, found("model box", hidden)));
+        }
+        if let Some((a, b)) = e.model.and_then(|m| self.model_bounds.get(m)) {
+            return Some(((*a + *b) * 0.5 + shift, found("brush model", hidden)));
+        }
+        if let Some((min, max)) = e.volume {
+            return Some(((min + max) * 0.5, found("volume", hidden)));
+        }
+        Some((e.origin, found("origin", hidden)))
+    }
     /// The box a shot can hit on something that breaks or reacts.
     pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {
         if e.durability.is_none() && e.on_damage.is_empty() {

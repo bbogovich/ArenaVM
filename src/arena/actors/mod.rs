@@ -697,6 +697,12 @@ impl Actor {
     pub fn clip_length(&self, assets: &mut Assets, name: &str) -> Option<f32> {
         self.rig.clip(assets, name).map(|a| a.duration())
     }
+    /// The box round what is drawn now, in the model's own space (scaled, before its turn and
+    /// origin). None until it has been posed for drawing.
+    pub fn drawn_bounds(&self) -> Option<(Vec3, Vec3)> {
+        let (lo, hi) = self.live.iter().map(|h| h.borrow()).fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(lo, hi), l| (lo.min(l.min), hi.max(l.max)));
+        (lo.x <= hi.x).then_some((lo, hi))
+    }
     /// The name of the bone nearest a point in the character's own space.
     pub fn nearest_bone(&self, point: Vec3) -> Option<String> {
         self.global

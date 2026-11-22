@@ -7,6 +7,7 @@
 //! |---|---|
 //! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow |
 //! | `face x y z` | Turn to look at the point |
+//! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), where it is now |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
 //! | `tp x y z` | Put the player there |
 //! | `use` | Press Use once |
@@ -26,6 +27,7 @@ use macroquad::math::{vec2, Vec2, Vec3};
 enum Step {
     Go(Vec2, Option<f32>, Gait, bool),
     Face(Vec3),
+    Aim(String),
     Climb(Vec3),
     Teleport(Vec3),
     Use,
@@ -206,6 +208,17 @@ impl Drive {
                 out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
                 true
             }
+            Step::Aim(name) => {
+                match seen.world.aim_centre(name) {
+                    Some((at, how)) => {
+                        println!("drive: aim {name} at {:.0} {:.0} {:.0} ({how})", at.x, at.y, at.z);
+                        let to = at - seen.eye;
+                        out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                    }
+                    None => println!("drive: nothing named '{name}' to aim at"),
+                }
+                true
+            }
             Step::Teleport(at) => {
                 out.teleport = Some(*at);
                 true
@@ -352,6 +365,7 @@ fn parse(line: &str) -> Option<Step> {
             Step::Go(vec2(n(1)?, n(2)?), n(3), gait, has("scene"))
         }
         "face" => Step::Face(point(1)?),
+        "aim" => Step::Aim(words.get(1)?.to_string()),
         "climb" => Step::Climb(point(1)?),
         "tp" => Step::Teleport(point(1)?),
         "use" => Step::Use,

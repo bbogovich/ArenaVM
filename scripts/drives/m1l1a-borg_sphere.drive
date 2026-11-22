@@ -5,19 +5,23 @@
 # along the crawlway under the corridor into the shaft that holds power coupling 1. Shooting it
 # drops forcefield_green3, and the drive crawls back and walks on to the exit to m1l1b.
 # Run without ARENAVM_AIM: it turns the view to the nearest enemy and fires only with one in
-# its sights, so the shots and the tricorder this route aims with `face` never reach their targets.
+# its sights, so the shots and the tricorder this route aims with `aim` and `face` never reach their targets.
+# Shots aim at the middle of what each target is hit on (`aim <targetname>`), from in front of it
+# with a clear view (`--arena-sight-check`).
 skip
 free
 wait 2
 free
 go 128 -600
 go 128 -1150
+go -10 -1220
 weapon 2
 wait 2
-face -10 -1066 524
+aim dis_node2_trigger
 fire 3
+go 128 -1150
 go 351 -1180
-face 351 -1328 474
+aim powerCoupling2
 fire 3
 wait 2
 go 900 -1150
@@ -49,7 +53,7 @@ free
 report
 weapon 2
 wait 2
-face 1960 -1854 196
+aim plasma1_model
 fire 3
 wait 3
 go 1942 -1858 crouch
@@ -65,7 +69,7 @@ go 1700 -1610 crouch
 go 1510 -1610 crouch
 go 1500 -1537 crouch
 go 1490 -1500
-face 1414 -1477 173
+aim powercoupling1_model
 fire 3
 wait 2
 go 1500 -1537 crouch
