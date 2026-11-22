@@ -18,6 +18,12 @@ const THINK: f32 = 0.1;
 const WORK_TIME: f32 = 4.;
 /// How often it looks round for someone to fight.
 const LOOK: f32 = 0.5;
+/// How far off its aim, in yaw, an aimer may be and still have a character in its cone of fire
+/// (gamex86.dll `0x102d9410`: -5 to 5 degrees).
+const CONE_YAW: f32 = 5.;
+/// The player must also be nearer than this for `IN_PLAYER_CONE_OF_FIRE` (gamex86.dll
+/// `0x10557550`).
+const PLAYER_CONE_DISTANCE: f32 = 128.;
 /// How far it can notice an enemy if nothing sets otherwise.
 const VISION: f32 = 1500.;
 /// Past this from the player, a character waits.
@@ -77,6 +83,9 @@ pub struct Brain {
     volley: Option<Volley>,
     /// Its enemy came from its group (`groupattack`), not its own eyes.
     told_enemy: bool,
+    /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
+    /// next changes state (the game clears its state flags there, gamex86.dll `0x100e9004`).
+    pub other_died: bool,
 }
 
 /// Where a `torsoAimAndFireWeapon` volley is.
@@ -237,6 +246,10 @@ impl Context<'_> {
             return self.actor.actor_type == "enemy";
         }
         let Some(them) = self.world.ents[other].actor.as_ref() else { return false };
+        // `flags "+notarget"`: nothing picks it as an enemy (Borg drones a script keeps passive).
+        if them.flag("notarget") {
+            return false;
+        }
         match self.actor.actor_type.as_str() {
             "enemy" => matches!(them.actor_type.as_str(), "teammate" | "friend"),
             "teammate" | "friend" => them.actor_type == "enemy",
@@ -312,6 +325,7 @@ impl Context<'_> {
             println!("state {now:7.2} {} {} {name} at {:.0} {:.0} {:.0}", self.world.ents[self.id].name, if master { "master" } else { "package" }, at.x, at.y, at.z);
         }
         let layer = Layer { map, state, entered: now, limit };
+        self.brain.other_died = false;
         if master {
             self.brain.master = Some(layer);
         } else {
@@ -420,8 +434,12 @@ impl Context<'_> {
                 };
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
-            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "setactorflag" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
-            other => self.counted("command", other),
+            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "startactivationtimer" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
+            other => {
+                if !self.actor.flag_command(other, &call.args) {
+                    self.counted("command", other);
+                }
+            }
         }
     }
     fn face(&mut self, point: Vec3) {
@@ -829,6 +847,33 @@ impl Context<'_> {
         }
         found.is_some()
     }
+    /// Whether someone is aiming at it (`DefaultStrategos`, gamex86.dll `0x102d9410`): an aimer
+    /// nearer than its cone distance (128 unless set) whose aim's yaw is within 5 degrees of the
+    /// line to it. The first one found counts: `Some(true)` if that is the player and nearer than
+    /// 128, which is `IN_PLAYER_CONE_OF_FIRE` too.
+    fn cone_of_fire(&self) -> Option<bool> {
+        let me = self.world.ents[self.id].origin;
+        let range = self.actor.cone_distance;
+        for (other, e) in self.world.ents.iter().enumerate() {
+            if other == self.id || e.removed || e.hidden {
+                continue;
+            }
+            let player = other == self.world.player;
+            let yaw = if player {
+                let f = self.world.arsenal.forward;
+                f.y.atan2(f.x).to_degrees()
+            } else {
+                match &e.actor {
+                    Some(a) if a.health > 0. && a.brain.is_some() => a.facing,
+                    _ => continue,
+                }
+            };
+            if in_cone(e.origin, yaw, me, range) {
+                return Some(player && e.origin.distance(me) < PLAYER_CONE_DISTANCE);
+            }
+        }
+        None
+    }
     fn condition(&mut self, c: &Cond) -> bool {
         let now = self.world.time;
         let number = |i: usize, or: f32| Self::number(&c.args, i, or);
@@ -864,6 +909,14 @@ impl Context<'_> {
                 chance > 0. && macroquad::rand::gen_range(0f32, 1.) < chance
             }
             "IN_THE_WAY" => self.in_the_way().is_some(),
+            "OTHER_DIED" => self.brain.other_died,
+            "TURRET_MODE" => self.actor.flag("turretmode"),
+            "DISABLED" => self.actor.flag("disabled"),
+            "CRIPPLED" => self.actor.flag("crippled"),
+            "IN_ALCOVE" => self.actor.flag("inalcove"),
+            "ACTOR_FLAG" => self.actor.flag(&first.trim_matches('"').to_ascii_lowercase()),
+            "IN_CONE_OF_FIRE" => self.cone_of_fire().is_some(),
+            "IN_PLAYER_CONE_OF_FIRE" => self.cone_of_fire() == Some(true),
             "PLAYER_IN_CALL_VOLUME" => self.world.call_volume_for(self.id).is_some(),
             "HAVE_PATH_TO_ENEMY" => self.have_path_to_enemy(),
             "CAN_ATTACK_ENEMY" | "CAN_SHOOT_ENEMY" | "CAN_SEE_ENEMY" | "ALLOWED_TO_MELEE_ENEMY" => {
@@ -888,13 +941,25 @@ impl Context<'_> {
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "OTHER_DIED" | "IN_CONE_OF_FIRE" | "IN_PLAYER_CONE_OF_FIRE" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "TURRET_MODE" | "DISABLED" | "CRIPPLED" | "NOISE_HEARD" | "ACTOR_FLAG" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "IN_ALCOVE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
             }
         }
     }
+}
+
+/// Whether `target` is in the cone of fire of someone at `from` aiming along `yaw` (degrees):
+/// nearer than `range` and within `CONE_YAW` of the aim, in yaw only.
+fn in_cone(from: Vec3, yaw: f32, target: Vec3, range: f32) -> bool {
+    let to = target - from;
+    if to.length() >= range {
+        return false;
+    }
+    let toward = to.y.atan2(to.x).to_degrees();
+    let off = (toward - yaw + 540.).rem_euclid(360.) - 180.;
+    off.abs() <= CONE_YAW
 }
 
 /// The weapon's shot, from what its definition says, aimed with its hold's spread. A weapon
@@ -1041,6 +1106,18 @@ fn between((a, b): (f32, f32)) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_cone_of_fire_is_five_degrees_either_side_within_its_range() {
+        let at = Vec3::ZERO;
+        assert!(super::in_cone(at, 0., vec3(100., 0., 0.), 128.), "straight ahead");
+        assert!(super::in_cone(at, 4., vec3(100., 0., 0.), 128.), "4 degrees off");
+        assert!(!super::in_cone(at, 6., vec3(100., 0., 0.), 128.), "6 degrees off");
+        assert!(!super::in_cone(at, 0., vec3(130., 0., 0.), 128.), "past its range");
+        assert!(super::in_cone(at, 0., vec3(1000., 0., 0.), 1024.), "a longer range set by its definition");
+        assert!(super::in_cone(at, 358., vec3(100., 3., 0.), 128.), "across 0 and 360");
+        assert!(!super::in_cone(at, 180., vec3(100., 0., 0.), 128.), "behind");
+    }
+
     use super::*;
 
     #[test]

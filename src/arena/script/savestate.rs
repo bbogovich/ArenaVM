@@ -13,6 +13,10 @@ fn pushable() -> bool {
     true
 }
 
+fn cone_distance() -> f32 {
+    crate::arena::actors::CONE_DISTANCE
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct ActorState {
     pub rig: String,
@@ -28,6 +32,11 @@ pub struct ActorState {
     #[serde(default = "pushable")]
     pub pushable: bool,
     pub actor_type: String,
+    /// Named flags (`setactorflag` and the like); saves before them have none.
+    #[serde(default)]
+    pub flags: std::collections::BTreeSet<String>,
+    #[serde(default = "cone_distance")]
+    pub cone_distance: f32,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
@@ -203,6 +212,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     max_health: a.max_health,
                     immortal: a.immortal,
                     pushable: a.pushable,
+                    flags: a.flags.clone(),
+                    cone_distance: a.cone_distance,
                     actor_type: a.actor_type.clone(),
                     statemap: a.statemap.clone(),
                     tendencies: a.tendencies.clone(),
@@ -362,6 +373,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.max_health = saved.max_health;
         actor.immortal = saved.immortal;
         actor.pushable = saved.pushable;
+        actor.flags = saved.flags.clone();
+        actor.cone_distance = saved.cone_distance;
         actor.actor_type.clone_from(&saved.actor_type);
         actor.statemap.clone_from(&saved.statemap);
         actor.tendencies.clone_from(&saved.tendencies);

@@ -147,33 +147,33 @@ is left out, because holding is what it means.
 
 | Folder | Used by | Behaviours that just hold | Conditions always false | Notes |
 |---|---|---|---|---|
-| `BrgDrn` | Borg drones | `hibernate`, `watch` | `ACTOR_FLAG`, `DISABLED`, `IN_ALCOVE`, `IS_AGGRESSIVE`, `NO_PATH`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches never taken. |
-| `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `CRIPPLED`, `DISABLED`, `HAS_THING`, `NO_PATH` | The boss's teleports and its disabled/crippled stages don't happen; ARENAVM.md warns bosses won't behave. |
-| `Lurk` | Lurker | `strafe` | `GROUP_HAS_THIS_NAME_LESS_THAN`, `IN_CONE_OF_FIRE`, `NO_PATH` | No dodging. |
-| `Chew` | Chewer | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `INCOMING_PROJECTILE`, `TURRET_MODE` | |
-| `Bash` | Basher | — | `IN_CONE_OF_FIRE` | |
+| `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `NO_PATH`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
+| `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `HAS_THING`, `NO_PATH` | The boss's teleports don't happen. Its disabled and crippled stages can now be reached through the script's `disable` and `cripple` (not yet played through); ARENAVM.md warns bosses won't behave. |
+| `Lurk` | Lurker | `strafe` | `GROUP_HAS_THIS_NAME_LESS_THAN`, `NO_PATH` | No dodging. |
+| `Chew` | Chewer | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `INCOMING_PROJECTILE` | |
+| `Bash` | Basher | — | — | |
 | `Crus` | Cruiser turret | — | — | Nothing missing by name. |
 | `Quad` | Quadrupeds | — | `DAMAGE_THRESHOLD_EXCEEDED`, `INCOMING_PROJECTILE` | |
-| `Pred` | Stalker, crate monster | — | `IN_CONE_OF_FIRE` | |
-| `Cmdr` | Commander | `strafe`, `circlestrafeentity`, `leaptoenemy` | `DAMAGE_THRESHOLD_EXCEEDED`, `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE`, `IN_CONE_OF_FIRE` | No leaps. |
-| `Crab` | Crab | `circlestrafeentity` | `IN_CONE_OF_FIRE` | |
-| `CrbBos` | Crab boss (secret2) | — | `IN_CONE_OF_FIRE` | |
+| `Pred` | Stalker, crate monster | — | — | |
+| `Cmdr` | Commander | `strafe`, `circlestrafeentity`, `leaptoenemy` | `DAMAGE_THRESHOLD_EXCEEDED`, `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE` | No leaps. |
+| `Crab` | Crab | `circlestrafeentity` | — | |
+| `CrbBos` | Crab boss (secret2) | — | — | |
 | `Snak` | Snake boss | — | — | Nothing missing by name; its flame attacks are clip effects, which don't run. |
 | `BugMal`, `BugFem`, `BugQen` | Bugs | — | — | |
 | `BugNrm`, `BugExp` | Small bugs | `leaptoenemy` | — | Small bugs never leap at the player. |
-| `Levi` | Leviathan | `circlestrafeentity` | `IN_CONE_OF_FIRE` | |
-| `IdrM6` | M6 Idryll | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `TURRET_MODE` | No cover. |
-| `IdrM8` | M8 Idryll | — | `HAVE_ARMOR`, `IN_CONE_OF_FIRE`, `OTHER_DIED` | Shield reactions keyed to armour don't trigger. |
-| `KlnM9` | Klingon mercs | — | `CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD`, `TURRET_MODE` | |
-| `HmnM9` | Human mercs | — | `IN_CONE_OF_FIRE`, `NOISE_HEARD`, `TURRET_MODE` | |
-| `AndM9` | Andorian mercs | — | `IN_CONE_OF_FIRE`, `NOISE_HEARD`, `TURRET_MODE` | |
-| `NasM9` | Nausicaan | — | `INCOMING_MELEE_ATTACK`, `NOISE_HEARD`, `TURRET_MODE` | No block or parry. |
-| `KBKln` | Lurok | — | `IN_CONE_OF_FIRE`, `NOISE_HEARD`, `TURRET_MODE` | |
+| `Levi` | Leviathan | `circlestrafeentity` | — | |
+| `IdrM6` | M6 Idryll | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
+| `IdrM8` | M8 Idryll | — | `HAVE_ARMOR` | Shield reactions keyed to armour don't trigger. |
+| `KlnM9` | Klingon mercs | — | `CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | |
+| `HmnM9` | Human mercs | — | `NOISE_HEARD` | |
+| `AndM9` | Andorian mercs | — | `NOISE_HEARD` | |
+| `NasM9` | Nausicaan | — | `INCOMING_MELEE_ATTACK`, `NOISE_HEARD` | No block or parry. |
+| `KBKln` | Lurok | — | `NOISE_HEARD` | |
 | `KBRig` | Klingon boss rig | — | `DAMAGE_THRESHOLD_EXCEEDED`, `HAVE_ARMOR`, `HEALTH_PERCENT_IN_RANGE` | Stage changes keyed to these don't happen. Script check also reports `ai package: left_arm` / `right_arm` (8 each, 1 level) not implemented. |
-| `RomM2` | M2 Romulans | — | `ACTOR_FLAG`, `CHECK_ENEMY_YAW_RANGE`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `OTHER_DIED`, `TURRET_MODE` | |
-| `RomM10` | M10 Romulans | `investigate`, `usealarm` | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `NOISE_HEARD`, `OTHER_DIED` | Alarms aren't raised. |
-| `RomM11` | Empty Crown | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `IN_CONE_OF_FIRE`, `OTHER_DIED`, `TURRET_MODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once (reading of the arguments assumed; November 2026). |
-| `InfBos` | Informant boss | `usealarm` | `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE`, `IN_CONE_OF_FIRE`, `REGION_DAMAGED` | |
+| `RomM2` | M2 Romulans | — | `CHECK_ENEMY_YAW_RANGE`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | |
+| `RomM10` | M10 Romulans | `investigate`, `usealarm` | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | Alarms aren't raised. |
+| `RomM11` | Empty Crown | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once (reading of the arguments assumed; November 2026). |
+| `InfBos` | Informant boss | `usealarm` | `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE`, `REGION_DAMAGED` | |
 
 Other gaps that apply to every enemy:
 
@@ -181,8 +181,12 @@ Other gaps that apply to every enemy:
   bone, region and damage-type conditions are false (ARENAVM.md).
 - Health and `visiondistance` come from the `archetype` in `gameplay.gdb` (the Stalker has 1800,
   not its TIKI's 40). Its `fov`, `playerhatemodifier` and per-damage-type `PainChance` aren't used.
-- `--arena-script-check` counts AI commands from scripts that aren't implemented: `ai command:
-  flags` (60, 6 levels), `immortal` (6), `remove` (3), `setmyarmormultiplier` (3).
+- `--arena-script-check` counts AI commands from scripts that aren't implemented: `immortal` (6),
+  `remove` (3), `setmyarmormultiplier` (3). `flags` (`+notarget` and the like) is handled since
+  November 2026.
+- Named actor flags (`setactorflag`, `setturretmode`, `disable`, `cripple`, `in_alcove`,
+  `notifyothersatdeath`), `OTHER_DIED`, `ACTOR_FLAG` and the cone of fire follow the game DLL's
+  rules since November 2026; see [DLL_GAP_ANALYSIS.md](DLL_GAP_ANALYSIS.md).
 - The check's 90-second run left 32 characters fighting at the end, and the standing player took
   6326 damage in total, most in `ent-training_weap1` (3548) and `ent-training_weap3` (2778).
 

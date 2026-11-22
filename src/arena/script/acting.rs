@@ -187,7 +187,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
             }
             "giveactorweapon" => actor.weapons.extend(args.first().cloned()),
             "useactorweapon" => actor.weapon = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
-            _ => {}
+            other => {
+                actor.flag_command(other, args);
+            }
         }
     }
     // The gameplay database's entry for the definition's `archetype` overrides the definition's
@@ -779,7 +781,11 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             actor.statemap = text(a).replace('\\', "/").to_ascii_lowercase();
             done
         }
-        _ => None,
+        // `setactorflag`, `disable`, `cripple`, `setturretmode`, `flags "+notarget"`...
+        other => {
+            let words: Vec<String> = args.iter().map(|v| text(Some(v))).collect();
+            if actor.flag_command(other, &words) { done } else { None }
+        }
     }
 }
 

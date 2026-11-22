@@ -7,7 +7,9 @@ ArenaVM supports beyond Alice. Engine status, checks and the full list of known 
 Everything here was worked out from the player's own data (the level scripts, entity lumps, TIKI
 files, state machines and interface files), from ArenaVM's checks, and from hand tests. Nothing is
 copied from the game: story and levels are described in our own words. Ritual's source code on the
-disc and the game's executables are never used.
+disc is never read, and the game's executables are never run. Since November 2026 the game logic
+DLL is read statically (disassembled, never run, no code copied) to check how characters and
+scripts behave; see [DLL_GAP_ANALYSIS.md](DLL_GAP_ANALYSIS.md).
 
 ## Documents
 
@@ -24,6 +26,7 @@ disc and the game's executables are never used.
 | [MENUS.md](MENUS.md) | The game's menu screens and what works |
 | [SAVES.md](SAVES.md) | Saves, quick saves and what carries between levels |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Gaps found while writing these documents, by what they block |
+| [DLL_GAP_ANALYSIS.md](DLL_GAP_ANALYSIS.md) | Character and script gaps checked against the game DLL |
 | [levels/OTHER_MAPS.md](levels/OTHER_MAPS.md) | Test and bonus maps |
 | [MULTIPLAYER.md](MULTIPLAYER.md) | The multiplayer maps (not supported) |
 

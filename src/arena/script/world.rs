@@ -834,6 +834,7 @@ impl World {
     /// A character has just died: its own death thread runs (`killthread`), and when it was the
     /// last of its group alive (`setgroupid`), the group's (`groupdeaththread`).
     pub fn died(&mut self, id: usize) {
+        self.tell_others_of_death(id);
         let thread = self.ents[id].key("killthread").unwrap_or_default().to_owned();
         self.start_thread(&thread, Some(id));
         let Some(group) = self.ents[id].key("setgroupid").map(str::to_owned).filter(|g| !g.is_empty()) else { return };
@@ -844,6 +845,27 @@ impl World {
         // Any member may have been told the group's thread; the last told wins.
         let thread = members.iter().rev().find_map(|e| e.key("groupdeaththread").filter(|t| !t.is_empty())).unwrap_or_default().to_owned();
         self.start_thread(&thread, Some(id));
+    }
+    /// `notifyothersatdeath`: a character dying with that flag tells every other living character
+    /// of its kind (the same definition `name`), whose `OTHER_DIED` then holds (gamex86.dll
+    /// `0x100e7968`, called from the death handler `0x100d6f2e`). Matching on the definition's
+    /// `name` rather than `actortype` is read from the data (the Attrexians that set the flag are
+    /// all `actortype "Friend"` but share one `name`), not from the DLL.
+    fn tell_others_of_death(&mut self, id: usize) {
+        let Some(dead) = &self.ents[id].actor else { return };
+        if !dead.flag("notifyothersatdeath") || dead.type_name.is_empty() {
+            return;
+        }
+        let kind = dead.type_name.clone();
+        for (other, e) in self.ents.iter_mut().enumerate() {
+            if other == id || e.removed {
+                continue;
+            }
+            let Some(actor) = e.actor.as_mut().filter(|a| a.health > 0. && a.type_name == kind) else { continue };
+            if let Some(brain) = actor.brain.as_mut() {
+                brain.other_died = true;
+            }
+        }
     }
     /// The player arriving: at the `info_player_start` named `spot` when there is one, otherwise
     /// at the map's default start (the one with no name, as `Bsp::spawn` picks). The start's own
@@ -1394,6 +1416,10 @@ impl World {
             let mut best: Option<(f32, usize)> = None;
             for (id, e) in self.ents.iter().enumerate() {
                 if e.on_use.is_empty() || e.removed || e.hidden || e.volume.is_some() || e.origin.distance(body) >= 128. {
+                    continue;
+                }
+                // `setactorflag cannotuse 1`: a script has said this character can't be used now.
+                if e.actor.as_ref().is_some_and(|a| a.flag("cannotuse")) {
                     continue;
                 }
                 // Aim at the middle of a character, not its feet.

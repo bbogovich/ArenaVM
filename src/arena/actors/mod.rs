@@ -8,7 +8,7 @@ use crate::skeletal::{Animation, Transform};
 use macroquad::prelude::*;
 use rig::{ClipEvent, Rig, When};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 /// Where the renderer finds a surface's vertices, in the character's own space.
@@ -218,6 +218,15 @@ pub struct Actor {
     /// The player can push it aside by walking into it (`pushable`); on unless a script says not.
     pub pushable: bool,
     pub actor_type: String,
+    /// The name its definition gives its kind (`name "AttrexianM4Pistol"`): characters with the
+    /// same one are told when one of them dies (`notifyothersatdeath`).
+    pub type_name: String,
+    /// Named flags (`setactorflag`, `setturretmode`, `disable`, `cripple`, `in_alcove`,
+    /// `notifyothersatdeath`, `flags +notarget`), by the game's own flag names. See [`FLAG_ALIASES`].
+    pub flags: BTreeSet<String>,
+    /// How far away someone aiming at it puts it in their cone of fire
+    /// (`setcheckconeoffiredistance`; the game's default is 128).
+    pub cone_distance: f32,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
@@ -243,7 +252,65 @@ pub struct Actor {
     pub clip_loop: Option<(String, String)>,
 }
 
+/// How close an aimer must be to put a character in its cone of fire, unless the character's
+/// definition says otherwise (`DefaultStrategos`, gamex86.dll `0x102d7f20`).
+pub const CONE_DISTANCE: f32 = 128.;
+
+/// Commands that set one named flag, and the flag they set (gamex86.dll's actor flag names, table
+/// at `0x103b17e0`). With no argument they set it; `0` clears it.
+pub const FLAG_ALIASES: &[(&str, &str)] = &[
+    ("notifyothersatdeath", "notifyothersatdeath"),
+    ("setturretmode", "turretmode"),
+    ("disable", "disabled"),
+    ("cripple", "crippled"),
+    ("in_alcove", "inalcove"),
+];
+
 impl Actor {
+    /// A command that sets or clears named flags. False if `name` isn't one.
+    pub fn flag_command(&mut self, name: &str, args: &[String]) -> bool {
+        let on = |a: Option<&String>| a.is_none_or(|v| v.trim().parse::<f32>().map_or(true, |n| n != 0.) && !v.trim().eq_ignore_ascii_case("false"));
+        let name = name.to_ascii_lowercase();
+        if name == "setactorflag" {
+            let Some(flag) = args.first() else { return true };
+            self.set_flag(&flag.to_ascii_lowercase(), on(args.get(1)));
+        } else if name == "flags" {
+            // `+notarget`, `-god`...: the entity flags, kept with the actor's own.
+            for arg in args {
+                let arg = arg.trim().to_ascii_lowercase();
+                if let Some(flag) = arg.strip_prefix('+') {
+                    self.set_flag(flag, true);
+                } else if let Some(flag) = arg.strip_prefix('-') {
+                    self.set_flag(flag, false);
+                }
+            }
+        } else if name == "setcheckconeoffiredistance" {
+            if let Some(d) = args.first().and_then(|a| a.trim().parse().ok()) {
+                self.cone_distance = d;
+            }
+        } else if let Some((_, flag)) = FLAG_ALIASES.iter().find(|(c, _)| *c == name) {
+            self.set_flag(flag, on(args.first()));
+        } else {
+            return false;
+        }
+        true
+    }
+    /// Set or clear a named flag; those ArenaVM keeps in their own fields go there too.
+    pub fn set_flag(&mut self, flag: &str, on: bool) {
+        match flag {
+            "immortal" | "god" => self.immortal = on,
+            "pushable" => self.pushable = on,
+            _ => {}
+        }
+        if on {
+            self.flags.insert(flag.to_owned());
+        } else {
+            self.flags.remove(flag);
+        }
+    }
+    pub fn flag(&self, flag: &str) -> bool {
+        self.flags.contains(flag)
+    }
     pub fn new(rig: Rc<Rig>, scale: f32) -> Self {
         let bones = rig.skeleton.bones.len();
         Self {
@@ -272,6 +339,15 @@ impl Actor {
             immortal: false,
             pushable: true,
             actor_type: String::new(),
+            type_name: rig
+                .server
+                .iter()
+                .find(|(c, _)| c == "name")
+                .and_then(|(_, a)| a.first())
+                .map(|n| n.to_ascii_lowercase())
+                .unwrap_or_default(),
+            flags: BTreeSet::new(),
+            cone_distance: CONE_DISTANCE,
             statemap: String::new(),
             tendencies: BTreeMap::new(),
             weapons: Vec::new(),
@@ -733,6 +809,35 @@ mod tests {
         assert_eq!(count(&mut t, 1.), 1, "last");
         assert!(t.done());
         assert_eq!(count(&mut t, 1.), 0, "nothing after the end");
+    }
+
+    #[test]
+    fn named_flags_come_from_every_command_that_sets_them() {
+        let mut rig = Rig::fixture(&[]);
+        rig.server.push(("name".into(), vec!["AttrexianM4Pistol".into()]));
+        let mut actor = Actor::new(Rc::new(rig), 1.);
+        assert_eq!(actor.type_name, "attrexianm4pistol", "the definition's name is its kind");
+        let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(actor.flag_command("setactorflag", &words(&["inalcove", "1"])));
+        assert!(actor.flag("inalcove"));
+        assert!(actor.flag_command("setActorFlag", &words(&["InAlcove", "0"])));
+        assert!(!actor.flag("inalcove"), "0 clears it, and names are not case-sensitive");
+        assert!(actor.flag_command("notifyothersatdeath", &[]));
+        assert!(actor.flag("notifyothersatdeath"), "no argument sets it");
+        actor.flag_command("setturretmode", &words(&["1"]));
+        actor.flag_command("disable", &words(&["1"]));
+        actor.flag_command("cripple", &words(&["1"]));
+        assert!(actor.flag("turretmode") && actor.flag("disabled") && actor.flag("crippled"));
+        actor.flag_command("flags", &words(&["+notarget", "-blood"]));
+        assert!(actor.flag("notarget"));
+        actor.flag_command("flags", &words(&["-notarget"]));
+        assert!(!actor.flag("notarget"));
+        actor.flag_command("setactorflag", &words(&["immortal", "1"]));
+        assert!(actor.immortal, "a flag ArenaVM keeps in a field reaches it");
+        assert_eq!(actor.cone_distance, CONE_DISTANCE);
+        actor.flag_command("setcheckconeoffiredistance", &words(&["1024"]));
+        assert_eq!(actor.cone_distance, 1024.);
+        assert!(!actor.flag_command("walkto", &words(&["node1"])), "other commands are not flags");
     }
 
     #[test]
