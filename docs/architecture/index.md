@@ -8,7 +8,8 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `a74249e` (0.9.5). No specification exists yet, so no requirement IDs are
+Checked against `arenavm` at `2fc2c6c` (0.9.5 plus twelve commits; no module or start-up change since
+`a74249e`). No specification exists yet, so no requirement IDs are
 cited; plan phases are.
 
 ## Architecture Overview

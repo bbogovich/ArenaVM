@@ -16,6 +16,14 @@ Teammates ride lifts with the player, as mission 1's lifts need:
   (`trigger_volume_callvolume`) goes off only when the player and everyone its `requiredentity`
   names stand in it, and while the player stands in one the characters it names walk to the
   lift's helper nodes.
+- **Riders a little over the floor** (`aa96a4e`). A character rides a platform whose top is
+  anywhere up to 8 units under its feet (**assumed** gap). `m1l1a`'s lift scene warps Chang and
+  Munro to nodes 2 units over the lift floor with their AI off, so they don't fall and stay on
+  only by being carried. The test probed exactly 2 units down, which lands on the floor's top
+  face, and rounding as the lift moved in small steps decided whether they counted as standing:
+  at a live window's frame rate they were sometimes left floating at the top (not in the slower
+  capture runs, so it first looked unreproducible). The scene's camera follows them down since
+  `2fc2c6c` made the [stand-in for the player](player-stand-in.md) it watches.
 - **Teammates step out of the way** (`bf08712`). A character close in front of the player steps
   aside, so teammates waiting on a lift's nodes don't block the way off it.
 
@@ -41,7 +49,11 @@ nothing.
    shown, script-moved entities with a collider that moved this tick, and moves every character
    (an actor rig, not removed, not bound, not on a scripted move of its own) by
    `World::carried`: the same test of the entity's real collision shape, at the centre of the feet
-   and four points round them, that carries the player.
+   and four points round them, that carries the player. Since `aa96a4e` it counts as standing
+   on the platform when the test finds the platform, where it was before the move, at any whole
+   depth from 1 to `RIDE_GAP` (8) units under the feet (before: exactly 2), or finds that it has
+   risen into the feet since. `World::carried` is the player's test too, so the gap applies to
+   the player as well.
 5. **Footing.** The game loop calls `apply_collision` when `World::collision_dirty` is set
    before `acting::tick`, so characters walking on the lift test their footing against where it
    is now.
@@ -73,7 +85,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for`, `World::carry_riders`, `World::carried`; the call-volume test in `World::tick`; `requiredentity` and `moveto` in `Binding::method`; the dump's `needs` and character position lines in `World::report` |
+| `src/arena/script/world.rs` | `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for`, `World::carry_riders`, `World::carried`, `RIDE_GAP` (8, assumed, since `aa96a4e`); the call-volume test in `World::tick`; `requiredentity` and `moveto` in `Binding::method`; the dump's `needs` and character position lines in `World::report` |
 | `src/arena/actors/nav.rs` | `Node::priority`, `Nav::lift_node` |
 | `src/arena/script/brain.rs` | `PLAYER_IN_CALL_VOLUME`, `IN_THE_WAY`, `Context::in_the_way`; `gotoliftposition`, `movefromconeoffire` behaviours |
 | `src/arena/viewer.rs` | `apply_collision` before `acting::tick` in `run` |
@@ -107,6 +119,7 @@ flowchart TD
 | `cargo test --release a_call_volume_waits_for_everyone_it_names` | Passes (`src/arena/script/world.rs`) |
 | `cargo test --release lift_nodes_go_by_priority_one_character_each` | Passes (`src/arena/actors/nav.rs`) |
 | `cargo test --release a_character_in_the_players_way_steps_aside` | Passes (`src/arena/script/acting.rs`) |
+| `cargo test --release a_character_placed_a_little_over_a_lift_rides_it_in_small_steps` | Passes (`src/arena/script/acting.rs`, since `aa96a4e`): a rider with its AI off, 2 units over a lift coming down in short moves at uneven frame times, stays 2 units over it |
 | `ARENAVM_DRIVE=@scripts/drives/m1l1c-borg_sphere.drive arenavm --data <discs> --map m1l1c-borg_sphere --frames 200000` | Chell walks to her node and rides the start lift down (it stops at z -194); Chell and Telsia gather on the end lift's nodes (about 20 s) and step aside at the top |
 | The same with `m1l2b-borg_sphere` (arriving from `m1l2a`) and `report` steps | Chell and Telsia ride the main lift from z 314 to -1540 with the player |
 | F8 dump, or the drive's `report 30` | A call volume's `, needs <names>`; each character's position and mesh height |
@@ -114,4 +127,5 @@ flowchart TD
 `3947729`, `c8c725d`, `be65fb2` and `bf08712` were each checked with their unit tests (none for
 `c8c725d`), the drive routes above and the gate. `3947729` also checked heights: Chell's feet
 within 2 units of the player's floor, her mesh 91 units tall and Tuvok's 97, against the
-player's eye at an assumed 88.
+player's eye then assumed at 88; since `2fc2c6c` the eye is 85, the game DLL's default view
+height. `aa96a4e` names its unit test only; the lift scene fix is recorded in `KNOWN_ISSUES.md`.

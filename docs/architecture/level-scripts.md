@@ -24,6 +24,15 @@ global, so declaration order never matters. A function that fails to compile is 
 `Program::errors` and does nothing when called; the rest of the script still runs. Global
 variables with initial values get an `init` function that runs before `main`.
 
+Since `2fc2c6c` a statement the compiler can't read doesn't fail its whole function
+(`Parser::recovering_statement`): the code it had produced is dropped, the parser skips to the
+statement's `;` (staying inside its block), the rest of the function compiles, and the slip is
+recorded in `Program::skipped`, printed on load (`Script <map>: in <function>: left out a
+statement …`) and counted by `--arena-script-check`. A block left open at the end of the file
+still fails the function. `m7l1b-attrexian_colony.scr`'s four sewer-sighting threads each have a
+stray `)` and failed before; they now compile. That the original's compiler gets past such a
+slip is **assumed** from the level playing there; how it recovers isn't known.
+
 Text is read as Windows-1252 (`ui::game_text`), as the game's files are.
 
 Statements are `if`/`else`, `while`, `do … while ( … );`, `for`, `return`, `break`, `continue`,
@@ -174,7 +183,9 @@ the characters it names (or everyone, when it names no one) to come aboard
 
 Since `3947729` two more things happen as script movers move. `World::tick` calls
 `World::carry_riders`, so characters standing on what moved ride with it as the player does
-([characters on lifts](../features/characters-on-lifts.md)). And `moveto` measures its move from
+([characters on lifts](../features/characters-on-lifts.md)); since `aa96a4e` anything standing
+up to 8 units over a moving platform's top rides it (`RIDE_GAP`, **assumed**), as scripts place
+characters a little over a floor. And `moveto` measures its move from
 `Ent::destination`, where a move under way ends, so a lift told again on the way (a call volume
 fires about every half second) stops at its goal; before, `m1l1c`'s start lift went 16 units past.
 
@@ -215,6 +226,21 @@ Since `5e4bff7` (driving `m4l1a`'s shuttle bay) push triggers and breakable brus
 Scripts also gained three ways to do harm: `suicide` (a character command, `ad05f01`), and `hurt
 <amount>` and `kill` on any entity, the player included (`e99c0bd`), through `World::hurt_at`
 ([death threads](../features/death-threads.md)).
+
+Since `2fc2c6c` `addrequireddamagemod <means>` on an entity adds a means of death (a weapon's
+`meansofdeath`, compared without case) to `Ent::required_means`. While the list isn't empty,
+`World::hurt_at` lets only those means through: any other harm does nothing, not even the
+entity's `ondamage` thread (the check's place before `ondamage` is **assumed**; the game DLL's
+event `0x103e6420` documents only what it does). The welding panels' shared script
+(`global_weld.scr`, used by `m5l2a`, `m5l2b` and `m7l2b`) asks for the phaser and the vaporizer
+this way. The list is saved (`EntState::required_means`).
+
+Since `2fc2c6c` `fakeplayer` and `removefakeplayer` (no longer in `LATER`) make and remove a
+stand-in for the player, and `model` given to a character changes its body
+([the player's stand-in](../features/player-stand-in.md)). Since `eaeb098` a character's
+unknown script commands are tried as named-flag commands (`setactorflag`, `disable`, `cripple`,
+`setturretmode`, `in_alcove`, `notifyothersatdeath`, `flags +x/-x`,
+`setcheckconeoffiredistance`; [named actor flags](../features/actor-flags.md)).
 
 ### Bound entities and turning lift cabs
 
@@ -455,6 +481,10 @@ step from `acting::tick` (with any check, or in the game loop).
 | Symbol | File | Role |
 |---|---|---|
 | `compile`, `Program`, `Function`, `Op`, `Value`, `BinOp` | `lang.rs` | Compiler and bytecode |
+| `Parser::recovering_statement`, `Program::skipped` | `lang.rs` | A statement that can't be read left out, the rest of its function kept (since `2fc2c6c`) |
+| `Ent::required_means`; `addrequireddamagemod` in `Binding::method` | `world.rs` | Only the listed means of death harm the entity (since `2fc2c6c`) |
+| `fakeplayer`, `removefakeplayer` in `Binding::command`; `model` in `Binding::method`; `make_player_stand_in`, `change_body` | `world.rs`, `acting.rs` | The player's stand-in and a character's new body (since `2fc2c6c`) |
+| `RIDE_GAP` (8) | `world.rs` | How far over a moving platform a rider may stand (**assumed**, since `aa96a4e`) |
 | `Value::finite` | `lang.rs` | Infinite waits become very large, so saves can write them |
 | `Vm`, `Vm::new`, `start`, `step`, `describe`, `snapshot`, `restore` | `vm.rs` | Threads; text description; save state |
 | `Host`, `Reply`, `Wake`, `Thread`, `VmState`, `BUDGET` | `vm.rs` | The VM's interface to the world |
@@ -638,7 +668,7 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 
 | Symptom | Check |
 |---|---|
-| What doesn't the engine do yet? | `--arena-script-check`: scripts compiled (all 245; four functions in `m7l1b-attrexian_colony.scr` fail, cause unknown), levels run, threads still waiting, runaway loops, commands aimed at absent entities, and the unimplemented commands most used first. |
+| What doesn't the engine do yet? | `--arena-script-check`: scripts compiled (all 245; since `2fc2c6c` no function fails, and the statements left out are counted and listed, four in `m7l1b-attrexian_colony.scr`), levels run, threads still waiting, runaway loops, commands aimed at absent entities, and the unimplemented commands most used first. |
 | A level stops part way | `--arena-visit-check <map>` walks into each trigger and prints objectives, the level's end, or the threads still waiting (`Vm::describe`). Add `ARENAVM_VISIT_FIGHT=1` where enemies or targets must be shot, `ARENAVM_VISIT_LEVELS=n` to follow level changes. |
 | A level starts at the wrong place, or its set-up never runs | The level change's spot: `--map 'name$spot'`; `World::arrive` runs the start's `thread`. |
 | A fight that counts deaths never ends | Is the death thread a key (`killthread`, `setgroupid`, `groupdeaththread`)? F8 dump shows keys; `--arena-fight-check <map>` reports `level ends:` when the fight's thread changes level. |

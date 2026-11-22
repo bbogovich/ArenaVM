@@ -40,7 +40,16 @@ Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save
 
 `ActorState` keeps the rig, scale, clip and time, facing, AI flag, health, actor type, state map,
 tendencies, weapons, head target, a walk in progress, enemy, stage and state-machine variables;
-since `7eb72a5` also `pushable` (`#[serde(default = "pushable")]`, true for older saves).
+since `7eb72a5` also `pushable` (`#[serde(default = "pushable")]`, true for older saves); since
+`eaeb098` the named actor `flags` (`#[serde(default)]`, none for older saves) and
+`cone_distance` (128 for older saves). Since `2fc2c6c` `EntState` keeps `required_means`
+(`addrequireddamagemod`; `#[serde(default)]`).
+
+The player's feet are saved where they stand, except that since `1863f06` a player standing on a
+moving platform (or on one bound to a moving platform) is saved where the rest of its motion will
+carry them (`World::ride_remaining`), as the platform itself is saved at its destination. A save
+made 3 s into `m4l1b`'s opening lift ride (z 1275) now loads at the top (z 2112); before, the
+player loaded in the air over the empty shaft and fell to its bottom.
 
 Door state is saved as it is, so a save made before `4fb4bb2` keeps the door and brush state of
 its time: `m3l1a`'s airlock clip solid and its doors closing after 3 s ([doors](../features/doors.md)).
@@ -65,7 +74,7 @@ flowchart LR
 flowchart TD
     Q["F5, a save button, or a level change"] --> B{"blocked?<br/>a script camera or a cinematic"}
     B -->|yes| N["'Can't save during a scene'"]
-    B -->|no| C["capture: moving things saved at<br/>their destination; the viewmodel, the<br/>player's body and carried weapons left out"]
+    B -->|no| C["capture: moving things saved at<br/>their destination, a rider with them (1863f06);<br/>the viewmodel, the player's body and<br/>carried weapons left out"]
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
@@ -175,4 +184,4 @@ pub struct Save {
 | A scene after a load fades to black and never plays | Since `9060cfa` a cinematic object's `.cin` is read again on load; a missing file is counted as `missing cinematic <name>` in `World::unknown`. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |
 | Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |
-| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; moving platforms and script motion finish at once when loaded. |
+| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; moving platforms and script motion finish at once when loaded (the player standing on one is carried there since `1863f06`; a character riding one is saved where it stands, read from the code, not seen in a run). |

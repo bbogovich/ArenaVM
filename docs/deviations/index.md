@@ -20,7 +20,7 @@ supersedes the feasibility study wherever they disagree.
 | DEV-9 | Godot `.tscn` next to each export; `--materials shader`; `--target` | Not built; one PBR material mode; `--lighting original\|relight` only | Open |
 | DEV-10 | Blender add-on rebuilding shader node groups and NLA strips | Add-on applies lightmaps only | Open |
 | DEV-11 | Extractor CLI `extract --game ef …` with `maps\|models\|sounds\|video\|all` | `--extract map\|model\|files <name\|all>`; the game is detected | Built |
-| DEV-12 | Physics values measured from the original | EF2 body heights, eye, falling damage and ladder speed assumed (marked in code) | Open |
+| DEV-12 | Physics values measured from the original | EF2 body heights, falling damage and ladder speed assumed (marked in code); the eye taken from the game DLL since `2fc2c6c` | Open |
 | DEV-13 | macroquad from crates.io, unchanged (as inherited from Looking Glass) | macroquad 0.4.14 vendored in `vendor/macroquad` with one change, patched in through `[patch.crates-io]` | Built 2026-11-10 (`8c969d5`) |
 | DEV-14 | Version 0.9.0 is Phase 8's (Modding) app | 0.9.0 marks a Phase 7 milestone: mission 1 played through in the real loop | 2026-11-10 (`74c2911`) |
 
@@ -80,15 +80,19 @@ export and X3 capture are not built.
 ## DEV-12 — Assumed physics values
 
 The plan's risk table expected movement to be measured from the original. EF2.exe is never run,
-so the body heights (92 and 54), eye (88), falling damage (Quake 3's) and ladder speed (150) are
-assumed and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk
-speed, run speed and jump come from the game's `game.cfg`.
+so the body heights (92 and 54), falling damage (Quake 3's) and ladder speed (150) are assumed
+and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk speed, run
+speed and jump come from the game's `game.cfg`.
 
-The eye at 88 is **still assumed** at `74c2911`. `3947729` checked it against the characters
-rather than the original: with characters standing on lifts, Chell's feet are within 2 units of
-the player's floor, her mesh is 91 units tall (scale 0.95 on the large body) and Tuvok's 97, so
-an eye at 88 sits plausibly near a teammate's eye line (`KNOWN_ISSUES.md`). That is consistency,
-not a measurement.
+**The eye is no longer assumed** (`2fc2c6c`). Since `eaeb098` the game logic DLL
+(`gamex86.dll`) is read statically, never run, to check how characters and scripts behave
+([below](#values-taken-from-the-game-dll)). Its cvar `sv_defaultviewheight` defaults to 85 (the
+string at `0x10539a14`), which the player code applies as the view height at spawn and in the move
+code (`0x102866bd`, `0x1028ca27`; **derived**), and nothing in the data overrides it. The EF2
+profile's `eye` is now 85. Before, it was an assumed 88, which `3947729` had found consistent with
+the characters (Chell's feet within 2 units of the player's floor, her mesh 91 units tall,
+Tuvok's 97); that was consistency, not a measurement. The eye height also places the player's Use
+selection and the sight line characters test against.
 
 ## DEV-13 — A modified vendored copy of macroquad
 
@@ -149,8 +153,9 @@ in the commit subject, so this entry is **derived** from it.
 
 ## Assumed values (not deviations, but not measured)
 
-Values the game keeps in its code, which is never read or run, so ArenaVM chooses them. Each is
-marked "assumed" where it is defined.
+Values the game keeps in its code, which is never run, so ArenaVM chooses them. Each is marked
+"assumed" where it is defined. Since `eaeb098` the game DLL is read statically; values found
+there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 
 | Value | Assumed | Where | Since |
 |---|---|---|---|
@@ -190,14 +195,44 @@ marked "assumed" where it is defined.
 | The longest frame time | 0.1 s, and none below 0 (a wall-clock step back is taken as no time) | `real_dt` in `run`, `src/arena/viewer.rs`; [crash reports](../features/crash-reports.md) | `22fdee4` (the 0 floor; 0.1 is older) |
 | How often a character fires with no fire clip | One shot at once, no more than one a second, then the post-fire clip | `Context::volley`, `shoot_now`, `src/arena/script/brain.rs` | `5940b9d` (the one-a-second figure is older) |
 | Which door leaves stay apart | A `func_door` with `spawnflags` bit 4 opens alone; others open with every `func_door` of their name. Bit 4 is read after Quake's "don't link" | `World::fire`, `src/arena/script/world.rs`; [doors](../features/doors.md) | `7eb72a5` (before: only the leaf fired opened) |
-| How a pushed character moves | It gives way when within 34 units across of the player's feet (half widths 15 and 14, and a little more) and 64 up or down, in the direction the player walks (cosine 0.3 or more); since `83c54d7` it moves at the profile's running speed times the push, to its own side of the player's line, else the diagonal ahead, else straight on, else the other side (before: at walking speed, straight on first) | `push_aside`, `src/arena/script/acting.rs`; [pushing characters aside](../features/pushing-characters.md) | `7eb72a5`, `83c54d7` |
+| How a pushed character moves | It gives way when within 34 units of the player's feet along each axis (since `e19ae80`; before, 34 by distance, which left a character half aside still in the player's box) (half widths 15 and 14, and a little more) and 64 up or down, in the direction the player walks (cosine 0.3 or more); since `83c54d7` it moves at the profile's running speed times the push, to its own side of the player's line, else the diagonal ahead, else straight on, else the other side (before: at walking speed, straight on first) | `push_aside`, `src/arena/script/acting.rs`; [pushing characters aside](../features/pushing-characters.md) | `7eb72a5`, `83c54d7` |
 | What a level's gravity changes | The player's fall only; characters, shots and falling things keep the usual fall, and physics variables other than `gravity` are ignored (an ArenaVM limit, not a measured value) | `physicsvar` in `Binding::command`, `src/arena/script/world.rs`; `Player::gravity`, `src/movement.rs`; [level gravity](../features/gravity.md) | `ee84af6` |
 | How fast a character left in the air falls | 600 units a second, straight down to the floor below, for a character with its AI on, alive, shown, not bound, walking or moved by a script, and with a floor within 4096 units below; the original's flying creatures' landing is in its code | `FALL_SPEED`, `think`, `src/arena/script/acting.rs`; [characters left in the air](../features/falling-characters.md) | `38f7dc8` (before: a flying lurker stayed where its flight ended, in the air) |
 | How fast a push trigger pushes without a `speed`, and whom | 1000 units a second; its spawnflags (4, 16, 20 in the maps) aren't read, so it pushes the player and characters alike | `World::push_at`, `src/arena/script/world.rs`; [push triggers and breakable brushes](../features/push-triggers.md) | `5e4bff7` (before: push triggers did nothing) |
 | How near a character's own walk comes to the player | 40 units (the two half widths, 15 and 12, and some room); a walk to the player's spot arrives there | `PERSONAL_SPACE`, `crowds`, `src/arena/script/acting.rs`; [AI movement](../features/ai-movement.md) | `83c54d7` (before: walks ignored the player and could end inside the player's body) |
-| How long `work` plays a node's clip when the node gives no `wait` | 4 s | `WORK_TIME`, `src/arena/script/brain.rs`; [AI movement](../features/ai-movement.md) | `9c18211` (before: `work` was done on arrival) |
 | What a patroller does at the end of its node chain (or a missing next node, as `t1919`'s `t1920`) | Stands there; nothing in the data says what the original does | `Context::extend_patrol`, `src/arena/script/brain.rs`; [AI movement](../features/ai-movement.md) | `9c18211` |
+| How far over a moving platform a rider may stand | Up to 8 units over its top (`RIDE_GAP`), for the player and characters: scripts place characters 2 units over a floor (`m1l1a`'s lift scene) | `World::carried`, `src/arena/script/world.rs`; [characters on lifts](../features/characters-on-lifts.md) | `aa96a4e` (before: exactly 2 units, which rounding missed) |
+| Where characters look at a target | Its middle 40 units over its feet, else its top at 76, from 56 over their own; the field of view measured from the body's facing, where the DLL uses the eye's tag | `TARGET_MIDDLE`, `TARGET_TOP`, `HEIGHT`, `Context::line_clear`, `in_view`, `src/arena/script/brain.rs`; [sight](../features/sight.md) | `2fc2c6c` (before: 56 over each origin) |
+| A volley with no enemy | `torsoAimAndFireWeapon` fails at once when the character has no enemy at all; one out of sight is still aimed at | `Context::run_behaviors`, `src/arena/script/brain.rs`; [enemy combat](../features/enemy-combat.md) | `7a16948` |
+| The stand-in's model before a script sets one | The player's model, else `models/char/munro.tik` | `PLAYER_STAND_IN_MODEL`, `make_player_stand_in`, `src/arena/script/acting.rs`; [the player's stand-in](../features/player-stand-in.md) | `2fc2c6c` |
+| Where `addrequireddamagemod`'s check sits | Before the entity's `ondamage` thread, so other means of harm run nothing at all; the DLL's documentation names the event, not where its check is | `World::hurt_at`, `src/arena/script/acting.rs` | `2fc2c6c` (before: the command was ignored) |
+| How a script statement the compiler can't read is handled | Left out, from its start to its `;`, and the rest of the function compiled; a block left open still fails the function. `m7l1b`'s sewer-sighting threads each have a stray `)`, and the level plays in the original, so its compiler gets past such a slip somehow | `Parser::recovering_statement`, `src/arena/script/lang.rs` | `2fc2c6c` (before: the whole function failed and did nothing) |
 | Whether spoken lines are captioned over a screen a level script opened | Not captioned while it is up (the game's menus have no subtitle option, and such screens show their own words); a line that outlasts the screen shows again | `run`, `src/arena/viewer.rs`; [moving menu widgets and captions](../features/menu-widget-motion.md) | `5fd1a84` (before: `m0-intro`'s narration subtitles were drawn over the scrolling prologue) |
+
+## Values taken from the game DLL
+
+Since `eaeb098` the game logic DLL (`gamex86.dll`, recovered from the installer without running
+it) is read statically: disassembled and decompiled, never run, no code copied
+(`docs/games/ef2/DLL_GAP_ANALYSIS.md` and `DLL_TASKS.md` on the code branch). These values were
+assumed or missing before and now come from it. *Read* means followed in the disassembly; *derived*
+means inferred from the code's shape, names or documentation strings.
+
+| Value | From the DLL | DLL evidence | Since (before) |
+|---|---|---|---|
+| The player's eye height | 85, `sv_defaultviewheight`'s default | String `0x10539a14`; applied `0x102866bd`, `0x1028ca27` (derived) | `2fc2c6c` (88, assumed) |
+| How long `Work` lasts at a node | With `waitforanim`, until its clip has played once; with a `wait`, that long; otherwise for ever, until the state machine moves on. The node's exit thread runs when the work is done | Evaluate `0x1005affc`, at-node choice `0x1005b0c4`–`0x1005b160` (read); exit thread `0x102442fc`; the entry thread's place in `0x1005a83c` assumed | `aa96a4e` (4 s with no `wait`, assumed) |
+| How far and how wide characters see | 1536 units, or `visiondistance`, capped by the far plane; 75 degrees either side; a line to the target's middle, else its top; rechecked every 0.2 to 0.3 s | Constructor `0x10119edc`, view test `0x101195ac`, `CanSeeEntity` `0x1011976c` (read) | `2fc2c6c` (1500 units, every direction, every time) |
+| The cone of fire | Within 5 degrees of an aimer's yaw and nearer than 128 (or `setcheckconeoffiredistance`); the player's cone also nearer than 128 | Strategos `0x102d9410`, default `0x102d7f20`, `0x10557550` | `eaeb098` (always false) |
+| `torsoAimAndFireWeapon`'s arguments and order | Four switches: fire without a clear shot, aim only, repeat, fail without a clear shot; pre-fire before aiming; aiming ends only with a clear shot | `SetArgs` `0x10054d14`, Evaluate `0x10054ee4`, aim check `0x10054408` (read; the shot test derived) | `7a16948` (arguments not read; aim before pre-fire) |
+| Named actor flags | The game's flag names, set by `setactorflag` and five one-flag commands, read by `ACTOR_FLAG` and four conditions | Flag table `0x103b17e0` | `eaeb098` (commands and conditions ignored) |
+| `OTHER_DIED` | Set on the others of the dead character's kind when it has `notifyothersatdeath`; cleared when the state changes | `0x100e7968` from the death handler `0x100d6f2e`; clearing `0x100e9004` | `eaeb098` (always false) |
+| `fakeplayer`, `removefakeplayer` | A stand-in for the player for scenes | Events `0x104c3ae0`, `0x104c3b40` and their documentation (derived) | `2fc2c6c` (deferred) |
+| `addrequireddamagemod` | Only the listed means of death harm the entity | Event `0x103e6420` and its documentation (derived) | `2fc2c6c` (ignored) |
+
+Values the DLL settles but ArenaVM doesn't yet follow are queued in `DLL_TASKS.md` (for example
+`IN_THE_WAY`'s rule, T-07, where ArenaVM still assumes 96 units and 60 degrees, and adaptive
+armour, T-06). The 40 units a character's walk keeps from the player were not found in the DLL's
+follow code and stay assumed.
 
 ## Open questions
 
@@ -206,19 +241,22 @@ marked "assumed" where it is defined.
 | The burst rifle's bullet does 13 by its weapon definition and 15 by `global/gameplay.gdb`. Which does the original use? | Uses the weapon definition's 13; the database's weapon objects aren't read (`2c54ed7`). Since `5940b9d` the separate `Hold` objects are, for characters' fire only | `ARENAVM.md`; [gameplay database](../features/gameplay-database.md) |
 | Does the original count secrets per game or for ever? | Counts for ever (assumed, above) | `ARENAVM.md`, `docs/games/ef2/ITEMS.md` |
 | In `ef2_minigame2`, does the player move relative to the camera (`forceMoveType secret`)? | Relative to the player's own facing (`bde9ede`) | `docs/games/ef2/levels/OTHER_MAPS.md`; [fixed-camera levels](../features/fixed-camera-levels.md) |
-| What do the arguments of `torsoAimAndFireWeapon` mean (the state machines give it numbers)? | Not read: the volley comes from the weapon's `Hold` object (`5940b9d`); what the numbers change isn't in the data | `ARENAVM.md`; [enemy combat](../features/enemy-combat.md) |
 | Does the original keep a level the player leaves and comes back to, and when does it set one up afresh? | Keeps it, and sets it up afresh when a `game.` variable its setup read has changed (assumed, above; `c0ccc52`) | `ARENAVM.md` (known gaps); [levels kept across level changes](../features/kept-levels.md) |
 | Why does `m3l1b-forever`'s observation lounge arm its far door only about 30 s after its scare (`sequenceLoungeAlienSpoof`) starts? | Nothing; the drive waits for it (`006d78a`). Observed, not explained | `docs/games/ef2/levels/m3l1b-forever.md`, `KNOWN_ISSUES.md` |
-| Why do the `m1l1a` and `m1l1b` drives, which reached their exits when made (`df6b579`, `8a7088c`), now stop part way: `m1l1a` at the lift (`go 820 -1700`; the lift isn't taken down) and `m1l1b` at the yellow forcefield (`forcefield_modulate_3` stays up after the tricorder is held on its panel)? | Nothing yet: the stops are recorded, not explained. Re-run in November 2026 with a fresh home folder, they stop the same way on `9da9435` (0.9.4) as on `a74249e` (0.9.5), so they predate the 0.9.5 work; under investigation. Until resolved, mission 1 is not shown playing through in the real loop | `KNOWN_ISSUES.md` (`35fee47`); [drive routes](../features/drive-routes.md), [implementation status](../implementation-status.md) |
+| Why, in one of four runs that played `m1l1a` on into `m1l1c`, did the end-of-hallway lift not rise within the drive's 35 s wait (its call volume waits for Chell and Telsia)? | Nothing; the drive went on from below. Not reproduced in three runs since, traced with `ARENAVM_TRACE_ACTORS`; where the two stood that time wasn't traced (`b3e5bbc`) | `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
+| How does a player reach `m4l1b`'s pod launch trigger, on the upper level of its control room? | Nothing yet: played from the opening lift to the control room, the lift there wasn't climbed onto and the 35 s timer ran out (`4abea66`) | `docs/games/ef2/levels/m4l1b-attrexian_station.md` |
 | Do `m4l1a`'s decompression push triggers (x -1344 to -912, up to 3000 units a second toward the breach) push the player in the original? | Push them, as every push trigger does (assumed, above); the drive keeps east of them (`35fee47`) | `docs/games/ef2/levels/m4l1a-attrexian_station.md`; [push triggers and breakable brushes](../features/push-triggers.md) |
 | Why is `m4l1a`'s `GetBackAttrexian` objective never listed? | Nothing; the level plays to its lift without it (`35fee47`). Not looked into | `docs/games/ef2/levels/m4l1a-attrexian_station.md` |
 | What caused the "min > max" panic seen once in `m2l2` at 99.8 s? | Likely a negative frame time from a wall-clock correction; the frame time is clamped and turning takes no negative or NaN step, and a crash report is written for the next one (`22fdee4`). Not reproduced | `KNOWN_ISSUES.md`; [crash reports](../features/crash-reports.md) |
-| How does adaptive armour (`armor "AdaptiveArmor"`, on `m1l3`'s boss) behave? | Not modelled: the boss falls to the i-mod in about 15 s and the arena's nodes and panels are never needed (`a8a73cd`). Its rules aren't in the data (no `gameplay.gdb` entry), and the boss's i-mod resistance is commented out of its definition. Checked again in `f9a3fd6`: the only mentions are the bare `armor` line in the Borg and Borg boss aidata definitions; the `.st` state machines, `gameplay.gdb` and the `m1l3` script give no resistances, adaptation rate or tie to the nodes, so any rule would be invented | `docs/games/ef2/levels/m1l3-borg_boss.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
+| How does adaptive armour (`armor "AdaptiveArmor"`, on `m1l3`'s boss) behave? | Not modelled: the boss falls to the i-mod in about 15 s and the arena's nodes and panels are never needed (`a8a73cd`). Its rules aren't in the data (no `gameplay.gdb` entry), and the boss's i-mod resistance is commented out of its definition; checked again in `f9a3fd6`. Since `eaeb098` they are known from the game DLL: damage per means of death from the player builds towards 300 (`g_armoradaptionlimit`), then that means does nothing; the phaser and rifle means adapt; the adaptation lasts between levels (`0x1012457c`, `0x10124eb8`; DLL task T-06). Not built yet; which means never adapt is still open | `docs/games/ef2/levels/m1l3-borg_boss.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
 
 ### Resolved questions
 
 | Question | Answer | Resolved in |
 |---|---|---|
+| Why did the `m1l1a` and `m1l1b` drives, which reached their exits when made (`df6b579`, `8a7088c`), stop part way at `9da9435` and `a74249e` (`m1l1a` at the lift, `m1l1b` at `forcefield_modulate_3`)? Recorded as a regression in `35fee47` | It was the runs, not the engine: they had `ARENAVM_AIM=1` set, which turns the view to the nearest enemy and fires only with one in its sights, so the shots these routes aimed with `face` never landed; 0.9.2 stops at the same places with it. Without it both reach their exits on 0.9.5. `m1l1a` also stood 30 s where a waypoint grazed a wall's corner, which made a bisect blame an unrelated commit; the route now passes at x 940. Mission 1 plays through | `36bdad3`; `KNOWN_ISSUES.md`, `docs/games/ef2/levels/m1l1a-borg_sphere.md`; [drive routes](../features/drive-routes.md) |
+| What do the arguments of `torsoAimAndFireWeapon` mean (the state machines give it numbers)? | Four on/off switches, read from the game DLL: fire without a clear shot, aim only, repeat, fail without a clear shot; and pre-fire comes before aiming, which ends only with a clear shot. Open from `5940b9d` | `7a16948`; [enemy combat](../features/enemy-combat.md) |
+| Why do four functions in `m7l1b-attrexian_colony.scr` fail to compile? | Each sewer-sighting thread has a stray `)` in one statement. The compiler now leaves out a statement it can't read and keeps the function (how the original copes is assumed, above) | `2fc2c6c`; `KNOWN_ISSUES.md` |
 | In `m1l1a`, how does a player reach power coupling 1, which drops `forcefield_green3`? Read from the map's brushes it sits in a shaft that solid brushes close on every side | By crawling in. No standing place outside the shaft has a shot at it (`--arena-sight-check`); shooting the plasma conduit by Chell's cell leaves a crouch-high hole into a tunnel, which leads through a tube room and along a crawlway into the bottom of the shaft, and the coupling is shot from there. ArenaVM had blocked the hole with spark emitters as solid boxes, though their definitions spawn them `ghost`; a `ghost` or `notsolid` definition now makes a model unsolid. The `m1l1a` drive reaches the exit. From `ce059f9` to `df6b579` this was open, and the drive stopped there | `df6b579`; `docs/games/ef2/levels/m1l1a-borg_sphere.md`, `KNOWN_ISSUES.md` |
 | In `m1l1c`, how does a player get round `forcefield_green9` and `_10` to the main lift? Power coupling 3 and distribution node 2, which drop green9, are in sight only from south of it | Green9 is the way on, not a gate behind the player: the top of the end-of-hallway lift leads west and south into the room where coupling 3 and node 2 sit, both south of green9. With green9 down the corridor runs north to an upper deck; node 3 and coupling 4 are shot from there, green10 drops, and the way east leads to the main lift. No engine fault blocked the route. Open from `2c72701` | `b55f4df`; `docs/games/ef2/levels/m1l1c-borg_sphere.md` |
 | In `m3l1a-forever`, how does a player reach the cargo bay's door panel (`CargoBayDoor1Button`), in a pocket walled in by crates? | Over the diagonal crate stack, climbed from the west at (740, 1150) and walked along its top (about z 130); from the south a crate wall about 250 high stands. The rest of the level then needed engine changes: the level's `physicsvar` gravity for the jump over the turbolift shaft (`ee84af6`), and airlock doors that wait for the script and an airlock clip that starts not solid (`4fb4bb2`). The drive reaches the exit. Open from `0af9468` | `23839b1`; `docs/games/ef2/levels/m3l1a-forever.md` |
@@ -238,6 +276,8 @@ assume the earlier behaviour.
 | What a loaded save starts | The saved threads only; threads waiting to start were dropped, so an `auto` save made on arriving lost the arrival thread | The saved threads and those the save was waiting to start (`Save::start_threads`); a save also holds the kept levels and flags. Older saves load with none | `c0ccc52` |
 | Door and brush state in saves made before `4fb4bb2` | Toggle doors closed after their `wait` and brushes marked `notsolid` started solid, and saves recorded that state (`m3l1a`'s airlock clip solid) | Levels started afresh follow the map keys; an older save keeps the state it recorded, so a run from one (the `m3l1a` drive, `23839b1`) needs the clip and door state set as the keys now give them | `4fb4bb2` |
 | The drive's `fire` under `ARENAVM_AIM` | Held the trigger for the step's time whatever was in view, so the level's plasma ran out in the first fights | Pulls the trigger only while `World::aim_point` finds something in sight (`run`, `src/arena/viewer.rs`), as a player saving ammunition would; without `ARENAVM_AIM` unchanged | `af83148` |
+| Which drives run with `ARENAVM_AIM` | The `m1l1a` and `m1l1b` headers didn't say, and runs with the hook set stopped part way | Their headers say to run them without it: the hook turns the view to the nearest enemy, so the shots and tricorder uses they `aim` never reach their targets | `36bdad3` |
+| `--arena-script-check` and a level's load on a statement the compiler can't read | The function failed, listed among the failures | The statement is left out and printed (`Script <name>: in <function>: left out a statement …`); the check prints a count of statements left out, with the first twelve | `2fc2c6c` |
 | A drive whose player dies | Waited on its step behind the mission-failure screen, so the output stopped as if the run had hung | Prints `drive <time> <map> the player died during [<n>] <step>` and ends, so the run ends | `2bf6b77` |
 | `ARENAVM_TRACE_SOUND`'s `loop` lines | A `loop` line the first time a script loop of that sound started in the run | A `loop` line each time any loop (a script's or a clip's) starts, and `loop end` when it ends | `6eead51` |
 | `ARENAVM_TRACE_FEET` | `feet <time> x y z vz <ground\|air>` only | The same, ending ` frozen` or ` immobile` while the player is held; with a drive, `drive: held up at …` when a `go` starts trying to get unstuck | `5e4bff7` |
@@ -251,6 +291,9 @@ assume the earlier behaviour.
 | A brush entity's `notsolid` and `hide` map keys start it as the script commands of those names would (48 hidden and 6 not-solid brushes across the maps) | `World::new`, `src/arena/script/world.rs` (`4fb4bb2`) |
 | Firing one `func_door` opens every `func_door` sharing its name (the leaves of one door): `m3l2`'s turbolift script fires one name for two leaves | `World::fire`, `src/arena/script/world.rs` (`7eb72a5`) |
 | A `pushable` character that isn't an enemy gives way when the player walks into it: `m3l2` leaves a teammate with its AI off in the only doorway and makes it pushable for that moment. Not verified in a real run | `push_aside`, `src/arena/script/acting.rs` (`7eb72a5`) |
+| A character's kind, for `OTHER_DIED`, is its definition's `name`, not its `actortype`: the Attrexians that set `notifyothersatdeath` are all `actortype "Friend"` but share one `name` (read from the data, not the DLL) | `World::tell_others_of_death`, `src/arena/script/world.rs`; `Actor::type_name` (`eaeb098`) |
+| `setactorflag cannotuse 1` means the player's Use passes the character by | The Use selection in `World::tick`, `src/arena/script/world.rs` (`eaeb098`) |
+| `model` given to a character changes its body where it stands, keeping its name and whether its AI is on (the scripts give the stand-in its model this way) | `acting::change_body`, `src/arena/script/acting.rs` (`2fc2c6c`) |
 | `useentity` on a thing whose model definition has `classname StationaryVehicle` puts the player in it: the eye at its origin, no walking, the view held within `restrictrotation` (from its map `angle`) and `restrictpitch`, its `setweapon` weapon held; `lock` keeps the player in, and Use gets out once unlocked | `Vehicle::from_tiki`, `clamp_view`, `src/arena/script/vehicle.rs`; `useentity` in `player_command`, `src/arena/script/arsenal.rs` (`7f46d71`) |
 | A vehicle's model turns with the player's view while in it, yaw and pitch, the whole model (a turret with a separate base would turn its base too); `disableinventory` in its definition stops the player's next, previous and slot weapon keys, not script or drive selections. Unit-tested only, not seen in a run | `Vehicle::turned`, `src/arena/script/vehicle.rs`; `run`, `src/arena/viewer.rs`; `World::player_switch_weapon`, `src/arena/script/world.rs` (`1380a29`) |
 | `rotateXup`/`down`, `rotateYup`/`down` and `rotateZup`/`down` add to the entity's own pitch, yaw and roll, as its `angles` key would, so pitch and roll turn it about its own axes: `ent-deck7b`'s shuttle faces south and `rotateXdown(18)` on its ramp must lower the ramp's far end | `turned_by`, the `rotate…` arm of `Binding::method`, `src/arena/script/world.rs` (`3e10cb3`; before: about the world's x and y axes, which rolled the ramp sideways) |

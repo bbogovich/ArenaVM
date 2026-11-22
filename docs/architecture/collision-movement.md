@@ -95,7 +95,8 @@ the floor map as floor or `#` though nothing is drawn there.
 ### Placed models' solidity
 
 `acting::place_cast` gives a placed vertex-animated model a solid box round its resting mesh
-(`models::vertex_bounds`, turned and scaled as placed), which `World::colliders` hands to the
+(`models::vertex_bounds`, turned and scaled as placed; since `aa96a4e` shifted by the
+definition's `origin` offset, so the box sits where the model is drawn), which `World::colliders` hands to the
 dynamic layer; the definition's own `setsize` isn't used, as it doesn't match the mesh. A box
 thinner than 4 units or longer than 512 is dropped, and `ARENAVM_PROPS` prints each box made. A placed model gets no box when it is an
 item, when the map merged it into the world (`baked_into_map`), when its entity has a `notsolid`

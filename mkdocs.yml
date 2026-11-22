@@ -98,6 +98,9 @@ nav:
       - "Scripted turns": features/scripted-turns.md
       - "Characters left in the air": features/falling-characters.md
       - "Enemy combat": features/enemy-combat.md
+      - "Sight and the cone of fire": features/sight.md
+      - "Named actor flags and OTHER_DIED": features/actor-flags.md
+      - "The player's stand-in": features/player-stand-in.md
       - "Use selection": features/use-selection.md
       - "Saves": features/saves.md
       - "Levels kept across level changes": features/kept-levels.md

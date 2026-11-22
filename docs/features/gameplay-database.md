@@ -33,7 +33,9 @@ were far weaker than in the original.
    section) and looks it up (`Gameplay::object`, quotes stripped). If the object's `health` is
    above 0 it becomes the actor's health and maximum health. For a character with a state
    machine, its `visiondistance` becomes the brain's vision range (otherwise the definition's
-   `visiondistance`, else 1500). Map keys (`health`) and
+   `visiondistance`, else 1536 since `2fc2c6c`, the game DLL's figure; 1500 before). Since
+   `2fc2c6c` that range is also capped by the level's far plane and a character sees only within
+   75 degrees either side of its facing ([sight and the cone of fire](sight.md)). Map keys (`health`) and
    script commands (`health`) applied afterwards still have the last word.
 
 ```mermaid

@@ -32,7 +32,7 @@ flowchart TD
     Z["frame time clamped 0..0.1 s"] --> A
     A["input.update; ARENAVM_PRESS advanced (real time);<br/>pause key: game_paused, pausehud;<br/>menus pause play (scripted screens don't)"] --> B["Esc / Start: skip a scene that has<br/>a skipthread, else game menu"]
     B --> C["look: mouse, right stick, keys;<br/>invert and sensitivity from settings;<br/>held still while paused"]
-    C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face, jump, crouch,<br/>use, fire, weapon, tp)"]
+    C --> DR["ARENAVM_DRIVE: Drive::tick → controls<br/>added to keys (walk, face or aim by name, jump,<br/>crouch, use, fire, weapon, tp)"]
     DR --> D{"flying (V)?"}
     D -->|yes| E["free camera; Q/E down/up; Shift faster"]
     D -->|no| F["crouch, ladder, Controls<br/>FixedClock::advance → Player"]
@@ -237,6 +237,13 @@ player at the fresh arrival, printing `Back to <map> as it was left`. The rule i
 ([levels kept across level changes](../features/kept-levels.md)). `ARENAVM_LOAD=<save>` starts
 the loop from a save, whose kept levels and flags it takes.
 
+Since `1863f06` a save made while the player stands on a moving platform (a lift, or a cab bound
+to one) records the player where the platform will carry them (`World::ride_remaining`), since
+the save keeps the platform where it was going and its motion finishes on load. Before, a game
+saved during `m4l1b`'s opening lift ride loaded with the player over the empty shaft, and they
+fell 3000 units ([saves](saves.md)). Since `2fc2c6c` the EF2 player's eye is 85 over the feet,
+the game DLL's default view height (88 assumed before; [game profiles](game-profiles.md)).
+
 ### Frame time and crash reports
 
 Since `22fdee4` the frame time the loop steps with is `get_frame_time().clamp(0., 0.1)`, and the
@@ -277,7 +284,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |
 | `game_paused`, `lean`, `lean_offset`, `lean_roll`, `player_fovy` | `viewer.rs` (in `run`) | The pause command's state; the lean and what it does to the view; the player's vertical fov, eased to the weapon's zoom (since `cda5733`) |
 | `Presses` (`from_env`, `advance`, `pressed`, `held`) | `viewer.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`) |
-| `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`) |
+| `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`); the `aim <targetname>` step (`World::aim_centre`, since `3d8aa2a`) and the view kept on its target (`Drive::tracking`, since `aa96a4e`) |
 | `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 | `DOOR_TOGGLE` (32), `door_wait` | `movers.rs` | Doors that wait for a script to close them (inferred); a door's open time (since `4fb4bb2`) |

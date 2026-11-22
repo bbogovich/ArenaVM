@@ -75,8 +75,8 @@ are a known gap).
 
 ### Solidity from the definition
 
-A placed vertex-animated model stops the player as a box round its resting mesh
-(`vertex_bounds`; [collision and movement](collision-movement.md#placed-models-solidity)). Since
+A placed vertex-animated model stops the player as a box round its resting mesh, where it is
+drawn: since `aa96a4e` the box includes the definition's `origin` offset (`vertex_bounds`; [collision and movement](collision-movement.md#placed-models-solidity)). Since
 `df6b579`, `acting::ghost_model` first reads the definition's server init commands (the `server`
 section of `rig::sections` over `expand`'s text): one that says `ghost` or `notsolid` makes the
 model unsolid, whatever the map says. Effect emitters are the usual case. The answer is cached per

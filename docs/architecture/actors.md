@@ -102,7 +102,8 @@ scan](../features/clip-sounds.md)).
 | Package layer | A behaviour package the master switches in (`usebehaviorpackage`) |
 | State | Behaviour, torso behaviour, animation, time limit, rules |
 | Rule | Conditions that move the character to another state |
-| Think | Every 0.1 s (`THINK`); looks for enemies every 0.5 s (`LOOK`); vision 1500 units (`VISION`) unless the definition's `visiondistance` or, since `2c54ed7`, its archetype's sets it; idle beyond 4000 units of the player (`ACTIVE_RANGE`) |
+| Think | Every 0.1 s (`THINK`); looks for enemies every 0.5 s (`LOOK`); vision 1536 units (`VISION`; 1500 before `2fc2c6c`) unless the definition's `visiondistance` or, since `2c54ed7`, its archetype's sets it, capped by the far plane, within 75 degrees either side of its facing (since `2fc2c6c`); idle beyond 4000 units of the player (`ACTIVE_RANGE`) |
+| Flags | Since `eaeb098`, named actor flags by the game's own names (`Actor::flags`), set by `setactorflag`, `setturretmode`, `disable`, `cripple`, `in_alcove`, `notifyothersatdeath` and `flags +x/-x` from a definition, a script or a state machine, and kept in saves ([named actor flags](../features/actor-flags.md)) |
 
 Behaviours with a stand-in: closing in on an enemy or the player, wandering, backing away,
 helper nodes, patrol and work, the fire volley (`torsoAimAndFireWeapon`, below), attacks (`doattack`, `simplemelee`, `stationaryfirecombat`,
@@ -111,6 +112,20 @@ helper nodes, patrol and work, the fire volley (`torsoAimAndFireWeapon`, below),
 no stand-in hold position: strafing, cover, dodging, alarms, leaps, teleports. Conditions about
 things that don't exist yet (bone damage, damage type, incoming fire) are false;
 `PLAYER_IN_CALL_VOLUME` and `IN_THE_WAY` answer since `be65fb2` and `bf08712` (below).
+Since `eaeb098` `TURRET_MODE`, `DISABLED`, `CRIPPLED`, `IN_ALCOVE` and `ACTOR_FLAG` read the named
+flags; `OTHER_DIED` holds from the death of a character of the same kind (its definition's `name`)
+that had `notifyothersatdeath` until the machine next enters a state; `IN_CONE_OF_FIRE` and
+`IN_PLAYER_CONE_OF_FIRE` follow the game DLL's rule (an aimer within 5 degrees in yaw, nearer than
+128 or `setcheckconeoffiredistance`); a `notarget` character is never picked as an enemy, and
+the player's Use passes a `cannotuse` one by.
+
+Since `2fc2c6c` sight (`Context::sees`, for picking an enemy, `CAN_SEE_ENEMY`, `CAN_SEE_PLAYER`
+and the shoot and attack conditions) has the game DLL's range (1536, capped by the far plane),
+field of view (75 degrees either side of the body's facing) and a line to the target's middle or
+top, and what was seen holds 0.2 to 0.3 s (`Brain::sight`). The volley's clear-shot test and
+`SnipeEnemy` use the line only (`Context::line_clear`) ([sight and the cone of
+fire](../features/sight.md)). These rules come from reading the DLL statically; see
+[deviations](../deviations/index.md#values-taken-from-the-game-dll).
 
 Since `2d3e1ae` a script's `level_ai(0)` holds every character's AI: `World::ai_held` is set,
 and `brain::think` returns at once for every character until `level_ai(1)` clears it, so no
@@ -131,19 +146,27 @@ Since `5940b9d` characters fire at the rate and spread the data gives
 ([enemy combat](../features/enemy-combat.md)). `acting::weapon_info` reads the actor weapon's
 definition once: its `archetype`, `bulletcount` and `Weapon::refire` (the length of its clip with a
 `shoot` event), and `Hold::read` takes the gameplay database's `Hold<archetype>` object. The torso
-behaviour `torsoAimAndFireWeapon` runs `Context::volley` while the enemy is in sight:
+behaviour `torsoAimAndFireWeapon` runs `Context::volley` while the character has an enemy, in
+sight or not. Since `7a16948` its four arguments are read (`VolleyArgs`: 1 fire without a clear
+shot, 2 aim only, 3 repeat, 4 fail without a clear shot) and its order is the game DLL's:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Aim: torsoAimAndFireWeapon, enemy in sight
-    Aim --> PreFire: AimTimeMin..Max passed (or no aim clip)
-    PreFire --> Fire: pre-fire clip ended (or none)
+    [*] --> PreFire: torsoAimAndFireWeapon, an enemy, a pre-fire clip, not aim only
+    [*] --> Aim: otherwise
+    PreFire --> Aim: pre-fire clip ended
+    Aim --> Aim: time (or clip) not up, or no clear shot and no arg 1 or 4
+    Aim --> Aim: aim only (arg 2): aim again
+    Aim --> Fire: time up and a clear shot (or arg 1)
+    Aim --> [*]: time up, no clear shot, arg 4 → fails
     Fire --> Fire: ShotCount not reached or FireTime not up, clip again
     Fire --> PostFire: enough shots, time up, or one play
-    PostFire --> [*]: clip ended → behaviour succeeds
-    Aim --> [*]: enemy out of sight → fails
-    Fire --> [*]: enemy out of sight → fails
+    PostFire --> [*]: clip ended → succeeds
+    PostFire --> PreFire: arg 3 → again
 ```
+
+With no enemy at all it fails (**assumed**). Before `7a16948` it aimed first, then pre-fired, and
+failed as soon as the enemy left sight.
 
 The fire clip's `fire` events call `brain::fire`, which fires nothing until `Actor::weapon_ready`
 (the last shot's time plus `refire`), so a clip that asks every frame fires at the weapon's rate.
@@ -153,8 +176,7 @@ narrowing from `InitialSpreadX` by `SpreadMultiplier` a shot (`Actor::spread_now
 names a projectile launches it (`arsenal::launch`); otherwise each of its `bulletcount` pellets hits
 if its line meets `TARGET_BOX` (32 wide, 92 tall about the target's feet, **assumed**) before a
 wall (`arsenal::ray_box`). Before, the fire clip looped and every shot hit on a fixed 50% roll,
-about 20 shots a second for a mercenary shotgun. The arguments of `torsoAimAndFireWeapon` aren't
-read, and skill doesn't change enemies.
+about 20 shots a second for a mercenary shotgun. Skill doesn't change enemies.
 
 Since `3b6cc31` their sight (`Context::sees`) and their shots (`brain::fire`) are traced
 with `shot_sweep`, so clip brushes that aren't solid don't block them
@@ -183,13 +205,13 @@ Since `3947729`, `c8c725d`, `be65fb2` and `bf08712` teammates ride lifts with th
 
 | Piece | What it does |
 |---|---|
-| Riding | When anything solid that a script moves has moved, `World::tick` calls `World::carry_riders`: each character (an actor rig, not bound, not on a script move of its own) standing on it, by `World::carried`'s real-shape test, moves with it |
+| Riding | When anything solid that a script moves has moved, `World::tick` calls `World::carry_riders`: each character (an actor rig, not bound, not on a script move of its own) standing on it, by `World::carried`'s real-shape test, moves with it. Since `aa96a4e` standing means the platform's top anywhere up to 8 units under the feet (`RIDE_GAP`, **assumed**), for characters a script places a little over a floor |
 | Footing | The game loop rebuilds collision (`apply_collision`) when `World::collision_dirty` is set, before `acting::tick`, so a walking character on a lift finds the lift where it is now |
 | `PLAYER_IN_CALL_VOLUME` | True while the player stands in a call volume that names this character in its `requiredentity`, or names no one (`World::call_volume_for`) |
 | `GotoLiftPosition` | Takes the helper node that targets that volume with the lowest `priority`, skipping nodes another character holds (`Nav::lift_node`), holds it and walks there |
 | `IN_THE_WAY` | True within 96 units of the player and within 60 degrees either side of where the player faces (`Context::in_the_way`; both **assumed**) |
 | `MoveFromConeOfFire` | Walks 96 units to the first clear of: away from the player's line, the other side, the two diagonals ahead, straight ahead; fails if none is clear |
-| Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. Since `83c54d7` at the running speed, off the player's line first (its own side, the diagonal, straight on, the other side). **Inferred** from `m3l2`; distances **assumed**; seen in a hand walk round Chang in `m1l1a` ([pushing characters aside](../features/pushing-characters.md)) |
+| Pushed aside | Since `7eb72a5`, after the characters' frame `acting::push_aside` moves any `pushable` (`Actor::pushable`, true unless a script says `pushable 0`), non-enemy, live, shown, solid character the player walks into: within 34 units across and 64 up or down, in the walking direction (cosine 0.3 or more), at the profile's walking speed times the push, straight on, else to one side, else the other, the first its body box can sweep. Since `83c54d7` at the running speed, off the player's line first (its own side, the diagonal, straight on, the other side); since `e19ae80` "within 34 units" is measured along each axis, so it steps on until the two boxes no longer meet. **Inferred** from `m3l2`; distances **assumed**; seen in a hand walk round Chang in `m1l1a` ([pushing characters aside](../features/pushing-characters.md)) |
 | The player inside a character | Since `cb55b46` and `31d1730` a character body the player's sweep starts inside doesn't stop a move away from its middle; a move further in is stopped ([character clips and bodies](../features/character-clips.md)) |
 
 ### Walking, working and patrols
@@ -201,11 +223,20 @@ branch (`83c54d7`, `9c18211`, `082c2ca`; merged `46c4db7`; [AI movement](../feat
 |---|---|
 | Personal space | `acting::crowds(from, to, player)`: a step that closes in to within `PERSONAL_SPACE` (40, **assumed**) of the player. In `think` a character's own walk stops there, arriving if its goal was the player's spot; others wait for the way to clear |
 | Held-up walkers | A walker that didn't move stands in its resting clip and walks again when it can; a new package state ends the machine's own walk unless the new behaviour walks; a failed walk rests (`brain.rs`). A script's walk goes on |
-| `work` | `Context::work_at_node`: faces the node's `angle`, plays its `setnodeanim` clip for its `wait` (`Node::wait`) or `WORK_TIME` (4 s, **assumed**); done on arrival with no clip. Before, done at once, so the machine cycled CORE, PATROL, WORK every think |
+| `work` | `Context::work_at_node`: runs the node's entry thread (`setnodeentrythread`), faces the node's `angle` and plays its `setnodeanim` clip; since `aa96a4e` it ends as the game DLL's `Work` does (`NodeWork`): when the clip has played once for a `waitforanim` node, after the node's `wait`, and otherwise never, until the state machine moves on; then the node's exit thread runs. From `9c18211` to `aa96a4e` a node with no wait was worked 4 s (`WORK_TIME`, assumed); before `9c18211`, `work` was done at once, so the machine cycled CORE, PATROL, WORK every think |
 | Patrols | `Context::extend_patrol`: nearing a node, the way on to its target is added to the walk, so the patrol doesn't stop (**inferred**); at the chain's end the walker stands (**assumed**). A walk to where the character already stands starts no clip |
 | Clips for characters | `tick_all` moves characters with `Solid::for_characters(true)`: player clips (and player-clip-only inline models, such as `m1l1a`'s `forcefield_blue1`) let them through, monster clips stop them (since `5e4bff7`, `9c18211`; [character clips and bodies](../features/character-clips.md)) |
 | Held weapons | `carry_weapon` gives the weapon its holder's opacity each frame; `tick_all` removes it with its holder (`082c2ca`), so it goes when its holder beams out |
 | Thrown characters | `pushed_by_triggers`: a push trigger throws or blows a character (`Actor::thrown`, under gravity until it lands; since `5e4bff7`, [push triggers](../features/push-triggers.md)) |
+
+### The player's stand-in
+
+Since `2fc2c6c` a script's `fakeplayer` makes a character named `fakeplayer` at the player's feet,
+facing the player's aim, in the player's model (or `models/char/munro.tik`, **assumed**), with its
+AI off (`acting::make_player_stand_in`); `removefakeplayer` removes it, and `model` given to a
+character changes its body where it stands (`acting::change_body`). Scenes move and voice the
+stand-in as any character; `m1l1a`'s lift camera follows it ([the player's
+stand-in](../features/player-stand-in.md)).
 
 ### Characters left in the air
 
@@ -342,15 +373,21 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `FALL_SPEED` (600) | `script/acting.rs` | How fast a character left in the air falls (**assumed**, since `38f7dc8`) |
 | `Brain`, `Layer`, `Library`, `think`, `state_map`, `fire` | `script/brain.rs` | State-machine runner; `fire` waits for `weapon_ready`, aims with the hold's spread, tests each pellet against `TARGET_BOX` and shows the shot with `fx::weapon_fire` (since `5940b9d`); `think` does nothing while `World::ai_held` |
 | `Hold`, `Hold::read`, `Volley`, `Phase`, `Context::volley` | `script/brain.rs` | The gameplay database's `Hold<archetype>` and the `torsoAimAndFireWeapon` volley it drives (since `5940b9d`) |
+| `VolleyArgs`, `first_phase`, `aim_check`, `Aimed` | `script/brain.rs` | The volley's four arguments, where it starts and when aiming ends (since `7a16948`) |
+| `Actor::flags`, `flag_command`, `set_flag`, `flag`, `type_name`, `cone_distance`; `FLAG_ALIASES`, `CONE_DISTANCE` (128) | `actors/mod.rs` | Named actor flags and the cone distance (since `eaeb098`) |
+| `Brain::other_died`, `World::tell_others_of_death` | `script/brain.rs`, `script/world.rs` | `OTHER_DIED` (since `eaeb098`) |
+| `Context::cone_of_fire`, `in_cone`, `CONE_YAW` (5), `PLAYER_CONE_DISTANCE` (128) | `script/brain.rs` | `IN_CONE_OF_FIRE`, `IN_PLAYER_CONE_OF_FIRE` (since `eaeb098`) |
+| `make_player_stand_in`, `remove_player_stand_in`, `change_body`, `PLAYER_STAND_IN_MODEL` | `script/acting.rs` | `fakeplayer`, `removefakeplayer`, `model` on a character (since `2fc2c6c`) |
+| `Actor::drawn_bounds` | `actors/mod.rs` | The box round what a model draws now, for the drive's `aim` (since `3d8aa2a`) |
 | `SPREAD_SCALE` (0.0002), `TARGET_BOX` (32 × 92) | `script/brain.rs` | Radians of aim error a unit of spread; the box a character's bullet must meet (both **assumed**, `5940b9d`) |
 | `Weapon` (`archetype`, `bullets`, `refire`, `hold`), `weapon_info`, `read_weapon` (private) | `script/acting.rs` | An actor weapon as its definition and hold give it; `accuracy` removed in `5940b9d` |
 | `Context::group_attack`, `node_id`, `Brain::told_enemy` | `script/brain.rs` | `groupattack`; the character's `setnodeid`; an enemy its group gave it (since `574e002`) |
 | `World::ai_held`; `level_ai` in `Binding::command` | `script/world.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
-| `Context::sees` | `script/brain.rs` | Line of sight, traced with `shot_sweep` since `3b6cc31` |
+| `Context::sees`, `in_view`, `line_clear`, `in_field`, `Brain::sight` | `script/brain.rs` | Sight: range, field of view (`HALF_FOV` 75), a line to the middle (`TARGET_MIDDLE` 40) or top (`TARGET_TOP` 76, both **assumed**), kept `SIGHT_RECHECK` (0.2 to 0.3 s) (since `2fc2c6c`); traced with `shot_sweep` since `3b6cc31` |
 | `PERSONAL_SPACE`, `crowds` | `script/acting.rs` | A character's own walk stops 40 units from the player (since `83c54d7`; **assumed**) |
-| `WORK_TIME`, `Context::work_at_node`, `Context::extend_patrol`, `Node::wait` | `script/brain.rs`, `actors/nav.rs` | Work clips and unbroken patrols (since `9c18211`) |
+| `NodeWork`, `Context::work_at_node`, `Context::extend_patrol`, `Node::wait`, `wait_for_anim`, `entry_thread`, `exit_thread` | `script/brain.rs`, `actors/nav.rs` | Work clips and unbroken patrols (since `9c18211`); when work ends and the node's threads (since `aa96a4e`; `WORK_TIME` removed) |
 | `pushed_by_triggers`, `Actor::thrown` | `script/acting.rs`, `actors/mod.rs` | Characters thrown or blown by push triggers (since `5e4bff7`) |
 | `Track::repeat`, `end_clip_loop`, `World::clip_loops` | `actors/mod.rs`, `script/acting.rs`, `script/world.rs` | A clip handing on to itself loops; a clip's `loopsound` lasts while the clip does; late frame events fire at the clip's end (since `6eead51`; [clip sounds](../features/clip-sounds.md)) |
 | `Brain::behavior_name` | `script/brain.rs` | The running behaviour for `ARENAVM_TRACE_ACTORS` (since `37f91fa`) |

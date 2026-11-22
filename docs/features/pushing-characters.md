@@ -16,6 +16,14 @@ left the turbolift once both door leaves opened ([doors](doors.md)), and no step
 as pushing a teammate; since `83c54d7` the push was seen in a hand walk into and round Chang in
 `m1l1a`, where he steps aside and never comes within 30 units of the player.
 
+Since `e19ae80` a pushed character steps on until its body's box no longer meets the player's
+across the line. Walking back up `m1l1a`'s first corridor, Chang (standing after his combat node
+failed) held the player up 5 s and the player climbed onto his head: he was pushed 26 units aside
+and no further, because a character gave way only while within 34 units of the player by
+distance, and the bodies are boxes, so half aside (26 across, 27 ahead, 37 apart) still
+overlapped the player's line with nothing pushing it on. The same 400-unit walk past him now
+takes 2.1 s, not 6.8, with no climbing.
+
 Since `cb55b46` and `31d1730` a character the player is already inside (one a script walked to
 the player's spot) doesn't hold the player, who can walk away from it but not further in
 ([character clips and bodies](character-clips.md)).
@@ -32,8 +40,9 @@ decide.
 2. **Who gives way.** After the characters' own frame, `push_aside`
    (`src/arena/script/acting.rs`) looks at every character that is pushable, not of
    `actor_type` `enemy`, alive, shown, not removed and solid. One gives way when its origin is
-   within 34 units of the player's feet across (the player's half width 15, a character's 14,
-   and a little more), within 64 units up or down, and in the direction the player is walking
+   within 34 units of the player's feet along each axis (the player's half width 15, a
+   character's 14, and a little more; since `e19ae80`, before: 34 by distance), within 64 units
+   up or down, and in the direction the player is walking
    (a cosine of at least 0.3).
 3. **Where it goes.** The step is the profile's running speed (since `83c54d7`; before, its
    walking speed) times the push's length times the frame time. It tries the side the character
@@ -64,7 +73,8 @@ decide.
 | Test | Expect |
 |---|---|
 | Unit test `a_character_the_player_walks_into_steps_off_the_players_line` (`acting.rs`, since `83c54d7`) | Pass |
-| `scripts/check.sh` | Passes (`7eb72a5`); `83c54d7` records unit tests and a hand walk, not a gate run |
+| Unit test `a_character_half_out_of_the_players_way_steps_clear_of_it` (`acting.rs`, since `e19ae80`) | Pass: a character diagonally ahead, half aside, steps on until it is clear of the player's box |
+| `scripts/check.sh` | Passes (`7eb72a5`, `e19ae80`); `83c54d7` records unit tests and a hand walk, not a gate run |
 | Walk into a teammate (for example Chang in `m1l1a`, with `ARENAVM_TRACE_ACTORS=0.1`) | It steps off the player's line, straight on only against a wall; an enemy does not move |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | The player leaves the turbolift and reaches Franklin's scene (at `7eb72a5`); this run doesn't show whether a teammate was pushed |
 

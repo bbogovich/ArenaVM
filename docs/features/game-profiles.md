@@ -33,8 +33,9 @@ table of values on [game profiles](../architecture/game-profiles.md#the-profiles
   constants, so the inherited code behaves exactly as before without knowing profiles exist.
 - **Engine, not game.** The plan's ground rule: a profile holds engine differences only.
 - **Values with their source.** EF2's speeds and jump are from the game's `game.cfg`; its body
-  heights (92 standing, 54 crouched), eye (88) and falling damage are **assumed** and marked so
-  in the code and in `ARENAVM.md`.
+  heights (92 standing, 54 crouched) and falling damage are **assumed** and marked so in the
+  code and in `ARENAVM.md`. Its eye is 85 since `2fc2c6c`: the default of the game DLL's
+  `sv_defaultviewheight` (`gamex86.dll` `0x10539a14`, read statically; 88 was assumed before).
 
 ## How to test
 

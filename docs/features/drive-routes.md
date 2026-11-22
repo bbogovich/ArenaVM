@@ -3,7 +3,7 @@
 ## What
 
 Since `425d449`, `ARENAVM_DRIVE` plays a level through the real game loop from a list of player
-actions: walk to a point, face something, press or hold Use, crouch, jump, climb a ladder, fire,
+actions: walk to a point, face something or aim at it by name, press or hold Use, crouch, jump, climb a ladder, fire,
 change weapon, wait, skip a scene. The actions go through the same controls a player's keys do, so the level's
 triggers, doors, lifts, ladders, puzzles and tricorder scans answer as they would to a player, and
 the run prints each step, each objective shown or completed, and what the tricorder scan is on.
@@ -14,16 +14,20 @@ Routes are kept in `scripts/drives/` on the code branch: the first three trainin
 `m1l3-borg_boss` and `m2l0-sfa` (`a8a73cd`). Since `ae0249c` none of them teleports. **Since
 `a8a73cd` the whole of mission 1 plays through in the real loop**, from `m1l1a` to `m2l1-sfa`,
 taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming hook
-(`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled.
+(`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled. Since
+`4abea66` the mission 1 routes also play **as one game**, each after the last from `m1l1a`, with
+the inventory a player would have: from `m1l1c`'s power coupling 3 on they shoot with the phaser,
+as the plasma weapons run dry. Since `3d8aa2a` and `11c70b1` their shots and tricorder uses
+`aim` at their targets by name instead of at hand-picked points.
 
-!!! warning "Mission 1's first two drives stop part way at 0.9.5"
-    Re-run in November 2026 with a fresh home folder, the `m1l1a` and `m1l1b` drives **stop part
-    way**: `m1l1a` at the lift (`go 820 -1700`; the lift isn't taken down) and `m1l1b` at the
-    yellow forcefield (`forcefield_modulate_3` stays up after the tricorder is held on its
-    panel). They stop the same way on `9da9435` (0.9.4), the commit the 0.9.5 work started from,
-    so the stops predate it; the cause is under investigation (`KNOWN_ISSUES.md`, `35fee47`).
-    Mission 1 is therefore **not** shown playing through by its drives at `a74249e`; the claim
-    above is what the routes did when they were made.
+!!! note "Correction: the `m1l1a` and `m1l1b` drives did not regress"
+    Until this revision this page said the two drives stopped part way at 0.9.4 and 0.9.5
+    (`m1l1a` at the lift, `m1l1b` at `forcefield_modulate_3`), cause under investigation. The
+    runs that stopped had `ARENAVM_AIM=1` set (`36bdad3`). That hook turns the view to the
+    nearest enemy and fires only with one in its sights, so the shots these routes aimed with
+    `face` (distribution node 2, the conduits, the tricorder on its panel) never landed; 0.9.2
+    stops at the same places with it. Run without it, as their headers now say, both reach their
+    exits on 0.9.5. Mission 1 plays through.
 
 Mission 2 followed: `m2l1-sfa` (`9b80be6`, with `ARENAVM_CHOICE=1` for the career question) plays
 to `m2l2-sfa` in the real loop, and `m2l2-sfa` (`15e583d`, to its end since `af83148`, with
@@ -82,6 +86,7 @@ only by the staged visit check, which teleports to triggers and kills targets di
     |---|---|
     | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it, and up or down to height z if given; with `jump` it jumps whenever on the ground, with `crouch` it stays crouched. With `scene` (since `9b80be6`) the step is also done when a scene takes hold of the player on the way, so a `skip` can follow. Gives up after 30 s of free play |
     | `face x y z` | Turn to look at the point |
+    | `aim name` | Turn to the middle of the entity with that targetname (since `3d8aa2a`): a model's drawn box (a character, or a posed prop such as a power coupling; a character's chest before it is drawn), else the box a shot can hit (`damage box`), a placed model's solid box, a brush model or a volume. Prints `drive: aim <name> at x y z (<what>)`, or `drive: nothing named '<name>' to aim at`. Since `aa96a4e` the view stays on the target through the steps after, until one turns the view (`face`, `go`, `climb`) |
     | `climb x y z` | Push towards x y looking up (or down) until the feet are within 12 units of height z: ladders |
     | `tp x y z` | Put the player's feet there, at rest |
     | `use` | Press Use once |
@@ -96,6 +101,10 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `level name` | Wait until that level has loaded (at most 300 s) |
     | `report [n]` | Print the first n lines of the debug dump (12 if not given; the count since `3947729`) |
     | `save name` | Save the game under that name where the loop makes saves (refused during a scene, like any save), so a later run can start there with `ARENAVM_LOAD=name` (since `c0ccc52`; [saves](saves.md)) |
+
+    `aim` takes the name a script uses, with or without its `$`; when several entities share it,
+    the first one shown is taken. Under `ARENAVM_AIM` the aiming hook turns the view to the
+    nearest enemy instead, so routes that aim by name are run without it.
 
     `weapon n` counts what is carried, so a weapon's slot depends on how the level was entered
     (its own loadout with `--map`, or what was carried in from the level before). A `go … jump`
@@ -171,11 +180,14 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick` (the end on the player's death since `2bf6b77`, the held-up line since `5e4bff7`), `finished`, `unstick`, `watch_objectives`), `Step` (`Save` since `c0ccc52`), `Gait`, `Controls` (`save` since `c0ccc52`), `Seen`, `parse` |
+| `src/arena/drive.rs` | `Drive` (`from_env`: comments cut per line before `;`, unreadable files reported, since `af83148`; `tick` (the end on the player's death since `2bf6b77`, the held-up line since `5e4bff7`, the view kept on an `aim` target since `aa96a4e`), `finished`, `unstick`, `watch_objectives`; `tracking`, since `aa96a4e`), `Step` (`Save` since `c0ccc52`, `Aim` since `3d8aa2a`), `Gait`, `Controls` (`save` since `c0ccc52`), `Seen`, `parse` |
 | `src/main.rs` | `run`: an `@` drive path made absolute before the working folder moves (since `af83148`) |
 | `src/arena/viewer.rs` | `run`: the drive's controls merged with the keys; `drive_save` and `ARENAVM_LOAD` (since `c0ccc52`); levels kept across level changes (`kept`, `return_to`, since `c0ccc52`); `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/vm.rs` | `print`, `printint`, `printfloat`, `printvector` printed under `ARENAVM_TRACE_PRINT` (since `af83148`) |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
+| `src/arena/script/acting.rs` | `World::aim_centre` (the `aim` step's point, since `3d8aa2a`) |
+| `src/arena/actors/mod.rs` | `Actor::drawn_bounds` (the box round what a model draws now, since `3d8aa2a`) |
+| `src/arena/models.rs` | `vertex_bounds`: a prop's box includes its definition's `origin` offset, as drawn (since `aa96a4e`) |
 | `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`); `route_check` (since `463cf5b`) |
 | `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`); `Args::route_check`, `--arena-route-check` (since `463cf5b`) |
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
@@ -371,10 +383,35 @@ flowchart LR
   A dead player leaves the game paused on the mission-failure screen; until `2bf6b77` that looked
   like a stall in the drive's output, and since then the drive says where the player died and
   ends.
-- **Routes that worked can stop later.** The `m1l1a` and `m1l1b` drives, re-run in November 2026,
-  stop at the lift and at `forcefield_modulate_3`, on `9da9435` as on `a74249e`. The gate doesn't
-  run routes, so such a regression is only seen when a route is re-run; these stops are recorded,
-  not explained.
+- **Re-run a route as it was written.** The `m1l1a` and `m1l1b` drives, re-run in November 2026,
+  stopped at the lift and at `forcefield_modulate_3`, and were recorded (`35fee47`) as a
+  regression from `9da9435` on. `36bdad3` found the cause in the runs, not the engine: they set
+  `ARENAVM_AIM`, which these routes can't use. A bisect had blamed an unrelated commit because
+  `m1l1a` also stood 30 s at `go 900 -950`, a waypoint that grazed a wall's corner (x up to 900,
+  y -1028 to -956, seen with `--arena-floor-map`), so whether the player slid past depended on a
+  few units of where the step before ended; it wasn't Chang, 400 units away. The route now passes
+  at x 940, and the drive headers say whether to run with the hook.
+- **Aim by name, not by point.** Watching the drives showed `m1l1a`'s first shot hitting the wall
+  lattice in front of distribution node 2 and the shot at power coupling 2 going low and left: they
+  counted because they reached the node's damage trigger and the coupling's box, but didn't look
+  aimed. `aim <targetname>` turns to the middle of what a shot hits on the target, wherever it is
+  (`3d8aa2a`); the node is now shot from in front, where the lattice doesn't hide it. The coupling
+  shot was still left of centre because the player slid 6 units on from the walk while firing, so
+  the view now stays on the target until a step turns it (`aa96a4e`). `11c70b1` changed 30 more
+  hand-picked points in eight routes (couplings', nodes' and conduits' damage boxes, the
+  tricorder's panels and cracks, `m3l1b`'s lounge door) to `aim`, and dropped `m1l1c`'s shot at
+  power coupling 4, which the level script destroys with node 3.
+- **Played as one game.** Each mission 1 drive was written from a fresh loadout. Run one after
+  another from `m1l1a`, as a player would play them, the plasma weapons ran dry in `m1l1c` (no
+  ammunition lies on the way, and a game played from the start gets none from the loadouts), so
+  power coupling 3 never broke and `forcefield_green9` stayed up. From coupling 3 on the routes
+  shoot with the phaser, and pick it again after a tricorder panel (holding Use on a panel takes
+  the tricorder out, and it stays out); generator 2's cup in `m1l2b` is shot twice (`4abea66`).
+- **One stop not explained.** In one of four runs played on from `m1l1a` into `m1l1c`, the
+  end-of-hallway lift didn't rise within the drive's 35 s wait (its call volume waits for Chell
+  and Telsia), and the drive went on from below. It hasn't recurred alone or played on, in three
+  runs traced with `ARENAVM_TRACE_ACTORS`; where the two stood that time wasn't traced
+  (`b3e5bbc`).
 - **The boss with the aiming hook.** `m1l3`'s route takes the i-mod and fires while
   `ARENAVM_AIM` keeps the boss in view; the boss dies in about 15 s and the arena's nodes and
   panels are never needed. Its definition gives it adaptive armour, which isn't modelled and whose
@@ -389,8 +426,9 @@ flowchart LR
 | `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | No teleports and no step given up; every lesson's objective shown and done, `crouchjumpt1` included; the level changes to `ent-training2` (about 115 s in `425d449`'s run) |
 | The same with `ent-training2` | No teleports; every objective done; the level changes to `ent-training3` (at 75 s) |
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |
-| The same with `m1l1a-borg_sphere` | **At `9da9435` and `a74249e`: stops at the lift (`go 820 -1700`), not yet explained.** When made: no teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown |
-| The same with `m1l1b-borg_sphere` | **At `9da9435` and `a74249e`: stops at the yellow forcefield (`forcefield_modulate_3` stays up), not yet explained.** When made: no teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s |
+| The same with `m1l1a-borg_sphere`, **without** `ARENAVM_AIM` | No teleports and no step given up; the opening skipped (FindChell shown at about 6 to 8 s), FindChell completed at 52 s, and `m1l1b-borg_sphere` loaded at 136 s with FindTelsia shown (at `df6b579`); `drive: aim … (damage box)` lines for its shots since `3d8aa2a`. With `ARENAVM_AIM` it stops at the lift: the hook takes its aimed shots off their targets |
+| The same with `m1l1b-borg_sphere`, **without** `ARENAVM_AIM` | No teleports and no step given up; Chell reaches the console and the elevator descends; RescueChang completed at 143 s; `m1l1c-borg_sphere` loaded at 215 s (at `8a7088c`). With `ARENAVM_AIM` it stops at `forcefield_modulate_3` |
+| The mission 1 routes from `m1l1a` to `m1l2c` joined into one drive, `--map m1l1a-borg_sphere`, without `ARENAVM_AIM` | Played as one game into `m1l3-borg_boss`, the later levels shooting with the phaser (at `4abea66`, two runs, the second from a save before generator 2's cup; at `11c70b1` with the aimed shots) |
 | The same with `m1l1c-borg_sphere` | No teleports and no step given up; Chell rides the start lift down; SaveTelsia completed and MainLift shown at 114 s; Chell and Telsia gather on the end lift; MainLift completed at 231 s and `m1l2a-borg_sphere` loaded |
 | The same with `m1l2a-borg_sphere`, chained from `m1l1c` | The yellow field's panel solved by holding Use; FindImod done; `m1l2b-borg_sphere` loaded by the west exit (about 75 s) |
 | The same with `m1l2b-borg_sphere`, arriving from `m1l2a` | The main lift carries all three down; generator 1 done at 102 s (its power cup shot with `fire … crouch`), generator 2 at 197 s; `m1l2c-borg_sphere` loaded (about 260 s) |
@@ -443,7 +481,10 @@ regression. Each passed the gate, as did `9060cfa`, the fix `m3l2` needed. `35fe
 `2bf6b77`, `31d1730`); of those, `5e4bff7`, `ad05f01`, `e99c0bd` and `31d1730` record a gate pass,
 and `cb55b46` and `2bf6b77` record unit tests or a real-loop check. The same commit records that the `m1l1a`
 and `m1l1b` drives, re-run with a fresh home folder, stop part way on `9da9435` as on the current
-commit. The `m2l2` routes were planned with
+commit; `36bdad3` showed those runs had `ARENAVM_AIM` set, and ran both to their exits without it
+(alone and four at once, fresh home folder). `4abea66` ran mission 1 as one game into `m1l3` and
+`m1l3` and `m2l0` into `m2l1`; `11c70b1` ran mission 1 as one game into `m1l3`, training 3 into
+training 4 and `m3l1a` through `m3l1b`'s end with the aimed steps. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
 There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

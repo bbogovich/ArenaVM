@@ -13,7 +13,7 @@ Results per phase are on [implementation status](../implementation-status.md).
 | [4 Walk](phase-4-walk.md) | 0.5.0 | First-person player, collision, doors and movers, sound, music | Done, with gaps |
 | [5 Scripts](phase-5-scripts.md) | 0.6.0 | `.scr` compiler and VM; threads; entity commands; triggers; level changes | Done for the world |
 | [6 Actors](phase-6-actors.md) | 0.7.0 | `.st` state machines, `.ai`, movement and combat, TIKI events, dialogue with lip-sync | First pass |
-| [7 Game](phase-7-game.md) | 0.8.0 | Weapons and damage, HUD and `.urc` menus, inventory, objectives, saves, campaign flow | First pass; at 0.9.5 (`a74249e`): missions 2 and 3 and Enterprise visits 1 and 2 played through in the real loop; `m4l1a` driven to its exit, the rest of mission 4 not; mission 1's `m1l1a` and `m1l1b` drives stop part way (at `9da9435` too; under investigation) |
+| [7 Game](phase-7-game.md) | 0.8.0 | Weapons and damage, HUD and `.urc` menus, inventory, objectives, saves, campaign flow | First pass; at 0.9.5 (`a74249e`): missions 2 and 3 and Enterprise visits 1 and 2 played through in the real loop; `m4l1a` driven to its exit, the rest of mission 4 not; at `2fc2c6c` mission 1 plays through again as one game (the `m1l1a` and `m1l1b` stops recorded at 0.9.4 and 0.9.5 were runs with `ARENAVM_AIM` set, not a regression) |
 | [8 Modding](phase-8-modding.md) | 0.9.0 (planned; used by Phase 7, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)) | Mod folders and overlays; packager refusing original content; scene capture (X3) | Not started |
 | [9 More games](phase-9-more-games.md) | 1.0.0 | Stock `IBSP` v46 and MD3; multiplayer decisions; Windows verification | Not started |
 

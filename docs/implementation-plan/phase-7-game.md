@@ -88,6 +88,8 @@ Play a mission start to finish, then the campaign.
 | after 0.9.4 (`6eead51`, merged `e7d5ef8`) | The tricorder's sounds: the item out when Use works a puzzle (inferred), a clip's `loopsound` looping while its clip plays, self-handing clips going round, late frame events at the clip's end (inferred), loop lines in `ARENAVM_TRACE_SOUND` | [clip sounds](../features/clip-sounds.md) |
 | after 0.9.4 (`37f91fa` to `44f2e2d`, merged `46c4db7`) | `ARENAVM_TRACE_ACTORS`/`_STATES`; held-up walkers rest; walks stop 40 units from the player (assumed); pushed teammates step sideways; work clips for `wait` (4 s assumed); patrols without pauses; player-clip forcefields pass characters; held weapons fade with their holder | [AI movement](../features/ai-movement.md), [trace hooks](../features/trace-hooks.md) |
 | 0.9.5 (`a74249e`) | Version for the work above; local app `dist/ArenaVM-ef2-0.9.5.app`, built from `a74249e` | [packaging](../build/packaging.md) |
+| after 0.9.5 (`36bdad3`, `e19ae80`, `1863f06`, `4abea66`, `b3e5bbc`) | The `m1l1a` and `m1l1b` stops shown to be runs with `ARENAVM_AIM` set, not a regression; `m1l1a`'s route clear of a wall corner; a pushed teammate clear of the player's box; a player saved on a moving platform saved where it goes; mission 1's drives played as one game (the phaser once the plasma runs out); `m4l1b` played to its control room; an intermittent stop at `m1l1c`'s end lift recorded | [drive routes](../features/drive-routes.md), [saves](../features/saves.md) |
+| after 0.9.5 (`eaeb098` to `2fc2c6c`) | Rules read from the game DLL: named actor flags, `OTHER_DIED`, the cone of fire, `torsoAimAndFireWeapon`'s arguments, `Work`'s end, sight's field of view and range, the eye at 85; the drive's `aim <targetname>` and every route aiming by name; riders up to 8 units over a platform (assumed); `fakeplayer`, `addrequireddamagemod`; statements the compiler can't read left out | [sight](../features/sight.md), [named actor flags](../features/actor-flags.md), [the player's stand-in](../features/player-stand-in.md), [drive routes](../features/drive-routes.md) |
 
 Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
 `m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
@@ -106,8 +108,8 @@ whole visit plays chained from `m2l2` into `m3l1a-forever`. Since `23839b1` and 
 and `m3l1b` play to their exits, and since `ece5ff1` `m3l2` to its end, so **mission 3 plays
 through in the real loop**; since `3e10cb3` Enterprise visit 2 plays from there into `m4l1a`.
 Since `35fee47` `m4l1a` is driven to its exit into `m4l1b`; `m4l1b`, `m4l2b` and Enterprise
-visit 3 are not driven, so mission 4 is not played through. **At `a74249e` the `m1l1a` and
-`m1l1b` drives stop part way** (at the lift, and at `forcefield_modulate_3`), as they do at
-`9da9435`: mission 1 is not currently shown playing through by its drives, and the cause is
-under investigation. See [implementation status](../implementation-status.md) and
+visit 3 are not driven, so mission 4 is not played through. The `m1l1a` and `m1l1b` stops
+recorded at `9da9435` and `a74249e` were runs with `ARENAVM_AIM` set, which these routes can't use
+(`36bdad3`); run without it they reach their exits, and since `4abea66` mission 1 plays through as
+one game. See [implementation status](../implementation-status.md) and
 `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm` branch.

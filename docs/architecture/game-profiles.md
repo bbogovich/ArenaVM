@@ -47,11 +47,12 @@ flowchart TD
 | `jump_speed` | 400 (`GRAVITY * 0.5`) | 325 | 270 |
 | `crouch_jump` | 0 | 45 | 0 |
 | `body` / `crouched_body` | 56 / 56 (no crouch) | 92 / 54 | 56 / 56 |
-| `eye` | 48 (`movement::EYE_HEIGHT`) | 88 | 56 |
+| `eye` | 48 (`movement::EYE_HEIGHT`) | 85 (88 before `2fc2c6c`) | 56 |
 | `hard_landing` | none | Quake 3's | Quake 3's |
 
-EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`. The body heights, the eye
-height and the falling damage are **assumed**, not measured from the original: see
+EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`, and since `2fc2c6c` its eye
+height from the game DLL's `sv_defaultviewheight` default (`0x10539a14`). The body heights and the
+falling damage are **assumed**, not measured from the original: see
 [falling damage](../features/falling-damage.md) and the known gaps in
 [implementation status](../implementation-status.md).
 
