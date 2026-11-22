@@ -198,7 +198,7 @@ were not re-checked here.
 | ArenaVM assumption | Where | DLL lead |
 |---|---|---|
 | Teammates stop 40 units from the player | `brain.rs` walk | `followrange`/`followrangemin` defaults in the Actor constructor |
-| `Work` with no node `wait` lasts 4 s | `brain.rs` `WORK_TIME` | The `Work` behaviour class |
+| `Work` with no node `wait` lasted 4 s (fixed, T-04: it now works on until the script moves it on) | `brain.rs` `NodeWork` | The `Work` behaviour class |
 | `RANGE`, `PLAYER_RANGE` and others default to 256 with no argument | `brain.rs` `condition` | Every data use gives an argument; a missing one is a data error in the original |
 | Sidestep 96 units for `movefromconeoffire` | `brain.rs` | The `MoveFromConeOfFire` class |
 | Player eye height 88 | engine | Player class (`viewheight`), not checked |

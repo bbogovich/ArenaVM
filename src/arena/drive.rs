@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow |
 //! | `face x y z` | Turn to look at the point |
-//! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), where it is now |
+//! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
 //! | `tp x y z` | Put the player there |
 //! | `use` | Press Use once |
@@ -96,6 +96,9 @@ pub struct Drive {
     trying: f32,
     objectives: Vec<(String, bool, bool)>,
     scanned: Option<usize>,
+    /// What an `aim` turned the view to. The view keeps following it through the steps after,
+    /// until one turns the view itself, so a player still sliding from a walk stays on target.
+    tracking: Option<String>,
 }
 
 impl Drive {
@@ -124,7 +127,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None, tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -212,10 +215,12 @@ impl Drive {
                 match seen.world.aim_centre(name) {
                     Some((at, how)) => {
                         println!("drive: aim {name} at {:.0} {:.0} {:.0} ({how})", at.x, at.y, at.z);
-                        let to = at - seen.eye;
-                        out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                        self.tracking = Some(name.clone());
                     }
-                    None => println!("drive: nothing named '{name}' to aim at"),
+                    None => {
+                        println!("drive: nothing named '{name}' to aim at");
+                        self.tracking = None;
+                    }
                 }
                 true
             }
@@ -287,6 +292,19 @@ impl Drive {
                 true
             }
         };
+        // A step that turns the view ends the tracking of an `aim`; otherwise the view stays on
+        // its target, wherever the player has slid to since.
+        if out.face.is_some() {
+            self.tracking = None;
+        } else if let Some(name) = &self.tracking {
+            match seen.world.aim_centre(name) {
+                Some((at, _)) => {
+                    let to = at - seen.eye;
+                    out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                }
+                None => self.tracking = None,
+            }
+        }
         if done {
             self.at += 1;
             self.elapsed = 0.;

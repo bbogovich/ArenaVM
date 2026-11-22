@@ -213,11 +213,15 @@ Each level note has its own status section with what its staged check showed.
   because they reached the node's damage trigger behind the lattice and the coupling's box, but
   they didn't look aimed. Fixed for m1l1a: drives have an `aim <targetname>` step that turns to
   the middle of what a shot hits on the target, and the node is now shot from in front of it.
-  Still to convert: 29 shots in other routes aim at hand-picked `face` points (m1l1b 8,
+  The view then stays on the target until a step turns it: the coupling shot was still left of
+  centre because the player slid 6 units on from the walk while firing. Still to convert: 29 shots in other routes aim at hand-picked `face` points (m1l1b 8,
   ent-training3 8, m1l1c 7, m1l2b 3, m1l2a, m1l2c and m3l1b one each).
-- Watching the drives (November 2026): "the Borg elevator descended but the characters kept their
-  height". Not reproduced. In m1l1a's lift scene the player, Chang and the stand-in Munro go down
-  with the lift (trace and frames every 20 frames), and in m1l1b the player rides the big elevator
-  both ways. Chell stays at the top in m1l1b because the script has Munro tell her to stay and work
-  the lift. One related gap: m1l1a's scene camera is told to `watch` `$fakeplayer`, which ArenaVM
-  doesn't make yet (DLL_TASKS T-31), so that camera doesn't follow the riders down.
+- Fixed (November 2026): "the Borg elevator descended but the characters kept their height", in
+  m1l1a's lift scene. Chang and Munro are warped 2 units over the lift floor with their AI off, so
+  they don't fall and only stay on by being carried. The rider test probed exactly 2 units under
+  the feet, which lands on the floor's top face, and rounding as the lift moved in small steps
+  decided whether they counted as standing on it: at a live window's frame rate they were
+  sometimes left floating at the top (and not in the slower capture runs, which is why it first
+  looked unreproducible). A character now rides when the platform's top is anywhere up to 8 units
+  under its feet. Related gap: the scene's camera `watch`es `$fakeplayer`, which ArenaVM doesn't
+  make yet (DLL_TASKS T-31).

@@ -24,6 +24,12 @@ pub struct Node {
     pub priority: i32,
     /// How long a character stays at it (`wait`, seconds), as a work node's.
     pub wait: f32,
+    /// `waitforanim`: a work node is done when its clip has played once.
+    pub wait_for_anim: bool,
+    /// Threads a character runs on reaching the node and on leaving it, its work done
+    /// (`setnodeentrythread`, `setnodeexitthread`).
+    pub entry_thread: String,
+    pub exit_thread: String,
 }
 
 #[derive(Default)]
@@ -72,6 +78,9 @@ impl Nav {
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
                 priority: lookup("priority").and_then(|v| v.parse().ok()).unwrap_or(0),
                 wait: lookup("wait").and_then(|v| v.parse().ok()).unwrap_or(0.),
+                wait_for_anim: lookup("waitforanim").is_some_and(|v| v.trim() != "0"),
+                entry_thread: lookup("setnodeentrythread").unwrap_or_default(),
+                exit_thread: lookup("setnodeexitthread").unwrap_or_default(),
             });
         }
         nav

@@ -1471,6 +1471,29 @@ mod tests {
     }
 
     #[test]
+    fn a_character_placed_a_little_over_a_lift_rides_it_in_small_steps() {
+        // m1l1a's lift scene: Chang is warped 2 units over the floor with his AI off, and the
+        // lift comes down in many short moves at the frame rate of a live window.
+        let (mut world, mut assets) = world();
+        let id = cast(&mut world, &mut assets, &[("idle", 10)], "", None);
+        world.ents[id].actor.as_mut().unwrap().ai = false;
+        world.ents[id].origin = vec3(0., 0., 406.);
+        let collider = crate::collision::Collider::fixture(vec3(-50., -50., 384.), vec3(50., 50., 404.));
+        let lift = world.add_named(Ent { name: "lift".into(), class: "script_object".into(), solid: true, collider: Some(collider), ..Default::default() });
+        let mut frame = 0;
+        for step in 0..40 {
+            world.ents[lift].pending = Some((vec3(0., 0., -0.37 - step as f32 * 0.113), Vec3::ZERO));
+            world.ents[lift].move_time = 0.05;
+            for _ in 0..7 {
+                frame += 1;
+                world.tick(0.0071 + (frame % 3) as f32 * 0.0013, vec3(1000., 0., 0.), false);
+            }
+        }
+        assert!(world.ents[lift].origin.z < -100., "{:?}", world.ents[lift].origin);
+        assert!((world.ents[id].origin.z - (406. + world.ents[lift].origin.z)).abs() < 0.5, "lift {:?} rider {:?}", world.ents[lift].origin, world.ents[id].origin);
+    }
+
+    #[test]
     fn a_walker_goes_at_the_speed_its_clip_travels() {
         let (mut world, mut assets) = world();
         let id = cast(&mut world, &mut assets, &[("walk", 10)], "", None);
@@ -1820,6 +1843,34 @@ mod tests {
         assert_eq!(master_state(&w, id), "START", "working for the node's wait");
         run(&mut w, &mut assets, Some(&open), 2.5);
         assert_eq!(master_state(&w, id), "DONE");
+
+        // A node with no wait is worked for ever (gamex86.dll `0x1005b0c4`).
+        let forever = [node(&[("classname", "info_helpernode"), ("origin", "60 0 0"), ("setnodeanim", "working_idle"), ("spawnflags", "2")])];
+        let (mut w, mut assets) = world();
+        w.nav = crate::arena::actors::nav::Nav::from_entities(&forever);
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10), ("working_idle", 4)], "", Some(work));
+        run(&mut w, &mut assets, Some(&open), 30.);
+        assert_eq!(body_clip(&w, id), "working_idle");
+        assert_eq!(master_state(&w, id), "START", "still working");
+
+        // One that waits for its clip is done when the clip ends once, and runs its threads.
+        let once = [node(&[("classname", "info_helpernode"), ("origin", "60 0 0"), ("setnodeanim", "working_idle"), ("waitforanim", "1"), ("setnodeentrythread", "arrived"), ("setnodeexitthread", "leaving"), ("spawnflags", "2")])];
+        let (mut w, mut assets) = world();
+        w.nav = crate::arena::actors::nav::Nav::from_entities(&once);
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10), ("working_idle", 4)], "", Some(work));
+        let mut threads = Vec::new();
+        for _ in 0..100 {
+            w.time += 0.05;
+            tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+            threads.extend(w.start_threads.drain(..).map(|(t, _)| t));
+            if master_state(&w, id) == "DONE" {
+                break;
+            }
+        }
+        assert_eq!(master_state(&w, id), "DONE", "done when the clip ended");
+        assert_eq!(threads, ["arrived", "leaving"]);
 
         let patrol = "state START\n{\n Behavior Patrol ( \"walk\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
         let (mut w, mut assets) = world();

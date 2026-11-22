@@ -14,8 +14,6 @@ use std::rc::Rc;
 
 /// How often a character reconsiders, in seconds.
 const THINK: f32 = 0.1;
-/// How long `work` plays a work node's clip when the node gives no `wait` (assumed).
-const WORK_TIME: f32 = 4.;
 /// How often it looks round for someone to fight.
 const LOOK: f32 = 0.5;
 /// How far off its aim, in yaw, an aimer may be and still have a character in its cone of fire
@@ -47,8 +45,31 @@ struct Running {
     call: Call,
     start: f32,
     moving: bool,
-    /// `work`: at its node, playing the node's clip until then.
-    until: Option<f32>,
+    /// `work`: at its node, and how its work there ends.
+    work: Option<NodeWork>,
+}
+
+/// How `work` ends at its node (gamex86.dll Work Evaluate `0x1005affc`, the at-node choice
+/// `0x1005b0c4`): when the clip has played once if the node says `waitforanim`, after the node's
+/// `wait` if it gives one, and otherwise never: the character works on until the script gives it
+/// something else to do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum NodeWork {
+    ClipEnd,
+    Until(f32),
+    Forever,
+}
+
+impl NodeWork {
+    fn of(wait_for_anim: bool, wait: f32, now: f32) -> Self {
+        if wait_for_anim {
+            Self::ClipEnd
+        } else if wait > 0. {
+            Self::Until(now + wait)
+        } else {
+            Self::Forever
+        }
+    }
 }
 
 impl Brain {
@@ -365,7 +386,7 @@ impl Context<'_> {
             self.start_behavior(call);
         }
         if let Some(call) = data.torso_behavior {
-            self.brain.torso = Some(Running { call, start: now, moving: false, until: None });
+            self.brain.torso = Some(Running { call, start: now, moving: false, work: None });
             self.brain.volley = None;
         }
         // Still in the old walk's clip with nowhere to go: it stands, rather than walking on the spot.
@@ -585,39 +606,47 @@ impl Context<'_> {
             "holdposition" | "hibernate" | "watch" | "watchentity" | "rotatetoentity" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
             other => self.counted("behavior", other),
         }
-        self.brain.behavior = Some(Running { call, start: now, moving, until: None });
+        self.brain.behavior = Some(Running { call, start: now, moving, work: None });
     }
-    /// `work` at its node: face the way the node does and play its clip (`setnodeanim`) for the
-    /// node's `wait` seconds, then the behaviour is done (as m1l1a's drones at their consoles; a
-    /// node with no wait is worked for WORK_TIME, assumed). With no clip it is done on arrival.
+    /// `work` at its node: run the node's entry thread, face the way the node does and play its
+    /// clip (`setnodeanim`), looping unless the node waits for it to end, until the work is done
+    /// as `NodeWork` says; then the node's exit thread runs and the behaviour succeeds (gamex86.dll
+    /// `0x102442fc` starts the exit thread; the entry thread on arrival, `0x1005a83c`, assumed).
     fn work_at_node(&mut self) {
         let now = self.world.time;
-        let until = self.brain.behavior.as_ref().and_then(|r| r.until);
-        match until {
-            Some(until) => {
-                if now >= until {
-                    self.actor.rest(self.assets);
-                    self.brain.result = Some(true);
-                }
-            }
+        let node = self.brain.node.map(|n| self.world.nav.nodes[n].clone());
+        let work = self.brain.behavior.as_ref().and_then(|r| r.work);
+        let done = match work {
+            Some(NodeWork::Until(until)) => now >= until,
+            Some(NodeWork::ClipEnd) => self.actor.body.as_ref().is_none_or(|t| t.done()),
+            Some(NodeWork::Forever) => false,
             None => {
-                let node = self.brain.node.map(|n| self.world.nav.nodes[n].clone());
-                let Some(node) = node.filter(|n| !n.anim.is_empty()) else {
+                let Some(node) = &node else {
                     self.brain.result = Some(true);
                     return;
                 };
-                if !self.actor.play(self.assets, &node.anim, true) {
-                    self.brain.result = Some(true);
-                    return;
+                if !node.entry_thread.is_empty() {
+                    self.world.start_thread(&node.entry_thread, Some(self.id));
                 }
                 if let Some(angle) = node.angle {
                     self.actor.turn = Some(angle);
                 }
-                let wait = if node.wait > 0. { node.wait } else { WORK_TIME };
-                if let Some(running) = &mut self.brain.behavior {
-                    running.until = Some(now + wait);
+                let played = !node.anim.is_empty() && self.actor.play(self.assets, &node.anim, !node.wait_for_anim);
+                if !played {
+                    self.actor.rest(self.assets);
                 }
+                if let Some(running) = &mut self.brain.behavior {
+                    running.work = Some(NodeWork::of(node.wait_for_anim, node.wait, now));
+                }
+                false
             }
+        };
+        if done {
+            self.actor.rest(self.assets);
+            if let Some(node) = node.filter(|n| !n.exit_thread.is_empty()) {
+                self.world.start_thread(&node.exit_thread, Some(self.id));
+            }
+            self.brain.result = Some(true);
         }
     }
     /// A patrol walks its chain of nodes without stopping at each: nearing the node it walks to,

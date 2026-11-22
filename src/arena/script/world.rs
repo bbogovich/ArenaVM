@@ -15,6 +15,9 @@ pub const PLACED_BASE: usize = 1_000_000;
 /// Seconds a `displayeffect TransportIn`/`TransportOut` fades its character over. Assumed: the
 /// effect lives in the game's code, and the training scripts wait about this long around it.
 const TRANSPORT_TIME: f32 = 1.5;
+/// How far over a moving platform a character may stand and still ride it, in units (a
+/// standing gap, assumed; scripts place characters 2 units over the floor).
+const RIDE_GAP: f32 = 8.;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PathNode {
@@ -790,7 +793,12 @@ impl World {
             let then = e.placed(shape, was);
             let now = e.placed(shape, e.origin);
             let at = |c: &crate::collision::Collider, dz: f32| base.iter().any(|o| c.contains(feet + o.extend(dz)));
-            if !(at(&then, -2.) || at(&now, 0.5)) {
+            // Standing on it: its top anywhere up to RIDE_GAP below the feet. Characters a script
+            // places stand a little over the floor (m1l1a's lift scene warps Chang and Munro to
+            // nodes 2 units up, and with their AI off they don't fall), so a probe at one depth
+            // lands on the top face itself, and rounding as the lift moves left them behind.
+            let standing = (1..=RIDE_GAP as i32).any(|d| at(&then, -(d as f32)));
+            if !(standing || at(&now, 0.5)) {
                 continue;
             }
             // Ride along, then come up out of anything that rose faster than that.
