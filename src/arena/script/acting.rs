@@ -1592,6 +1592,17 @@ mod tests {
     }
 
     #[test]
+    fn a_script_sets_a_doors_stay_open_time_and_use_sound() {
+        let (mut world, mut assets) = world();
+        let door = world.add_named(Ent { name: "door".into(), class: "func_door".into(), model: Some(3), ..Default::default() });
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(door), "wait", &[Value::Float(-1.)]);
+        let _ = binding.command(None, Some(door), "noise", &[Value::Str("sound/doors/door_locked.wav".into())]);
+        assert!(world.events.iter().any(|e| matches!(e, Event::DoorWait(3, w) if *w == -1.)));
+        assert!(world.events.iter().any(|e| matches!(e, Event::DoorNoise(3, n) if n.ends_with("door_locked.wav"))));
+    }
+
+    #[test]
     fn get_next_entity_walks_the_entities_of_one_name() {
         let (mut world, mut assets) = world();
         let a = world.add_named(Ent { name: "door1open".into(), class: "trigger_use".into(), ..Default::default() });

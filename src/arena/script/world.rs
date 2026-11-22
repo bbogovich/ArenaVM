@@ -155,6 +155,9 @@ pub enum Event {
     OpenDoor(usize),
     CloseDoor(usize),
     LockDoor(usize, bool),
+    /// A door's stay-open time (negative: stays open) and its use sound, from scripts.
+    DoorWait(usize, f32),
+    DoorNoise(usize, String),
     Music(String),
     VertexClip(usize, String, bool),
     StopVoices,
@@ -2516,6 +2519,18 @@ impl Binding<'_> {
                 if let Some(v) = &mut world.vehicle {
                     v.locked = name == "lock";
                 }
+                done
+            }
+            // `wait` on a trigger is the time between triggerings; on a door, how long it stays
+            // open, -1 for good (gamex86.dll Door `0x10322a78`; m2's turbolift panels and the
+            // crew quarters' doors). `noise` on a door is the sound it makes when used.
+            "wait" if world.ents[id].volume.is_some() => {
+                world.ents[id].delay = float(a).max(0.);
+                done
+            }
+            "wait" | "noise" if world.ents[id].model.is_some() => {
+                let model = world.ents[id].model.unwrap_or_default();
+                world.events.push(if name == "wait" { Event::DoorWait(model, float(a)) } else { Event::DoorNoise(model, text(a)) });
                 done
             }
             "lock" | "unlock" | "open" | "close" => {

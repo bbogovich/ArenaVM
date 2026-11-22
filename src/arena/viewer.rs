@@ -785,6 +785,16 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                         door.locked = locked;
                     }
                 }
+                Event::DoorWait(model, wait) => {
+                    if let Some(door) = level.movers.door_mut(model) {
+                        door.wait = wait;
+                    }
+                }
+                Event::DoorNoise(model, sound) => {
+                    if let Some(door) = level.movers.door_mut(model) {
+                        door.noise = Some(sound).filter(|s| !s.is_empty());
+                    }
+                }
             }
         }
         if let (Some(goal), Some(player)) = (level.world.player_warp.take(), &mut level.player) {
@@ -952,8 +962,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         for door in &mut level.movers.doors {
             let center = (door.min + door.max) * 0.5;
             let close = near(listener, door.min, door.max, 96.) || level.world.walker_near(door.min, door.max);
-            if using && close && !door.locked {
-                door.requested = true;
+            if using && close {
+                if let Some(noise) = &door.noise {
+                    audio.world_effect_at(noise, center);
+                }
+                if !door.locked {
+                    door.requested = true;
+                }
             }
             let wanted = door.requested || (door.auto && !door.locked && close);
             if door.requested && door.position >= door.travel {
@@ -1674,7 +1689,9 @@ fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, kept: &st
 fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -> crate::arena::script::savestate::Save {
     let feet = level.player.as_ref().filter(|_| !flying).map_or(camera.position, |p| p.feet);
     let doors = level.movers.doors.iter().map(|d| (d.position, d.state_code(), d.state_remaining(), d.locked, d.requested)).collect();
-    crate::arena::script::savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors)
+    let mut save = crate::arena::script::savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors);
+    save.door_settings = level.movers.doors.iter().map(|d| (d.wait, d.noise.clone())).collect();
+    save
 }
 
 fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script::savestate::Save)> {
@@ -1722,6 +1739,10 @@ fn restore(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::
         door.set_state(state.1, state.2);
         door.locked = state.3;
         door.requested = state.4;
+    }
+    for (door, (wait, noise)) in level.movers.doors.iter_mut().zip(&save.door_settings) {
+        door.wait = *wait;
+        door.noise.clone_from(noise);
     }
     dress_new_bodies(level, assets);
     apply_collision(level);

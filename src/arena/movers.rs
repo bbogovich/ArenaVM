@@ -27,6 +27,8 @@ pub struct Door {
     pub max: Vec3,
     pub sound_move: Option<String>,
     pub sound_stop: Option<String>,
+    /// What it sounds when someone uses it (`noise`, set by scripts: m3l1b's locked doors).
+    pub noise: Option<String>,
     /// Opens when someone comes near. Otherwise it waits for a trigger, a script or the use key.
     pub auto: bool,
     pub locked: bool,
@@ -183,6 +185,7 @@ impl Movers {
                         sound_stop: e.get("sound_stop").cloned(),
                         auto: flags & DOOR_AUTO_OPEN != 0,
                         locked: e.contains_key("lock"),
+                        noise: None,
                         requested: false,
                         collider,
                     });
@@ -265,6 +268,7 @@ mod tests {
             sound_stop: Some("stop".into()),
             auto: true,
             locked: false,
+            noise: None,
             requested: false,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
         }

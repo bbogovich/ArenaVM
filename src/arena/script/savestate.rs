@@ -155,6 +155,9 @@ pub struct Save {
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
+    /// What scripts set on each door: its stay-open time and its use sound.
+    #[serde(default)]
+    pub door_settings: Vec<(f32, Option<String>)>,
     pub map_ents: usize,
 }
 
@@ -272,6 +275,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
+        door_settings: Vec::new(),
         map_ents: 0,
     }
 }
