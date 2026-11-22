@@ -101,6 +101,9 @@ struct Volley {
     phase: Phase,
     started: bool,
     until: f32,
+    /// Aiming lasts until the aim clip ends: the hold gives no aim time (gamex86.dll
+    /// `0x100544b8`).
+    wait_clip: bool,
     /// The character's shot count when the volley began, and the fire clip's plays so far.
     shots: u32,
     plays: u32,
@@ -715,7 +718,9 @@ impl Context<'_> {
         }
         let volley = self.brain.torso.as_ref().is_some_and(|t| t.call.name == "torsoaimandfireweapon");
         if volley && self.brain.torso_result.is_none() {
-            match self.brain.enemy.filter(|e| self.sees(*e)) {
+            // An enemy out of sight is still aimed at: only the end of aiming asks for a clear
+            // shot. With no enemy at all the volley fails (assumed).
+            match self.brain.enemy {
                 Some(enemy) => {
                     self.face(self.world.ents[enemy].origin);
                     self.volley();
@@ -728,32 +733,54 @@ impl Context<'_> {
             }
         }
     }
-    /// One step of `torsoAimAndFireWeapon`: aim, pre-fire, fire and post-fire, as the weapon's
-    /// hold says (see `Hold`). A clip the character doesn't have is passed over.
+    /// One step of `torsoAimAndFireWeapon` (gamex86.dll Evaluate `0x10054ee4`): pre-fire, aim,
+    /// fire and post-fire, as the weapon's hold says (see `Hold`) and as its arguments say (see
+    /// `VolleyArgs`). A clip the character doesn't have is passed over.
     fn volley(&mut self) {
         let now = self.world.time;
+        let args = self.brain.torso.as_ref().map(|t| VolleyArgs::read(&t.call.args)).unwrap_or_default();
         let hold = super::acting::weapon_info(self.world, self.assets, self.actor).map(|w| w.hold.clone());
         let hold = hold.unwrap_or_else(|| Hold { fire: format!("{}_fire", self.actor.weapon), ..Hold::default() });
+        // The shot test that ends aiming: `CAN_SHOOT_ENEMY`'s (gamex86.dll `0x1010b394`, Derived).
+        let clear = self.brain.enemy.is_some_and(|e| self.sees(e));
         let torso_done = |actor: &Actor| actor.torso.as_ref().is_none_or(|t| t.done());
         for _ in 0..5 {
             let shots = self.actor.shots;
-            let v = self.brain.volley.get_or_insert(Volley { phase: Phase::Aim, started: false, until: 0., shots, plays: 0 });
+            let first = first_phase(!hold.prefire.is_empty(), args.aim_only);
+            let v = self.brain.volley.get_or_insert(Volley { phase: first, started: false, until: 0., wait_clip: false, shots, plays: 0 });
             match v.phase {
                 Phase::Aim => {
                     if !v.started {
                         v.started = true;
                         v.until = now + between(hold.aim_time);
-                        if hold.aim_time.1 <= 0. || !self.actor.play_torso(self.assets, &hold.aim, true) {
-                            v.phase = Phase::PreFire;
+                        let timed = hold.aim_time.1 > 0.;
+                        let played = self.actor.play_torso(self.assets, &hold.aim, timed);
+                        v.wait_clip = played && !timed;
+                    }
+                    let over = if v.wait_clip { torso_done(self.actor) } else { now >= v.until };
+                    match aim_check(over, clear, args) {
+                        Aimed::Still => return,
+                        Aimed::Failed => {
+                            // Failing here ends the volley even when it repeats (`0x10055035`).
+                            self.actor.torso = None;
+                            self.brain.volley = None;
+                            self.brain.torso_result = Some(false);
+                            return;
+                        }
+                        // Aim only: aim again, for as long as the state lasts.
+                        Aimed::Done if args.aim_only => {
+                            if v.wait_clip {
+                                v.started = false;
+                            } else {
+                                v.until = now + between(hold.aim_time);
+                            }
+                            return;
+                        }
+                        Aimed::Done => {
+                            v.phase = Phase::Fire;
                             v.started = false;
-                            continue;
                         }
                     }
-                    if now < v.until {
-                        return;
-                    }
-                    v.phase = Phase::PreFire;
-                    v.started = false;
                 }
                 Phase::PreFire | Phase::PostFire => {
                     let clip = if v.phase == Phase::PreFire { &hold.prefire } else { &hold.postfire };
@@ -765,14 +792,18 @@ impl Context<'_> {
                     } else if !torso_done(self.actor) {
                         return;
                     }
-                    if v.phase == Phase::PostFire {
+                    if v.phase == Phase::PreFire {
+                        v.phase = Phase::Aim;
+                        v.started = false;
+                        continue;
+                    }
+                    // Done. Repeating starts again from the beginning (`0x10054f50`).
+                    self.brain.volley = None;
+                    if !args.repeat {
                         self.actor.torso = None;
-                        self.brain.volley = None;
                         self.brain.torso_result = Some(true);
                         return;
                     }
-                    v.phase = Phase::Fire;
-                    v.started = false;
                 }
                 Phase::Fire => {
                     if !v.started {
@@ -1056,9 +1087,10 @@ pub fn default_weapon() -> Weapon {
 
 /// How a character holds and fires a weapon: the gameplay database's `Hold<archetype>` object
 /// for the weapon's archetype (`HoldMercPistol`). `torsoAimAndFireWeapon` runs a volley from it:
-/// the aim clip for a time between `AimTimeMin` and `AimTimeMax`, the pre-fire clip, the fire
-/// clip until `ShotCount` shots are away or for a time between `FireTimeMin` and `FireTimeMax`
-/// (once if neither is given), then the post-fire clip. A time of -1 means none.
+/// the pre-fire clip, the aim clip for a time between `AimTimeMin` and `AimTimeMax` (until the
+/// clip ends if neither is given) and until there is a clear shot, the fire clip until
+/// `ShotCount` shots are away or for a time between `FireTimeMin` and `FireTimeMax` (once if
+/// neither is given), then the post-fire clip. A time of -1 means none.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Hold {
     pub aim: String,
@@ -1100,6 +1132,55 @@ impl Hold {
     }
 }
 
+/// `torsoAimAndFireWeapon`'s four on/off arguments, in order (gamex86.dll `SetArgs`
+/// `0x10054d14`). A missing one is off.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct VolleyArgs {
+    /// 1: fire even without a clear shot.
+    blind: bool,
+    /// 2: aim only; the volley never fires (retreating mercenaries, `( 0 , 1 )`).
+    aim_only: bool,
+    /// 3: when the volley ends, start it again and keep running.
+    repeat: bool,
+    /// 4: fail when aiming is over and there is no clear shot (teammates, `( 0 , 0 , 0 , 1 )`).
+    need_clear: bool,
+}
+
+impl VolleyArgs {
+    fn read(args: &[String]) -> Self {
+        let on = |i: usize| args.get(i).and_then(|a| a.trim().parse::<f32>().ok()).is_some_and(|v| v != 0.);
+        Self { blind: on(0), aim_only: on(1), repeat: on(2), need_clear: on(3) }
+    }
+}
+
+/// Where a volley starts (gamex86.dll Begin `0x10054ea4`): with the pre-fire clip when the hold
+/// has one and it will fire, otherwise with aiming.
+fn first_phase(prefire: bool, aim_only: bool) -> Phase {
+    if prefire && !aim_only { Phase::PreFire } else { Phase::Aim }
+}
+
+#[derive(Debug, PartialEq)]
+enum Aimed {
+    Still,
+    Done,
+    Failed,
+}
+
+/// Whether aiming is over (gamex86.dll `0x10054408`): its time (or clip) is up and there is a
+/// clear shot or argument 1 says fire anyway. With no clear shot it fails with argument 4, and
+/// otherwise keeps aiming.
+fn aim_check(over: bool, clear: bool, args: VolleyArgs) -> Aimed {
+    if !over {
+        Aimed::Still
+    } else if clear || args.blind {
+        Aimed::Done
+    } else if args.need_clear {
+        Aimed::Failed
+    } else {
+        Aimed::Still
+    }
+}
+
 fn between((a, b): (f32, f32)) -> f32 {
     if b > a { macroquad::rand::gen_range(a, b) } else { a }
 }
@@ -1119,6 +1200,36 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn volley_arguments_are_four_switches_in_order() {
+        let read = |a: &[&str]| VolleyArgs::read(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(read(&["0"]), VolleyArgs::default());
+        assert_eq!(read(&["1"]), VolleyArgs { blind: true, ..VolleyArgs::default() });
+        assert_eq!(read(&["0", "1"]), VolleyArgs { aim_only: true, ..VolleyArgs::default() });
+        assert_eq!(read(&["0", "0", "1"]), VolleyArgs { repeat: true, ..VolleyArgs::default() });
+        assert_eq!(read(&["0", "0", "0", "1"]), VolleyArgs { need_clear: true, ..VolleyArgs::default() });
+    }
+
+    #[test]
+    fn pre_fire_comes_before_aiming_unless_only_aiming() {
+        assert!(first_phase(true, false) == Phase::PreFire);
+        assert!(first_phase(true, true) == Phase::Aim);
+        assert!(first_phase(false, false) == Phase::Aim);
+    }
+
+    #[test]
+    fn aiming_ends_only_with_a_clear_shot() {
+        let plain = VolleyArgs::default();
+        assert_eq!(aim_check(false, true, plain), Aimed::Still, "time not up");
+        assert_eq!(aim_check(true, true, plain), Aimed::Done);
+        assert_eq!(aim_check(true, false, plain), Aimed::Still, "hidden enemy: keeps aiming");
+        let blind = VolleyArgs { blind: true, ..plain };
+        assert_eq!(aim_check(true, false, blind), Aimed::Done, "argument 1 fires anyway");
+        let strict = VolleyArgs { need_clear: true, ..plain };
+        assert_eq!(aim_check(true, false, strict), Aimed::Failed, "argument 4 fails");
+        assert_eq!(aim_check(false, false, strict), Aimed::Still, "but only once aiming is over");
+    }
 
     #[test]
     fn hold_comes_from_the_weapons_archetype() {

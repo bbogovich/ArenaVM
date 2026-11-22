@@ -396,15 +396,17 @@ none is available here yet.
   are instant shots from about chest height, shown by their weapon's own effects (a line if it has
   none).
 - Characters fire as the data says: `torsoAimAndFireWeapon` runs a volley from the gameplay
-  database's `Hold<weapon archetype>` (`HoldMercPistol`): the aim clip for `AimTimeMin`..`Max`,
-  the pre-fire clip, the fire clip until `ShotCount` shots or for `FireTimeMin`..`Max`, then the
+  database's `Hold<weapon archetype>` (`HoldMercPistol`): the pre-fire clip, the aim clip for
+  `AimTimeMin`..`Max` (until the clip ends if neither is set) and until there is a clear shot, the fire clip until `ShotCount` shots or for `FireTimeMin`..`Max`, then the
   post-fire clip. A weapon can't fire again until its own `shoot` clip has run, so a character clip
   that asks on every frame (`every fire`) fires at the weapon's rate. Shots and projectiles leave
   with a random aim error of up to `spreadx`/`spready` times 0.0002 radians each way (the scale the
   player's `bulletspread` is read at; assumed: the data gives no unit), narrowing from
   `InitialSpreadX` by `SpreadMultiplier` a shot for snipers; a bullet hits if its line meets a box
-  32 wide and 92 tall about the target (assumed). The arguments of `torsoAimAndFireWeapon` aren't
-  read (their meaning isn't in the data). Skill doesn't change enemies: the data's only skill
+  32 wide and 92 tall about the target (assumed). Its four on/off arguments are read as in
+  gamex86.dll (`0x10054d14`): fire without a clear shot, aim only (backing-away mercenaries),
+  repeat, and fail when there is no clear shot once aiming is over (teammates). Without the last,
+  a hidden enemy is aimed at until it shows. Skill doesn't change enemies: the data's only skill
   table is `SkillLevel-PlayerDamage`. `ARENAVM_TRACE_WEAPON` prints each character's shot.
 - A character's state machine's `groupattack` gives its enemy to everyone in its group
   (`setgroupid`) who has none, and they keep it while it lives, out of sight or not. A character
