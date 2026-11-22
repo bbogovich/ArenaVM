@@ -252,6 +252,8 @@ pub struct World {
     pub scanned: Option<usize>,
     /// The model the script gave the player, whose definition names their sounds.
     pub player_model: String,
+    /// How fast and which way the player moved over the last tick.
+    pub player_velocity: Vec3,
     /// A conversation choice waiting for the player, from `branchdialog`.
     pub branch: Option<Branch>,
     /// Sounds and effects definitions play.
@@ -1241,6 +1243,9 @@ impl World {
     /// Advance motion, then test what the player is standing in.
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
         self.time += dt;
+        if dt > 0. {
+            self.player_velocity = (feet - self.ents[self.player].origin) / dt;
+        }
         self.ents[self.player].origin = feet;
         let now = self.time;
         let mut moved = false;

@@ -1037,15 +1037,30 @@ impl Context<'_> {
     /// Whether this character stands close in front of the player (`IN_THE_WAY`): within 96 units
     /// and inside a cone 60 degrees each side of where the player faces (both assumed). Gives the
     /// side to step to, away from the player's line.
+    /// Is it in the player's way (`IN_THE_WAY`), and which way is aside? The game's strategos
+    /// (gamex86.dll `0x102d9120`) says so when the player comes at it armed: within 200 units and
+    /// within 0.75 of the player's speed, moving towards it with a bullet or projectile weapon out,
+    /// and it within 30 degrees of the player's view. A touch from the player counts too
+    /// (`dotouch`); here, the player moving while their bodies meet (assumed: the 34-unit reach of
+    /// pushing aside).
     fn in_the_way(&self) -> Option<Vec3> {
         let me = self.world.ents[self.id].origin;
         let player = self.world.ents[self.world.player].origin;
         let ahead = self.world.arsenal.forward.truncate().normalize_or_zero();
         let off = (me - player).truncate();
-        if ahead == Vec2::ZERO || off.length() > 96. || off.normalize_or_zero().dot(ahead) < 0.5 {
+        let velocity = self.world.player_velocity.truncate();
+        let speed = velocity.length();
+        let coming = speed > 1. && velocity.dot(off) > 0.;
+        let touching = coming && off.x.abs() <= 34. && off.y.abs() <= 34. && (me.z - player.z).abs() < 64.;
+        let armed = self.world.arsenal.weapon().is_some_and(|w| w.modes[0].bullet || !w.modes[0].projectile_path.is_empty());
+        let d = off.length();
+        let in_view = ahead != Vec2::ZERO && off.normalize_or_zero().dot(ahead) >= 30f32.to_radians().cos();
+        let walking_at = coming && armed && d < 200. && d <= 0.75 * speed && in_view;
+        if !(walking_at || touching) {
             return None;
         }
-        let side = vec2(-ahead.y, ahead.x);
+        let across = if ahead == Vec2::ZERO { velocity.normalize_or_zero() } else { ahead };
+        let side = vec2(-across.y, across.x);
         Some((if off.dot(side) >= 0. { side } else { -side }).extend(0.))
     }
     fn helper_in_range(&mut self, range: f32, kind_flag: u32, work: bool) -> bool {

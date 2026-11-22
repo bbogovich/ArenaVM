@@ -1786,13 +1786,35 @@ mod tests {
     fn a_character_in_the_players_way_steps_aside() {
         let open = Solid::fixture(&[]);
         let machine = "state START\n{\n states\n {\n MOVE : IN_THE_WAY\n }\n}\nstate MOVE\n{\n Behavior MoveFromConeOfFire ( \"walk\" )\n states\n {\n }\n}\n";
-        let (mut w, mut assets) = world();
-        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", Some(machine));
-        w.ents[0].origin = vec3(-60., 5., 0.);
-        w.arsenal.forward = Vec3::X;
-        run(&mut w, &mut assets, Some(&open), 2.);
-        assert_eq!(master_state(&w, id), "MOVE");
-        assert!(w.ents[id].origin.y < -60., "stepped to the side away from the player's line: {}", w.ents[id].origin);
+        let armed = || {
+            let mut rifle = super::super::arsenal::PlayerWeapon::default();
+            rifle.modes[0].bullet = true;
+            Rc::new(rifle)
+        };
+        // (where the player is, how they move, armed?, in the way?)
+        let cases = [
+            (vec3(-60., 5., 0.), Vec3::ZERO, true, false),
+            (vec3(-60., 5., 0.), vec3(150., 0., 0.), true, true),
+            (vec3(-60., 5., 0.), vec3(150., 0., 0.), false, false),
+            (vec3(-30., 5., 0.), vec3(100., 0., 0.), false, true),
+        ];
+        for (at, velocity, with_weapon, expected) in cases {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", Some(machine));
+            w.ents[0].origin = at;
+            w.arsenal.forward = Vec3::X;
+            w.player_velocity = velocity;
+            if with_weapon {
+                w.arsenal.weapons.push(armed());
+                w.arsenal.current = Some(0);
+            }
+            run(&mut w, &mut assets, Some(&open), 2.);
+            let moved = master_state(&w, id) == "MOVE";
+            assert_eq!(moved, expected, "player at {at}, moving {velocity}, armed {with_weapon}");
+            if expected {
+                assert!(w.ents[id].origin.y < -40., "stepped to the side away from the player's line: {}", w.ents[id].origin);
+            }
+        }
     }
 
     #[test]
