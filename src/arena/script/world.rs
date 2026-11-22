@@ -88,6 +88,9 @@ pub struct Ent {
     /// (a weapon's `meansofdeath`) reaches it; the rest does nothing, not even its `ondamage`
     /// (the welding panels give way only to the phaser and the vaporizer).
     pub(super) required_means: Vec<String>,
+    /// `nodamage` on an entity that isn't a script object: harm does nothing to it until
+    /// `takedamage` (gamex86.dll Entity events `0x104d5d40`, `0x104d5ce0`).
+    pub(super) no_damage: bool,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
@@ -385,7 +388,7 @@ const LATER: &[&str] = &[
     "follow_actor", "attack", "aggressive", "immortal",
     "followpath",
     "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
-    "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable",
+    "immobilize", "health", "gethealth", "projectileattackentity", "pushable",
     "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
@@ -1867,6 +1870,15 @@ impl Host for Binding<'_> {
             "vectordot" => Reply::Value(Value::Float(vector(a).dot(vector(args.get(1))))),
             "vectorcross" => Reply::Value(Value::Vector(vector(a).cross(vector(args.get(1))))),
             "getentity" => Reply::Value(world.lookup(&text(a)).map_or(Value::Null, Value::Entity)),
+            // The next entity with the same name, or nothing after the last (gamex86.dll
+            // `0x1022e760`; m10's door scripts walk a door's triggers with it).
+            "getnextentity" => {
+                let next = world.entity_arg(a).and_then(|current| {
+                    let name = world.ents[current].name.clone();
+                    world.all_named(&name).into_iter().find(|&other| other > current)
+                });
+                Reply::Value(next.map_or(Value::Null, Value::Entity))
+            }
             "doesentityexist" => {
                 let exists = match a {
                     Some(Value::Entity(id)) => world.ents.get(*id).is_some_and(|e| !e.removed),
@@ -2124,6 +2136,25 @@ impl Binding<'_> {
                 self.world.start_thread(&thread, Some(id));
                 return done;
             }
+            // On a script object (`script_object`, `script_model`…) `nodamage` and `notouch`
+            // take away its `ondamage` and `ontouch` threads (gamex86.dll ScriptSlave events
+            // `0x103e5ca0`, `0x103e59a0`); on anything else `nodamage` stops harm (Entity,
+            // `0x104d5d40`).
+            "nodamage" | "takedamage" | "notouch" => {
+                let e = &mut self.world.ents[id];
+                let script_object = e.class.starts_with("script_");
+                match name {
+                    "nodamage" if script_object => e.on_damage.clear(),
+                    "nodamage" => e.no_damage = true,
+                    "takedamage" => e.no_damage = false,
+                    _ => {
+                        if script_object {
+                            e.on_touch.clear();
+                        }
+                    }
+                }
+                return done;
+            }
             "addrequireddamagemod" => {
                 let means = text(a).to_ascii_lowercase();
                 let list = &mut self.world.ents[id].required_means;
@@ -2351,7 +2382,7 @@ impl Binding<'_> {
                 world.ents[id].fov_blend = Some((world.ents[id].fov, float(a), now, float(args.get(1)).max(0.)));
                 done
             }
-            "ondamage" | "ontrigger2" | "onblock" | "notouch" | "mass" | "dmg" | "destructible"
+            "ondamage" | "ontrigger2" | "onblock" | "mass" | "dmg" | "destructible"
             | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
             | "visiondistance" | "blink" | "sendeventtogroup"
             | "farplane_cull" => {

@@ -558,6 +558,9 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
     Some(id)
 }
 
+/// How a character keeps its `addcustomthread` threads, among its keys.
+pub const CUSTOM_THREAD: &str = "customthread:";
+
 /// How a spawner keeps the commands it will give what it spawns, among its keys.
 pub const SPAWN_KEY: &str = "spawnkey:";
 
@@ -824,6 +827,23 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
         }
         "immortal" | "nodamage" => {
             actor.immortal = a.is_none_or(|v| float(Some(v)) != 0.);
+            done
+        }
+        "takedamage" => {
+            actor.immortal = false;
+            done
+        }
+        // `addcustomthread ( "damaged" , thread )`: run when it is hurt; an empty name clears it
+        // (gamex86.dll `0x100bd470`; other thread types aren't used by the data).
+        "addcustomthread" => {
+            let kind = text(a).to_ascii_lowercase();
+            let thread = text(args.get(1));
+            let key = format!("{CUSTOM_THREAD}{kind}");
+            if thread.is_empty() {
+                world.ents[id].keys.remove(&key);
+            } else {
+                world.ents[id].keys.insert(key, thread);
+            }
             done
         }
         "pushable" => {
@@ -1207,12 +1227,19 @@ impl World {
         }
         // Only the means it requires reach it (gamex86.dll event `0x103e6420`; that the check
         // comes before `ondamage` is assumed).
+        if self.ents[target].no_damage {
+            return;
+        }
         let required = &self.ents[target].required_means;
         if !required.is_empty() && !required.iter().any(|m| m.eq_ignore_ascii_case(means)) {
             return;
         }
         let thread = self.ents[target].on_damage.clone();
         self.start_thread(&thread, Some(target));
+        if self.ents[target].actor.is_some() {
+            let damaged = self.ents[target].key(&format!("{CUSTOM_THREAD}damaged")).map(str::to_owned).unwrap_or_default();
+            self.start_thread(&damaged, Some(target));
+        }
         let by_player = from == Some(self.player);
         let Some(mut actor) = self.ents[target].actor.take() else {
             if let Some(left) = &mut self.ents[target].durability {
@@ -1544,6 +1571,36 @@ mod tests {
         world.hurt_at(panel, 4., Some(0), "Phaser", None);
         assert_eq!(world.ents[panel].durability, Some(6.));
         assert_eq!(world.start_threads.len(), 1);
+    }
+
+    #[test]
+    fn nodamage_stops_harm_to_a_thing_and_takes_a_script_objects_damage_thread() {
+        let (mut world, mut assets) = world();
+        let crate_ = world.add_named(Ent { name: "crate".into(), class: "func_breakable".into(), durability: Some(10.), ..Default::default() });
+        let slave = world.add_named(Ent { name: "slave".into(), class: "script_object".into(), on_damage: "hit".into(), on_touch: "touched".into(), ..Default::default() });
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(crate_), "nodamage", &[]);
+        let _ = binding.command(None, Some(slave), "nodamage", &[]);
+        let _ = binding.command(None, Some(slave), "notouch", &[]);
+        world.hurt_at(crate_, 5., Some(0), "phaser", None);
+        assert_eq!(world.ents[crate_].durability, Some(10.));
+        assert!(world.ents[slave].on_damage.is_empty() && world.ents[slave].on_touch.is_empty());
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(crate_), "takedamage", &[]);
+        world.hurt_at(crate_, 5., Some(0), "phaser", None);
+        assert_eq!(world.ents[crate_].durability, Some(5.));
+    }
+
+    #[test]
+    fn get_next_entity_walks_the_entities_of_one_name() {
+        let (mut world, mut assets) = world();
+        let a = world.add_named(Ent { name: "door1open".into(), class: "trigger_use".into(), ..Default::default() });
+        let _other = world.add_named(Ent { name: "door2open".into(), class: "trigger_use".into(), ..Default::default() });
+        let b = world.add_named(Ent { name: "door1open".into(), class: "trigger_use".into(), ..Default::default() });
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let next = |binding: &mut Binding<'_>, e: usize| Some(binding.command(None, None, "getnextentity", &[Value::Entity(e)]));
+        assert!(matches!(next(&mut binding, a), Some(Reply::Value(Value::Entity(x))) if x == b));
+        assert!(matches!(next(&mut binding, b), Some(Reply::Value(Value::Null))));
     }
 
     #[test]
