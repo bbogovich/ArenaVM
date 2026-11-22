@@ -355,7 +355,7 @@ Class at `0x1003e34c`, Evaluate `0x1003e2ec` (a 9-way state table at `0x104f7570
 - **Player eye height: 85, not 88** (*Derived*). The cvar `sv_defaultviewheight` defaults to
   `"85"` (string at `0x10539a14`, registered at `0x1021f510`). The player code converts it to the
   player state's view height at spawn and in the move code (`0x102866bd`, `0x1028ca27`). Nothing
-  in the data overrides it. ArenaVM's EF2 profile uses `eye: 88.` (`engine/src/games/mod.rs`).
+  in the data overrides it. ArenaVM's EF2 profile now uses `eye: 85.` (`engine/src/games/mod.rs`, T-14).
 - **`Work` with no wait: 4 s is wrong** (finding B2). It works until the state machine moves on.
 - **96-unit sidestep:** not found (B7, *Open*).
 - **Teammates stopping 40 units from the player:** no 40 was found in the follow code. The DLL

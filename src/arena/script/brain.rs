@@ -1137,7 +1137,10 @@ impl Context<'_> {
             "IN_PLAYER_CONE_OF_FIRE" => self.cone_of_fire() == Some(true),
             "PLAYER_IN_CALL_VOLUME" => self.world.call_volume_for(self.id).is_some(),
             "HAVE_PATH_TO_ENEMY" => self.have_path_to_enemy(),
-            "CAN_ATTACK_ENEMY" | "CAN_SHOOT_ENEMY" | "CAN_SEE_ENEMY" | "ALLOWED_TO_MELEE_ENEMY" => {
+            // A clear shot needs only the line (gamex86.dll `0x1010b394`, Derived): one aiming
+            // faces its enemy. Seeing, attacking and melee use sight, field of view included.
+            "CAN_SHOOT_ENEMY" => self.brain.enemy.is_some_and(|e| self.line_clear(e)),
+            "CAN_ATTACK_ENEMY" | "CAN_SEE_ENEMY" | "ALLOWED_TO_MELEE_ENEMY" => {
                 self.brain.enemy.is_some_and(|e| self.sees(e))
             }
             "CAN_SEE_PLAYER" => self.sees(self.world.player),

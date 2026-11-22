@@ -30,7 +30,7 @@ game, with each gap checked against the original game logic (`gamex86.dll`) wher
 Named actor flags (finding 1), the `OTHER_DIED` broadcast (2), the cone of fire (3) and
 `flags ±notarget` (section 6). How ArenaVM does them now:
 
-- **One named flag set per character.** It uses the DLL's flag names and is kept in saves. Six
+- **One named flag set per character.** It uses the DLL's flag names and is kept in saves. Seven
   routes write it: `setactorflag`, `notifyothersatdeath`, `setturretmode`, `disable`, `cripple`,
   `in_alcove` and `flags +x/-x`, whether they come from a TIKI definition, a level script or a
   state machine's entry commands. `setcheckconeoffiredistance` sets the cone distance.
