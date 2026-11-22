@@ -9,7 +9,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 
 | Gap | Effect | Where |
 |---|---|---|
-| m7l1b's script has a typo in four functions, which don't compile | The team reunion and the gate after the basher pit | m7l1b |
+| None known (m7l1b's four sewer-sighting functions compile since November 2026: the shipped script has `$klingon.ai_off);` in each, and the compiler now leaves out a statement it can't read instead of the whole function; not yet played) | | |
 
 ## Gameplay
 
@@ -66,7 +66,7 @@ What a drive could not do as a player:
   also find their footing on where it is now, not where it was a frame before (m1l2b's main lift
   left Chell and Telsia in mid-air part way down). Checked by height,
   Chell stands within 2 units of the player's floor and her mesh is 91 units tall (scale 0.95 on
-  the large body), Tuvok's 97, with the player's eye at an assumed 88.
+  the large body), Tuvok's 97, with the player's eye at 85 (the DLL's default view height; it was an assumed 88 then).
 - `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) to its end and into `ent-deck8`, with no
   god mode (November 2026): the barracks waves, the second lift, the great hall and Picard's
   scene. Characters' fire was
@@ -214,8 +214,7 @@ Each level note has its own status section with what its staged check showed.
   they didn't look aimed. Fixed for m1l1a: drives have an `aim <targetname>` step that turns to
   the middle of what a shot hits on the target, and the node is now shot from in front of it.
   The view then stays on the target until a step turns it: the coupling shot was still left of
-  centre because the player slid 6 units on from the walk while firing. Still to convert: 29 shots in other routes aim at hand-picked `face` points (m1l1b 8,
-  ent-training3 8, m1l1c 7, m1l2b 3, m1l2a, m1l2c and m3l1b one each).
+  centre because the player slid 6 units on from the walk while firing. All the routes' shots and tricorder uses now aim by name (November 2026).
 - Fixed (November 2026): "the Borg elevator descended but the characters kept their height", in
   m1l1a's lift scene. Chang and Munro are warped 2 units over the lift floor with their AI off, so
   they don't fall and only stay on by being carried. The rider test probed exactly 2 units under
@@ -223,5 +222,5 @@ Each level note has its own status section with what its staged check showed.
   decided whether they counted as standing on it: at a live window's frame rate they were
   sometimes left floating at the top (and not in the slower capture runs, which is why it first
   looked unreproducible). A character now rides when the platform's top is anywhere up to 8 units
-  under its feet. Related gap: the scene's camera `watch`es `$fakeplayer`, which ArenaVM doesn't
-  make yet (DLL_TASKS T-31).
+  under its feet. The scene's camera `watch`es `$fakeplayer`, which ArenaVM now makes (DLL_TASKS
+  T-31), so it follows the riders down.

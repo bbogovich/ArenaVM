@@ -48,7 +48,7 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     let vm = if assets.contains(&path) {
         match compile_script(assets, &path) {
             Ok(program) => {
-                for error in &program.errors {
+                for error in program.errors.iter().chain(&program.skipped) {
                     println!("Script {name}: {error}");
                 }
                 let mut vm = Vm::new(program);
@@ -85,13 +85,14 @@ pub fn check(assets: &mut Assets) -> Result<()> {
         .filter(|n| n.starts_with("maps/") && n.ends_with(".scr") && !n.contains("synopsis") && !n.ends_with("_precache.scr"))
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    let (mut good, mut functions, mut failures) = (0, 0, Vec::new());
+    let (mut good, mut functions, mut failures, mut skipped) = (0, 0, Vec::new(), Vec::new());
     for name in &names {
         match compile_script(assets, name) {
             Ok(program) => {
                 good += 1;
                 functions += program.functions.len();
                 failures.extend(program.errors.iter().map(|e| format!("{name}: {e}")));
+                skipped.extend(program.skipped.iter().map(|e| format!("{name}: {e}")));
             }
             Err(error) => failures.push(format!("{error:#}")),
         }
@@ -99,6 +100,10 @@ pub fn check(assets: &mut Assets) -> Result<()> {
     println!("{good} of {} scripts compile, {functions} functions", names.len());
     for failure in failures.iter().take(12) {
         println!("  {failure}");
+    }
+    println!("{} statements left out where a function could still be read", skipped.len());
+    for one in skipped.iter().take(12) {
+        println!("  {one}");
     }
     let (mut ran, mut cameras, mut alive, mut runaway, mut missing) = (0, 0, 0, 0, 0);
     let (mut actors, mut minds, mut fighting, mut hurt, mut cinematics) = (0, 0, 0, 0f32, 0);

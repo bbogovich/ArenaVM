@@ -201,7 +201,7 @@ were not re-checked here.
 | `Work` with no node `wait` lasted 4 s (fixed, T-04: it now works on until the script moves it on) | `brain.rs` `NodeWork` | The `Work` behaviour class |
 | `RANGE`, `PLAYER_RANGE` and others default to 256 with no argument | `brain.rs` `condition` | Every data use gives an argument; a missing one is a data error in the original |
 | Sidestep 96 units for `movefromconeoffire` | `brain.rs` | The `MoveFromConeOfFire` class |
-| Player eye height 88 | engine | Player class (`viewheight`), not checked |
+| Player eye height 88 (fixed, T-14: 85, the `sv_defaultviewheight` default) | engine | Player class (`viewheight`) |
 
 ## Port or script?
 

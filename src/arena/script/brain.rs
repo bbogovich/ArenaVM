@@ -22,8 +22,18 @@ const CONE_YAW: f32 = 5.;
 /// The player must also be nearer than this for `IN_PLAYER_CONE_OF_FIRE` (gamex86.dll
 /// `0x10557550`).
 const PLAYER_CONE_DISTANCE: f32 = 128.;
-/// How far it can notice an enemy if nothing sets otherwise.
-const VISION: f32 = 1500.;
+/// How far it can see if nothing sets otherwise (`visiondistance`), capped by the level's far
+/// plane (gamex86.dll sensory constructor `0x10119edc`: 1536).
+const VISION: f32 = 1536.;
+/// Half its field of view, in degrees, measured flat from the way its body faces (the same
+/// constructor: 150 degrees in all; the test is `0x101195ac`).
+const HALF_FOV: f32 = 75.;
+/// Where a target is looked at: its middle, and failing that its top (assumed heights for a body
+/// box from the feet).
+const TARGET_MIDDLE: Vec3 = vec3(0., 0., 40.);
+const TARGET_TOP: Vec3 = vec3(0., 0., 76.);
+/// How long what it saw is trusted before it looks again, seconds (gamex86.dll: 0.2 to 0.3).
+const SIGHT_RECHECK: (f32, f32) = (0.2, 0.3);
 /// Past this from the player, a character waits.
 const ACTIVE_RANGE: f32 = 4000.;
 const HEIGHT: Vec3 = vec3(0., 0., 56.);
@@ -107,6 +117,8 @@ pub struct Brain {
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
     /// next changes state (the game clears its state flags there, gamex86.dll `0x100e9004`).
     pub other_died: bool,
+    /// What it last saw of each character and until when that holds (`SIGHT_RECHECK`).
+    sight: std::cell::RefCell<BTreeMap<usize, (f32, bool)>>,
 }
 
 /// Where a `torsoAimAndFireWeapon` volley is.
@@ -254,12 +266,41 @@ impl Context<'_> {
     fn distance_to(&self, other: usize) -> f32 {
         self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
     }
+    /// Can it see that one (`CAN_SEE_ENEMY`, `CAN_SEE_PLAYER`, and picking an enemy)? Near
+    /// enough (`vision`, and the far plane when the level has one), within `HALF_FOV` of the way
+    /// it faces, and with a clear line to the target. What it saw holds for `SIGHT_RECHECK`.
     fn sees(&self, other: usize) -> bool {
+        let now = self.world.time;
+        if let Some(&(until, seen)) = self.brain.sight.borrow().get(&other) {
+            if now < until {
+                return seen;
+            }
+        }
+        let seen = self.in_view(other) && self.line_clear(other);
+        self.brain.sight.borrow_mut().insert(other, (now + between(SIGHT_RECHECK), seen));
+        seen
+    }
+    fn in_view(&self, other: usize) -> bool {
+        let from = self.world.ents[self.id].origin;
+        let to = self.world.ents[other].origin;
+        let far = self.world.farplane.0;
+        let range = if far > 0. { self.brain.vision.min(far) } else { self.brain.vision };
+        if from.distance(to) > range {
+            return false;
+        }
+        in_field(self.actor.facing, (to - from).truncate())
+    }
+    /// A clear line from its eyes to the target's middle, or else to its top (gamex86.dll
+    /// `0x1011976c` traces the two in turn). This alone is the shot test: a character aiming
+    /// faces its enemy anyway.
+    fn line_clear(&self, other: usize) -> bool {
         let Some(solid) = self.solid else { return false };
-        let a = self.world.ents[self.id].origin + HEIGHT;
-        let b = self.world.ents[other].origin + HEIGHT;
-        let trace = solid.shot_sweep(a, b, Vec3::splat(1.));
-        !trace.start_solid && trace.fraction >= 1.
+        let eye = self.world.ents[self.id].origin + HEIGHT;
+        let target = self.world.ents[other].origin;
+        [TARGET_MIDDLE, TARGET_TOP].iter().any(|h| {
+            let trace = solid.shot_sweep(eye, target + *h, Vec3::splat(1.));
+            !trace.start_solid && trace.fraction >= 1.
+        })
     }
     fn alive(&self, other: usize) -> bool {
         let e = &self.world.ents[other];
@@ -733,7 +774,7 @@ impl Context<'_> {
         if let Some(torso) = self.brain.torso.as_ref().filter(|t| t.call.name == "snipeenemy") {
             if self.brain.torso_result.is_none() {
                 let ready = torso.start + Self::number(&torso.call.args, 0, 2.);
-                match self.brain.enemy.filter(|e| self.sees(*e)) {
+                match self.brain.enemy.filter(|e| self.line_clear(*e)) {
                     Some(enemy) => {
                         self.face(self.world.ents[enemy].origin);
                         if now >= ready {
@@ -771,7 +812,7 @@ impl Context<'_> {
         let hold = super::acting::weapon_info(self.world, self.assets, self.actor).map(|w| w.hold.clone());
         let hold = hold.unwrap_or_else(|| Hold { fire: format!("{}_fire", self.actor.weapon), ..Hold::default() });
         // The shot test that ends aiming: `CAN_SHOOT_ENEMY`'s (gamex86.dll `0x1010b394`, Derived).
-        let clear = self.brain.enemy.is_some_and(|e| self.sees(e));
+        let clear = self.brain.enemy.is_some_and(|e| self.line_clear(e));
         let torso_done = |actor: &Actor| actor.torso.as_ref().is_none_or(|t| t.done());
         for _ in 0..5 {
             let shots = self.actor.shots;
@@ -1210,12 +1251,31 @@ fn aim_check(over: bool, clear: bool, args: VolleyArgs) -> Aimed {
     }
 }
 
+/// Is something that way (flat) within `HALF_FOV` of a facing, in degrees?
+fn in_field(facing: f32, toward: Vec2) -> bool {
+    let Some(dir) = toward.try_normalize() else { return true };
+    let ahead = Vec2::from_angle(facing.to_radians());
+    ahead.dot(dir) >= HALF_FOV.to_radians().cos()
+}
+
 fn between((a, b): (f32, f32)) -> f32 {
     if b > a { macroquad::rand::gen_range(a, b) } else { a }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_field_of_view_is_75_degrees_either_side_flat() {
+        use super::in_field;
+        use macroquad::prelude::vec2;
+        assert!(in_field(0., vec2(1., 0.)));
+        assert!(in_field(0., vec2(1., 3.)), "71.6 degrees off");
+        assert!(!in_field(0., vec2(1., 4.)), "76 degrees off");
+        assert!(!in_field(0., vec2(-1., 0.)), "behind");
+        assert!(in_field(90., vec2(0.2, 1.)));
+        assert!(in_field(180., vec2(-1., -0.5)));
+    }
+
     #[test]
     fn the_cone_of_fire_is_five_degrees_either_side_within_its_range() {
         let at = Vec3::ZERO;

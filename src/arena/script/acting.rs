@@ -561,6 +561,60 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
 /// How a spawner keeps the commands it will give what it spawns, among its keys.
 pub const SPAWN_KEY: &str = "spawnkey:";
 
+/// The model a stand-in for the player starts in when the script hasn't given the player one
+/// (assumed; the scripts set the stand-in's model straight after making it).
+const PLAYER_STAND_IN_MODEL: &str = "models/char/munro.tik";
+
+/// `fakeplayer`: a character named `fakeplayer` standing where the player stands and facing the
+/// way they face, for a scene to move and speak through (gamex86.dll event `0x104c3ae0`: "create
+/// a fake version of the player"). It starts with its AI off; `removefakeplayer` takes it away.
+/// Gives the stand-in, or nothing when no model can be loaded.
+pub fn make_player_stand_in(world: &mut World, assets: &mut Assets) -> Option<usize> {
+    remove_player_stand_in(world);
+    let model = if world.player_model.is_empty() { PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
+    let rig = rig_for(world, assets, &model).or_else(|| rig_for(world, assets, PLAYER_STAND_IN_MODEL))?;
+    let origin = world.ents[world.player].origin;
+    let ahead = world.arsenal.forward;
+    let id = world.add_named(Ent {
+        name: "fakeplayer".into(),
+        class: "actor".into(),
+        origin,
+        start_origin: origin,
+        rotation: Quat::from_rotation_z(ahead.y.atan2(ahead.x)),
+        solid: true,
+        triggerable: true,
+        ..Default::default()
+    });
+    world.ents[id].keys.insert("model".into(), model);
+    give_body(world, assets, id, rig, 1., None);
+    if let Some(actor) = &mut world.ents[id].actor {
+        actor.ai = false;
+    }
+    Some(id)
+}
+
+/// `removefakeplayer` (gamex86.dll event `0x104c3b40`).
+pub fn remove_player_stand_in(world: &mut World) {
+    for id in world.all_named("fakeplayer") {
+        world.ents[id].removed = true;
+        world.ents[id].solid = false;
+        world.collision_dirty = true;
+    }
+}
+
+/// `model` given to a character: it wears the new body where it stands, keeping its name and
+/// whether its AI is on. False when the model gives no character.
+pub fn change_body(world: &mut World, assets: &mut Assets, id: usize, model: &str) -> bool {
+    let Some(rig) = rig_for(world, assets, model) else { return false };
+    let ai = world.ents[id].actor.as_ref().map(|a| a.ai);
+    world.ents[id].keys.insert("model".into(), model.to_owned());
+    give_body(world, assets, id, rig, 1., None);
+    if let (Some(ai), Some(actor)) = (ai, &mut world.ents[id].actor) {
+        actor.ai = ai;
+    }
+    true
+}
+
 /// A script's `spawn` of something with a model gets a body too.
 pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
     let Some(model) = world.ents[id].keys.get("model").cloned() else { return };
@@ -1129,6 +1183,12 @@ impl World {
             self.arsenal.flash = 0.35;
             return;
         }
+        // Only the means it requires reach it (gamex86.dll event `0x103e6420`; that the check
+        // comes before `ondamage` is assumed).
+        let required = &self.ents[target].required_means;
+        if !required.is_empty() && !required.iter().any(|m| m.eq_ignore_ascii_case(means)) {
+            return;
+        }
         let thread = self.ents[target].on_damage.clone();
         self.start_thread(&thread, Some(target));
         let by_player = from == Some(self.player);
@@ -1453,6 +1513,18 @@ mod tests {
     }
 
     #[test]
+    fn a_thing_that_requires_a_means_of_harm_ignores_the_rest() {
+        let (mut world, _assets) = world();
+        let panel = world.add_named(Ent { name: "panel".into(), class: "script_object".into(), durability: Some(10.), on_damage: "hurt".into(), required_means: vec!["phaser".into(), "vaporize".into()], ..Default::default() });
+        world.hurt_at(panel, 4., Some(0), "plasma", None);
+        assert_eq!(world.ents[panel].durability, Some(10.), "another weapon does nothing");
+        assert!(world.start_threads.is_empty(), "not even its ondamage");
+        world.hurt_at(panel, 4., Some(0), "Phaser", None);
+        assert_eq!(world.ents[panel].durability, Some(6.));
+        assert_eq!(world.start_threads.len(), 1);
+    }
+
+    #[test]
     fn a_character_standing_on_a_lift_rides_it() {
         let (mut world, mut assets) = world();
         let id = cast(&mut world, &mut assets, &[("idle", 10)], "", None);
@@ -1541,6 +1613,16 @@ mod tests {
         w.ents[0].origin = vec3(500., 0., 0.);
         run(&mut w, &mut assets, Some(&wall), 1.);
         assert_eq!(master_state(&w, id), "WAIT", "the wall hides the player");
+
+        // It sees 75 degrees either side of the way it faces, and 1536 units (gamex86.dll
+        // `0x10119edc`): not behind it, and not past that.
+        for (at, why) in [(vec3(-500., 0., 0.), "behind it"), (vec3(100., -500., 0.), "off to the side, 79 degrees out"), (vec3(1600., 0., 0.), "too far")] {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+            w.ents[0].origin = at;
+            run(&mut w, &mut assets, Some(&open), 1.);
+            assert_eq!(master_state(&w, id), "WAIT", "{why}");
+        }
     }
 
     #[test]

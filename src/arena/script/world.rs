@@ -84,6 +84,10 @@ pub struct Ent {
     /// A transporter beam on it: the shader drawn over its body, and when the beam began.
     pub(super) beam: Option<(String, f32)>,
     pub(super) on_damage: String,
+    /// `addrequireddamagemod`: when any are given, only harm by one of these means of death
+    /// (a weapon's `meansofdeath`) reaches it; the rest does nothing, not even its `ondamage`
+    /// (the welding panels give way only to the phaser and the vaporizer).
+    pub(super) required_means: Vec<String>,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
@@ -381,8 +385,8 @@ const LATER: &[&str] = &[
     "follow_actor", "attack", "aggressive", "immortal",
     "followpath",
     "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
-    "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable", "fakeplayer",
-    "removefakeplayer", "isactoralive", "disconnectpathnodes", "connectpathnodes",
+    "immobilize", "nodamage", "health", "gethealth", "projectileattackentity", "pushable",
+    "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
@@ -554,7 +558,7 @@ impl World {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
     }
-    fn all_named(&self, name: &str) -> Vec<usize> {
+    pub(super) fn all_named(&self, name: &str) -> Vec<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name
             .get(&key)
@@ -1871,6 +1875,14 @@ impl Host for Binding<'_> {
                 };
                 Reply::Value(Value::Float(exists as i32 as f32))
             }
+            "fakeplayer" => {
+                super::acting::make_player_stand_in(world, self.assets);
+                done
+            }
+            "removefakeplayer" => {
+                super::acting::remove_player_stand_in(world);
+                done
+            }
             "spawn" => {
                 let id = world.spawn(args);
                 super::acting::spawned(world, self.assets, id);
@@ -2003,6 +2015,10 @@ impl Binding<'_> {
         }
         match name {
             "forcealpha" => return done,
+            "model" if id != self.world.player && self.world.ents[id].actor.is_some() => {
+                super::acting::change_body(self.world, self.assets, id, &text(a));
+                return done;
+            }
             "branchdialog" => {
                 let name = text(a);
                 match find_branch(self.assets, &name) {
@@ -2106,6 +2122,14 @@ impl Binding<'_> {
                     self.world.puzzle = None;
                 }
                 self.world.start_thread(&thread, Some(id));
+                return done;
+            }
+            "addrequireddamagemod" => {
+                let means = text(a).to_ascii_lowercase();
+                let list = &mut self.world.ents[id].required_means;
+                if !means.is_empty() && !list.contains(&means) {
+                    list.push(means);
+                }
                 return done;
             }
             "ondamage" => {
@@ -2329,7 +2353,7 @@ impl Binding<'_> {
             }
             "ondamage" | "ontrigger2" | "onblock" | "notouch" | "mass" | "dmg" | "destructible"
             | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
-            | "visiondistance" | "blink" | "addrequireddamagemod" | "sendeventtogroup"
+            | "visiondistance" | "blink" | "sendeventtogroup"
             | "farplane_cull" => {
                 *world.deferred.entry(name.to_owned()).or_default() += 1;
                 done

@@ -593,6 +593,15 @@ mod tests {
         assert_eq!(log, ["None note 3", "None note 11", "None note 1", "None note 3", "None note 4"]);
     }
     #[test]
+    fn a_statement_that_cant_be_read_is_left_out_and_the_rest_runs() {
+        // m7l1b: `$klingon.ai_off);` in each team-sighting thread.
+        let source = r#"void main() { note("a"); note("b")); for (;;) { break; ) } note("c"); }"#;
+        let p = program(source);
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.skipped.len(), 2, "{:?}", p.skipped);
+        assert_eq!(run(source, 1), ["None note a", "None note b", "None note c"]);
+    }
+    #[test]
     fn wait_suspends_until_its_time_and_threads_run_alongside() {
         let log = run(r#"void other() { note("b"); wait(2); note("d"); } void main() { thread other(); note("a"); wait(1); note("c"); }"#, 3);
         // Step 1 reaches time 1, so main's wait(1) is due at step 2 and other's wait(2) at step 3.

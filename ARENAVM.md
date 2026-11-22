@@ -125,7 +125,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # play the real loop through these steps as a player would:
                                                     # go (walk, crouching or jumping past what holds it up,
                                                     # or with `scene` until a scene takes over), face,
-                                                    # aim <targetname> (the middle of what a shot hits on it),
+                                                    # aim <targetname> (the middle of what a shot hits on it, kept in view until a step turns it),
                                                     # use, hold, crouch, jump, climb, fire [crouch], weapon, wait, skip (the scene,
                                                     # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report [lines],
@@ -246,7 +246,8 @@ none is available here yet.
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.
-- Standing and crouched body heights (92, 54) and the eye at 88 are assumed: the player model
+- The eye is 85 over the feet (gamex86.dll's `sv_defaultviewheight` default, `0x10539a14`).
+  Standing and crouched body heights (92, 54) are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
 - Doors: spawnflag 64 opens a door as someone comes near (a door whose model has an origin
@@ -463,7 +464,10 @@ none is available here yet.
 - Only skeletal models and characters switch clips with full events; vertex-animated props switch
   clips with no events.
 - Scripts that were counted as doing nothing are listed by `--arena-script-check`.
-- Four functions in `m7l1b-attrexian_colony.scr` don't compile; the cause isn't known yet.
+- A statement the script compiler can't read is left out (from its start to its `;`) and the
+  rest of its function compiles and runs; the load prints it, and `--arena-script-check` counts
+  them. m7l1b's sewer-sighting threads each have `$klingon.ai_off);` (assumed: the original's
+  compiler gets past it, as the level plays there).
 - `spawnflags` 64 on doors is taken to mean "opens on approach", inferred from how widely it's used.
 - `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
   leaves the player in the air after a short walk. Neither cause is known yet.

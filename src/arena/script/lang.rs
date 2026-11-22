@@ -67,6 +67,8 @@ pub struct Program {
     pub init: Option<usize>,
     /// Functions that failed to compile. They do nothing when called.
     pub errors: Vec<String>,
+    /// Statements that could not be read and were left out; the rest of their function runs.
+    pub skipped: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -226,6 +228,8 @@ struct Parser {
     scope: Scope,
     breaks: Vec<Vec<usize>>,
     continues: Vec<Vec<usize>>,
+    /// Statements left out of the function being compiled (see `block`).
+    skipped: Vec<String>,
 }
 
 impl Parser {
@@ -383,6 +387,9 @@ impl Parser {
                 self.code = vec![Op::Return(false)];
                 self.scope.names.truncate(1);
             }
+            for skipped in std::mem::take(&mut self.skipped) {
+                self.program.skipped.push(format!("in {name}: {skipped}"));
+            }
             self.code.push(Op::Return(false));
             self.program.functions[slot].code = std::mem::take(&mut self.code);
             self.program.functions[slot].locals = std::mem::take(&mut self.scope.locals);
@@ -397,9 +404,54 @@ impl Parser {
             if *self.peek() == Token::End {
                 bail!("unclosed block");
             }
-            self.statement()?;
+            self.recovering_statement()?;
         }
         self.scope.names.pop();
+        Ok(())
+    }
+    /// A statement that can't be read is left out, from where it starts to its `;`, and the
+    /// function goes on: m7l1b's team-sighting threads each have `$klingon.ai_off);`, and the
+    /// level plays in the original game, so its compiler gets past such a slip (assumed: how
+    /// it recovers isn't known; skipping the statement is the least it could do). A block left
+    /// open still fails the function.
+    fn recovering_statement(&mut self) -> Result<()> {
+        let start = self.at;
+        let code = self.code.len();
+        let depth = self.scope.names.len();
+        let loops = (self.breaks.len(), self.continues.len());
+        let inner = (self.breaks.last().map_or(0, Vec::len), self.continues.last().map_or(0, Vec::len));
+        let Err(error) = self.statement() else { return Ok(()) };
+        if *self.peek() == Token::End {
+            return Err(error);
+        }
+        self.code.truncate(code);
+        self.scope.names.truncate(depth);
+        self.breaks.truncate(loops.0);
+        self.continues.truncate(loops.1);
+        if let Some(list) = self.breaks.last_mut() {
+            list.truncate(inner.0);
+        }
+        if let Some(list) = self.continues.last_mut() {
+            list.truncate(inner.1);
+        }
+        // On to the end of the statement, staying inside the block it was in.
+        self.at = self.at.max(start + 1).min(self.tokens.len() - 1);
+        let mut nested = 0usize;
+        loop {
+            match self.peek() {
+                Token::End => break,
+                Token::Sym(";") if nested == 0 => {
+                    self.next();
+                    break;
+                }
+                Token::Sym("}") if nested == 0 => break,
+                Token::Sym("{") => nested += 1,
+                Token::Sym("}") => nested -= 1,
+                _ => {}
+            }
+            self.next();
+        }
+        self.skipped.push(format!("left out a statement it couldn't read ({error})"));
         Ok(())
     }
     fn statement(&mut self) -> Result<()> {
@@ -841,6 +893,7 @@ pub fn compile(path: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Resu
         scope: Scope { names: vec![BTreeMap::new()], locals: Vec::new() },
         breaks: Vec::new(),
         continues: Vec::new(),
+        skipped: Vec::new(),
     };
     parser.declarations().map_err(|e| anyhow!("{path}: {e}"))?;
     parser.compile_bodies().map_err(|e| anyhow!("{path}: {e}"))?;
