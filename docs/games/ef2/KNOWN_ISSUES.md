@@ -208,3 +208,16 @@ Chang and the drones, not on the drive's route.
   with the characters' size in the data (see OTHER_MAPS.md).
 
 Each level note has its own status section with what its staged check showed.
+- Watching the drives (November 2026): m1l1a's first phaser shot hit the wall lattice in front of
+  distribution node 2, and the shot at power coupling 2 went low and left of it. The shots counted
+  because they reached the node's damage trigger behind the lattice and the coupling's box, but
+  they didn't look aimed. Fixed for m1l1a: drives have an `aim <targetname>` step that turns to
+  the middle of what a shot hits on the target, and the node is now shot from in front of it.
+  Still to convert: 29 shots in other routes aim at hand-picked `face` points (m1l1b 8,
+  ent-training3 8, m1l1c 7, m1l2b 3, m1l2a, m1l2c and m3l1b one each).
+- Watching the drives (November 2026): "the Borg elevator descended but the characters kept their
+  height". Not reproduced. In m1l1a's lift scene the player, Chang and the stand-in Munro go down
+  with the lift (trace and frames every 20 frames), and in m1l1b the player rides the big elevator
+  both ways. Chell stays at the top in m1l1b because the script has Munro tell her to stay and work
+  the lift. One related gap: m1l1a's scene camera is told to `watch` `$fakeplayer`, which ArenaVM
+  doesn't make yet (DLL_TASKS T-31), so that camera doesn't follow the riders down.
