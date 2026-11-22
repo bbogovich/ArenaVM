@@ -117,6 +117,9 @@ pub struct Brain {
     pub activation: (f32, f32),
     /// `CHANCE ( p , 1 )` rolls once a state: the ones rolled since the state began.
     rolled: std::collections::BTreeSet<String>,
+    /// A move found no way there (`NO_PATH`, gamex86.dll state flag `0x400`, set at `0x1016854a`
+    /// and `0x10169940`); cleared when its state changes, as all state flags are.
+    no_path: bool,
     next_shot: f32,
     pub was_stalled: f32,
     volley: Option<Volley>,
@@ -419,6 +422,7 @@ impl Context<'_> {
         let layer = Layer { map, state, entered: now, limit };
         self.brain.other_died = false;
         self.brain.rolled.clear();
+        self.brain.no_path = false;
         if master {
             self.brain.master = Some(layer);
         } else {
@@ -556,7 +560,10 @@ impl Context<'_> {
         if from.truncate().distance(point.truncate()) <= 8. && (from.z - point.z).abs() < 32. {
             return true;
         }
-        let Some(path) = self.world.nav.route(solid, from, point) else { return false };
+        let Some(path) = self.world.nav.route(solid, from, point) else {
+            self.brain.no_path = true;
+            return false;
+        };
         self.walk_path(path, clip);
         true
     }
@@ -1147,13 +1154,36 @@ impl Context<'_> {
                 now - self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) > number(1, 0.)
             }
             "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
+            "NO_PATH" => self.brain.no_path,
+            // Both ends included (gamex86.dll, Read).
+            "HEALTH_PERCENT_IN_RANGE" => {
+                let percent = if self.actor.max_health > 0. { self.actor.health / self.actor.max_health * 100. } else { 0. };
+                percent >= number(0, 0.) && percent <= number(1, 100.)
+            }
+            // The enemy's bearing from the way it faces, within [a, b] degrees (Derived).
+            "CHECK_ENEMY_YAW_RANGE" => match self.enemy_point() {
+                Some(point) => {
+                    let d = point - self.world.ents[self.id].origin;
+                    let off = (d.y.atan2(d.x).to_degrees() - self.actor.facing + 180.).rem_euclid(360.) - 180.;
+                    off >= number(0, -180.) && off <= number(1, 180.)
+                }
+                None => false,
+            },
+            // A hostile character strictly within range, measured in 3D; the player doesn't
+            // count (gamex86.dll, Read; the player's exclusion Derived).
+            "ANY_ENEMIES_NEARBY" => {
+                let range = number(0, 256.);
+                (0..self.world.ents.len()).any(|other| {
+                    other != self.id && other != self.world.player && self.alive(other) && self.is_enemy_of_mine(other) && self.distance_to(other) < range
+                })
+            }
             "ACTIVATION_DELAY_DONE" => now >= self.brain.activation.0 + self.brain.activation.1,
             "LEFT_CLEAR" | "RIGHT_CLEAR" | "REAR_CLEAR" => true,
             "TALKING" => self.world.ents[self.id].speaking_until > now,
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "NO_PATH" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "CHECK_ENEMY_YAW_RANGE" | "ANY_ENEMIES_NEARBY" | "HEALTH_PERCENT_IN_RANGE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
