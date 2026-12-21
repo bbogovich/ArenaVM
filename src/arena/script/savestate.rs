@@ -68,6 +68,8 @@ pub struct EntState {
     pub required_means: Vec<String>,
     #[serde(default)]
     pub no_damage: bool,
+    #[serde(default)]
+    pub handles_damage: bool,
     pub on_end: String,
     pub target: String,
     pub once: bool,
@@ -195,6 +197,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 on_damage: e.on_damage.clone(),
                 required_means: e.required_means.clone(),
                 no_damage: e.no_damage,
+                handles_damage: e.handles_damage,
                 on_end: e.on_end.clone(),
                 target: e.target.clone(),
                 once: e.once,
@@ -341,6 +344,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.on_damage.clone_from(&state.on_damage);
         e.required_means.clone_from(&state.required_means);
         e.no_damage = state.no_damage;
+        e.handles_damage = state.handles_damage;
         e.on_end.clone_from(&state.on_end);
         e.target.clone_from(&state.target);
         e.once = state.once;

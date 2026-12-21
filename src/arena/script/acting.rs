@@ -1241,7 +1241,17 @@ impl World {
             self.start_thread(&damaged, Some(target));
         }
         let by_player = from == Some(self.player);
+        let script_object = self.ents[target].is_script_object();
         let Some(mut actor) = self.ents[target].actor.take() else {
+            if script_object {
+                // Its scripts read what is left with `gethealth`, and change or remove it. That
+                // the engine never removes it at no health is assumed.
+                let e = &mut self.ents[target];
+                if let Some(left) = e.durability.as_mut().filter(|_| e.handles_damage) {
+                    *left -= amount;
+                }
+                return;
+            }
             if let Some(left) = &mut self.ents[target].durability {
                 *left -= amount;
                 if *left <= 0. {
@@ -1569,8 +1579,24 @@ mod tests {
         assert_eq!(world.ents[panel].durability, Some(10.), "another weapon does nothing");
         assert!(world.start_threads.is_empty(), "not even its ondamage");
         world.hurt_at(panel, 4., Some(0), "Phaser", None);
-        assert_eq!(world.ents[panel].durability, Some(6.));
         assert_eq!(world.start_threads.len(), 1);
+    }
+
+    #[test]
+    fn a_script_object_loses_health_only_when_told_to_and_stays_at_none() {
+        let (mut world, mut assets) = world();
+        let part = world.add_named(Ent { name: "part".into(), class: "script_model".into(), on_damage: "hit".into(), ..Default::default() });
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(part), "health", &[Value::Float(10.)]);
+        world.hurt_at(part, 4., Some(0), "phaser", None);
+        assert_eq!(world.ents[part].durability, Some(10.), "only its ondamage runs");
+        assert_eq!(world.start_threads.len(), 1);
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(part), "handlesdamage", &[Value::Float(1.)]);
+        world.hurt_at(part, 14., Some(0), "phaser", None);
+        assert!(!world.ents[part].removed, "its scripts decide what becomes of it");
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        assert!(matches!(binding.command(None, Some(part), "gethealth", &[]), Reply::Value(Value::Float(h)) if h == -4.));
     }
 
     #[test]

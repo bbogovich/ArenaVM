@@ -91,6 +91,9 @@ pub struct Ent {
     /// `nodamage` on an entity that isn't a script object: harm does nothing to it until
     /// `takedamage` (gamex86.dll Entity events `0x104d5d40`, `0x104d5ce0`).
     pub(super) no_damage: bool,
+    /// `handlesdamage`: harm takes health from this script object. Without it, harm only runs its
+    /// `ondamage` (gamex86.dll `0x102e507c`). See `is_script_object`.
+    pub(super) handles_damage: bool,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
@@ -425,6 +428,11 @@ impl Ent {
     /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
     pub fn breaks_when_fired(&self) -> bool {
         matches!(self.class.as_str(), "func_explodeobject" | "func_explodingwall")
+    }
+    /// An object scripts run (`script_object`, `script_model`…): what harm does to it is theirs
+    /// to say, and it stays at no health until they remove it.
+    pub fn is_script_object(&self) -> bool {
+        self.class.starts_with("script_")
     }
     /// A trigger that goes off when it is destroyed (`triggerondeath`), not when touched.
     pub fn triggers_on_death(&self) -> bool {
@@ -2150,7 +2158,7 @@ impl Binding<'_> {
             // `0x104d5d40`).
             "nodamage" | "takedamage" | "notouch" => {
                 let e = &mut self.world.ents[id];
-                let script_object = e.class.starts_with("script_");
+                let script_object = e.is_script_object();
                 match name {
                     "nodamage" if script_object => e.on_damage.clear(),
                     "nodamage" => e.no_damage = true,
@@ -2177,6 +2185,11 @@ impl Binding<'_> {
             }
             "health" => {
                 self.world.ents[id].durability = Some(float(a));
+                return done;
+            }
+            "gethealth" => return Reply::Value(Value::Float(self.world.ents[id].durability.unwrap_or(0.))),
+            "handlesdamage" => {
+                self.world.ents[id].handles_damage = float(a) != 0.;
                 return done;
             }
             // A trigger set off by any damage: one with no health of its own goes at the first hit.

@@ -66,8 +66,9 @@ No secrets or collectibles in the entity lump.
   and three threads waiting: `stage1Timer`, `playerRangeCheck` and a `sweepBeam` loop. The three
   sabotage devices are puzzle objects, not triggers, so the check did not visit them.
 - `physicsvar` sets the player's gravity (November 2026), including this level's own changes.
-  `handlesdamage` and `maxbosshealth` are counted as not implemented; the script uses them for the
-  Enterprise health bar and the command ship components in stage 2.
+  `handlesdamage` and `gethealth` work for script objects (December 2026, unit test only), so the
+  command ship's components stay at no health for the script to change. `maxbosshealth` is counted
+  as not implemented; the script uses it for the health bars in stage 2.
 - `useentity` is implemented (November 2026). Checked in the real loop with teleports and
   `ARENAVM_GOD` (not a play-through): the three sabotage devices solved by holding Use complete
   `ClearHullOfSaboteurs`, the end-of-stage scene skips, and `beginStage2` puts the player in the
