@@ -518,6 +518,9 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         return None;
     }
     let origin = world.ents[spawner].origin;
+    if world.ents[spawner].key("checkforspace").is_some() && !room_at(world, origin) {
+        return None;
+    }
     let rotation = world.ents[spawner].key("angle").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
     let id = world.add_named(Ent {
         name: world.ents[spawner].key("spawntargetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
@@ -556,6 +559,16 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         let _ = binding.command(None, Some(id), "displayeffect", &args);
     }
     Some(id)
+}
+
+/// Does nobody, living and solid, stand where a character put at `spot` would? Characters are
+/// taken as 32 wide and 96 tall (assumed); walls aren't tested, as mappers place the spots.
+fn room_at(world: &World, spot: Vec3) -> bool {
+    !world.ents.iter().enumerate().any(|(id, e)| {
+        let stands = id == world.player || (e.solid && !e.hidden && e.actor.as_ref().is_some_and(|a| a.health > 0.));
+        let apart = (e.origin - spot).abs();
+        stands && !e.removed && apart.x < 32. && apart.y < 32. && apart.z < 96.
+    })
 }
 
 /// How a character keeps its `addcustomthread` threads, among its keys.
@@ -1954,6 +1967,41 @@ mod tests {
         assert_eq!(w.ents[id].key("killthread"), Some("bugDead"));
         assert_eq!(w.ents[id].key("setgroupid"), Some("4"));
         assert!(w.ents[id].actor.is_some());
+    }
+
+    #[test]
+    fn a_group_order_reaches_its_group_and_no_one_else() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let ids = [1., 1., 2., -1.].map(|group| {
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+            w.ents[id].name = format!("e{id}");
+            let mut binding = Binding { world: &mut w, assets: &mut assets };
+            binding.command(None, Some(id), "groupnumber", &[Value::Float(group)]);
+            id
+        });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(ids[0]), "sendeventtogroup", &[Value::Str("hide".into())]);
+        assert_eq!(ids.map(|id| w.ents[id].hidden), [true, true, false, false]);
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(ids[3]), "sendeventtogroup", &[Value::Str("hide".into())]);
+        assert_eq!(ids.map(|id| w.ents[id].hidden), [true, true, false, true], "one with no group is alone");
+    }
+
+    #[test]
+    fn a_spawner_told_to_check_for_space_waits_for_its_spot_to_clear() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        w.rigs.insert("models/char/x.tik".into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        let spawner = w.add_named(Ent { name: "spawner".into(), class: "func_spawn".into(), origin: vec3(500., 600., 7.), ..Default::default() });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(spawner), "modelname", &[Value::Str("char/x.tik".into())]);
+        binding.command(None, Some(spawner), "checkforspace", &[]);
+        let Reply::Value(Value::Entity(first)) = binding.command(None, Some(spawner), "spawnnow", &[]) else { panic!("the spot is clear") };
+        assert!(matches!(binding.command(None, Some(spawner), "spawnnow", &[]), Reply::Value(Value::Null)), "the first stands there");
+        w.ents[first].origin.x += 64.;
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        assert!(matches!(binding.command(None, Some(spawner), "spawnnow", &[]), Reply::Value(Value::Entity(_))));
     }
 
     #[test]

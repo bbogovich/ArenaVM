@@ -395,7 +395,7 @@ const LATER: &[&str] = &[
     // Actors: Phase 6.
     "follow_actor", "attack", "aggressive", "immortal",
     "followpath",
-    "settalkwatchmode", "setdialogmode", "groupnumber", "setactorflag", "archetype",
+    "settalkwatchmode", "setdialogmode", "setactorflag", "archetype",
     "immobilize", "health", "gethealth", "projectileattackentity", "pushable",
     "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
@@ -858,6 +858,12 @@ impl World {
             }
         }
         Vec3::ZERO
+    }
+    /// Everyone in the same group as `id` (`setgroupid`, `groupnumber`), itself included; just
+    /// itself when it has no group.
+    pub(super) fn group_of(&self, id: usize) -> Vec<usize> {
+        let Some(group) = self.ents[id].key("setgroupid").filter(|g| !g.is_empty()) else { return vec![id] };
+        self.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.key("setgroupid") == Some(group)).map(|(i, _)| i).collect()
     }
     /// A character has just died: its own death thread runs (`killthread`), and when it was the
     /// last of its group alive (`setgroupid`), the group's (`groupdeaththread`).
@@ -2404,8 +2410,8 @@ impl Binding<'_> {
                 done
             }
             "ondamage" | "ontrigger2" | "onblock" | "mass" | "dmg" | "destructible"
-            | "triggerondeath" | "setmovetype" | "fade" | "checkforspace" | "duration" | "magnitude"
-            | "visiondistance" | "blink" | "sendeventtogroup"
+            | "triggerondeath" | "setmovetype" | "fade" | "duration" | "magnitude"
+            | "visiondistance" | "blink"
             | "farplane_cull" => {
                 *world.deferred.entry(name.to_owned()).or_default() += 1;
                 done
@@ -2633,6 +2639,36 @@ impl Binding<'_> {
             "killthread" | "groupdeaththread" | "setgroupid" | "setnodeid" => {
                 let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
                 world.ents[id].keys.insert(name.to_owned(), value);
+                done
+            }
+            // The same group as `setgroupid` (one handler, gamex86.dll `0x10102ca8`). Definitions
+            // give -1 for no group (assumed).
+            "groupnumber" => {
+                let group = float(a) as i64;
+                if group < 0 {
+                    world.ents[id].keys.remove("setgroupid");
+                } else {
+                    world.ents[id].keys.insert("setgroupid".into(), group.to_string());
+                }
+                done
+            }
+            // The rest of the line is a command for everyone in its group (gamex86.dll
+            // `0x100ed470`), itself included (assumed).
+            "sendeventtogroup" => {
+                let command = text(a).to_ascii_lowercase();
+                // One passing it on again would never end.
+                if command.is_empty() || command == "sendeventtogroup" {
+                    return done;
+                }
+                for member in world.group_of(id) {
+                    let _ = self.method(current, member, &command, args.get(1..).unwrap_or_default());
+                }
+                done
+            }
+            // From now on this spawner gives nothing while someone stands in its spot
+            // (gamex86.dll `0x1030c1dc` only sets the flag).
+            "checkforspace" => {
+                world.ents[id].keys.insert("checkforspace".into(), "1".into());
                 done
             }
             // A spawner is told what to spawn and what to say to it on spawning.

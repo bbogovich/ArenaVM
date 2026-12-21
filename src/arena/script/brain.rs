@@ -274,6 +274,27 @@ impl Context<'_> {
             }
         }
     }
+    /// `sendeventtogroup` from a state machine: the rest of the line is a command to everyone in
+    /// its group, itself included (assumed). The others take what a definition can say.
+    fn tell_group(&mut self, call: &Call) {
+        let Some((name, args)) = call.args.split_first() else { return };
+        let order = Call { name: name.to_ascii_lowercase(), args: args.to_vec() };
+        if order.name == "sendeventtogroup" {
+            return;
+        }
+        for member in self.world.group_of(self.id) {
+            if member == self.id {
+                continue;
+            }
+            let Some(actor) = self.world.ents[member].actor.as_mut() else { continue };
+            if order.name == "actortype" {
+                actor.actor_type = order.args.first().map(|a| a.to_ascii_lowercase()).unwrap_or_default();
+            } else {
+                actor.flag_command(&order.name, &order.args);
+            }
+        }
+        self.command(&order);
+    }
     fn distance_to(&self, other: usize) -> f32 {
         self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
     }
@@ -515,6 +536,7 @@ impl Context<'_> {
                 self.brain.told_enemy = false;
             }
             "groupattack" => self.group_attack(),
+            "sendeventtogroup" => self.tell_group(call),
             "attackplayer" => self.brain.enemy = Some(self.world.player),
             "turntowardsenemy" => {
                 if let Some(enemy) = self.brain.enemy {
