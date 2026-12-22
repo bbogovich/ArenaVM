@@ -42,7 +42,7 @@ const HEIGHT: Vec3 = vec3(0., 0., 56.);
 const SPREAD_SCALE: f32 = 0.0002;
 /// What a character's bullet must meet to hit someone, about their feet (assumed: the player's
 /// standing height, and the width shots at characters use).
-const TARGET_BOX: (Vec3, Vec3) = (vec3(-16., -16., 0.), vec3(16., 16., 92.));
+pub(super) const TARGET_BOX: (Vec3, Vec3) = (vec3(-16., -16., 0.), vec3(16., 16., 92.));
 
 pub struct Layer {
     pub map: Rc<StateMap>,

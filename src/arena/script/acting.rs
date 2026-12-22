@@ -1991,6 +1991,22 @@ mod tests {
     }
 
     #[test]
+    fn an_enemys_projectile_hits_the_player_and_a_teammates_passes() {
+        for (kind, left) in [("enemy", 88.), ("teammate", 100.)] {
+            let (mut w, mut assets) = world();
+            w.player_health = 100.;
+            w.ents[w.player].origin = vec3(300., 0., 0.);
+            w.rounds.insert("models/projectile/bolt.tik".into(), Some(super::super::arsenal::Round { speed: 1000., direct: 12., ..Default::default() }));
+            let shooter = cast(&mut w, &mut assets, &[("idle", 4)], kind, None);
+            super::super::arsenal::launch(&mut w, &mut assets, "models/projectile/bolt.tik", vec3(0., 0., 56.), Vec3::X, shooter);
+            for _ in 0..30 {
+                super::super::arsenal::tick_flying(&mut w, &mut assets, None, 1. / 30.);
+            }
+            assert_eq!(w.player_health, left, "from a {kind}");
+        }
+    }
+
+    #[test]
     fn a_group_order_reaches_its_group_and_no_one_else() {
         use super::super::vm::Host;
         let (mut w, mut assets) = world();

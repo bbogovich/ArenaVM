@@ -941,6 +941,15 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
     });
 }
 
+/// How far along its way a projectile meets the player's body, if it does. The player's own and
+/// their side's pass by, as their side's bullets do (assumed).
+fn reaches_player(world: &World, owner: usize, at: Vec3, direction: Vec3) -> Option<f32> {
+    let ours = owner == world.player || world.ents.get(owner).and_then(|e| e.actor.as_ref()).is_some_and(|a| matches!(a.actor_type.as_str(), "teammate" | "friend"));
+    let feet = world.ents.get(world.player)?.origin;
+    let (lo, hi) = super::brain::TARGET_BOX;
+    (!ours).then(|| ray_box(at, direction, feet + lo, feet + hi)).flatten()
+}
+
 /// Move what's in the air, and let it go off when it hits something.
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
@@ -951,7 +960,11 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         let step = shot.velocity * dt;
         let length = step.length();
         let direction = step.normalize_or_zero();
-        let (reach, who) = trace(world, solid, shot.at, direction, length.max(1.), shot.owner);
+        let (mut reach, mut who) = trace(world, solid, shot.at, direction, length.max(1.), shot.owner);
+        // `trace` finds characters and things that break; the player is neither.
+        if let Some(t) = reaches_player(world, shot.owner, shot.at, direction).filter(|t| *t <= length && *t <= reach) {
+            (reach, who) = (t, Some(world.player));
+        }
         if reach < length || who.is_some() {
             // The face it hit, for the explosion's and the mark's orientation.
             let wall = if who.is_none() { solid.map(|s| s.shot_sweep(shot.at, shot.at + direction * (reach + 2.), Vec3::ZERO)).filter(|t| t.fraction < 1.).map(|t| t.normal) } else { None };
