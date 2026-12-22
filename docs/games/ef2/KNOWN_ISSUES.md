@@ -253,6 +253,12 @@ Each level note has its own status section with what its staged check showed.
   node, and `scale` was ignored (over 200 uses in 36 scripts: ships and planets that grow or
   shrink in scenes, larger aliens, explosions). Seen working in m1l3 only; the other levels haven't
   been looked at since. That a model definition's own `scale` doesn't size its effects is assumed.
+- Fixed (December 2026): level surfaces, props and characters were drawn from behind as well as from
+  the front, so a scene camera placed behind a wall or console filmed its back (m8l1a's shuttle
+  scene, where Korban speaks). Only the side a material's `cull` asks for is drawn now, as in the
+  original; terrain is turned to the side its stored normals point to. Pictures of 14 levels in
+  three directions, before and after, lost nothing; the rest haven't been compared. Alice's data
+  still draws both sides, untried.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

@@ -30,6 +30,29 @@ pub use billboard_check::check as check_billboards;
 
 pub(crate) const BLEND_COUNT: usize = 109;
 
+/// The side of a surface to draw. Sky models always keep to their material's; elsewhere it depends
+/// on the game. Sprites turn to face the viewer, so they have no hidden side.
+fn shown_side(spec: Option<&texture::MaterialSpec>, sky_model: bool) -> crate::materials::FaceSide {
+    use crate::materials::{Deform, FaceSide};
+    let sprite = spec.is_some_and(|s| s.deforms.iter().any(|d| matches!(d, Deform::Sprite(_))));
+    if !sky_model && (sprite || !crate::games::active().one_sided) {
+        return FaceSide::Both;
+    }
+    spec.map_or(FaceSide::Front, |s| s.face_side)
+}
+
+/// Terrain tiles hold no triangles of their own: give them the clockwise front other surfaces have,
+/// on the side their stored normals point to, whether ground or ceiling.
+fn wind_by_normals(vertices: &[crate::bsp::MapVertex], indices: &mut [u16]) {
+    for t in indices.chunks_exact_mut(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| &vertices[i as usize]);
+        let up = (b.position - a.position).cross(c.position - a.position);
+        if up.dot(a.normal + b.normal + c.normal) > 0. {
+            t.swap(1, 2);
+        }
+    }
+}
+
 /// The batches that draw one placed model, posed where it stands.
 #[allow(clippy::too_many_arguments)]
 fn placement_batches(
@@ -79,11 +102,7 @@ fn placement_batches(
             name: surface.name.clone(),
             overlay: false,
             normals_ready: false,
-            face_side: if placement.sky {
-                spec.map_or(crate::materials::FaceSide::Front, |s| s.face_side)
-            } else {
-                crate::materials::FaceSide::Both
-            },
+            face_side: shown_side(spec, placement.sky),
             motion: motion.clone(),
             full_indices: surface.indices.clone(),
             parts: Vec::new(),
@@ -1404,9 +1423,12 @@ impl Scene {
                 {
                     continue;
                 }
-                let (vertices, indices) = map.triangulate(surface);
+                let (vertices, mut indices) = map.triangulate(surface);
                 if indices.is_empty() {
                     continue;
+                }
+                if surface.kind == crate::bsp::TERRAIN {
+                    wind_by_normals(&vertices, &mut indices);
                 }
                 let min = vertices
                     .iter()
@@ -1461,7 +1483,7 @@ impl Scene {
                         name: String::new(),
                         overlay: false,
                 normals_ready: false,
-                        face_side: crate::materials::FaceSide::Both,
+                        face_side: shown_side(spec, false),
                         motion: None,
                         full_indices: Vec::new(),
                         parts: Vec::new(),
@@ -1970,7 +1992,7 @@ impl Scene {
                 overlay: false,
                 normals_ready: false,
                 live: Some(handle),
-                face_side: crate::materials::FaceSide::Both,
+                face_side: shown_side(spec.as_ref(), false),
                 motion: None,
                 full_indices: surface.indices.clone(),
                 parts: Vec::new(),
@@ -2755,6 +2777,19 @@ pub async fn check_depth() -> Result<()> {
 #[cfg(test)]
 mod billboard_tests {
     use super::*;
+
+    #[test]
+    fn terrain_shows_the_side_its_normals_point_to() {
+        let corner = |x: f32, y: f32, z: f32| crate::bsp::MapVertex { position: vec3(x, y, 0.), normal: vec3(0., 0., z), uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4] };
+        for z in [1., -1.] {
+            let tile = [corner(0., 0., z), corner(1., 0., z), corner(0., 1., z)];
+            let mut indices = [0, 1, 2];
+            wind_by_normals(&tile, &mut indices);
+            let points = indices.map(|i| tile[i as usize].position);
+            assert!(crate::materials::FaceSide::Front.visible(points, vec3(0., 0., z * 9.)));
+            assert!(!crate::materials::FaceSide::Front.visible(points, vec3(0., 0., z * -9.)));
+        }
+    }
 
     #[test]
     fn leading_lightmap_keeps_opaque_destination_before_clock_detail_and_glow() {
