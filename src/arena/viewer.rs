@@ -142,6 +142,20 @@ async fn show_loading(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, map: &
 
 /// Load a level for the player to arrive in. `name` may end in `$spot`, the player start to
 /// arrive at.
+/// Seed the random numbers afresh, for scripts and all else. The original does so at each level's
+/// start, with a number its engine passes in (gamex86.dll `InitGame`, `0x10209986`); that the number
+/// comes from the clock, and that loading a saved game counts as a start, are assumed.
+/// `ARENAVM_SEED=<number>` gives the same one each time, for checks.
+fn seed_random(level: &mut Level) {
+    let given = std::env::var("ARENAVM_SEED").ok().and_then(|s| s.trim().parse::<u32>().ok());
+    let clock = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.as_nanos() as u32);
+    let seed = given.unwrap_or_else(clock);
+    macroquad::rand::srand(seed.into());
+    if let Some(vm) = &mut level.vm {
+        vm.seed(seed);
+    }
+}
+
 fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let (name, spot) = name.split_once('$').unwrap_or((name, ""));
     let scene = load(assets, name)?;
@@ -152,6 +166,7 @@ fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     apply_collision(&mut level);
     let (eye, _) = arrival;
     level.player = Player::spawn(&level.scene.world, eye);
+    seed_random(&mut level);
     dress_new_bodies(&mut level, assets);
     crate::arena::script::acting::tick(&mut level.world, assets, Some(&level.scene.world), eye, 0.);
     Ok(level)
@@ -1734,6 +1749,7 @@ fn return_to(level: &mut Level, assets: &mut Assets, save: &crate::arena::script
 
 fn restore(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::savestate::Save, camera: &mut Camera) {
     crate::arena::script::savestate::apply(save, &mut level.world, level.vm.as_mut(), assets);
+    seed_random(level);
     for (door, state) in level.movers.doors.iter_mut().zip(&save.doors) {
         door.position = state.0;
         door.set_state(state.1, state.2);

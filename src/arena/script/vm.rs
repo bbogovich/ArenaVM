@@ -261,6 +261,11 @@ impl Vm {
         self.begin(function, Vec::new(), current);
         true
     }
+    /// Start the random numbers over from `seed`.
+    pub fn seed(&mut self, seed: u32) {
+        // Mixed, so that near seeds part at once; the generator never leaves zero.
+        self.rng = (seed ^ 0x2545_F491).wrapping_mul(0x9E37_79B1).max(1);
+    }
     fn random(&mut self) -> f32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 17;
@@ -561,6 +566,21 @@ mod tests {
         }
         host.log
     }
+    #[test]
+    fn a_seed_repeats_its_numbers_and_another_gives_others() {
+        let mut vm = Vm::new(program("void main() { }"));
+        let mut draw = |seed: u32| {
+            vm.seed(seed);
+            (0..8).map(|_| vm.random()).collect::<Vec<_>>()
+        };
+        let first = draw(1);
+        assert_eq!(first, draw(1));
+        assert_ne!(first, draw(2));
+        // The one seed that mixes to nothing still gives numbers that change.
+        let none = draw(0x2545_F491);
+        assert_ne!(none[0], none[1]);
+    }
+
     #[test]
     fn arithmetic_precedence_strings_and_vectors() {
         let log = run(r#"void main() { float a = 2 + 3 * 4; string s = "v" + a; vector v = '1 2 3' * 2; note(a, s, v); }"#, 1);
