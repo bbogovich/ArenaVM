@@ -1970,6 +1970,22 @@ mod tests {
     }
 
     #[test]
+    fn a_script_sends_a_projectile_straight_at_its_target() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        w.rounds.insert("models/projectile/bolt.tik".into(), Some(super::super::arsenal::Round { speed: 500., ..Default::default() }));
+        let turret = w.add_named(Ent { name: "turret".into(), class: "script_model".into(), origin: vec3(0., 0., 100.), ..Default::default() });
+        let _mark = w.add_named(Ent { name: "mark".into(), class: "script_origin".into(), origin: vec3(300., 400., 100.), ..Default::default() });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let words = |target: &str| [Value::Str("models/projectile/bolt.tik".into()), Value::Str(target.into()), Value::Float(70.)];
+        binding.command(None, Some(turret), "projectileattackentity", &words("$nobody"));
+        binding.command(None, Some(turret), "projectileattackentity", &words("$mark"));
+        assert_eq!(w.flying.len(), 1, "no target, no projectile");
+        assert!(w.flying[0].velocity.distance(vec3(300., 400., 0.)) < 0.01, "{:?}", w.flying[0].velocity);
+        assert_eq!(w.flying[0].owner, turret);
+    }
+
+    #[test]
     fn a_group_order_reaches_its_group_and_no_one_else() {
         use super::super::vm::Host;
         let (mut w, mut assets) = world();

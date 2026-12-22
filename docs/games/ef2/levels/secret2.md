@@ -47,8 +47,9 @@ them here.
   5 seconds and stops at 50 seconds with no triggers left and 3 threads waiting: `beginStage1`
   (waiting for the first fighter's three hits), its beam loop `moveLight`, and the ammunition loop.
   The check doesn't shoot.
-- `projectileAttackEntity` and `followpath` are on ArenaVM's list of commands left for a later
-  phase (`src/arena/script/world.rs`), so the fighters neither fire nor fly their paths yet.
+- `projectileAttackEntity` launches the fighters' projectiles (December 2026, unit test only; not
+  played here). `followpath` is on ArenaVM's list of commands left for a later phase
+  (`src/arena/script/world.rs`); whether the fighters fly their paths has not been re-checked.
 - Not hand-tested on 0.8.4. For the menu, see [`secret1`](secret1.md#arenavm-status).
 
 ## Sources

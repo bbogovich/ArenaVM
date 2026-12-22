@@ -396,7 +396,7 @@ const LATER: &[&str] = &[
     "follow_actor", "attack", "aggressive", "immortal",
     "followpath",
     "settalkwatchmode", "setdialogmode", "setactorflag", "archetype",
-    "immobilize", "health", "gethealth", "projectileattackentity", "pushable",
+    "immobilize", "health", "gethealth", "pushable",
     "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
@@ -858,6 +858,12 @@ impl World {
             }
         }
         Vec3::ZERO
+    }
+    /// The point a scripted projectile is sent at: a body's middle, or a thing's origin (assumed;
+    /// the DLL's field at `+0xf4` could be either).
+    fn middle_of(&self, id: usize) -> Vec3 {
+        let e = &self.ents[id];
+        if id == self.player || e.actor.as_ref().is_some_and(|a| a.rig.is_actor()) { e.origin + Vec3::Z * 48. } else { e.origin }
     }
     /// Everyone in the same group as `id` (`setgroupid`, `groupnumber`), itself included; just
     /// itself when it has no group.
@@ -2639,6 +2645,18 @@ impl Binding<'_> {
             "killthread" | "groupdeaththread" | "setgroupid" | "setnodeid" => {
                 let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
                 world.ents[id].keys.insert(name.to_owned(), value);
+                done
+            }
+            // `projectileattackentity ( tiki , target [, angle , life] )`: a projectile straight at
+            // the target. gamex86.dll's handler (`0x101ddfcc`) reads only the first two
+            // arguments; the angle and life scripts give do nothing.
+            "projectileattackentity" => {
+                let Some(target) = entity_arg(world, args.get(1)).filter(|t| *t != id && !world.ents[*t].removed) else { return done };
+                let (from, to) = (world.ents[id].origin, world.middle_of(target));
+                let ahead = (to - from).normalize_or_zero();
+                if ahead != Vec3::ZERO {
+                    super::arsenal::launch(world, self.assets, &text(a), from, ahead, id);
+                }
                 done
             }
             // The same group as `setgroupid` (one handler, gamex86.dll `0x10102ca8`). Definitions
