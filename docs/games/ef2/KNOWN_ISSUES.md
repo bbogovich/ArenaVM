@@ -290,8 +290,11 @@ Each level note has its own status section with what its staged check showed.
   never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
   not watched yet. The effects maps place themselves (about 900: steam, sparks, fires, energy beams)
-  run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Not done:
-  `lensflare` glows. m5l2b's armed tripwire beams hurt (`traceattack`).
+  run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Lens
+  flares show (`flare.rs`): seen on a Borg's eyepiece in m1l1a and m5l2b's tripwires, not yet on Romulan
+  rifles or `fx-sun`. Assumed: they fade out over 2,048 units, their size is a share of the screen's
+  height, and one on a character shows only while it points at the view. Not done: the flares of `dlight`
+  lines, `fullfade`, and flares inside sky rooms. m5l2b's armed tripwire beams hurt (`traceattack`).
 - Fixed (December 2026): `trigger_EntryAndExit` never ran its `entrythread` or `exitthread` (20 in eight levels:
   m5l2b's and m10l2a's room groups, shuttle doors on deck 7 and in m8l1a, m3l1a's door panels, m11l2a's last
   lift). Seen in m5l2b, whose tripwires now arm and kill in half a second; the others not watched.

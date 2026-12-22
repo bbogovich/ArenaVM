@@ -20,6 +20,8 @@ pub struct Fx {
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
     emitters: Vec<Emitter>,
+    /// The game's kinds of lens flare, once one is asked for.
+    flares: Option<BTreeMap<String, Rc<super::flare::Kind>>>,
     /// Lasting effects out of the view's sight, which give nothing off until they can be seen.
     dormant: std::collections::BTreeSet<usize>,
     looked_at: f32,
@@ -227,6 +229,7 @@ pub struct Spawn {
     beam_length: f32,
     spawn_rate: f32,
     start_off: bool,
+    flare: Option<super::flare::Flare>,
 }
 
 impl Default for Spawn {
@@ -263,6 +266,7 @@ impl Default for Spawn {
             beam_length: 4096.,
             spawn_rate: 0.,
             start_off: false,
+            flare: None,
         }
     }
 }
@@ -363,6 +367,11 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
             "beamlength" => s.beam_length = number(0),
             "spawnrate" => s.spawn_rate = number(0),
             "startoff" => s.start_off = true,
+            "lensflare" => {
+                let kinds = world.fx.flares.get_or_insert_with(|| assets.read("global/lensflare1.txt").map(|b| super::flare::parse(&String::from_utf8_lossy(&b))).unwrap_or_default());
+                let kind = rest.first().and_then(|n| kinds.get(&n.to_ascii_lowercase()));
+                s.flare = kind.map(|k| super::flare::Flare { kind: k.clone(), color: vec3(number(1), number(2), number(3)), scale: number(4) });
+            }
             _ => {}
         }
     }
@@ -422,6 +431,8 @@ struct Emitter {
     spawn: Rc<Spawn>,
     on: bool,
     due: f32,
+    /// How much of its flare shows: it fades as something comes between, and back.
+    glow: f32,
 }
 
 /// A frame to spawn in: a place and its forward, left and up.
@@ -686,6 +697,7 @@ pub(super) fn add_emitters(world: &mut World, assets: &mut Assets, defs: &[Emitt
             on: !spawn.start_off,
             spawn: Rc::new(spawn),
             due: 0.,
+            glow: 0.,
         });
     }
 }
@@ -808,6 +820,36 @@ pub fn look(world: &mut World, seen: impl Fn(Vec3, Vec3) -> bool) {
 /// mode, or out of sight. Anything that isn't an effect does.
 fn gives_off(world: &World, id: usize, effect: bool) -> bool {
     !effect || (!world.fx.dormant.contains(&id) && world.render_id(id).is_some())
+}
+
+/// The lens flares on the view now. Walls hide them, and one on a character or a weapon shows only
+/// while its tag points towards the view (assumed: nothing here tests against a model's own body).
+pub fn flares(world: &mut World, solid: Option<&Solid>, lens: &super::flare::Lens, dt: f32) -> Vec<Draw> {
+    let mut out = Vec::new();
+    let mut emitters = std::mem::take(&mut world.fx.emitters);
+    for e in emitters.iter_mut() {
+        let Some(flare) = &e.spawn.flare else { continue };
+        let owner = match e.owner {
+            Owner::Ent(id) => Some(id),
+            Owner::Flying(_) => None,
+        };
+        let shown = e.on && owner.is_none_or(|id| world.arsenal.view_ent != Some(id) && gives_off(world, id, true));
+        let frame = if shown { owner_frame(world, e.owner, e.tag.as_deref()) } else { None };
+        let Some(frame) = frame else {
+            e.glow = 0.;
+            continue;
+        };
+        let strength = flare.strength(lens, frame.at);
+        let effect = owner.is_none_or(|id| world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect));
+        let clear = strength > 0.
+            && (effect || (frame.axes * Vec3::X).dot(lens.eye - frame.at) > 0.)
+            && solid.is_none_or(|s| s.shot_sweep(lens.eye, frame.at, Vec3::ZERO).fraction > 0.99);
+        let step = dt / flare.kind.fade.max(0.001);
+        e.glow = (e.glow + if clear { step } else { -step }).clamp(0., 1.);
+        flare.draws(lens, frame.at, strength * e.glow, &mut out);
+    }
+    world.fx.emitters = emitters;
+    out
 }
 
 /// Move every effect on by `dt`, run the emitters, and let the spent ones go.
@@ -963,7 +1005,7 @@ mod tests {
         let mut world = World::default();
         let id = world.add_named(super::super::world::Ent { class: "effect".into(), actor: Some(Box::new(Actor::new(Rc::new(rig), 1.))), ..Default::default() });
         let spawn = Rc::new(Spawn { shader: "steam".into(), spawn_rate: 100., life: Pick::fixed(9.), ..Default::default() });
-        world.fx.emitters.push(Emitter { name: "steam".into(), owner: Owner::Ent(id), tag: None, kind: "originemitter".into(), spawn, on: true, due: 0. });
+        world.fx.emitters.push(Emitter { name: "steam".into(), owner: Owner::Ent(id), tag: None, kind: "originemitter".into(), spawn, on: true, due: 0., glow: 0. });
         world.time = 1.;
         look(&mut world, |_, _| false);
         tick(&mut world, None, 0.1);

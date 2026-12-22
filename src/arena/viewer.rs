@@ -1204,8 +1204,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // Weapon effects, from the definitions' own sprites and beams, sorted with the rest. Shots
         // are drawn as lines only when nothing else shows them: characters' instant shots.
         crate::arena::script::weather::tick(&mut level.world, &mut assets, Some(&level.scene.world), eye);
-        let (effects, over_hands) = crate::arena::script::fx::draws(&level.world);
+        let (mut effects, over_hands) = crate::arena::script::fx::draws(&level.world);
         let facing = (view.target - view.position).normalize_or_zero();
+        let tall = (fovy * 0.5).tan();
+        let lens = crate::arena::script::flare::Lens { eye, forward: facing, up: view.up, half: vec2(tall * screen_width() / screen_height().max(1.), tall) };
+        effects.extend(crate::arena::script::fx::flares(&mut level.world, Some(&level.scene.world), &lens, real_dt));
         level.scene.draw_effects(&mut assets, eye, facing, time, &effects);
         // Transparent surfaces queue up during the pass and are drawn, sorted, here.
         crate::render_fx::finish();

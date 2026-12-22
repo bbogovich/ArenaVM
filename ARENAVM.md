@@ -475,7 +475,8 @@ none is available here yet.
   an `explosion` or `+sendonce`. Scripts' `hide` and `show` turn them off and on and `anim`
   changes their clip; the definition's own `hide` only means it has no picture of its own
   (assumed). Lasting ones give nothing off while the map's visibility says the view can't see them. Their
-  `earthquake`, `explosionattack`, `doradiusdamage` and `traceattack` (m5l2b's armed tripwires) work. Render effects aren't run, and vertex-animated props that are drawn run
+  `earthquake`, `explosionattack`, `doradiusdamage` and `traceattack` (m5l2b's armed tripwires) work.
+- `lensflare` in an emitter draws the kind of that name in `global/lensflare1.txt` (`flare.rs`). Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in
