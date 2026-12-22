@@ -285,6 +285,11 @@ fire 5
 fire 5
 go -250 10250
 fire 5
+# In stages, shooting: chewers come up the hall once it goes quiet.
+go -250 10100
+fire 4
+go -250 9850
+fire 4
 go -250 9600
 fire 4
 go -800 9550

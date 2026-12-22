@@ -96,6 +96,43 @@ impl Brain {
     }
 }
 
+/// Harm added up over a while (`setdamagethreshold <harm> <seconds>`, no limit on the time below
+/// 0); past the limit it is exceeded and starts again (gamex86.dll `0x102ffa10`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Threshold {
+    limit: f32,
+    window: f32,
+    since: f32,
+    sum: f32,
+    pub exceeded: bool,
+}
+
+impl Threshold {
+    pub fn new(limit: f32, window: f32) -> Self {
+        Self { limit, window, ..Self::default() }
+    }
+    fn restart(&mut self, now: f32) {
+        (self.since, self.sum) = (now, 0.);
+    }
+    pub fn take(&mut self, harm: f32, now: f32) {
+        if self.limit <= 0. {
+            return;
+        }
+        if self.since <= 0. {
+            self.since = now;
+        }
+        if self.window > 0. && now - self.since > self.window {
+            (self.since, self.sum) = (now, harm);
+            return;
+        }
+        self.sum += harm;
+        if self.sum > self.limit {
+            self.exceeded = true;
+            self.restart(now);
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Brain {
     pub master: Option<Layer>,
@@ -109,6 +146,8 @@ pub struct Brain {
     next_think: f32,
     next_look: f32,
     pub hurt: bool,
+    /// Struck at all, whether or not it did harm.
+    pub attacked: bool,
     pub hurt_by_player: bool,
     pub stage: i32,
     pub hurt_bone: String,
@@ -139,6 +178,12 @@ pub struct Brain {
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
     /// next changes state (the game clears its state flags there, gamex86.dll `0x100e9004`).
     pub other_died: bool,
+    /// The projectile last launched its way, and when it may first notice (`INCOMING_PROJECTILE`).
+    pub incoming: Option<(u64, f32)>,
+    /// A hostile projectile came near (`ENEMY_PROJECTILE_CLOSE`), until its machine changes state.
+    pub projectile_close: bool,
+    /// `setdamagethreshold`, for `DAMAGE_THRESHOLD_EXCEEDED`.
+    pub threshold: Threshold,
     /// What it last saw of each character and until when that holds (`SIGHT_RECHECK`).
     sight: std::cell::RefCell<BTreeMap<usize, (f32, bool)>>,
 }
@@ -306,6 +351,17 @@ impl Context<'_> {
         }
         self.command(&order);
     }
+    /// How many others of its group are characters `so`; none if it has no group.
+    fn group_count_others(&self, so: impl Fn(&Actor) -> bool) -> Option<usize> {
+        self.world.ents[self.id].key("setgroupid").filter(|g| !g.is_empty())?;
+        let others = self.world.group_of(self.id).into_iter().filter(|&m| m != self.id);
+        Some(others.filter(|&m| self.world.ents[m].actor.as_ref().is_some_and(|a| a.health > 0. && so(a))).count())
+    }
+    /// The same with itself counted.
+    fn group_count(&self, so: impl Fn(&Actor) -> bool) -> Option<usize> {
+        let me = so(self.actor) as usize;
+        self.group_count_others(so).map(|n| n + me)
+    }
     fn distance_to(&self, other: usize) -> f32 {
         self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
     }
@@ -384,19 +440,7 @@ impl Context<'_> {
         !e.removed && !e.hidden && e.actor.as_ref().is_none_or(|a| a.health > 0.)
     }
     fn is_enemy_of_mine(&self, other: usize) -> bool {
-        if other == self.world.player {
-            return self.actor.actor_type == "enemy";
-        }
-        let Some(them) = self.world.ents[other].actor.as_ref() else { return false };
-        // `flags "+notarget"`: nothing picks it as an enemy (Borg drones a script keeps passive).
-        if them.flag("notarget") {
-            return false;
-        }
-        match self.actor.actor_type.as_str() {
-            "enemy" => matches!(them.actor_type.as_str(), "teammate" | "friend"),
-            "teammate" | "friend" => them.actor_type == "enemy",
-            _ => false,
-        }
+        hostile(self.world, &self.actor.actor_type, other)
     }
     fn look_round(&mut self) {
         if let Some(enemy) = self.brain.enemy {
@@ -471,6 +515,8 @@ impl Context<'_> {
         // Kept, one stray shot would count again at every look and turn a teammate on the player
         // (`TURN_AGAINST_PLAYER` wants eight).
         self.brain.hurt_by_player = false;
+        self.brain.projectile_close = false;
+        self.brain.threshold.exceeded = false;
         self.brain.rolled.clear();
         self.brain.no_path = false;
         if master {
@@ -478,6 +524,7 @@ impl Context<'_> {
         } else {
             self.brain.package = Some(layer);
             self.brain.hurt = false;
+            self.brain.attacked = false;
         }
         // The machine's own walk belongs to the behaviour that started it; a new state ends it.
         // (A walk a script gave is not careful, and goes on.)
@@ -592,6 +639,8 @@ impl Context<'_> {
                 }
             }
             "cleararmoradaptions" => self.world.clear_adaption(),
+            "setdamagethreshold" => self.brain.threshold = Threshold::new(Self::number(&call.args, 0, 0.), Self::number(&call.args, 1, -1.)),
+            "cleardamagethreshold" => self.brain.threshold.restart(self.world.time),
             "useactorweapon" => self.actor.weapon = a.to_ascii_lowercase(),
             "cleartorsoanim" | "resettorso" => self.actor.torso = None,
             "headwatchtarget" => {
@@ -602,7 +651,7 @@ impl Context<'_> {
                 };
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
-            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "setdamagethreshold" | "cleardamagethreshold" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "setmyarmorstatus" | "addtomyarmor" | "weaponanimon" => {}
+            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
             other => {
                 if !self.actor.flag_command(other, &call.args) {
                     self.counted("command", other);
@@ -809,11 +858,21 @@ impl Context<'_> {
                 if let Some(point) = self.enemy_point() {
                     self.face(point);
                 }
-                let weapon_clip = format!("{}_fire", self.actor.weapon);
-                let chosen = if clip.is_empty() { weapon_clip } else { clip.clone() };
+                // No clip named: the swing the weapon's hold gives (`HoldBatleth`'s `Melee`).
+                let weapon = super::acting::weapon_info(self.world, self.assets, self.actor);
+                let chosen = if clip.is_empty() {
+                    let swing = weapon.as_ref().map(|w| w.hold.melee.clone()).filter(|m| !m.is_empty());
+                    swing.unwrap_or_else(|| format!("{}_fire", self.actor.weapon))
+                } else {
+                    clip.clone()
+                };
                 if !self.actor.play(self.assets, &chosen, false) {
-                    self.shoot_now();
-                    self.brain.result = Some(true);
+                    // Nothing to swing it with: it can't strike.
+                    let swung = weapon.is_some_and(|w| w.melee);
+                    if !swung {
+                        self.shoot_now();
+                    }
+                    self.brain.result = Some(!swung);
                 }
             }
             "playanim" => {
@@ -1344,7 +1403,9 @@ impl Context<'_> {
             // While it has an enemy the combat pair applies (gamex86.dll `0x100f9ab0`/`0x100fa150`).
             "FOLLOW_TARGET_OUT_OF_RANGE" => self.distance_to(self.world.player) >= self.follow_ranges().0,
             "WITHIN_FOLLOW_TARGET_MIN_RANGE" => self.distance_to(self.world.player) <= self.follow_ranges().1,
-            "SHOW_PAIN" | "PAIN" | "SMALL_PAIN" | "ATTACKED" => self.brain.hurt,
+            "SHOW_PAIN" | "PAIN" | "SMALL_PAIN" => self.brain.hurt,
+            // Struck, even if its armour took the harm.
+            "ATTACKED" => self.brain.attacked,
             "ATTACKED_BY_PLAYER" => self.brain.hurt_by_player,
             "ACTORTYPE" => self.actor.actor_type.eq_ignore_ascii_case(first),
             "SHOULD_DO_ACTION" => {
@@ -1412,13 +1473,55 @@ impl Context<'_> {
             "TALKING" => self.world.ents[self.id].speaking_until > now,
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
+            // Its argument, if any, is how many seconds away it may be.
+            "INCOMING_PROJECTILE" => {
+                let within = c.args.first().and_then(|a| a.parse().ok());
+                self.brain.incoming.is_some_and(|(shot, from)| now >= from && super::arsenal::bears_on(self.world, self.solid, shot, self.id, within))
+            }
+            "ENEMY_PROJECTILE_CLOSE" => self.brain.projectile_close,
+            "INCOMING_MELEE_ATTACK" => self.brain.enemy == Some(self.world.player) && super::arsenal::swing_reaches(self.world, self.solid, self.id),
+            "DAMAGE_THRESHOLD_EXCEEDED" => self.brain.threshold.exceeded,
+            // Adaptive armour counts as none: its amount is never set (assumed).
+            "HAVE_ARMOR" => self.actor.guard.as_ref().is_some_and(|g| g.amount > 0.),
+            "WEAPON_IS_MELEE" => super::acting::weapon_info(self.world, self.assets, self.actor).is_some_and(|w| w.melee),
+            "CURRENT_NODE_COVERTYPE" => {
+                let kind = self.brain.node.map(|n| self.world.nav.nodes[n].cover.as_str());
+                kind.is_some_and(|k| if k.is_empty() { first.eq_ignore_ascii_case("none") } else { first.eq_ignore_ascii_case(k) })
+            }
+            // Its group's count of one kind, or of those already attacking its enemy
+            // (`attackingenemy`), itself included; true with no group (gamex86.dll `0x1023cbec`,
+            // `0x1023cc8c`).
+            "GROUP_HAS_THIS_NAME_LESS_THAN" => self.group_count(|a| a.type_name.eq_ignore_ascii_case(first)).is_none_or(|n| (n as f32) < number(1, 0.)),
+            "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" => {
+                let enemy = self.brain.enemy;
+                let mine = self.actor.flag("attackingenemy") as usize;
+                let others = self.group_count_others(|a| a.flag("attackingenemy") && a.brain.as_ref().is_some_and(|b| b.enemy == enemy));
+                others.is_none_or(|n| ((n + mine) as f32) < number(0, 0.))
+            }
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "INCOMING_PROJECTILE" | "INCOMING_MELEE_ATTACK" | "ENEMY_PROJECTILE_CLOSE" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "WEAPON_IS_MELEE" | "DAMAGE_THRESHOLD_EXCEEDED" | "HAVE_ARMOR" | "REQUESTED_POSTURE" | "CURRENT_NODE_COVERTYPE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "GROUP_HAS_THIS_NAME_LESS_THAN" | "CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "REQUESTED_POSTURE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
             }
         }
+    }
+}
+
+/// Whether `other` is an enemy to a character of type `mine`.
+pub fn hostile(world: &World, mine: &str, other: usize) -> bool {
+    if other == world.player {
+        return mine == "enemy";
+    }
+    let Some(them) = world.ents.get(other).and_then(|e| e.actor.as_ref()) else { return false };
+    // `flags "+notarget"`: nothing picks it as an enemy (Borg drones a script keeps passive).
+    if them.flag("notarget") {
+        return false;
+    }
+    match mine {
+        "enemy" => matches!(them.actor_type.as_str(), "teammate" | "friend"),
+        "teammate" | "friend" => them.actor_type == "enemy",
+        _ => false,
     }
 }
 
@@ -1517,6 +1620,7 @@ pub fn default_weapon() -> Weapon {
         projectile: String::new(),
         archetype: String::new(),
         bullets: 1,
+        melee: false,
         refire: 0.,
         hold: Hold::default(),
     }
@@ -1536,6 +1640,8 @@ pub struct Hold {
     pub fire: String,
     pub fire_time: (f32, f32),
     pub postfire: String,
+    /// The swing of a weapon that has one (`Melee`).
+    pub melee: String,
     pub shots: u32,
     /// How far across and up a bullet may stray over the weapon's range (`spreadx`, `spready`).
     pub spread: Vec2,
@@ -1560,6 +1666,7 @@ impl Hold {
             fire: Some(clip("Fire")).filter(|c| !c.is_empty()).unwrap_or(plain.fire),
             fire_time: time("FireTimeMin", "FireTimeMax"),
             postfire: clip("PostFire"),
+            melee: clip("Melee"),
             shots: o.number("ShotCount").unwrap_or(0.).max(0.) as u32,
             spread: vec2(o.number("spreadx").unwrap_or(0.), o.number("spready").unwrap_or(0.)),
             initial_spread: o.number("InitialSpreadX").unwrap_or(0.),
@@ -1667,6 +1774,24 @@ mod tests {
     }
 
     #[test]
+    fn a_burst_of_harm_passes_the_threshold_and_a_slow_trickle_does_not() {
+        let mut t = Threshold::new(20., 5.);
+        for (harm, at) in [(15., 1.), (4., 5.), (15., 7.), (5., 8.)] {
+            t.take(harm, at);
+            assert!(!t.exceeded, "at {at}");
+        }
+        t.take(1., 9.);
+        assert!(t.exceeded);
+        let mut slow = Threshold::new(20., -1.);
+        slow.take(15., 1.);
+        slow.take(6., 90.);
+        assert!(slow.exceeded, "no time limit");
+        let mut none = Threshold::default();
+        none.take(500., 1.);
+        assert!(!none.exceeded);
+    }
+
+    #[test]
     fn pre_fire_comes_before_aiming_unless_only_aiming() {
         assert!(first_phase(true, false) == Phase::PreFire);
         assert!(first_phase(true, true) == Phase::Aim);
@@ -1689,11 +1814,12 @@ mod tests {
     #[test]
     fn hold_comes_from_the_weapons_archetype() {
         let g = crate::arena::gameplay::Gameplay::parse(
-            "OBJECT HoldMercPistol Animations\n{\n    string Aim mercpistol_aim\n    float AimTimeMax 0.3\n    float AimTimeMin 0.25\n    string Fire mercpistol_fire\n    float FireTimeMax -1\n    float FireTimeMin -1\n    string PostFire mercpistol_postfire\n    float spreadx 100\n    float spready 100\n    float ShotCount 3\n}\n",
+            "OBJECT HoldMercPistol Animations\n{\n    string Aim mercpistol_aim\n    float AimTimeMax 0.3\n    float AimTimeMin 0.25\n    string Fire mercpistol_fire\n    float FireTimeMax -1\n    float FireTimeMin -1\n    string PostFire mercpistol_postfire\n    float spreadx 100\n    float spready 100\n    float ShotCount 3\n    string Melee mercpistol_whip\n}\n",
         );
         let weapon = Weapon { name: "mercpistol".into(), archetype: "MercPistol".into(), ..default_weapon() };
         let hold = Hold::read(&g, &weapon);
         assert_eq!(hold.aim, "mercpistol_aim");
+        assert_eq!(hold.melee, "mercpistol_whip");
         assert_eq!(hold.aim_time, (0.25, 0.3));
         assert_eq!(hold.fire_time, (-1., -1.));
         assert_eq!(hold.postfire, "mercpistol_postfire");

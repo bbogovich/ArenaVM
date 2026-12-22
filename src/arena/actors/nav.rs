@@ -34,6 +34,8 @@ pub struct Node {
     /// (`setnodeentrythread`, `setnodeexitthread`).
     pub entry_thread: String,
     pub exit_thread: String,
+    /// What it gives cover behind (`setcovertype`): `crate`, `wall` or empty.
+    pub cover: String,
 }
 
 #[derive(Default)]
@@ -78,6 +80,7 @@ impl Nav {
                 helper,
                 id: lookup("nodeid").or_else(|| lookup("setnodeid")).and_then(|v| v.parse().ok()).unwrap_or(0),
                 target: lookup("target").map(|v| v.to_ascii_lowercase()).unwrap_or_default(),
+                cover: lookup("setcovertype").unwrap_or_default().to_ascii_lowercase(),
                 anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
                 priority: lookup("priority").and_then(|v| v.parse().ok()).unwrap_or(0),

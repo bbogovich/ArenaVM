@@ -51,10 +51,14 @@ wait 3
 go 4100 950 crouch
 go 4000 950
 go 3840 882
-# Out of plasma: the burst rifle, then to the barracks junction panel, solved by holding Use.
+# Out of plasma: the burst rifle for the three Romulans past the junction, who come out of cover
+# at anyone busy with its panel; then the panel, solved by holding Use.
 weapon 3
 go 3500 880
+fire 5
+fire 5
 go 3240 800
+fire 5
 face 3198 720 160
 hold 12
 report 16
@@ -136,8 +140,11 @@ go 1152 1760
 fire 6
 report 40
 # The simulation ends: the holodeck fades in and the player stands in it - Picard waits at the exit.
+# Back to the middle first: the hall can be won early, and the steps left over walk off it.
 free
-go -160 4208 scene
+# Through the middle of the exit door: its open leaves leave y 4136 to 4216.
+go 480 4176
+go -160 4176 scene
 skip
 level ent-deck8
 wait 4

@@ -133,6 +133,12 @@ scale had given 3; projectiles don't stray). Measured with `ARENAVM_TRACE_WEAPON
 about 1.7 s between bursts); at m2l2's barracks panel the Romulans' fire fell from about 9 shots a
 second between them to about 1.2.
 
+Melee fighters (December 2026): bat'leth and knife fighters ask how many of their group already
+attack their enemy before closing in, and that question used to be answered wrongly, so they held
+back. `DoAttack` with no clip named plays the weapon's own swing (`Melee` in its `Hold` object,
+`batleth_combo`, one of its numbered clips at random), whose `melee` events do the harm; reading the
+empty name that way comes from the data (derived).
+
 Teammates turn on the player only after eight hits at least 0.75 s apart (`TURN_AGAINST_PLAYER` in
 their state machines), which also fails the mission 8 s later (`failmission`). Until December 2026
 one stray shot was enough: `ATTACKED_BY_PLAYER` stayed set, where the game clears it at each state
@@ -154,33 +160,33 @@ is left out, because holding is what it means.
 
 | Folder | Used by | Behaviours that just hold | Conditions always false | Notes |
 |---|---|---|---|---|
-| `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `NO_PATH`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
-| `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `HAS_THING`, `NO_PATH` | The boss's teleports don't happen. Its disabled and crippled stages can now be reached through the script's `disable` and `cripple` (not yet played through); ARENAVM.md warns bosses won't behave. |
-| `Lurk` | Lurker | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `NO_PATH` | |
-| `Chew` | Chewer | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `INCOMING_PROJECTILE` | |
+| `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
+| `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `HAS_THING` | The boss's teleports don't happen. Its disabled and crippled stages can now be reached through the script's `disable` and `cripple` (not yet played through); ARENAVM.md warns bosses won't behave. |
+| `Lurk` | Lurker | — | — | |
+| `Chew` | Chewer | — | — | |
 | `Bash` | Basher | — | — | |
 | `Crus` | Cruiser turret | — | — | Nothing missing by name. |
-| `Quad` | Quadrupeds | — | `DAMAGE_THRESHOLD_EXCEEDED`, `INCOMING_PROJECTILE` | |
+| `Quad` | Quadrupeds | — | — | |
 | `Pred` | Stalker, crate monster | — | — | |
-| `Cmdr` | Commander | `leaptoenemy` | `DAMAGE_THRESHOLD_EXCEEDED`, `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE` | No leaps. |
+| `Cmdr` | Commander | `leaptoenemy` | — | No leaps. |
 | `Crab` | Crab | — | — | |
 | `CrbBos` | Crab boss (secret2) | — | — | |
 | `Snak` | Snake boss | — | — | Nothing missing by name; its flame attacks are clip effects, which don't run. |
 | `BugMal`, `BugFem`, `BugQen` | Bugs | — | — | |
 | `BugNrm`, `BugExp` | Small bugs | `leaptoenemy` | — | Small bugs never leap at the player. |
 | `Levi` | Leviathan | — | — | |
-| `IdrM6` | M6 Idryll | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
-| `IdrM8` | M8 Idryll | — | `HAVE_ARMOR` | Shield reactions keyed to armour don't trigger. |
-| `KlnM9` | Klingon mercs | — | `CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | |
+| `IdrM6` | M6 Idryll | — | `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
+| `IdrM8` | M8 Idryll | — | — | The raised shield stops hits from the front until its armour is gone (December 2026, seen in m8l1a); the shatter isn't watched. |
+| `KlnM9` | Klingon mercs | — | `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | |
 | `HmnM9` | Human mercs | — | `NOISE_HEARD` | |
 | `AndM9` | Andorian mercs | — | `NOISE_HEARD` | |
-| `NasM9` | Nausicaan | — | `INCOMING_MELEE_ATTACK`, `NOISE_HEARD` | No block or parry. |
+| `NasM9` | Nausicaan | — | `NOISE_HEARD` | Blocks the player's bat'leth swings (December 2026, not yet watched). |
 | `KBKln` | Lurok | — | `NOISE_HEARD` | |
-| `KBRig` | Klingon boss rig | — | `DAMAGE_THRESHOLD_EXCEEDED`, `HAVE_ARMOR`, `HEALTH_PERCENT_IN_RANGE` | Stage changes keyed to these don't happen. Script check also reports `ai package: left_arm` / `right_arm` (8 each, 1 level) not implemented. |
-| `RomM2` | M2 Romulans | — | `CHECK_ENEMY_YAW_RANGE`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | |
-| `RomM10` | M10 Romulans | `investigate`, `usealarm` | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | Alarms aren't raised. |
-| `RomM11` | Empty Crown | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once. The second argument is when the aim stops following (derived); the last three move the aim aside by up to twice their value on each axis, so the first shot can miss on purpose (gamex86.dll `0x10046744`; December 2026). |
-| `InfBos` | Informant boss | `usealarm` | `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE`, `REGION_DAMAGED` | |
+| `KBRig` | Klingon boss rig | — | — | Its shield, damage and repair stages follow its armour (December 2026, not yet watched). Script check also reports `ai package: left_arm` / `right_arm` (8 each, 1 level) not implemented. |
+| `RomM2` | M2 Romulans | — | `ENEMY_CAN_SEE_CURRENT_NODE` | |
+| `RomM10` | M10 Romulans | `investigate`, `usealarm` | `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | Alarms aren't raised. |
+| `RomM11` | Empty Crown | — | `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once. The second argument is when the aim stops following (derived); the last three move the aim aside by up to twice their value on each axis, so the first shot can miss on purpose (gamex86.dll `0x10046744`; December 2026). |
+| `InfBos` | Informant boss | `usealarm` | `REGION_DAMAGED` | |
 
 Other gaps that apply to every enemy:
 

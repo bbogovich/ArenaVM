@@ -32,6 +32,8 @@ pub struct ActorState {
     /// None in saves from before these were read: the definition's own stay.
     #[serde(default)]
     pub modifiers: Option<Vec<crate::arena::actors::DamageModifier>>,
+    #[serde(default)]
+    pub guard: Option<crate::arena::actors::Guard>,
     #[serde(default = "pushable")]
     pub pushable: bool,
     pub actor_type: String,
@@ -236,6 +238,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     max_health: a.max_health,
                     immortal: a.immortal,
                     modifiers: Some(a.modifiers.clone()),
+                    guard: a.guard.clone(),
                     pushable: a.pushable,
                     flags: a.flags.clone(),
                     cone_distance: a.cone_distance,
@@ -409,6 +412,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.immortal = saved.immortal;
         if let Some(modifiers) = &saved.modifiers {
             actor.modifiers.clone_from(modifiers);
+        }
+        if saved.guard.is_some() {
+            actor.guard.clone_from(&saved.guard);
         }
         actor.pushable = saved.pushable;
         actor.flags = saved.flags.clone();

@@ -135,7 +135,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
                                                     # is in its sights, so ammunition isn't wasted. An @file
                                                     # path is read from where the command is given
-    ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom
+    ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour
     ARENAVM_TRACE_WALK=1 arenavm --data <discs> --map <map> --frames N   # what holds up a character walking on its own
     ARENAVM_SEED=7 arenavm --data <discs> --map <map>   # the same random numbers at every level start and load; otherwise they come from the clock
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N

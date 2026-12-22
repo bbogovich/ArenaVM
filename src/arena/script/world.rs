@@ -250,6 +250,8 @@ pub struct World {
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
     pub adaption: super::adapt::Adaption,
     pub(super) shields: Vec<super::adapt::Shield>,
+    /// Hits shield armour stopped since the last frame: their means, where, and facing which way.
+    pub(super) reflections: Vec<(String, Vec3, Vec3)>,
     /// Weapons that don't work on this level (`$world.addbroken`), as the I-Mod while it is jammed.
     pub broken: std::collections::BTreeSet<String>,
     pub deaths: Vec<(usize, Option<String>)>,

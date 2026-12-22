@@ -136,6 +136,8 @@ pub struct Round {
     pub explosion: String,
     /// The mark it leaves on a wall, and its radius.
     pub mark: (String, f32),
+    /// It warns the characters it passes near (`notifyactors`).
+    pub warns: bool,
 }
 
 pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
@@ -154,6 +156,7 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
             "explosionmodel" => explosion = args.first().cloned(),
             "impactmarkshader" => round.mark.0 = args.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default(),
             "impactmarkradius" => round.mark.1 = number,
+            "notifyactors" => round.warns = number != 0.,
             _ => {}
         }
     }
@@ -186,6 +189,8 @@ pub struct Flying {
     pub dies: f32,
     /// Its definition draws it in flight; if not, it's drawn as a small ball.
     pub shown: bool,
+    /// Whoever it was launched at has been told.
+    told: bool,
 }
 
 #[derive(Default)]
@@ -201,6 +206,8 @@ pub struct Arsenal {
     pub view_ent: Option<usize>,
     view_name: String,
     pub ready_at: f32,
+    /// A melee swing is under way until then.
+    pub swing_until: f32,
     pub mode: usize,
     pub eye: Vec3,
     pub forward: Vec3,
@@ -683,6 +690,9 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
     }
     let length = play_view(world, assets, view, names, false);
     world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.3 };
+    if spec.melee {
+        world.arsenal.swing_until = world.arsenal.ready_at;
+    }
     world.arsenal.pay(spec);
     world.arsenal.shots += 1;
     if !view_shoots(world) {
@@ -716,6 +726,9 @@ fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, _held_for
     let names: &[&str] = if mode == 0 { &["fire1", "fire"] } else { &["alternatefire", "fire2"] };
     let length = play_view(world, assets, view, names, false);
     world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.3 };
+    if weapon.modes[mode].melee {
+        world.arsenal.swing_until = world.arsenal.ready_at;
+    }
     world.arsenal.mode = mode;
     world.arsenal.pay(&weapon.modes[mode]);
     world.arsenal.shots += 1;
@@ -968,7 +981,72 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
         round,
         owner,
         dies: time + 10.,
+        told: false,
     });
+}
+
+/// How far ahead a projectile gives warning, how long after its launch, and how near one that
+/// warns (`notifyactors`) has to pass; how far off a melee swing is seen coming (gamex86.dll
+/// `0x10352cac`, `0x100f2840`, `0x1035ac24`, `0x100f228c`).
+const WARN_AHEAD: f32 = 1000.;
+const WARN_AFTER: f32 = 0.1;
+const WARN_NEAR: f32 = 192.;
+const SWING_REACH: f32 = 160.;
+
+/// Tell characters of what's in the air: the one each projectile was launched at, once, and those
+/// a hostile one that warns is near.
+fn warn(world: &mut World, solid: Option<&Solid>) {
+    let mut flying = std::mem::take(&mut world.flying);
+    for shot in &mut flying {
+        if !std::mem::replace(&mut shot.told, true) {
+            let (_, who) = trace(world, solid, shot.at, shot.velocity.normalize_or_zero(), WARN_AHEAD, shot.owner);
+            let when = world.time + WARN_AFTER;
+            if let Some(brain) = who.and_then(|id| world.ents[id].actor.as_mut()).and_then(|a| a.brain.as_mut()) {
+                brain.incoming = Some((shot.id, when));
+            }
+        }
+        if !shot.round.warns {
+            continue;
+        }
+        for id in 0..world.ents.len() {
+            let e = &world.ents[id];
+            if e.removed || e.origin.distance(shot.at) >= WARN_NEAR {
+                continue;
+            }
+            let Some(kind) = e.actor.as_ref().filter(|a| a.ai && a.health > 0.).map(|a| a.actor_type.clone()) else { continue };
+            if super::brain::hostile(world, &kind, shot.owner) {
+                if let Some(brain) = world.ents[id].actor.as_mut().and_then(|a| a.brain.as_mut()) {
+                    brain.projectile_close = true;
+                }
+            }
+        }
+    }
+    world.flying = flying;
+}
+
+/// Whether a line of `range` from `from` meets the character `who` before anything else. Its own
+/// body is measured here: while it thinks, its actor isn't in the world for `trace` to find.
+fn meets(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, who: usize, skip: usize) -> Option<f32> {
+    let feet = world.ents[who].origin;
+    let at = ray_box(from, direction, feet + vec3(-16., -16., 0.), feet + vec3(16., 16., 80.)).filter(|t| *t <= range)?;
+    let (reach, first) = trace(world, solid, from, direction, range, skip);
+    (at <= reach || first == Some(who)).then_some(at)
+}
+
+/// Whether the projectile `shot` is still in the air and will hit `who` as it is heading, `within`
+/// seconds if that's asked.
+pub fn bears_on(world: &World, solid: Option<&Solid>, shot: u64, who: usize, within: Option<f32>) -> bool {
+    let Some(shot) = world.flying.iter().find(|f| f.id == shot) else { return false };
+    let speed = shot.velocity.length().max(1.);
+    meets(world, solid, shot.at, shot.velocity / speed, WARN_AHEAD, who, shot.owner).is_some_and(|t| within.is_none_or(|w| t / speed <= w))
+}
+
+/// Whether the player is swinging a melee weapon at `who`. Only the player's swings are marked in
+/// the data (`meleeattackstart` in Munro's torso states); one lasts until the weapon is ready again
+/// (assumed).
+pub fn swing_reaches(world: &World, solid: Option<&Solid>, who: usize) -> bool {
+    let a = &world.arsenal;
+    world.time < a.swing_until && meets(world, solid, a.eye, a.forward, SWING_REACH, who, world.player).is_some()
 }
 
 /// How far along its way a projectile meets the player's body, if it does. The player's own and
@@ -983,6 +1061,7 @@ fn reaches_player(world: &World, owner: usize, at: Vec3, direction: Vec3) -> Opt
 /// Move what's in the air, and let it go off when it hits something.
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
+    warn(world, solid);
     let mut flying = std::mem::take(&mut world.flying);
     let mut blasts = Vec::new();
     flying.retain_mut(|shot| {

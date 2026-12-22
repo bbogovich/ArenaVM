@@ -274,6 +274,8 @@ pub struct Actor {
     pub cone_distance: f32,
     /// `damagemodifier`: whose harm, or what kind, counts for more or less.
     pub modifiers: Vec<DamageModifier>,
+    /// `armor "ShieldArmor"`.
+    pub guard: Option<Guard>,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
@@ -313,6 +315,54 @@ pub const FLAG_ALIASES: &[(&str, &str)] = &[
     ("in_alcove", "inalcove"),
 ];
 
+/// Shield armour (`armor "ShieldArmor"`): while some is left it takes a hit's whole harm on
+/// itself; the hit that uses it up goes through (gamex86.dll `0x10125c60`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Guard {
+    pub amount: f32,
+    /// Raised (`setmyarmorstatus`).
+    pub up: bool,
+    /// How much of a stopped hit still harms (`setmyarmormultiplier`).
+    pub multiplier: f32,
+    /// The bearings, from the way it faces, that it covers (`usearmordirection`); all if none.
+    pub cover: Option<(f32, f32)>,
+    /// Kinds of harm it doesn't stop (`noprotection`).
+    pub open_to: Vec<String>,
+}
+
+impl Guard {
+    fn read(server: &[(String, Vec<String>)]) -> Option<Self> {
+        let is = |a: Option<&String>, word: &str| a.is_some_and(|a| a.eq_ignore_ascii_case(word));
+        server.iter().find(|(c, a)| c == "armor" && is(a.first(), "ShieldArmor"))?;
+        let mut guard = Self { amount: 0., up: true, multiplier: 0., cover: None, open_to: vec!["suicide".into()] };
+        for (_, args) in server.iter().filter(|(c, _)| c == "armorcommand") {
+            let number = |i: usize| args.get(i).and_then(|a| a.parse::<f32>().ok());
+            if is(args.first(), "noprotection") {
+                guard.open_to.extend(args.get(1).map(|a| a.to_ascii_lowercase()));
+            } else if is(args.first(), "usearmordirection") {
+                guard.cover = number(1).zip(number(2));
+            }
+        }
+        Some(guard)
+    }
+    /// What gets through of a hit from `bearing` degrees off the way it faces, and whether it was
+    /// stopped.
+    pub fn take(&mut self, amount: f32, means: &str, bearing: f32) -> (f32, bool) {
+        if !self.up || amount <= 0. || self.amount <= 0. || self.open_to.iter().any(|m| m.eq_ignore_ascii_case(means)) {
+            return (amount, false);
+        }
+        if self.cover.is_some_and(|(lo, hi)| bearing < lo || bearing > hi) {
+            return (amount, false);
+        }
+        self.amount = (self.amount - amount).max(0.);
+        if self.amount <= 0. {
+            (amount, false)
+        } else {
+            (amount * self.multiplier, true)
+        }
+    }
+}
+
 impl Actor {
     /// A command that sets or clears named flags. False if `name` isn't one.
     pub fn flag_command(&mut self, name: &str, args: &[String]) -> bool {
@@ -333,6 +383,16 @@ impl Actor {
             }
         } else if name == "damagemodifier" {
             self.modifiers.extend(DamageModifier::read(args));
+        } else if matches!(name.as_str(), "addtomyarmor" | "setmyarmoramount" | "setmyarmorstatus" | "setmyarmormultiplier") {
+            // Means nothing to one with no such armour.
+            let Some(guard) = &mut self.guard else { return true };
+            let number = args.first().and_then(|a| a.trim().parse::<f32>().ok()).unwrap_or(0.);
+            match name.as_str() {
+                "addtomyarmor" => guard.amount += number,
+                "setmyarmoramount" => guard.amount = number,
+                "setmyarmorstatus" => guard.up = on(args.first()),
+                _ => guard.multiplier = number,
+            }
         } else if name == "setcheckconeoffiredistance" {
             if let Some(d) = args.first().and_then(|a| a.trim().parse().ok()) {
                 self.cone_distance = d;
@@ -400,6 +460,7 @@ impl Actor {
             flags: BTreeSet::new(),
             cone_distance: CONE_DISTANCE,
             modifiers: Vec::new(),
+            guard: Guard::read(&rig.server),
             statemap: String::new(),
             tendencies: BTreeMap::new(),
             weapons: Vec::new(),

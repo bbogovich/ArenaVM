@@ -227,3 +227,6 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): the player stuck in mid-air at an edge, seen at m3l2's first crawl tube
   door. Jumping there caught Alice's ledge grab, which EF2 doesn't have (its player has no such
   states or clips); only Alice grabs ledges now.
+- `m4l1a` is harder since enemies dodge, group up and come out of cover as their scripts say
+  (December 2026): two of six replays from the bay save reach `m4l1b`, four of six before. The
+  deaths are in several places (the cart ride, the locker hall), each bite as before.

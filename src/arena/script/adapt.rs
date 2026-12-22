@@ -122,6 +122,31 @@ impl World {
     }
 }
 
+impl World {
+    /// What is left of a hit on one behind shield armour; where it was stopped, the weapon's
+    /// `ReflectionModel` shows. The hit comes from where whoever struck stands.
+    pub fn through_guard(&mut self, actor: &mut Actor, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) -> f32 {
+        let Some(guard) = &mut actor.guard else { return amount };
+        let here = self.ents[target].origin;
+        let source = from.and_then(|f| self.ents.get(f)).map(|e| e.origin).or(point);
+        let bearing = source.map_or(0., |s| {
+            let d = s - here;
+            (d.y.atan2(d.x).to_degrees() - actor.facing + 180.).rem_euclid(360.) - 180.
+        });
+        let (left, stopped) = guard.take(amount, means, bearing);
+        // ARENAVM_TRACE_HURT: hits on shield armour too.
+        if std::env::var_os("ARENAVM_TRACE_HURT").is_some() {
+            println!("shield {:.2} #{target} {} {amount:.1} by {means:?} from {bearing:.0} degrees: {left:.1} through, {:.0} left", self.time, self.ents[target].name, guard.amount);
+        }
+        if stopped {
+            let body = here + Vec3::Z * 48.;
+            let toward = source.map_or(Vec3::Z, |s| (s - here).normalize_or(Vec3::Z));
+            self.reflections.push((means.to_ascii_lowercase(), point.unwrap_or(body + toward * 24.), toward));
+        }
+        left
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +207,32 @@ mod tests {
         next.time = 3.5;
         assert_eq!(next.through_adaptive(&drone, 2, 5., Some(1), "phaser", None), 0.);
         assert_eq!(next.through_adaptive(&drone, 2, 5., Some(1), "vaporize", None), 5.);
+    }
+
+    #[test]
+    fn a_shield_takes_hits_from_the_front_until_its_armour_runs_out() {
+        let (mut w, _) = world();
+        let mut rig = Rig::fixture(&[("idle", 4)]);
+        let words = |s: &str| s.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        rig.server.push(("armor".into(), words("ShieldArmor")));
+        rig.server.push(("armorcommand".into(), words("noprotection imod_primary")));
+        rig.server.push(("armorcommand".into(), words("usearmordirection -80 80")));
+        let mut actor = Actor::new(Rc::new(rig), 1.);
+        w.ents[2].origin = Vec3::ZERO;
+        w.ents[0].origin = Vec3::X * 100.;
+        let mut hit = |actor: &mut Actor, amount: f32, means: &str| w.through_guard(actor, 2, amount, Some(0), means, None);
+        assert_eq!(hit(&mut actor, 20., "phaser"), 20., "no armour yet");
+        actor.flag_command("addtomyarmor", &words("50"));
+        assert_eq!(hit(&mut actor, 20., "phaser"), 0.);
+        assert_eq!(hit(&mut actor, 20., "imod_primary"), 20.);
+        actor.facing = 180.;
+        assert_eq!(hit(&mut actor, 20., "phaser"), 20., "from behind");
+        actor.facing = 0.;
+        actor.flag_command("setmyarmorstatus", &words("0"));
+        assert_eq!(hit(&mut actor, 20., "phaser"), 20., "lowered");
+        actor.flag_command("setmyarmorstatus", &words("1"));
+        assert_eq!(hit(&mut actor, 30., "phaser"), 30., "the last of it");
+        assert_eq!(actor.guard.as_ref().unwrap().amount, 0.);
+        assert_eq!(w.reflections.len(), 1);
     }
 }

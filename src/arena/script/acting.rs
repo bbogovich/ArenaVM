@@ -35,6 +35,8 @@ pub struct Weapon {
     pub archetype: String,
     /// Bullets in each shot (a shotgun's pellets).
     pub bullets: u32,
+    /// It is swung, not shot (`firetype melee`).
+    pub melee: bool,
     /// How long its own firing clip runs: it can't fire again until that ends.
     pub refire: f32,
     pub hold: super::brain::Hold,
@@ -90,6 +92,7 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
                     }
                     "projectile" => weapon.projectile = value.replace('\\', "/").to_ascii_lowercase(),
                     "bulletcount" => weapon.bullets = value.parse().unwrap_or(1),
+                    "firetype" => weapon.melee = value.eq_ignore_ascii_case("melee"),
                     _ => {}
                 }
             }
@@ -225,6 +228,7 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
                 ("followrange", Some(v)) => brain.follow_range.0 = v,
                 ("followrangemin", Some(v)) => brain.follow_range.1 = v,
                 ("visiondistance", Some(v)) => brain.vision = v,
+                ("setdamagethreshold", Some(v)) => brain.threshold = super::brain::Threshold::new(v, args.get(1).and_then(|a| a.parse().ok()).unwrap_or(-1.)),
                 _ => {}
             }
         }
@@ -955,6 +959,12 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     for shield in std::mem::take(&mut world.shields) {
         super::fx::shield(world, shield);
     }
+    for (means, at, toward) in std::mem::take(&mut world.reflections) {
+        let named = |kind: &str| world.gameplay.object(&format!("ReflectionModel-{kind}")).and_then(|o| o.text("ModelName")).map(str::to_owned);
+        if let Some(effect) = named(&means).or_else(|| named("default")) {
+            super::fx::burst(world, assets, &effect, at, toward);
+        }
+    }
     run_spawners(world, assets);
     super::arsenal::tick_flying(world, assets, solid, dt);
     super::arsenal::tick_pickups(world, assets);
@@ -1371,6 +1381,7 @@ impl World {
         if super::adapt::adapts(&actor) {
             amount = self.through_adaptive(&actor, target, amount, from, means, point);
         }
+        amount = self.through_guard(&mut actor, target, amount, from, means, point);
         if !actor.immortal {
             actor.health -= amount;
         }
@@ -1383,9 +1394,11 @@ impl World {
         if let Some(brain) = &mut actor.brain {
             // It knows it was attacked even when that did nothing, but shows no pain (assumed).
             brain.hurt |= amount > 0. || asked <= 0.;
+            brain.attacked = true;
             brain.hurt_by_player |= by_player;
             brain.hurt_bone = bone.unwrap_or_default();
             brain.hurt_means = means.to_ascii_lowercase();
+            brain.threshold.take(amount, self.time);
             if brain.enemy.is_none() && !own_side {
                 brain.enemy = from;
             }
@@ -2115,6 +2128,38 @@ mod tests {
             }
             assert_eq!(w.player_health, left, "from a {kind}");
         }
+    }
+
+    #[test]
+    fn a_projectile_warns_who_it_is_heading_for_and_who_it_passes() {
+        use super::super::arsenal::{bears_on, launch, tick_flying, Round};
+        let (mut w, mut assets) = world();
+        w.rounds.insert("models/projectile/bolt.tik".into(), Some(Round { speed: 1000., warns: true, ..Default::default() }));
+        let ids = [vec3(600., 0., 0.), vec3(100., 150., 0.), vec3(100., 300., 0.), vec3(100., -100., 0.)].map(|at| {
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+            w.ents[id].origin = at;
+            let actor = w.ents[id].actor.as_mut().unwrap();
+            (actor.brain, actor.ai) = (Some(Default::default()), true);
+            id
+        });
+        w.ents[ids[3]].actor.as_mut().unwrap().actor_type = "teammate".into();
+        let player = w.player;
+        launch(&mut w, &mut assets, "models/projectile/bolt.tik", vec3(0., 0., 56.), Vec3::X, player);
+        tick_flying(&mut w, &mut assets, None, 0.05);
+        let told = |w: &World, id: usize| w.ents[id].actor.as_ref().unwrap().brain.as_ref().map(|b| (b.incoming.is_some(), b.projectile_close)).unwrap();
+        assert_eq!(ids.map(|id| told(&w, id)), [(true, false), (false, true), (false, false), (false, false)]);
+        let shot = w.flying[0].id;
+        assert!(bears_on(&w, None, shot, ids[0], None) && !bears_on(&w, None, shot, ids[1], None));
+        assert!(!bears_on(&w, None, shot, ids[0], Some(0.2)) && bears_on(&w, None, shot, ids[0], Some(0.6)));
+        w.ents[ids[0]].origin.y = 60.;
+        assert!(!bears_on(&w, None, shot, ids[0], None), "stepped out of its way");
+        // A swing is seen coming within 160 units, while it lasts.
+        (w.arsenal.eye, w.arsenal.forward) = (vec3(500., 60., 56.), Vec3::X);
+        assert!(!super::super::arsenal::swing_reaches(&w, None, ids[0]));
+        w.arsenal.swing_until = w.time + 1.;
+        assert!(super::super::arsenal::swing_reaches(&w, None, ids[0]));
+        w.arsenal.eye.x = 400.;
+        assert!(!super::super::arsenal::swing_reaches(&w, None, ids[0]));
     }
 
     #[test]
