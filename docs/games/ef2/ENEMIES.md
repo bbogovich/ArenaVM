@@ -198,7 +198,10 @@ Other gaps that apply to every enemy:
 - Pain reactions are mostly missing: `PAIN`-type conditions are true only after a hit, and
   bone, region and damage-type conditions are false (ARENAVM.md).
 - Health and `visiondistance` come from the `archetype` in `gameplay.gdb` (the Stalker has 1800,
-  not its TIKI's 40). Its `fov`, `playerhatemodifier` and per-damage-type `PainChance` aren't used.
+  not its TIKI's 40). Its `fov` is used too (December 2026):
+  the whole angle, 360 meaning all round, and 150 when nothing gives one (gamex86.dll `0x101195ac`).
+  Most entries say 360, so those enemies notice the player behind them; the Romulan guards have 75
+  to 120. `playerhatemodifier` and per-damage-type `PainChance` aren't used.
 - `damagemodifier` scales harm by who did it (`actortype`, `targetname`, `name`, `tikiname`,
   `group`) or by its `damagetype`, since December 2026 (gamex86.dll event `0x104d8a40`); most
   friends take none from the player. Its last two arguments, for pain, aren't used. A friend shot

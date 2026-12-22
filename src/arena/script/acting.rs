@@ -228,12 +228,16 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
                 ("followrange", Some(v)) => brain.follow_range.0 = v,
                 ("followrangemin", Some(v)) => brain.follow_range.1 = v,
                 ("visiondistance", Some(v)) => brain.vision = v,
+                ("fov", Some(v)) => brain.fov = v,
                 ("setdamagethreshold", Some(v)) => brain.threshold = super::brain::Threshold::new(v, args.get(1).and_then(|a| a.parse().ok()).unwrap_or(-1.)),
                 _ => {}
             }
         }
         if let Some(v) = archetype.as_ref().and_then(|o| o.number("visiondistance")) {
             actor.brain.as_mut().expect("just made").vision = v;
+        }
+        if let Some(v) = archetype.as_ref().and_then(|o| o.number("fov")) {
+            actor.brain.as_mut().expect("just made").fov = v;
         }
     }
     actor.skin(None, 0., false);

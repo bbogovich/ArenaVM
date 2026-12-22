@@ -26,9 +26,9 @@ const PLAYER_CONE_DISTANCE: f32 = 128.;
 /// How far it can see if nothing sets otherwise (`visiondistance`), capped by the level's far
 /// plane (gamex86.dll sensory constructor `0x10119edc`: 1536).
 const VISION: f32 = 1536.;
-/// Half its field of view, in degrees, measured flat from the way its body faces (the same
-/// constructor: 150 degrees in all; the test is `0x101195ac`).
-const HALF_FOV: f32 = 75.;
+/// Its whole field of view, in degrees, when its data gives none (`fov`); measured flat from the
+/// way its body faces (the same constructor; the test is `0x101195ac`).
+const FOV: f32 = 150.;
 /// Where a target is looked at: its middle, and failing that its top (assumed heights for a body
 /// box from the feet).
 const TARGET_MIDDLE: Vec3 = vec3(0., 0., 40.);
@@ -154,6 +154,7 @@ pub struct Brain {
     pub hurt_means: String,
     node: Option<usize>,
     pub vision: f32,
+    pub fov: f32,
     pub follow_range: (f32, f32),
     /// `followcombatrange` / `followcombatrangemin`: the follow ranges while it has an enemy
     /// (gamex86.dll actor `+0xaf4`/`+0xaf8`, defaults 512 and 256).
@@ -211,7 +212,7 @@ struct Volley {
 
 impl Brain {
     pub fn new() -> Self {
-        Self { vision: VISION, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
+        Self { vision: VISION, fov: FOV, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
     }
 }
 
@@ -366,8 +367,8 @@ impl Context<'_> {
         self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
     }
     /// Can it see that one (`CAN_SEE_ENEMY`, `CAN_SEE_PLAYER`, and picking an enemy)? Near
-    /// enough (`vision`, and the far plane when the level has one), within `HALF_FOV` of the way
-    /// it faces, and with a clear line to the target. What it saw holds for `SIGHT_RECHECK`.
+    /// enough (`vision`, and the far plane when the level has one), within its field of
+    /// view (`fov`), and with a clear line to the target. What it saw holds for `SIGHT_RECHECK`.
     fn sees(&self, other: usize) -> bool {
         let now = self.world.time;
         if let Some(&(until, seen)) = self.brain.sight.borrow().get(&other) {
@@ -387,7 +388,7 @@ impl Context<'_> {
         if from.distance(to) > range {
             return false;
         }
-        in_field(self.actor.facing, (to - from).truncate())
+        in_field(self.actor.facing, self.brain.fov, (to - from).truncate())
     }
     /// A clear line from its eyes to the target's middle, or else to its top (gamex86.dll
     /// `0x1011976c` traces the two in turn). This alone is the shot test: a character aiming
@@ -627,6 +628,7 @@ impl Context<'_> {
                 self.world.events.push(Event::Sound(super::world::sound_path(a), origin));
             }
             "visiondistance" => self.brain.vision = Self::number(&call.args, 0, VISION),
+            "fov" => self.brain.fov = Self::number(&call.args, 0, FOV),
             "setactivationdelay" => self.brain.activation.1 = Self::number(&call.args, 0, 0.),
             "startactivationtimer" => self.brain.activation.0 = self.world.time,
             "followcombatrange" => self.brain.follow_combat_range.0 = Self::number(&call.args, 0, 512.),
@@ -1725,11 +1727,14 @@ fn aim_check(over: bool, clear: bool, args: VolleyArgs) -> Aimed {
     }
 }
 
-/// Is something that way (flat) within `HALF_FOV` of a facing, in degrees?
-fn in_field(facing: f32, toward: Vec2) -> bool {
+/// Is something that way (flat) within a field of view of `fov` degrees in all? 360 is all round.
+fn in_field(facing: f32, fov: f32, toward: Vec2) -> bool {
+    if fov >= 360. {
+        return true;
+    }
     let Some(dir) = toward.try_normalize() else { return true };
     let ahead = Vec2::from_angle(facing.to_radians());
-    ahead.dot(dir) >= HALF_FOV.to_radians().cos()
+    ahead.dot(dir) >= (fov * 0.5).to_radians().cos()
 }
 
 fn between((a, b): (f32, f32)) -> f32 {
@@ -1742,12 +1747,14 @@ mod tests {
     fn the_field_of_view_is_75_degrees_either_side_flat() {
         use super::in_field;
         use macroquad::prelude::vec2;
-        assert!(in_field(0., vec2(1., 0.)));
-        assert!(in_field(0., vec2(1., 3.)), "71.6 degrees off");
-        assert!(!in_field(0., vec2(1., 4.)), "76 degrees off");
-        assert!(!in_field(0., vec2(-1., 0.)), "behind");
-        assert!(in_field(90., vec2(0.2, 1.)));
-        assert!(in_field(180., vec2(-1., -0.5)));
+        assert!(in_field(0., super::FOV, vec2(1., 0.)));
+        assert!(in_field(0., super::FOV, vec2(1., 3.)), "71.6 degrees off");
+        assert!(!in_field(0., super::FOV, vec2(1., 4.)), "76 degrees off");
+        assert!(!in_field(0., super::FOV, vec2(-1., 0.)), "behind");
+        assert!(in_field(90., super::FOV, vec2(0.2, 1.)));
+        assert!(in_field(180., super::FOV, vec2(-1., -0.5)));
+        assert!(in_field(0., 360., vec2(-1., 0.)), "all round");
+        assert!(!in_field(0., 120., vec2(1., 3.)) && in_field(0., 120., vec2(1., 1.)), "60 degrees either side");
     }
 
     #[test]

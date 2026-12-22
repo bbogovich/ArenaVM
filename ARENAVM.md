@@ -433,7 +433,7 @@ none is available here yet.
   its definition's 40); map keys and scripts still override. The skill level chosen on the New
   Game screen (the setting `skill`) scales the harm the player takes by `SkillLevel-PlayerDamage`
   (Easy 0.5 to Very Hard 6); falls are not scaled (assumed). Scripts read it with
-  `getcvarfloat("skill")`; it is Normal in the checks. Not used yet: field of view, how much
+  `getcvarfloat("skill")`; it is Normal in the checks. Not used yet: how much
   enemies prefer the player, pain chances, and the weapon objects,
   whose figures differ a little from the weapon definitions that ArenaVM uses (the burst rifle's
   bullet does 13 in its definition, 15 in the database; which the original uses isn't known).

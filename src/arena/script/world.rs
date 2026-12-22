@@ -2714,6 +2714,9 @@ impl Binding<'_> {
                 done
             }
             "fov" => {
+                if let Some(brain) = world.ents[id].actor.as_mut().and_then(|a| a.brain.as_mut()) {
+                    brain.fov = float(a);
+                }
                 world.ents[id].fov = float(a);
                 world.ents[id].fov_blend = None;
                 done
