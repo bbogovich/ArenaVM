@@ -213,6 +213,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
             }
             "giveactorweapon" => actor.weapons.extend(args.first().cloned()),
             "useactorweapon" => actor.weapon = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
+            "bloodmodel" if !world.restoring => {
+                world.ents[id].keys.insert("bloodmodel".into(), args.first().cloned().unwrap_or_default());
+            }
             other => {
                 actor.flag_command(other, args);
             }
@@ -303,7 +306,10 @@ fn hang(world: &mut World) {
         let part = &mut world.ents[id];
         part.hidden = hidden;
         part.removed |= removed;
-        part.alpha = alpha;
+        // The m7l1b crate creature is itself quite clear; its crates aren't.
+        if part.class == "actor" {
+            part.alpha = alpha;
+        }
         if let Some((origin, rotation)) = at {
             (part.origin, part.rotation) = (origin, rotation);
         }
@@ -427,6 +433,9 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         "unmorph" => actor.unmorph(first),
         "useactorweapon" => actor.weapon = first.to_ascii_lowercase(),
         "giveactorweapon" => actor.weapons.push(first.to_owned()),
+        "attachmodel" | "removeattachedmodel" | "attachanim" => {
+            actor.flag_command(&event.command, &event.args);
+        }
         _ => {
             super::fx::clip_event(world, assets, solid, id, actor, event);
         }
@@ -1147,6 +1156,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
             if let Some(held) = actor.carried.take() {
                 world.ents[held].removed = true;
             }
+            actor.attached.clear();
             continue;
         }
         if let Some(context) = asked.filter(|_| actor.health > 0.) {
@@ -1178,8 +1188,13 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         }
         actor.skin(look, dt, draw);
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
+        carry_attached(world, assets, id, &mut actor, hidden || !draw);
         world.ents[id].actor = Some(actor);
     }
+    for (effect, at, toward, size) in std::mem::take(&mut world.spurts) {
+        super::fx::burst_sized(world, assets, &effect, at, toward, size);
+    }
+    drop_loose(world);
     hang(world);
     push_aside(world, solid, dt);
     pushed_by_triggers(world, solid, dt);
@@ -1310,6 +1325,60 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
     if let Some(bone) = bone {
         e.origin = origin + rotation * bone.translation;
         e.rotation = rotation * bone.rotation;
+    }
+}
+
+/// What an attached model is among the entities.
+pub const ATTACHED: &str = "attached";
+
+/// Every model attached to a character stands at its bone, shows and fades with the character, and
+/// plays the clip it was last told to.
+fn carry_attached(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, hidden: bool) {
+    let (origin, rotation, alpha) = (world.ents[id].origin, world.ents[id].rotation, world.ents[id].alpha);
+    let mut list = std::mem::take(&mut actor.attached);
+    for a in &mut list {
+        let shown = a.ent.filter(|e| world.ents[*e].class == ATTACHED && !world.ents[*e].removed);
+        let ent = shown.unwrap_or_else(|| {
+            let model = super::fx::model_path(&a.model);
+            let ent = world.add_named(Ent { class: ATTACHED.into(), solid: false, origin, start_origin: origin, hidden: true, ..Default::default() });
+            world.ents[ent].keys.insert("model".into(), model);
+            world.ents[ent].keys.insert("scale".into(), a.scale.to_string());
+            spawned(world, assets, ent);
+            a.playing.clear();
+            ent
+        });
+        a.ent = Some(ent);
+        if a.playing != a.clip {
+            let looping = a.clip.starts_with("idle");
+            if let Some(body) = &mut world.ents[ent].actor {
+                body.play(assets, &a.clip, looping);
+                a.playing.clone_from(&a.clip);
+            } else if !world.new_props.contains(&ent) {
+                world.events.push(Event::VertexClip(ent, a.clip.clone(), looping));
+                a.playing.clone_from(&a.clip);
+            }
+        }
+        let bone = actor.bone(&a.bone);
+        let e = &mut world.ents[ent];
+        e.hidden = hidden || bone.is_none();
+        e.alpha = alpha;
+        if let Some(bone) = bone {
+            let turn = Quat::from_rotation_z(a.turn.y.to_radians()) * Quat::from_rotation_y(a.turn.x.to_radians()) * Quat::from_rotation_x(a.turn.z.to_radians());
+            e.origin = origin + rotation * (bone.translation + bone.rotation * a.offset);
+            e.rotation = rotation * bone.rotation * turn;
+        }
+    }
+    actor.attached = list;
+}
+
+/// Attached models nothing holds any more go: taken off, or their character has gone or changed
+/// its body.
+fn drop_loose(world: &mut World) {
+    let held: std::collections::BTreeSet<usize> = world.ents.iter().filter_map(|e| e.actor.as_ref()).flat_map(|a| a.attached.iter().filter_map(|a| a.ent)).collect();
+    for (id, e) in world.ents.iter_mut().enumerate() {
+        if e.class == ATTACHED && !held.contains(&id) {
+            e.removed = true;
+        }
     }
 }
 
@@ -1485,6 +1554,33 @@ impl World {
             }
         })
     }
+    /// What a hit that did harm throws out, for whatever has a `bloodmodel`: most kinds of hit
+    /// every time, some no more than twice a second, some never; larger for the hardier
+    /// (gamex86.dll `0x102f29a4` and `0x102f2134`). Facing the attacker rather than back along the
+    /// shot, and the middle of the body for a blast, are assumed, as is leaving out the splashes
+    /// on walls.
+    fn bleed(&mut self, target: usize, amount: f32, health: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
+        const NEVER: &[&str] = &["drown", "lava", "slime", "falling", "gas", "gas_blockable", "sling", "fire", "fire_blockable", "lifedrain", "flashbang", "on_fire", "radiation", "deathquad"];
+        const AT_TIMES: &[&str] = &["crush_every_frame", "electricwater", "plasmabeam", "sting", "sting2", "bullet", "vortex", "chainsword", "circleofprotection", "poison", "eat", "plasmashotgun"];
+        let Some(effect) = self.ents[target].key("bloodmodel").filter(|m| !m.is_empty()).map(str::to_owned) else { return };
+        let is = |list: &[&str]| list.iter().any(|m| m.eq_ignore_ascii_case(means));
+        // Of a spread of pellets, one in ten gets through the wait.
+        let lucky = means.eq_ignore_ascii_case("plasmashotgun") && macroquad::rand::gen_range(0f32, 1.) <= 0.1;
+        if amount <= 0. || is(NEVER) || (is(AT_TIMES) && !lucky && self.time < self.ents[target].bleeds_after) {
+            return;
+        }
+        self.ents[target].bleeds_after = self.time + 0.5;
+        let size = match health {
+            h if h < 50. => 0.5,
+            h if h < 200. => 0.5 + (h - 50.) / 300.,
+            h if h <= 300. => h * 0.005,
+            _ => 1.5,
+        };
+        let middle = self.ents[target].origin + if self.ents[target].is_script_object() { Vec3::ZERO } else { BODY_CENTER };
+        let at = point.unwrap_or(middle);
+        let toward = from.and_then(|f| self.ents.get(f)).map_or(Vec3::Z, |f| (f.origin + BODY_CENTER - at).normalize_or_zero());
+        self.spurts.push((super::fx::model_path(&effect), at, toward, size));
+    }
     /// With what it was and where it landed, which pain reactions depend on.
     pub fn hurt_at(&mut self, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
         if target == self.player {
@@ -1521,6 +1617,7 @@ impl World {
         let by_player = from == Some(self.player);
         let script_object = self.ents[target].is_script_object();
         let Some(mut actor) = self.ents[target].actor.take() else {
+            self.bleed(target, amount, 0., from, means, point);
             if script_object {
                 // Its scripts read what is left with `gethealth`, and change or remove it. That
                 // the engine never removes it at no health is assumed.
@@ -1555,6 +1652,7 @@ impl World {
             amount = self.through_adaptive(&actor, target, amount, from, means, point);
         }
         amount = self.through_guard(&mut actor, target, amount, from, means, point);
+        self.bleed(target, amount, actor.max_health, from, means, point);
         if !actor.invulnerable {
             actor.health -= amount;
             if actor.immortal && was_alive {
@@ -2798,6 +2896,57 @@ mod tests {
         };
         assert_eq!(seen(false), "idle -, then false, twitch -");
         assert_eq!(seen(true), "idle rifle_calm, rifle_twitch -, then false");
+    }
+
+    #[test]
+    fn a_state_with_no_behaviour_counts_it_as_done() {
+        let (mut w, mut assets) = world();
+        let map = "state START\n{\n legs\n {\n idle : default\n }\n states\n {\n DONE : BEHAVIOR_DONE\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        let id = cast(&mut w, &mut assets, &[("idle", 10)], "enemy", Some(map));
+        run(&mut w, &mut assets, None, 0.3);
+        let brain = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
+        let layer = brain.master.as_ref().unwrap();
+        assert_eq!(layer.map.states[layer.state].name, "DONE");
+    }
+
+    #[test]
+    fn a_hit_draws_a_spurt_as_its_kind_allows() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 10)], "", None);
+        (w.ents[id].actor.as_mut().unwrap().health, w.ents[id].actor.as_mut().unwrap().max_health) = (200., 200.);
+        w.hurt_at(id, 1., Some(0), "phaser", Some(Vec3::ONE));
+        assert!(w.spurts.is_empty(), "nothing to bleed");
+        w.ents[id].keys.insert("bloodmodel".into(), "fx/spurt.tik".into());
+        for means in ["bullet", "bullet", "phaser", "phaser", "falling"] {
+            w.hurt_at(id, 1., Some(0), means, Some(Vec3::ONE));
+        }
+        assert_eq!(w.spurts.len(), 3);
+        assert_eq!((w.spurts[0].0.as_str(), w.spurts[0].1, w.spurts[0].3), ("models/fx/spurt.tik", Vec3::ONE, 1.));
+        w.time += 0.6;
+        w.hurt_at(id, 1., Some(0), "bullet", None);
+        assert_eq!(w.spurts.len(), 4);
+    }
+
+    #[test]
+    fn a_model_fixed_to_a_bone_follows_it_until_it_is_taken_off() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 10)], "", None);
+        let bone = w.ents[id].actor.as_ref().unwrap().rig.skeleton.bones[0].name.clone();
+        let words = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let tell = |w: &mut World, name: &str, args: &[&str]| assert!(w.ents[id].actor.as_mut().unwrap().flag_command(name, &words(args)));
+        tell(&mut w, "attachmodel", &["char/shield.tik", &bone, "1", "None", "0", "-1", "0", "-1", "0", "0 0 5", "0 90 0"]);
+        run(&mut w, &mut assets, None, 0.05);
+        let shield = w.ents.iter().position(|e| e.class == ATTACHED).expect("made");
+        w.new_props.clear();
+        tell(&mut w, "attachanim", &["expand", &bone]);
+        w.ents[id].origin = vec3(70., 0., 0.);
+        run(&mut w, &mut assets, None, 0.1);
+        let at = w.ents[shield].origin - w.ents[id].origin;
+        assert!((at - w.ents[id].actor.as_ref().unwrap().bone(&bone).unwrap().translation).length() - 5. < 0.1, "{at}");
+        assert!(w.events.iter().any(|e| matches!(e, Event::VertexClip(e, clip, false) if *e == shield && clip == "expand")));
+        tell(&mut w, "removeattachedmodel", &[&bone]);
+        run(&mut w, &mut assets, None, 0.05);
+        assert!(w.ents[shield].removed);
     }
 
     #[test]

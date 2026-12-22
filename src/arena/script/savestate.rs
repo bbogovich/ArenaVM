@@ -50,6 +50,9 @@ pub struct ActorState {
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
     pub weapon: String,
+    /// Saves before it have what the model gives.
+    #[serde(default)]
+    pub attached: Option<Vec<crate::arena::actors::Attached>>,
     pub head_target: Option<usize>,
     pub walk: Option<(Vec<Vec3>, String, bool)>,
     pub enemy: Option<usize>,
@@ -198,7 +201,7 @@ pub fn blocked(world: &World) -> bool {
 pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32, doors: Vec<(f32, u8, f32, bool, bool)>) -> Save {
     // A platform on its way is saved where it was going; its rider goes with it.
     let feet = feet + world.ride_remaining(feet);
-    let held = world.ents.iter().filter_map(|e| e.actor.as_ref().and_then(|a| a.carried)).collect::<Vec<_>>();
+    let held = world.ents.iter().filter_map(|e| e.actor.as_ref()).flat_map(|a| a.carried.into_iter().chain(a.attached.iter().filter_map(|a| a.ent))).collect::<Vec<_>>();
     let ents = world
         .ents
         .iter()
@@ -262,6 +265,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     tendencies: a.tendencies.clone(),
                     weapons: a.weapons.clone(),
                     weapon: a.weapon.clone(),
+                    attached: Some(a.attached.clone()),
                     head_target: a.head_target,
                     walk: a.walk.as_ref().map(|w| (w.path.iter().copied().collect(), w.clip.clone(), w.careful)),
                     enemy: a.brain.as_ref().and_then(|b| b.enemy),
@@ -450,6 +454,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.weapons.clone_from(&saved.weapons);
         actor.weapon.clone_from(&saved.weapon);
         actor.carried = None;
+        if let Some(attached) = &saved.attached {
+            actor.attached.clone_from(attached);
+        }
         actor.carried_name.clear();
         actor.head_target = saved.head_target;
         if !saved.clip.is_empty() {

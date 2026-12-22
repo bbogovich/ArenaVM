@@ -273,6 +273,18 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): rain and snow (`$world.weather`) fall in the levels whose scripts ask for
   them. Rain was looked at in m7l1a, m7l2a, m8l1a and secret2; snow only down the open shaft m10l2b
   starts in, not yet out of doors.
+- Fixed (December 2026): models fixed to characters (`attachmodel`) show: the Idryll's arm shields
+  and bucklers, with their opening and closing, the Hazard Team's eyepieces on mission 1, and what
+  scenes put in somebody's hand. Seen in m1l1a and three mission 6 levels; the opening and closing,
+  mission 8 and the hand props haven't been looked at. Their fade times aren't acted on.
+- Fixed (December 2026): the secret crate creature of m7l1b was missing altogether, as a character
+  with nothing of its own to draw wasn't loaded. It now fights and dies, made of the crates on its
+  bones (`attach`). Reached by placing the player there; finding its five switches wasn't played.
+- Fixed (December 2026): a Predator that chose its second claw attack stood still for good
+  (`BEHAVIOR_DONE` is true in a state that starts no behaviour, gamex86.dll 0x100f02cc).
+- Fixed (December 2026): hits on whatever has a `bloodmodel` throw out its effect (gamex86.dll
+  0x102f29a4, 0x102f2134), which nothing did before. The splashes on walls aren't done.
+- Fixed (December 2026): `playerviewangles` turns the player (level starts and after some scenes).
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

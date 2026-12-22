@@ -820,6 +820,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 camera.position = player.feet + Vec3::Z * crate::games::active().eye;
             }
         }
+        if let Some((pitch, yaw)) = level.world.player_turn.take().filter(|_| !flying) {
+            // Angles look down as they grow, and either way round.
+            let level_pitch = (pitch + 180.).rem_euclid(360.) - 180.;
+            (camera.yaw, camera.pitch) = (yaw.to_radians(), -level_pitch.to_radians());
+        }
         if let Some(next) = level.world.next_level.take() {
             let (map, spot) = next.split_once('$').unwrap_or((&next, ""));
             let map = map.to_ascii_lowercase();

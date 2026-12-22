@@ -306,7 +306,10 @@ impl Rig {
             .filter(|(_, s)| parsed.skins.contains_key(&s.name) || parsed.skins.contains_key("all"))
             .map(|(i, _)| i)
             .collect::<Vec<_>>();
-        if drawn.is_empty() {
+        // A character with nothing of its own to draw still lives (the m7l1b creature, seen only by
+        // the crates on its bones).
+        let actor = found.server.iter().any(|(c, a)| c == "classname" && a.first().is_some_and(|v| v.eq_ignore_ascii_case("actor")));
+        if drawn.is_empty() && !actor {
             return Ok(None);
         }
         let mut morphs = Vec::new();

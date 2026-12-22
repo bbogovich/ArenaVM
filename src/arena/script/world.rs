@@ -68,6 +68,8 @@ pub struct Ent {
     /// The bone of what it is bound to that it hangs from, for a character's own parts
     /// (`attachactor`); `acting::hang` places it once that has moved.
     pub(super) bound_bone: Option<String>,
+    /// When it can next spurt from a kind of hit that only draws one now and then (`bleed`).
+    pub(super) bleeds_after: f32,
     /// The rotation of what it is bound to when last followed, so it turns as that turns.
     pub(super) bound_turn: Quat,
     /// Its solid shape turned to its last rotation, kept as turning a shape is slow.
@@ -219,6 +221,8 @@ pub struct World {
     pub events: Vec<Event>,
     pub next_level: Option<String>,
     pub player_warp: Option<Vec3>,
+    /// The way a script turned the player to face (`playerviewangles`): pitch and yaw in degrees.
+    pub player_turn: Option<(f32, f32)>,
     pub collision_dirty: bool,
     pub(super) start_threads: Vec<(String, Option<usize>)>,
     /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
@@ -263,6 +267,8 @@ pub struct World {
     pub weapons: BTreeMap<String, Option<std::rc::Rc<super::acting::Weapon>>>,
     /// Shots in the air: from, to, and when they vanish.
     pub tracers: Vec<(Vec3, Vec3, f32)>,
+    /// Spurts from hits to show: the effect, where, which way it faces and its size.
+    pub(super) spurts: Vec<(String, Vec3, Vec3, f32)>,
     pub player_health: f32,
     /// Which way the player is walking this frame (length up to 1), for pushing characters.
     pub player_push: Vec2,
@@ -449,7 +455,7 @@ const LATER: &[&str] = &[
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
-    "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
+    "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "playerviewangles", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
 
@@ -2460,6 +2466,11 @@ impl Binding<'_> {
                 world.weather.wind_speed = float(a);
                 done
             }
+            "playerviewangles" => {
+                let angles = vector(a);
+                world.player_turn = Some((angles.x, angles.y));
+                done
+            }
             "farplane_color" => {
                 world.farplane.1 = vector(a);
                 done
@@ -2501,7 +2512,8 @@ impl Binding<'_> {
                 world.collision_dirty = true;
                 done
             }
-            "notsolid" => {
+            // `ghost` leaves it hidden if it was (gamex86.dll `0x101f1650`).
+            "notsolid" | "ghost" => {
                 world.ents[id].solid = false;
                 world.collision_dirty = true;
                 done
@@ -2729,6 +2741,22 @@ impl Binding<'_> {
                     world.ents[id].bound = Some((parent, offset));
                     world.ents[id].bound_turn = world.ents[parent].rotation;
                 }
+                done
+            }
+            // `attach parent bone`: it hangs from the bone, turning with it, and shows only while the
+            // parent does (gamex86.dll `0x101d66c0`; the offsets, which no script gives, aren't
+            // read). It stops being solid.
+            "attach" => {
+                if let Some(parent) = entity_arg(world, a) {
+                    world.ents[id].bound = Some((parent, Vec3::ZERO));
+                    world.ents[id].bound_bone = Some(text(args.get(1)));
+                    world.ents[id].solid = false;
+                    world.collision_dirty = true;
+                }
+                done
+            }
+            "setbloodmodel" | "bloodmodel" => {
+                world.ents[id].keys.insert("bloodmodel".into(), text(a));
                 done
             }
             "unbind" => {

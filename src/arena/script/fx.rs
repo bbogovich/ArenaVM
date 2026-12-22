@@ -88,6 +88,11 @@ pub fn sound_event(world: &mut World, aliases: &BTreeMap<String, Vec<String>>, e
 /// A projectile or explosion goes off at `at`: what its resting clip does as it starts.
 /// `normal` is the way the surface it hit faces.
 pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, normal: Vec3) {
+    burst_sized(world, assets, path, at, normal, 1.);
+}
+
+/// The same, `size` times as big.
+pub fn burst_sized(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, normal: Vec3, size: f32) {
     let Some(model) = model(world, assets, path) else { return };
     let Some(clip) = model.clips.get("idle").or_else(|| model.clips.values().next()) else { return };
     for event in &clip.events {
@@ -98,7 +103,7 @@ pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, norma
             "sound" | "loopsound" => sound_event(world, &model.aliases, event, at),
             "originspawn" => {
                 let spawn = read_spawn(world, assets, &event.block.clone().unwrap_or_default());
-                spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal), size: 1. }, None, false, Some(normal));
+                spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal), size }, None, false, Some(normal));
             }
             _ => {}
         }

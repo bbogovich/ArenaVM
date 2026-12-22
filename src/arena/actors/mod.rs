@@ -292,6 +292,8 @@ pub struct Actor {
     /// The carried weapon's entity.
     pub carried: Option<usize>,
     pub carried_name: String,
+    /// Models fixed to its bones.
+    pub attached: Vec<Attached>,
     /// When its weapon has finished its last shot and can fire again, and how many it has fired.
     pub weapon_ready: f32,
     pub shots: u32,
@@ -371,8 +373,49 @@ impl Guard {
     }
 }
 
+/// A model fixed to one of a character's bones: a shield on an arm, an eyepiece, a glass.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Attached {
+    pub model: String,
+    pub bone: String,
+    pub scale: f32,
+    pub offset: Vec3,
+    /// Pitch, yaw and roll, in degrees.
+    pub turn: Vec3,
+    /// The clip it plays, over and over if it is an `idle` one.
+    pub clip: String,
+    /// The entity that shows it, and the clip that entity was last told to play.
+    #[serde(skip)]
+    pub ent: Option<usize>,
+    #[serde(skip)]
+    pub playing: String,
+}
+
+impl Attached {
+    /// `attachmodel model bone [scale targetname detach_at_death removetime fadeintime
+    /// fadeoutdelay fadetime offset angles]` (gamex86.dll `0x104d9680`). The times and the
+    /// detaching aren't acted on; the data hardly uses them.
+    fn read(args: &[String]) -> Option<Self> {
+        let [model, bone, rest @ ..] = args else { return None };
+        let vector = |i: usize| {
+            let n = rest.get(i).map(|v| v.split_whitespace().filter_map(|x| x.parse::<f32>().ok()).collect::<Vec<_>>()).unwrap_or_default();
+            if let [x, y, z] = n[..] { vec3(x, y, z) } else { Vec3::ZERO }
+        };
+        Some(Self {
+            model: model.clone(),
+            bone: bone.to_ascii_lowercase(),
+            scale: rest.first().and_then(|s| s.trim().parse().ok()).filter(|s| *s > 0.).unwrap_or(1.),
+            offset: vector(7),
+            turn: vector(8),
+            clip: "idle".into(),
+            ..Self::default()
+        })
+    }
+}
+
 impl Actor {
-    /// A command that sets or clears named flags. False if `name` isn't one.
+    /// A command that sets or clears named flags, or changes the models attached to it. False if
+    /// `name` isn't one.
     pub fn flag_command(&mut self, name: &str, args: &[String]) -> bool {
         let on = |a: Option<&String>| a.is_none_or(|v| v.trim().parse::<f32>().map_or(true, |n| n != 0.) && !v.trim().eq_ignore_ascii_case("false"));
         let name = name.to_ascii_lowercase();
@@ -388,6 +431,16 @@ impl Actor {
                 } else if let Some(flag) = arg.strip_prefix('-') {
                     self.set_flag(flag, false);
                 }
+            }
+        } else if name == "attachmodel" {
+            self.attached.extend(Attached::read(args));
+        } else if name == "removeattachedmodel" {
+            // Its entity goes when `acting` finds nothing uses it.
+            self.attached.retain(|a| !args.first().is_some_and(|bone| a.bone.eq_ignore_ascii_case(bone)));
+        } else if name == "attachanim" {
+            let [clip, bone, ..] = args else { return true };
+            for attached in self.attached.iter_mut().filter(|a| a.bone.eq_ignore_ascii_case(bone)) {
+                attached.clip = clip.to_ascii_lowercase();
             }
         } else if name == "damagemodifier" {
             self.modifiers.extend(DamageModifier::read(args));
@@ -481,6 +534,7 @@ impl Actor {
             scripted_until: 0.,
             carried: None,
             carried_name: String::new(),
+            attached: Vec::new(),
             weapon_ready: 0.,
             stream: None,
             shots: 0,

@@ -1670,7 +1670,9 @@ impl Context<'_> {
             "POSTURE_ANIM_DONE" | "TORSO_ANIM_DONE" => true,
             "BEHAVIOR_SUCCESS" => self.brain.result == Some(true),
             "BEHAVIOR_FAILED" => self.brain.result == Some(false),
-            "BEHAVIOR_DONE" => self.brain.result.is_some(),
+            // True too in a state that starts none (gamex86.dll `0x100f02cc`): a Predator's second
+            // claw goes straight from its wind-up to the blow.
+            "BEHAVIOR_DONE" => self.brain.result.is_some() || self.brain.behavior.is_none(),
             "TORSO_BEHAVIOR_DONE" => self.brain.torso_result.is_some(),
             "TORSO_BEHAVIOR_FAILED" => self.brain.torso_result == Some(false),
             // With a second argument of 1 it rolls once in a state, and is false after that.

@@ -440,7 +440,7 @@ none is available here yet.
 - Character aiming turns the whole body and head; arms don't aim up or down.
 - Effects on clips run for every model on a skeleton, characters and props as well as weapons:
   a clip's spawn and beam blocks, and the emitters its `emitteron` events start (projectiles run
-  theirs in flight). Attached models and render effects aren't run, and vertex-animated props run
+  theirs in flight). Render effects aren't run, and vertex-animated props run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in
