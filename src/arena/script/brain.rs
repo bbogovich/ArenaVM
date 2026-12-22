@@ -482,6 +482,7 @@ impl Context<'_> {
         // The machine's own walk belongs to the behaviour that started it; a new state ends it.
         // (A walk a script gave is not careful, and goes on.)
         let mut leftover = None;
+        let drift = self.actor.drift;
         if !master {
             self.brain.result = None;
             self.brain.torso_result = None;
@@ -496,8 +497,16 @@ impl Context<'_> {
         }
         if let Some(clip) = self.first_passing(&data.legs) {
             let same = self.actor.body.as_ref().is_some_and(|t| t.name == clip.to_ascii_lowercase());
-            if !same {
-                self.actor.play(self.assets, &clip, true);
+            match &mut self.actor.body {
+                // The same clip goes on, still moving it if it did.
+                Some(track) if same => {
+                    track.renew();
+                    self.actor.drift = drift.filter(|d| *d == Drift::Clip);
+                }
+                _ => {
+                    self.actor.drift = None;
+                    self.actor.play(self.assets, &clip, true);
+                }
             }
             self.actor.walk = None;
         }
@@ -814,19 +823,19 @@ impl Context<'_> {
                     side => side,
                 };
                 let sides = if number(0, 0.) == 2. { vec![first, 1 - first] } else { vec![first] };
-                let clip = sides.into_iter().find(|&s| self.side_clear(if s == 0 { 90. } else { -90. }, 64.)).and_then(|s| {
+                let clip = sides.into_iter().find(|&s| self.side_clear(if s == 0 { 90. } else { -90. }, 64.)).map(|s| {
                     // (Characters here have no ducking posture yet, so they always strafe.)
-                    self.actor.numbered_clip(if s == 0 { "strafe_left" } else { "strafe_right" })
+                    if s == 0 { "strafe_left" } else { "strafe_right" }
                 });
                 match clip {
-                    Some(clip) if self.actor.play(self.assets, &clip, false) => self.actor.drift = Some(Drift::Clip),
+                    Some(clip) if self.actor.play(self.assets, clip, false) => self.actor.drift = Some(Drift::Clip),
                     _ => self.brain.result = Some(false),
                 }
             }
             "circlestrafeentity" => {
-                let clip = call.args.get(1).and_then(|c| self.actor.numbered_clip(&c.to_ascii_lowercase()));
+                let clip = call.args.get(1);
                 self.brain.circled = (self.world.ents[self.id].origin, 0);
-                if !clip.is_some_and(|c| self.actor.play(self.assets, &c, true)) || !self.circle(&call.args) {
+                if !clip.is_some_and(|c| self.actor.play(self.assets, c, true)) || !self.circle(&call.args) {
                     self.brain.result = Some(false);
                 }
             }

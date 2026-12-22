@@ -36,6 +36,8 @@ pub struct Track {
     pub looping: bool,
     started: bool,
     pub finished: bool,
+    /// When `done` counts its time through from.
+    since: f32,
 }
 
 impl Track {
@@ -49,6 +51,7 @@ impl Track {
             looping,
             started: false,
             finished: false,
+            since: 0.,
         }
     }
     /// Move on by `dt`, handing back the events it passed. A clip's first frame counts as passed
@@ -109,7 +112,15 @@ impl Track {
         self.looping = true;
         if self.finished || self.time >= self.animation.duration() {
             self.time = 0.;
+            self.since = 0.;
             self.finished = false;
+        }
+    }
+    /// Asked for again while it goes round: it carries on, and is `done` after one more time
+    /// through.
+    pub fn renew(&mut self) {
+        if self.looping {
+            self.since = self.time;
         }
     }
     pub fn pose(&self) -> Vec<Transform> {
@@ -117,7 +128,7 @@ impl Track {
     }
     /// True once it has played through at least once.
     pub fn done(&self) -> bool {
-        self.finished || self.time >= self.animation.duration()
+        self.finished || self.time - self.since >= self.animation.duration()
     }
 }
 
@@ -397,29 +408,37 @@ impl Actor {
     /// Start a clip on the whole body, blending from whatever was playing. False if it has no
     /// such clip, and then what it's doing doesn't change.
     pub fn play(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool {
-        let Some(animation) = self.rig.clip(assets, name) else { return false };
-        let key = name.to_ascii_lowercase();
+        let Some((key, animation)) = self.find_clip(assets, name) else { return false };
         let blend = self.rig.clips.get(&key).and_then(|c| c.crossblend).unwrap_or(CROSSFADE);
-        let next = Track::new(&self.rig, name, animation, looping);
+        // It goes by the name asked for, so asking again finds it playing.
+        let next = Track { name: name.to_ascii_lowercase(), ..Track::new(&self.rig, &key, animation, looping) };
         if let Some(previous) = self.body.replace(next) {
             self.pending.extend(previous.events.iter().filter(|e| e.when == When::Exit).cloned());
             self.fading = (blend > 0.).then_some((previous, 0., blend));
         }
         true
     }
-    /// The clip by this name, or one of those that are the name with a number (`strafe_left2`).
-    pub fn numbered_clip(&self, name: &str) -> Option<String> {
-        let clips = &self.rig.clips;
-        if clips.contains_key(name) {
-            return Some(name.to_owned());
+    /// The clip by this name, or failing that one of those that are the name with a number, picked
+    /// at random: the lurker's machines ask for `sidestep_left`, `idle` and `pain`, and its file
+    /// has only `sidestep_left2`, `idle1` and so on (derived from the files; each equally likely
+    /// is assumed).
+    fn find_clip(&self, assets: &mut Assets, name: &str) -> Option<(String, Rc<Animation>)> {
+        let key = name.to_ascii_lowercase();
+        if let Some(found) = self.rig.clip(assets, &key) {
+            return Some((key, found));
         }
-        let numbered = |k: &&String| k.strip_prefix(name).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        let found: Vec<_> = clips.keys().filter(numbered).collect();
-        (!found.is_empty()).then(|| found[macroquad::rand::gen_range(0, found.len())].clone())
+        if key.is_empty() || self.rig.clips.contains_key(&key) {
+            return None;
+        }
+        let numbered = |k: &&String| k.strip_prefix(&key).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        let found: Vec<_> = self.rig.clips.keys().filter(numbered).collect();
+        let chosen = (!found.is_empty()).then(|| found[macroquad::rand::gen_range(0, found.len())].clone())?;
+        let animation = self.rig.clip(assets, &chosen)?;
+        Some((chosen, animation))
     }
     pub fn play_torso(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool {
-        let Some(animation) = self.rig.clip(assets, name) else { return false };
-        self.torso = Some(Track::new(&self.rig, name, animation, looping));
+        let Some((key, animation)) = self.find_clip(assets, name) else { return false };
+        self.torso = Some(Track { name: name.to_ascii_lowercase(), ..Track::new(&self.rig, &key, animation, looping) });
         true
     }
     pub fn rest(&mut self, assets: &mut Assets) {
@@ -790,6 +809,7 @@ mod tests {
             looping,
             started: false,
             finished: false,
+            since: 0.,
         }
     }
     fn count(t: &mut Track, dt: f32) -> usize {
@@ -838,6 +858,19 @@ mod tests {
         assert!(!t.done() && t.looping);
         let fired: usize = (0..9).map(|_| count(&mut t, 0.05)).sum();
         assert_eq!(fired, 1, "frame 5 again, but not its entry");
+    }
+
+    #[test]
+    fn a_looping_clip_asked_for_again_is_done_after_another_time_through() {
+        let mut t = track(10, true, vec![]);
+        count(&mut t, 0.7);
+        assert!(t.done());
+        t.renew();
+        assert!(!t.done() && t.time > 0.6, "it doesn't start over");
+        count(&mut t, 0.3);
+        assert!(!t.done());
+        count(&mut t, 0.3);
+        assert!(t.done());
     }
 
     #[test]

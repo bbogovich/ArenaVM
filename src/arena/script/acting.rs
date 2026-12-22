@@ -308,6 +308,19 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
                 }
             }
         }
+        // `movementmode "anim"`: the clip's own travel moves the body, until it says "normal". A
+        // clip going round says both as it starts again, and keeps moving.
+        "movementmode" => {
+            let round = event.when == actors::rig::When::Last && actor.body.as_ref().is_some_and(|t| t.looping);
+            if first.eq_ignore_ascii_case("anim") {
+                // Not from a clip that has just been left for another.
+                if actor.body.as_ref().is_some_and(|t| t.events.iter().any(|e| e.command == event.command && e.when == event.when && e.args == event.args)) {
+                    actor.drift = Some(actors::Drift::Clip);
+                }
+            } else if !round {
+                actor.drift = None;
+            }
+        }
         "morph" => actor.morph(first, number(1).map(|v| v / 100.)),
         "unmorph" => actor.unmorph(first),
         "useactorweapon" => actor.weapon = first.to_ascii_lowercase(),
@@ -1178,10 +1191,10 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         actor.walk = None;
         actor.rest(assets);
     }
-    if let (Some(drift), None, Some(track)) = (actor.drift, &actor.walk, &actor.body) {
+    let held = world.ents[id].bound.is_some() || world.moved_by_script(id);
+    if let (Some(drift), None, Some(track), false) = (actor.drift, &actor.walk, &actor.body, held) {
         let way = match drift {
-            // (A looping clip is `done` from its first end on.)
-            actors::Drift::Clip if track.done() => Vec2::ZERO,
+            actors::Drift::Clip if track.done() && !track.looping => Vec2::ZERO,
             actors::Drift::Clip => Vec2::from_angle(actor.facing.to_radians()).rotate(actors::rig::travel(&track.animation).truncate()),
             actors::Drift::Heading(heading) => Vec2::from_angle(heading.to_radians()) * speed,
         };
@@ -2287,6 +2300,31 @@ mod tests {
             assert!(state == "GOOD" && at.y < -60., "either side takes the clear one: {state} {at}");
         }
         assert_eq!(dodge(2, &[left, right]).0, "BAD");
+    }
+
+    #[test]
+    fn a_state_finds_a_numbered_clip_which_moves_the_body_until_it_says() {
+        use actors::rig::{ClipEvent, When};
+        let floor = Solid::fixture(&[(vec3(-900., -900., -20.), vec3(900., 900., 0.))]);
+        let map = "state START\n{\n legs\n {\n sidestep_left : default\n }\n states\n {\n AGAIN : ANIM_DONE\n }\n}\nstate AGAIN\n{\n legs\n {\n sidestep_left : default\n }\n states\n {\n STAND : ANIM_DONE\n }\n}\nstate STAND\n{\n legs\n {\n idle : default\n }\n states\n {\n }\n}\n";
+        let step = |moves: bool| {
+            let (mut w, mut assets) = world();
+            w.ents[w.player].origin = vec3(-1000., 0., 0.);
+            let id = cast(&mut w, &mut assets, &[("idle1", 4), ("sidestep_left2", 10)], "enemy", Some(map));
+            let actor = w.ents[id].actor.as_mut().unwrap();
+            if moves {
+                let mode = |when, to: &str| ClipEvent { when, command: "movementmode".into(), args: vec![to.into()], block: None };
+                let rig = Rc::get_mut(&mut actor.rig).expect("its own");
+                rig.clips.get_mut("sidestep_left2").unwrap().events = vec![mode(When::First, "anim"), mode(When::Last, "normal")];
+            }
+            run(&mut w, &mut assets, Some(&floor), 3.);
+            assert_eq!(master_state(&w, id), "STAND");
+            w.ents[id].origin
+        };
+        let at = step(true);
+        // Two steps of 50 units, and what it covers before its next thought.
+        assert!((85. ..130.).contains(&at.y) && at.x.abs() < 1., "{at}");
+        assert!(step(false).y.abs() < 1., "a clip that doesn't say so leaves it where it is");
     }
 
     #[test]
