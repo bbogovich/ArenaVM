@@ -182,6 +182,10 @@ Other gaps that apply to every enemy:
   bone, region and damage-type conditions are false (ARENAVM.md).
 - Health and `visiondistance` come from the `archetype` in `gameplay.gdb` (the Stalker has 1800,
   not its TIKI's 40). Its `fov`, `playerhatemodifier` and per-damage-type `PainChance` aren't used.
+- `damagemodifier` scales harm by who did it (`actortype`, `targetname`, `name`, `tikiname`,
+  `group`) or by its `damagetype`, since December 2026 (gamex86.dll event `0x104d8a40`); most
+  friends take none from the player. Its last two arguments, for pain, aren't used. A friend shot
+  by the player or its own side no longer turns on them (assumed, not read from the DLL).
 - `--arena-script-check` counts AI commands from scripts that aren't implemented: `immortal` (6),
   `remove` (3), `setmyarmormultiplier` (3). `flags` (`+notarget` and the like) is handled since
   November 2026.

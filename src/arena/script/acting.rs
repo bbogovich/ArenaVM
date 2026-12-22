@@ -304,7 +304,9 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         "melee" => {
             if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy) {
                 if world.ents[target].origin.distance(world.ents[id].origin) < 128. {
-                    world.hurt(target, number(0).unwrap_or(5.), Some(id));
+                    // `melee damage from kind …`: the kind is what the damage modifiers go by.
+                    let kind = event.args.get(2).map(String::as_str).unwrap_or("");
+                    world.hurt_at(target, number(0).unwrap_or(5.), Some(id), kind, None);
                 }
             }
         }
@@ -1265,6 +1267,30 @@ impl World {
     pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>) {
         self.hurt_at(target, amount, from, "", None);
     }
+    /// Harm to a character as its `damagemodifier`s leave it: each one that matches who did it, or
+    /// what with, multiplies it in turn.
+    fn modified(&self, actor: &Actor, amount: f32, from: Option<usize>, means: &str) -> f32 {
+        let by = from.and_then(|id| self.ents.get(id));
+        let by_actor = by.and_then(|e| e.actor.as_ref());
+        actor.modifiers.iter().fold(amount, |left, m| {
+            let matches = match m.kind.as_str() {
+                "damagetype" => means.eq_ignore_ascii_case(&m.value),
+                "actortype" => by_actor.is_some_and(|a| a.actor_type == m.value),
+                "targetname" => by.is_some_and(|e| e.name.eq_ignore_ascii_case(&m.value)),
+                "name" => by_actor.is_some_and(|a| a.type_name == m.value),
+                "tikiname" => by_actor.is_some_and(|a| a.rig.path.eq_ignore_ascii_case(&m.value)),
+                "group" => by.and_then(|e| e.key("setgroupid")).is_some_and(|g| g == m.value),
+                _ => false,
+            };
+            if !matches {
+                left
+            } else if m.chance < 1. && macroquad::rand::gen_range(0f32, 1.) > m.chance {
+                0.
+            } else {
+                left * m.multiplier
+            }
+        })
+    }
     /// With what it was and where it landed, which pain reactions depend on.
     pub fn hurt_at(&mut self, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
         if target == self.player {
@@ -1329,17 +1355,24 @@ impl World {
             return;
         };
         let was_alive = actor.health > 0.;
+        let asked = amount;
+        let amount = self.modified(&actor, amount, from, means);
         if !actor.immortal {
             actor.health -= amount;
         }
+        // A stray shot from the player or its own side never turns a friend against them (assumed,
+        // from the friends' own `damagemodifier`s; the DLL's enemy manager isn't read yet).
+        let sided = |kind: &str| matches!(kind, "friend" | "teammate");
+        let own_side = sided(&actor.actor_type) && from.is_some_and(|f| f == self.player || self.ents[f].actor.as_ref().is_some_and(|a| sided(&a.actor_type)));
         let spot = point.map(|p| self.ents[target].rotation.inverse() * (p - self.ents[target].origin));
         let bone = spot.and_then(|spot| actor.nearest_bone(spot));
         if let Some(brain) = &mut actor.brain {
-            brain.hurt = true;
+            // It knows it was attacked even when that did nothing, but shows no pain (assumed).
+            brain.hurt |= amount > 0. || asked <= 0.;
             brain.hurt_by_player |= by_player;
             brain.hurt_bone = bone.unwrap_or_default();
             brain.hurt_means = means.to_ascii_lowercase();
-            if brain.enemy.is_none() {
+            if brain.enemy.is_none() && !own_side {
                 brain.enemy = from;
             }
         }
@@ -2272,6 +2305,33 @@ mod tests {
         let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 20 )");
         run(&mut w, &mut assets, Some(&room), 4.);
         assert_eq!(master_state(&w, id), "DONE");
+    }
+
+    #[test]
+    fn harm_is_modified_by_who_did_it_and_friends_never_turn_on_the_player() {
+        let (mut w, mut assets) = world();
+        let calm = "state START\n{\n states\n {\n }\n}\n";
+        let friend = cast(&mut w, &mut assets, &[("idle", 4)], "friend", Some(calm));
+        let foe = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(calm));
+        let player = w.player;
+        let words = |line: &str| line.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+        for (id, line) in [(friend, "targetname player 0"), (friend, "actortype enemy 0.5"), (friend, "damagetype phaser 2 1 50"), (foe, "actortype friend 0")] {
+            w.ents[id].actor.as_mut().unwrap().flag_command("damagemodifier", &words(line));
+        }
+        let health = |w: &World, id: usize| w.ents[id].actor.as_ref().unwrap().health;
+        let enemy = |w: &World, id: usize| w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy;
+        w.hurt_at(friend, 20., Some(player), "bullet", None);
+        assert_eq!((health(&w, friend), enemy(&w, friend)), (100., None));
+        assert!(w.ents[friend].actor.as_ref().unwrap().brain.as_ref().unwrap().hurt_by_player, "it still knows");
+        w.hurt_at(friend, 20., Some(foe), "phaser", None);
+        assert_eq!((health(&w, friend), enemy(&w, friend)), (80., Some(foe)), "halved and doubled");
+        w.hurt_at(foe, 20., Some(friend), "bullet", None);
+        assert_eq!(health(&w, foe), 100.);
+        w.hurt_at(foe, 20., Some(player), "bullet", None);
+        assert_eq!(health(&w, foe), 80.);
+        w.ents[foe].actor.as_mut().unwrap().flag_command("damagemodifier", &words("damagetype bullet 1 0 50"));
+        w.hurt_at(foe, 20., Some(player), "bullet", None);
+        assert_eq!(health(&w, foe), 80., "never, at no chance");
     }
 
     #[test]

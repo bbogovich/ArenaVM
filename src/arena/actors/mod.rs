@@ -197,6 +197,26 @@ pub struct Walk {
     pub failed: bool,
 }
 
+/// `damagemodifier ( kind , value , multiplier [, chance , minpain , maxpain] )`: harm that matches
+/// is multiplied; past the chance (1 unless given) it does none (gamex86.dll event `0x104d8a40`,
+/// the kinds' own functions `0x101bbb58` to `0x101bc0c8`). The two for pain are not used here.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DamageModifier {
+    /// `actortype`, `targetname`, `damagetype`, `name`, `tikiname` or `group`.
+    pub kind: String,
+    pub value: String,
+    pub multiplier: f32,
+    pub chance: f32,
+}
+
+impl DamageModifier {
+    pub fn read(args: &[String]) -> Option<Self> {
+        let [kind, value, rest @ ..] = args else { return None };
+        let number = |i: usize| rest.get(i).and_then(|a| a.trim().parse::<f32>().ok());
+        Some(Self { kind: kind.to_ascii_lowercase(), value: value.to_ascii_lowercase(), multiplier: number(0)?, chance: number(1).unwrap_or(1.) })
+    }
+}
+
 /// Which way a clip carries a body that walks no route.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Drift {
@@ -252,6 +272,8 @@ pub struct Actor {
     /// How far away someone aiming at it puts it in their cone of fire
     /// (`setcheckconeoffiredistance`; the game's default is 128).
     pub cone_distance: f32,
+    /// `damagemodifier`: whose harm, or what kind, counts for more or less.
+    pub modifiers: Vec<DamageModifier>,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
@@ -309,6 +331,8 @@ impl Actor {
                     self.set_flag(flag, false);
                 }
             }
+        } else if name == "damagemodifier" {
+            self.modifiers.extend(DamageModifier::read(args));
         } else if name == "setcheckconeoffiredistance" {
             if let Some(d) = args.first().and_then(|a| a.trim().parse().ok()) {
                 self.cone_distance = d;
@@ -375,6 +399,7 @@ impl Actor {
                 .unwrap_or_default(),
             flags: BTreeSet::new(),
             cone_distance: CONE_DISTANCE,
+            modifiers: Vec::new(),
             statemap: String::new(),
             tendencies: BTreeMap::new(),
             weapons: Vec::new(),
