@@ -135,6 +135,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
                                                     # is in its sights, so ammunition isn't wasted. An @file
                                                     # path is read from where the command is given
+    ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
                                                     # print what level scripts `print` (their own warnings)
     ARENAVM_LOAD=auto arenavm --data <discs> --frames N

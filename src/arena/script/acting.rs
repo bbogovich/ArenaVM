@@ -1235,6 +1235,11 @@ impl World {
             let through = if means == "falling" { amount } else { self.arsenal.absorb(amount * self.player_damage_scale.unwrap_or(1.)) };
             self.damage_taken += amount;
             self.player_health = (self.player_health - through).max(0.);
+            // ARENAVM_TRACE_HURT: print each harm to the player, what it was and who did it.
+            if std::env::var_os("ARENAVM_TRACE_HURT").is_some() {
+                let who = from.and_then(|id| self.ents.get(id).map(|e| format!("#{id} {} ({}) at {:.0}", e.name, e.class, e.origin)));
+                println!("hurt {:7.2} {amount:.1} ({through:.1} through) by {means:?} from {} health {:.0}", self.time, who.unwrap_or_else(|| "nothing".into()), self.player_health);
+            }
             self.arsenal.flash = 0.35;
             return;
         }
