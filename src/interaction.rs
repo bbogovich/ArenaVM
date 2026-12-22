@@ -2624,6 +2624,7 @@ pub(crate) mod tests {
             indices: Vec::new(),
             surfaces: Vec::new(),
             lightmaps: Vec::new(),
+            light_groups: Default::default(),
             entities: vec![door],
             world_surfaces: 0..0,
             planes,

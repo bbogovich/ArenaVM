@@ -1186,6 +1186,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let movers = &level.movers;
         let transforms = level.world.transforms(&|model| movers.slide(model));
         level.scene.fades = level.world.fades();
+        level.scene.light_groups(&level.world.lights.levels());
         let beams = level.world.beams();
         for beam in &beams {
             level.scene.prepare_beam(&mut assets, &beam.3);
@@ -1195,7 +1196,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some((origin, marker)) = level.world.sky_view() {
             level.scene.set_sky_view(Some(origin), marker);
         }
-        crate::lighting::select(Vec::new(), eye, &level.scene.world);
+        crate::lighting::select(crate::arena::script::fx::lights(&level.world), eye, &level.scene.world);
         // A view mode with `useFullBright` (night vision) draws the world without its lighting.
         let fullbright = fullbright || level.world.full_bright();
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);

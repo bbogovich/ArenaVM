@@ -307,6 +307,9 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): `trigger_EntryAndExit` never ran its `entrythread` or `exitthread` (20 in eight levels:
   m5l2b's and m10l2a's room groups, shuttle doors on deck 7 and in m8l1a, m3l1a's door panels, m11l2a's last
   lift). Seen in m5l2b, whose tripwires now arm and kill in half a second; the others not watched.
+- Fixed (December 2026): lights that scripts switch, fade or make flicker (24 or so maps) were missing altogether.
+  Terrain and other surfaces lit by vertex still don't change with them.
+- Fixed (December 2026): muzzle flashes, projectiles and effects lit nothing around them.
 - Fixed (December 2026): nothing shook the view. The maps' 46 `func_earthquake`s, scripts and definitions
   now do. So do the player's own shots, as each weapon's
   definition says.

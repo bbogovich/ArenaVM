@@ -368,6 +368,16 @@ none is available here yet.
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
   past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
   debris models and `dmg` aren't done.
+- Named groups of lights (`lights.rs`, `bsp::LightGroups`): the map keeps each group's light on lightmap
+  pages of its own, and `light_lightstyle group style [stop]`, `light_intensity group level` and
+  `light_fade group level seconds` say how much of it is added. A style moves a letter every 0.05 s, `a`
+  dark and `z` full (gamex86.dll `0x10360bc8`). Groups start at full (`0x1035d162`); that
+  they simply add to the base light is assumed. Surfaces lit by vertex
+  (terrain mostly) don't change yet.
+- Moving lights (`fx::lights`, drawn by `lighting.rs`): an emitter's `dlight r g b radius`, a muzzle flash's
+  `tagdlight tag r g b radius seconds`, and a light a script turns on (`lightOn`, `lightRadius`, `lightRed`...;
+  only secret1 does). The eight that matter most to the view are drawn, and none whose centre is out of
+  its sight. How the light falls off with distance is Looking Glass's, not read from Elite Force II.
 - Earthquakes shake the player's view and hands, not their aim (`quake.rs`, from gamex86.dll `0x101c98d8`,
   `0x101c99e8` and `0x1029537c`): `func_earthquake` when fired, and `earthquake magnitude duration
   [distance]` from scripts and definitions (explosions, large creatures' steps). They grow over the first

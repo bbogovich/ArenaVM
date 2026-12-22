@@ -82,6 +82,8 @@ pub struct EntState {
     pub triggerable: bool,
     #[serde(default)]
     pub touches_triggers: bool,
+    #[serde(default)]
+    pub light: super::world::Lamp,
     pub thread: String,
     pub on_use: String,
     pub on_touch: String,
@@ -152,6 +154,8 @@ pub struct Save {
     /// Distance fog and its colour.
     #[serde(default)]
     pub farplane: (f32, Vec3),
+    #[serde(default)]
+    pub lights: super::lights::Lights,
     /// Whether scene cameras shake; saves before it have it off.
     #[serde(default)]
     pub camera_shakes: bool,
@@ -233,6 +237,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 removed: e.removed || e.class == "viewmodel" || e.class == "playerbody" || held.contains(&id),
                 triggerable: e.triggerable,
                 touches_triggers: e.touches_triggers,
+                light: e.light,
                 thread: e.thread.clone(),
                 on_use: e.on_use.clone(),
                 on_touch: e.on_touch.clone(),
@@ -317,6 +322,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         frozen: world.frozen,
         sky_origin: world.sky_origin,
         farplane: world.farplane,
+        lights: world.lights.clone(),
         camera_shakes: world.camera_shakes,
         weather: world.weather,
         gravity: world.gravity,
@@ -356,6 +362,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     }
     world.weather = save.weather;
     world.camera_shakes = save.camera_shakes;
+    if save.lights.groups.len() == world.lights.groups.len() {
+        world.lights = save.lights.clone();
+    }
     if save.farplane.0 > 0. {
         world.farplane = save.farplane;
     }
@@ -401,6 +410,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.removed = state.removed;
         e.triggerable = state.triggerable;
         e.touches_triggers = state.touches_triggers;
+        e.light = state.light;
         e.thread.clone_from(&state.thread);
         e.on_use.clone_from(&state.on_use);
         e.on_touch.clone_from(&state.on_touch);

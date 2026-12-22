@@ -4140,6 +4140,7 @@ mod tests {
             indices: vec![],
             surfaces: vec![],
             lightmaps: vec![],
+            light_groups: Default::default(),
             world_surfaces: 0..0,
             planes: vec![],
             side_planes: vec![],

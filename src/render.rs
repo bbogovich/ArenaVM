@@ -235,6 +235,8 @@ pub struct Scene {
     bound_materials: Vec<Rc<Material>>,
     atlas: Texture2D,
     atlas_grid: Vec2,
+    /// How bright each of the map's light groups is drawn now.
+    group_levels: Vec<f32>,
     pub missing: Vec<String>,
     pub triangles: usize,
     sky_origin: Option<Vec3>,
@@ -1220,6 +1222,35 @@ impl Scene {
         }
         Ok(())
     }
+    /// Light the map's named groups at these levels: every lightmap page a changed one falls on is
+    /// put together again. That the lights simply add up is assumed.
+    pub fn light_groups(&mut self, levels: &[f32]) {
+        if levels.len() != self.group_levels.len() || levels == self.group_levels {
+            return;
+        }
+        let changed = levels.iter().zip(&self.group_levels).map(|(a, b)| a != b).collect::<Vec<_>>();
+        self.group_levels.copy_from_slice(levels);
+        const PAGE: usize = 128;
+        let groups = &self.map.light_groups;
+        let dirty = groups.patches.iter().filter(|p| p.lights.iter().any(|l| changed[l.0])).map(|p| p.at.0).collect::<std::collections::BTreeSet<_>>();
+        for page in dirty {
+            let base = &self.map.lightmaps[page * PAGE * PAGE * 3..][..PAGE * PAGE * 3];
+            let mut image = Image { bytes: base.chunks_exact(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(), width: PAGE as u16, height: PAGE as u16 };
+            for patch in groups.patches.iter().filter(|p| p.at.0 == page) {
+                for y in 0..patch.size.1 {
+                    for x in 0..patch.size.0 {
+                        let to = ((patch.at.2 + y) * PAGE + patch.at.1 + x) * 4;
+                        for c in 0..3 {
+                            let light = patch.lights.iter().map(|&(g, p, px, py)| levels[g] * groups.pages[(p * PAGE * PAGE + (py + y) * PAGE + px + x) * 3 + c] as f32).sum::<f32>();
+                            image.bytes[to + c] = (image.bytes[to + c] as f32 + light).min(255.) as u8;
+                        }
+                    }
+                }
+            }
+            let columns = self.atlas_grid.x as usize;
+            self.atlas.update_part(&image, (page % columns * PAGE) as i32, (page / columns * PAGE) as i32, PAGE as i32, PAGE as i32);
+        }
+    }
     fn bind_atlas(&self) {
         // Extra sampler bindings are read when Macroquad flushes, unlike copied
         // per-draw uniforms. Finish an older scene before changing shared samplers.
@@ -1343,6 +1374,7 @@ impl Scene {
         let specs = texture::read_materials(assets)?;
         let atmosphere = Atmosphere::load(assets, name, &map, &specs)?;
         let count = map.lightmaps.len() / 49152;
+        let light_groups = map.light_groups.names.len();
         let cols = 8usize;
         let rows = count.div_ceil(cols).max(1);
         anyhow::ensure!(rows * 128 <= 8192, "Lightmap atlas too large");
@@ -1694,6 +1726,7 @@ impl Scene {
             bound_materials,
             atlas,
             atlas_grid: vec2(cols as f32, rows as f32),
+            group_levels: vec![0.; light_groups],
             missing,
             triangles,
             sky_origin,

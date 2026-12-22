@@ -50,6 +50,54 @@ pub struct Fog {
     pub shader: String,
     pub brush: usize,
 }
+/// Light the map keeps apart from the rest, by named group, so that scripts can turn it up and
+/// down (Elite Force II). Each surface it falls on has its own piece of the lightmaps, and one of
+/// the same size for each group.
+#[derive(Debug, Default)]
+pub struct LightGroups {
+    pub names: Vec<String>,
+    /// The groups' own lightmap pages, 128 by 128 by 3.
+    pub pages: Vec<u8>,
+    pub patches: Vec<LightPatch>,
+}
+#[derive(Debug)]
+pub struct LightPatch {
+    /// The lightmap page, x and y of the surface's piece, without the groups' light.
+    pub at: (usize, usize, usize),
+    pub size: (usize, usize),
+    /// Group, and page, x and y of its light in `LightGroups::pages`.
+    pub lights: Vec<(usize, usize, usize, usize)>,
+}
+impl LightGroups {
+    fn parse(lumps: &[&[u8]], first_page: usize, base_pages: usize) -> Result<Self> {
+        let [pages, patches, lights, names] = [4, 24, 25, 27].map(|i| lumps[i]);
+        ensure!(pages.len() % (128 * 128 * 3) == 0, "Invalid group lightmap lump");
+        let page_count = pages.len() / (128 * 128 * 3);
+        let names = records(names, 64)?
+            .map(|n| String::from_utf8_lossy(n.split(|&c| c == 0).next().unwrap_or_default()).into_owned())
+            .collect::<Vec<_>>();
+        let fits = |x: usize, y: usize, w: usize, h: usize| x + w <= 128 && y + h <= 128;
+        let lights = records(lights, 20)?
+            // Without a page the group adds nothing here (the last field then repeats the
+            // surface's own flat colour, minimum light and all).
+            .map(|s| Ok(if i32_at(s, 0)? < 0 { None } else { Some((count(s, 12)?, count(s, 0)?, count(s, 4)?, count(s, 8)?)) }))
+            .collect::<Result<Vec<_>>>()?;
+        let mut out = Vec::new();
+        for s in records(patches, 44)? {
+            // A surface with no lightmap has the groups' light by vertex alone, which isn't read.
+            if i32_at(s, 0)? < 0 {
+                continue;
+            }
+            let (page, x, y, w, h) = (count(s, 0)?, count(s, 4)?, count(s, 8)?, count(s, 12)?, count(s, 16)?);
+            ensure!(page < base_pages && fits(x, y, w, h), "Light patch outside its page");
+            let own = &lights[bounded(count(s, 24)?, count(s, 28)?, lights.len())?];
+            let own = own.iter().flatten().copied().collect::<Vec<_>>();
+            ensure!(own.iter().all(|&(g, p, x, y)| g < names.len() && p < page_count && fits(x, y, w, h)), "Group light outside its page");
+            out.push(LightPatch { at: (first_page + page, x, y), size: (w, h), lights: own });
+        }
+        Ok(Self { names, pages: pages.to_vec(), patches: out })
+    }
+}
 #[derive(Debug)]
 pub struct Bsp {
     pub visibility: crate::visibility::Visibility,
@@ -61,6 +109,7 @@ pub struct Bsp {
     pub indices: Vec<usize>,
     pub surfaces: Vec<Surface>,
     pub lightmaps: Vec<u8>,
+    pub light_groups: LightGroups,
     pub entities: Vec<BTreeMap<String, String>>,
     pub world_surfaces: std::ops::Range<usize>,
     pub planes: Vec<Plane>,
@@ -307,6 +356,10 @@ impl Bsp {
             ensure!(lumps[second].len() % (128 * 128 * 3) == 0, "Invalid lightmap lump");
             lightmaps.extend_from_slice(lumps[second]);
         }
+        let light_groups = match layout.second_lightmaps {
+            Some(second) => LightGroups::parse(&lumps, first_bank, lumps[second].len() / (128 * 128 * 3))?,
+            None => LightGroups::default(),
+        };
         let lightmap_count = lightmaps.len() / (128 * 128 * 3);
         let surfaces = records(lumps[layout.surfaces], layout.surface_size)?
             .map(|s| {
@@ -449,6 +502,7 @@ impl Bsp {
             indices,
             surfaces,
             lightmaps,
+            light_groups,
             entities,
             world_surfaces,
             planes,
@@ -663,6 +717,7 @@ mod placing_tests {
                 indices: vec![],
                 surfaces: vec![surface(0), surface(1)],
                 lightmaps: vec![],
+                light_groups: Default::default(),
                 entities: vec![],
                 world_surfaces: 1..2,
                 planes: vec![Plane { normal: Vec3::X, distance: 10. }],

@@ -20,6 +20,7 @@ pub struct Fx {
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
     emitters: Vec<Emitter>,
+    glints: Vec<Glint>,
     /// The game's kinds of lens flare, once one is asked for.
     flares: Option<BTreeMap<String, Rc<super::flare::Kind>>>,
     /// Lasting effects out of the view's sight, which give nothing off until they can be seen.
@@ -230,6 +231,8 @@ pub struct Spawn {
     spawn_rate: f32,
     start_off: bool,
     flare: Option<super::flare::Flare>,
+    /// The light it gives: colour and radius (`dlight`).
+    light: Option<(Vec3, f32)>,
 }
 
 impl Default for Spawn {
@@ -267,6 +270,7 @@ impl Default for Spawn {
             spawn_rate: 0.,
             start_off: false,
             flare: None,
+            light: None,
         }
     }
 }
@@ -367,6 +371,11 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
             "beamlength" => s.beam_length = number(0),
             "spawnrate" => s.spawn_rate = number(0),
             "startoff" => s.start_off = true,
+            // `dlight r g b radius [kind of light]`. A few beams put a strength before the radius.
+            "dlight" => {
+                let (color, fourth, fifth) = (vec3(number(0), number(1), number(2)), number(3), number(4));
+                s.light = Some(if fourth <= 1. && fifth > 1. { (color * fourth, fifth) } else { (color, fourth) }).filter(|l| l.1 > 0.);
+            }
             "lensflare" => {
                 let kinds = world.fx.flares.get_or_insert_with(|| assets.read("global/lensflare1.txt").map(|b| super::flare::parse(&String::from_utf8_lossy(&b))).unwrap_or_default());
                 let kind = rest.first().and_then(|n| kinds.get(&n.to_ascii_lowercase()));
@@ -421,6 +430,14 @@ pub struct Beam {
     born: f32,
     dies: f32,
     fade: bool,
+}
+
+/// A light that lasts a moment, as a muzzle flash gives (`tagdlight tag r g b radius seconds`).
+struct Glint {
+    owner: Owner,
+    tag: Option<String>,
+    light: (Vec3, f32),
+    dies: f32,
 }
 
 struct Emitter {
@@ -569,6 +586,8 @@ pub fn weapon_fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
             }
         } else if matches!(event.command.as_str(), "tagspawn" | "tagbeamspawn" | "tagtraceimpactspawn") {
             shown |= clip_event(world, assets, solid, weapon, &actor, &event);
+        } else if event.command == "tagdlight" {
+            clip_event(world, assets, solid, weapon, &actor, &event);
         }
     }
     world.ents[weapon].actor = Some(actor);
@@ -652,7 +671,15 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
                 world.hurt_at(who, number(0), Some(id), &means, Some(from.at + way * reach));
             }
         }
-        "tagdlight" | "origindlight" | "swipeon" | "swipeoff" => {}
+        "tagdlight" | "origindlight" => {
+            let args = &event.args[(event.command == "tagdlight") as usize..];
+            let number = |i: usize| args.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+            let light = (vec3(number(0), number(1), number(2)), number(3));
+            let (owner, dies) = (Owner::Ent(id), world.time + number(4).max(0.05));
+            let tag = (event.command == "tagdlight").then(|| tag.to_owned());
+            world.fx.glints.push(Glint { owner, tag, light, dies });
+        }
+        "swipeon" | "swipeoff" => {}
         _ => return false,
     }
     true
@@ -843,6 +870,27 @@ fn gives_off(world: &World, id: usize, effect: bool) -> bool {
     !effect || (!world.fx.dormant.contains(&id) && world.render_id(id).is_some())
 }
 
+/// The moving lights in the level now: those of emitters and muzzle flashes, and those scripts
+/// have turned on (`lightOn`).
+pub fn lights(world: &World) -> Vec<crate::lighting::Light> {
+    let light = |at: Vec3, (color, radius): (Vec3, f32)| crate::lighting::Light { position: at, color, radius, only_models: false, flare: false };
+    let mut out = Vec::new();
+    for e in world.fx.emitters.iter().filter(|e| e.on) {
+        let Some(own) = e.spawn.light else { continue };
+        if let Owner::Ent(id) = e.owner {
+            if !gives_off(world, id, world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect)) {
+                continue;
+            }
+        }
+        out.extend(owner_frame(world, e.owner, e.tag.as_deref()).map(|f| light(f.at, own)));
+    }
+    for g in world.fx.glints.iter().filter(|g| g.dies > world.time) {
+        out.extend(owner_frame(world, g.owner, g.tag.as_deref()).map(|f| light(f.at, g.light)));
+    }
+    out.extend(world.ents.iter().filter(|e| e.light.on && !e.removed).map(|e| light(e.origin, (e.light.color, e.light.radius))));
+    out
+}
+
 /// The lens flares on the view now. Walls hide them, and one on a character or a weapon shows only
 /// while its tag points towards the view (assumed: nothing here tests against a model's own body).
 pub fn flares(world: &mut World, solid: Option<&Solid>, lens: &super::flare::Lens, dt: f32) -> Vec<Draw> {
@@ -876,6 +924,7 @@ pub fn flares(world: &mut World, solid: Option<&Solid>, lens: &super::flare::Len
 /// Move every effect on by `dt`, run the emitters, and let the spent ones go.
 pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
+    world.fx.glints.retain(|g| g.dies > now);
     // Emitters: beams follow their tag to where the view or shot points; others spawn at a rate.
     let mut emitters = std::mem::take(&mut world.fx.emitters);
     emitters.retain(|e| owner_frame(world, e.owner, None).is_some());

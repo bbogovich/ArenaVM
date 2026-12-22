@@ -4,6 +4,7 @@ pub mod adapt;
 pub mod arsenal;
 pub mod flare;
 pub mod fx;
+pub mod lights;
 pub mod noise;
 pub mod objectives;
 pub mod quake;

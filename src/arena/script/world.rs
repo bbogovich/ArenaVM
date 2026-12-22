@@ -34,6 +34,19 @@ pub struct PathNode {
     pub thread: String,
 }
 
+/// A moving light an entity carries (`lightOn`, `lightRadius`, `lightRed`...).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Lamp {
+    pub on: bool,
+    pub color: Vec3,
+    pub radius: f32,
+}
+impl Default for Lamp {
+    fn default() -> Self {
+        Self { on: false, color: Vec3::ONE, radius: 0. }
+    }
+}
+
 #[derive(Default)]
 pub struct Ent {
     pub name: String,
@@ -49,6 +62,7 @@ pub struct Ent {
     pub triggerable: bool,
     /// A script object told `touchtriggers`: it sets off the triggers that answer to such things.
     pub(super) touches_triggers: bool,
+    pub light: Lamp,
     /// When an effect that plays once is over, and goes.
     pub(super) over_at: Option<f32>,
     pub volume: Option<(Vec3, Vec3)>,
@@ -329,6 +343,8 @@ pub struct World {
     /// it is saved: it is over in moments.
     pub quakes: Vec<super::quake::Quake>,
     pub shake: super::quake::Shake,
+    /// The map's named groups of lights, as scripts have set them.
+    pub lights: super::lights::Lights,
     /// What is left of the kick the player's shots gave their view, in degrees.
     pub kick: Vec3,
     /// Scene cameras shake too (`canShakeCamera`); they don't unless a script says so.
@@ -497,7 +513,7 @@ const LATER: &[&str] = &[
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
-    "surface", "light_lightstyle", "rendereffects",
+    "surface", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "model",
     "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "playerviewangles", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
@@ -642,6 +658,7 @@ impl World {
             letterbox: (0., 0., 0., 0.),
             model_bounds: std::sync::Arc::new(map.models.iter().map(|m| (m.min, m.max)).collect()),
             setup_reads: Some(Default::default()),
+            lights: super::lights::Lights::new(&map.light_groups.names),
             ..Default::default()
         };
         for (index, e) in map.entities.iter().enumerate() {
@@ -1436,6 +1453,7 @@ impl World {
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
         let previous_time = self.time;
         self.time += dt;
+        self.lights.tick(self.time);
         if self.fails_at.is_some_and(|at| self.time >= at) {
             self.fails_at = None;
             self.mission_failed = true;
@@ -2697,6 +2715,24 @@ impl Binding<'_> {
                 world.ents[id].triggerable = false;
                 done
             }
+            // A light the entity carries, hidden or not. Its colour until a script sets one is assumed.
+            "lighton" | "lightoff" => {
+                world.ents[id].light.on = name == "lighton";
+                done
+            }
+            "lightradius" => {
+                world.ents[id].light.radius = float(a);
+                done
+            }
+            "lightred" | "lightgreen" | "lightblue" => {
+                let channel = ["lightred", "lightgreen", "lightblue"].iter().position(|n| *n == name).unwrap_or(0);
+                world.ents[id].light.color[channel] = float(a);
+                done
+            }
+            "light" if args.len() >= 4 => {
+                world.ents[id].light = Lamp { on: true, color: vec3(float(a), float(args.get(1)), float(args.get(2))), radius: float(args.get(3)) };
+                done
+            }
             // Players and characters touch triggers without being told; that one told not to
             // stops isn't done (only m11l3b's boss is).
             "touchtriggers" => {
@@ -2789,6 +2825,20 @@ impl Binding<'_> {
             }
             "interpolatefov" => {
                 world.ents[id].fov_blend = Some((world.ents[id].fov, float(a), now, float(args.get(1)).max(0.)));
+                done
+            }
+            // The map's light groups, by name; a name no light in the map has is ignored.
+            "light_lightstyle" => {
+                world.lights.set_style(&text(a), &text(args.get(1)), float(args.get(2)) != 0.);
+                done
+            }
+            "light_intensity" => {
+                world.lights.set_level(&text(a), float(args.get(1)));
+                done
+            }
+            "light_fade" => {
+                let now = world.time;
+                world.lights.fade(&text(a), float(args.get(1)), float(args.get(2)), now);
                 done
             }
             // `earthquake ( magnitude , duration [, distance] )` about this entity.
@@ -3324,6 +3374,18 @@ mod tests {
         w.ents[chewer].touches_triggers = true;
         w.tick(0.1, Vec3::ZERO, false);
         assert_eq!(w.take_threads(), [("blow".to_string(), Some(bridge))]);
+    }
+    #[test]
+    fn a_script_turns_on_the_light_an_entity_carries() {
+        let mut w = World::default();
+        w.time = 1.;
+        w.ents.push(Ent { origin: vec3(1., 2., 3.), ..Default::default() });
+        assert!(super::super::fx::lights(&w).is_empty());
+        w.ents[0].light = Lamp { on: true, color: Vec3::X, radius: 128. };
+        let lights = super::super::fx::lights(&w);
+        assert_eq!((lights.len(), lights[0].position, lights[0].color, lights[0].radius), (1, vec3(1., 2., 3.), Vec3::X, 128.));
+        w.ents[0].removed = true;
+        assert!(super::super::fx::lights(&w).is_empty());
     }
     #[test]
     fn a_hurt_trigger_harms_whoever_stands_in_it() {
