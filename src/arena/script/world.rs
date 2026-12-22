@@ -322,6 +322,8 @@ pub struct World {
     /// it is saved: it is over in moments.
     pub quakes: Vec<super::quake::Quake>,
     pub shake: super::quake::Shake,
+    /// What is left of the kick the player's shots gave their view, in degrees.
+    pub kick: Vec3,
     /// Scene cameras shake too (`canShakeCamera`); they don't unless a script says so.
     pub camera_shakes: bool,
     pub harms: Vec<super::quake::Harm>,

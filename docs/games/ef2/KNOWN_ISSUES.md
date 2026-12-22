@@ -293,7 +293,8 @@ Each level note has its own status section with what its staged check showed.
   run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Not done:
   the harm of the Idryll energy beam (`traceattack`), and `lensflare` glows.
 - Fixed (December 2026): nothing shook the view. The maps' 46 `func_earthquake`s, scripts and definitions
-  now do. Weapons' own shake as they fire is still to do.
+  now do. So do the player's own shots, as each weapon's
+  definition says.
 - Fixed (December 2026): blasts went through walls, hurt whoever fired them in full, left breakable things
   alone, and did nothing if the explosion gave no radius.
 - Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the

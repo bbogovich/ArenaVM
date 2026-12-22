@@ -63,7 +63,51 @@ pub struct Harm {
     pub means: String,
 }
 
+/// How a shot kicks the player's view, from its weapon's `viewshake` or `advancedViewShake`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Kick {
+    /// Pitch, yaw and roll in degrees, picked at random between these.
+    pub least: Vec3,
+    pub most: Vec3,
+    /// It takes the place of what is left of the last one, rather than adding to it.
+    pub afresh: bool,
+}
+
+/// What is left of a kick after each server frame (`0x1034a378`), and what is too little to keep.
+const SETTLE: f32 = 0.75;
+const STILL: f32 = 0.1;
+/// A view is kicked no further than this unless the weapon says (`maxViewShakeChange`).
+pub const KICK_LIMIT: f32 = 10.;
+
+impl Kick {
+    /// `viewshake magnitude`: any way, rolling half as far again.
+    pub fn plain(magnitude: f32) -> Self {
+        let most = vec3(magnitude, magnitude, magnitude * 1.5);
+        Self { least: -most, most, afresh: true }
+    }
+    /// `advancedViewShake "pitch yaw roll" "pitch yaw roll" seconds [override]`. The game keeps the
+    /// seconds and never reads them.
+    pub fn read(words: &[String]) -> Self {
+        let corner = |i: usize| {
+            let mut n = words.get(i).map_or("", String::as_str).trim_matches('"').split_whitespace().map(|n| n.parse::<f32>().unwrap_or(0.));
+            let mut next = || n.next().unwrap_or(0.);
+            vec3(next(), next(), next())
+        };
+        Self { least: corner(0), most: corner(1), afresh: words.get(3).is_some_and(|w| w != "0") }
+    }
+}
+
 impl World {
+    /// The player's shot kicks their view (`0x10349fa8`).
+    pub(super) fn kick_view(&mut self, kick: Kick, limit: f32) {
+        if kick == Kick::default() {
+            return;
+        }
+        let pick = |a: f32, b: f32| a + (b - a) * macroquad::rand::gen_range(0f32, 1.);
+        let new = vec3(pick(kick.least.x, kick.most.x), pick(kick.least.y, kick.most.y), pick(kick.least.z, kick.most.z));
+        let left = if kick.afresh { Vec3::ZERO } else { self.kick };
+        self.kick = (left + new).clamp(Vec3::splat(-limit), Vec3::splat(limit));
+    }
     pub fn start_quake(&mut self, quake: Quake) {
         let now = self.time;
         self.quakes.retain(|q| now < q.start + q.duration && (q.from.is_none() || q.from != quake.from));
@@ -110,7 +154,14 @@ impl World {
         if !(0. ..STEP).contains(&since) {
             let felt = self.quakes.iter().map(|q| q.felt(now, feet)).sum::<f32>();
             let mut off = || macroquad::rand::gen_range(-1f32, 1.) * felt;
-            let to = if felt > 0. { vec3(off() * 2., off() * 2., off() * 3.) } else { Vec3::ZERO };
+            let mut to = if felt > 0. { vec3(off() * 2., off() * 2., off() * 3.) } else { Vec3::ZERO };
+            // A weapon's kick settles by the same steps. It throws the view up (assumed: which way is
+            // up isn't settled by what was read, but only recoil makes sense of the numbers).
+            self.kick *= SETTLE;
+            if self.kick.abs().max_element() <= STILL {
+                self.kick = Vec3::ZERO;
+            }
+            to += vec3(-self.kick.x, self.kick.y, self.kick.z);
             self.shake = Shake { from: self.shake.to, to, at: now };
             self.quakes.retain(|q| now < q.start + q.duration);
             return self.shake.from;
@@ -225,6 +276,29 @@ mod tests {
         world.quake_at(Vec3::ONE, 2.75, 1.1, 800.);
         world.quake_at(Vec3::ZERO, 2.75, 1.1, 800.);
         assert_eq!(world.quakes.len(), 2, "again once it is over, and elsewhere at any time");
+    }
+
+    #[test]
+    fn shots_kick_the_view_up_to_a_limit_and_it_settles() {
+        let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let rifle = Kick::read(&words(&["4 0 0", "4 0 0", "0.5"]));
+        assert_eq!(rifle, Kick { least: vec3(4., 0., 0.), most: vec3(4., 0., 0.), afresh: false });
+        assert!(Kick::read(&words(&["-0.5 -0.5 -0.5", "0.5 0.5 0.5", "0.5", "1"])).afresh);
+        let mut world = World::default();
+        world.time = 1.;
+        for _ in 0..4 {
+            world.kick_view(rifle, KICK_LIMIT);
+        }
+        assert_eq!(world.kick.x, KICK_LIMIT, "they add up, so far and no further");
+        world.view_shake(Vec3::ZERO);
+        world.time += 0.049;
+        assert!(world.view_shake(Vec3::ZERO).x < -7., "up");
+        for _ in 0..40 {
+            world.time += 0.05;
+            world.view_shake(Vec3::ZERO);
+        }
+        world.time += 0.05;
+        assert_eq!(world.view_shake(Vec3::ZERO), Vec3::ZERO);
     }
 
     #[test]

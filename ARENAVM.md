@@ -363,7 +363,11 @@ none is available here yet.
   third of their time, die away over the last and weaken over their distance, and all of them add up;
   the same one again in the same spot waits for the last to end (assumed). Scene cameras shake only
   after `$world.canShakeCamera( 1 )`, as far as the player would (assumed). `ARENAVM_TRACE_QUAKE` prints each. The
-  earthquake sound, and weapons' own `viewshake` and `advancedViewShake`, aren't done.
+  earthquake sound isn't done.
+- The player's shots kick their view, not their aim (`viewshake`, `advancedViewShake`,
+  `maxViewShakeChange`; gamex86.dll `0x10349fa8`, `0x1034a378`): a random turn between the weapon's two
+  limits, added to what is left of the last and held to 10° unless it says; a quarter goes every
+  0.05 s. That a rifle's kick is upward is assumed.
 - Blasts hurt everyone and everything breakable near them, less with distance, down to nothing at the
   explosion's `radius` (its damage and 60 more if it gives none); walls keep them out and whoever set
   them off takes half (gamex86.dll `0x10355000`). An explosion a script puts in a level hurts no one,

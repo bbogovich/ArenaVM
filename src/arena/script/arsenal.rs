@@ -31,6 +31,7 @@ pub struct Mode {
     pub loopfire: bool,
     /// Held to charge, let go to fire: the longest charge, in seconds.
     pub max_charge: f32,
+    pub kick: super::quake::Kick,
 }
 
 #[derive(Debug, Default)]
@@ -56,6 +57,8 @@ pub struct PlayerWeapon {
     /// `setendzoom`), and how long a change of zoom takes (`setzoomtime`).
     pub zoom_range: (f32, f32),
     pub zoom_time: f32,
+    /// The furthest its shots may kick the view (`maxViewShakeChange`), 0 when it doesn't say.
+    pub kick_limit: f32,
 }
 
 /// Parse a weapon's `modeset` lines. Numbers not given are zero, as the game's data gives what it
@@ -74,6 +77,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
             ("setzoomfov", [fov, ..]) => weapon.zoom_fov = fov.parse().unwrap_or(0.),
             ("setstartzoom", [fov, ..]) => weapon.zoom_range.0 = fov.parse().unwrap_or(0.),
             ("setendzoom", [fov, ..]) => weapon.zoom_range.1 = fov.parse().unwrap_or(0.),
+            ("maxviewshakechange", [most, ..]) => weapon.kick_limit = most.parse().unwrap_or(0.),
             ("setzoomtime", [time, ..]) => weapon.zoom_time = time.parse().unwrap_or(0.),
             // `regenammo <amount> <seconds>`: the first mode's ammunition comes back by so much
             // every so often (the phaser: 3 every 0.05 s, while it isn't fired).
@@ -112,6 +116,8 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                     "meansofdeath" => m.means = value.to_ascii_lowercase(),
                     "loopfire" => m.loopfire = true,
                     "maxchargetime" => m.max_charge = number,
+                    "viewshake" => m.kick = super::quake::Kick::plain(number),
+                    "advancedviewshake" => m.kick = super::quake::Kick::read(rest),
                     _ => {}
                 }
             }
@@ -910,6 +916,7 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
     if !mode.bullet && !mode.melee && mode.projectile_path.is_empty() {
         return;
     }
+    world.kick_view(mode.kick, if weapon.kick_limit > 0. { weapon.kick_limit } else { super::quake::KICK_LIMIT });
     let (eye, forward) = (world.arsenal.eye, world.arsenal.forward);
     let player = world.player;
     if !mode.projectile_path.is_empty() {
