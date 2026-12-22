@@ -495,7 +495,8 @@ impl Vm {
             }
             "sindegrees" => value(float(a).to_radians().sin()),
             "cosdegrees" => value(float(a).to_radians().cos()),
-            "arctandegrees" => value(float(a).atan().to_degrees()),
+            // `y x`: the angle of a vector pointing to (x, y).
+            "arctandegrees" => value(float(a).atan2(float(args.get(1))).to_degrees()),
             "mod" => value(float(a) % float(args.get(1)).max(1e-6)),
             "vectorgetx" => value(vector(a).x),
             "vectorgety" => value(vector(a).y),
@@ -590,6 +591,15 @@ mod tests {
     fn vector_components_read_with_an_underscore() {
         let log = run(r#"void main() { vector v = '1 2 3'; float x = v_x + v_z; note(x, v_y); }"#, 1);
         assert_eq!(log, ["None note 4,2"]);
+    }
+    /// `v_x = …` changes the vector itself, so it holds when `v` is passed on or returned.
+    #[test]
+    fn vector_components_are_written_with_an_underscore() {
+        let log = run(
+            r#"vector g; vector turned(vector v) { vector r; r = v; r_y += 90; return r; } void main() { vector v; float k; k = v_x = 5; v_z = v_x + 1; g_y = 7; note(k, v, v_x, turned(v), g); }"#,
+            1,
+        );
+        assert_eq!(log, ["None note 5,5 0 6,5,5 90 6,0 7 0"]);
     }
     #[test]
     fn functions_declared_later_with_prototypes_and_returns() {

@@ -636,12 +636,26 @@ impl Parser {
             self.code.push(Op::SetLocal(slot));
         } else if let Some(&slot) = self.global_names.get(name) {
             self.code.push(Op::SetGlobal(slot));
+        } else if let Some((base, axis @ ("x" | "y" | "z"))) = name.rsplit_once('_').filter(|(base, _)| !base.is_empty() && self.known(base)) {
+            // `vec_x = …` changes that component of the vector: `vec = vectorsetx(vec, …)`.
+            let part = self.scope.declare(" part".to_owned(), Value::Float(0.));
+            self.code.push(Op::SetLocal(part));
+            self.code.push(Op::Pop);
+            self.load(base);
+            self.code.push(Op::Local(part));
+            self.code.push(Op::Host(format!("vectorset{axis}"), 2));
+            self.store(base)?;
+            self.code.push(Op::Pop);
+            self.code.push(Op::Local(part));
         } else {
             // Scripts occasionally assign a name they never declared. It acts as a local.
             let slot = self.scope.declare(name.to_owned(), Value::Float(0.));
             self.code.push(Op::SetLocal(slot));
         }
         Ok(())
+    }
+    fn known(&self, name: &str) -> bool {
+        self.scope.find(name).is_some() || self.global_names.contains_key(name)
     }
     fn load(&mut self, name: &str) -> bool {
         if let Some(slot) = self.scope.find(name) {

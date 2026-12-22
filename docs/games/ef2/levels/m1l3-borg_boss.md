@@ -95,6 +95,11 @@ names exist; the terminals above are separate terminal entities.
   six seeds won, losing 0 to 95 health. Standing still to shoot, the player died in
   most tries. No drones come in stage 3, for want of their models (above). Which side of the player
   it appears on is assumed. The disabled and crippled states haven't been played.
+- December 2026: in the scenes between stages the camera filmed the empty arena, and the boss was
+  put at the map's origin, because the script's vector changes were lost (see
+  [KNOWN_ISSUES.md](../KNOWN_ISSUES.md)). He is now moved to within 288 units of the arena's centre,
+  drawn 1.4 times as large, and the camera closes in on his face, as the script says; checked in
+  captured frames. Six of six seeds still win, losing 0 to 45 health.
 - November 2026 (before the above), real game loop (`ARENAVM_AIM=1`, `scripts/drives/m1l3-borg_boss.drive`): after
   the opening scene, about 120 shots of the i-mod kill the boss in 15 s; the nodes and panels
   are never needed, the closing scene plays and the level changes to `m2l0-sfa`. The boss's

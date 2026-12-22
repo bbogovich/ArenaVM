@@ -242,7 +242,17 @@ Each level note has its own status section with what its staged check showed.
   [ENEMIES.md](ENEMIES.md)), fights are harder: from `m4l1a`'s cart none of six replays reaches
   `m4l1b`, five dying around the window and the blown door, where the route arrives short of health.
   `m2l2` loses two of six (one of six before); `m3l2` loses none of six, though one run missed a
-  crouch-jump at 83 s, before any fight, and got stuck. The m4l1a route needs reworking there.
+  crouch-jump at 83 s, before any fight, and got stuck. The m4l1a route now shoots with the burst
+  rifle as soon as the decompression panel is pressed and heals at the console inside: from the
+  escort on, two of four replays reach `m4l1b`. The other two died at the blown door and on the way
+  back from the locker, which is still shut, its Attrexian dead.
+- Fixed (December 2026): scripts that change one part of a vector (`point_x = ...`) changed a
+  separate variable instead, so the vector stayed as it was (18 scripts: camera paths turned to
+  face somebody, fly-ins, tripwires, turrets, m1l3's and m9l2's bosses). `arctandegrees` took only
+  the first of its two values, a loaded camera path was one entity where the scripts expect one per
+  node, and `scale` was ignored (over 200 uses in 36 scripts: ships and planets that grow or
+  shrink in scenes, larger aliens, explosions). Seen working in m1l3 only; the other levels haven't
+  been looked at since. That a model definition's own `scale` doesn't size its effects is assumed.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

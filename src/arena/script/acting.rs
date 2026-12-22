@@ -183,7 +183,9 @@ pub fn rig_for(world: &mut World, assets: &mut Assets, path: &str) -> Option<Rc<
 
 /// Make an entity a character, wearing `rig`, and ask for what its definition says on spawning.
 pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>, scale: f32, clip: Option<&str>) {
-    let mut actor = Actor::new(rig.clone(), scale);
+    // The size it was given, by the map or a script's `scale`, holds for whatever model it takes.
+    let given = world.ents[id].key("scale").and_then(|s| s.trim().parse::<f32>().ok()).filter(|s| s.is_finite() && *s > 0.);
+    let mut actor = Actor::new(rig.clone(), given.unwrap_or(scale));
     let rotation = world.ents[id].rotation;
     let forward = rotation * Vec3::X;
     actor.facing = forward.y.atan2(forward.x).to_degrees();
@@ -691,6 +693,11 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         ..Default::default()
     });
     world.ents[id].keys.insert("model".into(), model.clone());
+    // What comes out is the spawner's own size (gamex86.dll `0x10309584`): scripts set the size of
+    // explosions and of larger aliens on their spawners.
+    if let Some(scale) = world.ents[spawner].key("scale").map(str::to_owned) {
+        world.ents[id].keys.insert("scale".into(), scale);
+    }
     match rig {
         Some(rig) => give_body(world, assets, id, rig, 1., None),
         None => show_prop(world, id),
@@ -2265,12 +2272,16 @@ mod tests {
         binding.command(None, Some(spawner), "spawntargetname", &words(&["Bug"]));
         binding.command(None, Some(spawner), "setspawnkeyvalue", &words(&["killthread", "bugDead"]));
         binding.command(None, Some(spawner), "setspawngroupid", &[Value::Float(4.)]);
+        binding.command(None, Some(spawner), "scale", &[Value::Float(1.5)]);
         let Reply::Value(Value::Entity(id)) = binding.command(None, Some(spawner), "spawnnow", &[]) else { panic!("no entity") };
         assert_eq!(w.ents[id].name, "bug");
         assert_eq!(w.ents[id].origin, vec3(5., 6., 7.));
         assert_eq!(w.ents[id].key("killthread"), Some("bugDead"));
         assert_eq!(w.ents[id].key("setgroupid"), Some("4"));
-        assert!(w.ents[id].actor.is_some());
+        let size = |w: &World| w.ents[id].actor.as_ref().map(|a| a.scale / a.rig.scale);
+        assert_eq!(size(&w), Some(1.5), "as large as its spawner");
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "scale", &[Value::Float(0.5)]);
+        assert_eq!(size(&w), Some(0.5), "a size set replaces the last");
     }
 
     #[test]

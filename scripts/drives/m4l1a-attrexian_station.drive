@@ -206,16 +206,19 @@ go -930 9220
 go -900 9280
 face -856 9312 116
 use
-wait 1
-use
-hold 2
-fire 3
-fire 3
-wait 4
-# The weapons locker, with the burst rifle, and never just waiting:
+# A chewer comes through the blown door as the panel is pressed: the burst rifle, at once.
 weapon 4
-fire 4
+fire 5
+fire 5
+# The health console inside:
 go -800 9550
+go -640 9400
+go -624 9240
+face -624 9184 130
+use
+hold 8
+go -640 9400
+# The weapons locker:
 go -250 9600
 fire 4
 fire 4

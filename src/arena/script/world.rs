@@ -434,7 +434,7 @@ const LATER: &[&str] = &[
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
-    "scale", "surface", "light_lightstyle", "rendereffects",
+    "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
     "flags", "farplane", "farplane_color", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
@@ -1721,8 +1721,10 @@ fn sample(nodes: &[PathNode], time: f32) -> (Vec3, Vec3) {
     (last.origin, last.angles)
 }
 
-/// The nodes of a `.cam` file: one `spawn SplinePath` line each, already in order.
-pub fn parse_camera_path(text: &str) -> Vec<PathNode> {
+/// The nodes of a `.cam` file: one `spawn SplinePath` line each, already in order. Each is an
+/// entity of its own, chained by `target`, so scripts can turn, move and remove a path node by
+/// node (`globalCineFX_CameraPathRotate`).
+fn parse_camera_path(text: &str) -> Vec<Ent> {
     let mut nodes = Vec::new();
     for line in text.lines() {
         if !line.trim_start().starts_with("spawn SplinePath") {
@@ -1730,12 +1732,23 @@ pub fn parse_camera_path(text: &str) -> Vec<PathNode> {
         }
         let Ok(tokens) = crate::bsp::tokens(line) else { continue };
         let value = |key: &str| tokens.iter().position(|t| t == key).and_then(|i| tokens.get(i + 1));
-        let triple = |key: &str| value(key).map_or(Vec3::ZERO, |v| vector(Some(&Value::Str(v.clone()))));
-        nodes.push(PathNode {
-            origin: triple("origin"),
-            angles: triple("angles"),
-            speed: value("speed").and_then(|s| s.parse().ok()).unwrap_or(1.),
-        });
+        let name = |key: &str| value(key).map_or(String::new(), |v| v.to_ascii_lowercase());
+        let origin = value("origin").map_or(Vec3::ZERO, |v| vector(Some(&Value::Str(v.clone()))));
+        let mut node = Ent {
+            name: name("targetname"),
+            target: name("target"),
+            class: "camera_path".into(),
+            origin,
+            start_origin: origin,
+            ..Default::default()
+        };
+        for key in ["angles", "speed"] {
+            if let Some(v) = value(key) {
+                node.keys.insert(key.into(), v.clone());
+            }
+        }
+        node.rotation = map_angles(&node.keys);
+        nodes.push(node);
     }
     nodes
 }
@@ -2080,7 +2093,8 @@ impl World {
                 |a| vector(Some(&Value::Str(a.clone()))),
             );
             nodes.push(PathNode {
-                origin: e.start_origin,
+                // A camera path's nodes are where a script last put them.
+                origin: if e.class == "camera_path" { e.origin } else { e.start_origin },
                 angles,
                 speed: e.keys.get("speed").and_then(|s| s.parse().ok()).unwrap_or(1.),
             });
@@ -2230,6 +2244,17 @@ impl Binding<'_> {
                 self.world.ents[id].size = (max.cmpgt(min).all()).then_some((min, max));
                 return done;
             }
+            // How large it is drawn, on top of its definition's own scale; the box it collides
+            // with stays (gamex86.dll `0x101f1ae0`). A spawner hands its size on.
+            "scale" => {
+                let size = float(a);
+                let e = &mut self.world.ents[id];
+                e.keys.insert("scale".into(), size.to_string());
+                if let Some(actor) = &mut e.actor {
+                    actor.scale = actor.rig.scale * size.max(0.);
+                }
+                return done;
+            }
             // What a scan says of it: its object in the gameplay database.
             "archetype" if self.world.ents[id].actor.is_none() => {
                 self.world.ents[id].keys.insert("archetype".into(), text(a));
@@ -2313,9 +2338,9 @@ impl Binding<'_> {
             if nodes.is_empty() {
                 *self.world.unknown.entry(format!("missing camera path {file}")).or_default() += 1;
             }
-            let mut ent = Ent { name: file.to_ascii_lowercase(), class: "camera_path".into(), ..Default::default() };
-            ent.path = nodes;
-            self.world.add(ent);
+            for node in nodes {
+                self.world.add(node);
+            }
             return done;
         }
         let bounds = self.world.model_bounds.clone();
@@ -2584,6 +2609,9 @@ impl Binding<'_> {
                         * Quat::from_rotation_y(angles.x.to_radians())
                         * Quat::from_rotation_x(angles.z.to_radians());
                 }
+                if world.ents[id].class == "camera_path" {
+                    world.ents[id].keys.insert("angles".into(), format!("{} {} {}", angles.x, angles.y, angles.z));
+                }
                 done
             }
             "getorigin" => Reply::Value(Value::Vector(world.ents[id].origin)),
@@ -2708,7 +2736,7 @@ impl Binding<'_> {
             }
             "follow" => {
                 if let Some(path) = entity_arg(world, a) {
-                    if world.ents[path].path.is_empty() {
+                    if world.ents[path].path.is_empty() || world.ents[path].class == "camera_path" {
                         world.ents[path].path = world.chain_nodes(path);
                     }
                     world.ents[id].camera = Some(CameraRig { path, start: now });
@@ -3264,12 +3292,35 @@ mod tests {
             "// Camera Path\nspawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 350 0\" speed 2.0 fadetime -1.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 10 0\" speed 1.0 fadetime -1.0\nend\n",
         );
         assert_eq!(nodes.len(), 2);
+        let mut w = world();
+        let first = nodes.into_iter().map(|n| w.add(n)).collect::<Vec<_>>()[0];
+        let nodes = w.chain_nodes(first);
+        assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].speed, 2.);
         let (p, a) = sample(&nodes, 0.25);
         assert!(p.x > 2. && p.x < 8., "{p}");
         // Angles take the short way round: 350 to 10 passes through 0, not 180.
         assert!(a.y.rem_euclid(360.) < 1. || a.y.rem_euclid(360.) > 359., "{a}");
         assert_eq!(sample(&nodes, 99.).0, vec3(10., 0., 0.));
+    }
+    /// m1l3's stage changes turn the boss's camera paths to face him before a camera follows them.
+    #[test]
+    fn a_camera_follows_a_path_where_the_script_moved_it() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let ids = parse_camera_path(
+            "spawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 0 0\" speed 2.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 0 0\" speed 1.0\nend\n",
+        )
+        .into_iter()
+        .map(|n| w.add(n))
+        .collect::<Vec<_>>();
+        let cam = w.add(Ent { name: "cam1".into(), class: "func_camera".into(), ..Default::default() });
+        let mut b = Binding { world: &mut w, assets: &mut assets };
+        b.command(None, Some(ids[1]), "origin", &[Value::Vector(vec3(0., 50., 0.))]);
+        b.command(None, Some(ids[1]), "angles", &[Value::Vector(vec3(0., 90., 0.))]);
+        b.command(None, Some(cam), "follow", &[Value::Entity(ids[0])]);
+        let end = w.ents[ids[0]].path[1];
+        assert_eq!((end.origin, end.angles), (vec3(0., 50., 0.), vec3(0., 90., 0.)));
     }
     #[test]
     fn sound_lengths_come_from_headers() {

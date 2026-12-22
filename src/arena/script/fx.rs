@@ -98,7 +98,7 @@ pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, norma
             "sound" | "loopsound" => sound_event(world, &model.aliases, event, at),
             "originspawn" => {
                 let spawn = read_spawn(world, assets, &event.block.clone().unwrap_or_default());
-                spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal) }, None, false, Some(normal));
+                spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal), size: 1. }, None, false, Some(normal));
             }
             _ => {}
         }
@@ -361,6 +361,9 @@ struct Emitter {
 struct Frame {
     at: Vec3,
     axes: Quat,
+    /// How large its owner is: sizes, offsets and speeds are multiplied by it (cgamex86.dll
+    /// `0x300153c4`). The definition's own `scale` is left out (assumed).
+    size: f32,
 }
 
 /// Something to draw this frame.
@@ -388,9 +391,10 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
     }
     let now = world.time;
     for _ in 0..spawn.count {
-        let offset = sample3(&spawn.offset) + frame.axes * sample3(&spawn.offset_axis);
+        let offset = (sample3(&spawn.offset) + frame.axes * sample3(&spawn.offset_axis)) * frame.size;
         let at = frame.at + offset;
         let velocity = frame.axes * (Vec3::X * spawn.velocity.sample() + sample3(&spawn.randvel_axis)) + sample3(&spawn.randvel);
+        let velocity = velocity * frame.size;
         let link = link.filter(|_| spawn.hardlink).map(|(owner, base)| (owner, base.axes.inverse() * (at - base.at)));
         world.fx.particles.push(Particle {
             shader: spawn.shader.clone(),
@@ -399,7 +403,7 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
             accel: spawn.accel,
             born: now,
             dies: now + spawn.life.sample().max(0.01),
-            scale: spawn.scale.sample(),
+            scale: spawn.scale.sample() * frame.size,
             scale_rate: spawn.scale_rate,
             scale_updown: spawn.scale_updown,
             alpha: spawn.alpha,
@@ -422,9 +426,10 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
 /// Where an entity's tag is, with its axes. The entity's own place if it has no such tag.
 fn tag_frame(world: &World, id: usize, actor: Option<&Actor>, tag: &str) -> Frame {
     let e = &world.ents[id];
+    let size = actor.map_or(1., |a| a.scale / a.rig.scale.max(0.001));
     match actor.and_then(|a| a.bone(tag)) {
-        Some(bone) => Frame { at: e.origin + e.rotation * bone.translation, axes: e.rotation * bone.rotation },
-        None => Frame { at: e.origin, axes: e.rotation },
+        Some(bone) => Frame { at: e.origin + e.rotation * bone.translation, axes: e.rotation * bone.rotation, size },
+        None => Frame { at: e.origin, axes: e.rotation, size },
     }
 }
 
@@ -495,7 +500,7 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
     let block = || event.block.clone().unwrap_or_default();
     match event.command.as_str() {
         "tagspawn" | "originspawn" => {
-            let frame = if event.command == "tagspawn" { tag_frame(world, id, Some(actor), tag) } else { tag_frame(world, id, None, "") };
+            let frame = if event.command == "tagspawn" { tag_frame(world, id, Some(actor), tag) } else { Frame { size: tag_frame(world, id, Some(actor), "").size, ..tag_frame(world, id, None, "") } };
             let spawn = read_spawn(world, assets, &block());
             let base = tag_frame(world, id, None, "");
             spawn_particles(world, &spawn, frame, Some((Owner::Ent(id), base)), overlay && spawn.hardlink, None);
@@ -505,7 +510,7 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
             let from = tag_frame(world, id, Some(actor), tag).at;
             if let Some((at, normal, entity)) = shot_end(world, solid, id, from, spawn.trace_length) {
                 if (entity && spawn.hit_entities) || (!entity && spawn.hit_world) {
-                    let frame = Frame { at: at + normal * 1.5, axes: facing_axes(normal) };
+                    let frame = Frame { at: at + normal * 1.5, axes: facing_axes(normal), size: actor.scale / actor.rig.scale.max(0.001) };
                     spawn_particles(world, &spawn, frame, None, false, Some(normal));
                 }
             }
@@ -571,7 +576,7 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, id: u64, at: V
     let Some(model) = model(world, assets, path) else { return false };
     let before = (world.fx.emitters.len(), world.fx.particles.len());
     add_emitters(world, assets, &model.emitters, Owner::Flying(id));
-    let frame = Frame { at, axes: facing_axes(direction) };
+    let frame = Frame { at, axes: facing_axes(direction), size: 1. };
     let Some(clip) = model.clips.get("idle").or_else(|| model.clips.values().next()) else { return world.fx.emitters.len() > before.0 };
     for event in clip.events.iter().filter(|e| matches!(e.when, When::First | When::Entry | When::Frame(0))) {
         if event.command == "originspawn" {
@@ -645,7 +650,7 @@ fn owner_frame(world: &World, owner: Owner, tag: Option<&str>) -> Option<Frame> 
             let e = world.ents.get(id).filter(|e| !e.removed)?;
             Some(tag_frame(world, id, e.actor.as_deref(), tag.unwrap_or("")))
         }
-        Owner::Flying(fid) => world.flying.iter().find(|f| f.id == fid).map(|f| Frame { at: f.at, axes: facing_axes(f.velocity) }),
+        Owner::Flying(fid) => world.flying.iter().find(|f| f.id == fid).map(|f| Frame { at: f.at, axes: facing_axes(f.velocity), size: 1. }),
     }
 }
 
@@ -772,5 +777,16 @@ mod tests {
         assert_eq!(alias(&aliases, "snd_wrist").as_deref(), Some("a.wav"));
         assert_eq!(alias(&aliases, "sound/x.wav").as_deref(), Some("sound/x.wav"));
         assert_eq!(alias(&aliases, "snd_none"), None);
+    }
+    /// m1l3's boss is drawn 1.4 times as large in his scenes, and explosions are sized by their
+    /// spawner: what they give off grows with them.
+    #[test]
+    fn an_effect_is_as_large_as_what_gives_it_off() {
+        let mut w = World::default();
+        let one = |v: f32| Pick { low: v, high: v, ..Default::default() };
+        let spawn = Spawn { shader: "x".into(), count: 1, life: one(1.), scale: one(2.), offset: [one(3.), one(0.), one(0.)], velocity: one(10.), ..Default::default() };
+        spawn_particles(&mut w, &spawn, Frame { at: Vec3::ZERO, axes: Quat::IDENTITY, size: 3. }, None, false, None);
+        let p = &w.fx.particles[0];
+        assert_eq!((p.scale, p.at.x, p.velocity.x), (6., 9., 30.));
     }
 }
