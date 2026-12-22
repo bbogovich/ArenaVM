@@ -361,7 +361,8 @@ impl Collider {
             if solids_only && contents & PLAYER_MASK == 0 {
                 continue;
             }
-            clip_only &= contents & PLAYER_MASK == PLAYER_CLIP;
+            // (`moveclip` stops both: m4l1a's shuttle ramp is one, and must hold up who leaves.)
+            clip_only &= contents & (PLAYER_MASK | MONSTER_CLIP) == PLAYER_CLIP;
             let planes = map.side_planes[brush.sides.clone()]
                 .iter()
                 .map(|&p| map.planes[p])

@@ -30,6 +30,8 @@ pub struct PathNode {
     pub fade: Option<f32>,
     /// What a camera turns to here, by name: an entity, or `node` for the way the nodes face.
     pub watch: String,
+    /// What a thing on the path sets off as it gets here (`thread`).
+    pub thread: String,
 }
 
 #[derive(Default)]
@@ -83,7 +85,7 @@ pub struct Ent {
     /// What a camera keeps turned towards (`watch`), whatever its path says.
     pub(super) watch: Option<usize>,
     /// A thing (not a character) travelling a spline path, from `followpath`.
-    pub(super) follow: Option<CameraRig>,
+    pub(super) follow: Option<Following>,
     pub(super) path: Vec<PathNode>,
     pub(super) fov: f32,
     pub(super) fov_blend: Option<(f32, f32, f32, f32)>,
@@ -142,6 +144,26 @@ struct Motion {
     /// For something bound when the move began: its offset from what it is bound to then. The
     /// move is made from there, so it goes on following what it is bound to.
     bound_from: Option<Vec3>,
+}
+
+/// A thing on a path (`followpath ( path , options… )`, gamex86.dll `0x102e5c10`).
+#[derive(Clone, Copy)]
+pub(super) struct Following {
+    rig: CameraRig,
+    turning: Turning,
+    /// `loop`: from the last node back to the first, for good.
+    round: bool,
+}
+
+/// How a thing on a path turns (each frame, `0x102e6394`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Turning {
+    /// As the path's nodes are turned.
+    Path,
+    /// `normalangles`: to face the way it goes, upright.
+    Ahead,
+    /// `ignoreangles`: not at all.
+    Kept,
 }
 
 #[derive(Clone, Copy)]
@@ -501,6 +523,11 @@ impl Ent {
     /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
     pub fn breaks_when_fired(&self) -> bool {
         matches!(self.class.as_str(), "func_explodeobject" | "func_explodingwall")
+    }
+    /// Does it slide along a path it is told to follow, as things do? Characters walk theirs; a
+    /// character's model put up as a prop (`script_model`: m4l2b's flying chewers) is a thing.
+    pub(super) fn on_rails(&self) -> bool {
+        self.class.starts_with("script_") || self.actor.as_ref().is_none_or(|a| !a.rig.is_actor())
     }
     /// An object scripts run (`script_object`, `script_model`…): what harm does to it is theirs
     /// to say, and it stays at no health until they remove it.
@@ -1376,13 +1403,48 @@ impl World {
         }
         // Things following a path move along it, at the speeds its nodes give, and stop at its end.
         for id in 0..self.ents.len() {
-            let Some(rig) = self.ents[id].follow else { continue };
+            let Some(Following { rig, turning, round }) = self.ents[id].follow else { continue };
             let nodes = &self.ents[rig.path].path;
-            let length: f32 = nodes.iter().take(nodes.len().saturating_sub(1)).map(|n| 1. / n.speed.max(0.01)).sum();
-            let (position, _) = sample(nodes, now - rig.start);
-            self.ents[id].origin = position;
-            if now - rig.start >= length {
-                self.ents[id].follow = None;
+            let legs = if round { nodes.len() } else { nodes.len().saturating_sub(1) };
+            let length: f32 = nodes.iter().take(legs).map(|n| 1. / n.speed.max(0.01)).sum();
+            let along = now - rig.start;
+            let (laps, along) = if round && length > 0. { ((along / length) as usize, along % length) } else { (0, along) };
+            let (position, angles) = sample(nodes, along, round);
+            let went = position - self.ents[id].origin;
+            let mut at = 0.;
+            let here = nodes.iter().take_while(|n| {
+                let reached = along >= at;
+                at += 1. / n.speed.max(0.01);
+                reached
+            });
+            let reached = laps * nodes.len() + here.count();
+            let threads = (rig.passed..reached).map(|n| nodes[n % nodes.len()].thread.clone()).filter(|t| !t.is_empty()).collect::<Vec<_>>();
+            // (The game keeps the heading of a thing that hardly moves; how slow that is isn't
+            // read, 1 unit a second assumed.)
+            match turning {
+                Turning::Path => self.ents[id].rotation = turn(angles),
+                Turning::Ahead if went.length() > dt && rig.passed > 0 => {
+                    let up = went.z.atan2(went.truncate().length()).to_degrees();
+                    self.ents[id].rotation = turn(vec3(-up, went.y.atan2(went.x).to_degrees(), 0.));
+                }
+                _ => {}
+            }
+            let e = &mut self.ents[id];
+            e.origin = position;
+            if let Some(actor) = &mut e.actor {
+                let ahead = e.rotation * Vec3::X;
+                actor.facing = ahead.y.atan2(ahead.x).to_degrees();
+            }
+            if let Some(follow) = &mut e.follow {
+                // On the path from its first step, which may be a jump to where it starts.
+                follow.rig.passed = reached.max(1);
+            }
+            for thread in threads {
+                self.start_thread(&thread, Some(id));
+            }
+            let e = &mut self.ents[id];
+            if !round && along >= length {
+                e.follow = None;
             }
         }
         for e in &mut self.ents {
@@ -1595,7 +1657,7 @@ impl World {
         }
         let camera = &self.ents[self.active_camera?];
         let (position, angles) = match camera.camera.filter(|_| !camera.path.is_empty() || true) {
-            Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start),
+            Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start, false),
             None => (camera.origin, camera.keys.get("angles").map_or(Vec3::ZERO, |a| vector(Some(&Value::Str(a.clone()))))),
         };
         let (yaw, pitch, roll) = match camera.watch.and_then(|t| self.ents.get(t)) {
@@ -1644,7 +1706,7 @@ impl World {
         self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some())
     }
     pub fn busy(&self, id: usize) -> bool {
-        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || super::acting::busy(e))
+        self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || e.follow.is_some_and(|f| !f.round) || super::acting::busy(e))
     }
     fn take_pending(&mut self, id: usize) -> &mut (Vec3, Vec3) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Vec3::ZERO))
@@ -1715,18 +1777,22 @@ impl World {
 }
 
 /// Position and angles along a camera path, `time` seconds in. Each node's speed gives the
-/// time its segment takes; the path holds at its last node.
-fn sample(nodes: &[PathNode], time: f32) -> (Vec3, Vec3) {
+/// time its segment takes; the path holds at its last node, or goes on to its first if `round`.
+fn sample(nodes: &[PathNode], time: f32, round: bool) -> (Vec3, Vec3) {
     let Some(first) = nodes.first() else { return (Vec3::ZERO, Vec3::ZERO) };
     if nodes.len() == 1 || time <= 0. {
         return (first.origin, first.angles);
     }
     let mut left = time;
-    for i in 0..nodes.len() - 1 {
+    let count = nodes.len() as i32;
+    for i in 0..if round { nodes.len() } else { nodes.len() - 1 } {
         let length = 1. / nodes[i].speed.max(0.01);
         if left <= length {
             let t = left / length;
-            let at = |k: i32| &nodes[(i as i32 + k).clamp(0, nodes.len() as i32 - 1) as usize];
+            let at = |k: i32| {
+                let n = i as i32 + k;
+                &nodes[if round { n.rem_euclid(count) } else { n.clamp(0, count - 1) } as usize]
+            };
             let (p0, p1, p2, p3) = (at(-1).origin, at(0).origin, at(1).origin, at(2).origin);
             let t2 = t * t;
             let t3 = t2 * t;
@@ -1864,6 +1930,11 @@ fn map_angles(e: &BTreeMap<String, String>) -> Quat {
         (None, Some(yaw)) => vec3(0., yaw, 0.),
         _ => return Quat::IDENTITY,
     };
+    turn(angles)
+}
+
+/// The rotation of a pitch, yaw and roll in degrees.
+fn turn(angles: Vec3) -> Quat {
     Quat::from_rotation_z(angles.y.to_radians()) * Quat::from_rotation_y(angles.x.to_radians()) * Quat::from_rotation_x(angles.z.to_radians())
 }
 
@@ -2161,6 +2232,7 @@ impl World {
                 speed: number("speed").unwrap_or(1.),
                 fov: number("fov").unwrap_or(0.),
                 fade: number("fadetime").filter(|t| *t >= 0.),
+                thread: e.keys.get("thread").cloned().unwrap_or_default(),
                 watch: e.keys.get("watch").map_or_else(String::new, |w| w.trim_start_matches('$').to_ascii_lowercase()),
             });
             at = if e.target.is_empty() { None } else { self.lookup(&e.target) };
@@ -2820,12 +2892,21 @@ impl Binding<'_> {
                 world.events.push(Event::Dialog(path, origin));
                 done
             }
-            "followpath" if world.ents[id].actor.is_none() => {
+            "followpath" if world.ents[id].on_rails() => {
                 if let Some(path) = entity_arg(world, a) {
                     if world.ents[path].path.is_empty() {
                         world.ents[path].path = world.chain_nodes(path);
                     }
-                    world.ents[id].follow = Some(CameraRig { path, start: now, passed: 0 });
+                    // The other word it takes, a time to start from, no script gives.
+                    let said = |word: &str| args.iter().skip(1).any(|v| text(Some(v)).eq_ignore_ascii_case(word));
+                    let turning = if said("ignoreangles") {
+                        Turning::Kept
+                    } else if said("normalangles") {
+                        Turning::Ahead
+                    } else {
+                        Turning::Path
+                    };
+                    world.ents[id].follow = Some(Following { rig: CameraRig { path, start: now, passed: 0 }, turning, round: said("loop") });
                 }
                 done
             }
@@ -3341,6 +3422,43 @@ mod tests {
         assert!(w.ents[crack].removed && w.ents[t].removed);
     }
     #[test]
+    fn a_thing_on_a_path_turns_as_its_script_asks() {
+        let mut assets = crate::assets::Assets::fixture();
+        // (words, heading a quarter and three quarters of the way, where it is after a lap)
+        for (words, first, later, end) in [(&[][..], 180., 180., 100.), (&["normalangles"], 0., 0., 100.), (&["ignoreangles"], 30., 30., 100.), (&["loop", "normalangles"], 0., 0., 50.)] {
+            let mut w = world();
+            let mut nodes = [ent("a"), ent("b")];
+            nodes[0].target = "b".into();
+            nodes[1].start_origin = vec3(100., 0., 0.);
+            nodes[1].keys.insert("thread".into(), "there".into());
+            for n in &mut nodes {
+                n.keys.insert("angles".into(), "0 180 0".into());
+            }
+            let [a, b] = nodes.map(|n| w.add(n));
+            let mut ship = ent("ship");
+            ship.class = "script_origin".into();
+            ship.rotation = turn(vec3(0., 30., 0.));
+            let ship = w.add(ship);
+            let _ = b;
+            let args = std::iter::once(Value::Entity(a)).chain(words.iter().map(|s| Value::Str((*s).into()))).collect::<Vec<_>>();
+            Binding { world: &mut w, assets: &mut assets }.command(None, Some(ship), "followpath", &args);
+            let mut go = |w: &mut World, to: f32| {
+                while w.time < to - 0.01 {
+                    w.tick(0.05, Vec3::ZERO, false);
+                }
+                let ahead = w.ents[ship].rotation * Vec3::X;
+                ahead.y.atan2(ahead.x).to_degrees()
+            };
+            let near = |a: f32, b: f32| ((a - b + 540.).rem_euclid(360.) - 180.).abs() < 1.;
+            let (one, two) = (go(&mut w, 0.25), go(&mut w, 0.75));
+            assert!(near(one, first) && near(two, later), "{words:?}: {one} {two}");
+            assert!(w.take_threads().is_empty());
+            go(&mut w, 1.5);
+            assert!((w.ents[ship].origin.x - end).abs() < 6., "{words:?}: {}", w.ents[ship].origin);
+            assert_eq!(w.take_threads().iter().filter(|t| t.0 == "there").count(), 1, "{words:?}");
+        }
+    }
+    #[test]
     fn a_target_chain_that_loops_back_fires_each_entity_once() {
         let mut w = world();
         let mut ids = Vec::new();
@@ -3398,11 +3516,11 @@ mod tests {
         let nodes = w.chain_nodes(first);
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].speed, 2.);
-        let (p, a) = sample(&nodes, 0.25);
+        let (p, a) = sample(&nodes, 0.25, false);
         assert!(p.x > 2. && p.x < 8., "{p}");
         // Angles take the short way round: 350 to 10 passes through 0, not 180.
         assert!(a.y.rem_euclid(360.) < 1. || a.y.rem_euclid(360.) > 359., "{a}");
-        assert_eq!(sample(&nodes, 99.).0, vec3(10., 0., 0.));
+        assert_eq!(sample(&nodes, 99., false).0, vec3(10., 0., 0.));
     }
     /// m1l3's stage changes turn the boss's camera paths to face him before a camera follows them.
     #[test]

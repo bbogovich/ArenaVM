@@ -265,6 +265,16 @@ Each level note has its own status section with what its staged check showed.
   m8l1a's opening space shot).
 - Fixed (December 2026): `$world.farplane(0)` turns the distance fog off (m2l2, m7l2c, m8l2b); it
   used to stay. `farplane_cull` is still ignored: what it leaves out is all fog-coloured anyway.
+- Fixed (December 2026): things on a path (`followpath`) turn. They kept the heading they were placed
+  with, so m4l1a's shuttle flew its opening scene backwards. They take the angles of the path's nodes, or
+  face the way they go (`normalangles`), or keep their own (`ignoreangles`), go round for good (`loop`) and
+  start the `thread` of each node they reach (gamex86.dll 0x102e5c10, 0x102e6394). A character's model
+  put up as a prop (m4l2b's flying chewers) goes along its path like any thing, at the path's speed,
+  where it used to walk; `waitfor` waits for the end of the path. Seen in m4l1a
+  and m10l1; the chewers, `loop` and node threads are only unit tested or unwatched. Assumed:
+  below 1 unit a second a thing keeps its heading.
+- Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the
+  player. Munro left m4l1a's shuttle along the hangar floor, through its ramp.
 - Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on
   the `fov` and `watch` of each path node as they reach it, over the node's `fadetime` or 0.2 s
   (gamex86.dll 0x1018e5d4, 0x10190766). Most of m4l1a's and m4l2b's opening shots had been too wide.
@@ -275,7 +285,7 @@ Each level note has its own status section with what its staged check showed.
   starts in, not yet out of doors.
 - Fixed (December 2026): models fixed to characters (`attachmodel`) show: the Idryll's arm shields
   and bucklers, with their opening and closing, the Hazard Team's eyepieces on mission 1, and what
-  scenes put in somebody's hand. Seen in m1l1a and three mission 6 levels; the opening and closing,
+  scenes put in somebody's hand. Seen in m1l1a and two mission 6 levels; the opening and closing,
   mission 8 and the hand props haven't been looked at. Their fade times aren't acted on.
 - Fixed (December 2026): the secret crate creature of m7l1b was missing altogether, as a character
   with nothing of its own to draw wasn't loaded. It now fights and dies, made of the crates on its

@@ -906,7 +906,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
         }
         // A character runs a chain of nodes: `blindlyfollowpath(clip, flag, path)` or
         // `followpath(path)`. Waiting for the character waits for the end of the path.
-        "blindlyfollowpath" | "followpath" => {
+        "blindlyfollowpath" | "followpath" if name != "followpath" || !world.ents[id].on_rails() => {
             let (clip, path) = match name {
                 "blindlyfollowpath" => (text(a), args.get(2)),
                 _ => (String::new(), a),

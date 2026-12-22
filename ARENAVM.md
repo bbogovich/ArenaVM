@@ -355,6 +355,9 @@ none is available here yet.
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
   past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
   debris models, `dmg` and earthquake aren't done.
+- Things follow a path (`followpath ( path , options )`) at its nodes' speeds, turned as the nodes are; facing
+  the way they go with `normalangles`, not turning with `ignoreangles`, round and round with `loop`.
+  A node's `thread` starts as they reach it. Characters walk theirs. Being on a path isn't kept in saves.
 - Player clips (`common/clip`) stop the player only and monster clips (`common/monsterclip`)
   stop characters only; `moveclip` and `clipall` stop both. Before November 2026 characters were
   stopped by player clips and walked through monster clips. Alice keeps her own rules.
