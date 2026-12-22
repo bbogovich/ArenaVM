@@ -1598,6 +1598,7 @@ impl World {
             let walker = if touch && flags & 8 != 0 { walkers.iter().find(|(_, at)| within(*at, 15.)).map(|(w, _)| *w) } else { None };
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
+            let in_and_out = e.class.eq_ignore_ascii_case("trigger_entryandexit");
             let ready = now >= e.next_fire;
             // A call volume (a lift's floor) waits until everyone it names stands in it too.
             let gathered = !e.is_call_volume()
@@ -1611,6 +1612,17 @@ impl World {
             if inside && !was_inside {
                 let touch = self.ents[id].on_touch.clone();
                 self.start_thread(&touch, Some(id));
+            }
+            if in_and_out {
+                // One thread as the player comes in and another as they leave; touching it does
+                // nothing else (gamex86.dll `0x1031f6b0`, `0x1031f730`).
+                if inside != was_inside {
+                    self.ents[id].activator = Some(self.player);
+                    let key = if inside { "entrythread" } else { "exitthread" };
+                    let thread = self.ents[id].key(key).unwrap_or_default().to_owned();
+                    self.start_thread(&thread, Some(id));
+                }
+                continue;
             }
             if fire {
                 self.ents[id].next_fire = now + self.ents[id].delay.max(0.05);
@@ -3327,6 +3339,21 @@ mod tests {
         assert!(w.take_threads().is_empty(), "fired during its wait");
         w.tick(1., Vec3::ZERO, false);
         assert_eq!(w.take_threads(), [("again".to_string(), Some(many))]);
+    }
+    #[test]
+    fn an_entry_and_exit_trigger_starts_one_thread_each_way() {
+        let mut w = world();
+        let room = volume(&mut w, "trigger_EntryAndExit", "never");
+        w.ents[room].keys.insert("entryThread".into(), "arm".into());
+        w.ents[room].keys.insert("exitthread".into(), "disarm".into());
+        w.tick(0.1, vec3(500., 0., 0.), false);
+        assert!(w.take_threads().is_empty(), "starting outside isn't leaving");
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.take_threads(), [("arm".to_string(), Some(room))]);
+        w.tick(5., Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "staying does nothing");
+        w.tick(0.1, vec3(500., 0., 0.), false);
+        assert_eq!(w.take_threads(), [("disarm".to_string(), Some(room))]);
     }
     #[test]
     fn a_call_volume_waits_for_everyone_it_names() {

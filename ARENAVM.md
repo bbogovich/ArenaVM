@@ -340,6 +340,8 @@ none is available here yet.
   script) shows its `Description1` to `3` from the string tables. A thing's box is its `setsize`,
   its brush model, or 32 units round a placed model (16 round a puzzle with neither; both
   assumed). Not done: radar and the screen skins (`surface all +skin1`).
+- `trigger_EntryAndExit` starts its `entrythread` as the player comes in and its `exitthread` as
+  they leave, and does nothing in between.
 - Touch triggers (`trigger_once`, `trigger_multiple`) read two spawnflags, inferred from how the
   maps use them: 1 keeps the player from setting one off (the damage triggers on couplings and
   conduits carry it) and 8 lets characters set it off (a console a teammate walks to, small doors
@@ -473,8 +475,7 @@ none is available here yet.
   an `explosion` or `+sendonce`. Scripts' `hide` and `show` turn them off and on and `anim`
   changes their clip; the definition's own `hide` only means it has no picture of its own
   (assumed). Lasting ones give nothing off while the map's visibility says the view can't see them. Their
-  `earthquake`, `explosionattack` and `doradiusdamage` work; `traceattack` (the Idryll energy beam's
-  harm) is not done. Render effects aren't run, and vertex-animated props that are drawn run
+  `earthquake`, `explosionattack`, `doradiusdamage` and `traceattack` (m5l2b's armed tripwires) work. Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in

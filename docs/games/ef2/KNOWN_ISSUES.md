@@ -291,7 +291,10 @@ Each level note has its own status section with what its staged check showed.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
   not watched yet. The effects maps place themselves (about 900: steam, sparks, fires, energy beams)
   run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Not done:
-  the harm of the Idryll energy beam (`traceattack`), and `lensflare` glows.
+  `lensflare` glows. m5l2b's armed tripwire beams hurt (`traceattack`).
+- Fixed (December 2026): `trigger_EntryAndExit` never ran its `entrythread` or `exitthread` (20 in eight levels:
+  m5l2b's and m10l2a's room groups, shuttle doors on deck 7 and in m8l1a, m3l1a's door panels, m11l2a's last
+  lift). Seen in m5l2b, whose tripwires now arm and kill in half a second; the others not watched.
 - Fixed (December 2026): nothing shook the view. The maps' 46 `func_earthquake`s, scripts and definitions
   now do. So do the player's own shots, as each weapon's
   definition says.

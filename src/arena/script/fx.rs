@@ -623,6 +623,24 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
             let at = if event.command == "explosionattack" && event.args.len() > 1 { tag_frame(world, id, Some(actor), &event.args[1]).at } else { world.ents[id].origin };
             blast_event(world, event, at, Some(id));
         }
+        // `traceattack damage range means [knockback [tag]]`: harm to the first thing in its way (m5l2b's
+        // armed tripwires; gamex86.dll `0x101def0c`).
+        "traceattack" => {
+            let number = |i: usize| event.args.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
+            let from = match event.args.get(4) {
+                Some(tag) => tag_frame(world, id, Some(actor), tag),
+                None => tag_frame(world, id, None, ""),
+            };
+            let way = from.axes * Vec3::X;
+            let (mut reach, mut who) = super::arsenal::trace(world, solid, from.at, way, number(1), id);
+            if let Some(t) = super::arsenal::reaches_player(world, id, from.at, way).filter(|t| *t <= reach) {
+                (reach, who) = (t, Some(world.player));
+            }
+            if let Some(who) = who {
+                let means = event.args.get(2).map(|m| m.trim_matches('"').to_ascii_lowercase()).unwrap_or_default();
+                world.hurt_at(who, number(0), Some(id), &means, Some(from.at + way * reach));
+            }
+        }
         "tagdlight" | "origindlight" | "swipeon" | "swipeoff" => {}
         _ => return false,
     }

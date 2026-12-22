@@ -1064,7 +1064,7 @@ pub fn swing_reaches(world: &World, solid: Option<&Solid>, who: usize) -> bool {
 
 /// How far along its way a projectile meets the player's body, if it does. The player's own and
 /// their side's pass by, as their side's bullets do (assumed).
-fn reaches_player(world: &World, owner: usize, at: Vec3, direction: Vec3) -> Option<f32> {
+pub(super) fn reaches_player(world: &World, owner: usize, at: Vec3, direction: Vec3) -> Option<f32> {
     let ours = owner == world.player || world.ents.get(owner).and_then(|e| e.actor.as_ref()).is_some_and(|a| matches!(a.actor_type.as_str(), "teammate" | "friend"));
     let feet = world.ents.get(world.player)?.origin;
     let (lo, hi) = super::brain::TARGET_BOX;
