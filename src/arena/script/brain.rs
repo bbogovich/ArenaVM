@@ -491,6 +491,14 @@ impl Context<'_> {
         let Some(solid) = self.solid else { return false };
         let eye = self.world.ents[self.id].origin + HEIGHT;
         let target = self.world.stance(other);
+        // A thing is in the clear if a shot gets as far as its box, as shots at it are judged: what
+        // it is the outside of (a turret in its trigger) stands in the way of its middle.
+        let thing = Some(&self.world.ents[other]).filter(|e| other != self.world.player && e.actor.is_none());
+        if let Some((lo, hi)) = thing.and_then(|e| self.world.damage_bounds_of(e)) {
+            let line = (lo + hi) * 0.5 - eye;
+            let trace = solid.shot_sweep(eye, eye + line, Vec3::splat(1.));
+            return !trace.start_solid && reaches_box(eye, line, trace.fraction, (lo, hi));
+        }
         [TARGET_MIDDLE, TARGET_TOP].iter().any(|h| {
             let trace = solid.shot_sweep(eye, target + *h, Vec3::splat(1.));
             !trace.start_solid && trace.fraction >= 1.
@@ -932,7 +940,7 @@ impl Context<'_> {
             // `Watch ( speed )`, default 360 (`0x1015d5cc`).
             "watch" => self.actor.turn_speed = Some(number(0, 360.)),
             // `WatchEntity ( time , speed , clip … )`: arg 2 a speed (Derived from its Begin,
-            // `0x10056c90`).
+            // `0x10056c74`).
             "watchentity" => {
                 self.actor.turn_speed = Some(number(1, 60.));
                 if let Some(c) = call.args.get(2) {
@@ -1527,7 +1535,7 @@ impl Context<'_> {
                         if let Some(point) = self.enemy_point() {
                             self.face(point);
                         }
-                        if now - start >= number(0, 1.) {
+                        if watched_enough(number(0, 1.), now - start) {
                             self.actor.turn_speed = None;
                             self.brain.result = Some(true);
                         }
@@ -2304,6 +2312,17 @@ fn aim_check(over: bool, clear: bool, args: VolleyArgs) -> Aimed {
     }
 }
 
+/// Whether `WatchEntity` has watched for its time: a time of 0 has no end, and what runs beside it
+/// (a volley from a combat node, for the player's team) ends the state (gamex86.dll `0x1005701c`).
+fn watched_enough(time: f32, watched: f32) -> bool {
+    time > 0. && watched >= time
+}
+
+/// Whether a line from `eye`, stopped by a wall at that fraction of it, gets as far as a box.
+fn reaches_box(eye: Vec3, line: Vec3, fraction: f32, (lo, hi): (Vec3, Vec3)) -> bool {
+    ray_box(eye, line.normalize_or_zero(), lo, hi).is_some_and(|t| t <= line.length() * fraction + 1.)
+}
+
 /// Is something that way (flat) within a field of view of `fov` degrees in all? 360 is all round.
 fn in_field(facing: f32, fov: f32, toward: Vec2) -> bool {
     if fov >= 360. {
@@ -2347,6 +2366,20 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn watching_for_no_time_goes_on() {
+        assert!(!watched_enough(0., 0.) && !watched_enough(0., 60.));
+        assert!(!watched_enough(1., 0.5) && watched_enough(1., 1.));
+    }
+
+    #[test]
+    fn a_shot_at_a_thing_is_clear_when_it_gets_to_its_box() {
+        // A turret in its trigger: what stops the line stands in the box, short of its middle.
+        let turret = (vec3(90., -20., -20.), vec3(130., 20., 20.));
+        assert!(reaches_box(Vec3::ZERO, vec3(110., 0., 0.), 0.9, turret));
+        assert!(!reaches_box(Vec3::ZERO, vec3(110., 0., 0.), 0.5, turret), "a wall between");
+    }
 
     #[test]
     fn volley_arguments_are_four_switches_in_order() {

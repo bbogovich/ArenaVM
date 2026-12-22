@@ -282,7 +282,10 @@ Each level note has its own status section with what its staged check showed.
   hearing, six of the drive routes were no harder overall; m2l2 was lost once in two tries with it
   while the player stood still in the open. Borg drones going back to their alcoves isn't watched yet.
 - Fixed (December 2026): scripts' `attack` was ignored; the level scripts use it over 150 times.
-  In m5l2a the team turns on the turrets it is sent against but never finds a clear shot at them.
+  In m5l2a the team turns on the turrets it is sent against and fires at them.
+- Fixed (December 2026): the player's team never fired from a combat node, in any level: its state watches
+  the enemy for a time of 0, which means without end (gamex86.dll `0x1005701c`) and was taken as over at
+  once. A shot at a thing (a turret in its trigger) is clear if it gets to the thing's box.
 - Effects made by scripts and spawners (December 2026): `fx/*.tik` definitions have no skeleton, so they
   never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
