@@ -139,6 +139,8 @@ pub struct Save {
     /// Distance fog and its colour.
     #[serde(default)]
     pub farplane: (f32, Vec3),
+    #[serde(default)]
+    pub weather: super::weather::Weather,
     /// The gravity a script set, if any.
     #[serde(default)]
     pub gravity: Option<f32>,
@@ -294,6 +296,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         frozen: world.frozen,
         sky_origin: world.sky_origin,
         farplane: world.farplane,
+        weather: world.weather,
         gravity: world.gravity,
         fails_at: world.fails_at,
         vehicle: world.vehicle.clone(),
@@ -329,6 +332,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     if save.gravity.is_some() {
         world.gravity = save.gravity;
     }
+    world.weather = save.weather;
     if save.farplane.0 > 0. {
         world.farplane = save.farplane;
     }

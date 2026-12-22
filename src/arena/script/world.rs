@@ -199,6 +199,9 @@ pub struct World {
     pub sky_origin: Option<usize>,
     /// Distance fog: `$world.farplane` and `farplane_color`. No fog at distance 0.
     pub farplane: (f32, Vec3),
+    pub weather: super::weather::Weather,
+    /// The drops falling now.
+    pub sky: super::weather::Sky,
     /// The player's gravity from `$world.physicsvar("gravity", n)`; none is the game's own (800).
     pub gravity: Option<f32>,
     by_name: BTreeMap<String, Vec<usize>>,
@@ -446,7 +449,7 @@ const LATER: &[&str] = &[
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "surface", "light_lightstyle", "rendereffects",
     "entity_fade_dist", "contents", "pushable", "earthquake", "model",
-    "flags", "farplane", "farplane_color", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
+    "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
 
@@ -2443,6 +2446,18 @@ impl Binding<'_> {
             "viewmode" if id != world.player => {
                 let mode = text(a).to_ascii_lowercase();
                 world.ents[id].view_mode = (!matches!(mode.as_str(), "" | "none" | "normal")).then_some(mode);
+                done
+            }
+            "weather" => {
+                world.weather.set(&text(a), float(args.get(1)));
+                done
+            }
+            "wind_direction" => {
+                world.weather.wind = vector(a);
+                done
+            }
+            "wind_intensity" => {
+                world.weather.wind_speed = float(a);
                 done
             }
             "farplane_color" => {

@@ -232,7 +232,7 @@ impl Default for Spawn {
 
 /// The shader a temporary model draws with: `name.spr` is the shader `name`; a model definition
 /// draws with its first surface's shader.
-fn model_shader(world: &mut World, assets: &mut Assets, model: &str) -> String {
+pub(super) fn model_shader(world: &mut World, assets: &mut Assets, model: &str) -> String {
     let lower = model.replace('\\', "/").to_ascii_lowercase();
     if let Some(name) = lower.strip_suffix(".spr") {
         return name.to_owned();
@@ -761,6 +761,7 @@ pub fn draws(world: &World) -> (Vec<Draw>, Vec<Draw>) {
         let alpha = if b.fade { 1. - ((now - b.born) / (b.dies - b.born).max(0.001)).clamp(0., 1.) } else { 1. };
         scene.push(Draw { shader: b.shader.clone(), shape: Shape::Beam { from: b.from, to: b.to, width: b.width }, color: [255, 255, 255, (alpha * 255.) as u8] });
     }
+    super::weather::draws(world, &mut scene);
     (scene, over)
 }
 

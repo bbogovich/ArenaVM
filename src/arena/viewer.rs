@@ -1186,6 +1186,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.scene.draw(eye, time, fullbright, true, &transforms);
         // Weapon effects, from the definitions' own sprites and beams, sorted with the rest. Shots
         // are drawn as lines only when nothing else shows them: characters' instant shots.
+        crate::arena::script::weather::tick(&mut level.world, &mut assets, Some(&level.scene.world), eye);
         let (effects, over_hands) = crate::arena::script::fx::draws(&level.world);
         let facing = (view.target - view.position).normalize_or_zero();
         level.scene.draw_effects(&mut assets, eye, facing, time, &effects);

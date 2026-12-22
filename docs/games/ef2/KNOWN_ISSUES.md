@@ -270,6 +270,9 @@ Each level note has its own status section with what its staged check showed.
   (gamex86.dll 0x1018e5d4, 0x10190766). Most of m4l1a's and m4l2b's opening shots had been too wide.
   Assumed: the first zoom of a scene starts out right instead of changing from the player's view,
   and a camera turns to what it watches at once. The node targets haven't been seen in play.
+- Fixed (December 2026): rain and snow (`$world.weather`) fall in the levels whose scripts ask for
+  them. Rain was looked at in m7l1a, m7l2a, m8l1a and secret2; snow only down the open shaft m10l2b
+  starts in, not yet out of doors.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.
