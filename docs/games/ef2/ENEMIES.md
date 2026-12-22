@@ -150,19 +150,19 @@ is left out, because holding is what it means.
 |---|---|---|---|---|
 | `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `NO_PATH`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
 | `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `HAS_THING`, `NO_PATH` | The boss's teleports don't happen. Its disabled and crippled stages can now be reached through the script's `disable` and `cripple` (not yet played through); ARENAVM.md warns bosses won't behave. |
-| `Lurk` | Lurker | `strafe` | `GROUP_HAS_THIS_NAME_LESS_THAN`, `NO_PATH` | No dodging. |
+| `Lurk` | Lurker | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `NO_PATH` | |
 | `Chew` | Chewer | — | `GROUP_HAS_THIS_NAME_LESS_THAN`, `INCOMING_PROJECTILE` | |
 | `Bash` | Basher | — | — | |
 | `Crus` | Cruiser turret | — | — | Nothing missing by name. |
 | `Quad` | Quadrupeds | — | `DAMAGE_THRESHOLD_EXCEEDED`, `INCOMING_PROJECTILE` | |
 | `Pred` | Stalker, crate monster | — | — | |
-| `Cmdr` | Commander | `strafe`, `circlestrafeentity`, `leaptoenemy` | `DAMAGE_THRESHOLD_EXCEEDED`, `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE` | No leaps. |
-| `Crab` | Crab | `circlestrafeentity` | — | |
+| `Cmdr` | Commander | `leaptoenemy` | `DAMAGE_THRESHOLD_EXCEEDED`, `ENEMY_PROJECTILE_CLOSE`, `INCOMING_PROJECTILE` | No leaps. |
+| `Crab` | Crab | — | — | |
 | `CrbBos` | Crab boss (secret2) | — | — | |
 | `Snak` | Snake boss | — | — | Nothing missing by name; its flame attacks are clip effects, which don't run. |
 | `BugMal`, `BugFem`, `BugQen` | Bugs | — | — | |
 | `BugNrm`, `BugExp` | Small bugs | `leaptoenemy` | — | Small bugs never leap at the player. |
-| `Levi` | Leviathan | `circlestrafeentity` | — | |
+| `Levi` | Leviathan | — | — | |
 | `IdrM6` | M6 Idryll | — | `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
 | `IdrM8` | M8 Idryll | — | `HAVE_ARMOR` | Shield reactions keyed to armour don't trigger. |
 | `KlnM9` | Klingon mercs | — | `CURRENT_ENEMY_HAS_NUMATTACKERS_LESS_THAN`, `CURRENT_NODE_COVERTYPE`, `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | |

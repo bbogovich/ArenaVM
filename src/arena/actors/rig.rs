@@ -447,9 +447,10 @@ impl Rig {
             loaded: RefCell::default(),
         };
         for (name, frames) in clips {
+            let way = if name.contains("left") { Vec3::Y } else if name.contains("right") { -Vec3::Y } else { Vec3::X };
             let animation = Animation {
                 frames: (0..*frames)
-                    .map(|_| Frame { pose: vec![bone], delta: Vec3::X * 5., min: Vec3::ZERO, max: Vec3::ZERO })
+                    .map(|_| Frame { pose: vec![bone], delta: way * 5., min: Vec3::ZERO, max: Vec3::ZERO })
                     .collect(),
                 frame_time: 0.05,
                 distance: 0.,
@@ -459,6 +460,12 @@ impl Rig {
         }
         rig
     }
+}
+
+/// Where a clip's own stored travel takes it each second, in the body's own directions (x ahead,
+/// y to its left).
+pub fn travel(animation: &Animation) -> Vec3 {
+    animation.frames.iter().map(|f| f.delta).sum::<Vec3>() / animation.duration().max(0.001)
 }
 
 /// Units a second a clip's own stored travel moves it.

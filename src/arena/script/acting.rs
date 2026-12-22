@@ -1178,6 +1178,24 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         actor.walk = None;
         actor.rest(assets);
     }
+    if let (Some(drift), None, Some(track)) = (actor.drift, &actor.walk, &actor.body) {
+        let way = match drift {
+            // (A looping clip is `done` from its first end on.)
+            actors::Drift::Clip if track.done() => Vec2::ZERO,
+            actors::Drift::Clip => Vec2::from_angle(actor.facing.to_radians()).rotate(actors::rig::travel(&track.animation).truncate()),
+            actors::Drift::Heading(heading) => Vec2::from_angle(heading.to_radians()) * speed,
+        };
+        let to = origin + (way * dt).extend(0.);
+        let (middle, half) = actors::nav::STEP_BODY;
+        let blocked = solid.is_some_and(|s| s.sweep(origin + middle, to + middle, half).fraction < 1.) || crowds(origin, to, world.ents[world.player].origin);
+        if !blocked {
+            // Not off an edge: only where there is floor within a step.
+            let feet = solid.map_or(Some(to), |s| s.actor_footing(to, BODY_CENTER, BODY_HALF, 32.));
+            if let Some(feet) = feet {
+                world.ents[id].origin = feet;
+            }
+        }
+    }
     // A walker held up stands still rather than walking on the spot, and walks again when it can.
     if let Some(walk) = &actor.walk {
         let clip = walk.clip.to_ascii_lowercase();
@@ -2241,6 +2259,65 @@ mod tests {
         let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 20 )");
         run(&mut w, &mut assets, Some(&room), 4.);
         assert_eq!(master_state(&w, id), "DONE");
+    }
+
+    #[test]
+    fn a_dodge_goes_the_way_its_clip_does_and_fails_where_there_is_no_room() {
+        let dodge = |side: i32, walls: &[(Vec3, Vec3)]| {
+            let floor = (vec3(-500., -500., -20.), vec3(500., 500., 0.));
+            let solid = Solid::fixture(&[&[floor], walls].concat());
+            let (mut w, mut assets) = world();
+            w.ents[w.player].origin = vec3(-1000., 0., 0.);
+            let map = format!("state START\n{{\n Behavior Strafe ( {side} )\n states\n {{\n GOOD : BEHAVIOR_SUCCESS\n BAD : BEHAVIOR_FAILED\n }}\n}}\nstate GOOD\n{{\n states\n {{\n }}\n}}\nstate BAD\n{{\n states\n {{\n }}\n}}\n");
+            // The clips carry a number, as the lurker's do, and travel 5 units a frame.
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("strafe_left2", 16), ("strafe_right2", 16)], "enemy", Some(&map));
+            run(&mut w, &mut assets, Some(&solid), 2.);
+            (master_state(&w, id).to_owned(), w.ents[id].origin)
+        };
+        let (state, at) = dodge(0, &[]);
+        assert!(state == "GOOD" && (60. ..90.).contains(&at.y) && at.x.abs() < 1., "{state} {at}");
+        let (state, at) = dodge(1, &[]);
+        assert!(state == "GOOD" && (-90. ..-60.).contains(&at.y), "{state} {at}");
+        let left = (vec3(-200., 40., -10.), vec3(200., 60., 200.));
+        let right = (vec3(-200., -60., -10.), vec3(200., -40., 200.));
+        let (state, at) = dodge(0, &[left]);
+        assert!(state == "BAD" && at.y.abs() < 1., "{state} {at}");
+        for _ in 0..8 {
+            let (state, at) = dodge(2, &[left]);
+            assert!(state == "GOOD" && at.y < -60., "either side takes the clear one: {state} {at}");
+        }
+        assert_eq!(dodge(2, &[left, right]).0, "BAD");
+    }
+
+    #[test]
+    fn a_circler_goes_round_its_enemy_and_fails_when_held() {
+        let circle = |side: i32, clip: &str, walls: &[(Vec3, Vec3)], seconds: f32| {
+            let floor = (vec3(-500., -500., -20.), vec3(500., 500., 0.));
+            let solid = Solid::fixture(&[&[floor], walls].concat());
+            let (mut w, mut assets) = world();
+            let player = w.player;
+            w.player_health = 100.;
+            w.ents[player].origin = vec3(300., 0., 0.);
+            let map = format!("state START\n{{\n Behavior CircleStrafeEntity ( \"enemy\" , \"{clip}\" , 64.0 , {side} )\n states\n {{\n BAD : BEHAVIOR_FAILED\n }}\n}}\nstate BAD\n{{\n states\n {{\n }}\n}}\n");
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("run", 10), ("step_left", 10)], "enemy", Some(&map));
+            w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = Some(player);
+            run(&mut w, &mut assets, Some(&solid), seconds);
+            (master_state(&w, id).to_owned(), w.ents[id].origin, w.ents[id].actor.as_ref().unwrap().facing)
+        };
+        let (state, at, facing) = circle(1, "run", &[], 1.);
+        assert!(state == "START" && at.x > 30. && at.y > 40., "left and closer: {state} {at}");
+        assert!(facing > 20., "a run faces the way it goes: {facing}");
+        let (_, at, _) = circle(0, "run", &[], 1.);
+        assert!(at.x > 30. && at.y < -40., "{at}");
+        let (_, at, facing) = circle(1, "step_left", &[], 1.);
+        assert!(at.y > 40. && facing.abs() < 40., "a side step faces its enemy: {at} {facing}");
+        let pen = [
+            (vec3(-60., 20., -10.), vec3(60., 40., 200.)),
+            (vec3(-60., -40., -10.), vec3(60., -20., 200.)),
+            (vec3(20., -60., -10.), vec3(40., 60., 200.)),
+            (vec3(-40., -60., -10.), vec3(-20., 60., 200.)),
+        ];
+        assert_eq!(circle(1, "run", &pen, 2.).0, "BAD");
     }
 
     #[test]

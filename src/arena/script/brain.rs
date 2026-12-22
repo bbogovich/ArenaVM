@@ -5,7 +5,8 @@ use super::arsenal::ray_box;
 use super::world::{Event, World};
 use crate::arena::actors::fsm::{Call, Cond, Rule, StateMap};
 use crate::arena::actors::nav::{kind, Nav};
-use crate::arena::actors::{Actor, Walk};
+use crate::arena::actors::rig::travel;
+use crate::arena::actors::{Actor, Drift, Walk};
 use crate::assets::Assets;
 use crate::collision::World as Solid;
 use macroquad::prelude::*;
@@ -134,6 +135,8 @@ pub struct Brain {
     volley: Option<Volley>,
     /// Where a sniper holds its aim before the shot, and when that shot's behaviour began.
     held_aim: Option<(f32, Vec3)>,
+    /// Circling: where it was at its last thought, and for how many it has hardly moved.
+    circled: (Vec3, u32),
     /// Its enemy came from its group (`groupattack`), not its own eyes.
     told_enemy: bool,
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
@@ -486,6 +489,7 @@ impl Context<'_> {
             self.brain.torso = None;
             self.brain.volley = None;
             self.actor.turn_speed = None;
+            self.actor.drift = None;
             if self.actor.walk.as_ref().is_some_and(|w| w.careful) {
                 leftover = self.actor.walk.take().map(|w| w.clip.to_ascii_lowercase());
             }
@@ -654,6 +658,33 @@ impl Context<'_> {
     fn wanders_on(name: &str, args: &[String]) -> bool {
         matches!(name, "moverandomdirection" | "wander") && Self::number(args, 4, 0.) != 0.
     }
+    /// `CircleStrafeEntity ( who , clip , distance , side )`: the way to go now (gamex86.dll
+    /// `0x10170408`). Straight across the line to its target when within the distance, closing in
+    /// at about 50 degrees when further; more across, then backing away, when that is blocked.
+    /// Side 0 keeps to its right, others to its left. False with no one to circle.
+    fn circle(&mut self, args: &[String]) -> bool {
+        let player = args.first().is_some_and(|a| a.eq_ignore_ascii_case("player"));
+        let Some(target) = (if player { Some(self.world.player) } else { self.brain.enemy }) else { return false };
+        let from = self.world.ents[self.id].origin;
+        let to = self.world.ents[target].origin;
+        let ahead = (to - from).y.atan2((to - from).x).to_degrees();
+        let side = if Self::number(args, 3, 0.) == 0. { -1. } else { 1. };
+        let some = |least: f32| least + macroquad::rand::gen_range(0f32, 10.);
+        let near = from.distance(to) < Self::number(args, 2, 64.);
+        let ways = [if near { 90. } else { some(45.) }, some(80.), some(120.)].map(|off| ahead + side * off);
+        // How far ahead the game looks is not known; one step of 64 units is assumed.
+        let clear = |way: &f32| self.side_clear(way - self.actor.facing, 64.);
+        let way = ways.into_iter().find(clear).unwrap_or(ways[1]);
+        // A sideways clip keeps it facing its target; one that runs ahead faces the way it goes
+        // (assumed).
+        let sideways = self.actor.body.as_ref().is_some_and(|t| {
+            let way = travel(&t.animation);
+            way.y.abs() > way.x.abs()
+        });
+        self.actor.drift = Some(Drift::Heading(way));
+        self.actor.turn = Some(if sideways { ahead } else { way });
+        true
+    }
     fn start_behavior(&mut self, call: Call) {
         let now = self.world.time;
         let clip = call.args.first().cloned().unwrap_or_default();
@@ -774,7 +805,32 @@ impl Context<'_> {
             "playanim" => {
                 self.actor.play(self.assets, &clip, false);
             }
-            "holdposition" | "hibernate" | "strafe" | "circlestrafeentity" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
+            // `Strafe ( side )`: 0 left, 1 right, 2 either, and the other if that is blocked
+            // (gamex86.dll `0x1016f0a4`, `0x1016f154`). It needs 64 units clear that way, and its
+            // clip, `strafe_…` or a ducking character's `roll_…`, carries it.
+            "strafe" => {
+                let first = match number(0, 0.) as i32 {
+                    2 => macroquad::rand::gen_range(0, 2),
+                    side => side,
+                };
+                let sides = if number(0, 0.) == 2. { vec![first, 1 - first] } else { vec![first] };
+                let clip = sides.into_iter().find(|&s| self.side_clear(if s == 0 { 90. } else { -90. }, 64.)).and_then(|s| {
+                    // (Characters here have no ducking posture yet, so they always strafe.)
+                    self.actor.numbered_clip(if s == 0 { "strafe_left" } else { "strafe_right" })
+                });
+                match clip {
+                    Some(clip) if self.actor.play(self.assets, &clip, false) => self.actor.drift = Some(Drift::Clip),
+                    _ => self.brain.result = Some(false),
+                }
+            }
+            "circlestrafeentity" => {
+                let clip = call.args.get(1).and_then(|c| self.actor.numbered_clip(&c.to_ascii_lowercase()));
+                self.brain.circled = (self.world.ents[self.id].origin, 0);
+                if !clip.is_some_and(|c| self.actor.play(self.assets, &c, true)) || !self.circle(&call.args) {
+                    self.brain.result = Some(false);
+                }
+            }
+            "holdposition" | "hibernate" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -961,7 +1017,18 @@ impl Context<'_> {
                             self.brain.result = Some(true);
                         }
                     },
-                    "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" | "playanim" => {
+                    "circlestrafeentity" => {
+                        // Three thoughts in one place, within 1.5 units, and it has failed
+                        // (gamex86.dll `0x10170368`).
+                        let at = self.world.ents[self.id].origin;
+                        let (last, still) = self.brain.circled;
+                        self.brain.circled = if at.distance(last) < 1.5 { (last, still + 1) } else { (at, 0) };
+                        if self.brain.circled.1 >= 3 || !self.circle(&args) {
+                            self.actor.drift = None;
+                            self.brain.result = Some(false);
+                        }
+                    }
+                    "strafe" | "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" | "playanim" => {
                         if self.actor.body.as_ref().is_none_or(|t| t.done()) {
                             self.brain.result = Some(true);
                         }

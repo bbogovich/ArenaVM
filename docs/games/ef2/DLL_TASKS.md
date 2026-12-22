@@ -59,7 +59,7 @@ belongs in a per-game rules module.
 | T-21 | **Done (December 2026): `Ent::handles_damage`, kept in saves; `gethealth` answers for things that aren't characters. A script object is never removed at 0 health by the engine (assumed).** **`handlesdamage`.** Without it, a script object's damage only runs `ondamage` and takes no health. With it, health goes down. Don't remove script objects at 0 health unless the script does | The m6 exterior ship parts vanish instead of swapping model. 7 calls | Branch at `0x102e507c` (Read) | S | Engine |
 | T-22 | **Done (November 2026).** **`getnextentity`.** A thread command that returns the next entity with the same name | Scripted loops over towers, snipers and door triggers in m10/m11 stop at the first. 16 calls | `0x1022e760` (Derived) | S | Engine |
 | T-23 | **Done (November 2026): kept in the character's keys (`customthread:damaged`), so saves keep it.** **`addcustomthread "damaged"`.** Run the named thread when the actor is hurt; an empty name clears it | Scripted reactions to damage on bosses and set pieces. 9 calls | Damage handler `0x100eb5c8` (Derived) | S | Engine |
-| T-24 | **`Strafe` and `CircleStrafeEntity`.** `Strafe ( n )`: 0 and 1 pick a side, 2 random with fallback; a 64-unit side trace (the `LEFT_CLEAR`/`RIGHT_CLEAR` trace) or fail; succeed when the clip ends. `CircleStrafeEntity`: steer round the target, fail when blocked, otherwise keep running | Lurkers, the commander, crabs and leviathans dodge sideways instead of standing still. 5 + 10 uses | `Strafe` `0x1017eed8`/`0x1016f0a4` (Read; side naming Derived); `CircleStrafe` `0x1016ff9c` (Derived) | M | Engine |
+| T-24 | **Done (December 2026).** Ducking characters' `roll_left`/`roll_right` waits for a ducking posture. **`Strafe` and `CircleStrafeEntity`.** `Strafe ( n )`: 0 and 1 pick a side, 2 random with fallback; a 64-unit side trace (the `LEFT_CLEAR`/`RIGHT_CLEAR` trace) or fail; succeed when the clip ends. `CircleStrafeEntity`: steer round the target, fail when blocked, otherwise keep running | Lurkers, the commander, crabs and leviathans dodge sideways instead of standing still. 5 + 10 uses | `Strafe` `0x1017eed8`/`0x1016f0a4` (Read; side naming Derived); `CircleStrafe` `0x1016ff9c` (Derived) | M | Engine |
 | T-25 | **Borg boss teleports.** `TeleportToPlayer`, `AnimatedTeleportToPlayer ( start , end )` (start clip, move to a clear spot about 75 units from the player found with a floor trace, end clip, face the player) and `GotoHelperNodeNearestEnemy` | The m1l3 Borg boss's stages 1, 3 and 4 never reposition. 6 + 1 + 3 uses | `0x10156940`, `0x10156570`, `0x100505e8`; `GotoHNNE` `0x10034e49` (Derived) | M | Engine |
 | T-26 | **Done (December 2026): unit tested, not yet watched in mission 11. Holding the aim at arg 2 stays derived.** **`SnipeEnemy` arguments 2–5.** Freeze the aim point at arg 2 seconds; offset the aim point by a random 0–2× args 3–5 per axis | Mission 11 rebel snipers' warning shot misses on purpose, as designed. 2 uses | `0x10046391`, `0x1004674b` (arithmetic Read; arg 2's purpose Derived) | S | Engine |
 | T-27 | **Partly done: `ACTOR_FLAG` reads the named flags, and `setactorflag immortal`/`pushable` reach their fields (November 2026).** **`allowfall`, `touchtriggers`, `immortal` as named-flag aliases, and `ACTOR_FLAG`** (after the named-flag work; `ACTOR_FLAG` looks the name up in the flag table, 11 uses) | Small; mostly bookkeeping until the flags' readers exist. 11 + 7 + 6 | Flags `0x21`, `0x30`, `0x28` (Read) | S | Engine (depends on named flags) |
@@ -221,11 +221,16 @@ Class at `0x1003e34c`, Evaluate `0x1003e2ec` (a 9-way state table at `0x104f7570
     using the same functions as `LEFT_CLEAR` (`0x100f51c4`) and `RIGHT_CLEAR` (`0x100f54b4`).
   - Arg 2 picks a side at random (50%), then tries the other if the first is blocked.
   - Fails at once if blocked. Succeeds when the strafe clip ends (an anim-done event sets `+0x79`).
-  - Which number is left is *Derived* from the call order.
+  - 0 is left and 1 right (*Read*, `0x1016f154`: the clips are `strafe_left` and `strafe_right`, or
+    `roll_left` and `roll_right` when ducking). The clip's own travel moves the body.
 - **`CircleStrafeEntity ( "enemy" , clip , 64 , dir )`** (10 uses; class at `0x1017e632`).
   - Moves round the target with steering. Fails when steering reports blocked (strings list the
     blocked-by-enemy, -world, -door… cases). Otherwise keeps "running".
-  - Arg 3 (`+0x74`) is a step distance and arg 4 (`+0x94`) the direction (*Derived*).
+  - Arg 3 (`+0x74`) is a distance from the target, and arg 4 the side (*Read*, `0x10170408`). Within
+    the distance it heads 90 degrees off the line to its target, further away 45 to 55. If a trace
+    that way is blocked it tries 80 to 90, then 120 to 130. Side 0 turns these to its right.
+  - It fails after three checks in a row within 1.5 units of one place (`0x10170368`).
+  - Assumed: the trace's length (64), and that a side-stepping clip faces the target.
 - **`LeapToEnemy ( n )`** (3 uses; class at `0x1015d9b0`). Arg 1 is a float (`+0x8c`). Its use was
   not read (*Open*).
 - **`GotoHelperNodeNearestEnemy ( "combat" , "walk" , 9090 )`** (3, Borg boss).
@@ -441,8 +446,6 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
   - `AnimatedTeleportToPosition`'s position naming.
   - `Hibernate`'s states.
   - `WatchEntity`'s arguments 2–5 beyond the turn speed.
-  - `CircleStrafeEntity`'s argument 3.
-  - `Strafe`'s left/right numbering.
 - **Who reads `allowfall`**, whether a script object with `handlesdamage` is removed at 0 health,
   and where the 6 counted `ai_off` calls go.
 - **Not re-checked:** the other 40 or so deferred script commands (`alias`, `light_lightstyle`…).

@@ -186,6 +186,15 @@ pub struct Walk {
     pub failed: bool,
 }
 
+/// Which way a clip carries a body that walks no route.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Drift {
+    /// The way the clip itself travels, turned as the body faces.
+    Clip,
+    /// This heading in the world, at the clip's speed.
+    Heading(f32),
+}
+
 pub struct Actor {
     pub rig: Rc<Rig>,
     pub scale: f32,
@@ -194,6 +203,8 @@ pub struct Actor {
     fading: Option<(Track, f32, f32)>,
     pub torso: Option<Track>,
     pub walk: Option<Walk>,
+    /// Moved by its clip with no route to walk, as a dodge is.
+    pub drift: Option<Drift>,
     pub turn: Option<f32>,
     /// A behaviour's own turn speed, in the game's units (`RotateToEntity`, `Watch`,
     /// `WatchEntity`), while it runs; `None` is the usual rate. See `turn_rate_for`.
@@ -323,6 +334,7 @@ impl Actor {
             fading: None,
             torso: None,
             walk: None,
+            drift: None,
             turn: None,
             turn_speed: None,
             head_target: None,
@@ -394,6 +406,16 @@ impl Actor {
             self.fading = (blend > 0.).then_some((previous, 0., blend));
         }
         true
+    }
+    /// The clip by this name, or one of those that are the name with a number (`strafe_left2`).
+    pub fn numbered_clip(&self, name: &str) -> Option<String> {
+        let clips = &self.rig.clips;
+        if clips.contains_key(name) {
+            return Some(name.to_owned());
+        }
+        let numbered = |k: &&String| k.strip_prefix(name).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        let found: Vec<_> = clips.keys().filter(numbered).collect();
+        (!found.is_empty()).then(|| found[macroquad::rand::gen_range(0, found.len())].clone())
     }
     pub fn play_torso(&mut self, assets: &mut Assets, name: &str, looping: bool) -> bool {
         let Some(animation) = self.rig.clip(assets, name) else { return false };
