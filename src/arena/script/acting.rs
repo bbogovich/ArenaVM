@@ -2205,6 +2205,95 @@ mod tests {
     }
 
     #[test]
+    fn random_walks_keep_to_their_side_and_repeat_only_when_told() {
+        let machine = |call: &str| format!("state START\n{{\n Behavior {call}\n states\n {{\n DONE : BEHAVIOR_SUCCESS\n FAILED : BEHAVIOR_FAILED\n }}\n}}\nstate DONE\n{{\n states\n {{\n }}\n}}\nstate FAILED\n{{\n states\n {{\n }}\n}}\n");
+        let clips: &[(&str, usize)] = &[("idle", 4), ("walk", 10)];
+        let start = |call: &str| {
+            let (mut w, mut assets) = world();
+            w.ents[0].origin = vec3(-1000., 0., 0.);
+            let id = cast(&mut w, &mut assets, clips, "", Some(&machine(call)));
+            (w, assets, id)
+        };
+        let open = Solid::fixture(&[]);
+        for _ in 0..8 {
+            // Mode 2 goes behind it (it faces along x), all 60 units in the open, and is done.
+            let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 60 , 30 , 2 )");
+            run(&mut w, &mut assets, Some(&open), 3.);
+            let at = w.ents[id].origin.truncate();
+            assert_eq!(master_state(&w, id), "DONE", "{at}");
+            assert!(at.x < 0. && at.y.abs() <= at.x.abs() + 8. && at.length() > 45., "{at}");
+        }
+        // With the repeat flag it walks on, and never finishes.
+        let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 60 , 30 , 0 , 1 )");
+        run(&mut w, &mut assets, Some(&open), 12.);
+        assert_eq!(master_state(&w, id), "START");
+        // A room with no way as long as the least: it fails, or waits there if it repeats.
+        let room = Solid::fixture(&[(vec3(40., -90., -10.), vec3(60., 90., 200.)), (vec3(-60., -90., -10.), vec3(-40., 90., 200.)), (vec3(-60., 40., -10.), vec3(60., 60., 200.)), (vec3(-60., -60., -10.), vec3(60., -40., 200.))]);
+        let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 96 )");
+        run(&mut w, &mut assets, Some(&room), 1.);
+        assert_eq!(master_state(&w, id), "FAILED");
+        let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 96 , 0 , 1 )");
+        run(&mut w, &mut assets, Some(&room), 2.);
+        assert_eq!(master_state(&w, id), "START");
+        assert_eq!(body_clip(&w, id), "idle");
+        // A walk only partly clear is taken as far as it goes.
+        let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 20 )");
+        run(&mut w, &mut assets, Some(&room), 4.);
+        assert_eq!(master_state(&w, id), "DONE");
+    }
+
+    #[test]
+    fn a_patroller_stops_at_a_node_that_asks_it_to_and_walks_on() {
+        let open = Solid::fixture(&[]);
+        let node = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect::<std::collections::BTreeMap<_, _>>();
+        let chain = |middle: &[(&str, &str)]| {
+            let at = [("classname", "info_helpernode"), ("origin", "150 0 0"), ("spawnflags", "16"), ("targetname", "b"), ("target", "c")];
+            [
+                node(&[("classname", "info_helpernode"), ("origin", "60 0 0"), ("spawnflags", "16"), ("targetname", "a"), ("target", "b")]),
+                node(&[&at[..], middle].concat()),
+                node(&[("classname", "info_helpernode"), ("origin", "240 0 0"), ("spawnflags", "16"), ("targetname", "c")]),
+            ]
+        };
+        let patrol = "state START\n{\n Behavior Patrol ( \"walk\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        // Starting on a node, it still walks the chain: arriving there is no reason to end.
+        let (mut w, mut assets) = world();
+        w.nav = crate::arena::actors::nav::Nav::from_entities(&chain(&[]));
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", Some(patrol));
+        w.ents[id].origin = vec3(58., 0., 0.);
+        run(&mut w, &mut assets, Some(&open), 8.);
+        assert_eq!(master_state(&w, id), "DONE");
+        assert!(w.ents[id].origin.distance(vec3(240., 0., 0.)) < 9., "{}", w.ents[id].origin);
+        // How long it stood at the middle node, and in which clip.
+        let stand = |middle: &[(&str, &str)]| {
+            let (mut w, mut assets) = world();
+            w.nav = crate::arena::actors::nav::Nav::from_entities(&chain(middle));
+            w.ents[0].origin = vec3(-1000., 0., 0.);
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10), ("look", 20)], "", Some(patrol));
+            let (mut stood, mut clips) = (0., std::collections::BTreeSet::new());
+            for _ in 0..400 {
+                w.time += 0.05;
+                tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+                if w.ents[id].origin.distance(vec3(150., 0., 0.)) < 9. && body_clip(&w, id) != "walk" {
+                    stood += 0.05;
+                    clips.insert(body_clip(&w, id).to_owned());
+                }
+            }
+            assert_eq!(master_state(&w, id), "DONE", "{} stood {stood}", w.ents[id].origin);
+            assert!(w.ents[id].origin.distance(vec3(240., 0., 0.)) < 9., "went on to the end");
+            (stood, clips.into_iter().collect::<Vec<_>>())
+        };
+        let (stood, clips) = stand(&[("wait", "3")]);
+        assert!((2.8..3.5).contains(&stood) && clips == ["idle"], "{stood} {clips:?}");
+        let (stood, clips) = stand(&[("wait", "3"), ("setnodeanim", "look")]);
+        assert!((2.8..3.5).contains(&stood) && clips.contains(&"look".to_owned()), "{stood} {clips:?}");
+        let (stood, clips) = stand(&[("waitforanim", "1"), ("setnodeanim", "look")]);
+        assert!(stood > 0.3 && stood < 2.5 && clips.contains(&"look".to_owned()), "{stood} {clips:?}");
+        let (stood, _) = stand(&[("setnodeanim", "look")]);
+        assert!(stood < 0.1, "a clip alone doesn't stop it: {stood}");
+    }
+
+    #[test]
     fn a_walker_fits_wherever_its_route_does() {
         // A gap 26 wide: the route search passes it, so the walk must too.
         let gap = Solid::fixture(&[(vec3(50., 13., -10.), vec3(80., 300., 200.)), (vec3(50., -300., -10.), vec3(80., -13., 200.))]);

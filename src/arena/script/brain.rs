@@ -80,6 +80,15 @@ impl NodeWork {
             Self::Forever
         }
     }
+    /// How a patroller stops at a node, if it does: for the node's `wait`, or for its clip if it
+    /// has one and says `waitforanim` (gamex86.dll `0x1003d214`).
+    fn patrol(node: &crate::arena::actors::nav::Node, now: f32) -> Option<Self> {
+        if node.wait > 0. {
+            Some(Self::Until(now + node.wait))
+        } else {
+            (node.wait_for_anim && !node.anim.is_empty()).then_some(Self::ClipEnd)
+        }
+    }
 }
 
 impl Brain {
@@ -610,19 +619,38 @@ impl Context<'_> {
             self.actor.walk = Some(Walk { path, clip: clip.to_owned(), after: None, careful: true, stalled: 0., failed: false });
         }
     }
-    /// A place to walk towards in a random direction, as far as is clear.
-    fn random_point(&self, far: f32, near: f32) -> Option<Vec3> {
+    /// A place to walk to within `spread` degrees either side of `heading`: up to `far` away, as
+    /// far as is clear, and no nearer than `near`. Five tries (gamex86.dll `0x1003aa18` to
+    /// `0x1003aeb4`).
+    fn random_point(&self, heading: f32, spread: f32, far: f32, near: f32) -> Option<Vec3> {
         let solid = self.solid?;
         let from = self.world.ents[self.id].origin;
-        for _ in 0..6 {
-            let angle = macroquad::rand::gen_range(0., std::f32::consts::TAU);
-            let distance = macroquad::rand::gen_range(near.min(far), far.max(near));
-            let goal = from + vec3(angle.cos(), angle.sin(), 0.) * distance;
-            if Nav::clear(solid, from, goal) {
-                return Some(goal);
-            }
-        }
-        None
+        (0..5).find_map(|_| {
+            let (sin, cos) = (heading + macroquad::rand::gen_range(-spread, spread)).to_radians().sin_cos();
+            let ahead = vec3(cos, sin, 0.);
+            let clear = Nav::clear_length(solid, from, from + ahead * far);
+            (clear >= near && clear > 0.).then(|| from + ahead * clear)
+        })
+    }
+    /// `MoveRandomDirection ( clip , distance , least , mode , repeat , combat )`: mode 0 any way,
+    /// 1 within 45 degrees of ahead, 2 within 45 of behind. False if no way is clear. (The combat
+    /// flag's clips by direction are not done.)
+    fn wander(&mut self, args: &[String]) -> bool {
+        let number = |i: usize, or: f32| Self::number(args, i, or);
+        let facing = self.actor.facing;
+        let (heading, spread) = match number(3, 0.) as i32 {
+            1 => (facing, 45.),
+            2 => (facing + 180., 45.),
+            _ => (facing, 180.),
+        };
+        let Some(point) = self.random_point(heading, spread, number(1, 256.), number(2, 96.)) else { return false };
+        let clip = args.first().cloned().unwrap_or_default();
+        self.walk_path(VecDeque::from([point]), &clip);
+        true
+    }
+    /// Does this behaviour pick another way at each walk's end, and never finish by itself?
+    fn wanders_on(name: &str, args: &[String]) -> bool {
+        matches!(name, "moverandomdirection" | "wander") && Self::number(args, 4, 0.) != 0.
     }
     fn start_behavior(&mut self, call: Call) {
         let now = self.world.time;
@@ -667,12 +695,13 @@ impl Context<'_> {
                 }
             }
             "moverandomdirection" | "wander" => {
-                match self.random_point(number(1, 256.), number(2, 96.)) {
-                    Some(point) => {
-                        self.walk_path(VecDeque::from([point]), &clip);
-                        moving = true;
-                    }
-                    None => self.brain.result = Some(false),
+                moving = self.wander(&call.args);
+                if !moving && Self::wanders_on(&call.name, &call.args) {
+                    // It stands idle and looks again.
+                    self.actor.rest(self.assets);
+                    moving = true;
+                } else if !moving {
+                    self.brain.result = Some(false);
                 }
             }
             "movefromconeoffire" => {
@@ -696,14 +725,16 @@ impl Context<'_> {
                 }
             }
             "backawayfromenemy" => {
+                // `( clip , distance , least )`: `MoveRandomDirection`'s mode 2, taken from its
+                // enemy rather than from its own facing (assumed: it faces its enemy).
                 let from = self.world.ents[self.id].origin;
-                let goal = self.enemy_point().map(|e| from + (from - e).normalize_or_zero() * number(1, 96.));
-                match (goal, self.solid) {
-                    (Some(goal), Some(solid)) if Nav::clear(solid, from, goal) => {
+                let away = self.enemy_point().map(|e| (from - e).truncate().normalize_or_zero()).filter(|d| *d != Vec2::ZERO);
+                match away.and_then(|d| self.random_point(d.y.atan2(d.x).to_degrees(), 45., number(1, 96.), number(2, 64.))) {
+                    Some(goal) => {
                         self.walk_path(VecDeque::from([goal]), &clip);
                         moving = true;
                     }
-                    _ => self.brain.result = Some(false),
+                    None => self.brain.result = Some(false),
                 }
             }
             "gotocurrenthelpernode" | "gotohelpernode" | "patrol" | "work" | "gotoliftposition" => {
@@ -750,8 +781,10 @@ impl Context<'_> {
     /// clip (`setnodeanim`), looping unless the node waits for it to end, until the work is done
     /// as `NodeWork` says; then the node's exit thread runs and the behaviour succeeds (gamex86.dll
     /// `0x102442fc` starts the exit thread; the entry thread on arrival, `0x1005a83c`, assumed).
+    /// A patroller's stop at a node goes the same way, and then it walks on to the next.
     fn work_at_node(&mut self) {
         let now = self.world.time;
+        let patrol = self.brain.behavior.as_ref().is_some_and(|r| r.call.name == "patrol");
         let node = self.brain.node.map(|n| self.world.nav.nodes[n].clone());
         let work = self.brain.behavior.as_ref().and_then(|r| r.work);
         let done = match work {
@@ -769,12 +802,14 @@ impl Context<'_> {
                 if let Some(angle) = node.angle {
                     self.actor.turn = Some(angle);
                 }
-                let played = !node.anim.is_empty() && self.actor.play(self.assets, &node.anim, !node.wait_for_anim);
+                let stay = if patrol { NodeWork::patrol(node, now) } else { Some(NodeWork::of(node.wait_for_anim, node.wait, now)) };
+                let stay = stay.unwrap_or(NodeWork::Until(now));
+                let played = !node.anim.is_empty() && self.actor.play(self.assets, &node.anim, stay != NodeWork::ClipEnd);
                 if !played {
                     self.actor.rest(self.assets);
                 }
                 if let Some(running) = &mut self.brain.behavior {
-                    running.work = Some(NodeWork::of(node.wait_for_anim, node.wait, now));
+                    running.work = Some(stay);
                 }
                 false
             }
@@ -784,19 +819,38 @@ impl Context<'_> {
             if let Some(node) = node.filter(|n| !n.exit_thread.is_empty()) {
                 self.world.start_thread(&node.exit_thread, Some(self.id));
             }
+            if patrol && self.walk_to_next_patrol_node() {
+                return;
+            }
             self.brain.result = Some(true);
         }
     }
-    /// A patrol walks its chain of nodes without stopping at each: nearing the node it walks to,
-    /// the way on to that node's target is added to the walk. At the chain's end the walk ends
-    /// and the behaviour is done. (Inferred: m1l1a's drones walk their loops; stopping and
-    /// starting at every node made them hitch.)
+    /// Its stop at a node over, a patroller walks on to that node's target. False at the chain's
+    /// end, or with no way there.
+    fn walk_to_next_patrol_node(&mut self) -> bool {
+        let Some(node) = self.brain.node else { return false };
+        let Some(next) = self.world.nav.by_name(&self.world.nav.nodes[node].target.clone()).filter(|&n| n != node) else { return false };
+        let clip = self.brain.behavior.as_ref().and_then(|r| r.call.args.first().cloned()).unwrap_or_default();
+        if let Some(running) = &mut self.brain.behavior {
+            running.work = None;
+        }
+        self.brain.node = Some(next);
+        let to = self.world.nav.nodes[next].origin;
+        self.go(to, &clip)
+    }
+    /// A patrol walks past the nodes that don't ask it to stop: nearing the node it walks to, the
+    /// way on to that node's target is added to the walk. At the chain's end the walk ends and the
+    /// behaviour is done. (Inferred: m1l1a's drones walk their loops; stopping and starting at
+    /// every node made them hitch.)
     fn extend_patrol(&mut self) {
         let Some(solid) = self.solid else { return };
         let from = self.world.ents[self.id].origin;
         let last = self.actor.walk.as_ref().filter(|w| w.path.len() == 1).and_then(|w| w.path.front().copied());
         let Some(last) = last.filter(|p| p.truncate().distance(from.truncate()) <= 32.) else { return };
         let Some(node) = self.brain.node.filter(|&n| self.world.nav.nodes[n].origin.distance(last) < 1.) else { return };
+        if NodeWork::patrol(&self.world.nav.nodes[node], 0.).is_some() {
+            return;
+        }
         let target = self.world.nav.nodes[node].target.clone();
         let Some(next) = self.world.nav.by_name(&target).filter(|&n| n != node) else { return };
         let to = self.world.nav.nodes[next].origin;
@@ -806,14 +860,19 @@ impl Context<'_> {
             walk.path.extend(route);
         }
     }
-    /// On along a patrol route: its node's target, or the nearest one to start from.
+    /// Is this patroller at a node that asks it to stop?
+    fn patrol_stops(&self) -> bool {
+        self.brain.behavior.as_ref().is_some_and(|r| r.work.is_some()) || self.brain.node.is_some_and(|n| NodeWork::patrol(&self.world.nav.nodes[n], 0.).is_some())
+    }
+    /// On along a patrol route: its node's target, or the nearest one within 512 to start from
+    /// (gamex86.dll `0x1003cb24`).
     fn next_patrol_node(&mut self) {
         let from = self.world.ents[self.id].origin;
         let next = self.brain.node.and_then(|n| {
             let target = self.world.nav.nodes[n].target.clone();
             self.world.nav.by_name(&target)
         });
-        self.brain.node = next.or_else(|| self.world.nav.helper(from, 1024., kind::PATROL, false, self.id, self.node_id()));
+        self.brain.node = next.or_else(|| self.world.nav.helper(from, 512., kind::PATROL, false, self.id, self.node_id()));
     }
     fn run_behaviors(&mut self) {
         let now = self.world.time;
@@ -822,13 +881,23 @@ impl Context<'_> {
             let number = |i: usize, or: f32| Self::number(&args, i, or);
             if self.brain.result.is_none() {
                 match name.as_str() {
+                    _ if moving && Self::wanders_on(&name, &args) => {
+                        if self.actor.walk.as_ref().is_none_or(|w| w.failed) {
+                            self.actor.walk = None;
+                            if !self.wander(&args) {
+                                self.actor.rest(self.assets);
+                            }
+                        }
+                    }
                     _ if moving => {
                         if self.actor.walk.as_ref().is_some_and(|w| w.failed) {
                             self.actor.walk = None;
                             self.actor.rest(self.assets);
                             self.brain.result = Some(false);
-                        } else if self.actor.walk.is_none() && name == "work" {
+                        } else if self.actor.walk.is_none() && (name == "work" || name == "patrol" && self.patrol_stops()) {
                             self.work_at_node();
+                        } else if self.actor.walk.is_none() && name == "patrol" && self.walk_to_next_patrol_node() {
+                            // It was standing on the node it was to walk to: on to the next.
                         } else if self.actor.walk.is_none() {
                             self.brain.result = Some(true);
                         } else if name == "closeinonenemy" {

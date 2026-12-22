@@ -108,6 +108,12 @@ impl Nav {
         let trace = solid.ledge_trace(a + BODY_CENTER + lift, b + BODY_CENTER + lift, BODY_HALF);
         !trace.start_solid && trace.fraction >= 1.
     }
+    /// How much of the straight way from `a` to `b` a body can go.
+    pub fn clear_length(solid: &Solid, a: Vec3, b: Vec3) -> f32 {
+        let lift = Vec3::Z * 18.;
+        let trace = solid.ledge_trace(a + BODY_CENTER + lift, b + BODY_CENTER + lift, BODY_HALF);
+        if trace.start_solid { 0. } else { a.distance(b) * trace.fraction.clamp(0., 1.) }
+    }
     fn neighbours(&mut self, solid: &Solid, at: usize) -> Vec<usize> {
         if let Some(found) = self.edges.get(&at) {
             return found.clone();
