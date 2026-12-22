@@ -23,6 +23,7 @@ const DRAW_DISTANCE: f32 = 6000.;
 const CIN_RATE: f32 = 20.;
 
 /// What a carried weapon does, from its own definition.
+#[derive(Default)]
 pub struct Weapon {
     pub name: String,
     pub path: String,
@@ -298,7 +299,7 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         },
         "fire" => {
             let target = actor.brain.as_ref().and_then(|b| b.enemy);
-            super::brain::fire(world, assets, solid, id, actor, target);
+            super::brain::fire(world, assets, solid, id, actor, target, None);
         }
         "melee" => {
             if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy) {
@@ -2240,6 +2241,49 @@ mod tests {
         let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 20 )");
         run(&mut w, &mut assets, Some(&room), 4.);
         assert_eq!(master_state(&w, id), "DONE");
+    }
+
+    #[test]
+    fn a_sniper_holds_its_aim_before_the_shot_and_misses_when_told() {
+        let open = Solid::fixture(&[]);
+        // Where one shot passes the player's distance, with the player stepping aside at `step`.
+        let shot = |args: &str, step: f32| {
+            let (mut w, mut assets) = world();
+            w.player_health = 100.;
+            w.ents[w.player].origin = vec3(500., 0., 0.);
+            w.rounds.insert("models/projectile/bolt.tik".into(), Some(super::super::arsenal::Round { speed: 100., ..Default::default() }));
+            let rifle = Weapon { name: "rifle".into(), projectile: "models/projectile/bolt.tik".into(), range: 4000., ..Default::default() };
+            w.weapons.insert("models/weapons/rifle.tik".into(), Some(Rc::new(rifle)));
+            let snipe = format!("state START\n{{\n TorsoBehavior SnipeEnemy ( {args} )\n states\n {{\n DONE : TORSO_BEHAVIOR_DONE\n }}\n}}\nstate DONE\n{{\n states\n {{\n }}\n}}\n");
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(&snipe));
+            let player = w.player;
+            let actor = w.ents[id].actor.as_mut().unwrap();
+            actor.weapons = vec!["weapons/rifle.tik".into()];
+            actor.weapon = "rifle".into();
+            actor.brain.as_mut().unwrap().enemy = Some(player);
+            let mut stepped = false;
+            for _ in 0..60 {
+                if !stepped && w.time >= step {
+                    w.ents[player].origin.y = 100.;
+                    stepped = true;
+                }
+                w.time += 0.05;
+                tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+                if let Some(round) = w.flying.first() {
+                    assert!(w.time > 1.9, "it aims first");
+                    let v = round.velocity;
+                    return vec3(0., 0., 56.) + v * (500. / v.x);
+                }
+            }
+            panic!("no shot");
+        };
+        assert!(shot("2.0 , 1.0 , 0 , 0 , 0", 0.5).distance(vec3(500., 100., 56.)) < 1., "followed until the hold");
+        assert!(shot("2.0 , 1.0 , 0 , 0 , 0", 1.5).distance(vec3(500., 0., 56.)) < 1., "then held where it was");
+        for _ in 0..20 {
+            let aside = shot("2.0 , 1.0 , 0 , 20 , 20", 9.) - vec3(500., 0., 56.);
+            assert!((-0.5..40.5).contains(&aside.y) && (-0.5..40.5).contains(&aside.z), "{aside}");
+        }
+        assert!((0..20).any(|_| shot("2.0 , 1.0 , 0 , 20 , 20", 9.).y > 16.), "some go wide of the body");
     }
 
     #[test]

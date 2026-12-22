@@ -132,6 +132,8 @@ pub struct Brain {
     next_shot: f32,
     pub was_stalled: f32,
     volley: Option<Volley>,
+    /// Where a sniper holds its aim before the shot, and when that shot's behaviour began.
+    held_aim: Option<(f32, Vec3)>,
     /// Its enemy came from its group (`groupattack`), not its own eyes.
     told_enemy: bool,
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
@@ -968,16 +970,33 @@ impl Context<'_> {
                 }
             }
         }
-        // A sniper's shot (`SnipeEnemy`): aim at the enemy for the first argument's seconds, then
-        // one shot, and the behaviour is done (reading of the arguments assumed).
+        // A sniper's shot (`SnipeEnemy`, gamex86.dll class `0x100472ec`): aim at the enemy for the
+        // first argument's seconds, then one shot, and the behaviour is done. The second argument
+        // is a timer too, which holds the aim where it is, so the enemy can still step away (what
+        // it does is derived). The last three move the aim aside, each axis by up to twice its
+        // number (`0x10046744`): a first shot that is meant to miss.
         if let Some(torso) = self.brain.torso.as_ref().filter(|t| t.call.name == "snipeenemy") {
             if self.brain.torso_result.is_none() {
-                let ready = torso.start + Self::number(&torso.call.args, 0, 2.);
-                match self.brain.enemy.filter(|e| self.line_clear(*e)) {
+                let number = |n: usize, or: f32| Self::number(&torso.call.args, n, or);
+                let start = torso.start;
+                let ready = start + number(0, 2.);
+                let hold = start + number(1, f32::INFINITY);
+                let aside = vec3(number(2, 0.), number(3, 0.), number(4, 0.));
+                // Held for this shot, not left over from an earlier one.
+                let held = self.brain.held_aim.filter(|(since, _)| *since == start).map(|(_, at)| at);
+                // Once the aim is held, the shot goes there whether or not the enemy is still in
+                // sight (assumed).
+                match self.brain.enemy.filter(|e| held.is_some() || self.line_clear(*e)) {
                     Some(enemy) => {
-                        self.face(self.world.ents[enemy].origin);
+                        let at = held.unwrap_or(self.world.ents[enemy].origin + HEIGHT);
+                        if held.is_none() && now >= hold {
+                            self.brain.held_aim = Some((start, at));
+                        }
+                        self.face(at);
                         if now >= ready {
-                            self.shoot_now();
+                            let part = || macroquad::rand::gen_range(0f32, 2.);
+                            let aim = at + aside * vec3(part(), part(), part());
+                            self.shoot_at(Some(aim));
                             self.brain.torso_result = Some(true);
                         }
                     }
@@ -1112,12 +1131,16 @@ impl Context<'_> {
     }
     /// A shot for a character with no firing clip to say when.
     fn shoot_now(&mut self) {
+        self.shoot_at(None);
+    }
+    /// Shoot at a point, or at the enemy itself with none given.
+    fn shoot_at(&mut self, aim: Option<Vec3>) {
         self.brain.next_shot = self.world.time + 1.;
         if self.actor.weapon.is_empty() || self.actor.weapon == "none" {
             return;
         }
         let enemy = self.brain.enemy;
-        fire(self.world, self.assets, self.solid, self.id, self.actor, enemy);
+        fire(self.world, self.assets, self.solid, self.id, self.actor, enemy, aim);
     }
     fn have_path_to_enemy(&mut self) -> bool {
         let Some(point) = self.enemy_point() else { return false };
@@ -1333,7 +1356,7 @@ fn in_cone(from: Vec3, yaw: f32, target: Vec3, range: f32) -> bool {
 /// The weapon's shot, from what its definition says, aimed with its hold's spread. A weapon
 /// still in its last shot's firing clip doesn't fire: a clip that asks on every frame
 /// (`every fire`) fires as often as the weapon's own clip lets it. True if it fired.
-pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>) -> bool {
+pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>, aim: Option<Vec3>) -> bool {
     let Some(weapon) = super::acting::weapon_info(world, assets, actor) else { return false };
     if world.time < actor.weapon_ready {
         return false;
@@ -1350,7 +1373,7 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
     }
     let Some(target) = target else { return true };
     let from = origin + HEIGHT;
-    let to = world.ents[target].origin + HEIGHT;
+    let to = aim.unwrap_or(world.ents[target].origin + HEIGHT);
     if from.distance(to) > weapon.range {
         return true;
     }
