@@ -221,8 +221,11 @@ pub struct Spawn {
     /// It lies along the way it travels.
     align: bool,
     piece: Option<Rc<Piece>>,
-    /// `orientation random`: turned any way to start with.
-    tumbled: bool,
+    /// The marks it leaves where it bounces: how many at most, their shader and radius
+    /// (`bouncedecal`, `decalshader`, `decalradius`).
+    marks: u32,
+    mark_shader: String,
+    mark_radius: f32,
     /// Seconds before its size starts to change (`scaledelay`).
     scale_delay: f32,
     hardlink: bool,
@@ -265,7 +268,9 @@ impl Default for Spawn {
             roll_rate: Pick::default(),
             align: false,
             piece: None,
-            tumbled: false,
+            marks: 0,
+            mark_shader: String::new(),
+            mark_radius: 10.,
             scale_delay: 0.,
             spin: Default::default(),
             hardlink: false,
@@ -407,7 +412,11 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
                 s.spin = picks(rest);
                 s.roll_rate = s.spin[2];
             }
-            "orientation" => s.tumbled = rest.first().is_some_and(|w| w.eq_ignore_ascii_case("random")),
+            // `bouncedecal most temporary`; the data never asks for temporary ones. All marks are
+            // turned at random, though a few don't say `orientation random`.
+            "bouncedecal" => s.marks = rest.first().map_or(1, |_| number(0).max(0.) as u32),
+            "decalshader" => s.mark_shader = rest.first().map(|w| w.to_ascii_lowercase()).unwrap_or_default(),
+            "decalradius" => s.mark_radius = number(0),
             "scaledelay" => s.scale_delay = number(0),
             "align" => s.align = true,
             "hardlink" | "parentlink" => s.hardlink = true,
@@ -472,6 +481,9 @@ pub struct Particle {
     /// Rides on its owner, at this place in the owner's own space.
     link: Option<(Owner, Vec3)>,
     bounce: Option<f32>,
+    /// The marks it can still leave, and what they look like.
+    marks: u32,
+    mark: Option<Rc<(String, f32)>>,
     /// A size in world units rather than a scale of its image, as impact marks give.
     absolute: bool,
     pub overlay: bool,
@@ -568,7 +580,9 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
             roll: spawn.roll.sample(),
             roll_rate: spawn.roll_rate.sample(),
             align: spawn.align,
-            angles: if spawn.tumbled { Vec3::from_array(std::array::from_fn(|_| macroquad::rand::gen_range(0., 360.))) } else { sample3(&spawn.angles) },
+            angles: sample3(&spawn.angles),
+            marks: if spawn.mark_shader.is_empty() { 0 } else { spawn.marks },
+            mark: (spawn.marks > 0).then(|| Rc::new((spawn.mark_shader.clone(), spawn.mark_radius))),
             spin: sample3(&spawn.spin),
             scale_delay: spawn.scale_delay,
             due: spawn.piece.as_ref().map(|p| vec![0.; p.trails.len()]).unwrap_or_default(),
@@ -811,6 +825,10 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, id: u64, at: V
 /// An impact mark where a projectile hit a wall, from its `impactmarkshader` and radius. Marks
 /// stay for 10 seconds (assumed) and fade over the last 2.
 pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3) {
+    mark_colored(world, shader, radius, at, normal, Vec3::ONE);
+}
+
+fn mark_colored(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3, color: Vec3) {
     let now = world.time;
     world.fx.particles.push(Particle {
         shader: shader.to_owned(),
@@ -823,7 +841,7 @@ pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3
         scale_rate: 0.,
         scale_updown: false,
         alpha: 1.,
-        color: Vec3::ONE,
+        color,
         fade_after: Some(8.),
         fade_in: 0.,
         roll: macroquad::rand::gen_range(0., 360.),
@@ -837,6 +855,8 @@ pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3
         facing: Some(normal),
         link: None,
         bounce: None,
+        marks: 0,
+        mark: None,
         absolute: true,
         overlay: false,
     });
@@ -872,6 +892,8 @@ pub fn shield(world: &mut World, shield: super::adapt::Shield) {
         facing: Some(shield.toward),
         link: None,
         bounce: None,
+        marks: 0,
+        mark: None,
         absolute: true,
         overlay: false,
     });
@@ -1061,6 +1083,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
         }
     }
     let given_off = std::mem::take(&mut world.fx.particles);
+    let mut marks = Vec::new();
     particles.retain_mut(|p| {
         if p.dies <= now {
             return false;
@@ -1077,6 +1100,10 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
             if t.fraction < 1. {
                 p.at += step * t.fraction + t.normal * 0.1;
                 p.velocity = (p.velocity - 2. * p.velocity.dot(t.normal) * t.normal) * bounce;
+                if let Some(look) = p.mark.as_ref().filter(|_| p.marks > 0) {
+                    p.marks -= 1;
+                    marks.push((look.clone(), p.at, t.normal, p.color));
+                }
                 return true;
             }
         }
@@ -1085,6 +1112,10 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     });
     particles.extend(given_off);
     world.fx.particles = particles;
+    // In the colour of what left them: the bugs' splats are white images.
+    for (look, at, normal, color) in marks {
+        mark_colored(world, &look.0, look.1, at, normal, color);
+    }
 }
 
 impl Particle {
@@ -1174,6 +1205,21 @@ mod tests {
         let (scene, _) = draws(&world);
         assert!(matches!(scene[0].shape, Shape::Piece { scale: 1., .. }), "no smaller before its delay is over");
         assert_eq!(scene.iter().filter(|d| d.shader == "spray").count(), 2);
+    }
+
+    #[test]
+    fn a_chunk_leaves_no_more_splats_than_it_may_where_it_bounces() {
+        let solid = Solid::fixture(&[(vec3(-500., -500., -10.), vec3(500., 500., 0.))]);
+        let mut world = World::default();
+        let spawn = Spawn { shader: "bit".into(), collision: true, bounce: 0.9, velocity: Pick::fixed(200.), accel: vec3(0., 0., -800.), life: Pick::fixed(9.), marks: 2, mark_shader: "splat".into(), mark_radius: 6., color: Vec3::X, ..Default::default() };
+        spawn_particles(&mut world, &spawn, Frame { at: Vec3::Z * 20., axes: facing_axes(Vec3::NEG_Z), size: 1. }, None, false, None);
+        for _ in 0..120 {
+            world.time += 0.025;
+            tick(&mut world, Some(&solid), 0.025);
+        }
+        let (scene, _) = draws(&world);
+        let splats = scene.iter().filter(|d| d.shader == "splat").map(|d| d.color[..3].to_vec()).collect::<Vec<_>>();
+        assert_eq!(splats, [[255, 0, 0]; 2], "in its own colour");
     }
 
     #[test]

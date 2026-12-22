@@ -375,7 +375,8 @@ none is available here yet.
   they simply add to the base light is assumed. Surfaces lit by vertex
   (terrain mostly) don't change yet.
 - A temporary model with a definition (`model x.tik` in an effect) is drawn as its mesh (`fx::Piece`), turned by
-  `angles`, `avelocity` and `orientation random`, and its own emitters run as it flies. A long thin one told to
+  `angles` and `avelocity`, its own emitters run as it flies, and it leaves up to `bouncedecal` marks where it
+  bounces. A long thin one told to
   `align` (a spark, a drop of blood) is drawn as a streak along its way instead, always turned to the view.
 - Moving lights (`fx::lights`, drawn by `lighting.rs`): an emitter's `dlight r g b radius`, a muzzle flash's
   `tagdlight tag r g b radius seconds`, and a light a script turns on (`lightOn`, `lightRadius`, `lightRed`...;
