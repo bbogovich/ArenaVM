@@ -1881,6 +1881,30 @@ mod tests {
     }
 
     #[test]
+    fn one_stray_shot_is_forgiven_and_eight_turn_a_teammate_on_the_player() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n entrycommands\n {\n setvartime ( \"hit\" )\n }\n states\n {\n MAIN : default\n }\n}\nstate MAIN\n{\n states\n {\n STRUCK : ATTACKED_BY_PLAYER\n }\n}\nstate STRUCK\n{\n states\n {\n UPGRADE : CHECK_VAR_TIME_DIFFERENCE ( \"hit\" , .75 )\n MAIN : default\n }\n}\nstate UPGRADE\n{\n entrycommands\n {\n gotonextstage\n setvartime ( \"hit\" )\n }\n states\n {\n TURN : STAGE ( 8 )\n MAIN : default\n }\n}\nstate TURN\n{\n entrycommands\n {\n attackplayer\n failmission 1\n }\n}\n";
+        for (shots, turned) in [(1, false), (8, true)] {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(machine));
+            let player = w.player;
+            run(&mut w, &mut assets, Some(&open), 1.);
+            for _ in 0..10 {
+                if w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().stage < shots {
+                    w.hurt_at(id, 1., Some(player), "phaser", None);
+                }
+                run(&mut w, &mut assets, Some(&open), 1.);
+            }
+            let enemy = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy;
+            assert_eq!(enemy == Some(player), turned, "after {shots}");
+            assert_eq!(w.fails_at.is_some(), turned);
+            let feet = w.ents[player].origin;
+            w.tick(2., feet, false);
+            assert_eq!(w.mission_failed, turned);
+        }
+    }
+
+    #[test]
     fn a_side_is_clear_with_room_and_floor_there() {
         // A wall 40 units to its left; floor everywhere.
         let solid = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.)), (vec3(-100., 40., 0.), vec3(100., 60., 200.))]);

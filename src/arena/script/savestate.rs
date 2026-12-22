@@ -163,6 +163,9 @@ pub struct Save {
     /// Weapons that don't work on this level.
     #[serde(default)]
     pub broken: std::collections::BTreeSet<String>,
+    /// When a character's `failmission` is due.
+    #[serde(default)]
+    pub fails_at: Option<f32>,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -276,6 +279,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         sky_origin: world.sky_origin,
         farplane: world.farplane,
         gravity: world.gravity,
+        fails_at: world.fails_at,
         vehicle: world.vehicle.clone(),
         branch: world.branch.clone(),
         view_modes: world.view_modes.clone(),
@@ -305,6 +309,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
     world.vehicle.clone_from(&save.vehicle);
+    world.fails_at = save.fails_at;
     if save.gravity.is_some() {
         world.gravity = save.gravity;
     }

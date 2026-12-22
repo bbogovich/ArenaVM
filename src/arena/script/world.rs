@@ -258,6 +258,8 @@ pub struct World {
     pub flying: Vec<super::arsenal::Flying>,
     pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
     pub mission_failed: bool,
+    /// When a character's `failmission <seconds>` fails the mission.
+    pub fails_at: Option<f32>,
     pub death_thread: String,
     /// What scripts asked the interface to do.
     pub ui_commands: Vec<String>,
@@ -1289,6 +1291,10 @@ impl World {
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
         let previous_time = self.time;
         self.time += dt;
+        if self.fails_at.is_some_and(|at| self.time >= at) {
+            self.fails_at = None;
+            self.mission_failed = true;
+        }
         if dt > 0. {
             self.player_velocity = (feet - self.ents[self.player].origin) / dt;
         }

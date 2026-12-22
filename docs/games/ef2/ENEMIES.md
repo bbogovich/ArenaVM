@@ -133,6 +133,11 @@ scale had given 3; projectiles don't stray). Measured with `ARENAVM_TRACE_WEAPON
 about 1.7 s between bursts); at m2l2's barracks panel the Romulans' fire fell from about 9 shots a
 second between them to about 1.2.
 
+Teammates turn on the player only after eight hits at least 0.75 s apart (`TURN_AGAINST_PLAYER` in
+their state machines), which also fails the mission 8 s later (`failmission`). Until December 2026
+one stray shot was enough: `ATTACKED_BY_PLAYER` stayed set, where the game clears it at each state
+change (gamex86.dll `0x100e9004`, Read).
+
 Alerting and position (November 2026): `groupattack` (in the human and Klingon mercenaries'
 machines, among others) now tells the rest of the character's `setgroupid` group of its enemy,
 and characters keep to the helper nodes of their own `setnodeid`. In `ent-training_weap1` that

@@ -468,6 +468,9 @@ impl Context<'_> {
         }
         let layer = Layer { map, state, entered: now, limit };
         self.brain.other_died = false;
+        // Kept, one stray shot would count again at every look and turn a teammate on the player
+        // (`TURN_AGAINST_PLAYER` wants eight).
+        self.brain.hurt_by_player = false;
         self.brain.rolled.clear();
         self.brain.no_path = false;
         if master {
@@ -559,6 +562,10 @@ impl Context<'_> {
             "groupattack" => self.group_attack(),
             "sendeventtogroup" => self.tell_group(call),
             "attackplayer" => self.brain.enemy = Some(self.world.player),
+            "failmission" => {
+                let at = self.world.time + Self::number(&call.args, 0, 0.);
+                self.world.fails_at = Some(self.world.fails_at.map_or(at, |t| t.min(at)));
+            }
             "turntowardsenemy" => {
                 if let Some(enemy) = self.brain.enemy {
                     self.face(self.world.ents[enemy].origin);
