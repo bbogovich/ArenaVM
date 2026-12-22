@@ -101,11 +101,15 @@ fire 4
 fire 4
 face -1134 10138 -107
 use
-wait 6
+fire 4
+wait 2
 go -1124 10016 jump
 wait 1
 crouch 22
-wait 8
+# A chewer comes down the track as the cart stops, and shoots: the burst rifle at once.
+weapon 4
+fire 4
+fire 4
 fire 3
 fire 3
 # South along the track; the phaser from here on:
