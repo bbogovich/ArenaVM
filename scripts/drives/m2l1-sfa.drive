@@ -85,6 +85,8 @@ report 12
 go -672 -4488
 go -608 -3976
 go -672 -3472
+# Straight through the doors, clear of their frame, before turning.
+go -672 -3360
 go -736 -3320
 go -856 -2872
 go -1152 -2872
