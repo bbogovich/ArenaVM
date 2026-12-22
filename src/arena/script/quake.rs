@@ -1,0 +1,248 @@
+//! What shakes the player's view (`func_earthquake`, the `earthquake` command of scripts and
+//! definitions) and what blasts do to those near them, both as gamex86.dll has them.
+use super::world::World;
+use crate::collision::World as Solid;
+use macroquad::prelude::*;
+
+/// How often the view jumps to a new angle: once per server frame (`0x1029537c`).
+const STEP: f32 = 0.05;
+/// A blast with no radius of its own reaches this much further than its damage (`0x10355000`).
+const REACH: f32 = 60.;
+
+/// One earthquake under way.
+#[derive(Clone, Debug)]
+pub struct Quake {
+    /// The map's own (`func_earthquake`), which starts over when it's fired again.
+    pub from: Option<usize>,
+    pub at: Vec3,
+    pub start: f32,
+    pub duration: f32,
+    pub magnitude: f32,
+    /// How far it is felt, weakening on the way; 0: everywhere alike.
+    pub distance: f32,
+    /// It starts, or stops, at full strength (spawnflags 1 and 2).
+    pub abrupt: (bool, bool),
+}
+
+impl Quake {
+    /// Its strength for someone at `feet` (`0x101c98d8`, `0x101c99e8`): it grows over the first
+    /// third of its time and dies away over the last.
+    pub fn felt(&self, now: f32, feet: Vec3) -> f32 {
+        let gone = now - self.start;
+        if gone < 0. || gone >= self.duration {
+            return 0.;
+        }
+        let ramp = self.duration * 0.33;
+        let share = if gone < self.duration * 0.5 {
+            if self.abrupt.0 { 1. } else { (gone / ramp).min(1.) }
+        } else if self.abrupt.1 {
+            1.
+        } else {
+            (1. - (gone - self.duration * 0.66) / ramp).clamp(0., 1.)
+        };
+        let near = if self.distance > 0. { (1. - self.at.distance(feet) / self.distance).max(0.) } else { 1. };
+        self.magnitude * share * near
+    }
+}
+
+/// The view's shaking: it goes from one random angle to the next.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Shake {
+    from: Vec3,
+    to: Vec3,
+    at: f32,
+}
+
+/// Harm a definition does around it (`doradiusdamage`), until the next time blasts are dealt with.
+#[derive(Clone, Debug)]
+pub struct Harm {
+    pub at: Vec3,
+    pub by: Option<usize>,
+    pub damage: f32,
+    pub radius: f32,
+    pub means: String,
+}
+
+impl World {
+    pub fn start_quake(&mut self, quake: Quake) {
+        let now = self.time;
+        self.quakes.retain(|q| now < q.start + q.duration && (q.from.is_none() || q.from != quake.from));
+        // ARENAVM_TRACE_QUAKE: print each earthquake as it starts.
+        if std::env::var_os("ARENAVM_TRACE_QUAKE").is_some() {
+            let who = quake.from.map_or("an effect", |id| self.ents[id].name.as_str());
+            println!("quake {now:.2} from {who} at {:.0} magnitude {} for {} within {}", quake.at, quake.magnitude, quake.duration, quake.distance);
+        }
+        if quake.duration > 0. {
+            self.quakes.push(quake);
+        }
+    }
+    /// The `earthquake` command: `magnitude duration [distance]`. One just like it still going on
+    /// in the same spot is left to run instead (assumed): a phaser held on m1l1a's power coupling
+    /// sets its explosion off with every hit, and twenty at once would throw the view about.
+    pub(super) fn quake_at(&mut self, at: Vec3, magnitude: f32, duration: f32, distance: f32) {
+        let now = self.time;
+        if self.quakes.iter().any(|q| q.from.is_none() && q.at.distance(at) < 1. && q.magnitude == magnitude && now < q.start + q.duration) {
+            return;
+        }
+        self.start_quake(Quake { from: None, at, start: self.time, duration, magnitude, distance, abrupt: (false, false) });
+    }
+    /// A `func_earthquake` is fired. Its strength is 0.8 and its time 1 s unless it says.
+    pub(super) fn fire_quake(&mut self, id: usize) {
+        let e = &self.ents[id];
+        let number = |key: &str, unset: f32| e.key(key).and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(unset);
+        let flags = number("spawnflags", 0.) as u32;
+        let quake = Quake {
+            from: Some(id),
+            at: e.origin,
+            start: self.time,
+            duration: number("duration", 1.),
+            magnitude: number("magnitude", 0.8),
+            distance: number("distance", 0.),
+            abrupt: (flags & 1 != 0, flags & 2 != 0),
+        };
+        self.start_quake(quake);
+    }
+    /// How far the player's view is off just now, in degrees: pitch, yaw and roll. Everything felt
+    /// adds up; roll goes half as far again as the others.
+    pub fn view_shake(&mut self, feet: Vec3) -> Vec3 {
+        let now = self.time;
+        let since = now - self.shake.at;
+        if !(0. ..STEP).contains(&since) {
+            let felt = self.quakes.iter().map(|q| q.felt(now, feet)).sum::<f32>();
+            let mut off = || macroquad::rand::gen_range(-1f32, 1.) * felt;
+            let to = if felt > 0. { vec3(off() * 2., off() * 2., off() * 3.) } else { Vec3::ZERO };
+            self.shake = Shake { from: self.shake.to, to, at: now };
+            self.quakes.retain(|q| now < q.start + q.duration);
+            return self.shake.from;
+        }
+        self.shake.from.lerp(self.shake.to, since / STEP)
+    }
+
+    /// A blast hurts everyone near it, and what breaks, less the further their middle is, down to nothing at
+    /// `radius`; whoever caused it takes half. Walls keep it out. `spared` has had its share: what
+    /// the projectile hit (gamex86.dll `0x10355000`; the points looked at are Quake's, assumed).
+    pub fn blast(&mut self, solid: Option<&Solid>, at: Vec3, by: Option<usize>, spared: Option<usize>, damage: f32, radius: f32, means: &str) {
+        let radius = if radius > 0. { radius } else { damage + REACH };
+        let mut struck = Vec::new();
+        for (id, e) in self.ents.iter().enumerate() {
+            if Some(id) == spared || e.removed || e.hidden {
+                continue;
+            }
+            // Someone alive, or a thing that harm does something to.
+            let living = id == self.player || e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.);
+            let hull = if living { None } else { e.damage_bounds(self) };
+            if !living && hull.is_none() {
+                continue;
+            }
+            let middle = hull.map_or_else(|| self.middle_of(id), |(lo, hi)| (lo + hi) * 0.5);
+            let mut share = damage * (1. - middle.distance(at) / radius);
+            if Some(id) == by {
+                share *= 0.5;
+            }
+            // A solid thing would be in its own way: the near side of its box will do.
+            let clear = |s: &Solid| match hull {
+                Some((lo, hi)) => {
+                    let side = at.clamp(lo, hi);
+                    at.distance(side) < 2. || s.shot_sweep(at, side - (side - at).normalize() * 2., Vec3::ZERO).fraction >= 1.
+                }
+                None => reaches(s, at, middle),
+            };
+            if share > 0. && solid.is_none_or(clear) {
+                struck.push((id, share));
+            }
+        }
+        for (id, share) in struck {
+            self.hurt_at(id, share, by, means, None);
+        }
+    }
+    pub(super) fn do_harms(&mut self, solid: Option<&Solid>) {
+        for h in std::mem::take(&mut self.harms) {
+            self.blast(solid, h.at, h.by, None, h.damage, h.radius, &h.means);
+        }
+    }
+}
+
+/// Is there a clear way from a blast to someone's middle, or to a little to any side of it?
+fn reaches(solid: &Solid, from: Vec3, middle: Vec3) -> bool {
+    [(0., 0.), (15., 15.), (15., -15.), (-15., 15.), (-15., -15.)]
+        .iter()
+        .any(|(x, y)| solid.shot_sweep(from, middle + vec3(*x, *y, 0.), Vec3::ZERO).fraction >= 1.)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quake(distance: f32) -> Quake {
+        Quake { from: None, at: Vec3::ZERO, start: 10., duration: 3., magnitude: 2., distance, abrupt: (false, false) }
+    }
+
+    #[test]
+    fn a_quake_grows_holds_and_dies_away() {
+        let q = quake(0.);
+        assert_eq!(q.felt(9.9, Vec3::ZERO), 0.);
+        assert!((q.felt(10.495, Vec3::ZERO) - 1.).abs() < 0.01, "half way up");
+        assert_eq!(q.felt(11.4, Vec3::splat(9000.)), 2., "with no distance it is felt everywhere");
+        assert!((q.felt(12.475, Vec3::ZERO) - 1.).abs() < 0.02, "half way down");
+        assert_eq!(q.felt(13., Vec3::ZERO), 0.);
+        let sudden = Quake { abrupt: (true, true), ..q };
+        assert_eq!((sudden.felt(10., Vec3::ZERO), sudden.felt(12.99, Vec3::ZERO)), (2., 2.));
+    }
+
+    #[test]
+    fn a_quake_weakens_with_distance() {
+        let q = quake(400.);
+        assert_eq!(q.felt(11.4, vec3(100., 0., 0.)), 1.5);
+        assert_eq!(q.felt(11.4, vec3(500., 0., 0.)), 0.);
+    }
+
+    #[test]
+    fn the_view_shakes_and_comes_to_rest() {
+        let mut world = World::default();
+        world.time = 1.;
+        world.quake_at(Vec3::ZERO, 1., 0.6, 0.);
+        let mut most = 0f32;
+        for i in 0..100 {
+            world.time = 1. + i as f32 * 0.01;
+            let off = world.view_shake(Vec3::ZERO);
+            assert!(off.x.abs() <= 2. && off.y.abs() <= 2. && off.z.abs() <= 3.);
+            most = most.max(off.length());
+        }
+        assert!(most > 0.1, "it shook");
+        assert_eq!(world.view_shake(Vec3::ZERO), Vec3::ZERO);
+        assert!(world.quakes.is_empty());
+    }
+
+    #[test]
+    fn the_same_explosion_over_and_over_shakes_once_at_a_time() {
+        let mut world = World::default();
+        for i in 0..10 {
+            world.time = i as f32 * 0.05;
+            world.quake_at(Vec3::ONE, 2.75, 1.1, 800.);
+        }
+        assert_eq!(world.quakes.len(), 1);
+        world.time = 1.2;
+        world.quake_at(Vec3::ONE, 2.75, 1.1, 800.);
+        world.quake_at(Vec3::ZERO, 2.75, 1.1, 800.);
+        assert_eq!(world.quakes.len(), 2, "again once it is over, and elsewhere at any time");
+    }
+
+    #[test]
+    fn a_blast_hurts_by_distance_and_its_maker_half() {
+        let mut world = World::default();
+        world.ents.push(Default::default());
+        world.ents[0].class = "player".into();
+        world.player = 0;
+        world.player_health = 100.;
+        let middle = world.middle_of(0);
+        world.blast(None, middle + Vec3::X * 50., None, None, 40., 100., "explosion");
+        assert_eq!(world.player_health, 80.);
+        world.blast(None, middle + Vec3::X * 50., Some(0), None, 40., 100., "explosion");
+        assert_eq!(world.player_health, 70.);
+        // With no radius it reaches its damage and 60 more.
+        world.blast(None, middle + Vec3::X * 50., None, None, 40., 0., "explosion");
+        assert_eq!(world.player_health, 50.);
+        world.blast(None, middle, None, Some(0), 40., 100., "explosion");
+        assert_eq!(world.player_health, 50., "what it hit has had its share");
+    }
+}

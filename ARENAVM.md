@@ -356,7 +356,18 @@ none is available here yet.
   (m4l1a's air supply).
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot
   past their `health`: they go, and their `doexplosion` effect plays at their middle. Their
-  debris models, `dmg` and earthquake aren't done.
+  debris models and `dmg` aren't done.
+- Earthquakes shake the player's view and hands, not their aim (`quake.rs`, from gamex86.dll `0x101c98d8`,
+  `0x101c99e8` and `0x1029537c`): `func_earthquake` when fired, and `earthquake magnitude duration
+  [distance]` from scripts and definitions (explosions, large creatures' steps). They grow over the first
+  third of their time, die away over the last and weaken over their distance, and all of them add up;
+  the same one again in the same spot waits for the last to end (assumed). Scene cameras shake only
+  after `$world.canShakeCamera( 1 )`, as far as the player would (assumed). `ARENAVM_TRACE_QUAKE` prints each. The
+  earthquake sound, and weapons' own `viewshake` and `advancedViewShake`, aren't done.
+- Blasts hurt everyone and everything breakable near them, less with distance, down to nothing at the
+  explosion's `radius` (its damage and 60 more if it gives none); walls keep them out and whoever set
+  them off takes half (gamex86.dll `0x10355000`). An explosion a script puts in a level hurts no one,
+  whatever its `radiusdamage`: only weapons' do (`0x1035493c`).
 - Things follow a path (`followpath ( path , options )`) at its nodes' speeds, turned as the nodes are; facing
   the way they go with `normalangles`, not turning with `ignoreangles`, round and round with `loop`.
   A node's `thread` starts as they reach it. Characters walk theirs. Being on a path isn't kept in saves.
@@ -458,7 +469,8 @@ none is available here yet.
   an `explosion` or `+sendonce`. Scripts' `hide` and `show` turn them off and on and `anim`
   changes their clip; the definition's own `hide` only means it has no picture of its own
   (assumed). Lasting ones give nothing off while the map's visibility says the view can't see them. Their
-  `explosionattack`, `doradiusdamage`, `traceattack` and `earthquake` are not done. Render effects aren't run, and vertex-animated props that are drawn run
+  `earthquake`, `explosionattack` and `doradiusdamage` work; `traceattack` (the Idryll energy beam's
+  harm) is not done. Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in

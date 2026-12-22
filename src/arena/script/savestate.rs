@@ -150,6 +150,9 @@ pub struct Save {
     /// Distance fog and its colour.
     #[serde(default)]
     pub farplane: (f32, Vec3),
+    /// Whether scene cameras shake; saves before it have it off.
+    #[serde(default)]
+    pub camera_shakes: bool,
     #[serde(default)]
     pub weather: super::weather::Weather,
     /// The gravity a script set, if any.
@@ -311,6 +314,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         frozen: world.frozen,
         sky_origin: world.sky_origin,
         farplane: world.farplane,
+        camera_shakes: world.camera_shakes,
         weather: world.weather,
         gravity: world.gravity,
         fails_at: world.fails_at,
@@ -348,6 +352,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         world.gravity = save.gravity;
     }
     world.weather = save.weather;
+    world.camera_shakes = save.camera_shakes;
     if save.farplane.0 > 0. {
         world.farplane = save.farplane;
     }

@@ -1103,21 +1103,12 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         if !round.explosion.is_empty() {
             super::fx::burst(world, assets, &round.explosion, at, normal);
         }
-        if round.splash > 0. && round.radius > 0. {
-            let near = world
-                .ents
-                .iter()
-                .enumerate()
-                .filter(|(id, e)| Some(*id) != who && !e.removed && !e.hidden && (e.class == "player" || e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.)))
-                .filter(|(_, e)| e.origin.distance(at) < round.radius)
-                .map(|(id, e)| (id, e.origin.distance(at)))
-                .collect::<Vec<_>>();
-            for (id, distance) in near {
-                let share = 1. - distance / round.radius;
-                world.hurt_at(id, round.splash * share, Some(owner), &round.means, None);
-            }
+        if round.splash > 0. {
+            // From just off what it hit, so that wall isn't in the way.
+            world.blast(solid, at + normal, Some(owner), who, round.splash, round.radius, &round.means);
         }
     }
+    world.do_harms(solid);
 }
 
 /// An item on the map.

@@ -5,6 +5,7 @@ pub mod arsenal;
 pub mod fx;
 pub mod noise;
 pub mod objectives;
+pub mod quake;
 pub mod savestate;
 pub mod talk;
 pub mod brain;

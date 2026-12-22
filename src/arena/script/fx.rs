@@ -90,6 +90,26 @@ pub fn sound_event(world: &mut World, aliases: &BTreeMap<String, Vec<String>>, e
     }
 }
 
+/// What an explosion's clip does besides showing: `earthquake magnitude duration [distance]`,
+/// `doradiusdamage damage means radius [knockback]` and `explosionattack model [tag]`, another
+/// explosion (the flash of a plasma container). An explosion's own `radiusdamage` is done only when
+/// a weapon sets it off, not when a script puts it in the level (gamex86.dll `0x1035493c`).
+fn blast_event(world: &mut World, event: &ClipEvent, at: Vec3, by: Option<usize>) {
+    let word = |i: usize| event.args.get(i).map_or("", |w| w.trim_matches('"'));
+    let number = |i: usize| word(i).parse::<f32>().unwrap_or(0.);
+    match event.command.as_str() {
+        "earthquake" => world.quake_at(at, number(0), number(1), number(2)),
+        "doradiusdamage" => {
+            let means = word(1).to_ascii_lowercase();
+            world.harms.push(super::quake::Harm { at, by, damage: number(0), radius: number(2), means });
+        }
+        _ => {
+            let model = word(0).replace('\\', "/");
+            world.bursts.push((model, at));
+        }
+    }
+}
+
 /// A projectile or explosion goes off at `at`: what its resting clip does as it starts.
 /// `normal` is the way the surface it hit faces.
 pub fn burst(world: &mut World, assets: &mut Assets, path: &str, at: Vec3, normal: Vec3) {
@@ -106,6 +126,7 @@ pub fn burst_sized(world: &mut World, assets: &mut Assets, path: &str, at: Vec3,
         }
         match event.command.as_str() {
             "sound" | "loopsound" => sound_event(world, &model.aliases, event, at),
+            "earthquake" | "doradiusdamage" | "explosionattack" => blast_event(world, event, at, None),
             "originspawn" => {
                 let spawn = read_spawn(world, assets, &event.block.clone().unwrap_or_default());
                 spawn_particles(world, &spawn, Frame { at, axes: facing_axes(normal), size }, None, false, Some(normal));
@@ -597,6 +618,10 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
         "originbeamspawn" => {
             let spawn = read_spawn(world, assets, &block());
             beams_out(world, &spawn, tag_frame(world, id, None, ""), actor.scale / actor.rig.scale.max(0.001));
+        }
+        "earthquake" | "doradiusdamage" | "explosionattack" => {
+            let at = if event.command == "explosionattack" && event.args.len() > 1 { tag_frame(world, id, Some(actor), &event.args[1]).at } else { world.ents[id].origin };
+            blast_event(world, event, at, Some(id));
         }
         "tagdlight" | "origindlight" | "swipeon" | "swipeoff" => {}
         _ => return false,

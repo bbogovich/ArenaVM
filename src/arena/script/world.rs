@@ -318,6 +318,13 @@ pub struct World {
     pub noises: Vec<super::noise::Noise>,
     pub next_shot_noise: BTreeMap<usize, f32>,
     pub areas: super::noise::Areas,
+    /// Earthquakes under way, how they shake the view, and harm effects have still to do. None of
+    /// it is saved: it is over in moments.
+    pub quakes: Vec<super::quake::Quake>,
+    pub shake: super::quake::Shake,
+    /// Scene cameras shake too (`canShakeCamera`); they don't unless a script says so.
+    pub camera_shakes: bool,
+    pub harms: Vec<super::quake::Harm>,
     pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
     pub mission_failed: bool,
     /// When a character's `failmission <seconds>` fails the mission.
@@ -482,7 +489,7 @@ const LATER: &[&str] = &[
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "nointermission", "spawneffectname",
     "surface", "light_lightstyle", "rendereffects",
-    "entity_fade_dist", "contents", "pushable", "earthquake", "model",
+    "entity_fade_dist", "contents", "pushable", "model",
     "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "playerviewangles", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
     "precache", "cache", "force_music", "setplayerusable",
 ];
@@ -1095,6 +1102,9 @@ impl World {
         }
         if class == "func_spawn" || class == "func_spawnoutofsight" {
             self.spawn_requests.push(id);
+        }
+        if class == "func_earthquake" {
+            self.fire_quake(id);
         }
         if self.ents[id].breaks_when_fired() {
             self.break_apart(id);
@@ -2495,6 +2505,10 @@ impl Binding<'_> {
         let world = &mut *self.world;
         let moves = |d: f32, axis: Vec3| axis * d;
         match name {
+            "canshakecamera" => {
+                world.camera_shakes = float(a) != 0.;
+                done
+            }
             "farplane" => {
                 world.farplane.0 = float(a).max(0.);
                 done
@@ -2700,6 +2714,20 @@ impl Binding<'_> {
             }
             "interpolatefov" => {
                 world.ents[id].fov_blend = Some((world.ents[id].fov, float(a), now, float(args.get(1)).max(0.)));
+                done
+            }
+            // `earthquake ( magnitude , duration [, distance] )` about this entity.
+            "earthquake" => {
+                let at = world.ents[id].origin;
+                world.quake_at(at, float(a), float(args.get(1)), float(args.get(2)));
+                done
+            }
+            "earthquake_deactivate" => {
+                world.quakes.retain(|q| q.from != Some(id));
+                done
+            }
+            "duration" | "magnitude" | "distance" if world.ents[id].class == "func_earthquake" => {
+                world.ents[id].keys.insert(name.to_owned(), float(a).to_string());
                 done
             }
             "ondamage" | "ontrigger2" | "onblock" | "mass" | "dmg" | "destructible"

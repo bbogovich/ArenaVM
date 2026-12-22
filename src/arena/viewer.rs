@@ -664,8 +664,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         level.world.arsenal.eye = camera.position + lean_offset;
+        // Earthquakes shake what the player sees and the hands with it, not where they aim. A flying
+        // camera is no one's eyes.
+        let shake = if flying { Vec3::ZERO } else { level.world.view_shake(feet) } * (std::f32::consts::PI / 180.);
         level.world.arsenal.forward = camera.forward();
-        level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw) * Quat::from_rotation_y(-camera.pitch) * Quat::from_rotation_x(lean_roll);
+        level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw + shake.y) * Quat::from_rotation_y(-camera.pitch + shake.x) * Quat::from_rotation_x(lean_roll + shake.z);
         // Played through a cued camera, the player still fights and is drawn in their model.
         let played = level.world.played_through_camera() && !flying;
         let moving = level.player.as_ref().is_some_and(|p| p.velocity.truncate().length() > 20.);
@@ -1137,10 +1140,15 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         let (eye, facing, fov) = match scene_view {
             Some(v) => {
-                let shown = Camera { position: v.position, yaw: v.yaw, pitch: v.pitch };
+                // As far as the player's own view would (assumed).
+                let shake = if level.world.camera_shakes { shake } else { Vec3::ZERO };
+                let shown = Camera { position: v.position, yaw: v.yaw + shake.y, pitch: v.pitch - shake.x };
                 (v.position, shown.forward(), v.fov.clamp(10., 150.))
             }
-            None => (camera.position + lean_offset, camera.forward(), view_fov),
+            None => {
+                let shaken = Camera { position: camera.position, yaw: camera.yaw + shake.y, pitch: camera.pitch - shake.x };
+                (camera.position + lean_offset, shaken.forward(), view_fov)
+            }
         };
         // Script field of view is horizontal across the original games' 4:3 screen; macroquad's
         // is vertical. A wider window keeps the 4:3 height and shows more at the sides, so a scene
@@ -1155,7 +1163,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let rate = (view_fov.to_radians() - horizontal(10.)).abs() / if zoom_time > 0. { zoom_time } else { 0.2 };
         player_fovy += (wanted - player_fovy).clamp(-rate * real_dt, rate * real_dt);
         let fovy = if scene_view.is_some() { horizontal(fov) } else { player_fovy };
-        let roll = scene_view.map_or(lean_roll, |v| v.roll);
+        let roll = scene_view.map_or(lean_roll + shake.z, |v| if level.world.camera_shakes { v.roll + shake.z } else { v.roll });
         let up = Quat::from_axis_angle(facing, roll) * Vec3::Z;
         let mut view = Camera3D {
             position: eye,

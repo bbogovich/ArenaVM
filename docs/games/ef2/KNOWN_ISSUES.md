@@ -291,7 +291,11 @@ Each level note has its own status section with what its staged check showed.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
   not watched yet. The effects maps place themselves (about 900: steam, sparks, fires, energy beams)
   run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Not done:
-  these effects hurt nobody and don't shake the view, and `lensflare` glows aren't drawn.
+  the harm of the Idryll energy beam (`traceattack`), and `lensflare` glows.
+- Fixed (December 2026): nothing shook the view. The maps' 46 `func_earthquake`s, scripts and definitions
+  now do. Weapons' own shake as they fire is still to do.
+- Fixed (December 2026): blasts went through walls, hurt whoever fired them in full, left breakable things
+  alone, and did nothing if the explosion gave no radius.
 - Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the
   player. Munro left m4l1a's shuttle along the hangar floor, through its ramp.
 - Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on
