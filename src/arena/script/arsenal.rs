@@ -19,7 +19,10 @@ pub struct Mode {
     pub clip: i32,
     pub start: i32,
     pub range: f32,
-    pub spread: f32,
+    /// How far across and up a bullet may stray over its whole range (`bulletspread`).
+    pub spread: Vec2,
+    /// Bullets in each shot (`bulletcount`): the field assault rifle's nine.
+    pub bullets: u32,
     pub damage: f32,
     pub regen: f32,
     pub means: String,
@@ -102,7 +105,8 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                     "clipsize" => m.clip = number as i32,
                     "startammo" => m.start = number as i32,
                     "bulletrange" => m.range = number,
-                    "bulletspread" => m.spread = number,
+                    "bulletspread" => m.spread = vec2(number, rest.get(1).and_then(|a| a.parse().ok()).unwrap_or(number)),
+                    "bulletcount" => m.bullets = number as u32,
                     "bulletdamage" | "meleedamage" => m.damage = number,
                     "regenamount" => m.regen = number,
                     "meansofdeath" => m.means = value.to_ascii_lowercase(),
@@ -898,29 +902,45 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         launch(world, assets, &mode.projectile_path, eye + forward * 24., forward, player);
         return;
     }
-    let spread = (mode.spread * 0.0002).min(0.2);
-    let aim = (forward + vec3(jitter(spread), jitter(spread), jitter(spread))).normalize_or_zero();
     let range = if mode.melee { mode.range.max(96.) } else if mode.range > 0. { mode.range } else { 4096. };
-    let (reach, who) = trace(world, solid, eye, aim, range, player);
+    // Each bullet goes its own way; what one shot does to the same target lands as one harm.
+    let mut hits: Vec<(usize, f32, Vec3)> = Vec::new();
+    let mut shown = (eye + forward * range, false);
+    let bullets = if mode.bullet { mode.bullets.max(1) } else { 1 };
+    for _ in 0..bullets {
+        let aim = stray(forward, mode.spread, range);
+        let (reach, who) = trace(world, solid, eye, aim, range, player);
+        let at = eye + aim * reach;
+        if who.is_some() || !shown.1 {
+            shown = (at, who.is_some());
+        }
+        if let Some(target) = who {
+            match hits.iter_mut().find(|(id, ..)| *id == target) {
+                Some((_, damage, point)) => (*damage, *point) = (*damage + mode.damage, at),
+                None => hits.push((target, mode.damage, at)),
+            }
+        }
+    }
     // The firing clip's own effects (beams, flashes, impacts) show the shot; they read it here.
     if let Some(view) = world.arsenal.view_ent {
-        world.fx.shot = Some(super::fx::Shot { owner: view, from: eye, to: eye + aim * reach, hit: who.is_some(), time: world.time });
+        world.fx.shot = Some(super::fx::Shot { owner: view, from: eye, to: shown.0, hit: shown.1, time: world.time });
     } else if !mode.melee {
         let muzzle = eye + forward * 24. + world.arsenal.rotation * vec3(0., -6., -8.);
-        world.tracers.push((muzzle, eye + aim * reach, world.time + 0.06));
+        world.tracers.push((muzzle, shown.0, world.time + 0.06));
     }
-    if let Some(target) = who {
-        world.arsenal.hits += 1;
-        world.hurt_at(target, mode.damage, Some(player), &mode.means, Some(eye + aim * reach));
+    world.arsenal.hits += !hits.is_empty() as u32;
+    for (target, damage, at) in hits {
+        world.hurt_at(target, damage, Some(player), &mode.means, Some(at));
     }
 }
 
-fn jitter(amount: f32) -> f32 {
-    if amount <= 0. {
-        0.
-    } else {
-        macroquad::rand::gen_range(-amount, amount)
-    }
+/// Which way a bullet goes: at the end of its range it may be up to `spread` units off, across and
+/// up, evenly (gamex86.dll BulletAttack `0x103543c8`).
+pub fn stray(ahead: Vec3, spread: Vec2, range: f32) -> Vec3 {
+    let across = ahead.cross(Vec3::Z).normalize_or(Vec3::X);
+    let up = across.cross(ahead);
+    let off = |amount: f32| if amount > 0. { macroquad::rand::gen_range(-amount, amount) / range.max(1.) } else { 0. };
+    (ahead + across * off(spread.x) + up * off(spread.y)).normalize_or_zero()
 }
 
 /// Send a projectile on its way.
@@ -1287,6 +1307,30 @@ mod tests {
         assert_eq!(a.ammo["fed"], 30);
         assert!(!a.give(rifle()), "a second one only adds ammunition");
         assert_eq!(a.ammo["fed"], 80);
+    }
+
+    #[test]
+    fn a_shot_sends_its_bullets_and_each_strays_by_its_spread_over_its_range() {
+        for _ in 0..200 {
+            let end = stray(Vec3::X, vec2(130., 0.), 1250.);
+            assert!((end.y / end.x).abs() <= 0.1041 && end.z == 0.);
+        }
+        assert_eq!(stray(Vec3::X, Vec2::ZERO, 1000.), Vec3::X);
+        let mut w = World::default();
+        w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        w.arsenal.eye = vec3(0., 0., 32.);
+        w.arsenal.forward = Vec3::X;
+        let mut gun = Rc::into_inner(rifle()).unwrap();
+        gun.modes[0].bullets = 9;
+        w.arsenal.give(Rc::new(gun));
+        w.arsenal.select("rifle");
+        let mut assets = Assets::fixture();
+        let rig = Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4)]));
+        let foe = w.add_named(Ent { name: "foe".into(), class: "actor".into(), solid: true, origin: vec3(100., 0., 0.), ..Default::default() });
+        super::super::acting::give_body(&mut w, &mut assets, foe, rig, 1., None);
+        shoot(&mut w, &mut assets, None, None);
+        assert_eq!(w.ents[foe].actor.as_ref().unwrap().health, 10., "nine of ten");
+        assert_eq!(w.arsenal.hits, 1);
     }
 
     #[test]

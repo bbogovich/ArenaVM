@@ -126,8 +126,9 @@ How often and how well they fire comes from the data (November 2026): `torsoAimA
 plays the volley the gameplay database's `Hold<weapon archetype>` object describes (pre-fire,
 aim until the time is up and the shot is clear, `ShotCount` shots or `FireTime`, post-fire), a weapon fires no faster than its own
 `shoot` clip runs, and the behaviour's four arguments (fire blind, aim only, repeat, fail without a clear shot) are
-read as the DLL does (DLL_TASKS T-01); shots take the hold's `spreadx`/`spready` as aim error (scale assumed, see
-ARENAVM.md). Measured with `ARENAVM_TRACE_WEAPON`: in `ent-training_weap1` the shotgun mercenary
+read as the DLL does (DLL_TASKS T-01); a bullet strays up to the hold's `spreadx`/`spready` units across and up over the weapon's range
+(from the DLL, December 2026: the mercenaries' shotgun up to 17 degrees each way, where an assumed
+scale had given 3; projectiles don't stray). Measured with `ARENAVM_TRACE_WEAPON`: in `ent-training_weap1` the shotgun mercenary
 `enemy1` fired 243 shots in 12 s before (20 a second) and 41 after (bursts of five 0.2 s apart,
 about 1.7 s between bursts); at m2l2's barracks panel the Romulans' fire fell from about 9 shots a
 second between them to about 1.2.

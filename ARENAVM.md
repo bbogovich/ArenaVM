@@ -404,9 +404,11 @@ none is available here yet.
   database's `Hold<weapon archetype>` (`HoldMercPistol`): the pre-fire clip, the aim clip for
   `AimTimeMin`..`Max` (until the clip ends if neither is set) and until there is a clear shot, the fire clip until `ShotCount` shots or for `FireTimeMin`..`Max`, then the
   post-fire clip. A weapon can't fire again until its own `shoot` clip has run, so a character clip
-  that asks on every frame (`every fire`) fires at the weapon's rate. Shots and projectiles leave
-  with a random aim error of up to `spreadx`/`spready` times 0.0002 radians each way (the scale the
-  player's `bulletspread` is read at; assumed: the data gives no unit), narrowing from
+  that asks on every frame (`every fire`) fires at the weapon's rate. A bullet may stray up to
+  `spreadx`/`spready` units across and up by the end of the weapon's `bulletrange`, evenly (the
+  hold's spread replaces the weapon's own `bulletspread`; gamex86.dll `0x103543c8`, `0x1034e658`),
+  and a projectile flies straight. The player's bullets stray the same way by their `bulletspread`,
+  `bulletcount` of them a shot (the field assault rifle's nine). A character's spread narrows from
   `InitialSpreadX` by `SpreadMultiplier` a shot for snipers; a bullet hits if its line meets a box
   32 wide and 92 tall about the target (assumed). Its four on/off arguments are read as in
   gamex86.dll (`0x10054d14`): fire without a clear shot, aim only (backing-away mercenaries),

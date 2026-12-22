@@ -38,9 +38,6 @@ const SIGHT_RECHECK: (f32, f32) = (0.2, 0.3);
 /// Past this from the player, a character waits.
 const ACTIVE_RANGE: f32 = 4000.;
 const HEIGHT: Vec3 = vec3(0., 0., 56.);
-/// Radians of aim error for each unit of a hold's `spreadx`/`spready`, as the player's own
-/// `bulletspread` is read (assumed).
-const SPREAD_SCALE: f32 = 0.0002;
 /// What a character's bullet must meet to hit someone, about their feet (assumed: the player's
 /// standing height, and the width shots at characters use).
 pub(super) const TARGET_BOX: (Vec3, Vec3) = (vec3(-16., -16., 0.), vec3(16., 16., 92.));
@@ -1464,15 +1461,11 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
         hold.spread
     };
     let ahead = (to - from).normalize_or_zero();
-    let across = ahead.cross(Vec3::Z).normalize_or_zero();
-    let up = across.cross(ahead);
-    let aim = |s: Vec2| {
-        let jitter = |a: f32| if a > 0. { macroquad::rand::gen_range(-a, a) } else { 0. };
-        (ahead + across * jitter((s.x * SPREAD_SCALE).min(0.2)) + up * jitter((s.y * SPREAD_SCALE).min(0.2))).normalize_or_zero()
-    };
+    // The hold's spread becomes the weapon's own (`0x1034e658`), which only bullets go by:
+    // projectiles fly straight (`0x1033f8dc`).
     if !weapon.projectile.is_empty() {
         let path = weapon.projectile.clone();
-        super::arsenal::launch(world, assets, &path, from, aim(spread), id);
+        super::arsenal::launch(world, assets, &path, from, ahead, id);
         return true;
     }
     // Each bullet goes its own way; it hits if its line meets the target before a wall.
@@ -1481,7 +1474,7 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: u
     let mut shown_end = to;
     let mut any_hit = false;
     for _ in 0..weapon.bullets.max(1) {
-        let direction = aim(spread);
+        let direction = super::arsenal::stray(ahead, spread, weapon.range);
         let mut reach = weapon.range;
         if let Some(solid) = solid {
             let trace = solid.shot_sweep(from, from + direction * reach, Vec3::splat(1.));
@@ -1537,8 +1530,7 @@ pub struct Hold {
     pub fire_time: (f32, f32),
     pub postfire: String,
     pub shots: u32,
-    /// Aim error across and up (`spreadx`, `spready`), on the scale the player's own
-    /// `bulletspread` is read (assumed: the data gives no unit).
+    /// How far across and up a bullet may stray over the weapon's range (`spreadx`, `spready`).
     pub spread: Vec2,
     /// A spread that starts wide and narrows by `SpreadMultiplier` with each shot, down to
     /// `spread` (the snipers').

@@ -74,15 +74,20 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
     let found = crate::arena::actors::rig::sections(&text);
     let mut weapon = super::brain::default_weapon();
     weapon.path = path.to_owned();
+    let mut ranged = false;
     for (command, args) in &found.server {
         match (command.as_str(), args.as_slice()) {
             ("name", [name, ..]) => weapon.name = name.to_ascii_lowercase(),
             ("archetype", [name, ..]) => weapon.archetype = name.trim_matches('"').to_owned(),
-            ("maxrange", [range, ..]) => weapon.range = range.parse().unwrap_or(weapon.range),
+            // For choosing a weapon; a bullet goes by its mode's own range, below.
+            ("maxrange", [range, ..]) if !ranged => weapon.range = range.parse().unwrap_or(weapon.range),
             ("modeset", [mode, key, value, ..]) if mode.eq_ignore_ascii_case("mode1") => {
                 match key.to_ascii_lowercase().as_str() {
                     "bulletdamage" => weapon.damage = value.parse().unwrap_or(weapon.damage),
-                    "bulletrange" => weapon.range = value.parse().unwrap_or(weapon.range),
+                    "bulletrange" => {
+                        weapon.range = value.parse().unwrap_or(weapon.range);
+                        ranged = true;
+                    }
                     "projectile" => weapon.projectile = value.replace('\\', "/").to_ascii_lowercase(),
                     "bulletcount" => weapon.bullets = value.parse().unwrap_or(1),
                     _ => {}
