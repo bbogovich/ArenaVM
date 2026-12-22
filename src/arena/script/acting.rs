@@ -244,6 +244,50 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
     world.ents[id].actor = Some(Box::new(actor));
     super::talk::from_model(world, id, &rig.server);
     world.new_bodies.push(id);
+    if !world.restoring {
+        attach_parts(world, assets, id, &rig);
+    }
+}
+
+/// `attachactor model name bone`: characters of their own that hang from this one's bones, as the
+/// Klingon boss rig's two arms do (gamex86.dll `0x100c5198`).
+fn attach_parts(world: &mut World, assets: &mut Assets, id: usize, rig: &Rig) {
+    for (_, args) in rig.server.iter().filter(|(command, _)| command == "attachactor") {
+        let [model, name, bone, ..] = args.as_slice() else { continue };
+        let Some(part) = rig_for(world, assets, &super::fx::model_path(model)) else { continue };
+        let e = &world.ents[id];
+        let (origin, rotation, hidden) = (e.origin, e.rotation, e.hidden);
+        let child = world.add_named(Ent {
+            name: name.to_ascii_lowercase(),
+            class: "actor".into(),
+            origin,
+            start_origin: origin,
+            rotation,
+            hidden,
+            solid: true,
+            bound: Some((id, Vec3::ZERO)),
+            bound_bone: Some(bone.clone()),
+            ..Default::default()
+        });
+        give_body(world, assets, child, part, 1., None);
+    }
+}
+
+/// Put every part where its bone is now, and show, hide or remove it with the whole.
+fn hang(world: &mut World) {
+    for id in 0..world.ents.len() {
+        let (Some(bone), Some((whole, _))) = (&world.ents[id].bound_bone, world.ents[id].bound) else { continue };
+        let Some(e) = world.ents.get(whole) else { continue };
+        let at = e.actor.as_ref().and_then(|a| a.bone(bone)).map(|b| (e.origin + e.rotation * b.translation, e.rotation * b.rotation));
+        let (hidden, removed, alpha) = (e.hidden, e.removed, e.alpha);
+        let part = &mut world.ents[id];
+        part.hidden = hidden;
+        part.removed |= removed;
+        part.alpha = alpha;
+        if let Some((origin, rotation)) = at {
+            (part.origin, part.rotation) = (origin, rotation);
+        }
+    }
 }
 
 /// A spoken line: the sound, how long the speaker is busy, and the mouth to go with it.
@@ -1092,6 +1136,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         carry_weapon(world, assets, id, &mut actor, origin, rotation, hidden, draw);
         world.ents[id].actor = Some(actor);
     }
+    hang(world);
     push_aside(world, solid, dt);
     pushed_by_triggers(world, solid, dt);
     super::fx::tick(world, solid, dt);
@@ -2198,6 +2243,31 @@ mod tests {
         assert_eq!(w.flying[0].owner, turret);
     }
 
+    #[test]
+    fn a_part_hangs_from_its_bone_and_one_bodys_shots_pass_its_parts() {
+        let mut w = World::default();
+        let mut assets = crate::assets::Assets::fixture();
+        let boss = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let other = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let bone = w.ents[boss].actor.as_ref().unwrap().rig.skeleton.bones[0].name.clone();
+        let arms = ["left_arm", "right_arm"].map(|name| {
+            let arm = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+            let e = &mut w.ents[arm];
+            (e.name, e.bound, e.bound_bone) = (name.into(), Some((boss, Vec3::ZERO)), Some(bone.clone()));
+            arm
+        });
+        w.ents[boss].origin = vec3(100., 20., 0.);
+        w.ents[boss].hidden = true;
+        hang(&mut w);
+        let there = w.ents[boss].actor.as_ref().unwrap().bone(&bone).unwrap().translation;
+        assert!(w.ents[arms[0]].origin.distance(vec3(100., 20., 0.) + w.ents[boss].rotation * there) < 0.01);
+        assert!(w.ents[arms[0]].hidden, "unseen while the whole is");
+        assert_eq!((w.part_of(boss, "Left_Arm"), w.part_of(boss, "right_arm"), w.part_of(other, "left_arm")), (Some(arms[0]), Some(arms[1]), None));
+        assert!(w.one_body(boss, arms[0]) && w.one_body(arms[0], arms[1]) && !w.one_body(other, arms[0]) && !w.one_body(other, boss));
+        w.ents[boss].removed = true;
+        hang(&mut w);
+        assert!(w.ents[arms[1]].removed);
+    }
     #[test]
     fn a_lobbed_projectile_comes_down_on_its_target() {
         for to in [vec3(600., 0., 0.), vec3(-300., 400., 120.), vec3(50., 900., -200.)] {

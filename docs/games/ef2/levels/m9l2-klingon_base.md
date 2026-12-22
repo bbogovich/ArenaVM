@@ -73,8 +73,14 @@ No secrets or golden starships in this map.
   mission failure was reported. The staged check does not use the switches or fight, so it says
   little about the boss.
 - `--arena-script-check` with `ARENAVM_TRACE`: the intro cinematic plays from 2 s; 3 characters
-  were fighting at the end; the standing player took no damage in 90 s. Not implemented here: the
-  AI packages `left_arm` and `right_arm` and the AI command `setmyarmormultiplier`, all on the boss.
+  were fighting at the end; the standing player took no damage in 90 s. That was before
+  December 2026, when the rig neither saw all round (`fov 360`) nor had its two arms. Since then a
+  test run shows it fighting from the end of the intro, its arms shooting (10 a hit): a player who
+  stands still is dead 5 s later. The vent, the repair state and the later phases aren't watched.
+  A bolt that hits bursts at the player's eyes and whitens most of the screen for about a second; the
+  effect's data is followed, but it hasn't been compared with the game. The rig's own gun was seen
+  firing its beam to one side and hit nothing.
+  `setmyarmormultiplier` isn't handled; the data only ever sets it to 1.
 - Whether the rig's state machine reaches its stage conditions in ArenaVM, so that the phase
   threads run, was not checked. ARENAVM.md notes that bosses depending on unimplemented AI
   conditions won't behave.

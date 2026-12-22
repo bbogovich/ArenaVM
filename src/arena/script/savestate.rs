@@ -86,6 +86,8 @@ pub struct EntState {
     pub bound: Option<(usize, Vec3)>,
     #[serde(default)]
     pub bound_turn: Option<Quat>,
+    #[serde(default)]
+    pub bound_bone: Option<String>,
     pub durability: Option<f32>,
     pub actor: Option<ActorState>,
     pub picked: bool,
@@ -225,6 +227,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 spin: e.spin,
                 bound: e.bound,
                 bound_turn: Some(e.bound_turn),
+                bound_bone: e.bound_bone.clone(),
                 durability: e.durability,
                 alpha: e.alpha_fade.map_or(e.alpha, |f| Some(f.1)),
                 picked: e.pickup.is_some() && e.removed,
@@ -384,6 +387,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.spin = state.spin;
         e.bound = state.bound;
         e.bound_turn = state.bound_turn.unwrap_or(Quat::IDENTITY);
+        e.bound_bone.clone_from(&state.bound_bone);
         e.durability = state.durability;
         e.alpha = state.alpha;
         if state.carried {
@@ -408,7 +412,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         let same = e.actor.as_ref().is_some_and(|a| a.rig.path == saved.rig);
         if !same {
             if let Some(rig) = acting::rig_for(world, assets, &saved.rig) {
+                world.restoring = true;
                 acting::give_body(world, assets, id, rig, saved.scale, None);
+                world.restoring = false;
             }
         }
         let Some(actor) = world.ents[id].actor.as_mut() else { continue };

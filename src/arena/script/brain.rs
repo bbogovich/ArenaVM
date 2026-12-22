@@ -584,11 +584,26 @@ impl Context<'_> {
     fn counted(&mut self, kind: &str, name: &str) {
         *self.world.unknown.entry(format!("ai {kind}: {name}")).or_default() += 1;
     }
+    /// `childusebehaviorpackage part package`: one of its parts takes up a package; its own
+    /// master state stays as it is (gamex86.dll `0x100bbb04`).
+    fn tell_part(&mut self, part: &str, name: &str) {
+        let Some(map) = package(self.world, self.assets, name) else { return self.counted("package", name) };
+        let Some(id) = self.world.part_of(self.id, part) else { return };
+        let Some(mut actor) = self.world.ents[id].actor.take() else { return };
+        if let Some(mut brain) = actor.brain.take() {
+            let mut cx = Context { world: &mut *self.world, assets: &mut *self.assets, solid: self.solid, id, actor: &mut actor, brain: &mut brain };
+            cx.leave(false);
+            cx.enter(false, map, "START");
+            actor.brain = Some(brain);
+        }
+        self.world.ents[id].actor = Some(actor);
+    }
     fn command(&mut self, call: &Call) {
         let now = self.world.time;
         let a = call.args.first().map(String::as_str).unwrap_or("");
         match call.name.as_str() {
-            "usebehaviorpackage" | "childusebehaviorpackage" => {
+            "childusebehaviorpackage" => self.tell_part(a, call.args.get(1).map_or("", String::as_str)),
+            "usebehaviorpackage" => {
                 if let Some(map) = package(self.world, self.assets, a) {
                     self.leave(false);
                     self.enter(false, map, "START");

@@ -797,7 +797,7 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
     }
     let mut who = None;
     for (id, e) in world.ents.iter().enumerate() {
-        if id == skip || e.removed || e.hidden {
+        if e.removed || e.hidden || world.one_body(id, skip) {
             continue;
         }
         let bounds = match &e.actor {

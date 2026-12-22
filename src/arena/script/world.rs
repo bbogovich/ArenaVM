@@ -59,6 +59,9 @@ pub struct Ent {
     pub(super) motion: Option<Motion>,
     pub(super) spin: Vec3,
     pub(super) bound: Option<(usize, Vec3)>,
+    /// The bone of what it is bound to that it hangs from, for a character's own parts
+    /// (`attachactor`); `acting::hang` places it once that has moved.
+    pub(super) bound_bone: Option<String>,
     /// The rotation of what it is bound to when last followed, so it turns as that turns.
     pub(super) bound_turn: Quat,
     /// Its solid shape turned to its last rotation, kept as turning a shape is slow.
@@ -208,6 +211,8 @@ pub struct World {
     /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
     /// opening, while its grid fades).
     pub ai_held: bool,
+    /// A save is being read, which has every character's parts already.
+    pub(super) restoring: bool,
     /// The character the player has just used, for it to answer (`talk::tick`).
     pub(super) talk_to: Option<usize>,
     /// A context every character is asked for a remark in, at the next tick.
@@ -928,6 +933,16 @@ impl World {
         let Some(group) = self.ents[id].key("setgroupid").filter(|g| !g.is_empty()) else { return vec![id] };
         self.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.key("setgroupid") == Some(group)).map(|(i, _)| i).collect()
     }
+    /// A character's part by name (`attachactor`): the Klingon boss rig's `left_arm`.
+    pub(super) fn part_of(&self, whole: usize, name: &str) -> Option<usize> {
+        self.ents.iter().position(|e| !e.removed && e.bound_bone.is_some() && e.bound.is_some_and(|(p, _)| p == whole) && e.name.eq_ignore_ascii_case(name))
+    }
+    /// Whether two are one body, as a character and a part hanging from it, or two of its parts:
+    /// what one fires passes the other by.
+    pub(super) fn one_body(&self, a: usize, b: usize) -> bool {
+        let whole = |id: usize| self.ents.get(id).filter(|e| e.bound_bone.is_some()).and_then(|e| e.bound).map_or(id, |(p, _)| p);
+        whole(a) == whole(b)
+    }
     /// A character has just died: its own death thread runs (`killthread`), and when it was the
     /// last of its group alive (`setgroupid`), the group's (`groupdeaththread`).
     pub fn died(&mut self, id: usize) {
@@ -1400,7 +1415,7 @@ impl World {
         // Bound entities keep their offset from what they are bound to.
         for index in 0..self.ents.len() {
             if let Some((parent, offset)) = self.ents[index].bound {
-                if parent < self.ents.len() {
+                if parent < self.ents.len() && self.ents[index].bound_bone.is_none() {
                     let (origin, rotation) = (self.ents[parent].origin, self.ents[parent].rotation);
                     if let Some(m) = self.ents[index].motion.filter(|m| m.bound_from.is_some()) {
                         // Moved by a script while bound (doors on a lift's cab, m4l1a's cart
