@@ -39,6 +39,9 @@ pub struct State {
 #[derive(Default, Debug)]
 pub struct StateMap {
     pub states: Vec<State>,
+    /// `globalstate`: its rules come before those of whatever state the machine is in, unless
+    /// that state has `ignoreglobalstate`.
+    pub global: Option<State>,
     pub by_name: BTreeMap<String, usize>,
 }
 
@@ -217,6 +220,7 @@ impl StateMap {
     pub fn parse(text: &str) -> Self {
         let mut map = Self::default();
         let mut current: Option<State> = None;
+        let mut global = false;
         let mut section = Section::None;
         let mut pending = Section::None;
         let mut depth = 0;
@@ -261,7 +265,9 @@ impl StateMap {
                         section = Section::None;
                     }
                     if depth == 0 {
-                        if let Some(state) = current.take() {
+                        if let Some(state) = current.take_if(|_| global) {
+                            map.global = Some(state);
+                        } else if let Some(state) = current.take() {
                             map.by_name.insert(state.name.to_ascii_uppercase(), map.states.len());
                             map.states.push(state);
                         }
@@ -273,7 +279,8 @@ impl StateMap {
                 let body = words.drain(..end).collect::<Vec<_>>();
                 let first = body[0].to_ascii_lowercase();
                 if depth == 0 {
-                    if first == "state" && body.len() > 1 {
+                    if matches!(first.as_str(), "state" | "globalstate") && body.len() > 1 {
+                        global = first == "globalstate";
                         current = Some(State { name: unquote(&body[1]), ..State::default() });
                     }
                     continue;
@@ -401,6 +408,14 @@ state HOLD
         assert_eq!(start.rules[0].conds[0], Cond { negate: false, name: "HAVE_ENEMY".into(), args: vec![] });
         assert_eq!(start.rules[0].conds[1], Cond { negate: true, name: "RANGE".into(), args: vec!["512".into()] });
         assert!(start.rules[1].conds.is_empty(), "default has no conditions");
+    }
+
+    #[test]
+    fn a_global_state_is_kept_apart_from_the_others() {
+        let m = StateMap::parse("globalstate GLOBAL_MAIN\n{\n states\n {\n OUCH : SHOW_PAIN\n }\n}\nstate START\n{\n}\nstate OUCH\n{\n}\n");
+        assert_eq!(m.states.len(), 2);
+        assert_eq!(m.states[0].name, "START");
+        assert_eq!(m.global.unwrap().rules[0].target, "OUCH");
     }
 
     #[test]

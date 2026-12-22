@@ -259,7 +259,12 @@ pub struct Actor {
     pub ai: bool,
     pub health: f32,
     pub max_health: f32,
+    /// `immortal`: hurt like anyone, but never below 1 health (gamex86.dll `0x102f04d9`).
     pub immortal: bool,
+    /// `nodamage`, `god`: nothing harms it.
+    pub invulnerable: bool,
+    /// `havething`: the numbered things it has, for `HAS_THING`.
+    pub things: std::collections::BTreeSet<i32>,
     /// The player can push it aside by walking into it (`pushable`); on unless a script says not.
     pub pushable: bool,
     pub actor_type: String,
@@ -315,6 +320,7 @@ pub const FLAG_ALIASES: &[(&str, &str)] = &[
     ("disable", "disabled"),
     ("cripple", "crippled"),
     ("in_alcove", "inalcove"),
+    ("immortal", "immortal"),
 ];
 
 /// Shield armour (`armor "ShieldArmor"`): while some is left it takes a hit's whole harm on
@@ -409,7 +415,8 @@ impl Actor {
     /// Set or clear a named flag; those ArenaVM keeps in their own fields go there too.
     pub fn set_flag(&mut self, flag: &str, on: bool) {
         match flag {
-            "immortal" | "god" => self.immortal = on,
+            "immortal" => self.immortal = on,
+            "god" => self.invulnerable = on,
             "pushable" => self.pushable = on,
             _ => {}
         }
@@ -450,6 +457,8 @@ impl Actor {
             health: 100.,
             max_health: 100.,
             immortal: false,
+            invulnerable: false,
+            things: Default::default(),
             pushable: true,
             actor_type: String::new(),
             type_name: rig

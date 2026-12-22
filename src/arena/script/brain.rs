@@ -96,6 +96,47 @@ impl Brain {
     }
 }
 
+/// How a character takes being hurt, until its next state (gamex86.dll `0x100d5fb0`). Any hit is
+/// `SMALL_PAIN`. One at `painthreshold` or over is `PAIN`, and a lesser one may be, the likelier
+/// the nearer it comes. `SHOW_PAIN`, which most characters flinch at, comes never twice within
+/// `setminpaintime`, always once `LONGEST` has gone by without it, and otherwise as often as its
+/// archetype's `PainChance` gives for what struck it.
+#[derive(Clone, Debug)]
+pub struct Pain {
+    pub small: bool,
+    pub real: bool,
+    pub shown: bool,
+    pub threshold: f32,
+    pub least: f32,
+    pub chances: Option<crate::arena::gameplay::Object>,
+    /// When it may flinch again, and when it will at anything.
+    may: f32,
+    must: f32,
+}
+
+impl Default for Pain {
+    fn default() -> Self {
+        Self { small: false, real: false, shown: false, threshold: 20., least: 1., chances: None, may: 0., must: 0. }
+    }
+}
+
+impl Pain {
+    const LONGEST: f32 = 2.5;
+    fn felt(&mut self) {
+        (self.small, self.real, self.shown) = (false, false, false);
+    }
+    /// `roll` is two chances from 0 to 1.
+    pub fn take(&mut self, harm: f32, means: &str, now: f32, roll: (f32, f32)) {
+        self.small = true;
+        self.real |= roll.0 * self.threshold < harm;
+        let chance = self.chances.as_ref().and_then(|c| c.number(means)).unwrap_or(0.);
+        if now >= self.must || (now >= self.may && roll.1 < chance) {
+            self.shown = true;
+            (self.may, self.must) = (now + self.least, now + Self::LONGEST);
+        }
+    }
+}
+
 /// Harm added up over a while (`setdamagethreshold <harm> <seconds>`, no limit on the time below
 /// 0); past the limit it is exceeded and starts again (gamex86.dll `0x102ffa10`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -145,10 +186,11 @@ pub struct Brain {
     pub vars: BTreeMap<String, f32>,
     next_think: f32,
     next_look: f32,
-    pub hurt: bool,
+    pub pain: Pain,
     /// Struck at all, whether or not it did harm.
     pub attacked: bool,
     pub hurt_by_player: bool,
+    /// A boss's stage (`gotostage`, `STAGE`); everyone starts at 1 (gamex86.dll `0x100b45e0`).
     pub stage: i32,
     pub hurt_bone: String,
     pub hurt_means: String,
@@ -214,7 +256,7 @@ struct Volley {
 
 impl Brain {
     pub fn new() -> Self {
-        Self { vision: VISION, fov: FOV, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
+        Self { vision: VISION, fov: FOV, stage: 1, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
     }
 }
 
@@ -303,14 +345,7 @@ impl Context<'_> {
             }
         }
         self.run_behaviors();
-        let ignoring = self
-            .brain
-            .package
-            .as_ref()
-            .is_some_and(|l| l.map.states[l.state].ignore_global);
-        if !ignoring {
-            self.transitions(true);
-        }
+        self.transitions(true);
         self.transitions(false);
     }
     /// The helper node id the map or a script gave it (`setnodeid`), or 0.
@@ -435,6 +470,39 @@ impl Context<'_> {
         let trace = solid.sweep(from + center + lift, to + center + lift, half);
         !trace.start_solid && trace.fraction >= 1. && solid.actor_footing(to, center, half, 32.).is_some()
     }
+    /// The Borg boss's jump: to one of the level's numbered places (`"teleport" , 4` is
+    /// `teleport1` to `teleport4`, picked at random), or to 75 units from the player, on the floor
+    /// up to 250 below, facing them (gamex86.dll `0x10156940`, `0x10156570`, `0x10050d18`). Which
+    /// side of the player it tries first is assumed: behind, then the sides, then in front.
+    fn teleport(&mut self, call: &Call) -> bool {
+        const NEAR: f32 = 75.;
+        const DROP: f32 = 250.;
+        let player = self.world.ents[self.world.player].origin;
+        let places = if call.name == "animatedteleporttoposition" {
+            let name = call.args.first().map(|a| a.trim_matches('"')).unwrap_or("");
+            let count = (Self::number(&call.args, 1, 1.) as usize).max(1);
+            let start = macroquad::rand::gen_range(0, count);
+            (0..count).filter_map(|i| self.world.lookup_public(&format!("{name}{}", (start + i) % count + 1))).map(|e| self.world.ents[e].origin).collect::<Vec<_>>()
+        } else {
+            let ahead = self.world.arsenal.forward.truncate().try_normalize().unwrap_or(Vec2::X);
+            let side = vec2(-ahead.y, ahead.x);
+            [-ahead, side, -side, ahead].map(|way| player + (way * NEAR).extend(0.)).to_vec()
+        };
+        let body = (vec3(0., 0., 40.), vec3(14., 14., 38.));
+        let clear = |solid: &Solid, at: Vec3| {
+            let feet = solid.actor_footing(at, body.0, body.1, DROP)?;
+            let middle = feet + body.0 + Vec3::Z;
+            (!solid.sweep(middle, middle, body.1).start_solid).then_some(feet)
+        };
+        let Some(at) = places.into_iter().find_map(|at| self.solid.map_or(Some(at), |s| clear(s, at))) else { return false };
+        self.actor.walk = None;
+        self.actor.drift = None;
+        self.world.ents[self.id].origin = at;
+        let to = player - at;
+        self.actor.facing = to.y.atan2(to.x).to_degrees();
+        self.face(player);
+        true
+    }
     fn follow_ranges(&self) -> (f32, f32) {
         if self.brain.enemy.is_some() { self.brain.follow_combat_range } else { self.brain.follow_range }
     }
@@ -483,7 +551,17 @@ impl Context<'_> {
             let Some(layer) = layer else { return };
             let map = layer.map.clone();
             let state = &map.states[layer.state];
-            let Some(target) = self.first_passing(&state.rules) else { return };
+            // A package's global state speaks first, unless the state it is in ignores it. The
+            // master machine never looks at that flag (gamex86.dll `0x100c7c6f`, `0x100c97dc`).
+            let global = map.global.as_ref().filter(|_| !master && !state.ignore_global);
+            if let Some(target) = global.and_then(|g| self.first_passing(&g.rules)) {
+                self.leave(master);
+                self.enter(master, map.clone(), &target);
+            }
+            let layer = if master { &self.brain.master } else { &self.brain.package };
+            let Some(layer) = layer else { return };
+            let map = layer.map.clone();
+            let Some(target) = self.first_passing(&map.states[layer.state].rules) else { return };
             self.leave(master);
             self.enter(master, map.clone(), &target);
         }
@@ -526,7 +604,7 @@ impl Context<'_> {
             self.brain.master = Some(layer);
         } else {
             self.brain.package = Some(layer);
-            self.brain.hurt = false;
+            self.brain.pain.felt();
             self.brain.attacked = false;
         }
         // The machine's own walk belongs to the behaviour that started it; a new state ends it.
@@ -638,6 +716,14 @@ impl Context<'_> {
             }
             "turntowardsplayer" => self.face(self.world.ents[self.world.player].origin),
             "gotonextstage" => self.brain.stage += 1,
+            "havething" => {
+                let thing = Self::number(&call.args, 0, 0.) as i32;
+                if Self::number(&call.args, 1, 1.) != 0. {
+                    self.actor.things.insert(thing);
+                } else {
+                    self.actor.things.remove(&thing);
+                }
+            }
             "gotostage" => self.brain.stage = Self::number(&call.args, 0, 0.) as i32,
             "runthread" => self.world.start_thread(a, Some(self.id)),
             "playsound" => {
@@ -926,6 +1012,37 @@ impl Context<'_> {
                     _ => self.brain.result = Some(false),
                 }
             }
+            "teleporttoplayer" => self.brain.result = Some(self.teleport(&call)),
+            "animatedteleporttoplayer" | "animatedteleporttoposition" => {
+                self.brain.stand = (0, now);
+                let first = if call.name == "animatedteleporttoplayer" { clip.as_str() } else { call.args.get(2).map_or("", String::as_str) };
+                if !self.actor.play(self.assets, first, false) {
+                    self.brain.result = Some(false);
+                }
+            }
+            // `GotoHelperNodeNearestEnemy kind clip range`: to the free node of that kind nearest
+            // its enemy (gamex86.dll `0x10034e49`; the range is from the enemy, assumed).
+            "gotohelpernodenearestenemy" => {
+                let kind = match clip.to_ascii_lowercase().as_str() {
+                    "cover" => kind::COVER,
+                    "patrol" => kind::PATROL,
+                    "custom" => kind::CUSTOM,
+                    _ => kind::COMBAT,
+                };
+                let near = self.brain.enemy.map(|e| self.world.ents[e].origin);
+                let node = near.and_then(|p| self.world.nav.helper(p, number(2, 1024.), kind, false, self.id, self.node_id()));
+                let walk = call.args.get(1).cloned().unwrap_or_default();
+                match node.map(|n| (n, self.world.nav.nodes[n].origin)) {
+                    Some((n, point)) => {
+                        self.brain.node = Some(n);
+                        moving = self.go(point, &walk);
+                        if !moving {
+                            self.brain.result = Some(false);
+                        }
+                    }
+                    None => self.brain.result = Some(false),
+                }
+            }
             "circlestrafeentity" => {
                 let clip = call.args.get(1);
                 self.brain.circled = (self.world.ents[self.id].origin, 0);
@@ -933,7 +1050,7 @@ impl Context<'_> {
                     self.brain.result = Some(false);
                 }
             }
-            "holdposition" | "hibernate" | "investigate" | "usealarm" | "animatedteleporttoplayer" | "teleporttoplayer" | "leaptoenemy" | "gotohelpernodenearestenemy" | "animatedteleporttoposition" => {}
+            "holdposition" | "hibernate" | "investigate" | "usealarm" | "leaptoenemy" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -1129,6 +1246,22 @@ impl Context<'_> {
                         if self.brain.circled.1 >= 3 || !self.circle(&args) {
                             self.actor.drift = None;
                             self.brain.result = Some(false);
+                        }
+                    }
+                    "animatedteleporttoplayer" | "animatedteleporttoposition" => {
+                        if self.actor.body.as_ref().is_none_or(|t| t.done()) {
+                            if self.brain.stand.0 == 1 {
+                                self.brain.result = Some(true);
+                            } else {
+                                let call = running.call.clone();
+                                let last = args.get(if name == "animatedteleporttoplayer" { 1 } else { 3 }).cloned().unwrap_or_default();
+                                self.brain.stand.0 = 1;
+                                let went = self.teleport(&call);
+                                // It comes back whether or not it found a place.
+                                if !self.actor.play(self.assets, &last, false) || !went {
+                                    self.brain.result = Some(went);
+                                }
+                            }
                         }
                     }
                     "stationaryfirecombat" => {
@@ -1471,7 +1604,9 @@ impl Context<'_> {
             // While it has an enemy the combat pair applies (gamex86.dll `0x100f9ab0`/`0x100fa150`).
             "FOLLOW_TARGET_OUT_OF_RANGE" => self.distance_to(self.world.player) >= self.follow_ranges().0,
             "WITHIN_FOLLOW_TARGET_MIN_RANGE" => self.distance_to(self.world.player) <= self.follow_ranges().1,
-            "SHOW_PAIN" | "PAIN" | "SMALL_PAIN" => self.brain.hurt,
+            "SHOW_PAIN" => self.brain.pain.shown,
+            "PAIN" => self.brain.pain.real,
+            "SMALL_PAIN" => self.brain.pain.small,
             // Struck, even if its armour took the harm.
             "ATTACKED" => self.brain.attacked,
             "ATTACKED_BY_PLAYER" => self.brain.hurt_by_player,
@@ -1512,6 +1647,7 @@ impl Context<'_> {
             }
             "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
             "NO_PATH" => self.brain.no_path,
+            "HAS_THING" => self.actor.things.contains(&(number(0, 0.) as i32)),
             // Both ends included (gamex86.dll, Read).
             "HEALTH_PERCENT_IN_RANGE" => {
                 let percent = if self.actor.max_health > 0. { self.actor.health / self.actor.max_health * 100. } else { 0. };
@@ -1567,7 +1703,7 @@ impl Context<'_> {
                 others.is_none_or(|n| ((n + mine) as f32) < number(0, 0.))
             }
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "REQUESTED_POSTURE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "HAS_THING" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "REQUESTED_POSTURE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
@@ -1872,6 +2008,28 @@ mod tests {
         assert_eq!(read(&["0", "1"]), VolleyArgs { aim_only: true, ..VolleyArgs::default() });
         assert_eq!(read(&["0", "0", "1"]), VolleyArgs { repeat: true, ..VolleyArgs::default() });
         assert_eq!(read(&["0", "0", "0", "1"]), VolleyArgs { need_clear: true, ..VolleyArgs::default() });
+    }
+
+    #[test]
+    fn pain_is_shown_by_chance_between_its_shortest_and_longest_times() {
+        let g = crate::arena::gameplay::Gameplay::parse("OBJECT Guard Humanoids\n{\n OBJECT PainChance DamageType\n {\n float phaser 0.05\n }\n}\nOBJECT PainChance DamageType\n{\n float phaser 0.5\n float melee 1\n}\n");
+        let mut p = Pain { chances: g.object("guard").and_then(|o| g.inner(o, "painchance")), ..Pain::default() };
+        let mut hit = |means: &str, now: f32, roll: f32| {
+            p.felt();
+            p.take(5., means, now, (0.5, roll));
+            assert!(p.small && !p.real, "5 of 20, and an even roll");
+            p.shown
+        };
+        assert!(hit("phaser", 10., 0.9), "the first always shows");
+        assert!(!hit("phaser", 10.5, 0.), "too soon");
+        assert!(!hit("phaser", 11.5, 0.5), "unlucky");
+        assert!(hit("phaser", 11.6, 0.01), "lucky");
+        assert!(!hit("sniper", 13., 0.01), "no chance given for that");
+        assert!(hit("sniper", 14.2, 0.9), "long enough without");
+        assert!(hit("melee", 15.3, 0.9), "from the general set");
+        p.felt();
+        p.take(20., "sniper", 16., (0.99, 1.));
+        assert!(p.real && !p.shown);
     }
 
     #[test]

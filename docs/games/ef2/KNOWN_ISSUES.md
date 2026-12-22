@@ -237,7 +237,12 @@ Each level note has its own status section with what its staged check showed.
   was written when chewers couldn't shoot, and three of three replays died; it now shoots the one at
   the cart's derail at once, and six of six from there lived. The Attrexian it escorts (100 health)
   was killed in all six, by the chewers at the pipes, so the weapons locker stayed shut; the script
-  allows for that. Those six were stopped before the level's end.
+  allows for that. Played on to the end (six seeds), three reach `m4l1b` and three die.
+- Since characters flinch only as often as the game's own rules say (December 2026, see
+  [ENEMIES.md](ENEMIES.md)), fights are harder: from `m4l1a`'s cart none of six replays reaches
+  `m4l1b`, five dying around the window and the blown door, where the route arrives short of health.
+  `m2l2` loses two of six (one of six before); `m3l2` loses none of six, though one run missed a
+  crouch-jump at 83 s, before any fight, and got stuck. The m4l1a route needs reworking there.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

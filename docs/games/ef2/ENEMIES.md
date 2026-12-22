@@ -161,7 +161,7 @@ is left out, because holding is what it means.
 | Folder | Used by | Behaviours that just hold | Conditions always false | Notes |
 |---|---|---|---|---|
 | `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
-| `BrgBos` | Borg boss | `teleporttoplayer`, `animatedteleporttoplayer`, `animatedteleporttoposition`, `gotohelpernodenearestenemy`, `watch` | `HAS_THING` | The boss's teleports don't happen. Its disabled and crippled stages can now be reached through the script's `disable` and `cripple` (not yet played through); ARENAVM.md warns bosses won't behave. |
+| `BrgBos` | Borg boss | `watch` | — | Fights through its four stages, teleports included (December 2026). Its disabled and crippled stages, reached through the script's `disable` and `cripple`, haven't been played. |
 | `Lurk` | Lurker | — | — | |
 | `Chew` | Chewer | — | — | |
 | `Bash` | Basher | — | — | |
@@ -206,13 +206,24 @@ Other gaps that apply to every enemy:
   not its TIKI's 40). Its `fov` is used too (December 2026):
   the whole angle, 360 meaning all round, and 150 when nothing gives one (gamex86.dll `0x101195ac`).
   Most entries say 360, so those enemies notice the player behind them; the Romulan guards have 75
-  to 120. `playerhatemodifier` and per-damage-type `PainChance` aren't used.
+  to 120. `playerhatemodifier` isn't used.
+- Being hurt sets three conditions until the next state (gamex86.dll `0x100d5fb0`, December 2026):
+  `SMALL_PAIN` for any hit; `PAIN` for one of `painthreshold` (20) or more, and by chance for a
+  lesser one, in proportion; and `SHOW_PAIN`, which most characters flinch at. That one comes at
+  most once in `setminpaintime` (1 s), always when 2.5 s have passed without it, and in between by
+  the archetype's `PainChance` for the damage type. What an archetype leaves out comes from the
+  general `PainChance` object: mostly 1, but 0.65 for the rifles, 0.45 for electricity and 0.02
+  for the phaser. Before, every hit made
+  everyone flinch.
+- `globalstate` (13 files: Borg drones, lurkers, crabs, bashers, quadrupeds, the commander, the
+  Leviathan, the Borg and crab bosses) is read since December 2026. Most hold only the flinch.
+- `immortal` characters lose health like others but stop at 1; `nodamage` and `god` stop harm.
 - `damagemodifier` scales harm by who did it (`actortype`, `targetname`, `name`, `tikiname`,
   `group`) or by its `damagetype`, since December 2026 (gamex86.dll event `0x104d8a40`); most
   friends take none from the player. Its last two arguments, for pain, aren't used. A friend shot
   by the player or its own side no longer turns on them (assumed, not read from the DLL).
-- `--arena-script-check` counts AI commands from scripts that aren't implemented: `immortal` (6),
-  `remove` (3), `setmyarmormultiplier` (3). `flags` (`+notarget` and the like) is handled since
+- `--arena-script-check` counts AI commands from scripts that aren't implemented: `remove` (3),
+  `setmyarmormultiplier` (3). `flags` (`+notarget` and the like) is handled since
   November 2026.
 - Named actor flags (`setactorflag`, `setturretmode`, `disable`, `cripple`, `in_alcove`,
   `notifyothersatdeath`), `OTHER_DIED`, `ACTOR_FLAG` and the cone of fire follow the game DLL's

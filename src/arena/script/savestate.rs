@@ -29,6 +29,10 @@ pub struct ActorState {
     pub health: f32,
     pub max_health: f32,
     pub immortal: bool,
+    #[serde(default)]
+    pub invulnerable: bool,
+    #[serde(default)]
+    pub things: std::collections::BTreeSet<i32>,
     /// None in saves from before these were read: the definition's own stay.
     #[serde(default)]
     pub modifiers: Option<Vec<crate::arena::actors::DamageModifier>>,
@@ -244,6 +248,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     health: a.health,
                     max_health: a.max_health,
                     immortal: a.immortal,
+                    invulnerable: a.invulnerable,
+                    things: a.things.clone(),
                     modifiers: Some(a.modifiers.clone()),
                     guard: a.guard.clone(),
                     pushable: a.pushable,
@@ -423,6 +429,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.health = saved.health;
         actor.max_health = saved.max_health;
         actor.immortal = saved.immortal;
+        actor.invulnerable = saved.invulnerable;
+        actor.things = saved.things.clone();
         if let Some(modifiers) = &saved.modifiers {
             actor.modifiers.clone_from(modifiers);
         }
@@ -458,7 +466,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             actor.brain = None;
         } else if let Some(brain) = &mut actor.brain {
             brain.enemy = saved.enemy;
-            brain.stage = saved.stage;
+            // Saves from before stages began at 1 hold 0.
+                brain.stage = saved.stage.max(1);
             brain.vars.clone_from(&saved.vars);
         }
     }

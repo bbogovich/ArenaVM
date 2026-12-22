@@ -6,7 +6,7 @@
 | Reached from | Whichever of [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) and [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) the player finishes second, by script (`LevelEnd`) |
 | Leads to | [`m2l0-sfa`](m2l0-sfa.md), by script after the boss dies |
 | Script | `maps/m1l3-borg_boss.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts. The boss's AI is the state machine `ai/BrgBos/MS_BrgBos.st` with its packages |
-| ArenaVM status | Played through in the real loop to `m2l0` with the aiming hook (`scripts/drives/m1l3-borg_boss.drive`, November 2026); the boss falls far too easily (see below). |
+| ArenaVM status | Played through in the real loop to `m2l0` with the aiming hook (`scripts/drives/m1l3-borg_boss.drive`), through all four of the boss's stages since December 2026. |
 
 ## What happens
 
@@ -22,7 +22,8 @@ comm about whether Voyager should leave without him.
 
 The boss (`borgboss`, `char/borg_boss.tik`) has 1000 health and adaptive armour. Its TIKI gives
 it 95% resistance to the compression rifle and to `vaporize` damage. Its state machine moves it
-through four stages as its health drops (stage 2 at 800, stage 3 at 400, stage 4 at 200). Each
+through four stages as its health drops (stage 2 at 800, stage 3 at 500, stage 4 at 300; the stage 1
+package's own figures of 400 and 200 are only used to tell stage 2 apart). Each
 stage change runs the script's `stage_change_cinema_start`, a short scene that removes a set of
 the boss's armour surfaces and then puts it in the next stage (`goToStage`). The stage 3
 package runs `borgspawn`, which beams in four drones from one of four random sets of the eight
@@ -84,7 +85,17 @@ names exist; the terminals above are separate terminal entities.
 
 ## ArenaVM status
 
-- November 2026, real game loop (`ARENAVM_AIM=1`, `scripts/drives/m1l3-borg_boss.drive`): after
+- December 2026, real game loop: the boss fights. Until then it stood still for the whole fight
+  and died in about 13 s, for four reasons, all general and all fixed: characters began at stage
+  0 instead of 1, so its machine never chose a package; `goToStage` from a level script was
+  ignored; `globalstate` blocks, which hold its jumps to stages 3 and 4, were dropped; and
+  `havething`/`HAS_THING` weren't known. It now shoots, sweeps, blasts (80 damage) and punches,
+  the scene between stages plays, in stage 3 it jumps between `teleport1` to `teleport4`, and it
+  jumps beside the player to begin stage 4. The route fires in bursts and keeps moving: six of
+  six seeds won, losing 0 to 95 health. Standing still to shoot, the player died in
+  most tries. No drones come in stage 3, for want of their models (above). Which side of the player
+  it appears on is assumed. The disabled and crippled states haven't been played.
+- November 2026 (before the above), real game loop (`ARENAVM_AIM=1`, `scripts/drives/m1l3-borg_boss.drive`): after
   the opening scene, about 120 shots of the i-mod kill the boss in 15 s; the nodes and panels
   are never needed, the closing scene plays and the level changes to `m2l0-sfa`. The boss's
   adaptive armour (modelled since December 2026) never learns the i-mod, and its i-mod
@@ -99,9 +110,6 @@ names exist; the terminals above are separate terminal entities.
   `turntoangle( 280 )` (script line 1739), so ArenaVM appears not to report a finished
   `turntoangle` to `waitfor`. Because the scene never ends, the objective is not shown and the
   boss's AI is never switched on.
-- Boss behaviours that depend on damage type, incoming fire or bone damage won't work yet, and
-  `cripple` and `disable` depend on AI flags this first-pass AI may not act on (see
-  [ARENAVM.md](../../../../ARENAVM.md#known-gaps)). Not tested.
 - The tricorder panels are solved by holding the use key.
 
 ## Sources

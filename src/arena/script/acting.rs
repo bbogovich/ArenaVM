@@ -241,6 +241,8 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
                 ("followrangemin", Some(v)) => brain.follow_range.1 = v,
                 ("visiondistance", Some(v)) => brain.vision = v,
                 ("fov", Some(v)) => brain.fov = v,
+                ("painthreshold", Some(v)) => brain.pain.threshold = v,
+                ("setminpaintime", Some(v)) => brain.pain.least = v,
                 ("setdamagethreshold", Some(v)) => brain.threshold = super::brain::Threshold::new(v, args.get(1).and_then(|a| a.parse().ok()).unwrap_or(-1.)),
                 _ => {}
             }
@@ -248,6 +250,7 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         if let Some(v) = archetype.as_ref().and_then(|o| o.number("visiondistance")) {
             actor.brain.as_mut().expect("just made").vision = v;
         }
+        actor.brain.as_mut().expect("just made").pain.chances = archetype.as_ref().and_then(|o| world.gameplay.inner(o, "painchance"));
         if let Some(v) = archetype.as_ref().and_then(|o| o.number("fov")) {
             actor.brain.as_mut().expect("just made").fov = v;
         }
@@ -818,6 +821,7 @@ pub fn command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[Value])
     if name == "suicide" {
         if let Some(actor) = &mut world.ents[id].actor {
             actor.immortal = false;
+            actor.invulnerable = false;
             let health = actor.health.max(1.);
             world.hurt_at(id, health, None, "suicide", None);
         }
@@ -852,7 +856,18 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             done
         }
         // A boss's stage, which its state machine moves on (`gotonextstage`, `gotostage`).
-        "getstage" => Some(Reply::Value(Value::Float(actor.brain.as_ref().map_or(0, |b| b.stage) as f32))),
+        "getstage" => Some(Reply::Value(Value::Float(actor.brain.as_ref().map_or(1, |b| b.stage) as f32))),
+        // gamex86.dll `0x10101650`, `0x101016e0`, `0x101016b0`: a level moves its boss on.
+        "gotostage" | "gotonextstage" | "gotoprevstage" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.stage = match name {
+                    "gotostage" => float(a) as i32,
+                    "gotonextstage" => brain.stage + 1,
+                    _ => (brain.stage - 1).max(1),
+                };
+            }
+            done
+        }
         "setanim" => {
             actor.play(assets, &text(a), true);
             done
@@ -1001,12 +1016,16 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
-        "immortal" | "nodamage" => {
-            actor.immortal = a.is_none_or(|v| float(Some(v)) != 0.);
+        "immortal" => {
+            actor.set_flag("immortal", a.is_none_or(|v| float(Some(v)) != 0.));
+            done
+        }
+        "nodamage" => {
+            actor.invulnerable = a.is_none_or(|v| float(Some(v)) != 0.);
             done
         }
         "takedamage" => {
-            actor.immortal = false;
+            actor.invulnerable = false;
             done
         }
         // `addcustomthread ( "damaged" , thread )`: run when it is hurt; an empty name clears it
@@ -1526,8 +1545,11 @@ impl World {
             amount = self.through_adaptive(&actor, target, amount, from, means, point);
         }
         amount = self.through_guard(&mut actor, target, amount, from, means, point);
-        if !actor.immortal {
+        if !actor.invulnerable {
             actor.health -= amount;
+            if actor.immortal && was_alive {
+                actor.health = actor.health.max(1.);
+            }
         }
         // A stray shot from the player or its own side never turns a friend against them (assumed,
         // from the friends' own `damagemodifier`s; the DLL's enemy manager isn't read yet).
@@ -1537,7 +1559,10 @@ impl World {
         let bone = spot.and_then(|spot| actor.nearest_bone(spot));
         if let Some(brain) = &mut actor.brain {
             // It knows it was attacked even when that did nothing, but shows no pain (assumed).
-            brain.hurt |= amount > 0. || asked <= 0.;
+            if amount > 0. || asked <= 0. {
+                let roll = || macroquad::rand::gen_range(0f32, 1.);
+                brain.pain.take(amount, means, self.time, (roll(), roll()));
+            }
             brain.attacked = true;
             brain.hurt_by_player |= by_player;
             brain.hurt_bone = bone.unwrap_or_default();
@@ -1572,7 +1597,7 @@ impl World {
             .enumerate()
             .filter(|(_, e)| !e.removed && !e.hidden)
             .filter_map(|(id, e)| match &e.actor {
-                Some(a) if a.actor_type == "enemy" && a.health > 0. && !a.immortal => Some((id, e.origin + Vec3::Z * 48.)),
+                Some(a) if a.actor_type == "enemy" && a.health > 0. && !a.invulnerable => Some((id, e.origin + Vec3::Z * 48.)),
                 None if !e.on_damage.is_empty() || e.triggers_on_death() => self.damage_bounds_of(e).map(|(min, max)| (id, (min + max) * 0.5)),
                 _ => None,
             })
@@ -2185,7 +2210,7 @@ mod tests {
         w.hurt(id, 30., Some(0));
         let actor = w.ents[id].actor.as_ref().unwrap();
         assert_eq!(actor.health, 70.);
-        assert!(actor.brain.as_ref().unwrap().hurt, "it felt that");
+        assert!(actor.brain.as_ref().unwrap().pain.shown, "it felt that");
         w.hurt(id, 100., Some(0));
         assert!(w.ents[id].actor.as_ref().unwrap().brain.is_none(), "no more thinking");
         assert!(!w.ents[id].solid);
@@ -2194,9 +2219,15 @@ mod tests {
         assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "death1");
 
         let other = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(MACHINE));
-        w.ents[other].actor.as_mut().unwrap().immortal = true;
+        w.ents[other].actor.as_mut().unwrap().invulnerable = true;
         w.hurt(other, 1000., Some(id));
         assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 100.);
+        w.ents[other].actor.as_mut().unwrap().invulnerable = false;
+        w.ents[other].actor.as_mut().unwrap().immortal = true;
+        w.hurt(other, 30., Some(id));
+        assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 70., "the immortal are hurt");
+        w.hurt(other, 1000., Some(id));
+        assert_eq!(w.ents[other].actor.as_ref().unwrap().health, 1., "but don't die");
     }
 
     #[test]
@@ -2986,5 +3017,80 @@ mod tests {
         }
         let across = w.ents[id].origin.y;
         assert!(across >= 12. + crate::collision::PLAYER_HALF.x, "still in the player's way: {across}");
+    }
+
+    const STAGED: &str = "state START\n{\n states\n {\n SECOND : STAGE ( 2 )\n }\n}\nstate SECOND\n{\n states\n {\n }\n}\n";
+
+    #[test]
+    fn a_boss_starts_at_stage_one_and_a_level_moves_it_on() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(STAGED));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let stage = |b: &mut Binding<'_>| match b.command(None, Some(id), "getstage", &[]) {
+            Reply::Value(Value::Float(n)) => n,
+            _ => panic!("no stage"),
+        };
+        assert_eq!(stage(&mut binding), 1.);
+        binding.command(None, Some(id), "gotonextstage", &[]);
+        assert_eq!(stage(&mut binding), 2.);
+        binding.command(None, Some(id), "gotostage", &[Value::Float(4.)]);
+        assert_eq!(stage(&mut binding), 4.);
+        for _ in 0..6 {
+            binding.command(None, Some(id), "gotoprevstage", &[]);
+        }
+        assert_eq!(stage(&mut binding), 1., "never below the first");
+    }
+
+    #[test]
+    fn a_teleport_goes_to_a_named_place_or_beside_the_player() {
+        for (behavior, near) in [
+            ("AnimatedTeleportToPosition ( \"spot\" , 2 , \"gone\" , \"back\" )", false),
+            ("AnimatedTeleportToPlayer ( \"gone\" , \"back\" )", true),
+            ("TeleportToPlayer", true),
+        ] {
+            let map = format!("state START\n{{\n behavior {behavior}\n states\n {{\n DONE : BEHAVIOR_SUCCESS\n }}\n}}\nstate DONE\n{{\n states\n {{\n }}\n}}\n");
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("gone", 4), ("back", 4)], "enemy", Some(&map));
+            w.ents[id].origin = vec3(900., 0., 0.);
+            for (name, y) in [("spot1", 400.), ("spot2", 500.)] {
+                w.add_named(Ent { name: name.into(), class: "info_pathnode".into(), origin: vec3(0., y, 0.), ..Default::default() });
+            }
+            for _ in 0..80 {
+                w.time += 0.05;
+                tick(&mut w, &mut assets, None, Vec3::ZERO, 0.05);
+            }
+            let at = w.ents[id].origin;
+            if near {
+                assert!((at.distance(w.ents[w.player].origin) - 75.).abs() < 1., "{behavior}: {at:?}");
+            } else {
+                assert!(at.x == 0. && (at.y == 400. || at.y == 500.), "{behavior}: {at:?}");
+            }
+            let brain = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
+            assert!(brain.master.as_ref().is_some_and(|l| l.map.states[l.state].name.eq_ignore_ascii_case("done")), "{behavior}: not done");
+        }
+    }
+
+    #[test]
+    fn a_global_state_comes_first_unless_ignored() {
+        for (ignore, expect) in [("", "ouch"), ("ignoreglobalstate", "rest")] {
+            let map = format!("globalstate GLOBAL_MAIN\n{{\n states\n {{\n OUCH : SHOW_PAIN\n }}\n}}\nstate START\n{{\n {ignore}\n states\n {{\n REST : SMALL_PAIN\n }}\n}}\nstate REST\n{{\n}}\nstate OUCH\n{{\n ignoreglobalstate\n}}\n");
+            let (mut w, mut assets) = world();
+            let master = "state START\n{\n entrycommands\n {\n usebehaviorpackage ( \"p\" )\n }\n}\n";
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(master));
+            let mut none = |_: &str| None;
+            w.library.insert("p.st", StateMap::parse(&expand(&map, &mut none, 0)));
+            w.library.packages = Some([("p".to_owned(), "p.st".to_owned())].into());
+            for n in 0..20 {
+                w.time += 0.1;
+                if n == 5 {
+                    w.hurt(id, 1., Some(0));
+                }
+                tick(&mut w, &mut assets, None, Vec3::ZERO, 0.1);
+            }
+            let brain = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
+            let layer = brain.package.as_ref().expect("a package");
+            assert!(layer.map.states[layer.state].name.eq_ignore_ascii_case(expect), "{}", layer.map.states[layer.state].name);
+        }
     }
 }

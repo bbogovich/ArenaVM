@@ -1,13 +1,55 @@
 # m1l3-borg_boss played through the real game loop, with the aiming hook:
 # ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m1l3-borg_boss.drive
 # Skips the opening scene, takes the i-mod (weapon 4) and fires at the boss, which ARENAVM_AIM
-# keeps in view, until it falls; skips the closing scene into m2l0. The boss's adaptive armour
-# never learns the i-mod, so the arena's nodes aren't needed (see the level note).
+# keeps in view, in bursts, moving between them so that his bolts and blasts mostly miss. A short
+# scene comes between each of his four stages; firing or walking on into one does no harm. Skips
+# the closing scene into m2l0. The boss's adaptive armour never learns the i-mod, so the arena's
+# nodes aren't needed (see the level note).
 skip
 free
 weapon 4
-wait 2
-fire 30
+# Stage 1, to 800 health
+fire 1.4
+go -240 -512 scene
+fire 1.4
+go 100 -512 scene
+fire 1.4
+skip
+free
+# Stage 2, to 500
+fire 1
+go 340 -480 scene
+fire 1
+go -20 -540 scene
+fire 1
+go 340 -480 scene
+fire 1
+go -20 -540 scene
+fire 1
+skip
+free
+# Stage 3, to 300: he jumps between four high places
+fire 1
+go -300 -480 scene
+fire 1
+go 64 -540 scene
+fire 1
+go -300 -480 scene
+fire 1
+go 64 -540 scene
+fire 2
+skip
+free
+# Stage 4, to the end
+fire 1
+go 340 -480 scene
+fire 1
+go -20 -540 scene
+fire 1
+go 340 -480 scene
+fire 1
+go -20 -540 scene
+fire 2
 wait 3
 skip
 free

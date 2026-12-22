@@ -267,7 +267,7 @@ pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()> 
         step(&mut vm, &mut world, assets, 0.05);
         world.tick(0.05, feet, false);
         let target = world.ents.iter().position(|e| {
-            !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && !a.immortal)
+            !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0. && !a.invulnerable)
         });
         if let Some(target) = target {
             if seen != Some(target) {
@@ -400,7 +400,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
                 .filter(|(_, e)| !e.removed && !e.hidden && e.origin.distance(feet) < if spent > 0 { 6000. } else { 2000. })
                 // Enemies, and targets: things a script waits to see damaged.
                 .filter(|(_, e)| match &e.actor {
-                    Some(a) => a.actor_type == "enemy" && a.health > 0. && !a.immortal,
+                    Some(a) => a.actor_type == "enemy" && a.health > 0. && !a.invulnerable,
                     None => !e.on_damage.is_empty() || e.triggers_on_death(),
                 })
                 // A target is shot once; it answers then or not at all.

@@ -95,6 +95,14 @@ impl Gameplay {
             }
         }
     }
+    /// An object's inner object, with what it doesn't give taken from the outermost object of the
+    /// same name, as every character's `PainChance` is (gamex86.dll `0x10221cbc`, `0x102214d4`).
+    pub fn inner(&self, object: &Object, name: &str) -> Option<Object> {
+        let own = object.child(name)?.clone();
+        let mut whole = self.object(name).cloned().unwrap_or_default();
+        whole.merge(own);
+        Some(whole)
+    }
     pub fn object(&self, name: &str) -> Option<&Object> {
         self.objects.get(&name.trim_matches('"').to_ascii_lowercase())
     }
