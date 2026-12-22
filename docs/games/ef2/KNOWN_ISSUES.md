@@ -224,3 +224,6 @@ Each level note has its own status section with what its staged check showed.
   looked unreproducible). A character now rides when the platform's top is anywhere up to 8 units
   under its feet. The scene's camera `watch`es `$fakeplayer`, which ArenaVM now makes (DLL_TASKS
   T-31), so it follows the riders down.
+- Fixed (December 2026): the player stuck in mid-air at an edge, seen at m3l2's first crawl tube
+  door. Jumping there caught Alice's ledge grab, which EF2 doesn't have (its player has no such
+  states or clips); only Alice grabs ledges now.

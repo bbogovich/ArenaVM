@@ -545,6 +545,7 @@ impl Player {
         self.velocity = next_velocity;
         if !was_ground
             && !held
+            && crate::games::active().grabs_ledges
             && self.ledge_cooldown <= 0.
             && self.knockback_time <= 0.
             && self.immersion.level < 2

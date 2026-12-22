@@ -63,7 +63,10 @@ wait 1.5
 face -316 3512 -370
 use
 wait 1
-go -270 3550
+# Up the sill with one hop, then crouched through the opening.
+go -270 3466
+jump
+go -270 3550 crouch
 go -270 4240
 wait 1
 face -228 4279 -370
@@ -77,7 +80,9 @@ go -272 4410
 climb -272 4440 -40
 wait 2
 climb -272 4440 0
-go -272 4380
+# Round the open hatch, not back over it.
+go -200 4480
+go -200 4300
 go -500 4272
 go -900 4272
 go -1100 4050

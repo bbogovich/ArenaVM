@@ -32,18 +32,21 @@ pub struct Profile {
     pub crouched_body: f32,
     /// Height of the eye above the feet when walking in first person.
     pub eye: f32,
+    /// Whether the player catches a ledge in the air and hangs from it, as Alice does. EF2's player
+    /// has no such states or clips.
+    pub grabs_ledges: bool,
     /// Falling damage: landing speeds and what each costs, hardest first. Empty means none here.
     pub hard_landing: &'static [(f32, f32)],
 }
 
 static ACTIVE: OnceLock<Profile> = OnceLock::new();
 
-const ALICE: Profile = Profile { id: GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., body: 56., crouched_body: 56., eye: crate::movement::EYE_HEIGHT, hard_landing: &[] };
+const ALICE: Profile = Profile { id: GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., body: 56., crouched_body: 56., eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, hard_landing: &[] };
 /// Quake 3 hurts a landing whose speed squared over 10,000 passes 60 or 40. Elite Force II's
 /// data has no setting for it, so it is assumed to keep these.
 const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
-const EF2: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., body: 92., crouched_body: 54., eye: 85., hard_landing: QUAKE3_LANDING };
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., body: 56., crouched_body: 56., eye: 56., hard_landing: QUAKE3_LANDING };
+const EF2: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., body: 92., crouched_body: 54., eye: 85., grabs_ledges: false, hard_landing: QUAKE3_LANDING };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., body: 56., crouched_body: 56., eye: 56., grabs_ledges: false, hard_landing: QUAKE3_LANDING };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {
