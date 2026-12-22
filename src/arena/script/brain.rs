@@ -37,7 +37,9 @@ const TARGET_TOP: Vec3 = vec3(0., 0., 76.);
 const SIGHT_RECHECK: (f32, f32) = (0.2, 0.3);
 /// Past this from the player, a character waits.
 const ACTIVE_RANGE: f32 = 4000.;
-const HEIGHT: Vec3 = vec3(0., 0., 56.);
+/// An errand's step while it waits to set out again.
+const LATER: u8 = 9;
+pub(super) const HEIGHT: Vec3 = vec3(0., 0., 56.);
 /// What a character's bullet must meet to hit someone, about their feet (assumed: the player's
 /// standing height, and the width shots at characters use).
 pub(super) const TARGET_BOX: (Vec3, Vec3) = (vec3(-16., -16., 0.), vec3(16., 16., 92.));
@@ -200,6 +202,13 @@ pub struct Brain {
     torso_result: Option<bool>,
     pub enemy: Option<usize>,
     pub vars: BTreeMap<String, f32>,
+    /// What `setvar` set, for `CHECK_VAR`: machines set and check words (`"pulledAlarm" , "true"`).
+    pub words: BTreeMap<String, String>,
+    /// Where the first noise it hasn't looked into was made (`noiseheard`), and who it heard last.
+    pub noise_at: Option<Vec3>,
+    pub heard: Option<(usize, f32)>,
+    /// Where an `Investigate`, `UseAlarm` or `Hibernate` is.
+    errand: Errand,
     next_think: f32,
     next_look: f32,
     pub pain: Pain,
@@ -235,8 +244,9 @@ pub struct Brain {
     circled: (Vec3, u32),
     /// Where a `StationaryFireCombat` is: its step, and when aiming or firing ends.
     stand: (u8, f32),
-    /// Its enemy came from its group (`groupattack`), not its own eyes.
-    told_enemy: bool,
+    /// Its enemy came from its group (`groupattack`), a script (`attack`) or its ears, not its
+    /// own eyes: it keeps it while it lives, seen or not.
+    pub told_enemy: bool,
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
     /// next changes state (the game clears its state flags there, gamex86.dll `0x100e9004`).
     pub other_died: bool,
@@ -259,6 +269,15 @@ enum Phase {
     PostFire,
 }
 
+/// How far an `Investigate`, `UseAlarm` or `Hibernate` has come: its step, when that ends, and
+/// where it set out from and how it faced.
+#[derive(Clone, Copy, Default)]
+struct Errand {
+    step: u8,
+    until: f32,
+    home: (Vec3, f32),
+}
+
 struct Volley {
     phase: Phase,
     started: bool,
@@ -272,6 +291,11 @@ struct Volley {
 }
 
 impl Brain {
+    /// This one is its enemy, whatever it sees for itself.
+    pub fn ordered_against(&mut self, enemy: usize) {
+        self.enemy = Some(enemy);
+        self.told_enemy = true;
+    }
     pub fn new() -> Self {
         Self { vision: VISION, fov: FOV, stage: 1, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }
     }
@@ -370,6 +394,7 @@ impl Context<'_> {
             self.brain.next_look = now + LOOK;
             self.look_round();
         }
+        self.think_of_noise();
         if self.brain.master.is_none() {
             let path = self.actor.statemap.clone();
             if let Some(map) = state_map(self.world, self.assets, &path) {
@@ -433,7 +458,7 @@ impl Context<'_> {
         self.group_count_others(so).map(|n| n + me)
     }
     fn distance_to(&self, other: usize) -> f32 {
-        self.world.ents[self.id].origin.distance(self.world.ents[other].origin)
+        self.world.ents[self.id].origin.distance(self.world.stance(other))
     }
     /// Can it see that one (`CAN_SEE_ENEMY`, `CAN_SEE_PLAYER`, and picking an enemy)? Near
     /// enough (`vision`, and the far plane when the level has one), within its field of
@@ -451,7 +476,7 @@ impl Context<'_> {
     }
     fn in_view(&self, other: usize) -> bool {
         let from = self.world.ents[self.id].origin;
-        let to = self.world.ents[other].origin;
+        let to = self.world.stance(other);
         let far = self.world.farplane.0;
         let range = if far > 0. { self.brain.vision.min(far) } else { self.brain.vision };
         if from.distance(to) > range {
@@ -465,7 +490,7 @@ impl Context<'_> {
     fn line_clear(&self, other: usize) -> bool {
         let Some(solid) = self.solid else { return false };
         let eye = self.world.ents[self.id].origin + HEIGHT;
-        let target = self.world.ents[other].origin;
+        let target = self.world.stance(other);
         [TARGET_MIDDLE, TARGET_TOP].iter().any(|h| {
             let trace = solid.shot_sweep(eye, target + *h, Vec3::splat(1.));
             !trace.start_solid && trace.fraction >= 1.
@@ -476,7 +501,7 @@ impl Context<'_> {
     /// and then the distance is flat; so it is with arg 4 set. A band of 0 is no band (assumed:
     /// the data's `( x , 0 , 0 , 1 )` means flat).
     fn within(&self, other: usize, max: f32, args: &[String]) -> bool {
-        let d = self.world.ents[other].origin - self.world.ents[self.id].origin;
+        let d = self.world.stance(other) - self.world.ents[self.id].origin;
         let high = Self::number(args, 1, 0.);
         let low = Self::number(args, 2, -high);
         let banded = high != 0. || low != 0.;
@@ -728,7 +753,7 @@ impl Context<'_> {
                 self.brain.vars.insert(a.to_ascii_lowercase(), now);
             }
             "setvar" => {
-                self.brain.vars.insert(a.to_ascii_lowercase(), Self::number(&call.args, 1, 0.));
+                self.brain.words.insert(a.to_ascii_lowercase(), call.args.get(1).map_or("", |v| v.trim_matches('"')).to_ascii_lowercase());
             }
             "selectclosestenemy" | "evaluateenemies" => self.look_round(),
             "clearcurrentenemy" | "forgetenemies" => {
@@ -744,7 +769,7 @@ impl Context<'_> {
             }
             "turntowardsenemy" => {
                 if let Some(enemy) = self.brain.enemy {
-                    self.face(self.world.ents[enemy].origin);
+                    self.face(self.world.stance(enemy));
                 }
             }
             "turntowardsplayer" => self.face(self.world.ents[self.world.player].origin),
@@ -805,7 +830,7 @@ impl Context<'_> {
         }
     }
     fn enemy_point(&self) -> Option<Vec3> {
-        self.brain.enemy.map(|e| self.world.ents[e].origin)
+        self.brain.enemy.map(|e| self.world.stance(e))
     }
     fn go(&mut self, point: Vec3, clip: &str) -> bool {
         let Some(solid) = self.solid else { return false };
@@ -868,7 +893,7 @@ impl Context<'_> {
         let player = args.first().is_some_and(|a| a.eq_ignore_ascii_case("player"));
         let Some(target) = (if player { Some(self.world.player) } else { self.brain.enemy }) else { return false };
         let from = self.world.ents[self.id].origin;
-        let to = self.world.ents[target].origin;
+        let to = self.world.stance(target);
         let ahead = (to - from).y.atan2((to - from).x).to_degrees();
         let side = if Self::number(args, 3, 0.) == 0. { -1. } else { 1. };
         let some = |least: f32| least + macroquad::rand::gen_range(0f32, 10.);
@@ -1063,7 +1088,7 @@ impl Context<'_> {
                     "custom" => kind::CUSTOM,
                     _ => kind::COMBAT,
                 };
-                let near = self.brain.enemy.map(|e| self.world.ents[e].origin);
+                let near = self.brain.enemy.map(|e| self.world.stance(e));
                 let node = near.and_then(|p| self.world.nav.helper(p, number(2, 1024.), kind, false, self.id, self.node_id()));
                 let walk = call.args.get(1).cloned().unwrap_or_default();
                 match node.map(|n| (n, self.world.nav.nodes[n].origin)) {
@@ -1089,7 +1114,11 @@ impl Context<'_> {
                 self.brain.holding = Some(Holding { arms: held.arms, twitching: held.twitching, ..Holding::default() });
                 self.hold_still();
             }
-            "hibernate" | "investigate" | "usealarm" | "leaptoenemy" => {}
+            "investigate" => self.start_investigating(&clip, number(1, 0.)),
+            "usealarm" => self.start_node_errand("alarm", &clip),
+            // Its argument isn't read: it always walks (gamex86.dll `0x1017ccf8`).
+            "hibernate" => self.start_node_errand("hibernate", "walk"),
+            "leaptoenemy" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -1190,6 +1219,202 @@ impl Context<'_> {
             self.world.nav.by_name(&target)
         });
         self.brain.node = next.or_else(|| self.world.nav.helper(from, 512., kind::PATROL, false, self.id, self.node_id()));
+    }
+    /// Someone it heard is its enemy now, if it has none, when it sees them or there is a way to
+    /// them (gamex86.dll `0x101190cc`); it keeps them like one its group told it of.
+    fn think_of_noise(&mut self) {
+        let Some((maker, when)) = self.brain.heard.take() else { return };
+        let stale = self.world.time - when > super::noise::FRESH;
+        if stale || !self.actor.ai || self.brain.enemy.is_some() || !self.alive(maker) || !self.is_enemy_of_mine(maker) {
+            return;
+        }
+        let (from, to) = (self.world.ents[self.id].origin, self.world.ents[maker].origin);
+        if self.sees(maker) || self.solid.is_some_and(|s| self.world.nav.route(s, from, to).is_some()) {
+            self.brain.enemy = Some(maker);
+            self.brain.told_enemy = true;
+            if std::env::var_os("ARENAVM_TRACE_NOISE").is_some() {
+                println!("noise {:7.2} #{} {} goes after #{maker}", self.world.time, self.id, self.world.ents[self.id].name);
+            }
+        }
+    }
+    fn custom_in_range(&mut self, custom: &str, range: f32) -> bool {
+        let from = self.world.ents[self.id].origin;
+        let found = self.world.nav.custom(from, range, custom, self.id, self.node_id());
+        if found.is_some() {
+            self.brain.node = found;
+        }
+        found.is_some()
+    }
+    /// How an errand's walk goes: still going, or whether it got there.
+    fn walked(&mut self) -> Option<bool> {
+        match &self.actor.walk {
+            Some(walk) if walk.failed => {
+                self.actor.walk = None;
+                Some(false)
+            }
+            Some(_) => None,
+            None => Some(true),
+        }
+    }
+    /// Has it turned the way it was told to?
+    fn turned(&self) -> bool {
+        self.actor.turn.is_none_or(|to| ((to - self.actor.facing + 540.).rem_euclid(360.) - 180.).abs() < 5.)
+    }
+    /// `Investigate ( clip , time , stay , search clip , search time )` (gamex86.dll `0x10154320`):
+    /// to where it heard the noise, for up to `time` seconds.
+    fn start_investigating(&mut self, clip: &str, time: f32) {
+        /// Nearer than this it doesn't walk at all.
+        const NEAR: f32 = 100.;
+        self.actor.flags.insert("investigating".to_owned());
+        let from = self.world.ents[self.id].origin;
+        self.brain.errand = Errand { step: 0, until: self.world.time + time, home: (from, self.actor.facing) };
+        if let Some(at) = self.brain.noise_at.filter(|at| at.distance(from) >= NEAR) {
+            if !self.go(at, clip) {
+                self.brain.errand.until = self.world.time;
+            }
+        }
+    }
+    /// There (within 96 units), stopped or out of time, it searches; then, if `stay` is 0, it is
+    /// done, and otherwise it walks back in up to twice the time and turns as it was.
+    fn investigate(&mut self, args: &[String]) {
+        const ARRIVED: f32 = 96.;
+        let now = self.world.time;
+        let text = |i: usize| args.get(i).map_or("", |a| a.trim_matches('"')).to_owned();
+        let errand = self.brain.errand;
+        match errand.step {
+            0 => {
+                let near = self.brain.noise_at.is_none_or(|at| at.distance(self.world.ents[self.id].origin) <= ARRIVED);
+                if near || now >= errand.until || self.walked().is_some() {
+                    self.actor.walk = None;
+                    if !self.actor.play(self.assets, &text(3), true) {
+                        self.actor.rest(self.assets);
+                    }
+                    self.brain.errand = Errand { step: 1, until: now + Self::number(args, 4, 0.), ..errand };
+                }
+            }
+            1 if now >= errand.until => {
+                self.actor.rest(self.assets);
+                if Self::number(args, 2, 0.) == 0. {
+                    return self.done_investigating();
+                }
+                self.brain.errand = Errand { step: 2, until: now + 2. * Self::number(args, 1, 0.), ..errand };
+                if !self.go(errand.home.0, &text(0)) {
+                    self.done_investigating();
+                }
+            }
+            2 if now >= errand.until || self.walked().is_some() => {
+                self.actor.walk = None;
+                self.actor.rest(self.assets);
+                self.actor.turn = Some(errand.home.1);
+                self.brain.errand.step = 3;
+            }
+            3 if self.turned() => self.done_investigating(),
+            _ => {}
+        }
+    }
+    fn done_investigating(&mut self) {
+        self.actor.flags.remove("noiseheard");
+        self.actor.flags.remove("investigating");
+        self.brain.noise_at = None;
+        self.brain.result = Some(true);
+    }
+    /// To the nearest node of a custom type: the one the machine's condition found, or one within
+    /// 512 units. With none, it has failed.
+    fn start_node_errand(&mut self, custom: &str, clip: &str) {
+        self.brain.errand = Errand { step: 0, ..Errand::default() };
+        let known = self.brain.node.is_some_and(|n| self.world.nav.nodes[n].custom.eq_ignore_ascii_case(custom));
+        if !known && !self.custom_in_range(custom, 512.) {
+            self.brain.result = Some(false);
+        } else if !self.go_to_node(clip) {
+            self.brain.errand = Errand { step: LATER, until: self.world.time, ..Errand::default() };
+        }
+    }
+    fn go_to_node(&mut self, clip: &str) -> bool {
+        let point = self.brain.node.map(|n| self.world.nav.nodes[n].origin);
+        point.is_some_and(|p| self.go(p, clip))
+    }
+    /// `UseAlarm ( clip )` (gamex86.dll `0x10055fc0`): at the alarm, its clip once and its exit
+    /// thread, which sounds it; then it turns to its enemy and is done.
+    fn use_alarm(&mut self) {
+        let node = self.brain.node.map(|n| self.world.nav.nodes[n].clone());
+        let Some(node) = node else { return self.brain.result = Some(false) };
+        match self.brain.errand.step {
+            0 => match self.walked() {
+                Some(true) => {
+                    self.actor.rest(self.assets);
+                    self.actor.turn = node.angle;
+                    self.brain.errand.step = 1;
+                }
+                Some(false) => {
+                    self.actor.rest(self.assets);
+                    self.brain.result = Some(false);
+                }
+                None => {}
+            },
+            1 if self.turned() => {
+                self.actor.play(self.assets, &node.anim, false);
+                self.brain.errand.step = 2;
+            }
+            2 if self.actor.body.as_ref().is_none_or(|t| t.done()) => {
+                self.world.start_thread(&node.exit_thread, Some(self.id));
+                self.actor.rest(self.assets);
+                if let Some(point) = self.enemy_point() {
+                    self.face(point);
+                }
+                self.brain.errand.step = 3;
+            }
+            3 if self.turned() => self.brain.result = Some(true),
+            LATER => self.brain.result = Some(false),
+            _ => {}
+        }
+    }
+    /// `Hibernate` (gamex86.dll `0x1017d598`): a drone walks to its alcove, settles into it and
+    /// stays, for as long as each thought's roll keeps within its `hibernate` tendency; then it
+    /// comes out and is done. No way there, it tries once more a second or so later.
+    fn hibernate(&mut self) {
+        let now = self.world.time;
+        let over = self.actor.body.as_ref().is_none_or(|t| t.done());
+        match self.brain.errand.step {
+            0 => match self.walked() {
+                Some(true) => {
+                    self.actor.rest(self.assets);
+                    self.actor.turn = self.brain.node.and_then(|n| self.world.nav.nodes[n].angle);
+                    self.brain.errand.step = 1;
+                }
+                Some(false) => {
+                    self.actor.rest(self.assets);
+                    self.brain.errand = Errand { step: LATER, until: now + macroquad::rand::gen_range(0.5f32, 1.5), ..self.brain.errand };
+                }
+                None => {}
+            },
+            LATER if now >= self.brain.errand.until => {
+                if self.go_to_node("walk") {
+                    self.brain.errand.step = 0;
+                } else {
+                    self.brain.result = Some(false);
+                }
+            }
+            1 if self.turned() => {
+                self.actor.play(self.assets, "alcove_deactivate", false);
+                self.brain.errand.step = 2;
+            }
+            2 if over => {
+                self.actor.play(self.assets, "alcove_idle", true);
+                self.brain.errand.step = 3;
+            }
+            3 => {
+                let stays = self.actor.tendencies.get("hibernate").copied().unwrap_or(0.);
+                if macroquad::rand::gen_range(0f32, 1.) > stays {
+                    self.actor.play(self.assets, "alcove_activate", false);
+                    self.brain.errand.step = 4;
+                }
+            }
+            4 if over => {
+                self.actor.flags.remove("inalcove");
+                self.brain.result = Some(true);
+            }
+            _ => {}
+        }
     }
     fn stop_holding(&mut self) {
         if let Some(held) = &mut self.brain.holding {
@@ -1295,6 +1520,9 @@ impl Context<'_> {
                         }
                     }
                     "holdposition" => self.hold_position(),
+                    "investigate" => self.investigate(&args),
+                    "usealarm" => self.use_alarm(),
+                    "hibernate" => self.hibernate(),
                     "watchentity" => {
                         if let Some(point) = self.enemy_point() {
                             self.face(point);
@@ -1311,7 +1539,7 @@ impl Context<'_> {
                         let target = if player { Some(self.world.player) } else { self.brain.enemy };
                         match target {
                             Some(target) => {
-                                let d = self.world.ents[target].origin - self.world.ents[self.id].origin;
+                                let d = self.world.stance(target) - self.world.ents[self.id].origin;
                                 let want = d.y.atan2(d.x).to_degrees();
                                 let off = (want - self.actor.facing + 180.).rem_euclid(360.) - 180.;
                                 if off.abs() < 1.5 {
@@ -1319,7 +1547,7 @@ impl Context<'_> {
                                     self.actor.turn_speed = None;
                                     self.brain.result = Some(true);
                                 } else {
-                                    self.face(self.world.ents[target].origin);
+                                    self.face(self.world.stance(target));
                                 }
                             }
                             None => {
@@ -1428,7 +1656,7 @@ impl Context<'_> {
                 // sight (assumed).
                 match self.brain.enemy.filter(|e| held.is_some() || self.line_clear(*e)) {
                     Some(enemy) => {
-                        let at = held.unwrap_or(self.world.ents[enemy].origin + HEIGHT);
+                        let at = held.unwrap_or(self.world.stance(enemy) + HEIGHT);
                         if held.is_none() && now >= hold {
                             self.brain.held_aim = Some((start, at));
                         }
@@ -1450,7 +1678,7 @@ impl Context<'_> {
             // shot. With no enemy at all the volley fails (assumed).
             match self.brain.enemy {
                 Some(enemy) => {
-                    self.face(self.world.ents[enemy].origin);
+                    self.face(self.world.stance(enemy));
                     self.volley();
                 }
                 None => {
@@ -1742,11 +1970,17 @@ impl Context<'_> {
             "VALID_PATROL_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::PATROL, false),
             "VALID_COMBAT_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COMBAT, false),
             "VALID_COVER_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COVER, false),
-            "VALID_CUSTOM_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::CUSTOM, false),
+            "VALID_CUSTOM_NODE_IN_RANGE" => self.custom_in_range(first.trim_matches('"'), number(1, 256.)),
             "CHECK_VAR_TIME_DIFFERENCE" => {
                 now - self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) > number(1, 0.)
             }
-            "CHECK_VAR" => self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) == number(1, 0.),
+            // One never set holds nothing, which is not `"true"`.
+            "CHECK_VAR" => {
+                let wanted = c.args.get(1).map_or("", |v| v.trim_matches('"'));
+                self.brain.words.get(&first.to_ascii_lowercase()).map_or("", String::as_str).eq_ignore_ascii_case(wanted)
+            }
+            "NOISE_HEARD" => self.actor.flag("noiseheard"),
+            "VALID_HIBERNATE_NODE_IN_RANGE" => self.custom_in_range("hibernate", number(0, 256.)),
             "NO_PATH" => self.brain.no_path,
             "HAS_THING" => self.actor.things.contains(&(number(0, 0.) as i32)),
             // Both ends included (gamex86.dll, Read).
@@ -1804,7 +2038,7 @@ impl Context<'_> {
                 others.is_none_or(|n| ((n + mine) as f32) < number(0, 0.))
             }
             // What these watch for doesn't happen yet.
-            "REGION_DAMAGED" | "ENEMY_CAN_SEE_CURRENT_NODE" | "NOISE_HEARD" | "REQUESTED_POSTURE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "VALID_HIBERNATE_NODE_IN_RANGE" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
+            "REGION_DAMAGED" | "ENEMY_CAN_SEE_CURRENT_NODE" | "REQUESTED_POSTURE" | "AT_NODE" | "COUNT_MAX_REPEATS" | "COUNT_MAX_RETREAT_ATTEMPTS" | "COUNT_STRAFE_REPEATS" | "CHANGE_NODE" | "IS_AGGRESSIVE" | "LAST_STRAFE_SUCCESS" | "STAND" | "DUCK" | "FAST_DUCK" | "FAST_STAND" => false,
             other => {
                 self.counted("condition", other);
                 false
@@ -1879,6 +2113,7 @@ fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     // A stream keeps to the server's rate whatever the frame rate is.
     actor.weapon_ready = if again { (actor.weapon_ready + weapon.refire).max(world.time) } else { world.time + weapon.refire };
     actor.shots += !again as u32;
+    world.shot_noise(id);
     let origin = world.ents[id].origin;
     // ARENAVM_TRACE_WEAPON: each character's shot too, to count how often they fire.
     if !again && std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
@@ -1889,7 +2124,7 @@ fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     }
     let Some(target) = target else { return true };
     let from = origin + HEIGHT;
-    let to = aim.unwrap_or(world.ents[target].origin + HEIGHT);
+    let to = aim.unwrap_or(world.stance(target) + HEIGHT);
     if from.distance(to) > weapon.range {
         return true;
     }
@@ -1911,7 +2146,9 @@ fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         return true;
     }
     // Each bullet goes its own way; it hits if its line meets the target before a wall.
-    let (lo, hi) = (world.ents[target].origin + TARGET_BOX.0, world.ents[target].origin + TARGET_BOX.1);
+    let body = (world.stance(target) + TARGET_BOX.0, world.stance(target) + TARGET_BOX.1);
+    let thing = Some(&world.ents[target]).filter(|e| target != world.player && e.actor.is_none());
+    let (lo, hi) = thing.and_then(|e| world.damage_bounds_of(e)).unwrap_or(body);
     let mut damage = 0.;
     let mut shown_end = to;
     let mut any_hit = false;

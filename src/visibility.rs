@@ -11,6 +11,7 @@ struct Node {
 #[derive(Debug)]
 struct Leaf {
     cluster: i32,
+    area: i32,
     min: Vec3,
     max: Vec3,
     faces: Vec<usize>,
@@ -92,6 +93,7 @@ impl Visibility {
                     .collect::<Result<Vec<_>>>()?;
                 Ok(Leaf {
                     cluster,
+                    area: int(b, 4),
                     min,
                     max,
                     faces,
@@ -118,6 +120,10 @@ impl Visibility {
             clusters,
             face_count,
         })
+    }
+    /// The tree's nodes (plane, children) and each leaf's area.
+    pub fn areas(&self) -> (Vec<(usize, [i32; 2])>, Vec<i32>) {
+        (self.nodes.iter().map(|n| (n.plane, n.children)).collect(), self.leaves.iter().map(|l| l.area).collect())
     }
     pub fn cluster(&self, eye: Vec3, planes: &[Plane]) -> Option<usize> {
         if self.nodes.is_empty() || !eye.is_finite() {
@@ -184,12 +190,14 @@ mod tests {
             leaves: vec![
                 Leaf {
                     cluster: 0,
+                    area: 0,
                     min: vec3(0., -10., -10.),
                     max: Vec3::splat(10.),
                     faces: vec![0],
                 },
                 Leaf {
                     cluster: 1,
+                    area: 0,
                     min: Vec3::splat(-10.),
                     max: vec3(0., 10., 10.),
                     faces: vec![1],

@@ -58,6 +58,14 @@ pub struct ActorState {
     pub enemy: Option<usize>,
     pub stage: i32,
     pub vars: BTreeMap<String, f32>,
+    /// What `setvar` set in words, and the noise it hasn't looked into; saves before them have none.
+    #[serde(default)]
+    pub words: BTreeMap<String, String>,
+    #[serde(default)]
+    pub noise_at: Option<Vec3>,
+    /// Its enemy is one it was told of, kept even unseen.
+    #[serde(default)]
+    pub told_enemy: bool,
     pub thinks: bool,
 }
 
@@ -271,6 +279,9 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     enemy: a.brain.as_ref().and_then(|b| b.enemy),
                     stage: a.brain.as_ref().map_or(0, |b| b.stage),
                     vars: a.brain.as_ref().map(|b| b.vars.clone()).unwrap_or_default(),
+                    words: a.brain.as_ref().map(|b| b.words.clone()).unwrap_or_default(),
+                    told_enemy: a.brain.as_ref().is_some_and(|b| b.told_enemy),
+                    noise_at: a.brain.as_ref().and_then(|b| b.noise_at),
                     thinks: a.brain.is_some(),
                 }),
             }
@@ -480,6 +491,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             // Saves from before stages began at 1 hold 0.
                 brain.stage = saved.stage.max(1);
             brain.vars.clone_from(&saved.vars);
+            brain.words.clone_from(&saved.words);
+            brain.noise_at = saved.noise_at;
+            brain.told_enemy = saved.told_enemy;
         }
     }
     world.collision_dirty = true;

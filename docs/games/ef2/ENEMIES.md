@@ -160,7 +160,7 @@ is left out, because holding is what it means.
 
 | Folder | Used by | Behaviours that just hold | Conditions always false | Notes |
 |---|---|---|---|---|
-| `BrgDrn` | Borg drones | `hibernate`, `watch` | `IS_AGGRESSIVE`, `VALID_HIBERNATE_NODE_IN_RANGE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
+| `BrgDrn` | Borg drones | `watch` | `IS_AGGRESSIVE` | Alcove exit and "turret mode" branches run since the named actor flags (November 2026). |
 | `BrgBos` | Borg boss | `watch` | — | Fights through its four stages, teleports included (December 2026). Its disabled and crippled stages, reached through the script's `disable` and `cripple`, haven't been played. |
 | `Lurk` | Lurker | — | — | |
 | `Chew` | Chewer | — | — | |
@@ -177,14 +177,14 @@ is left out, because holding is what it means.
 | `Levi` | Leviathan | — | — | |
 | `IdrM6` | M6 Idryll | — | `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
 | `IdrM8` | M8 Idryll | — | — | The raised shield stops hits from the front until its armour is gone (December 2026, seen in m8l1a); the shatter isn't watched. |
-| `KlnM9` | Klingon mercs | — | `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | |
-| `HmnM9` | Human mercs | — | `NOISE_HEARD` | |
-| `AndM9` | Andorian mercs | — | `NOISE_HEARD` | |
-| `NasM9` | Nausicaan | — | `NOISE_HEARD` | Blocks the player's bat'leth swings (December 2026, not yet watched). |
-| `KBKln` | Lurok | — | `NOISE_HEARD` | |
+| `KlnM9` | Klingon mercs | — | `ENEMY_CAN_SEE_CURRENT_NODE` | |
+| `HmnM9` | Human mercs | — | — | |
+| `AndM9` | Andorian mercs | — | — | |
+| `NasM9` | Nausicaan | — | — | Blocks the player's bat'leth swings (December 2026, not yet watched). |
+| `KBKln` | Lurok | — | — | |
 | `KBRig` | Klingon boss rig | — | — | Its shield, damage and repair stages follow its armour (December 2026, not yet watched). Its two arms are characters of their own, hung from its bones (`attachactor`), and shoot when it tells them to (seen in m9l2, December 2026). |
 | `RomM2` | M2 Romulans | — | `ENEMY_CAN_SEE_CURRENT_NODE` | |
-| `RomM10` | M10 Romulans | `investigate`, `usealarm` | `ENEMY_CAN_SEE_CURRENT_NODE`, `NOISE_HEARD` | Alarms aren't raised. |
+| `RomM10` | M10 Romulans | — | `ENEMY_CAN_SEE_CURRENT_NODE` | Search for noises and raise alarms since December 2026 (seen in m10l2a). |
 | `RomM11` | Empty Crown | — | `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once. The second argument is when the aim stops following (derived); the last three move the aim aside by up to twice their value on each axis, so the first shot can miss on purpose (gamex86.dll `0x10046744`; December 2026). |
 | `InfBos` | Informant boss | `usealarm` | `REGION_DAMAGED` | |
 

@@ -409,7 +409,7 @@ none is available here yet.
   on load. Moving platforms and script-driven motion in progress finish at once when loaded,
   and a player saved standing on one is carried to where it ends.
 - **AI is a first pass.** Behaviours with no stand-in yet just hold position: strafing, cover,
-  dodging, alarms, leaps, teleports. Conditions about things that don't exist yet are false: bone
+  dodging, leaps, teleports. Conditions about things that don't exist yet are false: bone
   damage, damage type, incoming fire, being in the way. So pain reactions are mostly missing,
   characters don't take cover, and bosses that depend on those won't behave. Characters' bullets
   are instant shots from about chest height, shown by their weapon's own effects (a line if it has
@@ -433,6 +433,13 @@ none is available here yet.
   (`setgroupid`) who has none, and they keep it while it lives, out of sight or not. A character
   with a node id (`setnodeid`, from the map or a script) uses only helper nodes with that `nodeid`
   or none (inferred from the maps, which give each placed character its own set of combat nodes).
+- Characters hear shots, cries of pain, deaths and projectile hits up to 1,500 units off, unless a
+  closed door between two of the map's areas keeps the noise out (gamex86.dll `0x10218118`). A
+  noise by an enemy they can see or reach makes it their enemy; `NOISE_HEARD` and the `Investigate`, `UseAlarm`
+  and `Hibernate` behaviours work from it and from helper nodes of those types, whose exit threads
+  run (mission 10's guards raise the alarm). `ARENAVM_TRACE_NOISE` prints what is heard.
+- Scripts' `attack` sets characters on each other, on the player or on a thing (a turret's trigger),
+  and is kept in saves; `setvar` sets what `CHECK_VAR` reads, words as well as numbers.
 - Gameplay databases (`global/*.gdb`) are read. A character's `archetype` there gives its health
   and vision distance, over its definition's own figures (Elite Force II's Stalker: 1800 against
   its definition's 40); map keys and scripts still override. The skill level chosen on the New

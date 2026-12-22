@@ -898,6 +898,7 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         _ => world.arsenal.mode,
     };
     let mode = weapon.modes[index].clone();
+    world.shot_noise(world.player);
     if mode.loopfire && index < 2 {
         if !world.arsenal.can_pay(&mode) {
             // The hands' clip can't be changed from inside its own event; `tick_view` does it.
@@ -1097,6 +1098,7 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         if let Some(target) = who {
             world.hurt_at(target, damage, Some(owner), &round.means, Some(at));
         }
+        world.make_noise(at, None);
         // What the explosion's definition plays as it starts: its sound and effects.
         if !round.explosion.is_empty() {
             super::fx::burst(world, assets, &round.explosion, at, normal);

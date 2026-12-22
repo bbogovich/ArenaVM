@@ -277,6 +277,12 @@ Each level note has its own status section with what its staged check showed.
   (gamex86.dll 0x1018c546). m2l0's fleet flew along rows of copies of its own ships, and ent-deck7b has seven such nodes.
 - Fixed (December 2026): a `script_origin`'s `angle` doesn't turn it, only its `angles` do (gamex86.dll
   0x102dfd48). m2l0's ships, bound to origins with one, flew backwards.
+- Fixed (December 2026): characters hear shots, pain and explosions (see `ARENAVM.md`); mission 10's guards
+  patrol, search and raise the alarm rather than going straight to combat. Played with and without
+  hearing, six of the drive routes were no harder overall; m2l2 was lost once in two tries with it
+  while the player stood still in the open. Borg drones going back to their alcoves isn't watched yet.
+- Fixed (December 2026): scripts' `attack` was ignored; the level scripts use it over 150 times.
+  In m5l2a the team turns on the turrets it is sent against but never finds a clear shot at them.
 - Effects made by scripts and spawners (December 2026): `fx/*.tik` definitions have no skeleton, so they
   never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'

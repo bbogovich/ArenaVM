@@ -314,6 +314,10 @@ pub struct World {
     pub arsenal: super::arsenal::Arsenal,
     pub objectives: super::objectives::Objectives,
     pub flying: Vec<super::arsenal::Flying>,
+    /// Noises not yet heard, when each who fires may next be heard, and what keeps noise out.
+    pub noises: Vec<super::noise::Noise>,
+    pub next_shot_noise: BTreeMap<usize, f32>,
+    pub areas: super::noise::Areas,
     pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
     pub mission_failed: bool,
     /// When a character's `failmission <seconds>` fails the mission.

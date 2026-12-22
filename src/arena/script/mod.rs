@@ -3,6 +3,7 @@ pub mod acting;
 pub mod adapt;
 pub mod arsenal;
 pub mod fx;
+pub mod noise;
 pub mod objectives;
 pub mod savestate;
 pub mod talk;

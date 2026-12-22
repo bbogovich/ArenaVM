@@ -162,6 +162,7 @@ fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let scene = load(assets, name)?;
     let movers = Movers::load(&scene.map)?;
     let (mut world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
+    world.areas = crate::arena::script::noise::Areas::new(&scene.map, movers.doors.iter().map(|d| (d.min, d.max)));
     let arrival = world.arrive(spot).unwrap_or_else(|| scene.map.spawn());
     let mut level = Level { scene, movers, world, vm, player: None, arrival };
     apply_collision(&mut level);
@@ -982,7 +983,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let body = level.player.as_ref().filter(|_| !flying).map(|p| p.feet);
         let listener = camera.position;
         let mut changed = false;
-        for door in &mut level.movers.doors {
+        for (index, door) in level.movers.doors.iter_mut().enumerate() {
             let center = (door.min + door.max) * 0.5;
             let close = near(listener, door.min, door.max, 96.) || level.world.walker_near(door.min, door.max);
             if using && close {
@@ -1006,6 +1007,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 audio.world_effect_at(&sound, center);
             }
+            level.world.areas.set_open(index, door.position > 0.);
             changed |= door.position != was;
         }
         if changed || level.world.collision_dirty {

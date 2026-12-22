@@ -1037,6 +1037,23 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
+        // `attack ( who [, force] )`: its enemy from now on, seen or not, until one of them dies or
+        // its machine forgets it (gamex86.dll `0x100d30ec`). Without force, which no script asks
+        // for, the game only draws its attention to them; that isn't done.
+        "attack" => {
+            let target = world.entity_arg(a).filter(|t| *t != id && !world.ents[*t].removed);
+            if let (Some(target), Some(brain), true) = (target, &mut actor.brain, args.get(1).is_none_or(|v| float(Some(v)) != 0.)) {
+                brain.ordered_against(target);
+            }
+            done
+        }
+        // What `CHECK_VAR` in its machine asks for (`0x100b9110`).
+        "setvar" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.words.insert(text(a).to_ascii_lowercase(), text(args.get(1)).to_ascii_lowercase());
+            }
+            done
+        }
         "ai_on" => {
             actor.ai = true;
             done
@@ -1160,6 +1177,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     }
     run_spawners(world, assets);
     super::arsenal::tick_flying(world, assets, solid, dt);
+    world.hear_noises();
     super::arsenal::tick_pickups(world, assets);
     for (id, clip) in std::mem::take(&mut world.deaths) {
         if let (Some(actor), Some(clip)) = (&mut world.ents[id].actor, clip) {
@@ -1613,6 +1631,9 @@ impl World {
             // Armour doesn't soften a fall, and the skill level doesn't change it (assumed).
             let through = if means == "falling" { amount } else { self.arsenal.absorb(amount * self.player_damage_scale.unwrap_or(1.)) };
             self.damage_taken += amount;
+            if amount > 0. {
+                self.make_noise(self.ents[target].origin, Some(target));
+            }
             self.player_health = (self.player_health - through).max(0.);
             // ARENAVM_TRACE_HURT: print each harm to the player, what it was and who did it.
             if std::env::var_os("ARENAVM_TRACE_HURT").is_some() {
@@ -1715,6 +1736,9 @@ impl World {
             self.deaths.push((target, clip));
         }
         self.ents[target].actor = Some(actor);
+        if was_alive && amount > 0. {
+            self.make_noise(self.ents[target].origin, Some(target));
+        }
         if died {
             self.died(target);
         }
@@ -1772,6 +1796,16 @@ impl World {
             return Some(((min + max) * 0.5, found("volume", hidden)));
         }
         Some((e.origin, found("origin", hidden)))
+    }
+    /// Where someone stands, as those after them see it. A thing that can be shot at (a trigger set
+    /// off by harm) counts as someone whose chest is at its middle, for shots go to the chest.
+    pub fn stance(&self, id: usize) -> Vec3 {
+        let e = &self.ents[id];
+        if id == self.player || e.actor.is_some() {
+            return e.origin;
+        }
+        let middle = self.damage_bounds_of(e).map_or(e.origin, |(lo, hi)| (lo + hi) * 0.5);
+        middle - super::brain::HEIGHT
     }
     /// The box a shot can hit on something that breaks or reacts.
     pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {
@@ -3309,5 +3343,96 @@ mod tests {
             let layer = brain.package.as_ref().expect("a package");
             assert!(layer.map.states[layer.state].name.eq_ignore_ascii_case(expect), "{}", layer.map.states[layer.state].name);
         }
+    }
+
+    /// A machine that does one thing in ONE and then rests in DONE, or in FAILED.
+    fn errand(behavior: &str) -> String {
+        format!("state START\n{{\n Behavior {behavior}\n states\n {{\n DONE : BEHAVIOR_SUCCESS\n FAILED : BEHAVIOR_FAILED\n }}\n}}\nstate DONE\n{{\n states\n {{\n }}\n}}\nstate FAILED\n{{\n states\n {{\n }}\n}}\n")
+    }
+    fn custom_node(kind: &str, origin: &str) -> std::collections::BTreeMap<String, String> {
+        [("classname", "info_helpernode"), ("setcustomtype", kind), ("origin", origin), ("spawnflags", "64"), ("setnodeanim", "pull"), ("angle", "90")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into()
+    }
+
+    #[test]
+    fn a_variable_holds_the_word_it_was_set_to() {
+        let machine = "state START\n{\n states\n {\n WRONG : CHECK_VAR ( \"pulled\" , \"true\" )\n SET : default\n }\n}\nstate SET\n{\n entrycommands\n {\n setvar ( \"pulled\" , \"true\" )\n }\n states\n {\n RIGHT : CHECK_VAR ( \"Pulled\" , \"true\" )\n }\n}\nstate RIGHT\n{\n states\n {\n }\n}\nstate WRONG\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(machine));
+        run(&mut w, &mut assets, Some(&Solid::fixture(&[])), 1.);
+        assert_eq!(master_state(&w, id), "RIGHT");
+    }
+
+    #[test]
+    fn a_shot_out_of_sight_is_heard_and_brings_an_enemy() {
+        let machine = "state START\n{\n states\n {\n FIGHT : HAVE_ENEMY NOISE_HEARD\n }\n}\nstate FIGHT\n{\n states\n {\n }\n}\n";
+        for (away, expect) in [(900., "FIGHT"), (1600., "START")] {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(machine));
+            // Behind its back.
+            w.ents[id].origin = vec3(away, 0., 0.);
+            w.ents[0].origin = Vec3::ZERO;
+            w.nav = crate::arena::actors::nav::Nav::from_entities(&[]);
+            let open = Solid::fixture(&[]);
+            run(&mut w, &mut assets, Some(&open), 0.5);
+            assert_eq!(master_state(&w, id), "START");
+            let player = w.player;
+            w.make_noise(w.ents[player].origin, Some(player));
+            run(&mut w, &mut assets, Some(&open), 0.5);
+            assert_eq!(master_state(&w, id), expect, "{away} away");
+        }
+    }
+
+    #[test]
+    fn investigating_goes_to_the_noise_and_searches_there() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 8), ("search", 4)], "civilian", Some(&errand("Investigate ( \"walk\" , 5 , 0 , \"search\" , 1 )")));
+        w.ents[id].origin = Vec3::ZERO;
+        w.make_noise(vec3(60., 0., 0.), None);
+        w.hear_noises();
+        let open = Solid::fixture(&[]);
+        run(&mut w, &mut assets, Some(&open), 0.5);
+        let actor = |w: &World| (w.ents[id].actor.as_ref().unwrap().flag("noiseheard"), w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name.clone());
+        assert_eq!(actor(&w), (true, "search".to_owned()));
+        run(&mut w, &mut assets, Some(&open), 1.5);
+        assert_eq!(master_state(&w, id), "DONE");
+        assert!(!actor(&w).0, "it has looked into it");
+    }
+
+    #[test]
+    fn an_alarm_and_an_alcove_are_nodes_of_their_own_kinds() {
+        for (behavior, kind, expect) in [("UseAlarm ( \"run\" )", "alarm", "DONE"), ("UseAlarm ( \"run\" )", "lift", "FAILED"), ("Hibernate ( \"walk\" )", "hibernate", "DONE")] {
+            let (mut w, mut assets) = world();
+            let clips = [("idle", 4), ("run", 8), ("walk", 8), ("pull", 4), ("alcove_deactivate", 4), ("alcove_idle", 4), ("alcove_activate", 4)];
+            let id = cast(&mut w, &mut assets, &clips, "civilian", Some(&errand(behavior)));
+            w.ents[id].origin = Vec3::ZERO;
+            w.nav = crate::arena::actors::nav::Nav::from_entities(&[custom_node(kind, "4 0 0")]);
+            w.ents[id].actor.as_mut().unwrap().tendencies.insert("hibernate".into(), 1.);
+            let open = Solid::fixture(&[]);
+            run(&mut w, &mut assets, Some(&open), 4.);
+            if kind == "hibernate" {
+                assert_eq!(w.ents[id].actor.as_ref().unwrap().body.as_ref().unwrap().name, "alcove_idle");
+                w.ents[id].actor.as_mut().unwrap().tendencies.insert("hibernate".into(), 0.);
+                run(&mut w, &mut assets, Some(&open), 2.);
+            }
+            assert_eq!(master_state(&w, id), expect, "{behavior} at {kind}");
+        }
+    }
+
+    #[test]
+    fn a_script_sets_one_character_on_another() {
+        let machine = "state START\n{\n states\n {\n FIGHT : HAVE_ENEMY CHECK_VAR ( \"manual_state\" , \"combat\" )\n }\n}\nstate FIGHT\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", Some(machine));
+        let thing = w.add_named(Ent { name: "crate".into(), class: "trigger_once".into(), model: Some(0), durability: Some(5.), ..Default::default() });
+        w.model_bounds = std::sync::Arc::new(vec![(vec3(8990., -10., 0.), vec3(9010., 10., 20.))]);
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(id), "attack", &[Value::Entity(thing)]);
+        binding.command(None, Some(id), "setvar", &[Value::Str("manual_state".into()), Value::Str("combat".into())]);
+        run(&mut w, &mut assets, Some(&Solid::fixture(&[])), 1.);
+        assert_eq!(master_state(&w, id), "FIGHT");
+        assert_eq!(w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy, Some(thing), "kept, however far and unseen");
+        assert_eq!(w.stance(thing) + super::super::brain::HEIGHT, vec3(9000., 0., 10.));
     }
 }

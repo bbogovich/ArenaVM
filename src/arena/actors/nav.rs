@@ -36,6 +36,8 @@ pub struct Node {
     pub exit_thread: String,
     /// What it gives cover behind (`setcovertype`): `crate`, `wall` or empty.
     pub cover: String,
+    /// What a custom node is for (`setcustomtype`): `alarm`, `hibernate`, `lift`, `idle`...
+    pub custom: String,
 }
 
 #[derive(Default)]
@@ -80,6 +82,7 @@ impl Nav {
                 helper,
                 id: lookup("nodeid").or_else(|| lookup("setnodeid")).and_then(|v| v.parse().ok()).unwrap_or(0),
                 target: lookup("target").map(|v| v.to_ascii_lowercase()).unwrap_or_default(),
+                custom: lookup("setcustomtype").unwrap_or_default().to_ascii_lowercase(),
                 cover: lookup("setcovertype").unwrap_or_default().to_ascii_lowercase(),
                 anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
@@ -232,6 +235,17 @@ impl Nav {
             .filter(|(_, n)| n.helper && n.origin.distance(p) <= range)
             .filter(|(_, n)| node_id == 0 || n.id == 0 || n.id == node_id)
             .filter(|(_, n)| if work { !n.anim.is_empty() } else { n.flags & kind != 0 })
+            .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
+            .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
+            .map(|(i, _)| i)
+    }
+    /// The nearest free helper node of a custom type (`setcustomtype`), as `helper` finds others.
+    pub fn custom(&self, p: Vec3, range: f32, custom: &str, who: usize, node_id: i32) -> Option<usize> {
+        self.nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.helper && n.custom.eq_ignore_ascii_case(custom) && n.origin.distance(p) <= range)
+            .filter(|(_, n)| node_id == 0 || n.id == 0 || n.id == node_id)
             .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
             .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
             .map(|(i, _)| i)
