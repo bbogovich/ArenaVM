@@ -680,7 +680,9 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
 
 /// A puzzle is being worked with Use held: the item it needs (`puzzleobject_itemtouse`, the
 /// tricorder) comes out and scans it, with its scan's clips and sounds, for as long as it runs.
-/// Inferred from the puzzles' item and the tricorder's scan clips; not traced in the data. Only
+/// It stays out afterwards: gamex86.dll's use handler (`0x102d3ee8`) sends the player a plain `use`
+/// of the item, and its solved, cancelled and failed handlers don't touch the weapon. There Use only
+/// draws the item, and scanning with it works the puzzle; doing both while Use is held is ours. Only
 /// while Use is held: a scan the player's fire started is theirs to hold.
 pub fn work_puzzle(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, using_held: bool) {
     if !using_held {

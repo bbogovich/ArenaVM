@@ -141,6 +141,11 @@ A `puzzle_object` is a usable object the player holds the use key on, usually wi
 `puzzleobject_canceledthread`, `puzzleobject_failedthread`, `puzzleobject_timerHudName`. Their
 threads often start one of the three tricorder minigames, from `maps/global_scripts/`:
 
+Pressing use on one makes the player draw the item, as the `use` command would, and the item stays
+in hand when the puzzle is solved, cancelled or fails (gamex86.dll `0x102d3ee8`, `0x102d3d3c`,
+`0x102d3c0c`, `0x102d3adc`). In the original the item then has to be used on the puzzle; ArenaVM
+does that too while use is held.
+
 | Minigame | Script | UI | What the player does (from the script names) | Levels that run it |
 |---|---|---|---|---|
 | Keypad | `global_tricorderKeypad.scr` | `tri_keypad` | Enter a code of up to 9 digits; the code is set per puzzle (`globalTricorderKeypad_SetSecretCode`), sometimes randomised; a flag marks codes the player has scanned (`SetScannedCodeFlag`) | ent-deck7a (3), m6-deck16, m7l1a, m10l1, m10l2a |

@@ -102,6 +102,8 @@ go 190 3640
 face 128 3720 48
 hold 12
 wait 3
+# Holding Use took the tricorder out, and it stays out: back to the rifle for the attackers.
+weapon 3
 go 150 3450
 go 0 3392
 fire 3
