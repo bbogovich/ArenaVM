@@ -174,6 +174,22 @@ impl Threshold {
     }
 }
 
+/// Where a `HoldPosition` is (gamex86.dll class `0x1003a718`): it holds its weapon at the ready for
+/// a random time of up to `HOLD_TIME`, then fidgets once, and not again for `TWITCH_WAIT` after.
+#[derive(Clone, Debug, Default)]
+struct Holding {
+    until: f32,
+    next_twitch: f32,
+    twitching: bool,
+    /// It has stopped holding, unless its next state holds too: machines that hold for a second at a
+    /// time go on in the same clip.
+    over: bool,
+    /// The clip its arms are in, to be let go when it stops holding.
+    arms: Option<String>,
+}
+const HOLD_TIME: f32 = 2.5;
+const TWITCH_WAIT: f32 = 2.5;
+
 #[derive(Default)]
 pub struct Brain {
     pub master: Option<Layer>,
@@ -212,6 +228,7 @@ pub struct Brain {
     next_shot: f32,
     pub was_stalled: f32,
     volley: Option<Volley>,
+    holding: Option<Holding>,
     /// Where a sniper holds its aim before the shot, and when that shot's behaviour began.
     held_aim: Option<(f32, Vec3)>,
     /// Circling: where it was at its last thought, and for how many it has hardly moved.
@@ -318,6 +335,11 @@ pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: 
     }
     // With AI off a character is the script's: its machine must not pose it or move it.
     if !actor.ai || world.time < actor.scripted_until {
+        // A script's clip has the arms too; holding starts afresh after it.
+        if let Some(held) = actor.brain.as_mut().and_then(|b| b.holding.as_mut()) {
+            let arms = std::mem::take(held).arms;
+            let_go(actor, arms);
+        }
         return;
     }
     let Some(mut brain) = actor.brain.take() else { return };
@@ -327,8 +349,18 @@ pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: 
         brain.next_think = now + THINK;
         let mut cx = Context { world, assets, solid, id, actor, brain: &mut brain };
         cx.step();
+        if let Some(held) = brain.holding.take_if(|h| h.over) {
+            let_go(actor, held.arms);
+        }
     }
     actor.brain = Some(brain);
+}
+
+/// Take the arms out of the clip `HoldPosition` put them in, if they are still in it.
+fn let_go(actor: &mut Actor, arms: Option<String>) {
+    if arms.is_some() && actor.torso.as_ref().map(|t| &t.name) == arms.as_ref() {
+        actor.torso = None;
+    }
 }
 
 impl Context<'_> {
@@ -617,6 +649,7 @@ impl Context<'_> {
             self.brain.behavior = None;
             self.brain.torso = None;
             self.brain.volley = None;
+            self.stop_holding();
             self.actor.turn_speed = None;
             self.actor.drift = None;
             if self.actor.walk.as_ref().is_some_and(|w| w.careful) {
@@ -862,6 +895,7 @@ impl Context<'_> {
         // A behaviour's own turn speed lasts while it runs (gamex86.dll saves the old speed at
         // its Begin and puts it back at its End).
         self.actor.turn_speed = None;
+        self.stop_holding();
         match call.name.as_str() {
             // `RotateToEntity ( speed , clip [, "player"] )` (gamex86.dll `0x10042010`).
             "rotatetoentity" => {
@@ -1050,7 +1084,12 @@ impl Context<'_> {
                     self.brain.result = Some(false);
                 }
             }
-            "holdposition" | "hibernate" | "investigate" | "usealarm" | "leaptoenemy" => {}
+            "holdposition" => {
+                let held = self.brain.holding.take().unwrap_or_default();
+                self.brain.holding = Some(Holding { arms: held.arms, twitching: held.twitching, ..Holding::default() });
+                self.hold_still();
+            }
+            "hibernate" | "investigate" | "usealarm" | "leaptoenemy" => {}
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -1152,6 +1191,65 @@ impl Context<'_> {
         });
         self.brain.node = next.or_else(|| self.world.nav.helper(from, 512., kind::PATROL, false, self.id, self.node_id()));
     }
+    fn stop_holding(&mut self) {
+        if let Some(held) = &mut self.brain.holding {
+            held.over = true;
+        }
+    }
+    /// The start of a hold: the weapon's gun-idle clip on the arms, by whether it has an enemy, or
+    /// the whole body in `idle` with no weapon or no such clip (gamex86.dll `0x10039a48`).
+    fn hold_still(&mut self) {
+        let until = self.world.time + macroquad::rand::gen_range(0f32, HOLD_TIME);
+        let hold = super::acting::weapon_info(self.world, self.assets, self.actor).map(|w| w.hold.clone());
+        let clip = hold.map(|h| if self.brain.enemy.is_some() { h.combat_idle } else { h.calm_idle }).unwrap_or_default();
+        // Its legs come out of the fidget (assumed).
+        let fidgeted = self.brain.holding.as_ref().is_some_and(|h| h.twitching);
+        let playing = self.actor.torso.as_ref().is_some_and(|t| t.name == clip && !t.done());
+        let armed = !clip.is_empty() && (playing || self.actor.play_torso(self.assets, &clip, true));
+        if fidgeted || !armed && self.actor.body.as_ref().is_none_or(|t| t.name != "idle") {
+            self.actor.rest(self.assets);
+        }
+        if let Some(held) = &mut self.brain.holding {
+            (held.until, held.twitching) = (until, false);
+            let before = std::mem::replace(&mut held.arms, armed.then_some(clip));
+            if !armed {
+                let_go(self.actor, before);
+            }
+        }
+    }
+    /// One step of `HoldPosition`: it never ends by itself.
+    fn hold_position(&mut self) {
+        let now = self.world.time;
+        let Some(held) = self.brain.holding.clone() else { return };
+        if held.twitching {
+            if self.actor.body.as_ref().is_none_or(|t| t.done()) {
+                self.hold_still();
+                if let Some(held) = &mut self.brain.holding {
+                    held.next_twitch = now + TWITCH_WAIT;
+                }
+            }
+            return;
+        }
+        if now < held.until {
+            return;
+        }
+        if now >= held.next_twitch {
+            // The weapon's fidget, which most weapons lack, or `twitch` with none (`0x10039db8`).
+            let clip = match super::acting::weapon_info(self.world, self.assets, self.actor) {
+                Some(w) if self.brain.enemy.is_some() => w.hold.combat_twitch.clone(),
+                Some(w) => w.hold.calm_twitch.clone(),
+                None => "twitch".into(),
+            };
+            if !clip.is_empty() && self.actor.play(self.assets, &clip, false) {
+                let_go(self.actor, held.arms);
+                if let Some(held) = &mut self.brain.holding {
+                    (held.twitching, held.arms) = (true, None);
+                }
+                return;
+            }
+        }
+        self.hold_still();
+    }
     fn run_behaviors(&mut self) {
         let now = self.world.time;
         if let Some(running) = &self.brain.behavior {
@@ -1196,6 +1294,7 @@ impl Context<'_> {
                             }
                         }
                     }
+                    "holdposition" => self.hold_position(),
                     "watchentity" => {
                         if let Some(point) = self.enemy_point() {
                             self.face(point);
@@ -1874,6 +1973,12 @@ pub struct Hold {
     pub postfire: String,
     /// The swing of a weapon that has one (`Melee`).
     pub melee: String,
+    /// The arms' clip while holding position with an enemy and without (`CombatGunIdle`,
+    /// `IdleGunIdle`), and the fidget between (`CombatGunTwitch`, `IdleGunTwitch`).
+    pub combat_idle: String,
+    pub calm_idle: String,
+    pub combat_twitch: String,
+    pub calm_twitch: String,
     pub shots: u32,
     /// How far across and up a bullet may stray over the weapon's range (`spreadx`, `spready`).
     pub spread: Vec2,
@@ -1899,6 +2004,10 @@ impl Hold {
             fire_time: time("FireTimeMin", "FireTimeMax"),
             postfire: clip("PostFire"),
             melee: clip("Melee"),
+            combat_idle: clip("CombatGunIdle"),
+            calm_idle: clip("IdleGunIdle"),
+            combat_twitch: clip("CombatGunTwitch"),
+            calm_twitch: clip("IdleGunTwitch"),
             shots: o.number("ShotCount").unwrap_or(0.).max(0.) as u32,
             spread: vec2(o.number("spreadx").unwrap_or(0.), o.number("spready").unwrap_or(0.)),
             initial_spread: o.number("InitialSpreadX").unwrap_or(0.),

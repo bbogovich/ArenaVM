@@ -2770,6 +2770,37 @@ mod tests {
     }
 
     #[test]
+    fn a_character_holding_position_fidgets_and_lets_its_arms_go_after() {
+        let map = "state START\n{\n Behavior HoldPosition\n states\n {\n AWAY : HAVE_ENEMY\n }\n}\nstate AWAY\n{\n Behavior Watch ( 360 )\n states\n {\n }\n}\n";
+        let seen = |armed: bool| {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 10), ("twitch", 10), ("rifle_calm", 10), ("rifle_twitch", 10)], "", Some(map));
+            if armed {
+                let hold = crate::arena::script::brain::Hold { calm_idle: "rifle_calm".into(), calm_twitch: "rifle_twitch".into(), ..Default::default() };
+                let gun = Weapon { name: "rifle".into(), hold, ..crate::arena::script::brain::default_weapon() };
+                w.weapons.insert("models/rifle.tik".into(), Some(Rc::new(gun)));
+                let actor = w.ents[id].actor.as_mut().unwrap();
+                (actor.weapons, actor.weapon) = (vec!["models/rifle.tik".into()], "rifle".into());
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for _ in 0..220 {
+                run(&mut w, &mut assets, None, 0.05);
+                let actor = w.ents[id].actor.as_ref().unwrap();
+                let name = |t: &Option<actors::Track>| t.as_ref().map_or("-".to_owned(), |t| t.name.clone());
+                seen.insert(format!("{} {}", name(&actor.body), name(&actor.torso)));
+            }
+            let player = w.player;
+            w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = Some(player);
+            run(&mut w, &mut assets, None, 0.3);
+            assert_eq!(master_state(&w, id), "AWAY");
+            seen.insert(format!("then {}", w.ents[id].actor.as_ref().unwrap().torso.is_some()));
+            seen.into_iter().collect::<Vec<_>>().join(", ")
+        };
+        assert_eq!(seen(false), "idle -, then false, twitch -");
+        assert_eq!(seen(true), "idle rifle_calm, rifle_twitch -, then false");
+    }
+
+    #[test]
     fn a_circler_goes_round_its_enemy_and_fails_when_held() {
         let circle = |side: i32, clip: &str, walls: &[(Vec3, Vec3)], seconds: f32| {
             let floor = (vec3(-500., -500., -20.), vec3(500., 500., 0.));
