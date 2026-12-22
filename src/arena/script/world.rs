@@ -64,6 +64,10 @@ pub struct Ent {
     /// Its solid shape turned to its last rotation, kept as turning a shape is slow.
     pub(super) turned: std::cell::RefCell<Option<(Quat, Collider)>>,
     pub(super) speaking_until: f32,
+    /// Until when it is making a remark of its own (`talk::remark`), which no script waits for.
+    pub(super) remark_until: f32,
+    /// What it says when used, and in a fight.
+    pub(super) lines: Option<Box<super::talk::Lines>>,
     pub(super) camera: Option<CameraRig>,
     /// What a camera keeps turned towards (`watch`), whatever its path says.
     pub(super) watch: Option<usize>,
@@ -204,6 +208,10 @@ pub struct World {
     /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
     /// opening, while its grid fades).
     pub ai_held: bool,
+    /// The character the player has just used, for it to answer (`talk::tick`).
+    pub(super) talk_to: Option<usize>,
+    /// A context every character is asked for a remark in, at the next tick.
+    pub(super) remark_for_all: Option<&'static str>,
     /// The entities a fire is passing through just now, to stop a chain that loops.
     firing: Vec<usize>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
@@ -413,7 +421,7 @@ const LATER: &[&str] = &[
     // Actors: Phase 6.
     "follow_actor", "attack", "aggressive", "immortal",
     "followpath",
-    "settalkwatchmode", "setdialogmode", "setactorflag", "archetype",
+    "setactorflag", "archetype",
     "immobilize", "health", "gethealth", "pushable",
     "isactoralive", "disconnectpathnodes", "connectpathnodes",
     "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
@@ -439,9 +447,32 @@ impl World {
             (&mut self.level_vars, rest)
         }
     }
+    /// The number in a `level.` or `game.` variable named in full; nothing when the name says
+    /// neither, or when there is no such variable (gamex86.dll `0x100e2aa6`).
+    pub(super) fn script_number(&self, name: &str) -> Option<f32> {
+        let key = name.trim().to_ascii_lowercase();
+        let value = match key.split_once('.')? {
+            ("game", rest) => self.game_vars.get(rest),
+            ("level", rest) => self.level_vars.get(rest),
+            _ => None,
+        };
+        value.map(|v| float(Some(v)))
+    }
+    #[cfg(test)]
+    pub(super) fn set_level_number(&mut self, name: &str, value: f32) {
+        self.level_vars.insert(name.into(), Value::Float(value));
+    }
 }
 
 impl Ent {
+    /// Saying anything, a script's line or a remark of its own.
+    pub(super) fn talking(&self, now: f32) -> bool {
+        self.speaking_until > now || self.remark_until > now
+    }
+    /// Whether using it does something: a script's thread, or an answer of its own.
+    fn answers_use(&self) -> bool {
+        !self.on_use.is_empty() || (self.actor.as_ref().is_some_and(|a| a.health > 0.) && self.lines.as_ref().is_some_and(|l| l.answers()))
+    }
     /// A brush that breaks apart when fired (`func_explodeobject`, `func_explodingwall`), as
     /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
     pub fn breaks_when_fired(&self) -> bool {
@@ -1494,7 +1525,7 @@ impl World {
             let facing = self.arsenal.forward.normalize_or_zero();
             let mut best: Option<(f32, usize)> = None;
             for (id, e) in self.ents.iter().enumerate() {
-                if e.on_use.is_empty() || e.removed || e.hidden || e.volume.is_some() || e.origin.distance(body) >= 128. {
+                if !e.answers_use() || e.removed || e.hidden || e.volume.is_some() || e.origin.distance(body) >= 128. {
                     continue;
                 }
                 // `setactorflag cannotuse 1`: a script has said this character can't be used now.
@@ -1511,6 +1542,9 @@ impl World {
             }
             if let Some((_, id)) = best {
                 let thread = self.ents[id].on_use.clone();
+                if thread.is_empty() {
+                    self.talk_to = Some(id);
+                }
                 self.start_thread(&thread, Some(id));
             }
         }
@@ -2085,6 +2119,9 @@ impl Binding<'_> {
         }
         if let Some(reply) = super::arsenal::player_command(self, id, name, args) {
             return reply;
+        }
+        if super::talk::command(self.world, id, name, args) {
+            return done;
         }
         if let Some(reply) = super::acting::command(self, id, name, args) {
             return reply;

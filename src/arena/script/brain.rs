@@ -651,7 +651,8 @@ impl Context<'_> {
                 };
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
-            "incontext" | "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
+            "incontext" => super::talk::remark(self.world, self.assets, self.id, self.actor, a),
+            "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
             other => {
                 if !self.actor.flag_command(other, &call.args) {
                     self.counted("command", other);
@@ -1470,7 +1471,7 @@ impl Context<'_> {
             "LEFT_CLEAR" => self.side_clear(90., number(0, 64.)),
             "RIGHT_CLEAR" => self.side_clear(-90., number(0, 64.)),
             "REAR_CLEAR" => self.side_clear(180., number(0, 64.)),
-            "TALKING" => self.world.ents[self.id].speaking_until > now,
+            "TALKING" => self.world.ents[self.id].talking(now),
             "BONE_DAMAGED" => self.brain.hurt_bone.eq_ignore_ascii_case(first),
             "MOD" => self.brain.hurt_means.eq_ignore_ascii_case(first),
             // Its argument, if any, is how many seconds away it may be.

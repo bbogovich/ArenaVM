@@ -5,6 +5,7 @@ pub mod arsenal;
 pub mod fx;
 pub mod objectives;
 pub mod savestate;
+pub mod talk;
 pub mod brain;
 pub mod lang;
 pub mod vm;

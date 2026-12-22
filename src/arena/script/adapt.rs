@@ -96,6 +96,8 @@ impl World {
             return amount;
         }
         self.load_adaption();
+        let learnt = |w: &Self| w.adaption.kinds.iter().find(|(k, _)| *k == means).map_or(0., |(_, t)| *t);
+        let before = learnt(self);
         if from == Some(self.player) {
             if let Some((_, total)) = self.adaption.kinds.iter_mut().find(|(k, _)| *k == means) {
                 *total += amount;
@@ -108,9 +110,13 @@ impl World {
                 self.learn(&means, amount);
             }
         }
-        let total = self.adaption.kinds.iter().find(|(k, _)| *k == means).map_or(0., |(_, t)| *t);
+        let total = learnt(self);
         if total.trunc() <= LIMIT {
             return amount;
+        }
+        // The player's team remarks on it, once for each weapon.
+        if before.trunc() <= LIMIT {
+            self.remark_for_all = Some("enemyadapted");
         }
         // The shield shows about 15 units out from where the hit landed, towards whoever fired.
         let body = self.ents[target].origin + Vec3::Z * 48.;
@@ -179,8 +185,11 @@ mod tests {
         for _ in 0..3 {
             assert_eq!(hit(&mut w, 0, "phaser", 90.), 90.);
         }
+        assert_eq!(w.remark_for_all, None);
         assert_eq!(hit(&mut w, 0, "phaser", 90.), 0., "the hit that crosses 300 does nothing either");
+        assert_eq!(w.remark_for_all.take(), Some("enemyadapted"));
         assert_eq!(hit(&mut w, 1, "Phaser", 90.), 0., "nor does a teammate's");
+        assert_eq!(w.remark_for_all, None, "said once for each weapon");
         assert_eq!((w.shields.len(), w.shields[0].life), (2, 0.3));
         for _ in 0..20 {
             assert_eq!(hit(&mut w, 0, "imod_primary", 100.), 100.);

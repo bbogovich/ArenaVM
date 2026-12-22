@@ -238,23 +238,42 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
     }
     actor.skin(None, 0., false);
     world.ents[id].actor = Some(Box::new(actor));
+    super::talk::from_model(world, id, &rig.server);
     world.new_bodies.push(id);
 }
 
 /// A spoken line: the sound, how long the speaker is busy, and the mouth to go with it.
-fn say(world: &mut World, assets: &mut Assets, id: usize, actor: Option<&mut Actor>, line: &str) {
-    let path = sound_path(line);
-    let length = assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);
-    let now = world.time;
-    world.ents[id].speaking_until = now + length;
+pub(super) fn say(world: &mut World, assets: &mut Assets, id: usize, actor: Option<&mut Actor>, line: &str) {
+    // A line may go by the name `alias` gave it.
+    let path = sound_path(&super::talk::path_of(world, id, line).unwrap_or_else(|| line.to_owned()));
+    world.ents[id].speaking_until = world.time + line_length(assets, &path);
     let origin = world.ents[id].origin;
     world.events.push(Event::Dialog(path.clone(), origin));
     if let Some(actor) = actor {
-        let stem = path.rsplit_once('.').map_or(path.as_str(), |(s, _)| s);
-        let lip = format!("{stem}.lip");
-        let found = assets.contains(&lip).then(|| assets.read(&lip).ok()).flatten();
-        actor.speak(found.map(|b| parse_lip(&String::from_utf8_lossy(&b))));
+        mouth(assets, actor, &path);
     }
+}
+
+/// A remark of a character's own, called out from where it stands: no script waits for it, and
+/// it is heard from there, not as a line of the story.
+pub(super) fn call_out(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, line: &str) {
+    let path = sound_path(line);
+    world.ents[id].remark_until = world.time + line_length(assets, &path);
+    let origin = world.ents[id].origin;
+    world.events.push(Event::Sound(path.clone(), origin));
+    mouth(assets, actor, &path);
+}
+
+fn line_length(assets: &mut Assets, path: &str) -> f32 {
+    assets.read(path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.)
+}
+
+/// The mouth's movements for a sound, from the file beside it.
+fn mouth(assets: &mut Assets, actor: &mut Actor, path: &str) {
+    let stem = path.rsplit_once('.').map_or(path, |(s, _)| s);
+    let lip = format!("{stem}.lip");
+    let found = assets.contains(&lip).then(|| assets.read(&lip).ok()).flatten();
+    actor.speak(found.map(|b| parse_lip(&String::from_utf8_lossy(&b))));
 }
 
 /// A line from something with no face, such as a computer or the player.
@@ -708,6 +727,13 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             other => world.entity_arg(other).map(|e| world.ents[e].origin),
         }
     };
+    // Told by a script to move, turn or be quiet, it is no longer talking with the player. A
+    // gesture doesn't end it: people in the Academy make them all the time.
+    if matches!(name, "followpath" | "blindlyfollowpath" | "warpto" | "warp" | "headwatch" | "headwatchtarget" | "lookat" | "watch" | "resethead" | "stopdialog") || name.starts_with("turnto") || name.starts_with("walkto") || name.starts_with("runto") {
+        if let Some(head) = world.ents[id].lines.as_mut().and_then(|l| l.break_off()) {
+            actor.head_target = head;
+        }
+    }
     match name {
         "anim" | "animonce" => {
             actor.walk = None;
@@ -801,6 +827,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
         "stopdialog" => {
             actor.speak(None);
             world.ents[id].speaking_until = 0.;
+            world.ents[id].remark_until = 0.;
             world.events.push(Event::StopVoices);
             done
         }
@@ -975,6 +1002,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     }
     let now = world.time;
     world.tracers.retain(|t| t.2 > now);
+    let asked = world.remark_for_all.take();
     for id in 0..world.ents.len() {
         let Some(mut actor) = world.ents[id].actor.take() else { continue };
         if world.ents[id].removed {
@@ -984,6 +1012,10 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
             }
             continue;
         }
+        if let Some(context) = asked.filter(|_| actor.health > 0.) {
+            super::talk::remark(world, assets, id, &mut actor, context);
+        }
+        super::talk::tick(world, assets, id, &mut actor);
         super::brain::think(world, assets, solid, id, &mut actor);
         let events = think(world, assets, solid, id, &mut actor, dt);
         for event in &events {

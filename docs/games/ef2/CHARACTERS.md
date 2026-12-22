@@ -106,6 +106,7 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (read only).
 | Teammate weapons | Shots are instant lines from about chest height at a fixed 50% accuracy; arms don't aim up or down. |
 | Health | Taken from the TIKI `health` key or the map entity, else 100 (`actors/mod.rs`). The `gameplay.gdb` values (1000 for the Hazard Team) are not read, so teammates without a TIKI `health` have 100 in ArenaVM. Whether the original applies the gdb value is inferred from `processgameplaydata` in the aidata TIKIs, not checked. |
 | Script commands | `--arena-script-check` lists teammate commands not implemented, among them `followcombatrange` (6 levels), `followcombatrangemin` (4), `addrosterteammate1` (3) and `ai command: immortal` (1). |
+| Talking when used | Since December 2026 they answer with the lines their scripts register, after Munro's greeting where there is one, and turn to face the player as `settalkwatchmode` says. Checked in play in the Academy (m2l1). In a fight they call out on their own. |
 | Branching dialogue | Runs: the game's choice screen, and the chosen option's thread. |
 | Saves | A character's AI restarts from the start of its state machine on load. |
 

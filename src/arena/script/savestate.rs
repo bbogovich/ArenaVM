@@ -92,6 +92,9 @@ pub struct EntState {
     pub carried: bool,
     #[serde(default)]
     pub alpha: Option<f32>,
+    /// What it has to say and what it has said; saves before it have what the model gives.
+    #[serde(default)]
+    pub lines: Option<super::talk::Lines>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -226,6 +229,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 alpha: e.alpha_fade.map_or(e.alpha, |f| Some(f.1)),
                 picked: e.pickup.is_some() && e.removed,
                 carried: held.contains(&id),
+                lines: e.lines.as_deref().cloned(),
                 actor: e.actor.as_ref().filter(|_| e.class != "viewmodel" && e.class != "playerbody" && !held.contains(&id)).map(|a| ActorState {
                     rig: a.rig.path.clone(),
                     scale: a.scale / a.rig.scale.max(0.001),
@@ -365,6 +369,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.on_touch.clone_from(&state.on_touch);
         e.on_damage.clone_from(&state.on_damage);
         e.required_means.clone_from(&state.required_means);
+        if let Some(lines) = &state.lines {
+            e.lines = Some(Box::new(lines.clone()));
+        }
         e.no_damage = state.no_damage;
         e.handles_damage = state.handles_damage;
         e.on_end.clone_from(&state.on_end);

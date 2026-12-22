@@ -136,6 +136,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # is in its sights, so ammunition isn't wasted. An @file
                                                     # path is read from where the command is given
     ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour
+    ARENAVM_TRACE_TALK=1 arenavm --data <discs> --map <map> --frames N   # each answer to Use, and each remark characters make on their own
     ARENAVM_TRACE_WALK=1 arenavm --data <discs> --map <map> --frames N   # what holds up a character walking on its own
     ARENAVM_SEED=7 arenavm --data <discs> --map <map>   # the same random numbers at every level start and load; otherwise they come from the clock
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
@@ -290,6 +291,14 @@ none is available here yet.
   scan clips and sounds (inferred, not traced in the data). Its keys come from the map or the script alike; it can't be used until it is told its
   item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run: the hold solves
   them, and a script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
+- Characters answer Use (`talk.rs`, December 2026). Scripts and models give them lines (`alias`)
+  in sets (`dialog`); using one picks the first set whose conditions hold (`depends`,
+  `dependsnot`, `dependsint`, `random`) and says its next line, or any of them (`randompick`).
+  Lines marked `stop` are said once. The player's own greeting comes first when one is
+  registered. The character turns to the player, or only its head, or neither
+  (`settalkwatchmode`), and turns back once the player is 100 units off. State machines ask for
+  remarks by context (`incontext "incombat"`), at most one in 15 s from each character, as often
+  as its `talkiness` says; those are heard from where it stands. What has been said is kept in saves.
 - Branching dialogue (`branchdialog`) shows the game's `branchdialog` screen with the question and
   options from `dialog/*.blg`; the chosen option's thread runs. A question still waiting for its answer is kept in saves and
   asked again on load.
