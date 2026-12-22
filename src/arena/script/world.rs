@@ -47,6 +47,8 @@ pub struct Ent {
     pub solid: bool,
     pub removed: bool,
     pub triggerable: bool,
+    /// A script object told `touchtriggers`: it sets off the triggers that answer to such things.
+    pub(super) touches_triggers: bool,
     /// When an effect that plays once is over, and goes.
     pub(super) over_at: Option<f32>,
     pub volume: Option<(Vec3, Vec3)>,
@@ -194,6 +196,11 @@ pub struct View {
     pub roll: f32,
     pub fov: f32,
 }
+
+/// Whom a trigger answers to: bits of its `spawnflags` (`Ent::answers_to`).
+pub const PLAYERS: u32 = 4;
+pub const CHARACTERS: u32 = 8;
+pub const SCRIPT_OBJECTS: u32 = 32;
 
 /// What a push trigger does to whoever stands in it (`World::push_at`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -544,6 +551,23 @@ impl Ent {
     pub(super) fn on_rails(&self) -> bool {
         self.class.starts_with("script_") || self.actor.as_ref().is_none_or(|a| !a.rig.is_actor())
     }
+    /// Whom a trigger answers to, as `PLAYERS`, `CHARACTERS` and `SCRIPT_OBJECTS` bits: each class
+    /// has its own usual ones, and the map's `spawnflags` turn each over, so 4 on an ordinary
+    /// trigger keeps the player out and 8 lets characters in (gamex86.dll `0x1031422c`; 16,
+    /// projectiles, isn't read). Bit 1 on a touch trigger leaves nothing to touch, so only
+    /// scripts and damage set it off.
+    pub fn answers_to(&self) -> u32 {
+        // Some maps write it as `2.000000`.
+        let flags = self.key("spawnflags").and_then(|f| f.trim().parse::<f32>().ok()).unwrap_or(0.) as u32;
+        let usual = match self.class.as_str() {
+            "trigger_once" | "trigger_multiple" if flags & 1 != 0 => return 0,
+            "trigger_hurt" | "trigger_damagetargets" | "trigger_push" | "trigger_pushany" => PLAYERS | CHARACTERS,
+            // Its bits 32 and 64 are its own.
+            "trigger_teleport" => return PLAYERS,
+            _ => PLAYERS,
+        };
+        (usual ^ flags) & (PLAYERS | CHARACTERS | SCRIPT_OBJECTS)
+    }
     /// An object scripts run (`script_object`, `script_model`…): what harm does to it is theirs
     /// to say, and it stays at no health until they remove it.
     pub fn is_script_object(&self) -> bool {
@@ -669,7 +693,8 @@ impl World {
             thread: e.get("thread").cloned().unwrap_or_default(),
             target: e.get("target").map(|t| t.to_ascii_lowercase()).unwrap_or_default(),
             once: matches!(class.as_str(), "trigger_once" | "trigger_useonce" | "trigger_secret"),
-            delay: flag("wait").unwrap_or(0.5),
+            // A hurt trigger's harm comes every 0.2 s without a `wait` (gamex86.dll `0x10313e9f`).
+            delay: flag("wait").unwrap_or(if class == "trigger_hurt" { 0.2 } else { 0.5 }),
             keys: e.clone(),
             move_time: 1.,
             collider,
@@ -689,6 +714,10 @@ impl World {
     /// Where a named entity stands, for checks that look at it.
     pub fn origin_of(&self, name: &str) -> Option<Vec3> {
         self.lookup(name).map(|id| self.ents[id].origin)
+    }
+    /// Whether a named trigger is switched on (`triggerable`), for a drive that waits for it.
+    pub fn trigger_on(&self, name: &str) -> Option<bool> {
+        self.lookup(name).map(|id| self.ents[id].triggerable)
     }
     fn lookup(&self, name: &str) -> Option<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
@@ -840,12 +869,11 @@ impl World {
     /// `at`, `height` tall, standing in it. One with a `target` throws it there: in an arc that
     /// tops out at the target when the target is higher (as Quake 3's jump pads do), else
     /// straight at it. One without blows it the way its `angles` (or `angle`) face. Both at
-    /// the trigger's `speed`, 1000 without one (assumed). Its spawnflags (4, 16, 20 in the
-    /// maps) aren't read: everything is pushed, the player and characters alike (assumed, from
-    /// m4l1a, where the pushers in the lurkers' cubbies throw the lurkers out into the bay).
-    pub fn push_at(&self, at: Vec3, height: f32) -> Option<Push> {
+    /// the trigger's `speed`, 1000 without one (assumed). `who` is the kind of body
+    /// (`PLAYERS` or `CHARACTERS`): some push only characters, others all but them.
+    pub fn push_at(&self, at: Vec3, height: f32, who: u32) -> Option<Push> {
         self.ents.iter().find_map(|e| {
-            if e.removed || !e.triggerable || !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany") {
+            if e.removed || !e.triggerable || !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany") || e.answers_to() & who == 0 {
                 return None;
             }
             let (min, max) = e.volume?;
@@ -1571,6 +1599,18 @@ impl World {
             .filter(|(_, e)| !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
             .map(|(id, e)| (id, e.origin))
             .collect::<Vec<_>>();
+        // Script objects that were told to touch triggers, as boxes: their brushes, or 16 units
+        // round a placed model (assumed).
+        let objects = self
+            .ents
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.touches_triggers && !e.removed && e.is_script_object())
+            .map(|(id, e)| {
+                let (lo, hi) = e.model.and_then(|m| self.model_bounds.get(m)).copied().unwrap_or((Vec3::splat(-16.), Vec3::splat(16.)));
+                (id, e.origin + lo, e.origin + hi)
+            })
+            .collect::<Vec<_>>();
         for id in 0..self.ents.len() {
             let e = &self.ents[id];
             let Some((min, max)) = e.volume else { continue };
@@ -1587,15 +1627,18 @@ impl World {
             // Use triggers sit in walls and consoles, so they answer from arm's length.
             let reach = if uses { 64. } else { 15. };
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
-            // Inferred from the maps: a touch trigger's spawnflag 1 keeps the player out (the
-            // damage triggers on couplings and conduits carry it), and 8 lets characters set it
-            // off (consoles a teammate walks to, small doors creatures open).
-            let flags = e.key("spawnflags").and_then(|f| f.trim().parse::<i32>().ok()).unwrap_or(0);
-            let touch = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple");
-            let player_in = !(touch && flags & 1 != 0) && within(feet, reach);
+            let answers = e.answers_to();
+            let player_in = answers & PLAYERS != 0 && within(feet, reach);
             // A character's whole body counts too, as the player's does (a lurker thrown out of
             // its cubby crosses the thin trigger that breaks the cubby's grate in a frame or two).
-            let walker = if touch && flags & 8 != 0 { walkers.iter().find(|(_, at)| within(*at, 15.)).map(|(w, _)| *w) } else { None };
+            let touches = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_hurt");
+            let walker = if touches && answers & CHARACTERS != 0 { walkers.iter().find(|(_, at)| within(*at, 15.)).map(|(w, _)| *w) } else { None };
+            let object = if touches && answers & SCRIPT_OBJECTS != 0 {
+                objects.iter().find(|(_, lo, hi)| lo.cmple(max).all() && hi.cmpge(min).all()).map(|(o, ..)| *o)
+            } else {
+                None
+            };
+            let walker = walker.or(object);
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
             let in_and_out = e.class.eq_ignore_ascii_case("trigger_entryandexit");
@@ -1607,7 +1650,7 @@ impl World {
                 && ready
                 && gathered
                 && !e.triggers_on_death()
-                && if uses { using } else { !matches!(e.class.as_str(), "trigger_hurt" | "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
+                && if uses { using } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
             self.ents[id].inside = inside;
             if inside && !was_inside {
                 let touch = self.ents[id].on_touch.clone();
@@ -1630,6 +1673,18 @@ impl World {
                 if uses {
                     let thread = self.ents[id].on_use.clone();
                     self.start_thread(&thread, Some(id));
+                }
+                if self.ents[id].class == "trigger_hurt" {
+                    // One body each time, whichever touches it first; the player, when several
+                    // do (assumed). Its `dmg` key means nothing (gamex86.dll `0x10319c00`).
+                    let victim = if player_in && self.player_health > 0. { Some(self.player) } else { walker };
+                    if let Some(victim) = victim {
+                        let amount = self.ents[id].key("damage").and_then(|d| d.trim().parse::<f32>().ok()).unwrap_or(10.);
+                        let means = self.ents[id].key("damagetype").unwrap_or("crush").to_owned();
+                        if amount != 0. {
+                            self.hurt_at(victim, amount, None, &means, None);
+                        }
+                    }
                 }
                 self.fire(id);
             }
@@ -2642,6 +2697,12 @@ impl Binding<'_> {
                 world.ents[id].triggerable = false;
                 done
             }
+            // Players and characters touch triggers without being told; that one told not to
+            // stops isn't done (only m11l3b's boss is).
+            "touchtriggers" => {
+                world.ents[id].touches_triggers = a.is_none_or(|v| float(Some(v)) != 0.);
+                done
+            }
             "requiredentity" => {
                 world.ents[id].require(&text(a));
                 done
@@ -3218,16 +3279,70 @@ mod tests {
         let mut spot = ent("spot");
         spot.origin = vec3(0., 224., 12.);
         w.add_named(spot);
-        let Some(Push::Throw(v)) = w.push_at(Vec3::ZERO, 92.) else { panic!("no throw") };
+        let Some(Push::Throw(v)) = w.push_at(Vec3::ZERO, 92., PLAYERS) else { panic!("no throw") };
         // At the top of its arc over the target.
         let time = v.z / crate::movement::GRAVITY;
         assert!((v.y * time - 224.).abs() < 1. && v.x.abs() < 0.01, "{v}");
-        assert!(w.push_at(vec3(0., 0., 200.), 92.).is_none(), "above it");
+        assert!(w.push_at(vec3(0., 0., 200.), 92., PLAYERS).is_none(), "above it");
         w.ents[pad].keys.remove("target");
         w.ents[pad].keys.insert("angles".into(), "-15 270 0".into());
         w.ents[pad].keys.insert("speed".into(), "800".into());
-        let Some(Push::Blow(v)) = w.push_at(Vec3::ZERO, 92.) else { panic!("no blow") };
+        let Some(Push::Blow(v)) = w.push_at(Vec3::ZERO, 92., PLAYERS) else { panic!("no blow") };
         assert!((v.length() - 800.).abs() < 0.1 && v.y < -700. && v.z > 100., "{v}");
+        w.ents[pad].keys.insert("spawnflags".into(), "20".into());
+        assert!(w.push_at(Vec3::ZERO, 92., PLAYERS).is_none(), "only characters");
+        assert!(w.push_at(Vec3::ZERO, 92., CHARACTERS).is_some());
+    }
+    #[test]
+    fn a_triggers_spawnflags_say_whom_it_answers_to() {
+        let who = |class: &str, flags: &str| {
+            let mut e = ent("t");
+            e.class = class.into();
+            e.keys.insert("spawnflags".into(), flags.into());
+            e.answers_to()
+        };
+        assert_eq!(who("trigger_once", "0"), PLAYERS);
+        assert_eq!(who("trigger_multiple", "12"), CHARACTERS, "4 keeps the player out");
+        assert_eq!(who("trigger_multiple", "8.000000"), PLAYERS | CHARACTERS);
+        assert_eq!(who("trigger_once", "44"), CHARACTERS | SCRIPT_OBJECTS);
+        assert_eq!(who("trigger_multiple", "9"), 0, "1 leaves nothing to touch");
+        assert_eq!(who("trigger_changelevel", "1"), PLAYERS);
+        assert_eq!(who("trigger_hurt", "8"), PLAYERS);
+        assert_eq!(who("trigger_hurt", "4"), CHARACTERS);
+        assert_eq!(who("trigger_pushany", "4") & (PLAYERS | CHARACTERS), CHARACTERS);
+    }
+    #[test]
+    fn script_objects_set_off_their_triggers_once_told_to() {
+        let mut w = world();
+        let bridge = volume(&mut w, "trigger_once", "blow");
+        w.ents[bridge].keys.insert("spawnflags".into(), "36".into());
+        let mut e = ent("chewer");
+        e.class = "script_model".into();
+        let chewer = w.add(e);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert!(w.take_threads().is_empty(), "neither the player nor a thing not told to");
+        w.ents[chewer].touches_triggers = true;
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.take_threads(), [("blow".to_string(), Some(bridge))]);
+    }
+    #[test]
+    fn a_hurt_trigger_harms_whoever_stands_in_it() {
+        let mut w = world();
+        w.player_health = 100.;
+        let steam = volume(&mut w, "trigger_hurt", "");
+        w.ents[steam].delay = 0.2;
+        w.tick(0.1, vec3(500., 0., 0.), false);
+        assert_eq!(w.player_health, 100.);
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.player_health, 90., "10 without a `damage`");
+        w.tick(0.1, Vec3::ZERO, false);
+        assert_eq!(w.player_health, 90., "not again within its wait");
+        w.ents[steam].keys.insert("damage".into(), "5".into());
+        w.tick(0.2, Vec3::ZERO, false);
+        assert_eq!(w.player_health, 85.);
+        w.ents[steam].keys.insert("spawnflags".into(), "4".into());
+        w.tick(1., Vec3::ZERO, false);
+        assert_eq!(w.player_health, 85., "for characters only");
     }
     #[test]
     fn scripts_read_angles_from_0_to_360() {

@@ -344,17 +344,24 @@ none is available here yet.
   assumed). Not done: radar and the screen skins (`surface all +skin1`).
 - `trigger_EntryAndExit` starts its `entrythread` as the player comes in and its `exitthread` as
   they leave, and does nothing in between.
-- Touch triggers (`trigger_once`, `trigger_multiple`) read two spawnflags, inferred from how the
-  maps use them: 1 keeps the player from setting one off (the damage triggers on couplings and
-  conduits carry it) and 8 lets characters set it off (a console a teammate walks to, small doors
-  creatures open). The other bits (4, 16, 32) aren't read. A trigger with no health that is
+- A trigger's `spawnflags` turn over whom its class usually answers to: 4 the player, 8
+  characters, 32 script objects that were told `touchtriggers` (read from gamex86.dll
+  `0x1031422c`). Most classes start with the player alone, so 12 means characters only;
+  `trigger_hurt` and the push triggers start with both, so 4 on one spares the player. 1 on a
+  `trigger_once` or `trigger_multiple` leaves nothing to touch: scripts and damage set it off.
+  16 (projectiles) isn't read, and `touchtriggers 0` doesn't stop a character.
+- `trigger_hurt` harms one body in it every `wait` seconds (0.2 without one) by its `damage` (10
+  without one; `dmg` means nothing) of its `damagetype` (`crush` without one). The player comes
+  first when several stand in it, and armour and the skill level soften it (all assumed).
+- A trigger with no health that is
   marked `destructible` or `triggerondamage` (by the map or a script) goes off at the first hit.
   A character sets one off with its whole body (15 units round its origin, as the player).
-- Push triggers (`trigger_push`, `trigger_pushany`) push the player and characters alike. One
+- Push triggers (`trigger_push`, `trigger_pushany`) push whoever their
+  spawnflags let them (above). One
   with a `target` and no `speed` throws them in an arc that tops out at the target, as Quake 3's
   jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
   blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
-  `speed` it is 1000 (assumed); spawnflags aren't read. Thrown characters fly under gravity
+  `speed` it is 1000 (assumed). Thrown characters fly under gravity
   until they land (m4l1a's cubby lurkers). `suicide` kills the character it is aimed at;
   `hurt <amount>` and `kill` hurt or kill whatever they are aimed at, the player included
   (m4l1a's air supply).

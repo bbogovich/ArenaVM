@@ -71,9 +71,11 @@ quad (`alien-type3-quad.tik`). Many fly in from `func_spawn` launchers via `glob
   ignores. The script suggests that killing the quad therefore never shows the pipe fracture, so the
   street never opens and the exit cannot be reached. The same ignored call is used for the civilians'
   `attrexian_killThread` and the man-trap aliens' `checkCityManTrapAliensKilled`.
-- `touchtriggers`, `followcombatrange`, `setbloodmodel`, `endpath`, `key`, `openportal`,
-  `playerviewangles`, `watch` and `weather` are counted as not implemented; rain is not shown.
+- At the time of that check `followcombatrange`, `setbloodmodel`, `endpath`, `key`, `openportal`,
+  `playerviewangles`, `watch` and `weather` were counted as not implemented (`weather` has been since).
 - Not tested by hand.
+- December 2026, staged (the attack trigger switched on in a save): the two flying chewers reach the
+  bridge and `bridgeExplode_Blow` runs, with its blasts and earthquake. Before, nothing blew it up.
 
 ## Sources
 

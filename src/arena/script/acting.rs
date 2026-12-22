@@ -1260,7 +1260,7 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
         let thrown = actor.thrown;
         let velocity = match thrown {
             Some(v) => v,
-            None => match world.push_at(origin, BODY_CENTER.z * 2.) {
+            None => match world.push_at(origin, BODY_CENTER.z * 2., super::world::CHARACTERS) {
                 Some(super::world::Push::Throw(v)) => v,
                 Some(super::world::Push::Blow(v)) => {
                     let to = origin + (v.truncate() * dt).extend(0.);

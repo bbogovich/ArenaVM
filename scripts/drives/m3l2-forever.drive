@@ -35,7 +35,9 @@ go -600 2064
 fire 2
 go -1100 2064
 fire 2
-go -1104 2300
+go -1090 2325
+face -1048 2380 64
+use
 wait 1
 go -1104 2500
 fire 2
@@ -49,7 +51,12 @@ go 30 2940
 fire 2
 go 40 3356
 fire 2
-go -100 3356
+# The ship's small doors open by themselves for its crew and creatures alone; the player uses the
+# panel beside each.
+go -75 3370
+face -112 3412 64
+use
+wait 1
 go -200 3356
 wait 1
 go -340 3356
@@ -92,6 +99,9 @@ free
 wait 12
 go -1248 3808
 go -1352 3856
+face -1408 3868 68
+use
+wait 1
 go -1424 3784
 fire 1
 go -1872 3744
@@ -106,6 +116,10 @@ go -1680 2920
 go -1100 2920
 go -1104 2700
 fire 1
+go -1115 2465
+face -1160 2412 64
+use
+wait 1
 go -1104 2400
 go -1104 2200
 go -1104 2064
@@ -129,13 +143,19 @@ go -2352 1536
 fire 1
 go -2352 1344
 fire 1
-go -2392 1000
+go -2405 1005
+face -2448 964 64
+use
+wait 1
 go -2392 900
 fire 1
 go -2344 816
 fire 1
 go -1864 800
-go -1720 752
+go -1720 742
+face -1680 696 64
+use
+wait 1
 go -1640 752
 go -1536 768
 fire 1
@@ -150,13 +170,19 @@ free
 wait 3
 go -1296 848
 go -1536 760
-go -1640 752
+go -1610 765
+face -1648 808 64
+use
+wait 1
 go -1720 752
 fire 1
 go -1864 800
 go -2344 816
 fire 2
-go -2392 900
+go -2380 890
+face -2336 932 64
+use
+wait 1
 go -2392 1000
 fire 2
 go -2352 1344
@@ -202,6 +228,9 @@ fire 2
 go -1872 3744
 fire 2
 go -1424 3784 scene
+face -1356 3784 68
+use
+wait 1
 go -1352 3856 scene
 go -1384 3828 scene
 skip

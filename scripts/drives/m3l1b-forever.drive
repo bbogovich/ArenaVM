@@ -14,7 +14,10 @@ wait 2
 go -800 1780
 go -1300 1780
 go -1300 2188
-face -1416 2188 60
+# The lounge's door opens by itself for the crew alone; the player uses the panel beside it. The
+# hall on north burns: walking on into the fire kills.
+go -1345 2210
+face -1396 2242 68
 use
 wait 2
 go -1500 2188
@@ -33,9 +36,10 @@ go -800 3392
 go -460 3392
 wait 3
 # The team stays at the Jefferies tube entrance; down its ladder and through the tubes alone.
-face -460 3256 70
+go -485 3310
+face -518 3270 68
 use
-wait 2
+wait 1
 go -460 3200
 go -460 3040
 climb -460 2990 -440
@@ -69,15 +73,16 @@ wait 2
 go 900 1790
 go 1450 1790
 go 1450 2188
-face 1640 2188 60
+go 1575 2165
+face 1620 2134 68
 use
-wait 2
-go 1550 2188
+wait 1
 go 1800 2188
 go 1800 2956
-face 1640 2956 60
+go 1700 2970
+face 1660 3010 68
 use
-wait 2
+wait 1
 go 1504 2956
 wait 2
 go 1504 3392
@@ -89,12 +94,14 @@ fire 3
 go 700 3392
 fire 2
 go 450 3392
-wait 3
-go 358 3392
-wait 12
-face 392 3392 70
+wait 15
+go 440 3405
+face 404 3448 68
 use
-wait 3
+wait 1
+go 345 3392
+# The team's fight behind the west door has to have started before the power is back.
+wait 12
 # The engineering console restores power and opens the west door on the team's two attackers.
 go 250 3392
 go 200 3550
@@ -107,7 +114,11 @@ weapon 3
 go 150 3450
 go 0 3392
 fire 3
-go -150 3392
+go -105 3405
+face -148 3446 68
+use
+wait 1
+go -215 3392
 fire 3
 go -300 3392
 fire 3
@@ -115,11 +126,18 @@ fire 3
 wait 4
 skip
 free
-# The Picard scene leaves the player by engineering's north side; the turbolift's power unit
-# is below the deck next to it.
-go 250 3800
-go 250 3450
-go 300 3392
+# Back through engineering by the panel on this side of the door; the turbolift's power unit is
+# below the deck beyond it.
+go -215 3380
+face -172 3338 68
+use
+wait 1
+go 0 3392
+go 250 3392
+go 335 3380
+face 380 3338 68
+use
+wait 1
 go 450 3392
 go 900 3392
 go 1170 3392
@@ -128,9 +146,10 @@ go 1170 4204
 go 1170 4500
 wait 3
 go 1250 4204
-face 1310 4204 70
+go 1250 4190
+face 1292 4150 68
 use
-wait 2
+wait 1
 go 1450 4204
 go 1530 4204
 climb 1560 4204 -200
@@ -143,7 +162,10 @@ hold 12
 wait 4
 go 1530 4204
 climb 1560 4204 0
-go 1450 4204
+go 1365 4215
+face 1328 4258 68
+use
+wait 1
 go 1250 4204
 go 1170 4500
 go 1190 4600

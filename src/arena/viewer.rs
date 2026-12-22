@@ -544,7 +544,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             };
             player.gravity = level.world.gravity;
             // A push trigger throws the player toward its target, or carries them along.
-            match level.world.push_at(player.feet, height) {
+            match level.world.push_at(player.feet, height, super::script::world::PLAYERS) {
                 Some(Push::Throw(v)) if level.world.vehicle.is_none() => player.knockback(v - player.velocity),
                 Some(Push::Blow(v)) if level.world.vehicle.is_none() => {
                     let along = v.normalize_or_zero();

@@ -80,6 +80,8 @@ pub struct EntState {
     pub solid: bool,
     pub removed: bool,
     pub triggerable: bool,
+    #[serde(default)]
+    pub touches_triggers: bool,
     pub thread: String,
     pub on_use: String,
     pub on_touch: String,
@@ -230,6 +232,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 solid: e.solid,
                 removed: e.removed || e.class == "viewmodel" || e.class == "playerbody" || held.contains(&id),
                 triggerable: e.triggerable,
+                touches_triggers: e.touches_triggers,
                 thread: e.thread.clone(),
                 on_use: e.on_use.clone(),
                 on_touch: e.on_touch.clone(),
@@ -397,6 +400,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.solid = state.solid;
         e.removed = state.removed;
         e.triggerable = state.triggerable;
+        e.touches_triggers = state.touches_triggers;
         e.thread.clone_from(&state.thread);
         e.on_use.clone_from(&state.on_use);
         e.on_touch.clone_from(&state.on_touch);

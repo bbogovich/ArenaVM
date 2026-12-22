@@ -23,6 +23,9 @@ go -4300 8810 jump
 go -4225 8805 jump
 go -4160 8820 jump
 go -4090 8900
+# Three steam vents cross the pipes: past the first as it stops, then straight on. Waiting at the
+# others spoils the jumps, as the swarm below pushes the player about; a burst costs 15 health.
+off steamHurt1
 go -3950 8900
 go -3880 8912
 go -3760 8920

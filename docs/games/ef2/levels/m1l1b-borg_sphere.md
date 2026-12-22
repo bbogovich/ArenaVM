@@ -82,7 +82,7 @@ from `m1l1a`.
   walks into the `trigger_changelevel`; `m1l1c-borg_sphere` loads at 215 s.
 - Engine faults fixed on the way: Chell's console trigger (`seq_chang_elevator_chell_console`,
   spawnflags 12) answers only to characters, and ArenaVM's triggers answered only to the player
-  (now spawnflag 8 lets characters set a touch trigger off, 1 keeps the player out); and the
+  (now 12 means characters and not the player, as gamex86.dll reads it); and the
   damage triggers on the plasma conduits have no health, only `destructible` or a script's
   `triggerondamage`, which ArenaVM didn't read, so shots did nothing (now any hit sets them off).
 

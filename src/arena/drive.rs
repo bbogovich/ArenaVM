@@ -17,6 +17,7 @@
 //! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
+//! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
@@ -37,6 +38,7 @@ enum Step {
     Fire(f32, u8, bool),
     Weapon(usize),
     Wait(f32),
+    Off(String),
     Free(f32),
     Skip,
     Level(String),
@@ -89,6 +91,8 @@ pub struct Drive {
     elapsed: f32,
     free: f32,
     started: bool,
+    /// The trigger an `off` waits for has been seen on.
+    was_on: bool,
     /// Getting past what holds the player up in a `go`.
     stuck_from: Vec3,
     stuck_clock: f32,
@@ -127,7 +131,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None, tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None, tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -256,6 +260,15 @@ impl Drive {
                 true
             }
             Step::Wait(s) => self.elapsed >= *s,
+            Step::Off(name) => {
+                let on = seen.world.trigger_on(name);
+                self.was_on |= on == Some(true);
+                let over = self.elapsed > 30.;
+                if on.is_none() || over {
+                    println!("drive: '{name}' {}", if over { "didn't turn off in 30 s" } else { "isn't there" });
+                }
+                on.is_none() || over || (self.was_on && on == Some(false))
+            }
             Step::Skip => {
                 if !seen.world.skip_thread.is_empty() && (seen.world.cinematic || seen.world.frozen) {
                     out.skip = true;
@@ -307,6 +320,7 @@ impl Drive {
         }
         if done {
             self.at += 1;
+            self.was_on = false;
             self.elapsed = 0.;
             self.free = 0.;
             self.started = false;
@@ -393,6 +407,7 @@ fn parse(line: &str) -> Option<Step> {
         "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch")),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
+        "off" => Step::Off(words.get(1)?.to_string()),
         "skip" => Step::Skip,
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),

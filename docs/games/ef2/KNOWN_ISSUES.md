@@ -295,7 +295,15 @@ Each level note has its own status section with what its staged check showed.
   flares show (`flare.rs`): seen on a Borg's eyepiece in m1l1a and m5l2b's tripwires, not yet on Romulan
   rifles or `fx-sun`. Assumed: they fade out over 2,048 units, their size is a share of the screen's
   height, and one on a character shows only while it points at the view. Not done: the flares of `dlight`
-  lines, `fullfade`, and flares inside sky rooms. m5l2b's armed tripwire beams hurt (`traceattack`).
+  lines, `fullfade`, and flares inside sky rooms, and effects whose
+  particles are effects themselves (`fx-electricitymesh-wide`, three over m5l2b's pit). m5l2b's armed tripwire beams hurt (`traceattack`).
+- Fixed (December 2026): triggers' `spawnflags` were guessed wrongly. About 110 touch triggers meant for
+  characters answered to the player too (the USS Dallas's small doors opened by themselves, where the player
+  should use the panel beside them), 58 push volumes pushed the player that shouldn't, triggers for flying
+  script objects never went off (m7l1a's bridge, seen blowing up in a staged run) and `trigger_hurt` did no
+  harm. Flames, steam and burning halls now hurt: 10 every 0.2 s unless the map says otherwise. The drives for
+  m2l2, m3l1b, m3l2 and m4l1a wait for the jets and use the panels. Not done: projectiles setting off or being
+  pushed by triggers, and `touchtriggers 0` (m11l3b's boss).
 - Fixed (December 2026): `trigger_EntryAndExit` never ran its `entrythread` or `exitthread` (20 in eight levels:
   m5l2b's and m10l2a's room groups, shuttle doors on deck 7 and in m8l1a, m3l1a's door panels, m11l2a's last
   lift). Seen in m5l2b, whose tripwires now arm and kill in half a second; the others not watched.

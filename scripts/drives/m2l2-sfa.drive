@@ -41,8 +41,14 @@ wait 12
 report 14
 go 3600 -420 crouch
 go 3738 -426 crouch
-# The vent: flame jets cycle 3 s on, 4 s off, crossed crouching.
+# The vent: three flame jets on cycles of their own, each crossed crouching as it dies down.
 go 3920 -420 crouch
+go 3920 -290 crouch
+off triggerVentShaft1_FirePuzzle1_Hurt
+go 3920 -58 crouch
+off triggerVentShaft1_FirePuzzle2_Hurt
+go 3920 214 crouch
+off triggerVentShaft1_FirePuzzle3_Hurt
 go 3920 540 crouch
 go 4330 540 crouch
 go 4330 900 crouch
