@@ -30,7 +30,7 @@ fire 3
 go 30 1900
 fire 4
 fire 4
-go 30 2064
+go 10 2040
 go -600 2064
 fire 2
 go -1100 2064
@@ -135,7 +135,9 @@ go -1640 752
 go -1536 768
 fire 1
 go -1296 848
-go -1296 760
+# Use reaches 64 units: stand well inside that, and still.
+go -1296 745
+wait 0.5
 face -1296 691 86
 use
 wait 3
@@ -169,8 +171,12 @@ go -2112 2272
 fire 1
 go -1948 2476
 fire 2
+# Passing x -1896 lets five aliens in: meet them with the wall behind.
+go -1870 2490
+go -1948 2476
+fire 5
 go -1652 2540
-fire 2
+fire 3
 go -1580 2700
 go -1580 2760
 wait 1
