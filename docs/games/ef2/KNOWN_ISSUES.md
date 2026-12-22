@@ -310,6 +310,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): lights that scripts switch, fade or make flicker (24 or so maps) were missing altogether.
   Terrain and other surfaces lit by vertex still don't change with them.
 - Fixed (December 2026): muzzle flashes, projectiles and effects lit nothing around them.
+- Fixed (December 2026): a player something solid moved into, or turned solid around, could be stuck for good
+  (once in m3l1a, at the gravity unit, probably in one long frame). They are pushed out now.
 - Fixed (December 2026): bits thrown out by hurt and dying creatures, impacts and explosions were flat squares of
   their model's texture, and gave off no spray of their own. They are drawn as their models now, always at
   full brightness; the marks they leave where they bounce (`bouncedecal`) aren't done.

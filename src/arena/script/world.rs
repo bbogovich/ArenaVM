@@ -34,6 +34,9 @@ pub struct PathNode {
     pub thread: String,
 }
 
+/// The furthest a body is pushed out of something solid at once: about its own width (assumed).
+const PUSH_OUT: f32 = 40.;
+
 /// A moving light an entity carries (`lightOn`, `lightRadius`, `lightRed`...).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Lamp {
@@ -1004,6 +1007,12 @@ impl World {
             return lift;
         }
         Vec3::ZERO
+    }
+    /// Where a body at `feet` that something solid has moved into, or turned solid around, is pushed
+    /// to: out of it the shortest way there is `room`. Without this it would be stuck there for good.
+    pub fn pushed_out(&self, feet: Vec3, room: impl Fn(Vec3) -> bool) -> Option<Vec3> {
+        let ways = self.colliders().into_iter().filter_map(|c| c.separate_body(feet, PUSH_OUT));
+        ways.filter(|to| *to != feet && room(*to)).min_by(|a, b| a.distance(feet).total_cmp(&b.distance(feet)))
     }
     /// How far something standing at `feet` is still to be carried by what it stands on: the
     /// rest of that platform's motion under way (or of the platform it is bound to). A save
@@ -3262,6 +3271,21 @@ mod tests {
         let cab_top = w.ents[cab].origin.z;
         assert!((w.ride_remaining(vec3(132., 0., cab_top)).z - (1000. - up)).abs() < 0.01);
         assert_eq!(w.ride_remaining(vec3(300., 0., up)), Vec3::ZERO);
+    }
+    /// m3l1a's gravity unit slid over the player in one long frame, who then never got out.
+    #[test]
+    fn a_body_something_solid_has_moved_into_is_pushed_out_where_there_is_room() {
+        let mut w = world();
+        let unit = w.add(ent("unit"));
+        w.ents[unit].solid = true;
+        w.ents[unit].collider = Some(Collider::box_bounds(vec3(-40., -40., -60.), vec3(40., 0., 60.)));
+        let inside = vec3(0., 7., -36.);
+        let to = w.pushed_out(inside, |_| true).unwrap();
+        assert!((to.y - 15.).abs() < 0.1 && to.x == 0. && to.z == -36., "{to}");
+        assert_eq!(w.pushed_out(inside, |_| false), None, "never into a wall");
+        assert_eq!(w.pushed_out(vec3(0., 20., -36.), |_| true), None, "clear of it already");
+        w.ents[unit].solid = false;
+        assert_eq!(w.pushed_out(inside, |_| true), None);
     }
     #[test]
     fn queued_moves_add_up_and_take_the_set_time() {

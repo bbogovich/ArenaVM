@@ -749,6 +749,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             // frame, under one riding it, is where it has moved to.
             if level.world.collision_dirty {
                 apply_collision(&mut level);
+                let body = if crouched { crate::games::active().crouched_body } else { crate::games::active().body };
+                let solid = &level.scene.world;
+                if let Some(player) = level.player.as_mut().filter(|p| !flying && !solid.room_for(p.feet, body)) {
+                    if let Some(to) = level.world.pushed_out(player.feet, |at| solid.room_for(at, body)) {
+                        player.feet = to;
+                    }
+                }
             }
             let cluster = level.scene.map.visibility.cluster(viewer, &level.scene.map.planes);
             crate::arena::script::fx::look(&mut level.world, |min, max| level.scene.map.visibility.bounds(cluster, min, max));
