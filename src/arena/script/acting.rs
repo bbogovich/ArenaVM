@@ -201,6 +201,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         actor.health = health;
         actor.max_health = health;
     }
+    if super::adapt::adapts(&actor) {
+        world.adaptive_appeared();
+    }
     let rest = clip.map(str::to_owned).filter(|c| rig.clips.contains_key(&c.to_ascii_lowercase()));
     let rest = rest.or_else(|| actor.rest_clip());
     actor.hold = None;
@@ -944,6 +947,9 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     for (effect, at) in std::mem::take(&mut world.bursts) {
         super::fx::burst(world, assets, &effect, at, Vec3::Z);
     }
+    for shield in std::mem::take(&mut world.shields) {
+        super::fx::shield(world, shield);
+    }
     run_spawners(world, assets);
     super::arsenal::tick_flying(world, assets, solid, dt);
     super::arsenal::tick_pickups(world, assets);
@@ -1356,7 +1362,10 @@ impl World {
         };
         let was_alive = actor.health > 0.;
         let asked = amount;
-        let amount = self.modified(&actor, amount, from, means);
+        let mut amount = self.modified(&actor, amount, from, means);
+        if super::adapt::adapts(&actor) {
+            amount = self.through_adaptive(&actor, target, amount, from, means, point);
+        }
         if !actor.immortal {
             actor.health -= amount;
         }

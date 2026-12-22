@@ -635,6 +635,14 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
     }
     world.arsenal.mode = mode;
     let view = world.arsenal.view_ent;
+    // A broken weapon plays its firing clip's `_broken` twin and nothing leaves it (gamex86.dll
+    // `0x10346998`).
+    if world.broken.contains(&weapon.name) {
+        let clip = if mode == 0 { "fire_broken" } else { "alternatefire_broken" };
+        let length = play_view(world, assets, view, &[clip], false);
+        world.arsenal.ready_at = world.time + length.max(0.3);
+        return;
+    }
     let empty = if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" };
     if !world.arsenal.can_pay(spec) {
         if reload_view(world, assets) {
@@ -1279,6 +1287,27 @@ mod tests {
         assert_eq!(a.ammo["fed"], 30);
         assert!(!a.give(rifle()), "a second one only adds ammunition");
         assert_eq!(a.ammo["fed"], 80);
+    }
+
+    #[test]
+    fn a_broken_weapon_fires_nothing_until_it_is_mended() {
+        let mut w = World::default();
+        w.world_object = w.add_named(Ent { name: "world".into(), class: "worldspawn".into(), ..Default::default() });
+        w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        w.arsenal.give(rifle());
+        w.arsenal.select("rifle");
+        let mut assets = Assets::fixture();
+        let on = w.world_object;
+        let mut tell = |w: &mut World, name: &str| {
+            use super::super::vm::Host;
+            Binding { world: w, assets: &mut assets }.command(None, Some(on), name, &[Value::Str("Rifle".into())]);
+            pull_trigger(w, &mut assets, None, 0);
+            w.time += 5.;
+        };
+        tell(&mut w, "addbroken");
+        assert_eq!((w.arsenal.shots, w.arsenal.loaded()), (0, 20));
+        tell(&mut w, "removebroken");
+        assert_eq!((w.arsenal.shots, w.arsenal.loaded()), (1, 15));
     }
 
     #[test]

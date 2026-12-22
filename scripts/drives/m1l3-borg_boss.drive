@@ -2,7 +2,7 @@
 # ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m1l3-borg_boss.drive
 # Skips the opening scene, takes the i-mod (weapon 4) and fires at the boss, which ARENAVM_AIM
 # keeps in view, until it falls; skips the closing scene into m2l0. The boss's adaptive armour
-# isn't modelled, so the arena's nodes aren't needed (see the level note).
+# never learns the i-mod, so the arena's nodes aren't needed (see the level note).
 skip
 free
 weapon 4

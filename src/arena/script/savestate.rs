@@ -157,6 +157,12 @@ pub struct Save {
     /// game is saved on arriving.
     #[serde(default)]
     pub start_threads: Vec<(String, Option<usize>)>,
+    /// What the Borg have learnt of the player's weapons on this level.
+    #[serde(default)]
+    pub adaption: super::adapt::Adaption,
+    /// Weapons that don't work on this level.
+    #[serde(default)]
+    pub broken: std::collections::BTreeSet<String>,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -279,6 +285,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         kept: BTreeMap::new(),
         flags: Default::default(),
         start_threads: world.start_threads.clone(),
+        adaption: world.adaption.clone(),
+        broken: world.broken.clone(),
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -308,6 +316,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     }
     world.level_vars.clear();
     world.game_vars = save.game_vars.clone();
+    world.adaption.clone_from(&save.adaption);
+    world.broken.clone_from(&save.broken);
     world.secrets = save.secrets.clone();
     world.secret_areas = save.secret_areas;
     world.branch.clone_from(&save.branch);

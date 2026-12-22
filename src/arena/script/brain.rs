@@ -587,6 +587,7 @@ impl Context<'_> {
                     self.enter(true, map, a);
                 }
             }
+            "cleararmoradaptions" => self.world.clear_adaption(),
             "useactorweapon" => self.actor.weapon = a.to_ascii_lowercase(),
             "cleartorsoanim" | "resettorso" => self.actor.torso = None,
             "headwatchtarget" => {

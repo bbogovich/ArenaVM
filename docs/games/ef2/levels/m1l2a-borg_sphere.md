@@ -91,8 +91,8 @@ branch.
   can't take either `trigger_changelevel` exit on this map.
 - ArenaVM ignores `spawnspot` and does not appear to run a start point's `thread`, so
   `initializeObjectives` doesn't run at start here. That fits no objective showing in the check.
-- Not implemented and counted by the script check: the AI `flags` command, `stopsound`,
-  `addbroken` (so the i-mod is not actually blocked), `watch`.
+- Not implemented and counted by the script check: `watch`. `addbroken` works since December 2026:
+  the i-mod malfunctions until the node is destroyed.
 - Script trace: `ARENAVM_TRACE=m1l2a-borg_sphere`; one camera cued, no fighting in 90 s.
 
 ## Sources

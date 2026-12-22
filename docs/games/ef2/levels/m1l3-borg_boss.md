@@ -87,9 +87,8 @@ names exist; the terminals above are separate terminal entities.
 - November 2026, real game loop (`ARENAVM_AIM=1`, `scripts/drives/m1l3-borg_boss.drive`): after
   the opening scene, about 120 shots of the i-mod kill the boss in 15 s; the nodes and panels
   are never needed, the closing scene plays and the level changes to `m2l0-sfa`. The boss's
-  definition gives it `armor "AdaptiveArmor"`, which ArenaVM doesn't model, and its i-mod
-  resistance is commented out, so nothing slows the i-mod down. How adaptive armour behaves
-  isn't in the data (no `gameplay.gdb` entry), so the fight is not yet the game's.
+  adaptive armour (modelled since December 2026) never learns the i-mod, and its i-mod
+  resistance is commented out, so nothing slows the i-mod down. The route still finishes.
 - November 2026: the opening scene stalled because a turn to an angle past 180 (`turntoangle
   280`) never counted as finished; fixed. The staged check now runs the scene, shows and
   completes `DestroyBoss`, and ends to `m2l0-sfa` at 127 s. The bullets below are from before.

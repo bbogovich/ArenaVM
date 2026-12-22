@@ -187,7 +187,7 @@ pub struct World {
     by_name: BTreeMap<String, Vec<usize>>,
     pub player: usize,
     cam_object: usize,
-    world_object: usize,
+    pub(super) world_object: usize,
     pub time: f32,
     pub frozen: bool,
     pub cinematic: bool,
@@ -247,6 +247,11 @@ pub struct World {
     pub spawn_requests: Vec<usize>,
     /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
     pub(super) bursts: Vec<(String, Vec3)>,
+    /// What the Borg have learnt of the player's weapons, and the shields to show for it.
+    pub adaption: super::adapt::Adaption,
+    pub(super) shields: Vec<super::adapt::Shield>,
+    /// Weapons that don't work on this level (`$world.addbroken`), as the I-Mod while it is jammed.
+    pub broken: std::collections::BTreeSet<String>,
     pub deaths: Vec<(usize, Option<String>)>,
     pub arsenal: super::arsenal::Arsenal,
     pub objectives: super::objectives::Objectives,
@@ -2270,6 +2275,14 @@ impl Binding<'_> {
                 done
             }
             // Tricorder view modes: which the player may use, and what shows only in one.
+            "addbroken" => {
+                world.broken.insert(text(a).to_ascii_lowercase());
+                done
+            }
+            "removebroken" => {
+                world.broken.remove(&text(a).to_ascii_lowercase());
+                done
+            }
             "addavailableviewmode" => {
                 let mode = text(a).to_ascii_lowercase();
                 if !world.view_modes.contains(&mode) {

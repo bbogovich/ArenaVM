@@ -610,6 +610,35 @@ pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3
     });
 }
 
+/// The patch of shield that stops a hit on adaptive armour, facing where it came from. Drawn flat
+/// with the shader of one of the three `fx-borg-sheild` models, at about their size (assumed); the
+/// fade is assumed too.
+pub fn shield(world: &mut World, shield: super::adapt::Shield) {
+    let now = world.time;
+    world.fx.particles.push(Particle {
+        shader: format!("textures/borg/sheild-0{}", macroquad::rand::gen_range(1, 4)),
+        at: shield.at,
+        velocity: Vec3::ZERO,
+        accel: Vec3::ZERO,
+        born: now,
+        dies: now + shield.life,
+        scale: 28.,
+        scale_rate: 0.,
+        scale_updown: false,
+        alpha: 1.,
+        color: Vec3::ONE,
+        fade_after: Some(shield.life * 0.5),
+        fade_in: 0.,
+        roll: macroquad::rand::gen_range(0., 360.),
+        roll_rate: 0.,
+        facing: Some(shield.toward),
+        link: None,
+        bounce: None,
+        absolute: true,
+        overlay: false,
+    });
+}
+
 fn owner_frame(world: &World, owner: Owner, tag: Option<&str>) -> Option<Frame> {
     match owner {
         Owner::Ent(id) => {
