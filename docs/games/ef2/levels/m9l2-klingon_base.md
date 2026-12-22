@@ -78,8 +78,8 @@ No secrets or golden starships in this map.
   test run shows it fighting from the end of the intro, its arms shooting (10 a hit): a player who
   stands still is dead 5 s later. The vent, the repair state and the later phases aren't watched.
   A bolt that hits bursts at the player's eyes and whitens most of the screen for about a second; the
-  effect's data is followed, but it hasn't been compared with the game. The rig's own gun was seen
-  firing its beam to one side and hit nothing.
+  effect's data is followed, but it hasn't been compared with the game. The rig's own gun
+  (`StationaryFireCombat`: aim, then fire for 1.5 to 2 s) lands 5 or 6 bullets of 0.5 in that time.
   `setmyarmormultiplier` isn't handled; the data only ever sets it to 1.
 - Whether the rig's state machine reaches its stage conditions in ArenaVM, so that the phase
   threads run, was not checked. ARENAVM.md notes that bosses depending on unimplemented AI

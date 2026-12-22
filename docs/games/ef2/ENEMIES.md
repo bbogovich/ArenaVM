@@ -193,6 +193,11 @@ spread` events (gamex86.dll `0x100c06f0`, December 2026): fired from the tag at 
 at the event's speed or else the projectile's, turned aside by `offset` degrees, and lobbed if
 `arc`. `lead` aims ahead of the player only; other characters' speed isn't kept.
 
+A streaming weapon (`loopfire`, and `every shoot` in its firing clip) fires a bullet every server
+frame, 20 a second, for as long as the clip it was set firing in goes on (December 2026; that the
+clip's end stops it is assumed). The tetryon guns of the Klingon boss, in the rig and on foot, and
+the bridge crew's phasers in m6 are the only ones characters are given. Only the rig's is watched.
+
 Other gaps that apply to every enemy:
 
 - Pain reactions are mostly missing: `PAIN`-type conditions are true only after a hit, and

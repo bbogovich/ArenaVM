@@ -39,6 +39,9 @@ pub struct Weapon {
     pub melee: bool,
     /// How long its own firing clip runs: it can't fire again until that ends.
     pub refire: f32,
+    /// Held, it fires on every server frame (`loopfire`, and `every shoot` in its firing clip):
+    /// the phasers and the tetryon guns.
+    pub stream: bool,
     pub hold: super::brain::Hold,
 }
 
@@ -70,6 +73,9 @@ pub fn weapon_info(world: &mut World, assets: &mut Assets, actor: &Actor) -> Opt
     }
     None
 }
+
+/// The game's server runs 20 frames a second.
+const SERVER_FRAME: f32 = 0.05;
 
 fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
     let text = crate::arena::models::expand(assets, path).ok()?;
@@ -113,6 +119,12 @@ fn read_weapon(assets: &mut Assets, path: &str) -> Option<Weapon> {
     let shooting = found.clips.iter().find(|(_, clip)| clip.events.iter().any(|e| e.command == "shoot")).map(|(name, _)| name.clone());
     if let (Some(name), Ok(Some(rig))) = (shooting, Rig::load(assets, path)) {
         weapon.refire = rig.clip(assets, &name).map_or(0., |a| a.duration());
+    }
+    let every = found.clips.iter().any(|(_, clip)| clip.events.iter().any(|e| e.command == "shoot" && e.when == actors::rig::When::Every));
+    let looped = found.server.iter().any(|(command, args)| command == "modeset" && matches!(args.as_slice(), [mode, key, ..] if mode.eq_ignore_ascii_case("mode1") && key.eq_ignore_ascii_case("loopfire")));
+    if every && looped {
+        weapon.stream = true;
+        weapon.refire = SERVER_FRAME;
     }
     (!weapon.name.is_empty()).then_some(weapon)
 }
@@ -1116,6 +1128,9 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         let events = think(world, assets, solid, id, &mut actor, dt);
         for event in &events {
             apply_event(world, assets, id, &mut actor, solid, event);
+        }
+        if actor.stream.is_some() {
+            super::brain::stream(world, assets, solid, id, &mut actor);
         }
         end_clip_loop(world, id, &mut actor);
         let e = &world.ents[id];
@@ -2267,6 +2282,61 @@ mod tests {
         w.ents[boss].removed = true;
         hang(&mut w);
         assert!(w.ents[arms[1]].removed);
+    }
+    #[test]
+    fn a_stationary_fighter_aims_fires_for_its_time_and_is_done() {
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        w.ents[w.player].origin = vec3(500., 0., 0.);
+        let map = "state START\n{\n behavior StationaryFireCombat ( \"aim\" , \"\" , \"shoot\" , \"\" , \"idle\" , 1.0 , 1.0 , 0.5 , 0.5 )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("aim", 4), ("shoot", 4)], "enemy", Some(map));
+        let player = w.player;
+        w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = Some(player);
+        let (mut aiming, mut firing) = (0., 0.);
+        for _ in 0..60 {
+            w.time += 0.05;
+            tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
+            match w.ents[id].actor.as_ref().unwrap().body.as_ref().map_or("", |t| t.name.as_str()) {
+                "aim" => aiming += 0.05,
+                "shoot" => firing += 0.05,
+                _ => {}
+            }
+            let brain = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
+            if brain.master.as_ref().is_some_and(|l| l.map.states[l.state].name.eq_ignore_ascii_case("done")) {
+                assert!((0.9..1.2).contains(&aiming) && (0.4..0.7).contains(&firing), "aimed {aiming}, fired {firing}");
+                return;
+            }
+        }
+        panic!("never done: aimed {aiming}, fired {firing}");
+    }
+    #[test]
+    fn a_streaming_weapon_fires_on_until_its_clip_ends() {
+        let mut w = World::default();
+        let mut assets = crate::assets::Assets::fixture();
+        for (name, at) in [("player", vec3(200., 0., 0.)), ("drone", Vec3::ZERO)] {
+            w.add_named(Ent { name: name.into(), class: name.into(), origin: at, rotation: Quat::IDENTITY, ..Default::default() });
+        }
+        let phaser = Weapon { name: "phaser".into(), damage: 0.5, range: 2500., refire: SERVER_FRAME, stream: true, ..super::super::brain::default_weapon() };
+        w.weapons.insert("models/weapons/phaser.tik".into(), Some(Rc::new(phaser)));
+        let mut actor = Actor::new(Rc::new(Rig::fixture(&[("idle", 4), ("fire", 40)])), 1.);
+        actor.brain = Some(Box::new(super::super::brain::Brain::new()));
+        (actor.weapon, actor.weapons) = ("phaser".into(), vec!["models/weapons/phaser.tik".into()]);
+        actor.play(&mut assets, "fire", true);
+        actor.brain.as_mut().unwrap().enemy = Some(0);
+        assert!(super::super::brain::fire(&mut w, &mut assets, None, 1, &mut actor, Some(0), None));
+        assert_eq!(actor.stream.as_deref(), Some("fire"));
+        let (mut bullets, mut ready) = (1, actor.weapon_ready);
+        for _ in 0..60 {
+            w.time += 1. / 60.;
+            super::super::brain::stream(&mut w, &mut assets, None, 1, &mut actor);
+            bullets += (actor.weapon_ready != ready) as u32;
+            ready = actor.weapon_ready;
+        }
+        assert!((19..=22).contains(&bullets), "20 a second whatever the frame rate: {bullets}");
+        assert_eq!(actor.shots, 1, "all one shot, to what counts them");
+        actor.play(&mut assets, "idle", true);
+        super::super::brain::stream(&mut w, &mut assets, None, 1, &mut actor);
+        assert_eq!(actor.stream, None);
     }
     #[test]
     fn a_lobbed_projectile_comes_down_on_its_target() {

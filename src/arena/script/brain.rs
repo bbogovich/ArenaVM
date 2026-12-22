@@ -174,6 +174,8 @@ pub struct Brain {
     held_aim: Option<(f32, Vec3)>,
     /// Circling: where it was at its last thought, and for how many it has hardly moved.
     circled: (Vec3, u32),
+    /// Where a `StationaryFireCombat` is: its step, and when aiming or firing ends.
+    stand: (u8, f32),
     /// Its enemy came from its group (`groupattack`), not its own eyes.
     told_enemy: bool,
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
@@ -872,7 +874,17 @@ impl Context<'_> {
                     None => self.brain.result = Some(false),
                 }
             }
-            "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" => {
+            // Aim, pre-fire clip, fire clip, post-fire clip, idle clip (not used here; its use is
+            // assumed to be the posture afterwards), then the least and most seconds to aim and
+            // to fire (gamex86.dll `0x10048890`, `0x10049050`).
+            "stationaryfirecombat" => {
+                if let Some(point) = self.enemy_point() {
+                    self.face(point);
+                }
+                self.brain.stand = (0, now + between((number(5, 0.), number(6, 0.))));
+                self.actor.play(self.assets, &clip, true);
+            }
+            "doattack" | "simplemelee" | "dobeamattack" => {
                 if let Some(point) = self.enemy_point() {
                     self.face(point);
                 }
@@ -1119,7 +1131,45 @@ impl Context<'_> {
                             self.brain.result = Some(false);
                         }
                     }
-                    "strafe" | "doattack" | "simplemelee" | "stationaryfirecombat" | "dobeamattack" | "playanim" => {
+                    "stationaryfirecombat" => {
+                        if let Some(point) = self.enemy_point() {
+                            self.face(point);
+                        }
+                        let named = |i: usize| args.get(i).map(|a| a.trim_matches('"')).filter(|a| !a.is_empty());
+                        let over = self.actor.body.as_ref().is_none_or(|t| t.done());
+                        let (step, until) = self.brain.stand;
+                        // 0 aims, 1 plays the pre-fire clip, 2 fires, 3 plays the post-fire clip.
+                        let next = match step {
+                            0 => (now >= until).then_some(1),
+                            1 => over.then_some(2),
+                            2 if !self.brain.enemy.is_some_and(|e| self.line_clear(e)) => {
+                                self.brain.result = Some(false);
+                                None
+                            }
+                            2 => (now >= until).then_some(3),
+                            _ => over.then_some(4),
+                        };
+                        if let Some(mut step) = next {
+                            if step == 1 && !named(1).is_some_and(|c| self.actor.play(self.assets, c, false)) {
+                                step = 2;
+                            }
+                            if step == 2 {
+                                let time = (Self::number(&args, 7, 0.), Self::number(&args, 8, 0.));
+                                self.brain.stand.1 = now + between(time);
+                                if !named(2).is_some_and(|c| self.actor.play(self.assets, c, true)) {
+                                    self.brain.result = Some(false);
+                                }
+                            }
+                            if step == 3 && !named(3).is_some_and(|c| self.actor.play(self.assets, c, false)) {
+                                step = 4;
+                            }
+                            self.brain.stand.0 = step;
+                            if step == 4 {
+                                self.brain.result = Some(true);
+                            }
+                        }
+                    }
+                    "strafe" | "doattack" | "simplemelee" | "dobeamattack" | "playanim" => {
                         if self.actor.body.as_ref().is_none_or(|t| t.done()) {
                             self.brain.result = Some(true);
                         }
@@ -1559,18 +1609,45 @@ fn in_cone(from: Vec3, yaw: f32, target: Vec3, range: f32) -> bool {
 /// still in its last shot's firing clip doesn't fire: a clip that asks on every frame
 /// (`every fire`) fires as often as the weapon's own clip lets it. True if it fired.
 pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>, aim: Option<Vec3>) -> bool {
+    let fired = shoot(world, assets, solid, id, actor, target, aim, false);
+    if fired && super::acting::weapon_info(world, assets, actor).is_some_and(|w| w.stream) {
+        actor.stream = firing_clip(actor);
+    }
+    fired
+}
+
+/// The clip a shot is fired in: the upper body's, or else the whole body's.
+fn firing_clip(actor: &Actor) -> Option<String> {
+    actor.torso.as_ref().or(actor.body.as_ref()).filter(|t| t.looping || !t.done()).map(|t| t.name.clone())
+}
+
+/// A streaming weapon set firing goes on, a bullet every server frame, until its clip ends
+/// (gamex86.dll loops the weapon's own firing clip until the behaviour stops it, `0x1010bad0`).
+/// It counts as the one shot.
+pub fn stream(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor) {
+    let target = actor.brain.as_ref().and_then(|b| b.enemy);
+    if actor.health <= 0. || target.is_none() || firing_clip(actor) != actor.stream {
+        actor.stream = None;
+    } else {
+        shoot(world, assets, solid, id, actor, target, None, true);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, target: Option<usize>, aim: Option<Vec3>, again: bool) -> bool {
     let Some(weapon) = super::acting::weapon_info(world, assets, actor) else { return false };
     if world.time < actor.weapon_ready {
         return false;
     }
-    actor.weapon_ready = world.time + weapon.refire;
-    actor.shots += 1;
+    // A stream keeps to the server's rate whatever the frame rate is.
+    actor.weapon_ready = if again { (actor.weapon_ready + weapon.refire).max(world.time) } else { world.time + weapon.refire };
+    actor.shots += !again as u32;
     let origin = world.ents[id].origin;
     // ARENAVM_TRACE_WEAPON: each character's shot too, to count how often they fire.
-    if std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
+    if !again && std::env::var_os("ARENAVM_TRACE_WEAPON").is_some() {
         println!("npc shot {:.2} {id} {} {}", world.time, world.ents[id].name, weapon.name);
     }
-    if !weapon.sound.is_empty() {
+    if !again && !weapon.sound.is_empty() {
         world.events.push(Event::Sound(weapon.sound.clone(), origin));
     }
     let Some(target) = target else { return true };
@@ -1640,6 +1717,7 @@ pub fn default_weapon() -> Weapon {
         bullets: 1,
         melee: false,
         refire: 0.,
+        stream: false,
         hold: Hold::default(),
     }
 }

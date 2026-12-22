@@ -290,6 +290,8 @@ pub struct Actor {
     /// When its weapon has finished its last shot and can fire again, and how many it has fired.
     pub weapon_ready: f32,
     pub shots: u32,
+    /// The clip a streaming weapon was set firing in: it fires on until that ends.
+    pub stream: Option<String>,
     /// Its aim's spread now, for weapons whose spread narrows shot by shot.
     pub spread_now: Option<f32>,
     /// Set going by a push trigger: its velocity, until it lands or hits something. Not saved.
@@ -471,6 +473,7 @@ impl Actor {
             carried: None,
             carried_name: String::new(),
             weapon_ready: 0.,
+            stream: None,
             shots: 0,
             spread_now: None,
             thrown: None,
