@@ -1,17 +1,18 @@
 # m4l1a-attrexian_station played through the real game loop, from the start of the shuttle-bay
 # fight (the end of scripts/drives/ent-deck1-visit2.drive) to the lift into m4l1b. Use with
 # ARENAVM_AIM=1. Pieced together from runs between saves; see the level note.
-# The bay fight and the crate stack up to the fallen brace, the catwalk and its falling grates:
-fire 4
-fire 4
+# The bay fight and the crate stack up to the fallen brace, the catwalk and its falling grates.
+# The rifle's grenades (its second fire) keep the aliens off; its bullets leave about 30 health:
+fire 4 2
+fire 4 2
 go -3900 10500
-fire 4
+fire 4 2
 go -3900 9800
-fire 3
+fire 3 2
 go -4160 9300
-fire 4
-fire 4
-fire 4
+fire 4 2
+fire 4 2
+fire 4 2
 go -4280 9080
 go -4280 9020 jump
 go -4340 9020 jump
@@ -47,13 +48,31 @@ go -2100 10000
 face -2100 9932 -132
 use
 wait 2
+# Three lurkers feed on a body past the door, which shuts again: go through, then shoot them.
+# (With the burst rifle: they come too close for grenades, which hurt the player as well.)
+weapon 4
 go -1900 10016
+fire 4
+fire 3
+go -1700 10016
+fire 3
 # East to the power room and the cart puzzle:
 go -1500 10016
 go -1300 10016
 fire 3
 go -1150 9950
 fire 4
+# The health console on the turntable's north side, before the power room.
+go -1024 10072
+go -968 10152
+go -1264 10304
+go -1216 10340
+face -1216 10400 -112
+use
+hold 8
+go -1264 10304
+go -968 10152
+go -1024 10072
 go -950 10016
 go -760 10016
 go -612 10016
@@ -62,11 +81,13 @@ fire 2
 go -700 9508
 go -780 9508
 fire 3
-go -760 9330
+go -760 9363
 fire 2
 face -740 9282 -148
 hold 6
 wait 1
+# The puzzle took the tricorder out, and it stays out.
+weapon 2
 # The cart: its switch, jump on, ride it to the derail:
 go -780 9508
 go -700 9508
@@ -111,14 +132,26 @@ fire 4
 fire 4
 fire 4
 go -612 7700
+# A big one stands in the corridor to the ladder: grenades from this end, then bullets.
+go -612 8100
+weapon 3
+fire 4 2
+fire 4 2
+weapon 4
+fire 4
+fire 4
+go -612 8500
+fire 3
 go -612 8960
 go -450 8960
 climb -416 8960 100
 go -500 8960
 go -576 8904
+fire 4
 go -608 8480
+fire 4
 go -608 8096
-fire 2
+fire 3
 go -608 7700
 fire 3
 go -608 7584
@@ -133,8 +166,16 @@ fire 5
 fire 5
 fire 5
 # Through the jimmyjuicer door to the weapon dude's scene:
+# (an alien may be left round the corner, at the barricade, and the scene waits for them all)
 go -900 7584
+fire 4
+fire 4
+go -960 7500
+fire 5
+fire 5
+fire 5
 go -960 7350
+fire 3
 go -980 7250 scene
 skip
 free
@@ -167,7 +208,8 @@ hold 2
 fire 3
 fire 3
 wait 4
-# The weapons locker:
+# The weapons locker, with the burst rifle, and never just waiting:
+weapon 4
 fire 4
 go -800 9550
 go -250 9600
@@ -179,20 +221,20 @@ go -250 10450
 fire 3
 go 250 10450
 go 336 10432
-wait 3
+fire 3
 fire 4
 fire 4
 fire 4
-wait 5
+fire 5
 fire 4
 fire 4
-wait 6
+fire 6
 fire 4
 fire 4
 fire 4
 fire 4
 fire 4
-wait 10
+fire 10
 # Health at the east console, then back to the barricade room:
 fire 3
 go 512 10408
@@ -218,10 +260,33 @@ go 912 10352
 go 512 10408
 go 345 10432
 go 250 10450
+# Six more come up the corridor: draw them, back off up the hall, grenades and then bullets.
+go -200 10450
+fire 1
+go 336 10440
+weapon 3
+fire 4 2
+fire 4 2
+fire 4 2
+weapon 4
+fire 5
+fire 5
+fire 5
+fire 5
+# The big ones wait down the corridor: grenades from its end.
 go -250 10450
-fire 2
+face -250 9900 110
+weapon 3
+fire 4 2
+fire 4 2
+fire 4 2
+weapon 4
+fire 5
+fire 5
+go -250 10250
+fire 5
 go -250 9600
-fire 2
+fire 4
 go -800 9550
 go -930 9220
 go -960 9150

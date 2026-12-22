@@ -130,9 +130,14 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   `m4l1b-attrexian_station`. `GetBackAttrexian` is never listed (not looked into).
 - `scripts/drives/m4l1a-attrexian_station.drive` is the whole level, pieced together from the
   runs between saves above. Checked as two runs: from the bay save to the weapon dude's scene,
-  and from there to the lift into `m4l1b`. The fights are not the same twice, and the player
-  arrives in `m4l1b` with little health (10 to 60 in the runs so far); the drive ends early if
-  the player dies.
+  and from there to the lift into `m4l1b`. The fights are not the same twice; the drive
+  ends early if the player dies.
+- December 2026: the walking fix lets every alien reach the player, so the route now throws the
+  rifle's grenades at the bay and at the big ones waiting in corridors, and uses the burst rifle
+  from the crawlway on. From the bay save, 4 of 6 runs with different random numbers reached
+  `m4l1b`; the other two died to the six aliens of `warehouseSpawnWaveTwo` on the way back from
+  the locker. The weapon dude's scene waits for every alien at the barricade: one can be left
+  attacking the Attrexian there, who can't die, out of sight round the corner.
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five
