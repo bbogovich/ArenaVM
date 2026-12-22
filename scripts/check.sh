@@ -20,9 +20,10 @@ if [ -d "$ef2" ]; then
 else
     echo "Elite Force II data not found; game checks skipped"
 fi
-if [ -n "${ARENAVM_ALICE:-}" ] && [ -d "$ARENAVM_ALICE" ]; then
-    "$bin" --data "$ARENAVM_ALICE" --validate-all | tail -1 | grep -q "^PASS"
+alice="${ARENAVM_ALICE:-../games/Alice1/bin/base}"
+if [ -d "$alice" ]; then
+    "$bin" --data "$alice" --validate-all | tail -1 | grep -q "^PASS"
 else
-    echo "Alice data not set (ARENAVM_ALICE); Alice check skipped"
+    echo "Alice data not found (ARENAVM_ALICE); Alice check skipped"
 fi
 echo "checks: passed"
