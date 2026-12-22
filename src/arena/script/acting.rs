@@ -1136,8 +1136,8 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                 if careful {
                     // Doors take a moment to open, so stop and wait before calling it blocked.
                     let blocked = solid.is_some_and(|s| {
-                        let lift = BODY_CENTER + Vec3::Z * 16.;
-                        s.sweep(origin + lift, moved + lift, BODY_HALF - Vec3::Z * 16.).fraction < 1.
+                        let (middle, half) = actors::nav::STEP_BODY;
+                        s.sweep(origin + middle, moved + middle, half).fraction < 1.
                     });
                     // The player is a body in the way too: a character's own walk never takes it
                     // into the player. One walking to where the player stands (following, closing
@@ -1148,6 +1148,14 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                         arrived = true;
                         moved = origin;
                     } else if blocked || crowding {
+                        // ARENAVM_TRACE_WALK: print what holds a walker up, once it has for a second.
+                        if walk.stalled < 1. && walk.stalled + dt >= 1. && std::env::var_os("ARENAVM_TRACE_WALK").is_some() {
+                            let ahead = d.normalize_or_zero().extend(0.) * 16.;
+                            let points = (24..80).step_by(8).flat_map(|z| [0., 1.].map(|n| origin + ahead * n + Vec3::Z * z as f32)).collect::<Vec<_>>();
+                            let (middle, half) = actors::nav::STEP_BODY;
+                            let inside = solid.is_some_and(|s| s.sweep(origin + middle, origin + middle, half).start_solid);
+                            println!("walk {:7.2} #{id} {} held at {origin:.0} going to {next:.0}: {} in the way: {:?}", world.time, world.ents[id].name, if crowding { "the player" } else if inside { "something solid it stands in" } else { "something solid" }, world.solid_at(&points));
+                        }
                         walk.stalled += dt;
                         walk.failed = walk.stalled > 2.;
                         moved = origin;
@@ -2194,6 +2202,22 @@ mod tests {
         run(&mut w, &mut assets, None, 0.2);
         assert_eq!(body_clip(&w, id), "walk");
         assert!(w.ents[id].origin.x > x);
+    }
+
+    #[test]
+    fn a_walker_fits_wherever_its_route_does() {
+        // A gap 26 wide: the route search passes it, so the walk must too.
+        let gap = Solid::fixture(&[(vec3(50., 13., -10.), vec3(80., 300., 200.)), (vec3(50., -300., -10.), vec3(80., -13., 200.))]);
+        let goal = vec3(200., 0., 0.);
+        assert!(crate::arena::actors::nav::Nav::clear(&gap, Vec3::ZERO, goal));
+        let (mut w, mut assets) = world();
+        w.ents[0].origin = vec3(-1000., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", None);
+        let actor = w.ents[id].actor.as_mut().unwrap();
+        actor.play(&mut assets, "walk", true);
+        actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: "walk".into(), after: None, careful: true, stalled: 0., failed: false });
+        run(&mut w, &mut assets, Some(&gap), 5.);
+        assert!(w.ents[id].origin.distance(goal) < 8., "{}", w.ents[id].origin);
     }
 
     #[test]

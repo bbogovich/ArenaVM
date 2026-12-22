@@ -7,6 +7,10 @@ use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 const REACH: f32 = 520.;
 const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
 const BODY_HALF: Vec3 = vec3(12., 12., 30.);
+/// The body a walker's own steps are tested with: as wide as the one its route was found for, or a
+/// corner the route passes would stop it for good; raised clear of steps, and inside the route's
+/// body in height.
+pub const STEP_BODY: (Vec3, Vec3) = (vec3(0., 0., 56.), vec3(12., 12., 22.));
 /// Most nodes a search looks at before giving up for this tick.
 const SEARCH_LIMIT: usize = 800;
 
