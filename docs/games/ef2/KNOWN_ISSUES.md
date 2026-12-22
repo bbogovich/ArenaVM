@@ -230,3 +230,13 @@ Each level note has its own status section with what its staged check showed.
 - `m4l1a` is harder since enemies dodge, group up and come out of cover as their scripts say
   (December 2026): two of six replays from the bay save reach `m4l1b`, four of six before. The
   deaths are in several places (the cart ride, the locker hall), each bite as before.
+- Fixed (December 2026): creatures never fired their own projectiles, because the clip event that
+  does it (`proj`) wasn't handled. Seen since in m4l1a: lurkers spit (3 a hit) and chewers shoot
+  (15 a hit, `hitdamage` in `projectile-chewer.tik`). The large bugs, the snake, the stalker and
+  the commander use the same event and haven't been watched. **The m4l1a route now fails**: three
+  of three replays from the bay save died, with 105 to 114 of the harm from projectiles. It was
+  written when chewers couldn't shoot and stands in the open before one at the cart's derail (five
+  hits); it needs to kill that chewer or take cover.
+- Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
+  (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
+  known.

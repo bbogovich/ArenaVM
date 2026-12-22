@@ -332,6 +332,7 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
             let target = actor.brain.as_ref().and_then(|b| b.enemy);
             super::brain::fire(world, assets, solid, id, actor, target, None);
         }
+        "proj" => throw(world, assets, id, actor, &event.args),
         "melee" => {
             if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy) {
                 if world.ents[target].origin.distance(world.ents[id].origin) < 128. {
@@ -361,6 +362,53 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         _ => {
             super::fx::clip_event(world, assets, solid, id, actor, event);
         }
+    }
+}
+
+/// The way to throw from `from` so as to land on `to`, and how fast: `speed` is how fast it
+/// crosses the ground, and the usual gravity brings it down (gamex86.dll `0x100c06f0`).
+fn lob(from: Vec3, to: Vec3, speed: f32) -> (Vec3, f32) {
+    let d = to - from;
+    let time = (d.truncate().length() / speed).max(0.05);
+    let velocity = vec3(d.x / time, d.y / time, d.z / time + 0.5 * 800. * time);
+    (velocity.normalize_or_zero(), velocity.length())
+}
+
+/// A clip's `proj tag projectile tags arc speed offset lead spread`: a creature's own projectile,
+/// from its body at its enemy (gamex86.dll `0x100c06f0`). Lurkers spit so, and the large aliens'
+/// guns fire so. With no enemy nothing is fired. `tags` above 1 numbers the tag, and the one
+/// nearest the enemy is used; `offset` turns the shot aside, in degrees.
+fn throw(world: &mut World, assets: &mut Assets, id: usize, actor: &Actor, args: &[String]) {
+    let [tag, path, ..] = args else { return };
+    let number = |i: usize| args.get(i).and_then(|a| a.trim_end_matches(',').parse::<f32>().ok()).unwrap_or(0.);
+    let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy).filter(|t| !world.ents[*t].removed) else { return };
+    let e = &world.ents[id];
+    let (origin, rotation) = (e.origin, e.rotation);
+    let mut to = world.middle_of(target);
+    let at = |name: &str| actor.bone(name).map(|b| origin + rotation * b.translation);
+    let from = match number(2) as usize {
+        0 | 1 => at(tag),
+        tags => (1..=tags).filter_map(|n| at(&format!("{tag}{n}"))).min_by(|a, b| a.distance(to).total_cmp(&b.distance(to))),
+    };
+    let from = from.unwrap_or_else(|| world.middle_of(id));
+    let mut speed = Some(number(4)).filter(|s| *s > 0.);
+    // Where the player will be when it gets there; how others move isn't kept, so they aren't led.
+    if number(6) != 0. && target == world.player {
+        to += world.player_velocity * (origin.distance(to) / speed.unwrap_or(1.).max(1.)).min(1.);
+    }
+    let spread = number(7);
+    if spread > 0. {
+        let stray = || macroquad::rand::gen_range(-spread, spread);
+        to += vec3(stray(), stray(), stray());
+    }
+    let mut ahead = (to - from).normalize_or_zero();
+    if number(3) != 0. {
+        let (way, fast) = lob(from, to, speed.unwrap_or(500.));
+        (ahead, speed) = (way, Some(fast));
+    }
+    let ahead = Quat::from_rotation_z(number(5).to_radians()) * ahead;
+    if ahead != Vec3::ZERO {
+        super::arsenal::launch_at(world, assets, path, from, ahead, id, speed);
     }
 }
 
@@ -2146,6 +2194,36 @@ mod tests {
         assert_eq!(w.flying[0].owner, turret);
     }
 
+    #[test]
+    fn a_lobbed_projectile_comes_down_on_its_target() {
+        for to in [vec3(600., 0., 0.), vec3(-300., 400., 120.), vec3(50., 900., -200.)] {
+            let (way, speed) = lob(Vec3::ZERO, to, 500.);
+            let time = to.truncate().length() / 500.;
+            let there = way * speed * time - Vec3::Z * 0.5 * 800. * time * time;
+            assert!(there.distance(to) < 0.5, "{to} missed: {there}");
+        }
+    }
+    #[test]
+    fn a_creature_spits_at_its_enemy_and_only_then() {
+        let mut w = World::default();
+        for (name, at) in [("player", vec3(400., 0., 0.)), ("lurker", Vec3::ZERO)] {
+            w.add_named(Ent { name: name.into(), class: name.into(), origin: at, rotation: Quat::IDENTITY, ..Default::default() });
+        }
+        w.rounds.insert("projectile/goo.tik".into(), Some(super::super::arsenal::Round { speed: 700., ..Default::default() }));
+        let mut assets = crate::assets::Assets::fixture();
+        let mut actor = Actor::new(Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4)])), 1.);
+        actor.brain = Some(Box::new(super::super::brain::Brain::new()));
+        let args = |line: &str| line.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+        throw(&mut w, &mut assets, 1, &actor, &args("tag_mouth projectile/goo.tik 1 0 400 0"));
+        assert!(w.flying.is_empty(), "nothing to spit at");
+        actor.brain.as_mut().unwrap().enemy = Some(0);
+        throw(&mut w, &mut assets, 1, &actor, &args("tag_mouth projectile/goo.tik 1 0 400 0"));
+        let v = w.flying[0].velocity;
+        assert!((v.length() - 400.).abs() < 1. && v.x > 390., "at the speed the clip gives: {v}");
+        throw(&mut w, &mut assets, 1, &actor, &args("tag_mouth projectile/goo.tik 1 0 0 90"));
+        let v = w.flying[1].velocity;
+        assert!((v.length() - 700.).abs() < 1. && v.y > 690., "turned aside, at its own speed: {v}");
+    }
     #[test]
     fn an_enemys_projectile_hits_the_player_and_a_teammates_passes() {
         for (kind, left) in [("enemy", 88.), ("teammate", 100.)] {

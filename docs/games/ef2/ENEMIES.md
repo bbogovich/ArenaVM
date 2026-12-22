@@ -188,6 +188,11 @@ is left out, because holding is what it means.
 | `RomM11` | Empty Crown | — | `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once. The second argument is when the aim stops following (derived); the last three move the aim aside by up to twice their value on each axis, so the first shot can miss on purpose (gamex86.dll `0x10046744`; December 2026). |
 | `InfBos` | Informant boss | `usealarm` | `REGION_DAMAGED` | |
 
+A creature's own projectiles come from its clips' `proj tag projectile tags arc speed offset lead
+spread` events (gamex86.dll `0x100c06f0`, December 2026): fired from the tag at its current enemy,
+at the event's speed or else the projectile's, turned aside by `offset` degrees, and lobbed if
+`arc`. `lead` aims ahead of the player only; other characters' speed isn't kept.
+
 Other gaps that apply to every enemy:
 
 - Pain reactions are mostly missing: `PAIN`-type conditions are true only after a hit, and

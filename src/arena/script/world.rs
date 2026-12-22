@@ -918,7 +918,7 @@ impl World {
     }
     /// The point a scripted projectile is sent at: a body's middle, or a thing's origin (assumed;
     /// the DLL's field at `+0xf4` could be either).
-    fn middle_of(&self, id: usize) -> Vec3 {
+    pub(super) fn middle_of(&self, id: usize) -> Vec3 {
         let e = &self.ents[id];
         if id == self.player || e.actor.as_ref().is_some_and(|a| a.rig.is_actor()) { e.origin + Vec3::Z * 48. } else { e.origin }
     }

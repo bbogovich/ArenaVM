@@ -956,8 +956,13 @@ pub fn stray(ahead: Vec3, spread: Vec2, range: f32) -> Vec3 {
     (ahead + across * off(spread.x) + up * off(spread.y)).normalize_or_zero()
 }
 
-/// Send a projectile on its way.
+/// Send a projectile on its way at its own speed.
 pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize) {
+    launch_at(world, assets, path, from, direction, owner, None);
+}
+
+/// Send a projectile on its way, at `speed` when the shooter gives it one.
+pub fn launch_at(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize, speed: Option<f32>) {
     let key = path.to_ascii_lowercase();
     let round = match world.rounds.get(&key) {
         Some(round) => round.clone(),
@@ -976,7 +981,7 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
         id,
         shown,
         at: from,
-        velocity: direction * round.speed.max(1.),
+        velocity: direction * speed.filter(|s| *s > 0.).unwrap_or(round.speed).max(1.),
         damage: round.direct,
         round,
         owner,
