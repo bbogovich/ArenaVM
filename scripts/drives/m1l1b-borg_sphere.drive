@@ -5,12 +5,13 @@
 # Below: across the electrified pit to the second yellow field and power coupling 1 (drops the
 # green field into Chang's room), back to Chang, then the plasma conduit by the lift, its tubes
 # and power coupling 2 (drops the green field up top), the lift up and on to the exit.
+# It shoots with the compression rifle (weapon 3): the I-Mod is jammed on this level.
 # Run without ARENAVM_AIM: it turns the view to the nearest enemy and fires only with one in
 # its sights, so the shots and the tricorder this route aims with `aim` never reach their targets.
 skip
 free
 wait 4
-weapon 4
+weapon 3
 wait 2
 go 3700 60
 go 3900 60
@@ -47,7 +48,7 @@ wait 2
 aim forcefieldpanel_1
 fire 7
 wait 1
-weapon 4
+weapon 3
 go 6000 -1900
 go 6300 -1880
 wait 8
@@ -71,7 +72,7 @@ wait 2
 aim forcefieldpanel_2
 fire 9
 wait 1
-weapon 4
+weapon 3
 wait 2
 go 7150 -3670
 aim powercoupling1_trigger
