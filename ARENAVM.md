@@ -159,6 +159,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_TRACE_FRAME=1 arenavm --data <discs> --map <map> --view-from "x y z yaw pitch" --frames 200
                                                     # each frame's time (simulation, world, interface), surfaces,
                                                     # triangles, draw calls and the view's BSP cluster
+                                                    # (a --view-from picture leaves out a scene's bars and fades;
+                                                    # ARENAVM_TRACE_FX=1 lists the effects within 600 units at the end)
 
 A map name may end in `$spot` (`--map m1l2b-borg_sphere$m1l2c-to-m1l2b`, or for the visit check)
 to arrive at that named `info_player_start`, as a level change with a spawn spot does. The visit
@@ -475,8 +477,8 @@ none is available here yet.
   an `explosion` or `+sendonce`. Scripts' `hide` and `show` turn them off and on and `anim`
   changes their clip; the definition's own `hide` only means it has no picture of its own
   (assumed). Lasting ones give nothing off while the map's visibility says the view can't see them. Their
-  `earthquake`, `explosionattack`, `doradiusdamage` and `traceattack` (m5l2b's armed tripwires) work.
-- `lensflare` in an emitter draws the kind of that name in `global/lensflare1.txt` (`flare.rs`). Render effects aren't run, and vertex-animated props that are drawn run
+  `earthquake`, `explosionattack`, `doradiusdamage` and `traceattack` (m5l2b's armed tripwires) work, and `lensflare`
+  draws the kind of that name in `global/lensflare1.txt` (`flare.rs`). Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in

@@ -1256,12 +1256,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let world_done = std::time::Instant::now();
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
-        let bar = level.world.letterbox() * screen_height();
+        // The free camera sees the level as it is, without a scene's bars and fades.
+        let bar = if flying { 0. } else { level.world.letterbox() * screen_height() };
         if bar > 0. {
             draw_rectangle(0., 0., screen_width(), bar, BLACK);
             draw_rectangle(0., screen_height() - bar, screen_width(), bar, BLACK);
         }
-        if let Some((amount, colour)) = level.world.fade().filter(|f| f.0 > 0.) {
+        if let Some((amount, colour)) = level.world.fade().filter(|f| f.0 > 0. && !flying) {
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(colour.x, colour.y, colour.z, amount));
         }
         if developer {
@@ -1412,6 +1413,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // A finished drive ends a scripted run a few seconds later, as the frame count would.
         let drive_over = args.frames.is_some() && drive_done_at.is_some_and(|at| time - at > 4.);
         if args.frames.is_some_and(|limit| frame >= limit) || drive_over {
+            if std::env::var_os("ARENAVM_TRACE_FX").is_some() {
+                for line in crate::arena::script::fx::near(&level.world, camera.position, 600.) {
+                    println!("{line}");
+                }
+            }
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
             println!("At the end: {} at {:.1} s of play, {} shots, {} hits, health {:.0}, armour {:.0}, ammunition {:?}, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.world.player_health, level.world.arsenal.armor, level.world.arsenal.ammo, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {

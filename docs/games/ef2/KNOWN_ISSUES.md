@@ -290,7 +290,8 @@ Each level note has its own status section with what its staged check showed.
   never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
   not watched yet. The effects maps place themselves (about 900: steam, sparks, fires, energy beams)
-  run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Lens
+  run too. One picture was taken of each of the 76 kinds (December 2026): those running at the level's
+  start and in view look right, and many wait for a script to show them, so those were not seen. Lens
   flares show (`flare.rs`): seen on a Borg's eyepiece in m1l1a and m5l2b's tripwires, not yet on Romulan
   rifles or `fx-sun`. Assumed: they fade out over 2,048 units, their size is a share of the screen's
   height, and one on a character shows only while it points at the view. Not done: the flares of `dlight`

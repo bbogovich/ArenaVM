@@ -795,6 +795,27 @@ impl Fx {
     }
 }
 
+/// The lasting effects within `reach` and what each is doing, for `ARENAVM_TRACE_FX`.
+pub fn near(world: &World, from: Vec3, reach: f32) -> Vec<String> {
+    let effects = (0..world.ents.len()).filter(|&id| world.ents[id].origin.distance(from) < reach && world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect));
+    effects
+        .map(|id| {
+            let e = &world.ents[id];
+            let emitters = world.fx.emitters.iter().filter(|m| m.owner == Owner::Ent(id)).map(|m| format!("{}{}", m.name, if m.on { "" } else { " off" })).collect::<Vec<_>>();
+            let given = world.fx.particles.iter().filter(|p| p.at.distance(e.origin) < 160.).count();
+            format!(
+                "fx {id} {} at {:.0} clip {} {}{}{} particles near {given} emitters {emitters:?}",
+                e.key("model").unwrap_or("-"),
+                e.origin,
+                e.actor.as_ref().and_then(|a| a.body.as_ref()).map_or("-", |t| t.name.as_str()),
+                if e.removed { "removed " } else { "" },
+                if e.hidden { "hidden " } else { "" },
+                if world.fx.dormant.contains(&id) { "out of sight" } else { "" },
+            )
+        })
+        .collect()
+}
+
 /// Work out which lasting effects can't be seen, by `seen` (a box in the world), five times a
 /// second: a level holds dozens, each giving off a hundred particles or more.
 pub fn look(world: &mut World, seen: impl Fn(Vec3, Vec3) -> bool) {
