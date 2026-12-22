@@ -1123,7 +1123,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let scene_view = if flying { None } else { level.world.view() };
         if std::env::var_os("ARENAVM_TRACE_VIEW").is_some() {
             if let Some(v) = &scene_view {
-                println!("view {:.2} at {:.1} yaw {:.1} pitch {:.1} fov {:.1}", level.world.time, v.position, v.yaw.to_degrees(), v.pitch.to_degrees(), v.fov);
+                println!("view {:.2} at {:.1} yaw {:.1} pitch {:.1} roll {:.1} fov {:.1}", level.world.time, v.position, v.yaw.to_degrees(), v.pitch.to_degrees(), v.roll.to_degrees(), v.fov);
             }
         }
         let (eye, facing, fov) = match scene_view {
@@ -1146,7 +1146,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let rate = (view_fov.to_radians() - horizontal(10.)).abs() / if zoom_time > 0. { zoom_time } else { 0.2 };
         player_fovy += (wanted - player_fovy).clamp(-rate * real_dt, rate * real_dt);
         let fovy = if scene_view.is_some() { horizontal(fov) } else { player_fovy };
-        let up = if scene_view.is_some() { Vec3::Z } else { Quat::from_axis_angle(facing, lean_roll) * Vec3::Z };
+        let roll = scene_view.map_or(lean_roll, |v| v.roll);
+        let up = Quat::from_axis_angle(facing, roll) * Vec3::Z;
         let mut view = Camera3D {
             position: eye,
             target: eye + facing,

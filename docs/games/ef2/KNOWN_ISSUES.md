@@ -265,6 +265,11 @@ Each level note has its own status section with what its staged check showed.
   m8l1a's opening space shot).
 - Fixed (December 2026): `$world.farplane(0)` turns the distance fog off (m2l2, m7l2c, m8l2b); it
   used to stay. `farplane_cull` is still ignored: what it leaves out is all fog-coloured anyway.
+- Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on
+  the `fov` and `watch` of each path node as they reach it, over the node's `fadetime` or 0.2 s
+  (gamex86.dll 0x1018e5d4, 0x10190766). Most of m4l1a's and m4l2b's opening shots had been too wide.
+  Assumed: the first zoom of a scene starts out right instead of changing from the player's view,
+  and a camera turns to what it watches at once. The node targets haven't been seen in play.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

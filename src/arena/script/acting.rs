@@ -154,10 +154,13 @@ impl CinRun {
         // Stored inverted: across all the game's cinematics, this is the sense in which the
         // cameras point at their actors (within 15 degrees, against 50 for the other).
         let forward = turn * (s.rotation.inverse() * Vec3::X);
+        let up = turn * (s.rotation.inverse() * Vec3::Z);
+        let right = forward.cross(Vec3::Z).normalize_or_zero();
         Some(View {
             position: self.origin + turn * s.position,
             yaw: forward.y.atan2(forward.x),
             pitch: forward.z.atan2(forward.truncate().length()),
+            roll: up.dot(right).atan2(up.dot(right.cross(forward))),
             fov: s.fov,
         })
     }

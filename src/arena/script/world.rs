@@ -19,11 +19,17 @@ const TRANSPORT_TIME: f32 = 1.5;
 /// standing gap, assumed; scripts place characters 2 units over the floor).
 const RIDE_GAP: f32 = 8.;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PathNode {
     pub origin: Vec3,
     pub angles: Vec3,
     pub speed: f32,
+    /// The field of view a camera takes on here, or 0 to keep its own.
+    pub fov: f32,
+    /// How long that takes, in seconds, if the node says.
+    pub fade: Option<f32>,
+    /// What a camera turns to here, by name: an entity, or `node` for the way the nodes face.
+    pub watch: String,
 }
 
 #[derive(Default)]
@@ -140,6 +146,8 @@ struct Motion {
 pub(super) struct CameraRig {
     path: usize,
     start: f32,
+    /// How many of the path's nodes it has reached.
+    passed: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,6 +164,8 @@ pub struct View {
     pub position: Vec3,
     pub yaw: f32,
     pub pitch: f32,
+    /// Tilt about the line of sight, clockwise.
+    pub roll: f32,
     pub fov: f32,
 }
 
@@ -1350,6 +1360,11 @@ impl World {
         let now = self.time;
         let mut moved = false;
         let previous = self.ents.iter().map(|e| e.origin).collect::<Vec<_>>();
+        for id in 0..self.ents.len() {
+            if self.ents[id].camera.is_some() {
+                self.reach_camera_nodes(id);
+            }
+        }
         // Things following a path move along it, at the speeds its nodes give, and stop at its end.
         for id in 0..self.ents.len() {
             let Some(rig) = self.ents[id].follow else { continue };
@@ -1574,19 +1589,20 @@ impl World {
             Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start),
             None => (camera.origin, camera.keys.get("angles").map_or(Vec3::ZERO, |a| vector(Some(&Value::Str(a.clone()))))),
         };
-        let (yaw, pitch) = match camera.watch.and_then(|t| self.ents.get(t)) {
+        let (yaw, pitch, roll) = match camera.watch.and_then(|t| self.ents.get(t)) {
             Some(target) => {
                 // Towards the middle of a body, or the thing itself.
                 let middle = if camera.watch == Some(self.player) || target.actor.is_some() { crate::games::active().body * 0.5 } else { 0. };
                 let to = target.origin + Vec3::Z * middle - position;
-                (to.y.atan2(to.x), to.z.atan2(to.truncate().length()))
+                (to.y.atan2(to.x), to.z.atan2(to.truncate().length()), 0.)
             }
-            None => (angles.y.to_radians(), (-angles.x).to_radians()),
+            None => (angles.y.to_radians(), (-angles.x).to_radians(), angles.z.to_radians()),
         };
         Some(View {
             position,
             yaw,
             pitch,
+            roll,
             fov: match camera.fov_blend {
                 Some((from, to, start, time)) if time > 0. => {
                     from + (to - from) * ((self.time - start) / time).clamp(0., 1.)
@@ -1701,7 +1717,7 @@ fn sample(nodes: &[PathNode], time: f32) -> (Vec3, Vec3) {
         let length = 1. / nodes[i].speed.max(0.01);
         if left <= length {
             let t = left / length;
-            let at = |k: i32| nodes[(i as i32 + k).clamp(0, nodes.len() as i32 - 1) as usize];
+            let at = |k: i32| &nodes[(i as i32 + k).clamp(0, nodes.len() as i32 - 1) as usize];
             let (p0, p1, p2, p3) = (at(-1).origin, at(0).origin, at(1).origin, at(2).origin);
             let t2 = t * t;
             let t3 = t2 * t;
@@ -1717,7 +1733,7 @@ fn sample(nodes: &[PathNode], time: f32) -> (Vec3, Vec3) {
         }
         left -= length;
     }
-    let last = nodes[nodes.len() - 1];
+    let last = &nodes[nodes.len() - 1];
     (last.origin, last.angles)
 }
 
@@ -1742,7 +1758,7 @@ fn parse_camera_path(text: &str) -> Vec<Ent> {
             start_origin: origin,
             ..Default::default()
         };
-        for key in ["angles", "speed"] {
+        for key in ["angles", "speed", "fov", "fadetime", "watch"] {
             if let Some(v) = value(key) {
                 node.keys.insert(key.into(), v.clone());
             }
@@ -2077,6 +2093,42 @@ impl Host for Binding<'_> {
 }
 
 impl World {
+    /// Give a camera the field of view and target of each node it has reached since last time
+    /// (gamex86.dll 0x1018e5d4).
+    fn reach_camera_nodes(&mut self, id: usize) {
+        /// How long a camera takes to change if the node doesn't say (gamex86.dll 0x10190766).
+        const FADE: f32 = 0.2;
+        let Some(rig) = self.ents[id].camera else { return };
+        let mut at = rig.start;
+        let mut reached = Vec::new();
+        for (i, node) in self.ents[rig.path].path.iter().enumerate() {
+            if self.time < at {
+                break;
+            }
+            if i >= rig.passed {
+                reached.push(node.clone());
+            }
+            at += 1. / node.speed.max(0.01);
+        }
+        for node in reached {
+            if node.watch == "node" {
+                self.ents[id].watch = None;
+            } else if !node.watch.is_empty() {
+                self.ents[id].watch = self.lookup(&node.watch);
+            }
+            if node.fov > 0. {
+                // It changes from what is on screen. With no scene showing yet there is nothing to
+                // change from, so it starts out right (assumed; the game starts from the player's).
+                let from = self.view().map(|v| v.fov);
+                let camera = &mut self.ents[id];
+                camera.fov = node.fov;
+                camera.fov_blend = from.map(|from| (from, node.fov, self.time, node.fade.unwrap_or(FADE)));
+            }
+            if let Some(rig) = &mut self.ents[id].camera {
+                rig.passed += 1;
+            }
+        }
+    }
     /// A path built in the map editor: entities linked one to the next by `target`.
     pub(super) fn chain_nodes(&self, first: usize) -> Vec<PathNode> {
         let mut nodes = Vec::new();
@@ -2092,11 +2144,15 @@ impl World {
                 || vec3(0., e.keys.get("angle").and_then(|a| a.parse().ok()).unwrap_or(0.), 0.),
                 |a| vector(Some(&Value::Str(a.clone()))),
             );
+            let number = |key: &str| e.keys.get(key).and_then(|v| v.parse::<f32>().ok());
             nodes.push(PathNode {
                 // A camera path's nodes are where a script last put them.
                 origin: if e.class == "camera_path" { e.origin } else { e.start_origin },
                 angles,
-                speed: e.keys.get("speed").and_then(|s| s.parse().ok()).unwrap_or(1.),
+                speed: number("speed").unwrap_or(1.),
+                fov: number("fov").unwrap_or(0.),
+                fade: number("fadetime").filter(|t| *t >= 0.),
+                watch: e.keys.get("watch").map_or_else(String::new, |w| w.trim_start_matches('$').to_ascii_lowercase()),
             });
             at = if e.target.is_empty() { None } else { self.lookup(&e.target) };
         }
@@ -2726,7 +2782,7 @@ impl Binding<'_> {
                     if world.ents[path].path.is_empty() {
                         world.ents[path].path = world.chain_nodes(path);
                     }
-                    world.ents[id].follow = Some(CameraRig { path, start: now });
+                    world.ents[id].follow = Some(CameraRig { path, start: now, passed: 0 });
                 }
                 done
             }
@@ -2739,7 +2795,8 @@ impl Binding<'_> {
                     if world.ents[path].path.is_empty() || world.ents[path].class == "camera_path" {
                         world.ents[path].path = world.chain_nodes(path);
                     }
-                    world.ents[id].camera = Some(CameraRig { path, start: now });
+                    world.ents[id].camera = Some(CameraRig { path, start: now, passed: 0 });
+                    world.reach_camera_nodes(id);
                 }
                 done
             }
@@ -2753,6 +2810,7 @@ impl Binding<'_> {
             "cut" => {
                 if let Some(rig) = &mut world.ents[id].camera {
                     rig.start = now;
+                    rig.passed = rig.passed.min(1);
                 }
                 done
             }
@@ -3319,8 +3377,32 @@ mod tests {
         b.command(None, Some(ids[1]), "origin", &[Value::Vector(vec3(0., 50., 0.))]);
         b.command(None, Some(ids[1]), "angles", &[Value::Vector(vec3(0., 90., 0.))]);
         b.command(None, Some(cam), "follow", &[Value::Entity(ids[0])]);
-        let end = w.ents[ids[0]].path[1];
+        let end = &w.ents[ids[0]].path[1];
         assert_eq!((end.origin, end.angles), (vec3(0., 50., 0.), vec3(0., 90., 0.)));
+    }
+    #[test]
+    fn a_camera_takes_on_each_nodes_tilt_zoom_and_target_as_it_reaches_it() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let ids = parse_camera_path(
+            "spawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 0 0\" speed 1.0 fov 45.0 fadetime -1.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 0 30\" speed 1.0 watch \"$thing\" fov 60.0 fadetime 1.0\nend\n",
+        )
+        .into_iter()
+        .map(|n| w.add(n))
+        .collect::<Vec<_>>();
+        w.add(Ent { name: "thing".into(), origin: vec3(10., 50., 0.), ..Default::default() });
+        let cam = w.add(Ent { name: "cam1".into(), class: "func_camera".into(), fov: 75., ..Default::default() });
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(cam), "follow", &[Value::Entity(ids[0])]);
+        w.active_camera = Some(cam);
+        assert_eq!(w.view().unwrap().fov, 45.);
+        w.tick(0.5, Vec3::ZERO, false);
+        let half = w.view().unwrap();
+        assert!((half.roll.to_degrees() - 15.).abs() < 0.1 && half.yaw == 0. && half.fov == 45.);
+        w.tick(0.5, Vec3::ZERO, false);
+        w.tick(0.5, Vec3::ZERO, false);
+        let end = w.view().unwrap();
+        assert!((end.fov - 52.5).abs() < 0.1, "{}", end.fov);
+        assert!((end.yaw.to_degrees() - 90.).abs() < 0.1 && end.roll == 0.);
     }
     #[test]
     fn sound_lengths_come_from_headers() {
