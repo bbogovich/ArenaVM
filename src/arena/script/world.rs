@@ -74,6 +74,8 @@ pub struct Ent {
     pub(super) fov_blend: Option<(f32, f32, f32, f32)>,
     pub(super) weapon: Option<String>,
     pub(super) pending_speed: Option<f32>,
+    /// When its last move was due to end, and the tick that found it ended (see `CARRY`).
+    pub(super) move_ended: Option<(f32, f32)>,
     pub(super) collider: Option<Collider>,
     pub actor: Option<Box<crate::arena::actors::Actor>>,
     pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
@@ -106,6 +108,13 @@ pub struct Ent {
     /// A box around the origin given by `setsize`.
     pub size: Option<(Vec3, Vec3)>,
 }
+
+/// Scripts build a long smooth move from many short ones, each given when the last has ended
+/// (`global_acceleratedmovement.scr`: a lift's 8 s in steps of about 0.1 s). A move is found ended
+/// a part of a frame late, so each takes up from when the last was due to end; starting afresh
+/// would lose that part every step, and make lifts slower the lower the frame rate. This is the
+/// most a move may be behind, in seconds, so that a long hitch isn't made up in a rush.
+const CARRY: f32 = 0.1;
 
 #[derive(Clone, Copy)]
 struct Motion {
@@ -1265,6 +1274,7 @@ impl World {
     }
     /// Advance motion, then test what the player is standing in.
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
+        let previous_time = self.time;
         self.time += dt;
         if dt > 0. {
             self.player_velocity = (feet - self.ents[self.player].origin) / dt;
@@ -1299,12 +1309,15 @@ impl World {
                     if let Some(speed) = e.pending_speed.take() {
                         e.move_time = offset.length() / speed;
                     }
+                    // Straight after another move, it takes up from when that one was due to end.
+                    let before = now - dt;
+                    let start = e.move_ended.take().filter(|&(_, found)| found == previous_time).map_or(now, |(due, _)| due.max(before - CARRY));
                     e.motion = Some(Motion {
                         from: e.origin,
                         to: e.origin + offset,
                         from_rot: e.rotation,
                         to_rot: turned_by(e.rotation, spin),
-                        start: now,
+                        start,
                         time: e.move_time.max(0.001),
                         bound_from: e.bound.map(|(_, offset)| offset),
                     });
@@ -1318,6 +1331,7 @@ impl World {
                 if m.bound_from.is_none() || e.bound.is_none() {
                     e.origin = m.from.lerp(m.to, t);
                     if t >= 1. {
+                        e.move_ended = Some((m.start + m.time, now));
                         e.motion = None;
                     }
                 }
@@ -1346,6 +1360,7 @@ impl World {
                         self.ents[index].origin = origin + rotation * held;
                         if t >= 1. {
                             self.ents[index].bound = Some((parent, held));
+                            self.ents[index].move_ended = Some((m.start + m.time, now));
                             self.ents[index].motion = None;
                         }
                     } else if self.ents[index].motion.is_some() {
@@ -2805,6 +2820,27 @@ mod tests {
         assert_eq!(w.ents[id].origin, vec3(4., 0., 10.));
         assert!(!w.busy(id));
     }
+    #[test]
+    fn a_long_move_made_of_short_ones_takes_as_long_at_any_frame_rate() {
+        for rate in [100., 30., 14.] {
+            let mut w = World::default();
+            w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+            let lift = w.add_named(Ent { name: "lift".into(), class: "script_object".into(), move_time: 0.1, ..Default::default() });
+            let (mut given, mut end) = (0, 0.);
+            while given < 80 || w.moved_by_script(lift) {
+                // As a script does: the next step once the last has ended.
+                if !w.moved_by_script(lift) {
+                    w.ents[lift].pending = Some((vec3(0., 0., -17.), Vec3::ZERO));
+                    given += 1;
+                }
+                w.tick(1. / rate, Vec3::ZERO, false);
+                end += 1. / rate;
+            }
+            assert!((w.ents[lift].origin.z + 1360.).abs() < 0.1);
+            assert!((end - 8.).abs() < 0.2, "{end} s at {rate} frames a second");
+        }
+    }
+
     #[test]
     fn a_bound_entity_follows_its_parent() {
         let mut w = world();
