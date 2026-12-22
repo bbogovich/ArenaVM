@@ -1857,6 +1857,10 @@ impl Scene {
                             let side = (to - from).cross(eye - (from + to) * 0.5).try_normalize().unwrap_or(up) * (width * 0.5);
                             [from + side, to + side, to - side, from - side]
                         }
+                        Shape::Streak { tail, head, width } => {
+                            let side = (head - tail).cross(eye - (tail + head) * 0.5).try_normalize().unwrap_or(up) * (width * 0.5);
+                            [tail - side, tail + side, head + side, head - side]
+                        }
                         Shape::Quad { corners } => corners,
                     };
                     let base = vertices.len() as u16;

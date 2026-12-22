@@ -18,6 +18,16 @@ pub struct Model {
     pub frame_time: f32,
 }
 impl Model {
+    /// The frames and seconds a frame of a file with neither shapes nor tags in it, which `parse`
+    /// refuses: effects use one as a clock for their events (EF2's `dummy2.tan`).
+    pub fn timing(data: &[u8]) -> Result<(usize, f32)> {
+        let b = Bytes(data);
+        ensure!(b.span(0, 4)? == b"TAN " && b.int(4)? == 2, "Expected TAN version 2");
+        let frames = b.count(72, 10000)?;
+        let frame_time = b.float(84)? / frames.max(1) as f32;
+        ensure!(frames > 0 && (0.001..=1.).contains(&frame_time), "Invalid TAN timing");
+        Ok((frames, frame_time))
+    }
     pub fn parse(data: &[u8]) -> Result<Self> {
         let b = Bytes(data);
         ensure!(
@@ -169,6 +179,19 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_file_with_only_frames_still_tells_the_time() {
+        let mut data = vec![0u8; 176];
+        data[..4].copy_from_slice(b"TAN ");
+        data[4..8].copy_from_slice(&2i32.to_le_bytes());
+        data[72..76].copy_from_slice(&4i32.to_le_bytes());
+        data[84..88].copy_from_slice(&0.2f32.to_le_bytes());
+        assert!(super::Model::parse(&data).is_err());
+        let (frames, time) = super::Model::timing(&data).unwrap();
+        assert!(frames == 4 && (time - 0.05).abs() < 1e-6);
+        data[72..76].copy_from_slice(&0i32.to_le_bytes());
+        assert!(super::Model::timing(&data).is_err());
+    }
     use super::*;
     fn fixture() -> Vec<u8> {
         let mut b = vec![0u8; 432];

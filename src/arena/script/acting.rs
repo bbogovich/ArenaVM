@@ -173,7 +173,11 @@ pub fn rig_for(world: &mut World, assets: &mut Assets, path: &str) -> Option<Rc<
     if let Some(found) = world.rigs.get(&key) {
         return found.clone();
     }
-    let rig = match Rig::load(assets, &key) {
+    let loaded = match Rig::load(assets, &key) {
+        Ok(None) => Rig::load_effect(assets, &key),
+        other => other,
+    };
+    let rig = match loaded {
         Ok(rig) => rig.map(Rc::new),
         Err(error) => {
             println!("Model {key}: {error:#}");
@@ -236,7 +240,17 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
     let rest = rest.or_else(|| actor.rest_clip());
     actor.hold = None;
     if let Some(clip) = rest {
-        actor.play(assets, &clip, true);
+        actor.play(assets, &clip, !rig.once());
+        if rig.once() {
+            world.ents[id].over_at = Some(world.time + actor.clip_length(assets, &clip).unwrap_or(0.));
+        }
+    }
+    if rig.effect {
+        // It is no body: nothing walks into it, and shots pass.
+        actor.invulnerable = true;
+        world.ents[id].class = "effect".into();
+        world.ents[id].solid = false;
+        super::fx::add_emitters(world, assets, &rig.emitters, super::fx::Owner::Ent(id));
     }
     if rig.is_actor() && !actor.statemap.is_empty() {
         actor.ai = true;
@@ -1193,6 +1207,9 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     }
     for (effect, at, toward, size) in std::mem::take(&mut world.spurts) {
         super::fx::burst_sized(world, assets, &effect, at, toward, size);
+    }
+    for e in world.ents.iter_mut().filter(|e| e.over_at.is_some_and(|t| t < world.time)) {
+        e.removed = true;
     }
     drop_loose(world);
     hang(world);

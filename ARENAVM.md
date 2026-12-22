@@ -317,7 +317,9 @@ none is available here yet.
   their image's size times `scale` (assumed); `scalerate` grows the first size by that fraction
   a second, `dofade t` fades out from t seconds to the end of the life, and marks last 10 s
   (all assumed). A temporary model that is a model definition (`models/fx/*.tik`) is drawn as a
-  sprite in its first surface's shader. Not done: dynamic lights (`tagdlight`), swipes, beam
+  sprite in its first surface's shader; with `align` ("to the direction they are traveling",
+  cgamex86.dll's own help), one whose mesh is long and thin (sparks, drops of blood) is a streak of
+  the mesh's size along its path. `originbeamspawn` throws out `count` beams along its `angles`. Not done: dynamic lights (`tagdlight`), swipes, beam
   segments and jitter, `uselasttrace` reusing the exact trace, and the models of projectiles that
   have one (grenades, torpedoes); a projectile whose definition shows nothing in flight is a ball.
 - Tricorder view modes: its alternate fire (`changemode`) steps through the modes it `hasmodes`
@@ -443,7 +445,11 @@ none is available here yet.
 - Character aiming turns the whole body and head; arms don't aim up or down.
 - Effects on clips run for every model on a skeleton, characters and props as well as weapons:
   a clip's spawn and beam blocks, and the emitters its `emitteron` events start (projectiles run
-  theirs in flight). Render effects aren't run, and vertex-animated props run
+  theirs in flight). Definitions that draw nothing and only give off effects (`fx/*.tik`, whose
+  clips are `.tan` files read for their length and tags) run too when a script or spawner makes
+  them, and go after one play if they are an `explosion` or `+sendonce`; their
+  `explosionattack`, `doradiusdamage` and `earthquake` are not done, nor are those a map places
+  itself (steam, sparks). Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in

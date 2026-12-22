@@ -47,6 +47,8 @@ pub struct Ent {
     pub solid: bool,
     pub removed: bool,
     pub triggerable: bool,
+    /// When an effect that plays once is over, and goes.
+    pub(super) over_at: Option<f32>,
     pub volume: Option<(Vec3, Vec3)>,
     pub(super) thread: String,
     pub(super) on_use: String,
@@ -1939,7 +1941,7 @@ fn map_angles(e: &BTreeMap<String, String>) -> Quat {
 }
 
 /// The rotation of a pitch, yaw and roll in degrees.
-fn turn(angles: Vec3) -> Quat {
+pub(super) fn turn(angles: Vec3) -> Quat {
     Quat::from_rotation_z(angles.y.to_radians()) * Quat::from_rotation_y(angles.x.to_radians()) * Quat::from_rotation_x(angles.z.to_radians())
 }
 

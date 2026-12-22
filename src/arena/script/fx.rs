@@ -15,6 +15,8 @@ pub struct Fx {
     models: BTreeMap<String, Option<Rc<Sections>>>,
     /// The shader each temporary model draws with.
     shaders: BTreeMap<String, String>,
+    /// The length and width of models that are splinters: long ones, along their forward.
+    splinters: BTreeMap<String, Option<Vec2>>,
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
     emitters: Vec<Emitter>,
@@ -184,8 +186,12 @@ pub struct Spawn {
     offset: [Pick; 3],
     offset_axis: [Pick; 3],
     roll: Pick,
+    /// All three of `angles`: the way each beam of `originbeamspawn` goes.
+    angles: [Pick; 3],
     roll_rate: Pick,
+    /// It lies along the way it travels.
     align: bool,
+    splinter: Option<Vec2>,
     hardlink: bool,
     trace_length: f32,
     hit_world: bool,
@@ -219,8 +225,10 @@ impl Default for Spawn {
             offset: [Pick::default(); 3],
             offset_axis: [Pick::default(); 3],
             roll: Pick::default(),
+            angles: [Pick::default(); 3],
             roll_rate: Pick::default(),
             align: false,
+            splinter: None,
             hardlink: false,
             trace_length: 4096.,
             hit_world: true,
@@ -263,6 +271,29 @@ pub(super) fn model_shader(world: &mut World, assets: &mut Assets, model: &str) 
     shader
 }
 
+/// The length and width of a temporary model that is a splinter: a definition whose mesh is at
+/// least twice as long, along its forward, as it is wide (sparks, drops of blood).
+fn splinter(world: &mut World, assets: &mut Assets, model: &str) -> Option<Vec2> {
+    let path = model_path(&model.replace('\\', "/").to_ascii_lowercase());
+    if !path.ends_with(".tik") {
+        return None;
+    }
+    if let Some(found) = world.fx.splinters.get(&path) {
+        return *found;
+    }
+    let size = crate::arena::models::expand(assets, &path).ok().and_then(|text| crate::arena::models::parse(&text).ok()).and_then(|parsed| {
+        let (_, file) = parsed.animations.iter().find(|(_, file)| file.ends_with(".tan"))?;
+        let mesh = crate::tan::Model::parse(&crate::arena::models::read_any(assets, &parsed.path, file).ok()?).ok()?;
+        let points = mesh.surfaces.iter().filter_map(|s| s.frames.first()).flatten();
+        let (lo, hi) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+        let size = (hi - lo) * parsed.scale;
+        let wide = size.y.max(size.z);
+        (size.is_finite() && wide > 0. && size.x >= wide * 2.).then(|| vec2(size.x, wide))
+    });
+    world.fx.splinters.insert(path, size);
+    size
+}
+
 pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>]) -> Spawn {
     let mut s = Spawn::default();
     for line in block {
@@ -270,7 +301,10 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
         let rest = &line[1..];
         let number = |i: usize| rest.get(i).and_then(|w| w.parse::<f32>().ok()).unwrap_or(0.);
         match key.as_str() {
-            "model" => s.shader = rest.first().map(|m| model_shader(world, assets, m)).unwrap_or_default(),
+            "model" => {
+                s.shader = rest.first().map(|m| model_shader(world, assets, m)).unwrap_or_default();
+                s.splinter = rest.first().and_then(|m| splinter(world, assets, m));
+            }
             "count" => s.count = number(0).max(1.) as u32,
             "life" => s.life = pick(rest).0,
             "scale" => s.scale = pick(rest).0,
@@ -289,7 +323,10 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
             "accel" => s.accel = vec3(number(0), number(1), number(2)),
             "offset" => s.offset = picks(rest),
             "offsetalongaxis" => s.offset_axis = picks(rest),
-            "angles" => s.roll = picks(rest)[2],
+            "angles" => {
+                s.angles = picks(rest);
+                s.roll = s.angles[2];
+            }
             "avelocity" => s.roll_rate = picks(rest)[2],
             "align" => s.align = true,
             "hardlink" | "parentlink" => s.hardlink = true,
@@ -333,6 +370,8 @@ pub struct Particle {
     roll_rate: f32,
     /// Lies flat against what it hit, facing this way.
     facing: Option<Vec3>,
+    /// A splinter's length and width, drawn along the way it travels.
+    splinter: Option<Vec2>,
     /// Rides on its owner, at this place in the owner's own space.
     link: Option<(Owner, Vec3)>,
     bounce: Option<f32>,
@@ -377,6 +416,8 @@ pub enum Shape {
     /// way it faces if it lies flat.
     Sprite { center: Vec3, scale: f32, absolute: bool, roll: f32, facing: Option<Vec3> },
     Beam { from: Vec3, to: Vec3, width: f32 },
+    /// A splinter, its image's top at the tail.
+    Streak { tail: Vec3, head: Vec3, width: f32 },
     /// A quad by its corners: top left, top right, bottom right, bottom left.
     Quad { corners: [Vec3; 4] },
 }
@@ -417,6 +458,7 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
             fade_in: spawn.fade_in,
             roll: spawn.roll.sample(),
             roll_rate: spawn.roll_rate.sample(),
+            splinter: spawn.splinter.filter(|_| spawn.align),
             facing: if spawn.align { facing.or(Some(frame.axes * Vec3::X)) } else { None },
             link,
             bounce: spawn.collision.then_some(spawn.bounce),
@@ -545,14 +587,37 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
                 e.on = on;
             }
         }
-        "tagdlight" | "origindlight" | "originbeamspawn" | "swipeon" | "swipeoff" => {}
+        "originbeamspawn" => {
+            let spawn = read_spawn(world, assets, &block());
+            beams_out(world, &spawn, tag_frame(world, id, None, ""), actor.scale / actor.rig.scale.max(0.001));
+        }
+        "tagdlight" | "origindlight" | "swipeon" | "swipeoff" => {}
         _ => return false,
     }
     true
 }
 
+/// `originbeamspawn`: `count` streaks from one place, each `beamlength` long and going its own way
+/// (`angles`), as an explosion throws out fire.
+fn beams_out(world: &mut World, spawn: &Spawn, frame: Frame, size: f32) {
+    let now = world.time;
+    for _ in 0..spawn.count {
+        let from = frame.at + (sample3(&spawn.offset) + frame.axes * sample3(&spawn.offset_axis)) * size;
+        let way = frame.axes * (super::world::turn(sample3(&spawn.angles)) * Vec3::X);
+        world.fx.beams.push(Beam {
+            shader: spawn.beam_shader.clone(),
+            from,
+            to: from + way * spawn.beam_length * size,
+            width: spawn.scale.sample() * size,
+            born: now,
+            dies: now + spawn.life.sample().max(0.02),
+            fade: spawn.fade_after.is_some(),
+        });
+    }
+}
+
 /// An owner's emitters, as its definition sets them up. Those that don't start off run at once.
-fn add_emitters(world: &mut World, assets: &mut Assets, defs: &[EmitterDef], owner: Owner) {
+pub(super) fn add_emitters(world: &mut World, assets: &mut Assets, defs: &[EmitterDef], owner: Owner) {
     for def in defs {
         if world.fx.emitters.iter().any(|e| e.owner == owner && Some(&e.name) == def.args.last().map(|n| n.to_ascii_lowercase()).as_ref()) {
             continue;
@@ -612,6 +677,7 @@ pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3
         fade_in: 0.,
         roll: macroquad::rand::gen_range(0., 360.),
         roll_rate: 0.,
+        splinter: None,
         facing: Some(normal),
         link: None,
         bounce: None,
@@ -641,6 +707,7 @@ pub fn shield(world: &mut World, shield: super::adapt::Shield) {
         fade_in: 0.,
         roll: macroquad::rand::gen_range(0., 360.),
         roll_rate: 0.,
+        splinter: None,
         facing: Some(shield.toward),
         link: None,
         bounce: None,
@@ -679,7 +746,14 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
             continue;
         };
         if e.kind.contains("beam") {
-            let to = shot_end(world, solid, id, frame.at, e.spawn.beam_length).map_or(frame.at + world.arsenal.forward * e.spawn.beam_length, |s| s.0);
+            // An effect's beam goes where its tag points, a weapon's where its shot went.
+            let effect = world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect);
+            let to = if effect {
+                let end = frame.at + frame.axes * Vec3::X * e.spawn.beam_length;
+                solid.map_or(end, |s| frame.at.lerp(end, s.shot_sweep(frame.at, end, Vec3::ZERO).fraction))
+            } else {
+                shot_end(world, solid, id, frame.at, e.spawn.beam_length).map_or(frame.at + world.arsenal.forward * e.spawn.beam_length, |s| s.0)
+            };
             world.fx.beams.push(Beam {
                 shader: e.spawn.beam_shader.clone(),
                 from: frame.at,
@@ -747,6 +821,14 @@ impl Particle {
             scale *= (age / life * std::f32::consts::PI).sin();
         }
         let c = (self.color.clamp(Vec3::ZERO, Vec3::ONE) * 255.).as_uvec3();
+        if let (Some(size), Some(way)) = (self.splinter, self.velocity.try_normalize()) {
+            let half = way * size.x * scale * 0.5;
+            return Draw {
+                shader: self.shader.clone(),
+                shape: Shape::Streak { tail: self.at - half, head: self.at + half, width: size.y * scale },
+                color: [c.x as u8, c.y as u8, c.z as u8, (alpha.clamp(0., 1.) * 255.) as u8],
+            };
+        }
         Draw {
             shader: self.shader.clone(),
             shape: Shape::Sprite { center: self.at, scale, absolute: self.absolute, roll: self.roll + self.roll_rate * age, facing: self.facing },
@@ -773,6 +855,29 @@ pub fn draws(world: &World) -> (Vec<Draw>, Vec<Draw>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_splinter_lies_along_the_way_it_travels() {
+        let mut world = World::default();
+        let spawn = Spawn { shader: "spark".into(), align: true, splinter: Some(vec2(20., 2.)), velocity: Pick::fixed(100.), ..Default::default() };
+        let frame = Frame { at: Vec3::ZERO, axes: facing_axes(Vec3::Y), size: 1. };
+        spawn_particles(&mut world, &spawn, frame, None, false, None);
+        let (scene, _) = draws(&world);
+        let Shape::Streak { tail, head, width } = scene[0].shape else { panic!("not a streak") };
+        assert!((tail - vec3(0., -10., 0.)).length() < 0.01 && (head - vec3(0., 10., 0.)).length() < 0.01 && width == 2.);
+    }
+
+    #[test]
+    fn an_explosion_throws_out_its_beams_and_they_go() {
+        let mut world = World::default();
+        let spawn = Spawn { count: 3, beam_shader: "fire".into(), beam_length: 50., life: Pick::fixed(0.5), ..Default::default() };
+        beams_out(&mut world, &spawn, Frame { at: Vec3::Z, axes: facing_axes(Vec3::Y), size: 2. }, 2.);
+        assert_eq!(world.fx.beams.len(), 3);
+        assert!((world.fx.beams[0].to - vec3(0., 100., 1.)).length() < 0.01);
+        world.time = 1.;
+        tick(&mut world, None, 0.05);
+        assert!(world.fx.beams.is_empty());
+    }
 
     #[test]
     fn an_alias_with_no_entry_picks_among_its_numbered_ones() {

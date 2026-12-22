@@ -277,6 +277,11 @@ Each level note has its own status section with what its staged check showed.
   (gamex86.dll 0x1018c546). m2l0's fleet flew along rows of copies of its own ships, and ent-deck7b has seven such nodes.
 - Fixed (December 2026): a `script_origin`'s `angle` doesn't turn it, only its `angles` do (gamex86.dll
   0x102dfd48). m2l0's ships, bound to origins with one, flew backwards.
+- Effects made by scripts and spawners (December 2026): `fx/*.tik` definitions have no skeleton, so they
+  never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
+  Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
+  not watched yet. Effects a map places itself (about 900: steam, sparks) still don't run, and
+  scripted explosions hurt nobody and don't shake the view.
 - Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the
   player. Munro left m4l1a's shuttle along the hangar floor, through its ramp.
 - Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on

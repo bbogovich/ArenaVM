@@ -2,7 +2,7 @@
 //! morph targets and what its definition asks for when it spawns. Clips load on first use.
 use crate::arena::models;
 use crate::assets::Assets;
-use crate::skeletal::{Animation, Skeleton};
+use crate::skeletal::{Animation, Bone, Frame, Skeleton, Transform};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 use std::cell::RefCell;
@@ -123,6 +123,8 @@ pub struct Rig {
     pub server: Vec<(String, Vec<String>)>,
     pub emitters: Vec<EmitterDef>,
     pub classname: String,
+    /// It draws nothing itself, only what its clips and emitters give off (`load_effect`).
+    pub effect: bool,
     pub offset: Vec3,
     /// Bones the torso may drive on its own: the spine and all it carries.
     pub upper: Vec<bool>,
@@ -385,12 +387,81 @@ impl Rig {
             server: found.server,
             emitters: found.emitters,
             classname,
+            effect: false,
             offset: facts.map_or(Vec3::ZERO, |f| f.offset),
             upper,
             head,
             skeleton,
             loaded: RefCell::default(),
         }))
+    }
+    /// An effect: a definition whose clips are vertex clips (`.tan`) it doesn't draw, there for their
+    /// length, their tags and the events on them (explosions, sparks, beams). Its tags stand as
+    /// bones with no parent. `None` when it has a skeleton, draws something, or gives nothing off.
+    pub fn load_effect(assets: &mut Assets, path: &str) -> Result<Option<Self>> {
+        let text = models::expand(assets, path)?;
+        let parsed = models::parse(&text).with_context(|| format!("Definition {path}"))?;
+        let found = sections(&text);
+        if parsed.skeleton.is_some() || (found.emitters.is_empty() && found.clips.values().all(|c| c.events.is_empty())) {
+            return Ok(None);
+        }
+        if !crate::decorations::model_facts(&text).is_ok_and(|f| f.invisible || f.hidden.contains("all")) {
+            return Ok(None);
+        }
+        let mut clips = found.clips;
+        let mut read = Vec::new();
+        for (name, file) in parsed.animations.iter().filter(|(_, file)| file.ends_with(".tan")) {
+            let bytes = models::read_any(assets, &parsed.path, file)?;
+            let (frames, frame_time) = crate::tan::Model::timing(&bytes).with_context(|| format!("TAN {file}"))?;
+            let (at, turns) = crate::tan::Model::parse(&bytes).map(|m| (m.tags, m.tag_rotations)).unwrap_or_default();
+            clips.entry(name.clone()).or_default().file = file.clone();
+            read.push((name.clone(), frames, frame_time, at, turns));
+        }
+        clips.retain(|_, c| c.file.ends_with(".tan"));
+        let tags = read.iter().flat_map(|(_, _, _, at, _)| at.keys().cloned()).collect::<std::collections::BTreeSet<_>>();
+        let rest = Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO };
+        let loaded = read
+            .into_iter()
+            .map(|(name, count, frame_time, places, turns)| {
+                let pose = |f: usize| {
+                    tags.iter()
+                        .map(|tag| match (places.get(tag).and_then(|t| t.get(f)), turns.get(tag).and_then(|t| t.get(f))) {
+                            (Some(at), Some(turn)) => Transform { rotation: *turn, translation: *at },
+                            _ => rest,
+                        })
+                        .collect()
+                };
+                let frames = (0..count).map(|f| Frame { pose: pose(f), delta: Vec3::ZERO, min: Vec3::ZERO, max: Vec3::ZERO }).collect();
+                (name, Some(Rc::new(Animation { frames, frame_time, distance: 0. })))
+            })
+            .collect::<BTreeMap<_, _>>();
+        let classname = found.server.iter().rev().find(|(c, a)| c == "classname" && !a.is_empty()).map(|(_, a)| a[0].to_ascii_lowercase()).unwrap_or_default();
+        Ok(Some(Self {
+            path: path.to_owned(),
+            dir: parsed.path.clone(),
+            scale: parsed.scale,
+            skins: parsed.skins,
+            clips,
+            drawn: Vec::new(),
+            surface_morphs: Vec::new(),
+            morphs: Vec::new(),
+            expressions: BTreeMap::new(),
+            aliases: found.aliases,
+            server: found.server,
+            emitters: found.emitters,
+            classname,
+            effect: true,
+            offset: Vec3::ZERO,
+            upper: vec![false; tags.len()],
+            head: None,
+            skeleton: Skeleton { bones: tags.iter().map(|t| Bone { parent: None, name: t.clone() }).collect(), surfaces: Vec::new() },
+            loaded: RefCell::new(loaded),
+        }))
+    }
+    /// An effect that is over once its clip has played: an explosion, or one sent to the game's
+    /// client a single time (`svflags +sendonce`).
+    pub fn once(&self) -> bool {
+        self.effect && (self.classname == "explosion" || self.server.iter().any(|(c, a)| c == "svflags" && a.iter().any(|w| w.eq_ignore_ascii_case("+sendonce"))))
     }
     /// A clip's frames, read the first time anything asks. A name that isn't there, or a file
     /// that can't be read, is remembered, so it costs one attempt.
@@ -420,7 +491,7 @@ impl Rig {
 impl Rig {
     /// One bone, one triangle on it at height 1, and clips of a given length by name.
     pub fn fixture(clips: &[(&str, usize)]) -> Self {
-        use crate::skeletal::{Bone, Frame, SkinVertex, Surface, Transform, Weight};
+        use crate::skeletal::{SkinVertex, Surface, Weight};
         let bone = Transform { rotation: Quat::IDENTITY, translation: Vec3::ZERO };
         let vertex = |x: f32| SkinVertex {
             uv: Vec2::ZERO,
@@ -444,6 +515,7 @@ impl Rig {
             server: Vec::new(),
             emitters: Vec::new(),
             classname: "actor".into(),
+            effect: false,
             offset: Vec3::ZERO,
             upper: vec![false],
             head: None,
