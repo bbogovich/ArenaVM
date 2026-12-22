@@ -746,6 +746,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if level.world.collision_dirty {
                 apply_collision(&mut level);
             }
+            let cluster = level.scene.map.visibility.cluster(viewer, &level.scene.map.planes);
+            crate::arena::script::fx::look(&mut level.world, |min, max| level.scene.map.visibility.bounds(cluster, min, max));
             crate::arena::script::acting::tick(&mut level.world, &mut assets, Some(&level.scene.world), viewer, world_dt);
         }
         let bodies = level.world.body_colliders(feet);
@@ -1437,9 +1439,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f32() * 1000.;
             let s = level.scene.stats;
             println!(
-                "frame {frame} {raw_ms:.1} ms  sim {:.1}  world {:.1}  ui {:.1}  surfaces {} of {}  tris {}  draws {}  cluster {:?}",
+                "frame {frame} {raw_ms:.1} ms  sim {:.1}  world {:.1}  ui {:.1}  surfaces {} of {}  tris {}  draws {}  cluster {:?}  {}",
                 ms(frame_start, sim_done), ms(sim_done, world_done), ms(world_done, std::time::Instant::now()),
-                s.batches - s.culled, s.batches, s.triangles, s.draws, s.cluster,
+                s.batches - s.culled, s.batches, s.triangles, s.draws, s.cluster, level.world.fx.summary(),
             );
         }
         next_frame().await;

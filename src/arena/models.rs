@@ -360,6 +360,11 @@ pub fn is_item_class(e: &BTreeMap<String, String>) -> bool {
     (class.starts_with("item_") || class.starts_with("weapon_")) && !class.starts_with("item_mp")
 }
 
+/// Whether a definition has no skeleton.
+pub fn boneless(assets: &mut Assets, path: &str) -> bool {
+    expand(assets, path).and_then(|text| parse(&text)).is_ok_and(|parsed| parsed.skeleton.is_none())
+}
+
 /// Whether this placement runs on its skeleton in play: characters always, and any skeletal
 /// model a script can reach, since it may be told to play a clip.
 pub fn is_live(assets: &mut Assets, path: &str, e: &BTreeMap<String, String>) -> bool {

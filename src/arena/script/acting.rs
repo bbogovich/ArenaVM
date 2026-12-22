@@ -563,6 +563,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
     let mut pickups = BTreeMap::<String, Option<(super::arsenal::Pickup, String)>>::new();
     let mut ghosts = BTreeMap::<String, bool>::new();
+    let mut boneless = BTreeMap::<String, bool>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
             if world.ents[id].model.is_some() {
@@ -609,10 +610,15 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
                 }
             }
         }
-        if crate::arena::models::baked_into_map(e) || !crate::arena::models::is_live(assets, &path, e) {
+        if crate::arena::models::baked_into_map(e) || crate::arena::models::is_item_class(e) {
             continue;
         }
-        let Some(rig) = rig_for(world, assets, &path) else { continue };
+        // What the map places that lives: a body on a skeleton, or an effect (steam, sparks).
+        let live = crate::arena::models::is_live(assets, &path, e);
+        if !live && !*boneless.entry(path.clone()).or_insert_with(|| crate::arena::models::boneless(assets, &path)) {
+            continue;
+        }
+        let Some(rig) = rig_for(world, assets, &path).filter(|r| live || r.effect) else { continue };
         let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite() && *s > 0. && *s <= 100.);
         world.ents[id].rotation = crate::decorations::rotation(e);
         give_body(world, assets, id, rig, scale.unwrap_or(1.), e.get("anim").map(String::as_str));

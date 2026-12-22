@@ -20,6 +20,9 @@ pub struct Fx {
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
     emitters: Vec<Emitter>,
+    /// Lasting effects out of the view's sight, which give nothing off until they can be seen.
+    dormant: std::collections::BTreeSet<usize>,
+    looked_at: f32,
     /// The last shot let go, for the effects of the clip that fired it.
     pub shot: Option<Shot>,
     pub next_flying: u64,
@@ -545,6 +548,10 @@ pub fn clip_event(world: &mut World, assets: &mut Assets, solid: Option<&Solid>,
     let tag = event.args.first().map(String::as_str).unwrap_or("");
     let overlay = world.arsenal.view_ent == Some(id);
     let block = || event.block.clone().unwrap_or_default();
+    let shows = matches!(event.command.as_str(), "tagspawn" | "originspawn" | "originbeamspawn" | "tagbeamspawn" | "tagtraceimpactspawn");
+    if shows && world.fx.dormant.contains(&id) {
+        return false;
+    }
     match event.command.as_str() {
         "tagspawn" | "originspawn" => {
             let frame = if event.command == "tagspawn" { tag_frame(world, id, Some(actor), tag) } else { Frame { size: tag_frame(world, id, Some(actor), "").size, ..tag_frame(world, id, None, "") } };
@@ -726,6 +733,40 @@ fn owner_frame(world: &World, owner: Owner, tag: Option<&str>) -> Option<Frame> 
     }
 }
 
+impl Fx {
+    /// How much is going on, for the frame trace.
+    pub fn summary(&self) -> String {
+        format!("particles {}  beams {}  emitters {}  effects out of sight {}", self.particles.len(), self.beams.len(), self.emitters.len(), self.dormant.len())
+    }
+}
+
+/// Work out which lasting effects can't be seen, by `seen` (a box in the world), five times a
+/// second: a level holds dozens, each giving off a hundred particles or more.
+pub fn look(world: &mut World, seen: impl Fn(Vec3, Vec3) -> bool) {
+    if (world.time - world.fx.looked_at).abs() < 0.2 && world.fx.looked_at > 0. {
+        return;
+    }
+    world.fx.looked_at = world.time;
+    let reach = world.fx.emitters.iter().filter(|e| e.kind.contains("beam")).filter_map(|e| match e.owner {
+        Owner::Ent(id) => Some((id, e.spawn.beam_length)),
+        Owner::Flying(_) => None,
+    });
+    let reach = reach.collect::<BTreeMap<_, _>>();
+    world.fx.dormant = (0..world.ents.len())
+        .filter(|&id| world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect && !a.rig.once()) && !world.ents[id].removed)
+        .filter(|id| {
+            let room = Vec3::splat(reach.get(id).copied().unwrap_or(0.).max(96.));
+            !seen(world.ents[*id].origin - room, world.ents[*id].origin + room)
+        })
+        .collect();
+}
+
+/// Whether an effect gives anything off now: not while hidden, or shown only in another view
+/// mode, or out of sight. Anything that isn't an effect does.
+fn gives_off(world: &World, id: usize, effect: bool) -> bool {
+    !effect || (!world.fx.dormant.contains(&id) && world.render_id(id).is_some())
+}
+
 /// Move every effect on by `dt`, run the emitters, and let the spent ones go.
 pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
@@ -733,6 +774,11 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let mut emitters = std::mem::take(&mut world.fx.emitters);
     emitters.retain(|e| owner_frame(world, e.owner, None).is_some());
     for e in emitters.iter_mut().filter(|e| e.on) {
+        if let Owner::Ent(id) = e.owner {
+            if !gives_off(world, id, world.ents[id].actor.as_ref().is_some_and(|a| a.rig.effect)) {
+                continue;
+            }
+        }
         let Some(frame) = owner_frame(world, e.owner, e.tag.as_deref()) else { continue };
         let Owner::Ent(id) = e.owner else {
             if e.spawn.spawn_rate > 0. {
@@ -865,6 +911,28 @@ mod tests {
         let (scene, _) = draws(&world);
         let Shape::Streak { tail, head, width } = scene[0].shape else { panic!("not a streak") };
         assert!((tail - vec3(0., -10., 0.)).length() < 0.01 && (head - vec3(0., 10., 0.)).length() < 0.01 && width == 2.);
+    }
+
+    #[test]
+    fn a_lasting_effect_out_of_sight_or_hidden_gives_nothing_off() {
+        let mut rig = crate::arena::actors::rig::Rig::fixture(&[("idle", 4)]);
+        rig.effect = true;
+        let mut world = World::default();
+        let id = world.add_named(super::super::world::Ent { class: "effect".into(), actor: Some(Box::new(Actor::new(Rc::new(rig), 1.))), ..Default::default() });
+        let spawn = Rc::new(Spawn { shader: "steam".into(), spawn_rate: 100., life: Pick::fixed(9.), ..Default::default() });
+        world.fx.emitters.push(Emitter { name: "steam".into(), owner: Owner::Ent(id), tag: None, kind: "originemitter".into(), spawn, on: true, due: 0. });
+        world.time = 1.;
+        look(&mut world, |_, _| false);
+        tick(&mut world, None, 0.1);
+        assert!(world.fx.particles.is_empty(), "out of sight");
+        world.time = 2.;
+        look(&mut world, |_, _| true);
+        world.ents[id].hidden = true;
+        tick(&mut world, None, 0.1);
+        assert!(world.fx.particles.is_empty(), "hidden by a script");
+        world.ents[id].hidden = false;
+        tick(&mut world, None, 0.1);
+        assert!(!world.fx.particles.is_empty());
     }
 
     #[test]

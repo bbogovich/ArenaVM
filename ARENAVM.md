@@ -446,10 +446,12 @@ none is available here yet.
 - Effects on clips run for every model on a skeleton, characters and props as well as weapons:
   a clip's spawn and beam blocks, and the emitters its `emitteron` events start (projectiles run
   theirs in flight). Definitions that draw nothing and only give off effects (`fx/*.tik`, whose
-  clips are `.tan` files read for their length and tags) run too when a script or spawner makes
-  them, and go after one play if they are an `explosion` or `+sendonce`; their
-  `explosionattack`, `doradiusdamage` and `earthquake` are not done, nor are those a map places
-  itself (steam, sparks). Render effects aren't run, and vertex-animated props that are drawn run
+  clips are `.tan` files read for their length and tags) run too, whether a map places them (steam,
+  sparks, fires, energy beams) or a script or spawner makes them, and go after one play if they are
+  an `explosion` or `+sendonce`. Scripts' `hide` and `show` turn them off and on and `anim`
+  changes their clip; the definition's own `hide` only means it has no picture of its own
+  (assumed). Lasting ones give nothing off while the map's visibility says the view can't see them. Their
+  `explosionattack`, `doradiusdamage`, `traceattack` and `earthquake` are not done. Render effects aren't run, and vertex-animated props that are drawn run
   no clip events.
 - Skies: a level's sky is the room its script names with `rendereffects +skyorigin` (or a
   `script_skyorigin`), drawn behind `portalsky` surfaces with the models and characters standing in

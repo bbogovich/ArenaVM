@@ -770,7 +770,7 @@ impl World {
         }
     }
     /// The renderer's id for what an entity draws, if it is showing.
-    fn render_id(&self, index: usize) -> Option<usize> {
+    pub(super) fn render_id(&self, index: usize) -> Option<usize> {
         let e = &self.ents[index];
         if e.hidden || e.removed || e.class.starts_with("trigger_") || e.alpha.is_some_and(|a| a < 0.05) {
             return None;

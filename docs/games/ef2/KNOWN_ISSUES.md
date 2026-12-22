@@ -280,8 +280,9 @@ Each level note has its own status section with what its staged check showed.
 - Effects made by scripts and spawners (December 2026): `fx/*.tik` definitions have no skeleton, so they
   never appeared; the campaign's scripts name them 375 times. Explosions, sparks and beams now show.
   Seen in m2l0 (Voyager's phasers, and the Borg scanner blowing up arm by arm); other levels'
-  not watched yet. Effects a map places itself (about 900: steam, sparks) still don't run, and
-  scripted explosions hurt nobody and don't shake the view.
+  not watched yet. The effects maps place themselves (about 900: steam, sparks, fires, energy beams)
+  run too; seen in m3l2 (fires) and m1l1b (steam), and a look at each other level is still to do. Not done:
+  these effects hurt nobody and don't shake the view, and `lensflare` glows aren't drawn.
 - Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the
   player. Munro left m4l1a's shuttle along the hangar floor, through its ramp.
 - Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on
