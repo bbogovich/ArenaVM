@@ -259,6 +259,12 @@ Each level note has its own status section with what its staged check showed.
   original; terrain is turned to the side its stored normals point to. Pictures of 14 levels in
   three directions, before and after, lost nothing; the rest haven't been compared. Alice's data
   still draws both sides, untried.
+- Fixed (December 2026): the surfaces each BSP leaf lists were read with the first index and the
+  count swapped (this game stores the count first), so what was drawn from a place was mostly wrong:
+  usually far too much, and other rooms showed inside skies (a dark box and the swamp's rocks in
+  m8l1a's opening space shot).
+- Fixed (December 2026): `$world.farplane(0)` turns the distance fog off (m2l2, m7l2c, m8l2b); it
+  used to stay. `farplane_cull` is still ignored: what it leaves out is all fog-coloured anyway.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.

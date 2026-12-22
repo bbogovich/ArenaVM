@@ -1159,7 +1159,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let sim_done = std::time::Instant::now();
         // The level's distance fog; beyond it, its colour.
         let (far, far_color) = level.world.farplane;
-        if far > 0. {
+        // Alice's comes with the map, so a distance of 0 there only means no script has set one.
+        if far > 0. || crate::games::active().id != crate::games::GameId::Alice {
             level.scene.atmosphere.distance = far_color.extend(far);
         }
         clear_background(if far > 0. { Color::new(far_color.x, far_color.y, far_color.z, 1.) } else { BLACK });

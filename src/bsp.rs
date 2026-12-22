@@ -135,6 +135,8 @@ struct Layout {
     side_material_first: bool,
     brushes: usize,
     brush_count_first: bool,
+    /// Whether a leaf gives the number of its surfaces before the first of them.
+    leaf_count_first: bool,
     fogs: Option<usize>,
     models: usize,
     entities: usize,
@@ -145,7 +147,7 @@ const Q3_VERTEX: VertexLayout = VertexLayout { size: 44, normal: 28, light_uv: 2
 const FAKK_42: Layout = Layout {
     table: 12, count: 20, shaders: 0, shader_size: 76, planes: 1, lightmaps: 2, second_lightmaps: None, surfaces: 3,
     surface_size: 108, vertices: 4, vertex: Q3_VERTEX, indices: 5, leaf_faces: 7, leaves: 8,
-    nodes: 9, sides: 10, side_material_first: false, brushes: 11, brush_count_first: false,
+    nodes: 9, sides: 10, side_material_first: false, brushes: 11, brush_count_first: false, leaf_count_first: false,
     fogs: Some(12), models: 13, entities: 14, visibility: 15,
 };
 /// Elite Force II (Ritual, 2003). Worked out from the map files themselves.
@@ -154,13 +156,13 @@ const EF2_20: Layout = Layout {
     surface_size: 132, vertices: 6,
     vertex: VertexLayout { size: 48, normal: 20, light_uv: 40, color: 32 },
     indices: 7, leaf_faces: 9, leaves: 10, nodes: 11, sides: 12, side_material_first: true,
-    brushes: 13, brush_count_first: true, fogs: Some(14), models: 15, entities: 16, visibility: 17,
+    brushes: 13, brush_count_first: true, leaf_count_first: true, fogs: Some(14), models: 15, entities: 16, visibility: 17,
 };
 /// Stock Quake III Arena and close relatives.
 const IBSP_46: Layout = Layout {
     table: 8, count: 17, shaders: 1, shader_size: 72, planes: 2, lightmaps: 14, second_lightmaps: None, surfaces: 13,
     surface_size: 104, vertices: 10, vertex: Q3_VERTEX, indices: 11, leaf_faces: 5, leaves: 4,
-    nodes: 3, sides: 9, side_material_first: false, brushes: 8, brush_count_first: false,
+    nodes: 3, sides: 9, side_material_first: false, brushes: 8, brush_count_first: false, leaf_count_first: false,
     fogs: Some(12), models: 7, entities: 0, visibility: 16,
 };
 impl Layout {
@@ -435,6 +437,7 @@ impl Bsp {
             lumps[layout.visibility],
             planes.len(),
             surfaces.len(),
+            layout.leaf_count_first,
         )?;
         Ok(Self {
             visibility,

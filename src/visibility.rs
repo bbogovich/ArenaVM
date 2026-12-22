@@ -32,6 +32,7 @@ impl Visibility {
         vis: &[u8],
         plane_count: usize,
         face_count: usize,
+        face_count_first: bool,
     ) -> Result<Self> {
         let int =
             |b: &[u8], i: usize| -> i32 { i32::from_le_bytes(b[i..i + 4].try_into().unwrap()) };
@@ -73,8 +74,9 @@ impl Visibility {
                 let min = vec3(int(b, 8) as f32, int(b, 12) as f32, int(b, 16) as f32);
                 let max = vec3(int(b, 20) as f32, int(b, 24) as f32, int(b, 28) as f32);
                 ensure!(min.cmple(max).all(), "Inverted leaf bounds");
-                let first = usize::try_from(int(b, 32))?;
-                let count = usize::try_from(int(b, 36))?;
+                let (first, count) = if face_count_first { (36, 32) } else { (32, 36) };
+                let first = usize::try_from(int(b, first))?;
+                let count = usize::try_from(int(b, count))?;
                 ensure!(
                     first
                         .checked_add(count)
@@ -221,8 +223,20 @@ mod tests {
         assert_eq!(solid.cluster(Vec3::X, &planes), None);
     }
     #[test]
+    fn a_leaf_gives_its_surfaces_in_either_order() {
+        let words = |w: &[i32]| w.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>();
+        let node = words(&[0, -1, -1, 0, 0, 0, 0, 0, 0]);
+        let vis = [words(&[1, 1]), vec![1]].concat();
+        let faces = words(&[0, 1, 2]);
+        for (span, count_first) in [([1, 2], false), ([2, 1], true)] {
+            let leaf = words(&[0, 0, 0, 0, 0, 9, 9, 9, span[0], span[1], 0, 0]);
+            let v = Visibility::parse(&node, &leaf, &faces, &vis, 1, 3, count_first).unwrap();
+            assert_eq!(v.faces(Some(0)), Some(vec![false, true, true]));
+        }
+    }
+    #[test]
     fn pvs_rejects_bad_ranges_and_fails_open_without_data() {
-        assert!(Visibility::parse(&[0; 35], &[], &[], &[], 0, 0).is_err());
+        assert!(Visibility::parse(&[0; 35], &[], &[], &[], 0, 0, false).is_err());
         let v = Visibility::default();
         assert!(v.faces(None).is_none());
         assert!(v.bounds(None, Vec3::ZERO, Vec3::ONE));
