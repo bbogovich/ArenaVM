@@ -270,9 +270,13 @@ Each level note has its own status section with what its staged check showed.
   face the way they go (`normalangles`), or keep their own (`ignoreangles`), go round for good (`loop`) and
   start the `thread` of each node they reach (gamex86.dll 0x102e5c10, 0x102e6394). A character's model
   put up as a prop (m4l2b's flying chewers) goes along its path like any thing, at the path's speed,
-  where it used to walk; `waitfor` waits for the end of the path. Seen in m4l1a
-  and m10l1; the chewers, `loop` and node threads are only unit tested or unwatched. Assumed:
+  where it used to walk; `waitfor` waits for the end of the path. Seen in m2l0,
+  m4l1a and m10l1; the chewers, `loop` and node threads are only unit tested or unwatched. Assumed:
   below 1 unit a second a thing keeps its heading.
+- Fixed (December 2026): the models some path nodes name for the map's editor are no longer drawn
+  (gamex86.dll 0x1018c546). m2l0's fleet flew along rows of copies of its own ships, and ent-deck7b has seven such nodes.
+- Fixed (December 2026): a `script_origin`'s `angle` doesn't turn it, only its `angles` do (gamex86.dll
+  0x102dfd48). m2l0's ships, bound to origins with one, flew backwards.
 - Fixed (December 2026): characters stand on scripted `moveclip` brushes, which stop them as well as the
   player. Munro left m4l1a's shuttle along the hangar floor, through its ramp.
 - Fixed (December 2026): scene cameras tilt (47 `.cam` paths and a few `.cin` cameras do), and take on

@@ -632,8 +632,13 @@ impl World {
             class: class.clone(),
             origin,
             // A script origin is a pivot the scripts turn things about (a lift cab's), so it
-            // starts turned as the map gives it; other entities' angles are read elsewhere.
-            rotation: if class == "script_origin" { map_angles(e) } else { Quat::IDENTITY },
+            // starts turned as the map's `angles` give it; other entities' are read elsewhere. Its
+            // `angle` is only which way it goes forward (gamex86.dll 0x102dfd48): m2l0's fleet hangs
+            // from origins with one, and flew backwards when that turned them.
+            rotation: match e.get("angles").and_then(|s| crate::interaction::vector(s)) {
+                Some(angles) if class == "script_origin" => turn(angles),
+                _ => Quat::IDENTITY,
+            },
             start_origin: origin,
             model,
             map_index: Some(index),

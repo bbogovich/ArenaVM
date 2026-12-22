@@ -43,6 +43,11 @@ pub fn entity_model(
     e: &BTreeMap<String, String>,
     classes: &BTreeMap<String, String>,
 ) -> Option<String> {
+    // A path's node may name a model for the map's editor to show; the game never draws it
+    // (gamex86.dll 0x1018c546).
+    if e.get("classname").is_some_and(|c| c.eq_ignore_ascii_case("info_splinepath")) {
+        return None;
+    }
     if let Some(model) = e.get("model") {
         if model.starts_with('*') {
             return None;
@@ -612,6 +617,7 @@ mod tests {
         assert_eq!(entity_model(&entity(&[("classname", "door_a")]), &classes).unwrap(), "models/door.tik");
         assert_eq!(entity_model(&entity(&[("model", "fx/a.TIK")]), &classes).unwrap(), "models/fx/a.tik");
         assert!(entity_model(&entity(&[("model", "*3")]), &classes).is_none());
+        assert!(entity_model(&entity(&[("classname", "info_splinepath"), ("model", "vehicle/galaxy.tik")]), &classes).is_none());
         assert!(entity_model(&entity(&[("classname", "light")]), &classes).is_none());
     }
 }
