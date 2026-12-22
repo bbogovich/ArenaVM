@@ -374,6 +374,9 @@ none is available here yet.
   dark and `z` full (gamex86.dll `0x10360bc8`). Groups start at full (`0x1035d162`); that
   they simply add to the base light is assumed. Surfaces lit by vertex
   (terrain mostly) don't change yet.
+- A temporary model with a definition (`model x.tik` in an effect) is drawn as its mesh (`fx::Piece`), turned by
+  `angles`, `avelocity` and `orientation random`, and its own emitters run as it flies. A long thin one told to
+  `align` (a spark, a drop of blood) is drawn as a streak along its way instead, always turned to the view.
 - Moving lights (`fx::lights`, drawn by `lighting.rs`): an emitter's `dlight r g b radius`, a muzzle flash's
   `tagdlight tag r g b radius seconds`, and a light a script turns on (`lightOn`, `lightRadius`, `lightRed`...;
   only secret1 does). The eight that matter most to the view are drawn, and none whose centre is out of

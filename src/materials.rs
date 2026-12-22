@@ -159,6 +159,8 @@ pub struct Stage {
     pub alpha: Option<Wave>,
     pub constant_alpha: Option<f32>,
     pub identity: bool,
+    /// `rgbgen lightingdiffuse`: lit as a model is, whatever colour its owner has.
+    pub diffuse: bool,
     pub detail: bool,
     pub unsupported: bool,
     pub environment: bool,
@@ -492,6 +494,7 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
             }
             "rgbgen" => {
                 stage.identity = arg == "identity" || arg == "identitylighting";
+                stage.diffuse = arg == "lightingdiffuse";
                 if arg == "wave" {
                     stage.rgb = wave(&t[2..]);
                 }

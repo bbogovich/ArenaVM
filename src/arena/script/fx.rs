@@ -15,8 +15,8 @@ pub struct Fx {
     models: BTreeMap<String, Option<Rc<Sections>>>,
     /// The shader each temporary model draws with.
     shaders: BTreeMap<String, String>,
-    /// The length and width of models that are splinters: long ones, along their forward.
-    splinters: BTreeMap<String, Option<Vec2>>,
+    /// What each temporary model looks like, but for sprites.
+    pieces: BTreeMap<String, Option<Rc<Piece>>>,
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
     emitters: Vec<Emitter>,
@@ -215,10 +215,16 @@ pub struct Spawn {
     roll: Pick,
     /// All three of `angles`: the way each beam of `originbeamspawn` goes.
     angles: [Pick; 3],
+    /// All three of `avelocity`; sprites only roll.
+    spin: [Pick; 3],
     roll_rate: Pick,
     /// It lies along the way it travels.
     align: bool,
-    splinter: Option<Vec2>,
+    piece: Option<Rc<Piece>>,
+    /// `orientation random`: turned any way to start with.
+    tumbled: bool,
+    /// Seconds before its size starts to change (`scaledelay`).
+    scale_delay: f32,
     hardlink: bool,
     trace_length: f32,
     hit_world: bool,
@@ -258,7 +264,10 @@ impl Default for Spawn {
             angles: [Pick::default(); 3],
             roll_rate: Pick::default(),
             align: false,
-            splinter: None,
+            piece: None,
+            tumbled: false,
+            scale_delay: 0.,
+            spin: Default::default(),
             hardlink: false,
             trace_length: 4096.,
             hit_world: true,
@@ -303,27 +312,62 @@ pub(super) fn model_shader(world: &mut World, assets: &mut Assets, model: &str) 
     shader
 }
 
-/// The length and width of a temporary model that is a splinter: a definition whose mesh is at
-/// least twice as long, along its forward, as it is wide (sparks, drops of blood).
-fn splinter(world: &mut World, assets: &mut Assets, model: &str) -> Option<Vec2> {
-    let path = model_path(&model.replace('\\', "/").to_ascii_lowercase());
+/// What a temporary model with a definition of its own looks like: its mesh, standing still (chunks
+/// of flesh and stone, sparks), and what it gives off as it flies (a chunk's spray).
+#[derive(Debug, Default)]
+pub struct Piece {
+    pub surfaces: Vec<Look>,
+    /// Its length and width if it is a splinter: at least twice as long, along its forward, as it
+    /// is wide (sparks, drops of blood).
+    splinter: Option<Vec2>,
+    trails: Vec<Spawn>,
+}
+
+#[derive(Debug)]
+pub struct Look {
+    pub shader: String,
+    pub vertices: Vec<(Vec3, Vec2)>,
+    pub indices: Vec<u16>,
+}
+
+fn piece(world: &mut World, assets: &mut Assets, model_name: &str) -> Option<Rc<Piece>> {
+    let path = model_path(&model_name.replace('\\', "/").to_ascii_lowercase());
     if !path.ends_with(".tik") {
         return None;
     }
-    if let Some(found) = world.fx.splinters.get(&path) {
-        return *found;
+    if let Some(found) = world.fx.pieces.get(&path) {
+        return found.clone();
     }
-    let size = crate::arena::models::expand(assets, &path).ok().and_then(|text| crate::arena::models::parse(&text).ok()).and_then(|parsed| {
-        let (_, file) = parsed.animations.iter().find(|(_, file)| file.ends_with(".tan"))?;
-        let mesh = crate::tan::Model::parse(&crate::arena::models::read_any(assets, &parsed.path, file).ok()?).ok()?;
-        let points = mesh.surfaces.iter().filter_map(|s| s.frames.first()).flatten();
-        let (lo, hi) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
-        let size = (hi - lo) * parsed.scale;
-        let wide = size.y.max(size.z);
-        (size.is_finite() && wide > 0. && size.x >= wide * 2.).then(|| vec2(size.x, wide))
-    });
-    world.fx.splinters.insert(path, size);
-    size
+    // One that gives itself off ends here.
+    world.fx.pieces.insert(path.clone(), None);
+    let mut out = Piece::default();
+    if let Some(parsed) = crate::arena::models::expand(assets, &path).ok().and_then(|text| crate::arena::models::parse(&text).ok()) {
+        let file = parsed.animations.iter().find(|(_, file)| file.ends_with(".tan")).map(|(_, file)| file.clone());
+        let mesh = file.and_then(|file| crate::arena::models::read_any(assets, &parsed.path, &file).ok()).and_then(|b| crate::tan::Model::parse(&b).ok());
+        for surface in mesh.iter().flat_map(|m| &m.surfaces) {
+            let shader = parsed.skins.get(&surface.name.to_ascii_lowercase()).or_else(|| parsed.skins.get("all"));
+            let (Some(shader), Some(points)) = (shader, surface.frames.first()) else { continue };
+            let shader = shader.to_ascii_lowercase();
+            let shader = shader.strip_suffix(".spr").map(str::to_owned).unwrap_or(shader);
+            let vertices = points.iter().zip(&surface.uv).map(|(p, uv)| (*p * parsed.scale, *uv)).collect();
+            out.surfaces.push(Look { shader, vertices, indices: surface.indices.clone() });
+        }
+        let points = out.surfaces.iter().flat_map(|s| &s.vertices).map(|v| v.0);
+        let (lo, hi) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)));
+        let (size, wide) = (hi - lo, (hi - lo).y.max((hi - lo).z));
+        out.splinter = (size.is_finite() && wide > 0. && size.x >= wide * 2.).then(|| vec2(size.x, wide));
+    }
+    if let Some(model) = model(world, assets, &path) {
+        for def in model.emitters.iter().filter(|d| !d.kind.contains("beam")) {
+            let spawn = read_spawn(world, assets, &def.block);
+            if spawn.spawn_rate > 0. && !spawn.start_off {
+                out.trails.push(spawn);
+            }
+        }
+    }
+    let found = (!out.surfaces.is_empty() || !out.trails.is_empty()).then(|| Rc::new(out));
+    world.fx.pieces.insert(path, found.clone());
+    found
 }
 
 pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>]) -> Spawn {
@@ -335,7 +379,7 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
         match key.as_str() {
             "model" => {
                 s.shader = rest.first().map(|m| model_shader(world, assets, m)).unwrap_or_default();
-                s.splinter = rest.first().and_then(|m| splinter(world, assets, m));
+                s.piece = rest.first().and_then(|m| piece(world, assets, m));
             }
             "count" => s.count = number(0).max(1.) as u32,
             "life" => s.life = pick(rest).0,
@@ -359,7 +403,12 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
                 s.angles = picks(rest);
                 s.roll = s.angles[2];
             }
-            "avelocity" => s.roll_rate = picks(rest)[2],
+            "avelocity" => {
+                s.spin = picks(rest);
+                s.roll_rate = s.spin[2];
+            }
+            "orientation" => s.tumbled = rest.first().is_some_and(|w| w.eq_ignore_ascii_case("random")),
+            "scaledelay" => s.scale_delay = number(0),
             "align" => s.align = true,
             "hardlink" | "parentlink" => s.hardlink = true,
             "tracelength" => s.trace_length = number(0),
@@ -412,8 +461,14 @@ pub struct Particle {
     roll_rate: f32,
     /// Lies flat against what it hit, facing this way.
     facing: Option<Vec3>,
-    /// A splinter's length and width, drawn along the way it travels.
-    splinter: Option<Vec2>,
+    /// The model it is, if not a sprite, and whether it lies along the way it travels.
+    piece: Option<Rc<Piece>>,
+    align: bool,
+    angles: Vec3,
+    spin: Vec3,
+    scale_delay: f32,
+    /// When each of the piece's own emitters next gives something off.
+    due: Vec<f32>,
     /// Rides on its owner, at this place in the owner's own space.
     link: Option<(Owner, Vec3)>,
     bounce: Option<f32>,
@@ -468,6 +523,8 @@ pub enum Shape {
     /// way it faces if it lies flat.
     Sprite { center: Vec3, scale: f32, absolute: bool, roll: f32, facing: Option<Vec3> },
     Beam { from: Vec3, to: Vec3, width: f32 },
+    /// One surface of a small model.
+    Piece { piece: Rc<Piece>, surface: usize, at: Vec3, turn: Quat, scale: f32 },
     /// A splinter, its image's top at the tail.
     Streak { tail: Vec3, head: Vec3, width: f32 },
     /// A quad by its corners: top left, top right, bottom right, bottom left.
@@ -484,7 +541,7 @@ pub struct Draw {
 const MAX_PARTICLES: usize = 3000;
 
 fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<(Owner, Frame)>, overlay: bool, facing: Option<Vec3>) {
-    if spawn.shader.is_empty() {
+    if spawn.shader.is_empty() && spawn.piece.is_none() {
         return;
     }
     let now = world.time;
@@ -510,7 +567,12 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
             fade_in: spawn.fade_in,
             roll: spawn.roll.sample(),
             roll_rate: spawn.roll_rate.sample(),
-            splinter: spawn.splinter.filter(|_| spawn.align),
+            align: spawn.align,
+            angles: if spawn.tumbled { Vec3::from_array(std::array::from_fn(|_| macroquad::rand::gen_range(0., 360.))) } else { sample3(&spawn.angles) },
+            spin: sample3(&spawn.spin),
+            scale_delay: spawn.scale_delay,
+            due: spawn.piece.as_ref().map(|p| vec![0.; p.trails.len()]).unwrap_or_default(),
+            piece: spawn.piece.clone(),
             facing: if spawn.align { facing.or(Some(frame.axes * Vec3::X)) } else { None },
             link,
             bounce: spawn.collision.then_some(spawn.bounce),
@@ -766,7 +828,12 @@ pub fn mark(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: Vec3
         fade_in: 0.,
         roll: macroquad::rand::gen_range(0., 360.),
         roll_rate: 0.,
-        splinter: None,
+        piece: None,
+        align: false,
+        angles: Vec3::ZERO,
+        spin: Vec3::ZERO,
+        scale_delay: 0.,
+        due: Vec::new(),
         facing: Some(normal),
         link: None,
         bounce: None,
@@ -796,7 +863,12 @@ pub fn shield(world: &mut World, shield: super::adapt::Shield) {
         fade_in: 0.,
         roll: macroquad::rand::gen_range(0., 360.),
         roll_rate: 0.,
-        splinter: None,
+        piece: None,
+        align: false,
+        angles: Vec3::ZERO,
+        spin: Vec3::ZERO,
+        scale_delay: 0.,
+        due: Vec::new(),
         facing: Some(shield.toward),
         link: None,
         bounce: None,
@@ -977,6 +1049,18 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     world.fx.emitters = emitters;
     world.fx.beams.retain(|b| b.dies > now);
     let mut particles = std::mem::take(&mut world.fx.particles);
+    for p in particles.iter_mut().filter(|p| p.dies > now) {
+        let Some(piece) = p.piece.clone() else { continue };
+        let axes = p.velocity.try_normalize().map_or(Quat::IDENTITY, facing_axes);
+        for (trail, due) in piece.trails.iter().zip(&mut p.due) {
+            *due += dt * trail.spawn_rate;
+            while *due >= 1. {
+                *due -= 1.;
+                spawn_particles(world, trail, Frame { at: p.at, axes, size: 1. }, None, p.overlay, None);
+            }
+        }
+    }
+    let given_off = std::mem::take(&mut world.fx.particles);
     particles.retain_mut(|p| {
         if p.dies <= now {
             return false;
@@ -999,11 +1083,12 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
         p.at += step;
         true
     });
+    particles.extend(given_off);
     world.fx.particles = particles;
 }
 
 impl Particle {
-    fn draw(&self, now: f32) -> Draw {
+    fn draw(&self, now: f32, out: &mut Vec<Draw>) {
         let age = now - self.born;
         let life = (self.dies - self.born).max(0.001);
         let mut alpha = self.alpha;
@@ -1017,23 +1102,30 @@ impl Particle {
         }
         // Scale changes by `scalerate` of its first size a second (assumed); `scaleupdown` grows
         // to its size and back over its life.
-        let mut scale = (self.scale * (1. + self.scale_rate * age)).max(0.);
+        let mut scale = (self.scale * (1. + self.scale_rate * (age - self.scale_delay).max(0.))).max(0.);
         if self.scale_updown {
             scale *= (age / life * std::f32::consts::PI).sin();
         }
         let c = (self.color.clamp(Vec3::ZERO, Vec3::ONE) * 255.).as_uvec3();
-        if let (Some(size), Some(way)) = (self.splinter, self.velocity.try_normalize()) {
+        let color = [c.x as u8, c.y as u8, c.z as u8, (alpha.clamp(0., 1.) * 255.) as u8];
+        let Some(piece) = &self.piece else {
+            let shape = Shape::Sprite { center: self.at, scale, absolute: self.absolute, roll: self.roll + self.roll_rate * age, facing: self.facing };
+            out.push(Draw { shader: self.shader.clone(), shape, color });
+            return;
+        };
+        let way = self.velocity.try_normalize().filter(|_| self.align);
+        if let (Some(size), Some(way)) = (piece.splinter, way) {
             let half = way * size.x * scale * 0.5;
-            return Draw {
-                shader: self.shader.clone(),
-                shape: Shape::Streak { tail: self.at - half, head: self.at + half, width: size.y * scale },
-                color: [c.x as u8, c.y as u8, c.z as u8, (alpha.clamp(0., 1.) * 255.) as u8],
-            };
+            out.push(Draw { shader: self.shader.clone(), shape: Shape::Streak { tail: self.at - half, head: self.at + half, width: size.y * scale }, color });
+            return;
         }
-        Draw {
-            shader: self.shader.clone(),
-            shape: Shape::Sprite { center: self.at, scale, absolute: self.absolute, roll: self.roll + self.roll_rate * age, facing: self.facing },
-            color: [c.x as u8, c.y as u8, c.z as u8, (alpha.clamp(0., 1.) * 255.) as u8],
+        let angles = self.angles + self.spin * age;
+        let mut turn = Quat::from_rotation_z(angles.y.to_radians()) * Quat::from_rotation_y(angles.x.to_radians()) * Quat::from_rotation_x(angles.z.to_radians());
+        if let Some(way) = way.or(self.facing.filter(|_| self.align)) {
+            turn = facing_axes(way) * Quat::from_rotation_x(angles.z.to_radians());
+        }
+        for (surface, look) in piece.surfaces.iter().enumerate() {
+            out.push(Draw { shader: look.shader.clone(), shape: Shape::Piece { piece: piece.clone(), surface, at: self.at, turn, scale }, color });
         }
     }
 }
@@ -1043,7 +1135,7 @@ pub fn draws(world: &World) -> (Vec<Draw>, Vec<Draw>) {
     let now = world.time;
     let (mut scene, mut over) = (Vec::new(), Vec::new());
     for p in &world.fx.particles {
-        if p.overlay { &mut over } else { &mut scene }.push(p.draw(now));
+        p.draw(now, if p.overlay { &mut over } else { &mut scene });
     }
     for b in &world.fx.beams {
         let alpha = if b.fade { 1. - ((now - b.born) / (b.dies - b.born).max(0.001)).clamp(0., 1.) } else { 1. };
@@ -1060,12 +1152,28 @@ mod tests {
     #[test]
     fn a_splinter_lies_along_the_way_it_travels() {
         let mut world = World::default();
-        let spawn = Spawn { shader: "spark".into(), align: true, splinter: Some(vec2(20., 2.)), velocity: Pick::fixed(100.), ..Default::default() };
+        let spawn = Spawn { shader: "spark".into(), align: true, piece: Some(Rc::new(Piece { splinter: Some(vec2(20., 2.)), ..Default::default() })), velocity: Pick::fixed(100.), ..Default::default() };
         let frame = Frame { at: Vec3::ZERO, axes: facing_axes(Vec3::Y), size: 1. };
         spawn_particles(&mut world, &spawn, frame, None, false, None);
         let (scene, _) = draws(&world);
         let Shape::Streak { tail, head, width } = scene[0].shape else { panic!("not a streak") };
         assert!((tail - vec3(0., -10., 0.)).length() < 0.01 && (head - vec3(0., 10., 0.)).length() < 0.01 && width == 2.);
+    }
+
+    /// Bugs and lurkers throw out chunks that spray as they fly.
+    #[test]
+    fn a_chunk_is_drawn_as_its_model_and_gives_off_its_spray() {
+        let look = Look { shader: "flesh".into(), vertices: vec![(Vec3::ZERO, Vec2::ZERO); 3], indices: vec![0, 1, 2] };
+        let trail = Spawn { shader: "spray".into(), spawn_rate: 10., ..Default::default() };
+        let piece = Rc::new(Piece { surfaces: vec![look], trails: vec![trail], ..Default::default() });
+        let mut world = World::default();
+        let spawn = Spawn { shader: "flesh".into(), piece: Some(piece), scale_rate: -1., scale_delay: 0.5, life: Pick::fixed(9.), ..Default::default() };
+        spawn_particles(&mut world, &spawn, Frame { at: Vec3::Z, axes: Quat::IDENTITY, size: 1. }, None, false, None);
+        world.time = 0.25;
+        tick(&mut world, None, 0.25);
+        let (scene, _) = draws(&world);
+        assert!(matches!(scene[0].shape, Shape::Piece { scale: 1., .. }), "no smaller before its delay is over");
+        assert_eq!(scene.iter().filter(|d| d.shader == "spray").count(), 2);
     }
 
     #[test]

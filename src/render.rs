@@ -1864,13 +1864,32 @@ impl Scene {
             let Some(Some(layers)) = self.effect_layers.get(&shader) else { continue };
             let Some(first) = layers.first().and_then(|l| l.textures.first()) else { continue };
             let image = vec2(first.width(), first.height());
-            for chunk in group.chunks(16000) {
+            // As many to a mesh as its 16-bit indices reach.
+            let mut rest = group;
+            while !rest.is_empty() {
+                let mut size = 0;
+                let count = rest.iter().take_while(|&&i| {
+                    size += match &draws[i].shape {
+                        Shape::Piece { piece, surface, .. } => piece.surfaces[*surface].vertices.len(),
+                        _ => 4,
+                    };
+                    size <= 64000
+                });
+                let (chunk, later) = rest.split_at(count.count().max(1));
+                rest = later;
+                let solid = chunk.iter().all(|&i| matches!(draws[i].shape, Shape::Piece { .. }));
                 let mut vertices = Vec::with_capacity(chunk.len() * 4);
                 let mut indices = Vec::with_capacity(chunk.len() * 6);
                 let mut tinted = false;
                 for &i in chunk {
                     let d = &draws[i];
                     tinted |= d.color[0] < 255 || d.color[1] < 255 || d.color[2] < 255;
+                    if let Shape::Piece { piece, surface, at, turn, scale } = &d.shape {
+                        let (look, base) = (&piece.surfaces[*surface], vertices.len() as u16);
+                        vertices.extend(look.vertices.iter().map(|(p, uv)| Vertex { position: *at + *turn * (*p * *scale), uv: *uv, normal: Vec4::ZERO, color: d.color }));
+                        indices.extend(look.indices.iter().map(|i| base + i));
+                        continue;
+                    }
                     let corners = match d.shape {
                         Shape::Sprite { center, scale, absolute, roll, facing } => {
                             let (r, u) = match facing {
@@ -1895,6 +1914,7 @@ impl Scene {
                             [tail - side, tail + side, head + side, head - side]
                         }
                         Shape::Quad { corners } => corners,
+                        Shape::Piece { .. } => unreachable!("drawn above"),
                     };
                     let base = vertices.len() as u16;
                     for (corner, uv) in corners.into_iter().zip([vec2(0., 0.), vec2(1., 0.), vec2(1., 1.), vec2(0., 1.)]) {
@@ -1909,7 +1929,10 @@ impl Scene {
                     if stage.blend == Blend::Add {
                         stage.blend = Blend::AlphaAdd;
                     }
-                    stage.depth_write = false;
+                    stage.depth_write &= solid;
+                    // A solid model's own light and colours aren't its owner's to change.
+                    let own = solid && (stage.diffuse || stage.identity || stage.rgb.is_some() || stage.constant_rgb.is_some());
+                    let tinted = tinted && !own;
                     let mut mesh = Mesh { vertices: vertices.clone(), indices: indices.clone(), texture: Some(layer.textures[layer.spec.frame(time)].clone()) };
                     for v in &mut mesh.vertices {
                         let view = (eye - v.position).normalize_or_zero();
