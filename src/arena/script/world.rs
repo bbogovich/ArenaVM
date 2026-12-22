@@ -780,8 +780,16 @@ impl World {
     }
 
     pub fn colliders(&self) -> Vec<Collider> {
+        self.solid_shapes(|_| true)
+    }
+    /// The solid things that never move by themselves, only break.
+    pub fn obstacles(&self) -> Vec<Collider> {
+        self.solid_shapes(|e| matches!(e.class.as_str(), "func_explodeobject" | "func_explodingwall"))
+    }
+    fn solid_shapes(&self, wanted: impl Fn(&Ent) -> bool) -> Vec<Collider> {
         self.ents
             .iter()
+            .filter(|e| wanted(e))
             .filter(|e| e.solid && !e.hidden && !e.removed && e.alpha.is_none_or(|a| a >= 0.05))
             .filter_map(|e| {
                 e.solid_shape()

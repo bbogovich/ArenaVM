@@ -514,6 +514,7 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()> {
     let mut colliders = world.colliders();
     colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
     solid.set_dynamic(colliders);
+    solid.set_obstacles(world.obstacles());
     let (from, to) = (vec3(number(1), number(2), number(3)), vec3(number(4), number(5), number(6)));
     match world.nav.route(&solid, from, to) {
         Some(path) => {

@@ -108,6 +108,11 @@ impl Nav {
         let trace = solid.ledge_trace(a + BODY_CENTER + lift, b + BODY_CENTER + lift, BODY_HALF);
         !trace.start_solid && trace.fraction >= 1.
     }
+    /// Is the straight way clear of the map, and of what stands in it for good if `avoid`?
+    fn open(solid: &Solid, a: Vec3, b: Vec3, avoid: bool) -> bool {
+        let up = BODY_CENTER + Vec3::Z * 18.;
+        Self::clear(solid, a, b) && !(avoid && solid.obstructed(a + up, b + up, BODY_HALF))
+    }
     /// How much of the straight way from `a` to `b` a body can go.
     pub fn clear_length(solid: &Solid, a: Vec3, b: Vec3) -> f32 {
         let lift = Vec3::Z * 18.;
@@ -132,22 +137,31 @@ impl Nav {
     }
     /// The nearest node a body at `p` can walk straight to.
     pub fn nearest(&self, solid: &Solid, p: Vec3) -> Option<usize> {
+        self.nearest_open(solid, p, false)
+    }
+    fn nearest_open(&self, solid: &Solid, p: Vec3, avoid: bool) -> Option<usize> {
         let mut near = self.around(p).collect::<Vec<_>>();
         near.sort_by(|a, b| {
             self.nodes[*a].origin.distance_squared(p).total_cmp(&self.nodes[*b].origin.distance_squared(p))
         });
         near.into_iter().take(12).find(|&n| {
             let to = self.nodes[n].origin;
-            (to.z - p.z).abs() < 200. && Self::clear(solid, p, to)
+            (to.z - p.z).abs() < 200. && Self::open(solid, p, to, avoid)
         })
     }
     /// Points to walk through to get from `from` to `to`, or `None` if no way is known.
+    /// A way round things that stand there until they are broken is taken if there is one; if
+    /// not, the way through where they stand, which they may have left by then.
     pub fn route(&mut self, solid: &Solid, from: Vec3, to: Vec3) -> Option<VecDeque<Vec3>> {
-        if from.distance(to) < 1024. && Self::clear(solid, from, to) {
+        let round = solid.has_obstacles().then(|| self.search(solid, from, to, true)).flatten();
+        round.or_else(|| self.search(solid, from, to, false))
+    }
+    fn search(&mut self, solid: &Solid, from: Vec3, to: Vec3, avoid: bool) -> Option<VecDeque<Vec3>> {
+        if from.distance(to) < 1024. && Self::open(solid, from, to, avoid) {
             return Some(VecDeque::from([to]));
         }
-        let start = self.nearest(solid, from)?;
-        let goal = self.nearest(solid, to)?;
+        let start = self.nearest_open(solid, from, avoid)?;
+        let goal = self.nearest_open(solid, to, avoid)?;
         #[derive(PartialEq)]
         struct Open(f32, usize);
         impl Eq for Open {}
@@ -177,6 +191,10 @@ impl Nav {
             }
             let here = cost[&at];
             for next in self.neighbours(solid, at) {
+                // (The neighbours are kept for good; what stands between them is not.)
+                if avoid && !Self::open(solid, self.nodes[at].origin, self.nodes[next].origin, true) {
+                    continue;
+                }
                 let step = self.nodes[at].origin.distance(self.nodes[next].origin);
                 if cost.get(&next).is_none_or(|c| here + step < *c) {
                     cost.insert(next, here + step);
@@ -302,5 +320,27 @@ mod tests {
         assert!(path.len() >= 3, "{path:?}");
         assert_eq!(*path.back().unwrap(), goal);
         assert!(path.iter().any(|p| p.y > 200.), "by the gap: {path:?}");
+    }
+
+    #[test]
+    fn routes_go_round_what_stands_until_broken_and_through_it_with_no_other_way() {
+        use crate::collision::Collider;
+        let mut solid = Solid::fixture(&[(vec3(90., -500., -100.), vec3(110., -200., 300.))]);
+        let crates = Collider::fixture(vec3(90., -200., 0.), vec3(110., 100., 100.));
+        let mut nav = Nav::from_entities(&[
+            entity(&[("classname", "info_pathnode"), ("origin", "20 300 0")]),
+            entity(&[("classname", "info_pathnode"), ("origin", "180 300 0")]),
+        ]);
+        let (from, goal) = (vec3(0., 0., 0.), vec3(200., 0., 0.));
+        assert_eq!(nav.route(&solid, from, goal).unwrap().len(), 1, "nothing there yet");
+        solid.set_dynamic(vec![crates.clone()]);
+        solid.set_obstacles(vec![crates]);
+        let path = nav.route(&solid, from, goal).unwrap();
+        assert!(path.iter().any(|p| p.y > 200.), "round it: {path:?}");
+        let wall = Collider::fixture(vec3(90., -200., 0.), vec3(110., 900., 100.));
+        solid.set_obstacles(vec![wall]);
+        assert_eq!(nav.route(&solid, from, goal).unwrap().len(), 1, "no way round");
+        solid.set_obstacles(Vec::new());
+        assert_eq!(nav.route(&solid, from, goal).unwrap().len(), 1, "broken");
     }
 }

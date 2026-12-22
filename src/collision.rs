@@ -516,6 +516,8 @@ impl Default for Trace {
 pub struct World {
     pub traversal: crate::traversal::Traversal,
     dynamic: Vec<Collider>,
+    /// Those of them a route goes round (`set_obstacles`).
+    obstacles: Vec<Collider>,
     /// People in the way of the player, who don't get in each other's way or their own.
     bodies: Vec<Collider>,
     pub bodies_off: std::cell::Cell<bool>,
@@ -643,6 +645,7 @@ impl World {
         Ok(Self {
             traversal: crate::traversal::Traversal::load(map)?,
             dynamic: Vec::new(),
+            obstacles: Vec::new(),
             bodies: Vec::new(),
             bodies_off: std::cell::Cell::new(false),
             body_height: std::cell::Cell::new(crate::games::active().body),
@@ -806,6 +809,21 @@ impl World {
         self.weapon_obstacles.clone_from(&other.weapon_obstacles);
         self.dynamic_liquids.clone_from(&other.dynamic_liquids);
     }
+    /// The things that stand where they are until they are broken, which routes go round. They are
+    /// solid through `set_dynamic` like the rest; this only tells the route search of them.
+    pub fn set_obstacles(&mut self, obstacles: Vec<Collider>) {
+        self.obstacles = obstacles;
+    }
+    pub fn has_obstacles(&self) -> bool {
+        !self.obstacles.is_empty()
+    }
+    /// Does one of those stand in the way? One already touched can always be left.
+    pub fn obstructed(&self, start: Vec3, end: Vec3, half: Vec3) -> bool {
+        self.obstacles.iter().any(|c| {
+            let t = c.trace(start, end, half);
+            !t.start_solid && t.fraction < 1.
+        })
+    }
     pub fn set_dynamic(&mut self, colliders: Vec<Collider>) {
         self.dynamic = colliders;
     }
@@ -951,6 +969,7 @@ impl World {
         };
         Self {
             dynamic: Vec::new(),
+            obstacles: Vec::new(),
             bodies: Vec::new(),
             bodies_off: std::cell::Cell::new(false),
             body_height: std::cell::Cell::new(crate::games::active().body),

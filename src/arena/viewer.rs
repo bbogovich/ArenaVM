@@ -51,6 +51,7 @@ fn apply_collision(level: &mut Level) {
     let mut colliders = level.world.colliders();
     colliders.extend(level.movers.colliders());
     level.scene.world.set_dynamic(colliders);
+    level.scene.world.set_obstacles(level.world.obstacles());
     level.world.collision_dirty = false;
 }
 
