@@ -103,6 +103,10 @@ pub struct Ent {
     /// What it says when used, and in a fight.
     pub(super) lines: Option<Box<super::talk::Lines>>,
     pub(super) camera: Option<CameraRig>,
+    /// A camera's own `speed`, times that of the path it is on.
+    pub(super) camera_speed: Option<f32>,
+    /// `orbit_height`, for the next `orbit`.
+    pub(super) orbit_height: Option<f32>,
     /// What a camera keeps turned towards (`watch`), whatever its path says.
     pub(super) watch: Option<usize>,
     /// A thing (not a character) travelling a spline path, from `followpath`.
@@ -189,10 +193,31 @@ enum Turning {
 
 #[derive(Clone, Copy)]
 pub(super) struct CameraRig {
+    /// The entity whose `path` it is on: for one circling something, the camera itself.
     path: usize,
-    start: f32,
+    /// How far along (`sample`).
+    at: f32,
     /// How many of the path's nodes it has reached.
     passed: usize,
+    /// `orbit`: what it circles. Its path is then a ring round that, wherever it goes.
+    about: Option<usize>,
+}
+
+impl CameraRig {
+    fn new(path: usize) -> CameraRig {
+        CameraRig { path, at: PATH_START, passed: 0, about: None }
+    }
+    /// Along by `dt` seconds, at `pace` times the speed its nodes give.
+    fn advance(&mut self, nodes: &[PathNode], dt: f32, pace: f32, round: bool) {
+        let steps = (dt / 0.05).ceil().max(1.);
+        for _ in 0..steps as usize {
+            self.at += sample(nodes, self.at, round).2 * pace * dt / steps;
+        }
+    }
+    /// How many nodes it has come to: one on starting, and another for each whole step.
+    fn reached(&self) -> usize {
+        (self.at - PATH_START + 0.001).max(0.) as usize + 1
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1510,7 +1535,9 @@ impl World {
         let mut moved = false;
         let previous = self.ents.iter().map(|e| e.origin).collect::<Vec<_>>();
         for id in 0..self.ents.len() {
-            if self.ents[id].camera.is_some() {
+            if let Some(mut rig) = self.ents[id].camera {
+                rig.advance(&self.ents[rig.path].path, dt, self.ents[id].camera_speed.unwrap_or(1.), rig.about.is_some());
+                self.ents[id].camera = Some(rig);
                 self.reach_camera_nodes(id);
             }
         }
@@ -1518,19 +1545,12 @@ impl World {
         for id in 0..self.ents.len() {
             let Some(Following { rig, turning, round }) = self.ents[id].follow else { continue };
             let nodes = &self.ents[rig.path].path;
-            let legs = if round { nodes.len() } else { nodes.len().saturating_sub(1) };
-            let length: f32 = nodes.iter().take(legs).map(|n| 1. / n.speed.max(0.01)).sum();
-            let along = now - rig.start;
-            let (laps, along) = if round && length > 0. { ((along / length) as usize, along % length) } else { (0, along) };
-            let (position, angles) = sample(nodes, along, round);
+            let mut rig = rig;
+            rig.advance(nodes, dt, 1., round);
+            let (position, angles, _) = sample(nodes, rig.at, round);
             let went = position - self.ents[id].origin;
-            let mut at = 0.;
-            let here = nodes.iter().take_while(|n| {
-                let reached = along >= at;
-                at += 1. / n.speed.max(0.01);
-                reached
-            });
-            let reached = laps * nodes.len() + here.count();
+            let reached = if round { rig.reached() } else { rig.reached().min(nodes.len()) };
+            let ends = !round && rig.at > nodes.len() as f32 - 2.;
             let threads = (rig.passed..reached).map(|n| nodes[n % nodes.len()].thread.clone()).filter(|t| !t.is_empty()).collect::<Vec<_>>();
             // (The game keeps the heading of a thing that hardly moves; how slow that is isn't
             // read, 1 unit a second assumed.)
@@ -1550,13 +1570,13 @@ impl World {
             }
             if let Some(follow) = &mut e.follow {
                 // On the path from its first step, which may be a jump to where it starts.
-                follow.rig.passed = reached.max(1);
+                follow.rig = CameraRig { passed: reached, ..rig };
             }
             for thread in threads {
                 self.start_thread(&thread, Some(id));
             }
             let e = &mut self.ents[id];
-            if !round && along >= length {
+            if ends {
                 e.follow = None;
             }
         }
@@ -1809,7 +1829,10 @@ impl World {
         }
         let camera = &self.ents[self.active_camera?];
         let (position, angles) = match camera.camera.filter(|_| !camera.path.is_empty() || true) {
-            Some(rig) => sample(&self.ents[rig.path].path, self.time - rig.start, false),
+            Some(rig) => {
+                let (position, angles, _) = sample(&self.ents[rig.path].path, rig.at, rig.about.is_some());
+                (position + rig.about.map_or(Vec3::ZERO, |about| self.ents[about].origin), angles)
+            }
             None => (camera.origin, camera.keys.get("angles").map_or(Vec3::ZERO, |a| vector(Some(&Value::Str(a.clone()))))),
         };
         let (yaw, pitch, roll) = match camera.watch.and_then(|t| self.ents.get(t)) {
@@ -1928,40 +1951,32 @@ impl World {
     }
 }
 
-/// Position and angles along a camera path, `time` seconds in. Each node's speed gives the
-/// time its segment takes; the path holds at its last node, or goes on to its first if `round`.
-fn sample(nodes: &[PathNode], time: f32, round: bool) -> (Vec3, Vec3) {
-    let Some(first) = nodes.first() else { return (Vec3::ZERO, Vec3::ZERO) };
-    if nodes.len() == 1 || time <= 0. {
-        return (first.origin, first.angles);
+/// Where a path starts for `sample`.
+const PATH_START: f32 = -2.;
+
+/// Position, angles and speed along a path, `at` steps from its third node: a cubic B-spline
+/// (gamex86.dll `0x1018b204`), which bends towards its nodes without going through them. Each step
+/// blends four nodes, the first and last standing in for those past the ends, so a path of n nodes
+/// is n + 1 steps long, from `PATH_START`. A `round` one goes on to its first node. Headings blend
+/// as directions, and the speed is how many steps a second.
+fn sample(nodes: &[PathNode], at: f32, round: bool) -> (Vec3, Vec3, f32) {
+    let Some(last) = nodes.len().checked_sub(1) else { return (Vec3::ZERO, Vec3::ZERO, 1.) };
+    let t = at - at.floor();
+    let (t2, t3) = (t * t, t * t * t);
+    let weights = [(1. - t).powi(3), 3. * t3 - 6. * t2 + 4., -3. * t3 + 3. * t2 + 3. * t + 1., t3];
+    let (mut position, mut ahead, mut roll, mut speed) = (Vec3::ZERO, Vec3::ZERO, 0., 0.);
+    for (k, weight) in weights.into_iter().enumerate() {
+        let i = at.floor() as i64 + k as i64;
+        let node = &nodes[if round { i.rem_euclid(nodes.len() as i64) } else { i.clamp(0, last as i64) } as usize];
+        let weight = weight / 6.;
+        let (pitch, yaw) = (node.angles.x.to_radians(), node.angles.y.to_radians());
+        position += node.origin * weight;
+        ahead += vec3(yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), -pitch.sin()) * weight;
+        roll += node.angles.z * weight;
+        speed += node.speed * weight;
     }
-    let mut left = time;
-    let count = nodes.len() as i32;
-    for i in 0..if round { nodes.len() } else { nodes.len() - 1 } {
-        let length = 1. / nodes[i].speed.max(0.01);
-        if left <= length {
-            let t = left / length;
-            let at = |k: i32| {
-                let n = i as i32 + k;
-                &nodes[if round { n.rem_euclid(count) } else { n.clamp(0, count - 1) } as usize]
-            };
-            let (p0, p1, p2, p3) = (at(-1).origin, at(0).origin, at(1).origin, at(2).origin);
-            let t2 = t * t;
-            let t3 = t2 * t;
-            let position = 0.5
-                * (2. * p1 + (p2 - p0) * t + (2. * p0 - 5. * p1 + 4. * p2 - p3) * t2 + (3. * p1 - p0 - 3. * p2 + p3) * t3);
-            let a = at(0).angles;
-            let b = at(1).angles;
-            let angle = |x: f32, y: f32| {
-                let delta = (y - x + 180.).rem_euclid(360.) - 180.;
-                x + delta * t
-            };
-            return (position, vec3(angle(a.x, b.x), angle(a.y, b.y), angle(a.z, b.z)));
-        }
-        left -= length;
-    }
-    let last = &nodes[nodes.len() - 1];
-    (last.origin, last.angles)
+    let angles = vec3(-ahead.z.atan2(ahead.truncate().length()).to_degrees(), ahead.y.atan2(ahead.x).to_degrees(), roll);
+    (position, angles, speed)
 }
 
 /// The nodes of a `.cam` file: one `spawn SplinePath` line each, already in order. Each is an
@@ -2338,17 +2353,10 @@ impl World {
         /// How long a camera takes to change if the node doesn't say (gamex86.dll 0x10190766).
         const FADE: f32 = 0.2;
         let Some(rig) = self.ents[id].camera else { return };
-        let mut at = rig.start;
-        let mut reached = Vec::new();
-        for (i, node) in self.ents[rig.path].path.iter().enumerate() {
-            if self.time < at {
-                break;
-            }
-            if i >= rig.passed {
-                reached.push(node.clone());
-            }
-            at += 1. / node.speed.max(0.01);
+        if rig.about.is_some() {
+            return;
         }
+        let reached = self.ents[rig.path].path.iter().take(rig.reached()).skip(rig.passed).cloned().collect::<Vec<_>>();
         for node in reached {
             if node.watch == "node" {
                 self.ents[id].watch = None;
@@ -2939,6 +2947,10 @@ impl Binding<'_> {
                 world.take_pending(id).0 += direction * distance;
                 done
             }
+            "speed" if world.ents[id].camera.is_some() => {
+                world.ents[id].camera_speed = Some(float(a));
+                done
+            }
             "speed" => {
                 // Sets a motion's duration from the distance it is about to cover.
                 let speed = float(a).max(0.001);
@@ -3217,7 +3229,7 @@ impl Binding<'_> {
                     } else {
                         Turning::Path
                     };
-                    world.ents[id].follow = Some(Following { rig: CameraRig { path, start: now, passed: 0 }, turning, round: said("loop") });
+                    world.ents[id].follow = Some(Following { rig: CameraRig::new(path), turning, round: said("loop") });
                 }
                 done
             }
@@ -3230,9 +3242,31 @@ impl Binding<'_> {
                     if world.ents[path].path.is_empty() || world.ents[path].class == "camera_path" {
                         world.ents[path].path = world.chain_nodes(path);
                     }
-                    world.ents[id].camera = Some(CameraRig { path, start: now, passed: 0 });
+                    world.ents[id].camera = Some(CameraRig::new(path));
                     world.reach_camera_nodes(id);
                 }
+                done
+            }
+            // `orbit ( what [, watch] )`: round and round it. The ring is four points 128 units out, the
+            // first ahead of what it watches, and 128 above unless `orbit_height` came before
+            // (gamex86.dll `0x101914d8`, `0x1018f204`; both scripts that give a height give it
+            // after, where it does nothing). (The game also keeps it from going through walls.)
+            "orbit" => {
+                const RING: f32 = 128.;
+                if let Some(about) = entity_arg(world, a) {
+                    let watch = entity_arg(world, args.get(1));
+                    let facing = world.ents[watch.unwrap_or(about)].rotation;
+                    let up = Vec3::Z * world.ents[id].orbit_height.unwrap_or(RING);
+                    let node = |out: Vec3| PathNode { origin: facing * out * RING + up, angles: Vec3::ZERO, speed: 1., fov: 0., fade: None, thread: String::new(), watch: String::new() };
+                    let e = &mut world.ents[id];
+                    e.path = [Vec3::X, Vec3::Y, -Vec3::X, -Vec3::Y].map(node).to_vec();
+                    e.camera = Some(CameraRig { about: Some(about), ..CameraRig::new(id) });
+                    e.watch = watch;
+                }
+                done
+            }
+            "orbit_height" => {
+                world.ents[id].orbit_height = Some(float(a));
                 done
             }
             "useactorweapon" => {
@@ -3244,7 +3278,7 @@ impl Binding<'_> {
             }
             "cut" => {
                 if let Some(rig) = &mut world.ents[id].camera {
-                    rig.start = now;
+                    rig.at = PATH_START;
                     rig.passed = rig.passed.min(1);
                 }
                 done
@@ -3829,10 +3863,12 @@ mod tests {
         let skeet = w.add(ent("skeet"));
         let mut binding = Binding { world: &mut w, assets: &mut assets };
         binding.command(None, Some(skeet), "followpath", &[Value::Entity(a)]);
-        w.tick(0.5, Vec3::ZERO, false);
-        assert!((w.ents[skeet].origin.x - 50.).abs() < 1., "half way at 0.5 s: {}", w.ents[skeet].origin);
-        w.tick(1., Vec3::ZERO, false);
-        assert_eq!(w.ents[skeet].origin, vec3(100., 0., 0.));
+        w.tick(1.5, Vec3::ZERO, false);
+        assert!((w.ents[skeet].origin.x - 50.).abs() < 1., "half way at 1.5 s: {}", w.ents[skeet].origin);
+        assert!(w.busy(skeet));
+        // It is done a step before the curve is, five sixths of the way into its last node.
+        w.tick(0.55, Vec3::ZERO, false);
+        assert!(!w.busy(skeet) && (w.ents[skeet].origin.x - 84.6).abs() < 2., "{}", w.ents[skeet].origin);
         // A crack: a trigger that goes off when destroyed, removing what it kills.
         let crack = w.add(ent("crack"));
         let mut t = ent("");
@@ -3852,8 +3888,8 @@ mod tests {
     #[test]
     fn a_thing_on_a_path_turns_as_its_script_asks() {
         let mut assets = crate::assets::Assets::fixture();
-        // (words, heading a quarter and three quarters of the way, where it is after a lap)
-        for (words, first, later, end) in [(&[][..], 180., 180., 100.), (&["normalangles"], 0., 0., 100.), (&["ignoreangles"], 30., 30., 100.), (&["loop", "normalangles"], 0., 0., 50.)] {
+        // (words, heading half a second in and a second later, where it is after two and a half)
+        for (words, first, later, end) in [(&[][..], 180., 180., 84.6), (&["normalangles"], 0., 0., 84.6), (&["ignoreangles"], 30., 30., 84.6), (&["loop", "normalangles"], 180., 0., 50.)] {
             let mut w = world();
             let mut nodes = [ent("a"), ent("b")];
             nodes[0].target = "b".into();
@@ -3878,10 +3914,9 @@ mod tests {
                 ahead.y.atan2(ahead.x).to_degrees()
             };
             let near = |a: f32, b: f32| ((a - b + 540.).rem_euclid(360.) - 180.).abs() < 1.;
-            let (one, two) = (go(&mut w, 0.25), go(&mut w, 0.75));
+            let (one, two) = (go(&mut w, 0.5), go(&mut w, 1.5));
             assert!(near(one, first) && near(two, later), "{words:?}: {one} {two}");
-            assert!(w.take_threads().is_empty());
-            go(&mut w, 1.5);
+            go(&mut w, 2.5);
             assert!((w.ents[ship].origin.x - end).abs() < 6., "{words:?}: {}", w.ents[ship].origin);
             assert_eq!(w.take_threads().iter().filter(|t| t.0 == "there").count(), 1, "{words:?}");
         }
@@ -3944,11 +3979,13 @@ mod tests {
         let nodes = w.chain_nodes(first);
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].speed, 2.);
-        let (p, a) = sample(&nodes, 0.25, false);
-        assert!(p.x > 2. && p.x < 8., "{p}");
+        // Two nodes are three steps: out of the first, across, into the second.
+        assert_eq!(sample(&nodes, PATH_START, false).0, Vec3::ZERO);
+        let (p, a, speed) = sample(&nodes, -0.5, false);
+        assert!((p.x - 5.).abs() < 0.01 && (speed - 1.5).abs() < 0.01, "{p} {speed}");
         // Angles take the short way round: 350 to 10 passes through 0, not 180.
         assert!(a.y.rem_euclid(360.) < 1. || a.y.rem_euclid(360.) > 359., "{a}");
-        assert_eq!(sample(&nodes, 99., false).0, vec3(10., 0., 0.));
+        assert!((sample(&nodes, 99., false).0 - vec3(10., 0., 0.)).length() < 0.001);
     }
     /// m1l3's stage changes turn the boss's camera paths to face him before a camera follows them.
     #[test]
@@ -3986,12 +4023,34 @@ mod tests {
         assert_eq!(w.view().unwrap().fov, 45.);
         w.tick(0.5, Vec3::ZERO, false);
         let half = w.view().unwrap();
-        assert!((half.roll.to_degrees() - 15.).abs() < 0.1 && half.yaw == 0. && half.fov == 45.);
+        // An eighth of a sixth of the way to the second node's tilt.
+        assert!((half.roll.to_degrees() - 30. / 48.).abs() < 0.01 && half.yaw.abs() < 0.001 && half.fov == 45.);
         w.tick(0.5, Vec3::ZERO, false);
         w.tick(0.5, Vec3::ZERO, false);
         let end = w.view().unwrap();
         assert!((end.fov - 52.5).abs() < 0.1, "{}", end.fov);
-        assert!((end.yaw.to_degrees() - 90.).abs() < 0.1 && end.roll == 0.);
+        // Half way over, facing the thing from there.
+        assert!((end.yaw - 50f32.atan2(5.)).abs() < 0.01 && end.roll == 0.);
+    }
+    #[test]
+    fn a_camera_circles_what_it_orbits_wherever_that_goes() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let boss = w.add(Ent { name: "boss".into(), ..Default::default() });
+        let cam = w.add(Ent { name: "cam1".into(), class: "camera".into(), ..Default::default() });
+        for (name, args) in [("orbit", vec![Value::Entity(boss), Value::Entity(boss)]), ("orbit_height", vec![Value::Float(-32.)]), ("speed", vec![Value::Float(0.5)])] {
+            Binding { world: &mut w, assets: &mut assets }.command(None, Some(cam), name, &args);
+        }
+        w.active_camera = Some(cam);
+        let from = |w: &World| w.view().unwrap().position - w.ents[boss].origin;
+        let first = from(&w);
+        // The height given afterwards does nothing.
+        assert!((first.z - 128.).abs() < 0.01 && (first.truncate().length() - 128. * 2. / 3.).abs() < 0.1, "{first}");
+        w.ents[boss].origin = vec3(500., 0., 0.);
+        w.tick(4., Vec3::ZERO, false);
+        assert!((from(&w).truncate() + first.truncate()).length() < 1., "half way round in 4 s: {}", from(&w));
+        w.tick(4., Vec3::ZERO, false);
+        assert!((from(&w) - first).length() < 1.);
     }
     #[test]
     fn sound_lengths_come_from_headers() {

@@ -400,7 +400,8 @@ none is available here yet.
   explosion's `radius` (its damage and 60 more if it gives none); walls keep them out and whoever set
   them off takes half (gamex86.dll `0x10355000`). An explosion a script puts in a level hurts no one,
   whatever its `radiusdamage`: only weapons' do (`0x1035493c`).
-- Things follow a path (`followpath ( path , options )`) at its nodes' speeds, turned as the nodes are; facing
+- Things follow a path (`followpath ( path , options )`) at its nodes' speeds, on the game's B-spline (`sample` in
+  `world.rs`; n nodes take n + 1 steps for a camera, n for a thing), turned as the nodes are; facing
   the way they go with `normalangles`, not turning with `ignoreangles`, round and round with `loop`.
   A node's `thread` starts as they reach it. Characters walk theirs. Being on a path isn't kept in saves.
 - Player clips (`common/clip`) stop the player only and monster clips (`common/monsterclip`)

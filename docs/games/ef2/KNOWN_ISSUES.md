@@ -323,13 +323,16 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): scene cameras and things on paths (shuttles, ships) ran through every node of their path
+  and too fast. The game bends them past the nodes on a B-spline that starts and stops gently: a path of n nodes
+  takes n + 1 steps, not n - 1 (gamex86.dll `0x1018b204`). About 400 of the 715 camera files have more than one
+  node. `orbit` works too (the ends of m10l2b and m6-exterior's fall); its camera isn't kept out of walls.
 - Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
   so parameters declared again lost their values: the routing puzzle never saw its signal, and
   `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
 - Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left
   things on their paths; `animateonce` and `setframe` did nothing (the dead Borg boss stood up); and flyers
-  crashing in m6 hurt nobody (`doradiusdamage` from a script). The cameras that circle something (`orbit`, in
-  m6-exterior and m10l2b) still don't.
+  crashing in m6 hurt nobody (`doradiusdamage` from a script). The cameras that circle something (`orbit`) came after.
 - Fixed (December 2026): boss health bars, rescue timers and gauges never showed, and Chang's life in m1l1b never ran
   out (`updatebosshealth`, `maxbosshealth`, `addhud`, `removehud`, `setstat`, `addhealth`, `maxhealth`); scripts that
   ask whether someone is near enough (`iswithindistanceof`: m5l2c, m6, m7l1a) always heard no; and
