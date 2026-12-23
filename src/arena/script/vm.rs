@@ -497,7 +497,9 @@ impl Vm {
             "cosdegrees" => value(float(a).to_radians().cos()),
             // `y x`: the angle of a vector pointing to (x, y).
             "arctandegrees" => value(float(a).atan2(float(args.get(1))).to_degrees()),
-            "mod" => value(float(a) % float(args.get(1)).max(1e-6)),
+            // Both take whole numbers and give one (gamex86.dll `0x104c4f80`, `0x104c4fe0`).
+            "mod" => value(float(a).trunc() % float(args.get(1)).trunc().max(1.)),
+            "div" => value((float(a).trunc() / float(args.get(1)).trunc().max(1.)).trunc()),
             "vectorgetx" => value(vector(a).x),
             "vectorgety" => value(vector(a).y),
             "vectorgetz" => value(vector(a).z),
@@ -600,6 +602,12 @@ mod tests {
             1,
         );
         assert_eq!(log, ["None note 5,5 0 6,5,5 90 6,0 7 0"]);
+    }
+    #[test]
+    fn a_name_declared_twice_is_one_variable() {
+        // _tricorderRoute_recursiveCheckPath declares its own parameter again.
+        let log = run(r#"void go(float dir) { float a, dir; note(dir); if (1) { float dir; dir = 5; } note(dir); } void main() { go(3); note(mod(43.7, 60), div(130, 60)); }"#, 1);
+        assert_eq!(log, ["None note 3", "None note 5", "None note 43,2"]);
     }
     #[test]
     fn functions_declared_later_with_prototypes_and_returns() {

@@ -16,7 +16,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Gap | Effect |
 |---|---|
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
-| Tricorder minigames | Puzzles are solved by holding Use near them or holding the tricorder's fire on them for their time; the modulation, keypad and routing minigames don't run. The scan shows a thing's archetype descriptions; radar and the screen skins do nothing |
+| Tricorder minigames | They run on their own screens (December 2026). One of each kind was solved in the real loop by a drive pressing its buttons: `m1l2b`'s first generator, `m3l1a`'s cargo bay door, Munro's locker in `ent-deck7a`. The others, the time limits and playing them with a controller haven't been tried. Saving waits until the puzzle is over. The scan shows a thing's archetype descriptions; radar and the screen skins do nothing |
 | Adaptive armour (`armor "AdaptiveArmor"`) | Since December 2026 the Borg learn up to three of the player's weapons (300 damage each; never the I-Mod), and carry `phaser`, `vaporize`, `comp_rifle` and `vaporize_comp` to the next level. Teammates with a line for it remark on each weapon learnt (`enemyadapted`; unit tested, not heard in play yet). Not modelled: the shield is a flat patch, not its model. The m1l3 boss's `disable`/`cripple` states weren't reached before this and haven't been checked since. See [DLL_TASKS.md](DLL_TASKS.md) |
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
@@ -323,6 +323,9 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
+  so parameters declared again lost their values: the routing puzzle never saw its signal, and
+  `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
 - Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left
   things on their paths; `animateonce` and `setframe` did nothing (the dead Borg boss stood up); and flyers
   crashing in m6 hurt nobody (`doradiusdamage` from a script). The cameras that circle something (`orbit`, in
@@ -331,7 +334,7 @@ Each level note has its own status section with what its staged check showed.
   out (`updatebosshealth`, `maxbosshealth`, `addhud`, `removehud`, `setstat`, `addhealth`, `maxhealth`); scripts that
   ask whether someone is near enough (`iswithindistanceof`: m5l2c, m6, m7l1a) always heard no; and
   `killalldialog` did nothing. Assumed: an enemy's bar shows once it has someone to fight. The tricorder's
-  puzzle screens, put up the same way, are left out: holding Use still solves them (T-40).
+  puzzle screens, put up the same way, came after (T-40).
 - Fixed (December 2026): a character's kind was the first `name` in its definition, which is the kind it is made
   from, so `notifyothersatdeath` told every Attrexian man rather than those of one kind. It is the last one.
 - Fixed (December 2026): every melee attack reached 128 units, whatever its data said. Swings now have their own

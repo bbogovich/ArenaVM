@@ -118,6 +118,8 @@ pub struct Menu {
     pub no_escape: bool,
     pub widgets: Vec<Widget>,
     pub on_show: Vec<String>,
+    /// `depth`: of two screens, the one with the smaller is in front.
+    pub depth: f32,
     /// What fills the screen behind a full-screen menu.
     pub fill: Option<[f32; 4]>,
 }
@@ -214,6 +216,7 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
                 "bgcolor" => menu.bg = colour(&parts),
                 "fullscreen" => menu.fullscreen = number(&parts, 1) != 0.,
                 "bgfill" => menu.fill = Some(colour(&parts)),
+                "depth" => menu.depth = number(&parts, 1),
                 "noescape" => menu.no_escape = number(&parts, 1) != 0.,
                 "align" => {
                     let a = parts.get(1).cloned().unwrap_or_default().to_ascii_lowercase();
@@ -403,6 +406,10 @@ pub struct Ui {
     pub stack: Vec<Rc<Menu>>,
     pub huds: Vec<String>,
     titles: BTreeMap<String, String>,
+    /// What `globalwidgetcommand` has changed about widgets, by name.
+    looks: BTreeMap<String, Look>,
+    /// The scripts' screens that are played with the mouse, while they are up.
+    pub played: std::collections::BTreeSet<String>,
     hovered: Option<(usize, usize)>,
     pub commands: Vec<String>,
     pub sounds: Vec<String>,
@@ -448,7 +455,7 @@ pub struct Settings {
 const SECRETS_TAKEN: &str = "arenavm_secretstaken";
 
 /// What the game starts with when a setting has never been changed.
-const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1"), ("skill", "1")];
+const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1"), ("arenavm_puzzles", "1"), ("skill", "1")];
 
 impl Settings {
     pub fn load() -> Self {
@@ -662,6 +669,9 @@ impl Ui {
                 self.opened.insert(menu.name.clone(), clock());
                 for w in &menu.widgets {
                     self.placed.remove(&w.name);
+                    if let Some(look) = self.looks.get_mut(&w.name) {
+                        look.hidden = false;
+                    }
                 }
                 self.commands.extend(menu.on_show.iter().cloned());
                 self.stack.push(menu);
@@ -798,6 +808,9 @@ impl Ui {
                 "globalwidgetcommand" if parts.get(2).is_some_and(|p| p.eq_ignore_ascii_case("mwc_setposition")) => {
                     self.placed.insert(arg.to_ascii_lowercase(), (number(&parts, 3), number(&parts, 4), clock()));
                 }
+                "globalwidgetcommand" if parts.len() > 2 && !parts[2].eq_ignore_ascii_case("title") => {
+                    self.looks.entry(arg.to_ascii_lowercase()).or_default().change(&parts[2..]);
+                }
                 "globalwidgetcommand" => {
                     if parts.len() > 3 && parts[2].eq_ignore_ascii_case("title") {
                         self.titles.insert(arg.to_ascii_lowercase(), parts[3].clone());
@@ -873,7 +886,8 @@ impl Ui {
         // A HUD (the zoom scope) may be marked full-screen too; it goes over the world, not
         // instead of it.
         let hud = self.huds.iter().any(|h| *h == menu.name) && depth.is_none();
-        if menu.fullscreen && !hud {
+        // So does a puzzle the player works while the level goes on.
+        if menu.fullscreen && !hud && !self.played.contains(&menu.name) {
             // A full-screen menu hides the world: its fill colour, and any model widget over it.
             let f = menu.fill.unwrap_or([0., 0., 0., 1.]);
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(f[0], f[1], f[2], f[3].max(1.)));
@@ -894,6 +908,12 @@ impl Ui {
             if !w.name.is_empty() && self.disabled.contains(&w.name) {
                 continue;
             }
+            let look = self.looks.get(&w.name).cloned().unwrap_or_default();
+            if look.hidden {
+                continue;
+            }
+            let changed = look.on(w);
+            let w = changed.as_ref().unwrap_or(w);
             if !w.shown_with.is_empty() && self.disabled.contains(&w.shown_with) {
                 continue;
             }
@@ -914,6 +934,9 @@ impl Ui {
             }
             let inside = focus == Some(index) || (focus.is_none() && depth.is_some() && mx >= x && mx < x + width && my >= y && my < y + height);
             if inside && interactive(w) && !greyed {
+                hovered = Some(index);
+            } else if inside && hovered.is_none() && !w.hover_commands.is_empty() {
+                // Only something to say about itself, as the tricorder's labels have.
                 hovered = Some(index);
             }
             let armed = !w.name.is_empty() && self.armed.contains(&w.name);
@@ -947,7 +970,25 @@ impl Ui {
             if !shader.is_empty() {
                 if let Some(texture) = self.image(assets, &shader.clone()) {
                     let colour = Color::new(tint[0], tint[1], tint[2], tint[3]);
-                    draw_texture_ex(&texture, x, y, colour, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() });
+                    match look.coordinates {
+                        Some([_, from, _, to]) => {
+                            let scroll = self.specs.get(shader.as_str()).and_then(|s| s.stages.first()).map_or(0., |s| s.uv(Vec2::ZERO, Vec3::ZERO, clock() as f32).y);
+                            for (top, bottom, start, end) in tiles(from + scroll, to + scroll) {
+                                draw_texture_ex(
+                                    &texture,
+                                    x,
+                                    y + top * height,
+                                    colour,
+                                    DrawTextureParams {
+                                        dest_size: Some(vec2(width, (bottom - top) * height)),
+                                        source: Some(Rect::new(0., start * texture.height(), texture.width(), (end - start) * texture.height())),
+                                        ..Default::default()
+                                    },
+                                );
+                            }
+                        }
+                        None => draw_texture_ex(&texture, x, y, colour, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() }),
+                    }
                 }
             }
             match w.kind.as_str() {
@@ -1277,7 +1318,120 @@ impl Ui {
             let live = (depth + 1 == count).then_some(depth);
             self.draw_menu(assets, menu, stats, live);
         }
+        // A puzzle's help is a screen of its own, in front of it.
+        let Some(top) = self.stack.last().filter(|m| self.played.contains(&m.name)).cloned() else { return };
+        for name in self.huds.clone() {
+            if let Some(menu) = self.menu(assets, &name).filter(|m| m.depth > 0. && m.depth < top.depth) {
+                self.draw_menu(assets, &menu, stats, None);
+            }
+        }
     }
+    /// Put up, and take down, the screens a script wants the player to work.
+    pub fn play(&mut self, assets: &mut Assets, wanted: &[String]) {
+        for name in self.played.clone() {
+            if !wanted.iter().any(|w| w.eq_ignore_ascii_case(&name)) {
+                self.played.remove(&name);
+                self.stack.retain(|m| m.name != name);
+                self.clear_focus();
+            }
+        }
+        for name in wanted {
+            let Some(menu) = self.menu(assets, name) else { continue };
+            if self.played.insert(menu.name.clone()) {
+                self.scripted.insert(menu.name.clone());
+                self.push(assets, name);
+                self.clear_focus();
+            }
+        }
+    }
+    /// Work the button by this name, or that runs this thread, on the screen in front, for tests
+    /// that have no hands.
+    pub fn press_named(&mut self, name: &str) -> bool {
+        let Some(menu) = self.stack.last().cloned() else { return false };
+        let found = menu.widgets.iter().position(|w| (w.name.eq_ignore_ascii_case(name) || w.server_thread.eq_ignore_ascii_case(name)) && interactive(w) && !self.disabled.contains(&w.name));
+        if let Some(index) = found {
+            self.choose(&menu, index);
+        }
+        found.is_some()
+    }
+}
+
+/// A widget as scripts have changed it (`globalwidgetcommand name ...`).
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Look {
+    rect: Option<[f32; 4]>,
+    fg: Option<[f32; 4]>,
+    bg: Option<[f32; 4]>,
+    tint: Option<[f32; 4]>,
+    hover_tint: Option<[f32; 4]>,
+    armed_tint: Option<[f32; 4]>,
+    shader: Option<String>,
+    model: Option<String>,
+    roll: Option<f32>,
+    /// `texturecoordinates`: left, top, right and bottom. Past 1 the picture repeats.
+    coordinates: Option<[f32; 4]>,
+    hidden: bool,
+}
+
+impl Look {
+    /// The command's own word, then what it takes.
+    fn change(&mut self, words: &[String]) {
+        let four = Some(colour(words));
+        let said = words.get(1).map(|w| w.to_ascii_lowercase()).unwrap_or_default();
+        match words[0].to_ascii_lowercase().as_str() {
+            "rect" => self.rect = four,
+            "fgcolor" => self.fg = four,
+            "bgcolor" => self.bg = four,
+            "shadercolor" => self.tint = four,
+            "hovershadercolor" => self.hover_tint = four,
+            "armedshadercolor" => self.armed_tint = four,
+            "texturecoordinates" => self.coordinates = four,
+            "shader" => self.shader = Some(said),
+            "rendermodel" => self.model = Some(if said == "null" { String::new() } else { said }),
+            "rendermodelroll" => self.roll = Some(number(words, 1)),
+            "hide" => self.hidden = true,
+            "show" => self.hidden = false,
+            _ => {}
+        }
+    }
+    fn on(&self, widget: &Widget) -> Option<Widget> {
+        if *self == Self::default() {
+            return None;
+        }
+        let mut w = widget.clone();
+        w.rect = self.rect.unwrap_or(w.rect);
+        w.fg = self.fg.unwrap_or(w.fg);
+        w.bg = self.bg.unwrap_or(w.bg);
+        w.tint = self.tint.or(w.tint);
+        w.hover_tint = self.hover_tint.or(w.hover_tint);
+        w.armed_tint = self.armed_tint.or(w.armed_tint);
+        if let Some(shader) = &self.shader {
+            w.shader.clone_from(shader);
+        }
+        if let Some(model) = &self.model {
+            w.view.model.clone_from(model);
+        }
+        w.view.angles.z = self.roll.unwrap_or(w.view.angles.z);
+        Some(w)
+    }
+}
+
+/// A repeating picture shown from one coordinate to another, as pieces that each stay within one
+/// copy of it: where each starts and ends in the widget and in the picture, all 0 to 1.
+fn tiles(from: f32, to: f32) -> Vec<(f32, f32, f32, f32)> {
+    let span = to - from;
+    if span <= 0. {
+        return vec![(0., 1., 0., 1.)];
+    }
+    let mut out = Vec::new();
+    let mut at = from;
+    while at < to - 1e-4 && out.len() < 64 {
+        let copy = (at + 1e-4).floor();
+        let end = (copy + 1.).min(to);
+        out.push(((at - from) / span, (end - from) / span, (at - copy).max(0.), end - copy));
+        at = end;
+    }
+    out
 }
 
 /// Seconds since the interface first asked, for widgets that move. Not the window's clock, so
@@ -1354,6 +1508,15 @@ fn add_to_game_options(menu: &mut Menu) {
         checked_shader: "textures/menu/checkbox_checked".into(),
         unchecked_shader: "textures/menu/checkbox_unchecked".into(),
         ..Widget::default()
+    });
+    // Off, holding Use works a tricorder puzzle, with no screen to play.
+    let overlay = menu.widgets.last().cloned().unwrap_or_default();
+    menu.widgets.push(Widget {
+        name: "arenavm_puzzles".into(),
+        rect: [38., 378., 312., 16.],
+        title: "Play the tricorder's puzzles (off: hold Use)".into(),
+        cvar: "arenavm_puzzles".into(),
+        ..overlay
     });
 }
 
@@ -1469,6 +1632,25 @@ mod tests {
         assert_eq!(glyphs, [[0., 0., 6., 19.], [7., 0., 5., 19.]]);
     }
 
+    #[test]
+    fn scripts_change_widgets_by_name() {
+        let words = |s: &str| super::words(s);
+        let mut look = Look::default();
+        let widget = Widget { name: "wave".into(), rect: [1., 2., 3., 4.], shader: "old".into(), ..Widget::default() };
+        assert!(look.on(&widget).is_none());
+        for command in ["rect 10 20 30 40 1", "shadercolor 1 0.5 0 1", "shader textures/New", "rendermodel null", "rendermodelroll 90", "texturecoordinates 0 0.5 1 2", "hide"] {
+            look.change(&words(command));
+        }
+        let w = look.on(&widget).unwrap();
+        assert_eq!((w.rect, w.tint, w.shader.as_str(), w.view.angles.z), ([10., 20., 30., 40.], Some([1., 0.5, 0., 1.]), "textures/new", 90.));
+        assert!(look.hidden && w.view.model.is_empty());
+        look.change(&words("show"));
+        assert!(!look.hidden);
+        // Half a copy, then a whole one, each in its share of the widget.
+        let shown = tiles(0.5, 2.);
+        assert_eq!(shown.len(), 2);
+        assert!((shown[0].1 - 1. / 3.).abs() < 1e-4 && shown[0].2 == 0.5 && shown[1].2 == 0. && shown[1].3 == 1.);
+    }
     #[test]
     fn menus_stack_commands_the_interface_owns_and_hand_back_the_rest() {
         let mut assets = Assets::fixture();

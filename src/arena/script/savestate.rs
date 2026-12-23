@@ -228,9 +228,10 @@ pub struct Save {
 
 const VERSION: u32 = 1;
 
-/// Why a game can't be saved just now: a scene is running a camera whose state isn't saved.
+/// Why a game can't be saved just now: a scene is running a camera whose state isn't saved, or a
+/// puzzle is being played on a screen whose state isn't.
 pub fn blocked(world: &World) -> bool {
-    world.view().is_some() || world.cin_run.is_some()
+    world.view().is_some() || world.cin_run.is_some() || world.playing_puzzle()
 }
 
 pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32, doors: Vec<(f32, u8, f32, bool, bool)>) -> Save {

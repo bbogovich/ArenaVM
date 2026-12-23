@@ -22,6 +22,7 @@
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
 //! | `report [n]` | Print the debug dump's first n lines (12) |
+//! | `press name` | Work that button on the screen in front, as a click would |
 //! | `thread name` | Start that script thread, to see what a level does without playing up to it |
 //! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
 use macroquad::math::{vec2, Vec2, Vec3};
@@ -45,6 +46,7 @@ enum Step {
     Level(String),
     Report(usize),
     Save(String),
+    Press(String),
     Thread(String),
 }
 
@@ -74,6 +76,8 @@ pub struct Controls {
     pub skip: bool,
     /// Save the game under this name.
     pub save: Option<String>,
+    /// Work this button on the screen in front.
+    pub press: Option<String>,
     /// Start this script thread.
     pub thread: Option<String>,
 }
@@ -302,6 +306,10 @@ impl Drive {
                 out.save = Some(name.clone());
                 true
             }
+            Step::Press(name) => {
+                out.press = Some(name.clone());
+                true
+            }
             Step::Thread(name) => {
                 out.thread = Some(name.clone());
                 true
@@ -421,6 +429,7 @@ fn parse(line: &str) -> Option<Step> {
         "level" => Step::Level(words.get(1)?.to_string()),
         "report" => Step::Report(n(1).map_or(12, |n| n as usize)),
         "save" => Step::Save(words.get(1)?.to_string()),
+        "press" => Step::Press(words.get(1)?.to_string()),
         "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
     })

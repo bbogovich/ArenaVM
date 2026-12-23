@@ -363,6 +363,8 @@ pub struct World {
     pub puzzle: Option<(usize, f32)>,
     /// What harm to the player is multiplied by at the chosen skill level; none is 1.
     pub player_damage_scale: Option<f32>,
+    /// The tricorder's puzzles are played on their own screens, not solved by holding Use.
+    pub plays_puzzles: bool,
     /// `time_scale`: how fast time goes; none is 1.
     pub time_scale: Option<f32>,
     /// The skill level, 0 to 3, which scripts read as the setting `skill`.
@@ -1400,7 +1402,7 @@ impl World {
     /// A puzzle is solved by holding its item to it for its time (`puzzleobject_timetouse`):
     /// holding Use near it, or aiming the tricorder at it and holding its scan (`scanned`, the
     /// puzzle in the scan's sights). Letting go cancels it. A puzzle that runs a minigame in the
-    /// original is solved by holding on all the same, for now.
+    /// original is solved by holding on all the same unless `plays_puzzles`.
     pub fn tick_puzzle(&mut self, dt: f32, feet: Vec3, using: bool, held: bool, scanned: Option<usize>) {
         let body = feet + Vec3::Z * 28.;
         if self.puzzle.is_none() {
@@ -1413,6 +1415,12 @@ impl World {
             if let Some(id) = found {
                 let thread = self.ents[id].key("puzzleobject_itemusedthread").unwrap_or_default().to_owned();
                 self.start_thread(&thread, Some(id));
+                // One with no time to hold for is worked on its own screen, which its thread puts
+                // up; the script then says how it went.
+                if self.plays_puzzles && !thread.is_empty() && self.ents[id].key("puzzleobject_timetouse").is_none_or(|t| t.trim().parse::<f32>().unwrap_or(0.) <= 0.) {
+                    self.ents[id].keys.insert("puzzle_done".into(), "playing".into());
+                    return;
+                }
                 self.puzzle = Some((id, 0.));
             }
         }
@@ -1454,8 +1462,12 @@ impl World {
     /// A puzzle that is there, not yet solved, and has been told what item solves it.
     pub(super) fn puzzle_open(&self, id: usize) -> bool {
         let e = &self.ents[id];
-        e.class == "puzzle_object" && !e.removed && !e.hidden && e.keys.get("puzzle_done").is_none_or(|d| d != "1")
+        e.class == "puzzle_object" && !e.removed && !e.hidden && e.keys.get("puzzle_done").is_none_or(|d| d == "0")
             && e.key("puzzleobject_itemtouse").is_some_and(|i| !i.trim().is_empty())
+    }
+    /// A puzzle is up on its own screen, waiting for the player to work it.
+    pub fn playing_puzzle(&self) -> bool {
+        !self.huds.is_empty() && self.ents.iter().any(|e| !e.removed && e.keys.get("puzzle_done").is_some_and(|d| d == "playing"))
     }
     fn puzzle_time(&self, id: usize) -> f32 {
         self.ents[id].key("puzzleobject_timetouse").and_then(|t| t.trim().parse::<f32>().ok()).filter(|t| *t > 0.).unwrap_or(3.)
@@ -2299,6 +2311,13 @@ impl Host for Binding<'_> {
                 world.ui_commands.push(text(a));
                 done
             }
+            // `sendclientcommand player command`.
+            "sendclientcommand" => {
+                world.ui_commands.push(text(args.get(1)));
+                done
+            }
+            // Nothing here runs out, so scripts needn't wait.
+            "getnumfreereliableservercommands" => Reply::Value(Value::Float(128.)),
             "missionfailed" => {
                 world.mission_failed = true;
                 done
@@ -2607,9 +2626,9 @@ impl Binding<'_> {
             "puzzleobject_solved" | "puzzleobject_failed" | "puzzleobject_canceled" => {
                 let key = format!("{name}thread");
                 let thread = self.world.ents[id].key(&key).unwrap_or_default().to_owned();
-                if name == "puzzleobject_solved" {
-                    self.world.ents[id].keys.insert("puzzle_done".into(), "1".into());
-                }
+                // Lost or given up, it can be tried again (assumed: most levels' threads reset it).
+                let state = if name == "puzzleobject_solved" { "1" } else { "0" };
+                self.world.ents[id].keys.insert("puzzle_done".into(), state.into());
                 if self.world.puzzle.is_some_and(|(p, _)| p == id) {
                     self.world.puzzle = None;
                 }
@@ -3529,6 +3548,27 @@ mod tests {
         assert_eq!((lights.len(), lights[0].position, lights[0].color, lights[0].radius), (1, vec3(1., 2., 3.), Vec3::X, 128.));
         w.ents[0].removed = true;
         assert!(super::super::fx::lights(&w).is_empty());
+    }
+    #[test]
+    fn a_puzzle_with_no_time_waits_for_its_own_screen_unless_holding_solves_it() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = World { plays_puzzles: true, ..World::default() };
+        let keys = [("puzzleobject_itemtouse", "Tricorder"), ("puzzleobject_itemusedthread", "used"), ("puzzleobject_canceledthread", "lost"), ("puzzleobject_solvedthread", "won")];
+        let puzzle = Ent { class: "puzzle_object".into(), keys: keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        let id = w.add(puzzle);
+        w.tick_puzzle(5., Vec3::ZERO, true, true, None);
+        assert!(w.puzzle.is_none() && !w.puzzle_open(id));
+        assert_eq!(w.start_threads.last().map(|t| t.0.as_str()), Some("used"));
+        // Holding on does nothing more; giving up lets it be tried again.
+        w.tick_puzzle(5., Vec3::ZERO, false, true, None);
+        assert_eq!(w.start_threads.len(), 1);
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "puzzleobject_canceled", &[]);
+        assert!(w.puzzle_open(id));
+        // With the setting off, holding solves it.
+        w.plays_puzzles = false;
+        w.tick_puzzle(1., Vec3::ZERO, true, true, None);
+        w.tick_puzzle(9., Vec3::ZERO, false, true, None);
+        assert_eq!(w.start_threads.last().map(|t| t.0.as_str()), Some("won"));
     }
     #[test]
     fn a_hurt_trigger_harms_whoever_stands_in_it() {

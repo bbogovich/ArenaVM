@@ -168,8 +168,8 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | Ammunition pools | One provisional limit, 400 per pool. |
 | Golden starships | Their classname is not `item_*` and `SecretItem` isn't a class `pickup_of` knows, so they appear to be placed as props that can't be collected (source). |
 | `trigger_secret` | Treated as an ordinary touch trigger: it fires its thread or target, nothing is counted (source). |
-| Puzzle objects | Simplified: holding the use key on one solves it after its time (3 s if none is set). |
-| Tricorder minigames | `tri_keypad`, `tri_route` and `tri_mod` don't run; the puzzle is solved by holding instead. |
+| Puzzle objects | Holding the use key on one solves it after its time. One with no time to hold for starts its minigame. |
+| Tricorder minigames | `tri_keypad`, `tri_route` and `tri_mod` run, from the game's own scripts. With "Play the tricorder's puzzles" off in Game Options, holding use solves them instead (3 s). |
 | Branching dialogue | Runs: the game's choice screen, and the chosen option's thread. |
 | Secret levels | Load with `--map`; how the original reaches them is not established. |
 

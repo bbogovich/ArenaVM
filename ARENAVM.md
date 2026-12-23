@@ -286,13 +286,15 @@ none is available here yet.
 - A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
   in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
   things keep their usual fall, and the other physics variables are ignored.
-- **Puzzles are simplified.** A puzzle (`puzzle_object`) is solved by holding its item to it for
+- **Puzzles.** A puzzle (`puzzle_object`) is solved by holding its item to it for
   its `puzzleobject_timetouse`: holding Use within 128 units, or aiming the tricorder and holding
   its fire. While Use is held on it, the item it names (`puzzleobject_itemtouse`, matched by the
   weapon's name or `typeName`, so either tricorder or the datapad) comes out and scans, with its
   scan clips and sounds (inferred, not traced in the data). Its keys come from the map or the script alike; it can't be used until it is told its
-  item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't run: the hold solves
-  them, and a script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
+  item. The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) are puzzles with no
+  such time: Use puts up the game's own screen, played with the mouse while the level goes on. With
+  "Play the tricorder's puzzles" off in Game Options (`ARENAVM_PUZZLES=0`; a drive's default) the hold
+  solves them. A script's own `puzzleobject_solved`, `_failed` or `_canceled` runs that thread.
 - Characters answer Use (`talk.rs`, December 2026). Scripts and models give them lines (`alias`)
   in sets (`dialog`); using one picks the first set whose conditions hold (`depends`,
   `dependsnot`, `dependsint`, `random`) and says its next line, or any of them (`randompick`).

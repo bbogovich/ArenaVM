@@ -290,6 +290,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     let mut night_vision_at = std::env::var("ARENAVM_NIGHTVISION").ok().and_then(|s| s.trim().parse::<f32>().ok());
     // ARENAVM_AIM: turn to face the nearest enemy or target, as a steady hand would.
     let auto_aim = std::env::var_os("ARENAVM_AIM").is_some();
+    // ARENAVM_PUZZLES=1 or 0: play the tricorder's puzzles, or solve them by holding Use, whatever
+    // the setting says. A drive holds, unless told to play.
+    let play_puzzles = std::env::var("ARENAVM_PUZZLES").ok().map(|v| v != "0").or_else(|| std::env::var_os("ARENAVM_DRIVE").map(|_| false));
     // Looping sounds' names, kept for the life of the program as the audio's loops want them.
     let mut loop_names = std::collections::HashMap::<String, &'static str>::new();
     // The loops playing last frame, for ARENAVM_TRACE_SOUND.
@@ -445,6 +448,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 if let Some(name) = &driven.thread {
                     level.world.start_thread_public(name, None);
                 }
+                if let Some(name) = &driven.press {
+                    println!("press {name}: {}", if ui.press_named(name) { "done" } else { "no such button" });
+                }
                 if let (Some(to), Some(player)) = (driven.teleport, &mut level.player) {
                     player.feet = to;
                     player.velocity = Vec3::ZERO;
@@ -489,7 +495,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let before = player.feet;
             let (was_grounded, jumps, landings) = (player.grounded, player.jumps, player.landings);
             // A scene holds the player still by leaving out every movement input.
-            let frozen = level.world.frozen || level.world.arsenal.immobile || level.world.player_health <= 0.;
+            let frozen = level.world.frozen || level.world.arsenal.immobile || level.world.player_health <= 0. || !ui.played.is_empty();
             let wish = if frozen {
                 Vec2::ZERO
             } else {
@@ -633,6 +639,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         let holding = !paused && (ui.bindings.held(&input, "+use") || driven.use_held);
         level.world.set_skill(ui.settings.number("skill"));
+        level.world.plays_puzzles = play_puzzles.unwrap_or_else(|| ui.settings.on("arenavm_puzzles"));
         level.world.player_grounded = !flying && level.player.as_ref().is_some_and(|p| p.grounded);
         // The tricorder's scan: what it is on solves puzzles held long enough, and shows captions.
         level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&level.world, Some(&level.scene.world)) };
@@ -688,7 +695,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // a player saving ammunition would.
         let driven_fire = driven.fire.filter(|_| !auto_aim || in_sights.is_some());
         if fighting {
-            if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) || driven_fire == Some(0) {
+            if !ui.played.is_empty() {
+                // The clicks are the puzzle's.
+            } else if ui.bindings.held(&input, "+attackleft") || hold_fire == Some(0) || driven_fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
             } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) || driven_fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
@@ -926,6 +935,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                         level.world.run_thread(thread);
                     }
                 }
+                // `script thread name`, which a widget runs as the pointer comes and goes.
+                "script" if words.get(1).is_some_and(|w| w.eq_ignore_ascii_case("thread")) => {
+                    if let Some(thread) = words.get(2) {
+                        level.world.run_thread(thread);
+                    }
+                }
                 _ => {}
             }
         }
@@ -940,7 +955,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         if let Some(name) = save_named {
             if crate::arena::script::savestate::blocked(&level.world) {
-                notice = Some(("Can't save during a scene".to_owned(), level.world.time + 2.));
+                notice = Some(("Can't save during a scene or a puzzle".to_owned(), level.world.time + 2.));
             } else {
                 match write_save(&level, &maps[index], &camera, flying, &kept, &flags, &name) {
                     Ok(()) => {
@@ -1320,9 +1335,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let arsenal = &level.world.arsenal;
         let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
         let boss = level.world.boss();
-        // The scripts' own screens. The tricorder's puzzles are left out: holding Use solves them.
-        let mut wanted = level.world.huds.clone();
-        wanted.retain(|h| !ui.needs_mouse(&mut assets, h));
+        // The scripts' own screens. The tricorder's puzzles take the pointer, until the player dies.
+        let (played, mut wanted): (Vec<_>, Vec<_>) = level.world.huds.clone().into_iter().partition(|h| ui.needs_mouse(&mut assets, h));
+        let playing = level.world.plays_puzzles && !lost;
+        ui.play(&mut assets, if playing { &played } else { &[] });
         wanted.extend(boss.is_some().then(|| "bosshud".to_owned()));
         if wanted != script_huds {
             ui.huds.retain(|h| !script_huds.contains(h));
@@ -1411,7 +1427,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // A screen a level script opened shows its own words (the prologue's scrolling pages, a
         // conversation's question), so spoken lines aren't captioned over it as well. They keep
         // their time and show again if they outlast it.
-        if !ui.stack.iter().any(|m| ui.scripted.contains(&m.name)) {
+        if !ui.stack.iter().any(|m| ui.scripted.contains(&m.name) && !ui.played.contains(&m.name)) {
             subtitles.draw(level.world.time);
         }
         frame += 1;

@@ -506,15 +506,21 @@ impl Parser {
         let default = default_for(&kind).unwrap();
         loop {
             let name = self.ident()?;
-            let slot = self.scope.declare(name, default.clone());
+            // A name the function already has is the same variable, keeping its value: the
+            // tricorder's routing puzzle declares one of its parameters again (assumed for blocks:
+            // the original's language has one set of names to a function).
+            let known = self.scope.find(&name);
+            let slot = known.unwrap_or_else(|| self.scope.declare(name, default.clone()));
             // A local keeps its initial value on every entry to the block, as a loop expects.
             if self.accept("=") {
                 self.assignment()?;
-            } else {
+                self.code.push(Op::SetLocal(slot));
+                self.code.push(Op::Pop);
+            } else if known.is_none() {
                 self.code.push(Op::Const(default.clone()));
+                self.code.push(Op::SetLocal(slot));
+                self.code.push(Op::Pop);
             }
-            self.code.push(Op::SetLocal(slot));
-            self.code.push(Op::Pop);
             if !self.accept(",") {
                 break;
             }
