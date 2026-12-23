@@ -310,6 +310,13 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): lights that scripts switch, fade or make flicker (24 or so maps) were missing altogether.
   Terrain and models baked into the map follow them too. Some door lights' red and green are stored alike
   on such surfaces (m10l1 and others), so there both show the same mixed colour.
+- Fixed (December 2026): gravity paths (`info_grav_pathnode`) did nothing, so nobody was drawn to
+  the breach in m6-deck8. Seen there: standing still kills in 3 s, running past reaches the force
+  field. m7l1b's fan draws the player in; m4l1a's hallway hasn't been tried. Assumed: the pull is
+  added 20 times a second, and legs push against it with Quake 3's figures.
+- Fixed (December 2026): a creature pressed against a shut door spat through it, because its mouth
+  was already on the other side (m4l1a's lurkers, which follow the player from the shuttle bay). A
+  shot now starts on its shooter's side of what is between (assumed; the original wasn't checked).
 - Fixed (December 2026): muzzle flashes, projectiles and effects lit nothing around them.
 - Fixed (December 2026): m9l1a failed its mission five seconds in. Characters had one thought as a level loaded,
   before its script's first step had said who is a friend, so the neutral mercenaries turned on another

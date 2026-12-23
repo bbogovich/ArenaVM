@@ -58,6 +58,12 @@ impl Path {
         if !self.nodes[0].active {
             return None;
         }
+        if let [only] = self.nodes.as_slice() {
+            // A point by itself (Elite Force II) draws straight towards it.
+            let gap = at.distance(only.position);
+            let pull = (only.position - at).normalize_or_zero() * only.speed;
+            return (gap <= only.radius).then_some((gap, pull, only.maxspeed));
+        }
         let mut closest = None;
         let mut distance = 0.;
         for pair in self.nodes.windows(2) {
@@ -99,19 +105,23 @@ impl Path {
     }
 }
 pub fn apply(paths: &[Path], world: &World, feet: Vec3, velocity: &mut Vec3) {
+    draw(paths, world, feet, velocity, crate::movement::FIXED_DT);
+}
+/// What the nearest path does to a body's velocity in `dt` seconds, and whether one has hold of it.
+pub fn draw(paths: &[Path], world: &World, feet: Vec3, velocity: &mut Vec3, dt: f32) -> bool {
     let Some((path, (_, pull, cap))) = paths
         .iter()
         .filter(|p| !p.water || world.liquid_at(feet) & 0x20 != 0)
         .filter_map(|p| p.sample(feet).map(|s| (p, s)))
         .min_by(|a, b| a.1 .0.total_cmp(&b.1 .0))
     else {
-        return;
+        return false;
     };
     if pull.length_squared() < 0.001 {
-        return;
+        return false;
     }
-    // Resample the native server-step contribution at the port's fixed 120Hz.
-    let step = crate::movement::FIXED_DT * 20.;
+    // The game adds the pull once a server frame, 20 times a second.
+    let step = dt * 20.;
     if path.oppose {
         let dot = velocity.normalize_or_zero().dot(pull.normalize_or_zero());
         if dot < 0. {
@@ -127,4 +137,5 @@ pub fn apply(paths: &[Path], world: &World, feet: Vec3, velocity: &mut Vec3) {
     } else {
         *velocity = candidate.clamp_length_max(cap);
     }
+    true
 }

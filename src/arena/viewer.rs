@@ -571,6 +571,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 }
                 _ => {}
             }
+            player.drawn = false;
+            if level.world.vehicle.is_none() {
+                let paths = level.world.gravity_paths(|at| level.scene.world.liquid_at(at) & 0x20 != 0);
+                player.drawn_along(&level.scene.world, &paths, dt);
+            }
             clock.advance(dt as f64, &level.scene.world, player, controls);
             // In a turret the player stands where it is, looking out from its origin.
             if let Some(origin) = level.world.vehicle.as_ref().and_then(|v| level.world.ents.get(v.ent)).map(|e| e.origin) {

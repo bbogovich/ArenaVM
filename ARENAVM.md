@@ -362,6 +362,9 @@ and stops.
 - A trigger with no health that is
   marked `destructible` or `triggerondamage` (by the map or a script) goes off at the first hit.
   A character sets one off with its whole body (15 units round its origin, as the player).
+- Gravity paths (`info_grav_pathnode`) draw the player along or towards them: the torn hull of
+  m6-deck8, m7l1b's great fans, m4l1a's decompressing hallway. Scripts turn them on and off and set
+  their reach and strength. Someone running can get away from one; someone standing can't.
 - Push triggers (`trigger_push`, `trigger_pushany`) push whoever their
   spawnflags let them (above). One
   with a `target` and no `speed` throws them in an arc that tops out at the target, as Quake 3's

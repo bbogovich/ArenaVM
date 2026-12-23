@@ -37,6 +37,20 @@ struct Climb {
     elapsed: f32,
 }
 
+/// A step on the ground with Quake 3's friction and acceleration (assumed for Elite Force II,
+/// whose own figures are in its executable).
+fn against_a_pull(velocity: Vec2, target: Vec2) -> Vec2 {
+    const FRICTION: f32 = 6.;
+    const STOP_SPEED: f32 = 100.;
+    const ACCELERATION: f32 = 10.;
+    let speed = velocity.length();
+    let slowed = (speed - speed.max(STOP_SPEED) * FRICTION * FIXED_DT).max(0.);
+    let velocity = velocity.normalize_or_zero() * slowed;
+    let (way, wanted) = (target.normalize_or_zero(), target.length());
+    let short = (wanted - velocity.dot(way)).max(0.);
+    velocity + way * short.min(ACCELERATION * wanted * FIXED_DT)
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RopeGrip {
     pub id: crate::entity::Id,
@@ -61,6 +75,10 @@ pub struct Player {
     pub knockback_time: f32,
     #[serde(default)]
     pub updraft_time: f32,
+    /// A gravity path has hold of the player (`traversal::current::draw`): legs work against it
+    /// as Quake 3's do, or nobody could run from a pull stronger than `tick`'s own push.
+    #[serde(skip)]
+    pub drawn: bool,
     /// Gravity a level script set (EF2's `physicsvar`); none is the usual `GRAVITY`.
     #[serde(skip)]
     pub gravity: Option<f32>,
@@ -143,6 +161,15 @@ impl Player {
         }
         Ok(())
     }
+    /// What a level's gravity paths do to the player in `dt` seconds.
+    pub fn drawn_along(&mut self, world: &World, paths: &[crate::traversal::current::Path], dt: f32) {
+        let before = self.velocity.z;
+        self.drawn = crate::traversal::current::draw(paths, world, self.feet, &mut self.velocity, dt);
+        // A lift weaker than gravity doesn't take their feet off the floor.
+        if self.grounded && self.velocity.z - before < self.gravity.unwrap_or(GRAVITY) * dt {
+            self.velocity.z = before;
+        }
+    }
     pub fn new(feet: Vec3) -> Self {
         Self {
             ledge: None,
@@ -153,6 +180,7 @@ impl Player {
             rope_cooldown: 0.,
             knockback_time: 0.,
             updraft_time: 0.,
+            drawn: false,
             gravity: None,
             script_motion: 0,
             script_rope_rise: 0.,
@@ -486,6 +514,8 @@ impl Player {
         if self.ladder.is_some() && !self.grounded {
             // On a ladder the player stays where they let go, sideways as well as up.
             horizontal = target;
+        } else if self.drawn && self.grounded {
+            horizontal = against_a_pull(horizontal, target);
         } else if self.knockback_time <= 0. && (self.grounded || wish.length_squared() > 0.) {
             let acceleration = if self.grounded { 1800. } else { 420. };
             horizontal += (target - horizontal).clamp_length_max(acceleration * FIXED_DT);
@@ -879,6 +909,24 @@ pub fn check_map(map: &crate::bsp::Bsp) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_pull_drags_whoever_stands_and_lets_a_runner_get_away() {
+        use crate::traversal::current::{Node, Path};
+        let world = World::fixture(&[(vec3(-2000., -1000., -100.), vec3(2000., 1000., 0.))]);
+        let hole = Node { position: vec3(-400., 0., 40.), speed: 100., radius: 1000., maxspeed: 200., active: true };
+        let paths = [Path { nodes: vec![hole], oppose: false, water: false }];
+        let after_a_second = |wish: Vec2| {
+            let mut p = Player::new(Vec3::Z * 0.04);
+            for _ in 0..120 {
+                p.drawn_along(&world, &paths, FIXED_DT);
+                p.tick(&world, Controls { wish, run: true, ..Default::default() });
+            }
+            p.feet.x
+        };
+        let (stood, ran) = (after_a_second(Vec2::ZERO), after_a_second(Vec2::X));
+        assert!(stood < -120., "dragged to {stood}");
+        assert!((60. ..250.).contains(&ran), "slowly away, to {ran}");
+    }
     #[test]
     fn walking_and_running_jumps_use_normal_height_without_self_damage() {
         let world = World::fixture(&[(vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.))]);

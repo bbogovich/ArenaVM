@@ -244,6 +244,10 @@ pub const PLAYERS: u32 = 4;
 pub const CHARACTERS: u32 = 8;
 pub const SCRIPT_OBJECTS: u32 = 32;
 
+/// A point that draws the player along, alone or as part of a path, and the key that says it works.
+const GRAVITY_POINT: &str = "info_grav_pathnode";
+const ACTIVE: &str = "$active";
+
 /// What a push trigger does to whoever stands in it (`World::push_at`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Push {
@@ -973,6 +977,43 @@ impl World {
             let (pitch, yaw) = (pitch.to_radians(), yaw.to_radians());
             Some(Push::Blow(vec3(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), -pitch.sin()) * speed))
         })
+    }
+
+    /// A point of a gravity path and those it leads to.
+    fn gravity_chain(&self, head: usize) -> Vec<usize> {
+        let mut chain = vec![head];
+        while let Some(next) = self.ents[chain[chain.len() - 1]].key("target").filter(|t| !t.is_empty()).and_then(|t| self.lookup(t)) {
+            if self.ents[next].class != GRAVITY_POINT || chain.contains(&next) {
+                break;
+            }
+            chain.push(next);
+        }
+        chain
+    }
+    /// The gravity paths as they stand: air rushing out of a torn hull (m6-deck8), a great fan's
+    /// draught (m7l1b). They pull the player alone (gamex86.dll `0x10298f08`).
+    pub fn gravity_paths(&self, wet: impl Fn(Vec3) -> bool) -> Vec<crate::traversal::current::Path> {
+        use crate::traversal::current::{Node, Path};
+        let number = |id: usize, key: &str, default: f32| self.ents[id].key(key).and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(default);
+        let heads = (0..self.ents.len()).filter(|&id| self.ents[id].class == GRAVITY_POINT && !self.ents[id].removed);
+        heads
+            .filter(|&id| number(id, "spawnflags", 0.) as u32 & 1 != 0)
+            .map(|head| Path {
+                oppose: number(head, "spawnflags", 0.) as u32 & 2 != 0,
+                water: wet(self.ents[head].origin),
+                nodes: self
+                    .gravity_chain(head)
+                    .into_iter()
+                    .map(|id| Node {
+                        position: self.ents[id].origin,
+                        speed: number(id, "speed", 100.),
+                        radius: number(id, "radius", 256.),
+                        maxspeed: number(id, "maxspeed", 200.),
+                        active: number(id, ACTIVE, 1.) != 0.,
+                    })
+                    .collect(),
+            })
+            .collect()
     }
 
     /// A brush that breaks: it is gone, solid no more, and its `doexplosion` effect plays at
@@ -2972,6 +3013,17 @@ impl Binding<'_> {
                 world.take_pending(id).0 += direction * distance;
                 done
             }
+            "speed" | "radius" | "maxspeed" if world.ents[id].class == GRAVITY_POINT => {
+                world.ents[id].keys.insert(name.to_owned(), float(a).to_string());
+                done
+            }
+            // With every point after it on the path (gamex86.dll `0x10238fe0`, `0x10239060`).
+            "activate" | "deactivate" if world.ents[id].class == GRAVITY_POINT => {
+                for point in world.gravity_chain(id) {
+                    world.ents[point].keys.insert(ACTIVE.into(), if name == "activate" { "1" } else { "0" }.into());
+                }
+                done
+            }
             "speed" if world.ents[id].camera.is_some() => {
                 world.ents[id].camera_speed = Some(float(a));
                 done
@@ -3909,6 +3961,39 @@ mod tests {
             w.tick(0.1, Vec3::ZERO, false);
         }
         assert_eq!(w.ents[lift].origin, vec3(0., 0., -100.));
+    }
+    #[test]
+    fn a_gravity_point_draws_the_player_only_while_it_works() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let mut e = ent("sucker");
+        e.class = GRAVITY_POINT.into();
+        for (k, v) in [("spawnflags", "5"), ("speed", "100"), ("radius", "384")] {
+            e.keys.insert(k.into(), v.into());
+        }
+        let hole = w.add(e);
+        let empty = crate::collision::World::fixture(&[]);
+        let pulled = |w: &World, from: f32| {
+            let mut v = Vec3::ZERO;
+            for _ in 0..20 {
+                crate::traversal::current::draw(&w.gravity_paths(|_| false), &empty, vec3(from, 0., 0.), &mut v, 0.05);
+            }
+            v
+        };
+        let mut run = |w: &mut World, name: &str, a: &[Value]| {
+            Binding { world: w, assets: &mut assets }.command(None, Some(hole), name, a);
+        };
+        assert_eq!(pulled(&w, 300.), vec3(-200., 0., 0.), "towards it, up to its top speed");
+        assert_eq!(pulled(&w, 400.), Vec3::ZERO, "out of its reach");
+        run(&mut w, "deactivate", &[]);
+        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
+        run(&mut w, "activate", &[]);
+        run(&mut w, "radius", &[Value::Float(0.)]);
+        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
+        run(&mut w, "radius", &[Value::Float(1024.)]);
+        assert_eq!(pulled(&w, 1000.), vec3(-200., 0., 0.));
+        run(&mut w, "remove", &[]);
+        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
     }
     #[test]
     fn a_thing_told_to_jump_is_there_at_once_with_what_is_bound_to_it() {
