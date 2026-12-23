@@ -371,9 +371,10 @@ none is available here yet.
 - Named groups of lights (`lights.rs`, `bsp::LightGroups`): the map keeps each group's light on lightmap
   pages of its own, and `light_lightstyle group style [stop]`, `light_intensity group level` and
   `light_fade group level seconds` say how much of it is added. A style moves a letter every 0.05 s, `a`
-  dark and `z` full (gamex86.dll `0x10360bc8`). Groups start at full (`0x1035d162`); that
-  they simply add to the base light is assumed. Surfaces lit by vertex
-  (terrain mostly) don't change yet.
+  dark and `z` full (gamex86.dll `0x10360bc8`). Groups start at full (`0x1035d162`).
+  Surfaces lit by vertex (terrain, baked models) have each group's light as vertex colours (lumps 22, 23, 26).
+  Light adds up, and a sum too bright is scaled down with its hue kept: the maps' own vertex colours are
+  the total of the parts (`bsp::add_light`). That the game does the same as it runs is assumed.
 - A temporary model with a definition (`model x.tik` in an effect) is drawn as its mesh (`fx::Piece`), turned by
   `angles` and `avelocity`, its own emitters run as it flies, and it leaves up to `bouncedecal` marks where it
   bounces. A long thin one told to

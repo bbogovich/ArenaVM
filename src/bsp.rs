@@ -59,6 +59,22 @@ pub struct LightGroups {
     /// The groups' own lightmap pages, 128 by 128 by 3.
     pub pages: Vec<u8>,
     pub patches: Vec<LightPatch>,
+    /// The surfaces without a lightmap, which are lit by their vertices' colours.
+    pub vertices: Vec<LightVertices>,
+}
+#[derive(Debug)]
+pub struct LightVertices {
+    pub surface: usize,
+    /// Each vertex's colour without the groups' light, and then each group's.
+    pub base: Vec<[u8; 3]>,
+    pub lights: Vec<(usize, Vec<[u8; 3]>)>,
+}
+/// Light on top of light. What is too bright keeps its hue: the maps' own vertex colours are all
+/// the groups' light added up this way.
+pub fn add_light(base: [u8; 3], light: Vec3) -> [u8; 3] {
+    let sum = vec3(base[0] as f32, base[1] as f32, base[2] as f32) + light;
+    let sum = sum * (255. / sum.max_element().max(255.));
+    [sum.x, sum.y, sum.z].map(|c| c.round() as u8)
 }
 #[derive(Debug)]
 pub struct LightPatch {
@@ -84,7 +100,7 @@ impl LightGroups {
             .collect::<Result<Vec<_>>>()?;
         let mut out = Vec::new();
         for s in records(patches, 44)? {
-            // A surface with no lightmap has the groups' light by vertex alone, which isn't read.
+            // A surface with no lightmap has the groups' light by vertex alone.
             if i32_at(s, 0)? < 0 {
                 continue;
             }
@@ -95,7 +111,37 @@ impl LightGroups {
             ensure!(own.iter().all(|&(g, p, x, y)| g < names.len() && p < page_count && fits(x, y, w, h)), "Group light outside its page");
             out.push(LightPatch { at: (first_page + page, x, y), size: (w, h), lights: own });
         }
-        Ok(Self { names, pages: pages.to_vec(), patches: out })
+        Ok(Self { names, pages: pages.to_vec(), patches: out, vertices: Vec::new() })
+    }
+    /// The groups' light on the surfaces lit by vertex, given each surface's record in lump 24 (or -1).
+    fn read_vertices(&mut self, lumps: &[&[u8]], surfaces: &[Surface], patch_of: impl Fn(usize) -> Result<i32>) -> Result<()> {
+        if self.names.is_empty() {
+            return Ok(());
+        }
+        let [base, group, patches, lights] = [22, 23, 24, 26].map(|i| lumps[i]);
+        let colors = |lump: &[u8], first: usize, n: usize| -> Result<Vec<[u8; 3]>> {
+            Ok(lump[bounded(first.saturating_mul(3), n * 3, lump.len())?].chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
+        };
+        for (surface, s) in surfaces.iter().enumerate().filter(|(_, s)| s.lightmap < 0) {
+            let Ok(patch) = usize::try_from(patch_of(surface)?) else { continue };
+            let patch = &patches[bounded(patch.saturating_mul(44), 44, patches.len())?];
+            // Some that are never drawn have no colours.
+            let Ok(first) = count(patch, 32) else { continue };
+            let mut own = Vec::new();
+            for k in bounded(count(patch, 36)?, count(patch, 40)?, lights.len() / 12)? {
+                let light = &lights[k * 12..][..12];
+                // As with lightmaps, without colours the group adds nothing here.
+                if let Ok(first) = count(light, 4) {
+                    let g = count(light, 0)?;
+                    ensure!(g < self.names.len(), "Vertex light of an unknown group");
+                    own.push((g, colors(group, first, s.vertex_count)?));
+                }
+            }
+            if !own.is_empty() {
+                self.vertices.push(LightVertices { surface, base: colors(base, first, s.vertex_count)?, lights: own });
+            }
+        }
+        Ok(())
     }
 }
 #[derive(Debug)]
@@ -356,7 +402,7 @@ impl Bsp {
             ensure!(lumps[second].len() % (128 * 128 * 3) == 0, "Invalid lightmap lump");
             lightmaps.extend_from_slice(lumps[second]);
         }
-        let light_groups = match layout.second_lightmaps {
+        let mut light_groups = match layout.second_lightmaps {
             Some(second) => LightGroups::parse(&lumps, first_bank, lumps[second].len() / (128 * 128 * 3))?,
             None => LightGroups::default(),
         };
@@ -412,6 +458,7 @@ impl Bsp {
                 Ok(surface)
             })
             .collect::<Result<Vec<_>>>()?;
+        light_groups.read_vertices(&lumps, &surfaces, |i| i32_at(lumps[layout.surfaces], i * layout.surface_size + 108))?;
         let planes = records(lumps[layout.planes], 16)?
             .map(|s| {
                 let normal = vec_at(s, 0)?;
@@ -771,6 +818,29 @@ mod tests {
         b[16 + 12 * 8..20 + 12 * 8].copy_from_slice(&72i32.to_le_bytes());
         b.extend_from_slice(&[0; 72]);
         assert!(Bsp::parse(&b).is_err());
+    }
+    #[test]
+    fn light_that_is_too_bright_keeps_its_hue() {
+        // A vertex of m10l2a, whose map has the sum beside its parts.
+        assert_eq!(add_light([48, 63, 48], vec3(242., 0., 0.)), [255, 55, 42]);
+        assert_eq!(add_light([5, 15, 25], vec3(92., 83., 46.)), [97, 98, 71]);
+    }
+    #[test]
+    fn a_surface_lit_by_vertex_has_each_groups_colours() {
+        let ints = |v: &[i32]| v.iter().flat_map(|i| i.to_le_bytes()).collect::<Vec<_>>();
+        let mut lumps = vec![Vec::new(); 30];
+        lumps[22] = vec![0, 0, 0, 1, 2, 3, 4, 5, 6];
+        lumps[23] = vec![9, 0, 0, 0, 9, 0];
+        lumps[24] = ints(&[-1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]);
+        // The second has no colours, so it adds nothing.
+        lumps[26] = ints(&[0, 0, 0, 1, -1, 7]);
+        let lumps = lumps.iter().map(|l| l.as_slice()).collect::<Vec<_>>();
+        let surface = |lightmap| Surface { shader: 0, kind: 3, first_vertex: 0, vertex_count: 2, first_index: 0, index_count: 0, lightmap, patch_width: 0, patch_height: 0 };
+        let mut groups = LightGroups { names: vec!["a".into(), "b".into()], ..Default::default() };
+        groups.read_vertices(&lumps, &[surface(-1), surface(0), surface(-1)], |i| Ok([-1, 0, 0][i])).unwrap();
+        assert_eq!(groups.vertices.len(), 1);
+        let v = &groups.vertices[0];
+        assert_eq!((v.surface, &v.base, &v.lights), (2, &vec![[1, 2, 3], [4, 5, 6]], &vec![(0, vec![[9, 0, 0], [0, 9, 0]])]));
     }
     #[test]
     fn a_terrain_tile_is_a_grid_facing_up() {

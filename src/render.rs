@@ -196,6 +196,13 @@ impl Layer {
         Self { spec: self.spec.clone(), textures: self.textures.clone(), material: self.material, lit: self.lit }
     }
 }
+fn rgb(c: &[u8]) -> Vec3 {
+    vec3(c[0] as f32, c[1] as f32, c[2] as f32)
+}
+/// Baked light is stored at half strength.
+fn doubled([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+    [r.saturating_mul(2), g.saturating_mul(2), b.saturating_mul(2), a]
+}
 struct Batch {
     /// The surface it draws, for matching it to a clip's frames.
     name: String,
@@ -237,6 +244,8 @@ pub struct Scene {
     atlas_grid: Vec2,
     /// How bright each of the map's light groups is drawn now.
     group_levels: Vec<f32>,
+    /// The batch and first vertex of each surface in `LightGroups::vertices` that is drawn.
+    group_vertices: Vec<(usize, usize, usize)>,
     pub missing: Vec<String>,
     pub triangles: usize,
     sky_origin: Option<Vec3>,
@@ -1223,7 +1232,8 @@ impl Scene {
         Ok(())
     }
     /// Light the map's named groups at these levels: every lightmap page a changed one falls on is
-    /// put together again. That the lights simply add up is assumed.
+    /// put together again, and every surface lit by vertex coloured again. The lights add up, as the
+    /// maps' own vertex colours show; that a page's do too is assumed.
     pub fn light_groups(&mut self, levels: &[f32]) {
         if levels.len() != self.group_levels.len() || levels == self.group_levels {
             return;
@@ -1240,15 +1250,31 @@ impl Scene {
                 for y in 0..patch.size.1 {
                     for x in 0..patch.size.0 {
                         let to = ((patch.at.2 + y) * PAGE + patch.at.1 + x) * 4;
-                        for c in 0..3 {
-                            let light = patch.lights.iter().map(|&(g, p, px, py)| levels[g] * groups.pages[(p * PAGE * PAGE + (py + y) * PAGE + px + x) * 3 + c] as f32).sum::<f32>();
-                            image.bytes[to + c] = (image.bytes[to + c] as f32 + light).min(255.) as u8;
-                        }
+                        let light = patch.lights.iter().map(|&(g, p, px, py)| levels[g] * rgb(&groups.pages[(p * PAGE * PAGE + (py + y) * PAGE + px + x) * 3..])).sum::<Vec3>();
+                        let base = [image.bytes[to], image.bytes[to + 1], image.bytes[to + 2]];
+                        image.bytes[to..to + 3].copy_from_slice(&crate::bsp::add_light(base, light));
                     }
                 }
             }
             let columns = self.atlas_grid.x as usize;
             self.atlas.update_part(&image, (page % columns * PAGE) as i32, (page / columns * PAGE) as i32, PAGE as i32, PAGE as i32);
+        }
+        for &(i, batch, first) in &self.group_vertices {
+            let lit = &self.map.light_groups.vertices[i];
+            if !lit.lights.iter().any(|l| changed[l.0]) {
+                continue;
+            }
+            let surface = &self.map.surfaces[lit.surface];
+            for (k, base) in lit.base.iter().enumerate() {
+                let light = lit.lights.iter().map(|(g, colors)| levels[*g] * rgb(&colors[k])).sum::<Vec3>();
+                self.map.vertices[surface.first_vertex + k].color[..3].copy_from_slice(&crate::bsp::add_light(*base, light));
+            }
+            let batch = &mut self.batches[batch];
+            for (k, v) in self.map.triangulate(surface).0.iter().enumerate() {
+                let color = doubled(v.color);
+                batch.base[first + k].color = color;
+                batch.mesh.vertices[first + k].color = color;
+            }
         }
     }
     fn bind_atlas(&self) {
@@ -1375,6 +1401,7 @@ impl Scene {
         let atmosphere = Atmosphere::load(assets, name, &map, &specs)?;
         let count = map.lightmaps.len() / 49152;
         let light_groups = map.light_groups.names.len();
+        let mut group_vertices = Vec::new();
         let cols = 8usize;
         let rows = count.div_ceil(cols).max(1);
         anyhow::ensure!(rows * 128 <= 8192, "Lightmap atlas too large");
@@ -1553,6 +1580,9 @@ impl Scene {
                     });
                 }
                 let offset = batch.mesh.vertices.len() as u16;
+                if let Some(i) = map.light_groups.vertices.iter().position(|v| v.surface == si) {
+                    group_vertices.push((i, bi, offset as usize));
+                }
                 batch.normals.extend(vertices.iter().map(|v| v.normal));
                 // Lightmaps are drawn at twice their stored value (the games' overbright). Baked
                 // vertex lighting is stored the same way and needs the same doubling to match.
@@ -1561,12 +1591,7 @@ impl Scene {
                 batch.mesh.vertices.extend(vertices.iter().map(|v| Vertex {
                     position: v.position,
                     uv: v.uv,
-                    color: if overbright {
-                        let [r, g, b, a] = v.color;
-                        [r.saturating_mul(2), g.saturating_mul(2), b.saturating_mul(2), a]
-                    } else {
-                        v.color
-                    },
+                    color: if overbright { doubled(v.color) } else { v.color },
                     normal: vec4(
                         v.light_uv.x,
                         v.light_uv.y,
@@ -1727,6 +1752,7 @@ impl Scene {
             atlas,
             atlas_grid: vec2(cols as f32, rows as f32),
             group_levels: vec![0.; light_groups],
+            group_vertices,
             missing,
             triangles,
             sky_origin,
