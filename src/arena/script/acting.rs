@@ -506,7 +506,7 @@ fn throw(world: &mut World, assets: &mut Assets, id: usize, actor: &Actor, args:
 fn walk_to(actor: &mut Actor, assets: &mut Assets, goal: Vec3, clip: &str) {
     let clip = if clip.is_empty() { "walk" } else { clip };
     actor.play(assets, clip, true);
-    actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: clip.to_owned(), after: None, careful: false, stalled: 0., failed: false });
+    actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: clip.to_owned(), after: None, careful: false, faces_enemy: false, stalled: 0., failed: false });
     actor.turn = None;
 }
 
@@ -936,7 +936,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
                     let nodes = world.chain_nodes(first).into_iter().map(|n| n.origin).collect::<VecDeque<_>>();
                     let clip = if clip.is_empty() { "walk".to_owned() } else { clip };
                     actor.play(assets, &clip, true);
-                    actor.walk = Some(Walk { path: nodes, clip, after: None, careful: false, stalled: 0., failed: false });
+                    actor.walk = Some(Walk { path: nodes, clip, after: None, careful: false, faces_enemy: false, stalled: 0., failed: false });
                 }
                 None if matches!(path, Some(Value::Entity(_) | Value::Str(_))) => world.missing_targets += 1,
                 None => {}
@@ -1450,7 +1450,9 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         match walk.path.front() {
             Some(next) => {
                 let d = (*next - origin).truncate();
-                let want = d.y.atan2(d.x).to_degrees();
+                let enemy = actor.brain.as_ref().and_then(|b| b.enemy).filter(|_| walk.faces_enemy);
+                let ahead = enemy.map_or(d, |e| (world.stance(e) - origin).truncate());
+                let want = ahead.y.atan2(ahead.x).to_degrees();
                 actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate_for(actor.turn_speed) * dt);
                 let mut moved = origin + (d.normalize_or_zero() * step).extend(0.);
                 if careful {
@@ -2795,7 +2797,7 @@ mod tests {
         let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", None);
         let actor = w.ents[id].actor.as_mut().unwrap();
         actor.play(&mut assets, "walk", true);
-        actor.walk = Some(Walk { path: VecDeque::from([vec3(200., 0., 0.)]), clip: "walk".into(), after: None, careful: true, stalled: 0., failed: false });
+        actor.walk = Some(Walk { path: VecDeque::from([vec3(200., 0., 0.)]), clip: "walk".into(), after: None, careful: true, faces_enemy: false, stalled: 0., failed: false });
         run(&mut w, &mut assets, Some(&wall), 1.);
         let x = w.ents[id].origin.x;
         assert!(x < 40., "stopped by the wall: {x}");
@@ -2818,12 +2820,12 @@ mod tests {
         };
         let open = Solid::fixture(&[]);
         for _ in 0..8 {
-            // Mode 2 goes behind it (it faces along x), all 60 units in the open, and is done.
+            // Mode 2 goes behind it (it faces along x), the 60 units in the open but 16, and is done.
             let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 60 , 30 , 2 )");
             run(&mut w, &mut assets, Some(&open), 3.);
             let at = w.ents[id].origin.truncate();
             assert_eq!(master_state(&w, id), "DONE", "{at}");
-            assert!(at.x < 0. && at.y.abs() <= at.x.abs() + 8. && at.length() > 45., "{at}");
+            assert!(at.x < 0. && at.y.abs() <= at.x.abs() + 8. && at.length() > 38., "{at}");
         }
         // With the repeat flag it walks on, and never finishes.
         let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 60 , 30 , 0 , 1 )");
@@ -2842,6 +2844,23 @@ mod tests {
         let (mut w, mut assets, id) = start("MoveRandomDirection ( \"walk\" , 128 , 20 )");
         run(&mut w, &mut assets, Some(&room), 4.);
         assert_eq!(master_state(&w, id), "DONE");
+    }
+
+    #[test]
+    fn a_fighter_told_to_walks_facing_its_enemy_in_the_clip_for_its_way() {
+        let machine = "state START\n{\n Behavior MoveRandomDirection ( \"walk\" , 60 , 30 , 2 , 1 , 1 )\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        w.ents[0].origin = vec3(0., 400., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "enemy", Some(machine));
+        let player = w.player;
+        w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().ordered_against(player);
+        // It sets off along x, away from where it faces, and turns to the player beside it.
+        run(&mut w, &mut assets, Some(&Solid::fixture(&[])), 1.5);
+        let actor = w.ents[id].actor.as_ref().unwrap();
+        let to = w.ents[player].origin - w.ents[id].origin;
+        let off = (actor.facing - to.y.atan2(to.x).to_degrees() + 180.).rem_euclid(360.) - 180.;
+        assert!(off.abs() < 5., "faces its enemy: {off}");
+        assert!(w.ents[id].origin.length() > 10., "and moves: {}", w.ents[id].origin);
     }
 
     #[test]
@@ -3142,7 +3161,7 @@ mod tests {
         let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "", None);
         let actor = w.ents[id].actor.as_mut().unwrap();
         actor.play(&mut assets, "walk", true);
-        actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: "walk".into(), after: None, careful: true, stalled: 0., failed: false });
+        actor.walk = Some(Walk { path: VecDeque::from([goal]), clip: "walk".into(), after: None, careful: true, faces_enemy: false, stalled: 0., failed: false });
         run(&mut w, &mut assets, Some(&gap), 5.);
         assert!(w.ents[id].origin.distance(goal) < 8., "{}", w.ents[id].origin);
     }

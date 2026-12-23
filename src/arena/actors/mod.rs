@@ -193,6 +193,8 @@ pub struct Walk {
     pub after: Option<String>,
     /// Careful walkers check for walls; a scripted walk is trusted to be clear.
     pub careful: bool,
+    /// Turned to its enemy rather than the way it goes, while it has one.
+    pub faces_enemy: bool,
     pub stalled: f32,
     pub failed: bool,
 }

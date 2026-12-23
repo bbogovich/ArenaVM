@@ -311,6 +311,12 @@ Each level note has its own status section with what its staged check showed.
   Terrain and models baked into the map follow them too. Some door lights' red and green are stored alike
   on such surfaces (m10l1 and others), so there both show the same mixed colour.
 - Fixed (December 2026): muzzle flashes, projectiles and effects lit nothing around them.
+- Fixed (December 2026): m9l1a failed its mission five seconds in. Characters had one thought as a level loaded,
+  before its script's first step had said who is a friend, so the neutral mercenaries turned on another
+  character and the mission failed. Any level whose script changes sides or turns AI off at its start had it.
+- Fixed (December 2026): mercenaries, guards and Idryll who move while they fire (`MoveRandomDirection`'s sixth
+  argument) walked where they were going. They keep facing their enemy, and step sideways or back away in
+  their weapon's own clips. Seen in the character log in m9l1a, not yet on screen.
 - Fixed (December 2026): a player something solid moved into, or turned solid around, could be stuck for good
   (once in m3l1a, at the gravity unit, probably in one long frame). They are pushed out now.
 - Fixed (December 2026): bits thrown out by hurt and dying creatures, impacts and explosions were flat squares of

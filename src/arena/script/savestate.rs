@@ -55,6 +55,9 @@ pub struct ActorState {
     pub attached: Option<Vec<crate::arena::actors::Attached>>,
     pub head_target: Option<usize>,
     pub walk: Option<(Vec<Vec3>, String, bool)>,
+    /// That walk is turned to its enemy.
+    #[serde(default)]
+    pub walk_faces_enemy: bool,
     pub enemy: Option<usize>,
     pub stage: i32,
     pub vars: BTreeMap<String, f32>,
@@ -286,6 +289,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     weapon: a.weapon.clone(),
                     attached: Some(a.attached.clone()),
                     head_target: a.head_target,
+                    walk_faces_enemy: a.walk.as_ref().is_some_and(|w| w.faces_enemy),
                     walk: a.walk.as_ref().map(|w| (w.path.iter().copied().collect(), w.clip.clone(), w.careful)),
                     enemy: a.brain.as_ref().and_then(|b| b.enemy),
                     stage: a.brain.as_ref().map_or(0, |b| b.stage),
@@ -500,6 +504,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             clip: clip.clone(),
             after: None,
             careful: *careful,
+            faces_enemy: saved.walk_faces_enemy,
             stalled: 0.,
             failed: false,
         });

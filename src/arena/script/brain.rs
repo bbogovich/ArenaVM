@@ -857,11 +857,12 @@ impl Context<'_> {
     fn walk_path(&mut self, path: VecDeque<Vec3>, clip: &str) {
         let clip = if clip.is_empty() { "walk" } else { clip };
         if self.actor.play(self.assets, clip, true) || self.actor.body.is_some() {
-            self.actor.walk = Some(Walk { path, clip: clip.to_owned(), after: None, careful: true, stalled: 0., failed: false });
+            self.actor.walk = Some(Walk { path, clip: clip.to_owned(), after: None, careful: true, faces_enemy: false, stalled: 0., failed: false });
         }
     }
     /// A place to walk to within `spread` degrees either side of `heading`: up to `far` away, as
-    /// far as is clear, and no nearer than `near`. Five tries (gamex86.dll `0x1003aa18` to
+    /// far as is clear, and no nearer than `near`. The walk is over 16 units short of that
+    /// (`0x1003c517`; a walk here ends within 4 of its goal). Five tries (gamex86.dll `0x1003aa18` to
     /// `0x1003aeb4`).
     fn random_point(&self, heading: f32, spread: f32, far: f32, near: f32) -> Option<Vec3> {
         let solid = self.solid?;
@@ -870,12 +871,13 @@ impl Context<'_> {
             let (sin, cos) = (heading + macroquad::rand::gen_range(-spread, spread)).to_radians().sin_cos();
             let ahead = vec3(cos, sin, 0.);
             let clear = Nav::clear_length(solid, from, from + ahead * far);
-            (clear >= near && clear > 0.).then(|| from + ahead * clear)
+            (clear >= near && clear > 0.).then(|| from + ahead * (clear - 12.).max(0.))
         })
     }
     /// `MoveRandomDirection ( clip , distance , least , mode , repeat , combat )`: mode 0 any way,
-    /// 1 within 45 degrees of ahead, 2 within 45 of behind. False if no way is clear. (The combat
-    /// flag's clips by direction are not done.)
+    /// 1 within 45 degrees of ahead, 2 within 45 of behind. False if no way is clear. With the
+    /// combat flag it stays turned to its enemy (gamex86.dll `0x10114891`), and its weapon's hold
+    /// gives the clip for the way it goes; the clip named is for a hold or a body without one.
     fn wander(&mut self, args: &[String]) -> bool {
         let number = |i: usize, or: f32| Self::number(args, i, or);
         let facing = self.actor.facing;
@@ -886,7 +888,23 @@ impl Context<'_> {
         };
         let Some(point) = self.random_point(heading, spread, number(1, 256.), number(2, 96.)) else { return false };
         let clip = args.first().cloned().unwrap_or_default();
+        let combat = number(5, 0.) != 0.;
+        let mut clip = clip;
+        if combat {
+            let from = self.world.ents[self.id].origin;
+            let way = (point - from).truncate();
+            let ahead = self.enemy_point().map_or(Vec2::from_angle(facing.to_radians()), |e| (e - from).truncate());
+            if let Some(w) = super::acting::weapon_info(self.world, self.assets, self.actor) {
+                let own = w.hold.walk_clip(way.y.atan2(way.x).to_degrees() - ahead.y.atan2(ahead.x).to_degrees());
+                if !own.is_empty() && self.actor.play(self.assets, own, true) {
+                    clip = own.to_owned();
+                }
+            }
+        }
         self.walk_path(VecDeque::from([point]), &clip);
+        if let Some(walk) = &mut self.actor.walk {
+            walk.faces_enemy = combat;
+        }
         true
     }
     /// Does this behaviour pick another way at each walk's end, and never finish by itself?
@@ -2226,6 +2244,9 @@ pub struct Hold {
     pub calm_idle: String,
     pub combat_twitch: String,
     pub calm_twitch: String,
+    /// Moving in a fight: ahead, to the left, to the right and backwards (`CombatWalk`,
+    /// `CombatLStrafe`, `CombatRStrafe`, `CombatBackpedal`).
+    pub combat_walks: [String; 4],
     pub shots: u32,
     /// How far across and up a bullet may stray over the weapon's range (`spreadx`, `spready`).
     pub spread: Vec2,
@@ -2255,11 +2276,26 @@ impl Hold {
             calm_idle: clip("IdleGunIdle"),
             combat_twitch: clip("CombatGunTwitch"),
             calm_twitch: clip("IdleGunTwitch"),
+            combat_walks: ["CombatWalk", "CombatLStrafe", "CombatRStrafe", "CombatBackpedal"].map(clip),
             shots: o.number("ShotCount").unwrap_or(0.).max(0.) as u32,
             spread: vec2(o.number("spreadx").unwrap_or(0.), o.number("spready").unwrap_or(0.)),
             initial_spread: o.number("InitialSpreadX").unwrap_or(0.),
             spread_multiplier: o.number("SpreadMultiplier").unwrap_or(1.),
         }
+    }
+}
+
+impl Hold {
+    /// The clip for going `off` degrees to the left of where the body is turned (gamex86.dll
+    /// `0x1003b0c0`).
+    pub fn walk_clip(&self, off: f32) -> &str {
+        let off = (off + 180.).rem_euclid(360.) - 180.;
+        &self.combat_walks[match off.abs() {
+            a if a <= 25. => 0,
+            a if a > 135. => 3,
+            _ if off > 0. => 1,
+            _ => 2,
+        }]
     }
 }
 
@@ -2466,6 +2502,9 @@ mod tests {
         assert_eq!(hold.prefire, "");
         assert_eq!(hold.shots, 3);
         assert_eq!(hold.spread, vec2(100., 100.));
+        assert_eq!(hold.walk_clip(0.), "", "it names none");
+        let walks = Hold { combat_walks: ["ahead", "left", "right", "back"].map(String::from), ..Hold::default() };
+        assert_eq!([0., -20., 90., -90., 170., -170., 350., 270.].map(|off| walks.walk_clip(off)), ["ahead", "ahead", "left", "right", "back", "back", "ahead", "right"]);
         // A weapon with no hold fires its own clip once.
         let plain = Hold::read(&g, &Weapon { name: "x".into(), ..default_weapon() });
         assert_eq!((plain.fire.as_str(), plain.shots), ("x_fire", 0));
