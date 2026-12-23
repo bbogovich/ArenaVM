@@ -323,6 +323,10 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): effects that brighten what is behind them (`GL_DST_COLOR GL_ONE`: plasma balls and their
+  bursts) stayed at full strength until they vanished; they now fade as they are told to (by their colour, assumed).
+  The m9l2 rig's shots still white out the view for a moment when they burst on the player; not compared with the
+  original running.
 - Fixed (December 2026): characters now prefer whom a script tells them to (`sethatemodifier`: m4l1a, m4l1b, m4l2b,
   m5l1b), choosing by distance divided by that figure. The game also weighs the harm each enemy has done; this
   doesn't yet. Tested on fixtures, not watched in those levels.

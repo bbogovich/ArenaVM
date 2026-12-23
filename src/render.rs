@@ -1957,8 +1957,11 @@ impl Scene {
                     }
                     stage.depth_write &= solid;
                     // A solid model's own light and colours aren't its owner's to change.
-                    let own = solid && (stage.diffuse || stage.identity || stage.rgb.is_some() || stage.constant_rgb.is_some());
-                    let tinted = tinted && !own;
+                    let own_colours = solid && (stage.diffuse || stage.identity || stage.rgb.is_some() || stage.constant_rgb.is_some());
+                    // One that brightens what is behind it (`GL_DST_COLOR GL_ONE`) takes no notice of
+                    // alpha, so it fades by its colour.
+                    let brightens = stage.blend == Blend::ColorAdd;
+                    let tinted = (tinted && !own_colours) || brightens;
                     let mut mesh = Mesh { vertices: vertices.clone(), indices: indices.clone(), texture: Some(layer.textures[layer.spec.frame(time)].clone()) };
                     for v in &mut mesh.vertices {
                         let view = (eye - v.position).normalize_or_zero();
@@ -1966,6 +1969,12 @@ impl Scene {
                         let own = layer.spec.opacity(Vec3::Z, view, v.color[3]);
                         let alpha = if layer.spec.vertex_alpha { own } else { own * v.color[3] as f32 / 255. };
                         v.color[3] = (alpha * 255.) as u8;
+                        if brightens {
+                            let base = if own_colours { [255; 4] } else { v.color };
+                            for c in 0..3 {
+                                v.color[c] = (base[c] as f32 * alpha.clamp(0., 1.)) as u8;
+                            }
+                        }
                     }
                     if let Ok(pass) = crate::render_fx::pass(mesh, &stage, false, tinted, Default::default()) {
                         passes.push(pass);
