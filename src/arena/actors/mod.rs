@@ -590,6 +590,17 @@ impl Actor {
             track.held = true;
         }
     }
+    /// Stop its clip on one of its frames.
+    pub fn hold_at(&mut self, frame: f32) {
+        if let Some(track) = &mut self.body {
+            let last = track.animation.frames.len().saturating_sub(1) as f32;
+            track.time = frame.clamp(0., last) * track.animation.frame_time;
+        }
+        self.hold_still();
+    }
+    pub fn held(&self) -> bool {
+        self.body.as_ref().is_some_and(|t| t.held)
+    }
     /// The clip by this name, or failing that one of those that are the name with a number, picked
     /// at random: the lurker's machines ask for `sidestep_left`, `idle` and `pain`, and its file
     /// has only `sidestep_left2`, `idle1` and so on (derived from the files; each equally likely

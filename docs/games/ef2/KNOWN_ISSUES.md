@@ -319,6 +319,14 @@ Each level note has its own status section with what its staged check showed.
   glass, visors, the Borg boss's shield. The angle is taken as `dot`'s, from the surface to the eye (assumed).
 - Fixed (December 2026): `putawayweapon`, `deactivateweapon`, `disableuseweapon` and `giveweapon` did nothing. The
   player held a tricorder in Krindo's cell and in m9l1a's bar, and got no bat'leth for the duel there.
+- Fixed (December 2026): m1l1b's plasma conduit exploded several times a frame from the first shot on, killing
+  a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
+  sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
+  `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left
+  things on their paths; `animateonce` and `setframe` did nothing (the dead Borg boss stood up); and flyers
+  crashing in m6 hurt nobody (`doradiusdamage` from a script). The cameras that circle something (`orbit`, in
+  m6-exterior and m10l2b) still don't.
 - Fixed (December 2026): boss health bars, rescue timers and gauges never showed, and Chang's life in m1l1b never ran
   out (`updatebosshealth`, `maxbosshealth`, `addhud`, `removehud`, `setstat`, `addhealth`, `maxhealth`); scripts that
   ask whether someone is near enough (`iswithindistanceof`: m5l2c, m6, m7l1a) always heard no; and

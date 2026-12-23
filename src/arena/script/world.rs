@@ -363,6 +363,8 @@ pub struct World {
     pub puzzle: Option<(usize, f32)>,
     /// What harm to the player is multiplied by at the chosen skill level; none is 1.
     pub player_damage_scale: Option<f32>,
+    /// `time_scale`: how fast time goes; none is 1.
+    pub time_scale: Option<f32>,
     /// The skill level, 0 to 3, which scripts read as the setting `skill`.
     pub skill: f32,
     /// The player stands on something (`isplayeronground`); the game loop keeps it.
@@ -2641,7 +2643,37 @@ impl Binding<'_> {
                 }
                 return done;
             }
+            "allowattackfromotherscriptobjects" => {
+                let keys = &mut self.world.ents[id].keys;
+                if float(a) != 0. {
+                    keys.remove(super::acting::NO_SCRIPT_HARM);
+                } else {
+                    keys.insert(super::acting::NO_SCRIPT_HARM.into(), "1".into());
+                }
+                return done;
+            }
+            // A blow all round it, from a script (m6's flyers as they crash).
+            "doradiusdamage" => {
+                let harm = super::quake::Harm { at: self.world.ents[id].origin, by: Some(id), damage: float(a), radius: float(args.get(2)), means: text(args.get(1)).to_ascii_lowercase() };
+                self.world.harms.push(harm);
+                return done;
+            }
+            "endpath" => {
+                self.world.ents[id].follow = None;
+                return done;
+            }
+            // One frame of a clip, the one playing if none is named, held.
+            "setframe" => {
+                if let Some(actor) = &mut self.world.ents[id].actor {
+                    if args.len() > 1 {
+                        actor.play(self.assets, &text(args.get(1)), false);
+                    }
+                    actor.hold_at(float(a));
+                }
+                return done;
+            }
             "ondamage" => {
+                self.world.ents[id].keys.remove(super::acting::WENT_OFF);
                 self.world.ents[id].on_damage = text(a);
                 return done;
             }
@@ -2684,6 +2716,10 @@ impl Binding<'_> {
         let world = &mut *self.world;
         let moves = |d: f32, axis: Vec3| axis * d;
         match name {
+            "time_scale" => {
+                world.time_scale = Some(float(a).clamp(0.05, 10.));
+                done
+            }
             "canshakecamera" => {
                 world.camera_shakes = float(a) != 0.;
                 done
@@ -3104,9 +3140,9 @@ impl Binding<'_> {
                 world.ents[id].delay = float(a).max(0.);
                 done
             }
-            "wait" | "noise" if world.ents[id].model.is_some() => {
+            "wait" | "noise" | "sound_locked" if world.ents[id].model.is_some() => {
                 let model = world.ents[id].model.unwrap_or_default();
-                world.events.push(if name == "wait" { Event::DoorWait(model, float(a)) } else { Event::DoorNoise(model, text(a)) });
+                world.events.push(if name == "wait" { Event::DoorWait(model, float(a)) } else { Event::DoorNoise(model, text(a).trim().to_owned()) });
                 done
             }
             "lock" | "unlock" | "open" | "close" => {

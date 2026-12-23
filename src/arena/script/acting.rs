@@ -911,7 +911,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
         }
     }
     match name {
-        "anim" | "animonce" => {
+        "anim" | "animonce" | "animateonce" => {
             actor.walk = None;
             let clip = text(a);
             if actor.play(assets, &clip, name == "anim") {
@@ -1595,6 +1595,12 @@ impl Ent {
     }
 }
 
+/// Kept with a script object's keys: its `ondamage` has run since it was given.
+pub(super) const WENT_OFF: &str = "went_off";
+/// `allowattackfromotherscriptobjects ( 0 )`: other script objects and their explosions don't harm it
+/// (gamex86.dll `0x102e5055`).
+pub(super) const NO_SCRIPT_HARM: &str = "no_script_harm";
+
 impl World {
     /// Harm from a weapon or a blow, and what follows from it.
     pub fn hurt(&mut self, target: usize, amount: f32, from: Option<usize>) {
@@ -1681,7 +1687,20 @@ impl World {
         if !required.is_empty() && !required.iter().any(|m| m.eq_ignore_ascii_case(means)) {
             return;
         }
+        let scripted = from.and_then(|id| self.ents.get(id)).is_some_and(|e| e.class == "effect" || e.is_script_object());
+        if scripted && self.ents[target].key(NO_SCRIPT_HARM).is_some() {
+            return;
+        }
         let thread = self.ents[target].on_damage.clone();
+        if !thread.is_empty() && self.ents[target].is_script_object() {
+            // What has gone off isn't set off again by an explosion a script placed, or its own
+            // would set it off for ever (m1l1b's plasma conduit). How the original stops that
+            // wasn't found, so this rule is assumed.
+            if scripted && self.ents[target].key(WENT_OFF).is_some() {
+                return;
+            }
+            self.ents[target].keys.insert(WENT_OFF.into(), "1".into());
+        }
         self.start_thread(&thread, Some(target));
         if self.ents[target].actor.is_some() {
             let damaged = self.ents[target].key(&format!("{CUSTOM_THREAD}damaged")).map(str::to_owned).unwrap_or_default();
@@ -2119,6 +2138,44 @@ mod tests {
         let next = |binding: &mut Binding<'_>, e: usize| Some(binding.command(None, None, "getnextentity", &[Value::Entity(e)]));
         assert!(matches!(next(&mut binding, a), Some(Reply::Value(Value::Entity(x))) if x == b));
         assert!(matches!(next(&mut binding, b), Some(Reply::Value(Value::Null))));
+    }
+
+    #[test]
+    fn a_scripted_explosion_sets_a_thing_off_once_and_a_shot_every_time() {
+        let (mut world, mut assets) = world();
+        let blast = world.add_named(Ent { class: "effect".into(), ..Default::default() });
+        let conduit = world.add_named(Ent { name: "conduit".into(), class: "script_model".into(), ..Default::default() });
+        let give = |world: &mut World, assets: &mut Assets, name: &str, v: Value| {
+            let _ = Binding { world, assets }.command(None, Some(conduit), name, &[v]);
+        };
+        give(&mut world, &mut assets, "ondamage", Value::Str("destroy".into()));
+        let mut set_off = |world: &mut World, by: usize| {
+            world.hurt_at(conduit, 5., Some(by), "explosion", None);
+            std::mem::take(&mut world.start_threads).len()
+        };
+        assert_eq!(set_off(&mut world, blast), 1);
+        assert_eq!(set_off(&mut world, blast), 0, "its own explosion would go on for ever");
+        let player = world.player;
+        assert_eq!(set_off(&mut world, player), 1);
+        give(&mut world, &mut assets, "ondamage", Value::Str("again".into()));
+        assert_eq!(set_off(&mut world, blast), 1, "a new thread has yet to run");
+        give(&mut world, &mut assets, "ondamage", Value::Str("again".into()));
+        give(&mut world, &mut assets, "allowattackfromotherscriptobjects", Value::Float(0.));
+        assert_eq!(set_off(&mut world, blast), 0);
+        assert_eq!(set_off(&mut world, player), 1);
+    }
+
+    #[test]
+    fn a_script_holds_a_body_on_one_frame_of_a_clip() {
+        let (mut world, mut assets) = world();
+        let actor = Actor::new(Rc::new(Rig::fixture(&[("idle", 4), ("death", 40)])), 1.);
+        let id = world.add_named(Ent { name: "boss".into(), actor: Some(Box::new(actor)), ..Default::default() });
+        let _ = Binding { world: &mut world, assets: &mut assets }.command(None, Some(id), "setframe", &[Value::Float(20.), Value::Str("death".into())]);
+        let actor = world.ents[id].actor.as_mut().expect("still there");
+        actor.advance(1.);
+        let track = actor.body.as_ref().expect("in a clip");
+        assert_eq!(track.name, "death");
+        assert!((track.time - 20. * track.animation.frame_time).abs() < 1e-4 && actor.held());
     }
 
     #[test]

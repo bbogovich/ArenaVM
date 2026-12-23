@@ -361,7 +361,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         let paused = game_paused || ui.stack.iter().any(|m| m.name != "levelexit" && !ui.scripted.contains(&m.name));
         let pointer = ui.stack.iter().any(|m| m.name != "levelexit");
-        let dt = if paused { 0. } else { real_dt };
+        // Slow motion (`time_scale`) slows everything, the player too.
+        let dt = if paused { 0. } else { real_dt * level.world.time_scale.unwrap_or(1.) };
         time += dt;
         // Choosing a key on the controls screen takes every press until it's chosen.
         let grabbing = ui.capture(&input);

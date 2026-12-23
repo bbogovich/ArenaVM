@@ -23,6 +23,8 @@ pub struct ActorState {
     pub scale: f32,
     pub clip: String,
     pub clip_time: f32,
+    #[serde(default)]
+    pub clip_held: bool,
     pub looping: bool,
     pub facing: f32,
     pub ai: bool,
@@ -154,6 +156,8 @@ pub struct Save {
     pub secret_areas: u32,
     /// Screens and stats the scripts put up.
     #[serde(default)]
+    pub time_scale: Option<f32>,
+    #[serde(default)]
     pub huds: Vec<String>,
     #[serde(default)]
     pub stats: BTreeMap<String, f32>,
@@ -280,6 +284,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     scale: a.scale / a.rig.scale.max(0.001),
                     clip: a.body.as_ref().map(|t| t.name.clone()).unwrap_or_default(),
                     clip_time: a.body.as_ref().map_or(0., |t| t.time),
+                    clip_held: a.held(),
                     looping: a.body.as_ref().is_none_or(|t| t.looping),
                     facing: a.facing,
                     ai: a.ai,
@@ -335,6 +340,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         secrets: world.secrets.clone(),
         secret_areas: world.secret_areas,
+        time_scale: world.time_scale,
         huds: world.huds.clone(),
         stats: world.stats.clone(),
         loops: world.loops.clone(),
@@ -397,6 +403,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.broken.clone_from(&save.broken);
     world.secrets = save.secrets.clone();
     world.secret_areas = save.secret_areas;
+    world.time_scale = save.time_scale;
     world.huds.clone_from(&save.huds);
     world.stats.clone_from(&save.stats);
     world.branch.clone_from(&save.branch);
@@ -518,6 +525,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             actor.play(assets, &saved.clip, saved.looping);
             if let Some(track) = &mut actor.body {
                 track.time = saved.clip_time;
+            }
+            if saved.clip_held {
+                actor.hold_still();
             }
         }
         actor.walk = saved.walk.as_ref().map(|(path, clip, careful)| crate::arena::actors::Walk {
