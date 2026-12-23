@@ -49,6 +49,8 @@ pub struct Layer {
     pub state: usize,
     entered: f32,
     limit: Option<f32>,
+    /// Its exit commands have run: one of them may be what brings about the next state.
+    left: bool,
 }
 
 struct Running {
@@ -196,6 +198,8 @@ const TWITCH_WAIT: f32 = 2.5;
 pub struct Brain {
     pub master: Option<Layer>,
     pub package: Option<Layer>,
+    /// What a script told it to do (`setbehaviorpackage`), taken up at its next thought.
+    pub told_package: Option<String>,
     behavior: Option<Running>,
     result: Option<bool>,
     torso: Option<Running>,
@@ -400,6 +404,9 @@ impl Context<'_> {
             if let Some(map) = state_map(self.world, self.assets, &path) {
                 self.enter(true, map, "START");
             }
+        }
+        if let Some(name) = self.brain.told_package.take() {
+            self.scripted_package(&name);
         }
         self.run_behaviors();
         self.transitions(true);
@@ -620,21 +627,26 @@ impl Context<'_> {
             // master machine never looks at that flag (gamex86.dll `0x100c7c6f`, `0x100c97dc`).
             let global = map.global.as_ref().filter(|_| !master && !state.ignore_global);
             if let Some(target) = global.and_then(|g| self.first_passing(&g.rules)) {
-                self.leave(master);
-                self.enter(master, map.clone(), &target);
+                self.move_on(master, map.clone(), &target);
             }
             let layer = if master { &self.brain.master } else { &self.brain.package };
             let Some(layer) = layer else { return };
             let map = layer.map.clone();
             let Some(target) = self.first_passing(&map.states[layer.state].rules) else { return };
-            self.leave(master);
-            self.enter(master, map.clone(), &target);
+            self.move_on(master, map.clone(), &target);
+        }
+    }
+    /// On to the next state, unless leaving this one began something else.
+    fn move_on(&mut self, master: bool, map: Rc<StateMap>, target: &str) {
+        self.leave(master);
+        let layer = if master { &self.brain.master } else { &self.brain.package };
+        if layer.as_ref().is_none_or(|l| l.left) {
+            self.enter(master, map, target);
         }
     }
     fn leave(&mut self, master: bool) {
-        let layer = if master { &self.brain.master } else { &self.brain.package };
-        let Some(layer) = layer else { return };
-        let exit = layer.map.states[layer.state].exit.clone();
+        let layer = if master { &mut self.brain.master } else { &mut self.brain.package };
+        let Some(exit) = layer.as_mut().map(|l| if std::mem::replace(&mut l.left, true) { Vec::new() } else { l.map.states[l.state].exit.clone() }) else { return };
         for call in &exit {
             self.command(call);
         }
@@ -656,7 +668,7 @@ impl Context<'_> {
             let at = self.world.ents[self.id].origin;
             println!("state {now:7.2} {} {} {name} at {:.0} {:.0} {:.0}", self.world.ents[self.id].name, if master { "master" } else { "package" }, at.x, at.y, at.z);
         }
-        let layer = Layer { map, state, entered: now, limit };
+        let layer = Layer { map, state, entered: now, limit, left: false };
         self.brain.other_died = false;
         // Kept, one stray shot would count again at every look and turn a teammate on the player
         // (`TURN_AGAINST_PLAYER` wants eight).
@@ -729,6 +741,19 @@ impl Context<'_> {
     }
     fn counted(&mut self, kind: &str, name: &str) {
         *self.world.unknown.entry(format!("ai {kind}: {name}")).or_default() += 1;
+    }
+    /// `setbehaviorpackage name`: that package, with its master machine set aside in SCRIPTED until
+    /// something (often the package, once it is done) sets another state; `auto` starts the machine
+    /// again (gamex86.dll `0x100bb838`).
+    fn scripted_package(&mut self, name: &str) {
+        let auto = name.eq_ignore_ascii_case("auto");
+        if let Some(map) = self.brain.master.as_ref().map(|l| l.map.clone()) {
+            self.leave(true);
+            self.enter(true, map, if auto { "START" } else { "SCRIPTED" });
+        }
+        if !auto {
+            self.command(&Call { name: "usebehaviorpackage".into(), args: vec![name.to_owned()] });
+        }
     }
     /// `childusebehaviorpackage part package`: one of its parts takes up a package; its own
     /// master state stays as it is (gamex86.dll `0x100bbb04`).

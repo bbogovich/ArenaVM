@@ -323,6 +323,9 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): the Klingon boss in m9l2 never folded up at his dock to scan, nor fired his missiles after
+  a charge: scripts tell him to with `setbehaviorpackage`, which did nothing (gamex86.dll `0x100bb838`). Checked
+  with the level's own `testScan` and `testBoost`; the whole fight hasn't been played.
 - Fixed (December 2026): scene cameras and things on paths (shuttles, ships) ran through every node of their path
   and too fast. The game bends them past the nodes on a B-spline that starts and stops gently: a path of n nodes
   takes n + 1 steps, not n - 1 (gamex86.dll `0x1018b204`). About 400 of the 715 camera files have more than one

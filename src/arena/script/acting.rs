@@ -1072,6 +1072,12 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             }
             done
         }
+        "setbehaviorpackage" => {
+            if let Some(brain) = &mut actor.brain {
+                brain.told_package = Some(text(a));
+            }
+            done
+        }
         // What `CHECK_VAR` in its machine asks for (`0x100b9110`).
         "setvar" => {
             if let Some(brain) = &mut actor.brain {
@@ -3452,6 +3458,26 @@ mod tests {
             let brain = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap();
             assert!(brain.master.as_ref().is_some_and(|l| l.map.states[l.state].name.eq_ignore_ascii_case("done")), "{behavior}: not done");
         }
+    }
+
+    /// m9l2's boss folds up for its scan, then goes back to its own machine by itself.
+    #[test]
+    fn a_script_sets_a_characters_machine_aside_for_a_package() {
+        let (mut w, mut assets) = world();
+        let master = "state START\n{\n states\n {\n FIGHT : default\n }\n}\nstate FIGHT\n{\n entrycommands\n {\n usebehaviorpackage ( \"fight\" )\n }\n}\nstate SCRIPTED\n{\n}\n";
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(master));
+        let mut none = |_: &str| None;
+        w.library.insert("fight.st", StateMap::parse(&expand("state START\n{\n}\n", &mut none, 0)));
+        w.library.insert("scan.st", StateMap::parse(&expand("state START\n{\n time ( 1 )\n states\n {\n OVER : TIME_DONE\n }\n exitcommands\n {\n setmasterstate \"FIGHT\"\n }\n}\nstate OVER\n{\n}\n", &mut none, 0)));
+        w.library.packages = Some([("fight".to_owned(), "fight.st".to_owned()), ("scan".to_owned(), "scan.st".to_owned())].into());
+        let solid = Solid::fixture(&[]);
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(master_state(&w, id), "FIGHT");
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "setbehaviorpackage", &[Value::Str("scan".into())]);
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(master_state(&w, id), "SCRIPTED");
+        run(&mut w, &mut assets, Some(&solid), 1.);
+        assert_eq!(master_state(&w, id), "FIGHT");
     }
 
     #[test]
