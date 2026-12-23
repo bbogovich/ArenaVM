@@ -22,6 +22,7 @@
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
 //! | `report [n]` | Print the debug dump's first n lines (12) |
+//! | `thread name` | Start that script thread, to see what a level does without playing up to it |
 //! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
 use macroquad::math::{vec2, Vec2, Vec3};
 
@@ -44,6 +45,7 @@ enum Step {
     Level(String),
     Report(usize),
     Save(String),
+    Thread(String),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -72,6 +74,8 @@ pub struct Controls {
     pub skip: bool,
     /// Save the game under this name.
     pub save: Option<String>,
+    /// Start this script thread.
+    pub thread: Option<String>,
 }
 
 /// What the drive needs to know of the game this frame.
@@ -298,6 +302,10 @@ impl Drive {
                 out.save = Some(name.clone());
                 true
             }
+            Step::Thread(name) => {
+                out.thread = Some(name.clone());
+                true
+            }
             Step::Report(lines) => {
                 for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(*lines) {
                     println!("  {line}");
@@ -413,6 +421,7 @@ fn parse(line: &str) -> Option<Step> {
         "level" => Step::Level(words.get(1)?.to_string()),
         "report" => Step::Report(n(1).map_or(12, |n| n as usize)),
         "save" => Step::Save(words.get(1)?.to_string()),
+        "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
     })
 }

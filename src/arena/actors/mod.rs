@@ -267,6 +267,8 @@ pub struct Actor {
     pub ai: bool,
     pub health: f32,
     pub max_health: f32,
+    /// `maxbosshealth`: the health that fills its bar on the screen (`updatebosshealth`).
+    pub boss_health: f32,
     /// `immortal`: hurt like anyone, but never below 1 health (gamex86.dll `0x102f04d9`).
     pub immortal: bool,
     /// `nodamage`, `god`: nothing harms it.
@@ -517,6 +519,7 @@ impl Actor {
             ai: false,
             health: 100.,
             max_health: 100.,
+            boss_health: 0.,
             immortal: false,
             invulnerable: false,
             things: Default::default(),
@@ -525,6 +528,8 @@ impl Actor {
             type_name: rig
                 .server
                 .iter()
+                // What it includes comes first, with the name of the kind it is made from.
+                .rev()
                 .find(|(c, _)| c == "name")
                 .and_then(|(_, a)| a.first())
                 .map(|n| n.to_ascii_lowercase())

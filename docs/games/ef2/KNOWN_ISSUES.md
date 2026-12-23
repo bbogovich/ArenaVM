@@ -319,6 +319,13 @@ Each level note has its own status section with what its staged check showed.
   glass, visors, the Borg boss's shield. The angle is taken as `dot`'s, from the surface to the eye (assumed).
 - Fixed (December 2026): `putawayweapon`, `deactivateweapon`, `disableuseweapon` and `giveweapon` did nothing. The
   player held a tricorder in Krindo's cell and in m9l1a's bar, and got no bat'leth for the duel there.
+- Fixed (December 2026): boss health bars, rescue timers and gauges never showed, and Chang's life in m1l1b never ran
+  out (`updatebosshealth`, `maxbosshealth`, `addhud`, `removehud`, `setstat`, `addhealth`, `maxhealth`); scripts that
+  ask whether someone is near enough (`iswithindistanceof`: m5l2c, m6, m7l1a) always heard no; and
+  `killalldialog` did nothing. Assumed: an enemy's bar shows once it has someone to fight. The tricorder's
+  puzzle screens, put up the same way, are left out: holding Use still solves them (T-40).
+- Fixed (December 2026): a character's kind was the first `name` in its definition, which is the kind it is made
+  from, so `notifyothersatdeath` told every Attrexian man rather than those of one kind. It is the last one.
 - Fixed (December 2026): every melee attack reached 128 units, whatever its data said. Swings now have their own
   width, height and length (`meleeParms`, and the `melee` clip event's vector), from 50 units for a Borg's fist to
   512 for the bug queen, and one that lands runs the attacker's `meleehit` thread. Bonesaw in m9l1a, who stands

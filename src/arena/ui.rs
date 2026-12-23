@@ -23,6 +23,8 @@ pub struct Widget {
     pub hover_exit: Vec<String>,
     pub stat: String,
     pub max_stat: String,
+    /// The words the game sends for it (`playerstatconfigstring`), as the name on the health bar.
+    pub words_of: String,
     pub bar: Option<(f32, f32)>,
     pub bar_shader: String,
     pub bar_repeat: bool,
@@ -239,6 +241,7 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "hovercommand" => widget.hover_commands.push(value),
             "hoverexitcommand" => widget.hover_exit.push(value),
             "playerstat" => widget.stat = value.to_ascii_lowercase(),
+            "playerstatconfigstring" => widget.words_of = value.to_ascii_lowercase(),
             "maxplayerstat" => widget.max_stat = value.to_ascii_lowercase(),
             "statbar" => widget.bar = Some((number(&parts, 2), number(&parts, 3))),
             "statbar_shader" => widget.bar_shader = value.to_ascii_lowercase(),
@@ -355,7 +358,7 @@ fn parse_font(text: &str) -> Option<(f32, Vec<i32>, Vec<[f32; 4]>)> {
 }
 
 /// What the HUD reads.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Stats {
     pub health: f32,
     pub armor: f32,
@@ -365,6 +368,11 @@ pub struct Stats {
     pub max_ammo: f32,
     pub secrets_found: f32,
     pub secrets_total: f32,
+    /// How much of its health is left, 0 to 1, to whoever has the health bar, and their name.
+    pub boss: f32,
+    pub boss_name: String,
+    /// Stats the scripts set themselves (`setstat`): timers and gauges.
+    pub set: BTreeMap<String, f32>,
 }
 
 impl Stats {
@@ -379,7 +387,8 @@ impl Stats {
             "num_shots_right" => self.ammo,
             "secretsfound" => self.secrets_found,
             "secretstotal" => self.secrets_total,
-            _ => 0.,
+            "bosshealth" => self.boss * 100.,
+            _ => self.set.get(name).copied().unwrap_or(0.),
         }
     }
 }
@@ -595,6 +604,10 @@ impl Ui {
         self.menus.insert(key, menu.clone());
         menu
     }
+    /// A screen played with the mouse, as the tricorder's puzzles are.
+    pub fn needs_mouse(&mut self, assets: &mut Assets, name: &str) -> bool {
+        self.menu(assets, name).is_some_and(|m| m.on_show.iter().any(|c| c.to_ascii_lowercase().contains("ui_showmouse")))
+    }
     /// The loading screen for a map. Screens are named `loading-<part of the map name>`
     /// (`loading-m5` for `m5l1a-drull_ruins1`, `loading-ent` for the Enterprise decks); the game
     /// code picks one, so ArenaVM tries the map's name cut ever shorter, then plain `loading`.
@@ -627,7 +640,7 @@ impl Ui {
     /// Every screen file by the name it gives itself, which isn't always its file name.
     fn menu_files(&mut self, assets: &mut Assets) -> &BTreeMap<String, String> {
         if self.files.is_none() {
-            let names = assets.names().filter(|n| n.starts_with("ui/") && n.ends_with(".urc")).map(str::to_owned).collect::<Vec<_>>();
+            let names = assets.names().filter(|n| (n.starts_with("ui/") || n.starts_with("loc/eng/ui/")) && n.ends_with(".urc")).map(str::to_owned).collect::<Vec<_>>();
             let mut files = BTreeMap::new();
             for path in names {
                 let Ok(bytes) = assets.read(&path) else { continue };
@@ -967,7 +980,9 @@ impl Ui {
                 }
                 continue;
             }
-            let text = if w.bar.is_none() && !w.stat.is_empty() {
+            let text = if w.words_of == "bossnameindex" {
+                stats.boss_name.clone()
+            } else if w.bar.is_none() && !w.stat.is_empty() {
                 format!("{value:.0}")
             } else if w.title.is_empty() && !w.cvar.is_empty() && w.kind != "rendermodel" {
                 // A label linked to a setting shows its value, as the Secrets screen's count.
@@ -1107,11 +1122,18 @@ impl Ui {
     /// A widget's words, broken at `\n` and wrapped to its width, placed as it asks.
     fn draw_block(&mut self, assets: &mut Assets, w: &Widget, text: &str, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
         let (_, sy) = self.page();
-        let font = if w.font.is_empty() { "serpentinemedium-10" } else { &w.font };
-        let line = self.font(assets, font).map_or(16., |f| f.height) * sy;
+        let mut font = if w.font.is_empty() { "serpentinemedium-10" } else { w.font.as_str() };
+        let mut line = self.font(assets, font).map_or(16., |f| f.height) * sy;
+        // Words with no font of their own, too long for a box one line high (the health bar's
+        // name), stay on their line in smaller letters.
+        let one_line = w.font.is_empty() && height > 0. && height < line * 2. && self.measure(assets, font, text) > width;
+        if one_line {
+            font = "serpentinemedium-8";
+            line = self.font(assets, font).map_or(12., |f| f.height) * sy;
+        }
         let mut lines = Vec::new();
         for paragraph in text.replace("\\n", "\n").split('\n') {
-            lines.extend(self.wrap(assets, &w.font, paragraph, width));
+            lines.extend(self.wrap(assets, font, paragraph, if one_line { 0. } else { width }));
         }
         while lines.last().is_some_and(String::is_empty) {
             lines.pop();
@@ -1121,13 +1143,13 @@ impl Ui {
         let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
         let shadow = (w.shadow[3] > 0.).then(|| Color::new(w.shadow[0], w.shadow[1], w.shadow[2], w.shadow[3] * fg[3]));
         for (n, text) in lines.iter().enumerate() {
-            let tw = self.measure(assets, &w.font, text);
+            let tw = self.measure(assets, font, text);
             let tx = if w.center_x { x + (width - tw) * 0.5 } else if w.right { x + width - tw } else { x };
             let ty = top + line * n as f32;
             if let Some(shadow) = shadow {
-                self.draw_text_at(assets, &w.font, text, tx + 1., ty + 1., shadow);
+                self.draw_text_at(assets, font, text, tx + 1., ty + 1., shadow);
             }
-            self.draw_text_at(assets, &w.font, text, tx, ty, colour);
+            self.draw_text_at(assets, font, text, tx, ty, colour);
         }
     }
     /// Words split into lines no wider than the room, breaking between words where it can.

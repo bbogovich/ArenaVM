@@ -28,6 +28,8 @@ pub struct ActorState {
     pub ai: bool,
     pub health: f32,
     pub max_health: f32,
+    #[serde(default)]
+    pub boss_health: Option<f32>,
     pub immortal: bool,
     #[serde(default)]
     pub invulnerable: bool,
@@ -150,6 +152,11 @@ pub struct Save {
     pub secrets: std::collections::BTreeSet<String>,
     #[serde(default)]
     pub secret_areas: u32,
+    /// Screens and stats the scripts put up.
+    #[serde(default)]
+    pub huds: Vec<String>,
+    #[serde(default)]
+    pub stats: BTreeMap<String, f32>,
     /// Sounds entities loop, by entity.
     #[serde(default)]
     pub loops: BTreeMap<usize, String>,
@@ -278,6 +285,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     ai: a.ai,
                     health: a.health,
                     max_health: a.max_health,
+                    boss_health: Some(a.boss_health),
                     immortal: a.immortal,
                     invulnerable: a.invulnerable,
                     things: a.things.clone(),
@@ -327,6 +335,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         game_vars: world.game_vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
         secrets: world.secrets.clone(),
         secret_areas: world.secret_areas,
+        huds: world.huds.clone(),
+        stats: world.stats.clone(),
         loops: world.loops.clone(),
         cinematic: world.cinematic,
         frozen: world.frozen,
@@ -387,6 +397,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.broken.clone_from(&save.broken);
     world.secrets = save.secrets.clone();
     world.secret_areas = save.secret_areas;
+    world.huds.clone_from(&save.huds);
+    world.stats.clone_from(&save.stats);
     world.branch.clone_from(&save.branch);
     world.view_modes.clone_from(&save.view_modes);
     world.view_mode.clone_from(&save.view_mode);
@@ -478,6 +490,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.ai = saved.ai;
         actor.health = saved.health;
         actor.max_health = saved.max_health;
+        actor.boss_health = saved.boss_health.unwrap_or(actor.boss_health);
         actor.immortal = saved.immortal;
         actor.invulnerable = saved.invulnerable;
         actor.things = saved.things.clone();

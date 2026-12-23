@@ -205,6 +205,12 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
                     actor.max_health = v;
                 }
             }
+            "maxhealth" => actor.max_health = number.unwrap_or(actor.max_health),
+            "maxbosshealth" => actor.boss_health = number.unwrap_or(0.),
+            "updatebosshealth" => {
+                actor.set_flag("updatebosshealth", number.unwrap_or(1.) != 0.);
+                actor.set_flag("forceupdatebosshealth", args.get(1).is_some_and(|f| f != "0"));
+            }
             "immortal" => actor.immortal = number.unwrap_or(1.) != 0.,
             "actortype" => actor.actor_type = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
             "masterstatemap" | "statemap" => {
@@ -2113,6 +2119,35 @@ mod tests {
         let next = |binding: &mut Binding<'_>, e: usize| Some(binding.command(None, None, "getnextentity", &[Value::Entity(e)]));
         assert!(matches!(next(&mut binding, a), Some(Reply::Value(Value::Entity(x))) if x == b));
         assert!(matches!(next(&mut binding, b), Some(Reply::Value(Value::Null))));
+    }
+
+    #[test]
+    fn scripts_put_up_a_health_bar_and_wear_it_down() {
+        let (mut world, mut assets) = world();
+        let mut rig = Rig::fixture(&[("idle", 4)]);
+        rig.server = vec![("name".into(), vec!["Base".into()]), ("name".into(), vec!["Chang".into()])];
+        let mut actor = Actor::new(Rc::new(rig), 1.);
+        actor.actor_type = "enemy".into();
+        actor.ai = true;
+        let id = world.add_named(Ent { name: "chang".into(), actor: Some(Box::new(actor)), ..Default::default() });
+        let far = world.add_named(Ent { name: "node".into(), origin: vec3(0., 64., 0.), ..Default::default() });
+        let number = |v: f32| Value::Float(v);
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(id), "health", &[number(200.)]);
+        let _ = binding.command(None, Some(id), "maxhealth", &[number(200.)]);
+        let _ = binding.command(None, Some(id), "maxbosshealth", &[number(200.)]);
+        let _ = binding.command(None, Some(id), "updatebosshealth", &[number(1.)]);
+        assert_eq!(binding.world.boss(), None, "an enemy with nobody to fight");
+        let _ = binding.command(None, Some(id), "updatebosshealth", &[number(1.), number(1.)]);
+        let _ = binding.command(None, Some(id), "addhealth", &[number(-50.)]);
+        assert_eq!(binding.world.boss(), Some(("Chang".into(), 1.)), "at its most already, nothing changes");
+        let _ = binding.command(None, Some(id), "maxhealth", &[number(201.)]);
+        let _ = binding.command(None, Some(id), "addhealth", &[number(-50.)]);
+        assert_eq!(binding.world.boss(), Some(("Chang".into(), 0.75)));
+        let mut within = |d: f32| matches!(binding.command(None, Some(id), "iswithindistanceof", &[Value::Entity(far), number(d)]), Reply::Value(Value::Float(v)) if v == 1.);
+        assert!(within(65.) && !within(64.));
+        let _ = binding.command(None, Some(id), "updatebosshealth", &[number(0.)]);
+        assert_eq!(binding.world.boss(), None);
     }
 
     #[test]

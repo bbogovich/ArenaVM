@@ -391,6 +391,9 @@ pub struct World {
     pub secrets: std::collections::BTreeSet<String>,
     /// Secret areas (`trigger_secret`) found on this level.
     pub secret_areas: u32,
+    /// Screens the scripts put over the view (`addhud`), and stats they set (`setstat`).
+    pub huds: Vec<String>,
+    pub stats: BTreeMap<String, f32>,
     /// Sounds entities loop (`loopsound`) until `stoploopsound` or `stopsound`, by entity.
     pub loops: BTreeMap<usize, String>,
     /// Sounds clips loop (a clip's `loopsound`) for as long as the clip plays, by entity. Not
@@ -1428,6 +1431,24 @@ impl World {
             self.puzzle = Some((id, progress));
         }
     }
+    /// Who has the health bar, and how full it is, 0 to 1. Each character told to
+    /// (`updatebosshealth`) fills it while its AI runs, or always if forced, with its health over
+    /// `maxbosshealth` (gamex86.dll `0x100d6edb`). Assumed: an enemy's shows once it has someone
+    /// to fight, and the bar goes when it is empty, as nothing in the game's files says when.
+    pub fn boss(&self) -> Option<(String, f32)> {
+        self.ents.iter().rev().filter(|e| !e.removed).find_map(|e| {
+            let actor = e.actor.as_ref()?;
+            if actor.boss_health <= 0. || actor.health <= 0. || !actor.flag("updatebosshealth") {
+                return None;
+            }
+            let fights = !actor.actor_type.contains("enemy") || actor.brain.as_ref().is_some_and(|b| b.enemy.is_some());
+            if !(actor.flag("forceupdatebosshealth") || actor.ai && fights) {
+                return None;
+            }
+            let name = actor.rig.server.iter().rev().find(|(c, _)| c == "name").and_then(|(_, a)| a.first()).cloned();
+            Some((name.unwrap_or_default(), (actor.health / actor.boss_health).min(1.)))
+        })
+    }
     /// A puzzle that is there, not yet solved, and has been told what item solves it.
     pub(super) fn puzzle_open(&self, id: usize) -> bool {
         let e = &self.ents[id];
@@ -2411,6 +2432,68 @@ impl Binding<'_> {
         }
         match name {
             "forcealpha" => return done,
+            "addhud" | "removehud" => {
+                let hud = text(a).to_ascii_lowercase();
+                self.world.huds.retain(|h| *h != hud);
+                if name == "addhud" && !hud.is_empty() {
+                    self.world.huds.push(hud);
+                }
+                return done;
+            }
+            "setstat" => {
+                self.world.stats.insert(text(a).to_ascii_lowercase(), float(args.get(1)));
+                return done;
+            }
+            "killalldialog" => {
+                for e in &mut self.world.ents {
+                    if let Some(actor) = &mut e.actor {
+                        actor.speak(None);
+                    }
+                    e.speaking_until = 0.;
+                    e.remark_until = 0.;
+                }
+                self.world.events.push(Event::StopVoices);
+                return done;
+            }
+            // From origin to origin, height too (gamex86.dll `0x101eb8b4`).
+            "iswithindistanceof" => {
+                let near = entity_arg(self.world, a).is_some_and(|other| {
+                    let (from, to) = (self.world.ents[id].origin, self.world.ents[other].origin);
+                    from.distance_squared(to) < float(args.get(1)).powi(2)
+                });
+                return Reply::Value(Value::Float(near as i32 as f32));
+            }
+            // More health, or less, up to a most; at the most already, nothing changes, not even
+            // downwards (gamex86.dll `0x102fe8c8`), so scripts set `maxhealth` one above it.
+            "addhealth" => {
+                let most = float(args.get(1));
+                let world = &mut *self.world;
+                let (health, own) = if id == world.player {
+                    (&mut world.player_health, 100.)
+                } else if let Some(actor) = &mut world.ents[id].actor {
+                    (&mut actor.health, actor.max_health)
+                } else {
+                    return done;
+                };
+                let most = if most != 0. { most } else { own };
+                if *health < most {
+                    *health = (*health + float(a)).min(most);
+                }
+                return done;
+            }
+            "maxhealth" | "maxbosshealth" | "updatebosshealth" => {
+                if let Some(actor) = &mut self.world.ents[id].actor {
+                    match name {
+                        "maxhealth" => actor.max_health = float(a),
+                        "maxbosshealth" => actor.boss_health = float(a),
+                        _ => {
+                            actor.set_flag("updatebosshealth", a.is_none() || float(a) != 0.);
+                            actor.set_flag("forceupdatebosshealth", float(args.get(1)) != 0.);
+                        }
+                    }
+                }
+                return done;
+            }
             "model" if id != self.world.player && self.world.ents[id].actor.is_some() => {
                 super::acting::change_body(self.world, self.assets, id, &text(a));
                 return done;

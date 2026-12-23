@@ -268,6 +268,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     // Sounds the player's own body makes, from the definition of the model the script gave them.
     let mut voice = PlayerVoice::default();
     ui.huds.push("healthhud".into());
+    let mut script_huds: Vec<String> = Vec::new();
     // For checks with no hands on the controls: start with a weapon, hold the trigger, open a menu.
     // ARENAVM_GIVE takes several weapons separated by commas; ARENAVM_SWITCH=<seconds> changes
     // to the next one at that time of play.
@@ -439,6 +440,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 }
                 if driven.save.is_some() {
                     drive_save.clone_from(&driven.save);
+                }
+                if let Some(name) = &driven.thread {
+                    level.world.start_thread_public(name, None);
                 }
                 if let (Some(to), Some(player)) = (driven.teleport, &mut level.player) {
                     player.feet = to;
@@ -1314,6 +1318,16 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         let arsenal = &level.world.arsenal;
         let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
+        let boss = level.world.boss();
+        // The scripts' own screens. The tricorder's puzzles are left out: holding Use solves them.
+        let mut wanted = level.world.huds.clone();
+        wanted.retain(|h| !ui.needs_mouse(&mut assets, h));
+        wanted.extend(boss.is_some().then(|| "bosshud".to_owned()));
+        if wanted != script_huds {
+            ui.huds.retain(|h| !script_huds.contains(h));
+            ui.huds.extend(wanted.iter().cloned());
+            script_huds = wanted;
+        }
         let stats = crate::arena::ui::Stats {
             health: level.world.player_health,
             armor: arsenal.armor,
@@ -1323,6 +1337,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             max_ammo: crate::arena::script::arsenal::MAX_AMMO as f32,
             secrets_found: level.world.secret_areas as f32,
             secrets_total: level.world.ents.iter().filter(|e| e.class == "trigger_secret").count() as f32,
+            boss: boss.as_ref().map_or(0., |b| b.1),
+            boss_name: boss.as_ref().map(|b| ui.say(&b.0)).unwrap_or_default(),
+            set: level.world.stats.clone(),
         };
         ui.settings.add_secrets(&level.world.secrets);
         if in_scene {
