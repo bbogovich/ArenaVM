@@ -523,7 +523,7 @@ none is available here yet.
   (`run` or `idle`), fights and has the HUD, and moves relative to their own facing. A camera's
   `watch` keeps it turned to the middle of what it watches. `getTargetName` answers `$name`, as
   the scripts compare it; `getRawTargetname` the bare name.
-- Viewscreens that show another camera or a character (`m12-end`, for one) stay black.
+- Viewscreens show what their camera sees, but without sky, sprites or fog.
 - A script's `loopsound` keeps its sound going at the entity until `stoploopsound` or `stopsound`
   (kept in saves); its volume and range arguments aren't used, and loops play at one level
   (assumed). `stopsound` can't cut short a one-shot sound already playing. A clip's `loopsound`
