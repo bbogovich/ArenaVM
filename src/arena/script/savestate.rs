@@ -471,6 +471,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.delay = state.delay;
         e.vars.clone_from(&state.vars);
         e.keys.clone_from(&state.keys);
+        e.view_mode = super::world::view_mode_of(&e.keys);
         e.move_time = state.move_time;
         e.spin = state.spin;
         e.bound = state.bound;
@@ -663,11 +664,13 @@ mod tests {
         world.view_modes = vec!["nightvision".into()];
         world.view_mode = "structuralintegrity".into();
         world.night_vision = true;
+        world.add_named(Ent { name: "beam".into(), keys: [("viewmode".to_owned(), "Tripwire".to_owned())].into(), ..Default::default() });
         let save = capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
         let back: Save = serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
         let mut fresh = World::default();
         fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
         apply(&back, &mut fresh, None, &mut Assets::fixture());
+        assert_eq!(fresh.ents[1].view_mode.as_deref(), Some("tripwire"));
         assert_eq!(fresh.branch, Some(branch));
         assert_eq!((fresh.view_modes.clone(), fresh.view_mode.as_str(), fresh.night_vision), (vec!["nightvision".to_owned()], "structuralintegrity", true));
     }

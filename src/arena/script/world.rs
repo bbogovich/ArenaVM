@@ -52,6 +52,8 @@ impl Default for Lamp {
 
 #[derive(Default)]
 pub struct Ent {
+    /// How it last moved along its path, a second.
+    pub velocity: Vec3,
     pub name: String,
     pub class: String,
     pub origin: Vec3,
@@ -169,6 +171,14 @@ struct Motion {
     /// For something bound when the move began: its offset from what it is bound to then. The
     /// move is made from there, so it goes on following what it is bound to.
     bound_from: Option<Vec3>,
+}
+
+/// A line a script asks about: how long, whom it looks for, and whether it met them.
+pub(super) struct Beam {
+    pub length: f32,
+    pub target: usize,
+    pub hits: bool,
+    pub asked: f32,
 }
 
 /// A thing on a path (`followpath ( path , options… )`, gamex86.dll `0x102e5c10`).
@@ -304,6 +314,9 @@ pub struct World {
     pub player_warp: Option<Vec3>,
     /// The way a script turned the player to face (`playerviewangles`): pitch and yaw in degrees.
     pub player_turn: Option<(f32, f32)>,
+    /// Lines scripts ask about (`traceHitsEntity`), by entity and tag. Each is measured once a
+    /// frame (`acting::measure_beams`), so an answer is a frame old.
+    pub(super) beams: BTreeMap<(usize, String), Beam>,
     pub collision_dirty: bool,
     pub(super) start_threads: Vec<(String, Option<usize>)>,
     /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
@@ -451,6 +464,12 @@ pub struct ViewModeDef {
     pub full_bright: bool,
     /// `sendWhenNotInMode`: what is marked for the mode shows outside it too.
     pub shown_outside: bool,
+}
+
+/// The view mode an entity's keys say it shows in, if any.
+pub(super) fn view_mode_of(keys: &BTreeMap<String, String>) -> Option<String> {
+    let mode = keys.get("viewmode")?.trim().to_ascii_lowercase();
+    (!matches!(mode.as_str(), "" | "none" | "normal")).then_some(mode)
 }
 
 /// The view mode the `nightvision` command switches on and off.
@@ -750,6 +769,7 @@ impl World {
             // So is `hide` (a light panel shown only once its door unlocks).
             hidden: flag("hide").is_some_and(|v| v != 0.),
             triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
+            view_mode: view_mode_of(e),
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
             thread: e.get("thread").cloned().unwrap_or_default(),
             target: e.get("target").map(|t| t.to_ascii_lowercase()).unwrap_or_default(),
@@ -1630,6 +1650,9 @@ impl World {
             }
             let e = &mut self.ents[id];
             e.origin = position;
+            if dt > 0. {
+                e.velocity = went / dt;
+            }
             if let Some(actor) = &mut e.actor {
                 let ahead = e.rotation * Vec3::X;
                 actor.facing = ahead.y.atan2(ahead.x).to_degrees();
@@ -2398,6 +2421,22 @@ impl Host for Binding<'_> {
                 world.ui_commands.push(command);
                 done
             }
+            // `killclass class except`, `removeclass class except`: only these two are asked for.
+            "killclass" if text(a).eq_ignore_ascii_case("actor") => {
+                let except = world.entity_arg(args.get(1));
+                for id in 0..world.ents.len() {
+                    let e = &world.ents[id];
+                    let living = e.actor.as_ref().is_some_and(|actor| actor.rig.is_actor() && actor.health > 0.);
+                    if living && !e.removed && id != world.player && Some(id) != except {
+                        world.hurt_at(id, 100_000., None, "script", None);
+                    }
+                }
+                done
+            }
+            "removeclass" if text(a).eq_ignore_ascii_case("projectile") => {
+                world.flying.clear();
+                done
+            }
             // By its own name, without the `$` (gamex86.dll `0x10231cd0`: there, not dead, and with
             // health left).
             "isactoralive" => {
@@ -2434,7 +2473,6 @@ impl Host for Binding<'_> {
             "waitforanimation" => super::acting::clip_wait(world, self.assets, a, &text(args.get(1))),
             "useactorweapon" => done,
             "waitdialoglength" => Reply::Wait(Wake::Time(f32::INFINITY.min(world.time + float(a)))),
-            "threadname" => Reply::Value(Value::Str(String::new())),
             _ => self.other(name),
         }
     }
@@ -2899,7 +2937,10 @@ impl Binding<'_> {
             }
             "viewmode" if id != world.player => {
                 let mode = text(a).to_ascii_lowercase();
-                world.ents[id].view_mode = (!matches!(mode.as_str(), "" | "none" | "normal")).then_some(mode);
+                // Kept among its keys, where the map may have set it and a save keeps it.
+                let e = &mut world.ents[id];
+                e.keys.insert("viewmode".into(), mode);
+                e.view_mode = view_mode_of(&e.keys);
                 done
             }
             "weather" => {
@@ -3171,6 +3212,15 @@ impl Binding<'_> {
                 }
                 done
             }
+            // To an angle, the short way round (assumed).
+            "rotateyupto" | "rotateto" => {
+                let now = script_angles(turned_by(world.ents[id].rotation, Vec3::ZERO));
+                let goal = if name == "rotateto" { vector(a) } else { vec3(now.x, float(a), now.z) };
+                let short = |d: f32| (d + 180.).rem_euclid(360.) - 180.;
+                let by = goal - now;
+                world.take_pending(id).1 += vec3(short(by.x), short(by.y), short(by.z));
+                done
+            }
             "rotatex" => {
                 world.ents[id].spin.x = float(a);
                 done
@@ -3234,6 +3284,40 @@ impl Binding<'_> {
                 done
             }
             "getorigin" => Reply::Value(Value::Vector(world.ents[id].origin)),
+            // The player's body is turned as they look, but doesn't tilt.
+            "getangles" if id == world.player => {
+                let ahead = world.arsenal.forward;
+                Reply::Value(Value::Vector(vec3(0., ahead.y.atan2(ahead.x).to_degrees().rem_euclid(360.), 0.)))
+            }
+            // `turn yaw time`: by this much. Every script gives no time, so it's done at once.
+            "turn" if id == world.player => {
+                let ahead = world.arsenal.forward;
+                let pitch = -ahead.z.clamp(-1., 1.).asin().to_degrees();
+                world.player_turn = Some((pitch, ahead.y.atan2(ahead.x).to_degrees() + float(a)));
+                done
+            }
+            // `tag length entity`: whether a line that long ahead of the tag meets the entity
+            // before anything else (gamex86.dll `0x101ee52c`).
+            "tracehitsentity" => {
+                let Some(target) = world.entity_arg(args.get(2)) else { return done };
+                let now = world.time;
+                let key = (id, text(a).to_ascii_lowercase());
+                let beam = world.beams.entry(key).or_insert(Beam { length: 0., target, hits: false, asked: now });
+                (beam.length, beam.target, beam.asked) = (float(args.get(1)), target, now);
+                Reply::Value(Value::Float(f32::from(beam.hits)))
+            }
+            "getmodelname" => Reply::Value(Value::Str(world.ents[id].key("model").unwrap_or_default().to_owned())),
+            "getvelocity" => {
+                let e = &world.ents[id];
+                Reply::Value(Value::Vector(e.actor.as_ref().and_then(|a| a.thrown).unwrap_or(e.velocity)))
+            }
+            // A living character flies off at it until it lands.
+            "setvelocity" => {
+                if let Some(actor) = &mut world.ents[id].actor {
+                    actor.thrown = Some(vector(a));
+                }
+                done
+            }
             "getangles" => Reply::Value(Value::Vector(script_angles(world.ents[id].rotation))),
             // Scripts compare `getTargetName()` with "$name"; the raw form has no `$`.
             "gettargetname" => Reply::Value(Value::Str(format!("${}", world.ents[id].name))),

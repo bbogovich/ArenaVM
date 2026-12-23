@@ -521,9 +521,9 @@ struct Emitter {
 
 /// A frame to spawn in: a place and its forward, left and up.
 #[derive(Clone, Copy)]
-struct Frame {
-    at: Vec3,
-    axes: Quat,
+pub(super) struct Frame {
+    pub(super) at: Vec3,
+    pub(super) axes: Quat,
     /// How large its owner is: sizes, offsets and speeds are multiplied by it (cgamex86.dll
     /// `0x300153c4`). The definition's own `scale` is left out (assumed).
     size: f32,
@@ -599,7 +599,7 @@ fn spawn_particles(world: &mut World, spawn: &Spawn, frame: Frame, link: Option<
 }
 
 /// Where an entity's tag is, with its axes. The entity's own place if it has no such tag.
-fn tag_frame(world: &World, id: usize, actor: Option<&Actor>, tag: &str) -> Frame {
+pub(super) fn tag_frame(world: &World, id: usize, actor: Option<&Actor>, tag: &str) -> Frame {
     let e = &world.ents[id];
     let size = actor.map_or(1., |a| a.scale / a.rig.scale.max(0.001));
     match actor.and_then(|a| a.bone(tag)) {

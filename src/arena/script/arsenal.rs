@@ -1116,6 +1116,20 @@ fn meets(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, rang
     (at <= reach || first == Some(who)).then_some(at)
 }
 
+/// Whether a line of `range` from `from` meets `target` before anything else, passing `skip` by.
+pub(super) fn meets_first(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, target: usize, skip: usize) -> bool {
+    let (reach, first) = trace(world, solid, from, direction, range, skip);
+    if target != world.player {
+        return first == Some(target);
+    }
+    let feet = world.ents[target].origin;
+    let (lo, mut hi) = super::brain::TARGET_BOX;
+    if solid.is_some_and(Solid::crouched) {
+        hi.z = crate::games::active().crouched_body;
+    }
+    ray_box(from, direction, feet + lo, feet + hi).is_some_and(|t| t <= reach)
+}
+
 /// Whether the projectile `shot` is still in the air and will hit `who` as it is heading, `within`
 /// seconds if that's asked.
 pub fn bears_on(world: &World, solid: Option<&Solid>, shot: u64, who: usize, within: Option<f32>) -> bool {

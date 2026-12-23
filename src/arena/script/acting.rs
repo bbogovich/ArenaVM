@@ -1283,7 +1283,20 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     hang(world);
     push_aside(world, solid, dt);
     pushed_by_triggers(world, solid, dt);
+    measure_beams(world, solid);
     super::fx::tick(world, solid, dt);
+}
+
+/// Measure the lines scripts ask about, and drop those they have stopped asking about.
+fn measure_beams(world: &mut World, solid: Option<&Solid>) {
+    let mut beams = std::mem::take(&mut world.beams);
+    beams.retain(|(id, _), beam| world.time - beam.asked < 2. && !world.ents[*id].removed);
+    for ((id, tag), beam) in &mut beams {
+        let frame = super::fx::tag_frame(world, *id, world.ents[*id].actor.as_deref(), tag);
+        let ahead = frame.axes * Vec3::X;
+        beam.hits = super::arsenal::meets_first(world, solid, frame.at, ahead, beam.length, beam.target, *id);
+    }
+    world.beams = beams;
 }
 
 /// Characters in a push trigger go where it sends them (`World::push_at`): thrown, they fly
@@ -2352,6 +2365,40 @@ mod tests {
         assert!(near("PLAYER_RANGE ( 100 )", vec3(99., 0., 0.)));
         assert!(!near("PLAYER_RANGE ( 100 , 32 )", vec3(50., 0., 40.)), "above the band");
         assert!(near("PLAYER_RANGE ( 100 , 32 )", vec3(99., 0., 30.)), "within the band, measured flat");
+    }
+
+    #[test]
+    fn a_tripwire_sees_the_player_only_in_its_line_and_before_a_wall() {
+        let (mut w, mut assets) = world();
+        let wire = w.add_named(super::super::world::Ent { name: "wire".into(), rotation: Quat::IDENTITY, origin: vec3(0., 0., 40.), ..Default::default() });
+        let wall = Solid::fixture(&[(vec3(50., -100., -100.), vec3(60., 100., 200.))]);
+        let open = Solid::fixture(&[]);
+        for (solid, at, seen) in [(&open, vec3(100., 0., 0.), 1.), (&open, vec3(100., 60., 0.), 0.), (&wall, vec3(100., 0., 0.), 0.), (&open, vec3(400., 0., 0.), 0.)] {
+            let player = w.player;
+            w.ents[player].origin = at;
+            let mut ask = |w: &mut World| Binding { world: w, assets: &mut assets }.command(None, Some(wire), "tracehitsentity", &[Value::Str("tag_horizontal".into()), Value::Float(300.), Value::Entity(player)]);
+            ask(&mut w);
+            measure_beams(&mut w, Some(solid));
+            let Reply::Value(Value::Float(hit)) = ask(&mut w) else { panic!("no answer") };
+            assert_eq!(hit, seen, "player at {at}");
+        }
+    }
+
+    #[test]
+    fn the_player_is_turned_by_so_much_and_a_class_is_killed_but_for_one() {
+        let (mut w, mut assets) = world();
+        let (a, b) = (cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None), cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None));
+        w.arsenal.forward = Vec3::Y;
+        let player = w.player;
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let Reply::Value(Value::Vector(angles)) = binding.command(None, Some(player), "getangles", &[]) else { panic!("no angles") };
+        assert!((angles.y - 90.).abs() < 0.01);
+        binding.command(None, Some(player), "turn", &[Value::Float(-90.), Value::Float(0.)]);
+        binding.command(None, None, "killclass", &[Value::Str("Actor".into()), Value::Entity(b)]);
+        let (pitch, yaw) = w.player_turn.unwrap();
+        assert!(pitch.abs() < 0.01 && yaw.abs() < 0.01, "{pitch} {yaw}");
+        let health = |id: usize| w.ents[id].actor.as_ref().unwrap().health;
+        assert!(health(a) <= 0. && health(b) > 0.);
     }
 
     #[test]

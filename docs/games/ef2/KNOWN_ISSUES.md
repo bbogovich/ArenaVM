@@ -353,6 +353,18 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
   so parameters declared again lost their values: the routing puzzle never saw its signal, and
   `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
+- Not a fault: m2l2's holodeck fades in with its floor at the player's feet, so Korban looks sunk in it for two
+  seconds if the player ends the last fight on something higher (the script places it so).
+- Fixed (December 2026): m10l2a's laser tripwires never raised the alarm (`traceHitsEntity`). In play, the
+  alarm sounds within half a second of stepping into one, and Romulans beam in.
+- Fixed (December 2026): a `viewmode` written in a map was ignored, so tripwires (m5l2b, m10l2a) and weak-wall
+  marks (eight levels) always showed. They show only in their tricorder mode now, and after loading a save.
+- Fixed (December 2026): `$player.turn` did nothing and `$player.getangles()` was always zero, so m2l2's
+  lifts and holodeck left the player facing the wrong way. Unit tested only.
+- Also since December 2026, not looked at in play: `threadname`, `terminate`, `killclass( "Actor" )` (m10l2a's
+  briefing), `getvelocity`/`setvelocity` (flyers landing), `rotateTo`/`rotateYUpTo` (the short way: assumed).
+- Not done: `not_allowed_to_kill`, `becomeModBarInSkill` (an easier puzzle on Easy, m7l1b and m7l2b),
+  `scriptSlave_explode` (m3l1a's secret), `setEnemyTargeted`, `setTargetType`, puzzle `key`.
 - Fixed (December 2026): `spawn` given a model's file in place of a kind of entity made an empty entity.
   Seen in captures since: m11l3b's serpent dying, the lurkers round Chell when m3l2's timer runs out, and
   the sparks and explosions of m8l1a's crash. m5l2c's replacement cannons are made (from the trace only).

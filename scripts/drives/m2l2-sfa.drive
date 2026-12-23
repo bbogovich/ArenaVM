@@ -13,7 +13,7 @@ fire 3
 wait 4
 fire 2
 go 3488 428
-# No pauses: one of the second wave may take the crate at the far end, and shows himself only now and then.
+# No pauses: one of the second wave fires over a pipe, only his head and shoulders showing.
 fire 28
 # Korban opens the door and a second wave beams in behind, then he finds the vent.
 go 3488 124
@@ -121,9 +121,7 @@ go 1400 1760
 # of two to four beam in. The burst rifle reaches them where the bat'leth wouldn't.
 go 1152 1760
 weapon 3
-wait 8
-fire 8
-fire 8
+fire 24
 report 40
 go 1152 1500
 fire 6

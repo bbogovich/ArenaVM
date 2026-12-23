@@ -47,6 +47,9 @@ pub struct Thread {
     stack: Vec<Value>,
     pub wake: Wake,
     current: Option<usize>,
+    /// What the thread calls itself (`threadname`), for `killthread` to find it by.
+    #[serde(default)]
+    name: Option<String>,
 }
 
 /// What a saved game keeps of the running scripts. The program itself comes from the discs.
@@ -252,7 +255,7 @@ impl Vm {
         let id = self.next_id;
         self.next_id += 1;
         let frame = self.frame(function, args);
-        self.threads.push(Thread { id, frames: vec![frame], stack: Vec::new(), wake: Wake::Ready, current });
+        self.threads.push(Thread { id, frames: vec![frame], stack: Vec::new(), wake: Wake::Ready, current, name: None });
         id
     }
     /// Start a function by name. False when the script has no such function.
@@ -450,7 +453,7 @@ impl Vm {
         }
     }
     /// Commands about scripts themselves, and plain maths.
-    fn builtin(&mut self, thread: &Thread, name: &str, args: &[Value]) -> Option<Reply> {
+    fn builtin(&mut self, thread: &mut Thread, name: &str, args: &[Value]) -> Option<Reply> {
         let a = args.first();
         let value = |v: f32| Some(Reply::Value(Value::Float(v)));
         match name {
@@ -460,14 +463,28 @@ impl Vm {
             "killthread" => {
                 match a {
                     Some(Value::Str(s)) => {
-                        if let Some(&function) = self.program.by_name.get(&s.to_ascii_lowercase()) {
-                            self.threads.retain(|t| t.frames.first().map(|f| f.function) != Some(function));
-                        }
+                        let function = self.program.by_name.get(&s.to_ascii_lowercase()).copied();
+                        self.threads.retain(|t| {
+                            let named = t.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(s));
+                            !named && (function.is_none() || t.frames.first().map(|f| f.function) != function)
+                        });
                     }
                     other => {
                         let id = float(other) as u32;
                         self.threads.retain(|t| t.id != id);
                     }
+                }
+                value(0.)
+            }
+            "threadname" => {
+                thread.name = Some(text(a));
+                value(0.)
+            }
+            // The thread with this number, or the one asking.
+            "terminate" => {
+                match a.map(|_| float(a) as u32) {
+                    Some(id) if id != thread.id => self.threads.retain(|t| t.id != id),
+                    _ => thread.frames.clear(),
                 }
                 value(0.)
             }
@@ -691,6 +708,19 @@ mod tests {
         vm.step(0.1, &mut host);
         assert_eq!(vm.runaway, 1);
         assert_eq!(vm.threads.len(), 1);
+    }
+    #[test]
+    fn a_thread_is_killed_by_the_name_it_took_or_its_number() {
+        let source = r#"void loopy( string n ) { threadname( n + "_thread" ); wait(100); note("never"); }
+            void main() { float id; thread loopy( "a" ); id = thread loopy( "b" ); wait(1); killthread( "a" + "_thread" ); note("one"); wait(1); terminate( id ); wait(1); terminate(); note("never"); }"#;
+        let mut vm = Vm::new(program(source));
+        let mut host = Recorder::default();
+        vm.start("main", None);
+        for left in [3, 2, 1, 0] {
+            vm.step(1.01, &mut host);
+            assert_eq!(vm.threads.len(), left);
+        }
+        assert_eq!(host.log, ["None note one"]);
     }
     #[test]
     fn kill_thread_by_function_name() {
