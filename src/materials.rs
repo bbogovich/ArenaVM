@@ -513,13 +513,14 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
                 "wave" => stage.alpha = wave(&t[2..]),
                 "const" | "constant" => stage.constant_alpha = t.get(2).and_then(|s| number(s)),
                 "vertex" | "fromentity" => stage.vertex_alpha = true,
-                "dot" | "oneminusdot" => {
+                // `viewDot` is assumed to be this same angle: from the surface to the eye.
+                "dot" | "oneminusdot" | "viewdot" | "oneminusviewdot" => {
                     stage.dot_alpha = t
                         .get(2)
                         .and_then(|s| number(s))
                         .zip(t.get(3).and_then(|s| number(s)))
                         .map(|(a, b)| vec2(a, b));
-                    stage.inverse_dot = arg == "oneminusdot";
+                    stage.inverse_dot = arg.starts_with("oneminus");
                 }
                 _ => {}
             },
@@ -677,6 +678,15 @@ mod tests {
         assert!(m["door"].camera_portal && !m["door"].sky && !m["door"].portal_sky);
         assert_eq!(m["door"].stages[0].blend, Blend::Invisible);
         assert!(!m["sky"].camera_portal && m["sky"].portal_sky);
+    }
+    #[test]
+    fn view_dot_fades_a_layer_by_the_angle_it_is_seen_at() {
+        let m = parse("cell\n{\nsurfaceparm trans\n{\nmap a\nblendFunc blend\nalphaGen ViewDot 0.2 0\n}\n{\nmap b\nblendFunc blend\nalphaGen oneMinusViewDot 0.15 0.5\n}\n}").unwrap();
+        let s = &m["cell"].stages;
+        assert!((s[0].opacity(Vec3::X, Vec3::X, 255) - 0.).abs() < 1e-5);
+        assert!((s[0].opacity(Vec3::X, Vec3::Y, 255) - 0.2).abs() < 1e-5);
+        assert!((s[1].opacity(Vec3::X, Vec3::X, 255) - 0.15).abs() < 1e-5);
+        assert!((s[1].opacity(Vec3::X, Vec3::Y, 255) - 0.5).abs() < 1e-5);
     }
     #[test]
     fn authored_sky_cutout_reflection_and_vertex_alpha_are_preserved() {
