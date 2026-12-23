@@ -710,7 +710,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 crate::arena::script::arsenal::reload_view(&mut level.world, &mut assets);
             }
             if ui.bindings.pressed(&input, "+holster") || hooks.pressed("+holster") {
-                level.world.arsenal.holstered = !level.world.arsenal.holstered;
+                level.world.arsenal.toggle_holster();
             }
         }
         level.world.arsenal.aiming = fighting && (ui.bindings.held(&input, "+aim") || hooks.held("+aim"));

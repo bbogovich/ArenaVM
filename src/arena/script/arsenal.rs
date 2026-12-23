@@ -236,6 +236,9 @@ pub struct Arsenal {
     traced: String,
     /// Put away by the player (`+holster`) or a script (`holster`) until raised again.
     pub holstered: bool,
+    /// `disableuseweapon`: no weapon can be taken out or changed. One already out still fires, as
+    /// the bat'leth does in m9l1a's duel.
+    pub locked: bool,
     /// The aim command is held: the view narrows to the weapon's `setzoomfov`.
     pub aiming: bool,
     /// The zoom stage the hands' `setzoomstage` events have stepped to (0 for none), and the
@@ -297,8 +300,17 @@ impl Arsenal {
     }
     /// Take out the weapon in this slot; choosing one raises holstered hands.
     pub fn choose(&mut self, slot: usize) {
+        if self.locked {
+            return;
+        }
         self.current = Some(slot);
         self.holstered = false;
+    }
+    /// The player's own `+holster`. A locked choice (`disableuseweapon`) keeps it as it is, assumed.
+    pub fn toggle_holster(&mut self) {
+        if !self.locked {
+            self.holstered = !self.holstered;
+        }
     }
     /// The field of view the weapon's zoom wants now, horizontal across 4:3, or 0 for none: the
     /// narrower of the aim command's and the zoom stage's.
@@ -411,7 +423,7 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
     let done = Some(Reply::Value(Value::Float(0.)));
     let a = args.first();
     match name {
-        "give" => {
+        "give" | "giveweapon" => {
             give_weapon(world, binding.assets, &text(a));
             done
         }
@@ -424,6 +436,15 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
         // Put the weapon away, or bring it out again.
         "holster" => {
             world.arsenal.holstered = !world.arsenal.holstered;
+            done
+        }
+        // One hand or both (`dual`): ArenaVM's player holds one weapon, so any hand is that one.
+        "putawayweapon" | "deactivateweapon" => {
+            world.arsenal.holstered = true;
+            done
+        }
+        "disableuseweapon" => {
+            world.arsenal.locked = a.is_none() || float(a) != 0.;
             done
         }
         "take" => {
@@ -1327,6 +1348,26 @@ mod tests {
         assert_eq!(w.arsenal.ammo["plasma"], MAX_AMMO);
         assert_eq!(w.player_health, 50., "an energy terminal doesn't heal");
         assert!(!w.ents[1].dispenser.as_ref().unwrap().running);
+    }
+
+    #[test]
+    fn a_locked_choice_keeps_the_weapon_that_is_out() {
+        let mut a = Arsenal { weapons: vec![Rc::new(PlayerWeapon { name: "phaser".into(), ..Default::default() }), Rc::new(PlayerWeapon { name: "batleth".into(), ..Default::default() })], ..Default::default() };
+        // As m9l1a starts: put away, then locked, and handing out weapons brings none out.
+        a.holstered = true;
+        a.locked = true;
+        a.select("phaser");
+        a.cycle(1);
+        a.toggle_holster();
+        assert!(a.holstered && a.current.is_none());
+        // Its duel: unlocked for the bat'leth, then locked with it out.
+        a.locked = false;
+        a.select("batleth");
+        a.locked = true;
+        a.select("phaser");
+        a.cycle(1);
+        a.toggle_holster();
+        assert!(!a.holstered && a.weapon().is_some_and(|w| w.name == "batleth"));
     }
 
     #[test]

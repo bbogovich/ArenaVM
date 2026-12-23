@@ -134,6 +134,10 @@ pub struct Save {
     pub armor: f32,
     pub weapons: Vec<String>,
     pub current: Option<usize>,
+    #[serde(default)]
+    pub holstered: bool,
+    #[serde(default)]
+    pub weapons_locked: bool,
     pub ammo: BTreeMap<String, i32>,
     pub clips: BTreeMap<String, i32>,
     pub objectives: super::objectives::Objectives,
@@ -314,6 +318,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         armor: world.arsenal.armor,
         weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
         current: world.arsenal.current,
+        holstered: world.arsenal.holstered,
+        weapons_locked: world.arsenal.locked,
         ammo: world.arsenal.ammo.clone(),
         clips: world.arsenal.clips.clone(),
         objectives: world.objectives.clone(),
@@ -399,6 +405,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.arsenal.clips = save.clips.clone();
     world.arsenal.weapons = save.weapons.iter().filter_map(|p| super::arsenal::read_weapon(assets, p).map(std::rc::Rc::new)).collect();
     world.arsenal.current = save.current;
+    world.arsenal.holstered = save.holstered;
+    world.arsenal.locked = save.weapons_locked;
     for (id, state) in save.ents.iter().enumerate() {
         let added = id >= world.ents.len();
         if added {

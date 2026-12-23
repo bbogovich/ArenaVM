@@ -314,6 +314,11 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): m9l1a failed its mission five seconds in. Characters had one thought as a level loaded,
   before its script's first step had said who is a friend, so the neutral mercenaries turned on another
   character and the mission failed. Any level whose script changes sides or turns AI off at its start had it.
+- Fixed (December 2026): the view was solid orange at the start of m8l2a. Shader layers that fade by the angle
+  they are seen at (`alphaGen viewDot`, `oneMinusViewDot`) were drawn at full strength: forcefields, academy
+  glass, visors, the Borg boss's shield. The angle is taken as `dot`'s, from the surface to the eye (assumed).
+- Fixed (December 2026): `putawayweapon`, `deactivateweapon`, `disableuseweapon` and `giveweapon` did nothing. The
+  player held a tricorder in Krindo's cell and in m9l1a's bar, and got no bat'leth for the duel there.
 - Fixed (December 2026): mercenaries, guards and Idryll who move while they fire (`MoveRandomDirection`'s sixth
   argument) walked where they were going. They keep facing their enemy, and step sideways or back away in
   their weapon's own clips. Seen in the character log in m9l1a, not yet on screen.
