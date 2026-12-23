@@ -681,9 +681,14 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
 }
 
 /// The player's own body, in the model the script gave them (`$player.model`), drawn while they
-/// play through a scene camera: `run` while moving, else `idle`. Hidden otherwise.
-pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw: f32, moving: bool) {
-    let model = world.player_model.clone();
+/// play through a scene camera: `run` while moving, else `idle`. Hidden otherwise. A level that
+/// gave no model but forces the way they move (m4l1a's side-scroller) shows the stand-in, turned
+/// the way they run (assumed).
+pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw: f32, velocity: Vec3) {
+    let moving = velocity.truncate().length() > 20.;
+    let forced = world.ents[world.player].key(super::world::MOVE_TYPE).map(str::to_owned);
+    let yaw = if moving && forced.as_deref() == Some("3rdperson") { velocity.y.atan2(velocity.x) } else { yaw };
+    let model = if world.player_model.is_empty() && forced.is_some() { PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
     if world.player_body.as_ref().is_some_and(|(_, m)| *m != model) {
         if let Some((old, _)) = world.player_body.take() {
             world.ents[old].removed = true;

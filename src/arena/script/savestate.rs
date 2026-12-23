@@ -142,6 +142,9 @@ pub struct Save {
     pub holstered: bool,
     #[serde(default)]
     pub weapons_locked: bool,
+    /// The model a script gave the player.
+    #[serde(default)]
+    pub player_model: String,
     pub ammo: BTreeMap<String, i32>,
     pub clips: BTreeMap<String, i32>,
     pub objectives: super::objectives::Objectives,
@@ -334,6 +337,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         current: world.arsenal.current,
         holstered: world.arsenal.holstered,
         weapons_locked: world.arsenal.locked,
+        player_model: world.player_model.clone(),
         ammo: world.arsenal.ammo.clone(),
         clips: world.arsenal.clips.clone(),
         objectives: world.objectives.clone(),
@@ -427,6 +431,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.arsenal.current = save.current;
     world.arsenal.holstered = save.holstered;
     world.arsenal.locked = save.weapons_locked;
+    if !save.player_model.is_empty() {
+        world.player_model.clone_from(&save.player_model);
+    }
     for (id, state) in save.ents.iter().enumerate() {
         let added = id >= world.ents.len();
         if added {

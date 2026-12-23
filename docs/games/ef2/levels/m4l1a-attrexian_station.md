@@ -143,7 +143,10 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five
   dialogue waits, so the check's 45 s idle limit likely ran out during normal intro playback; the
   traced script check shows the stand-in Munro walking at 40 to 45 s.
-- Not checked: the side-scroller secret, which needs a forced third-person mode.
+- The side-scroller secret (December 2026): the player's body is shown and turns the way it runs, seen
+  in captures of its start. The script's `fov(30)` frames it tightly, floor out of view; the
+  original's client code has no other view for it, but this wasn't compared with the original. Not
+  played to its end.
 
 ## Sources
 

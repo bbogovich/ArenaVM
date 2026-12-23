@@ -244,6 +244,8 @@ pub const PLAYERS: u32 = 4;
 pub const CHARACTERS: u32 = 8;
 pub const SCRIPT_OBJECTS: u32 = 32;
 
+/// The key the player's forced way of moving is kept under (`forcemovetype`).
+pub(super) const MOVE_TYPE: &str = "$movetype";
 /// A point that draws the player along, alone or as part of a path, and the key that says it
 /// works. Every new one has it (`World::add`). One in a save from before December 2026 doesn't,
 /// and stays off until a script sets it: that save's level had turned it off to no effect.
@@ -3290,6 +3292,17 @@ impl Binding<'_> {
                 }
                 done
             }
+            // `secret` and `3rdPerson` play through a script's camera, the player's body in view;
+            // `none` ends it (gamex86.dll `0x102b35e6`). Kept where a save finds it.
+            "forcemovetype" if id == world.player => {
+                let kind = text(a).to_ascii_lowercase();
+                if kind == "none" {
+                    world.ents[id].keys.remove(MOVE_TYPE);
+                } else {
+                    world.ents[id].keys.insert(MOVE_TYPE.into(), kind);
+                }
+                done
+            }
             // The player's model gives the sounds their body makes: pain, landing.
             "model" if id == world.player => {
                 world.player_model = text(a);
@@ -3968,6 +3981,19 @@ mod tests {
             w.tick(0.1, Vec3::ZERO, false);
         }
         assert_eq!(w.ents[lift].origin, vec3(0., 0., -100.));
+    }
+    #[test]
+    fn a_forced_move_type_lasts_until_none() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let me = w.player;
+        let mut force = |w: &mut World, kind: &str| {
+            Binding { world: w, assets: &mut assets }.command(None, Some(me), "forcemovetype", &[Value::Str(kind.into())]);
+        };
+        force(&mut w, "3rdPerson");
+        assert_eq!(w.ents[me].key(MOVE_TYPE), Some("3rdperson"));
+        force(&mut w, "none");
+        assert_eq!(w.ents[me].key(MOVE_TYPE), None);
     }
     #[test]
     fn a_gravity_point_draws_the_player_only_while_it_works() {

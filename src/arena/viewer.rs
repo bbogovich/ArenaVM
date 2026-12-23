@@ -692,8 +692,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.arsenal.rotation = Quat::from_rotation_z(camera.yaw + shake.y) * Quat::from_rotation_y(-camera.pitch + shake.x) * Quat::from_rotation_x(lean_roll + shake.z);
         // Played through a cued camera, the player still fights and is drawn in their model.
         let played = level.world.played_through_camera() && !flying;
-        let moving = level.player.as_ref().is_some_and(|p| p.velocity.truncate().length() > 20.);
-        crate::arena::script::acting::tick_player_body(&mut level.world, &mut assets, played, camera.yaw, moving);
+        let velocity = level.player.as_ref().map_or(Vec3::ZERO, |p| p.velocity);
+        crate::arena::script::acting::tick_player_body(&mut level.world, &mut assets, played, camera.yaw, velocity);
         let fighting = (view_position.is_none() || played) && !flying && !paused && level.world.player_health > 0.;
         let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
         // A drive aiming with ARENAVM_AIM pulls the trigger only with something in its sights, as
