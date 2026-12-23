@@ -84,6 +84,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # real game loop: face the nearest enemy or target in sight, hold fire
     arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
+    arenavm --data <Elite Force BaseEF> --arena-check  # every Elite Force map loads
+    ARENAVM_SWEEP_PART=1/4 arenavm --data <data> --arena-sweep <folder>
+                                                    # a picture of every map; the part shares them between runs
     ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
                                                     # stand somewhere, press Use at 2 s, print the feet every frame
     ARENAVM_LOOK=tuvok ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400 arenavm --data <discs> --map <map> --frames N --capture out.png
@@ -182,8 +185,9 @@ and stops.
 | Game loop | Alice keeps Looking Glass's; everything else is `src/arena/` |
 | Level scripts | `src/arena/script/` (language, VM, and the world they act on) |
 
-`IBSP` v46 is implemented from the published format but has not been run on real data, because
-none is available here yet.
+`IBSP` v46 is implemented from the published format. All 104 maps of the first Elite Force (GOG, in
+`games/EliteForce/gog`) load and draw since 2026-12-23, sky boxes included; see
+[its notes](docs/games/ef/README.md).
 
 ## Phase results
 

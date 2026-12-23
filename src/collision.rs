@@ -578,22 +578,7 @@ impl World {
                 .collect::<Vec<_>>();
             // The shipped brushes include six axial bounding planes. Require those rather than
             // guessing finite bounds and accidentally culling a collidable wall.
-            let mut min = Vec3::splat(f32::NEG_INFINITY);
-            let mut max = Vec3::splat(f32::INFINITY);
-            for p in &planes {
-                for axis in 0..3 {
-                    let other = (axis + 1) % 3;
-                    let last = (axis + 2) % 3;
-                    if p.normal[other].abs() < 1e-6 && p.normal[last].abs() < 1e-6 {
-                        if p.normal[axis] > 0.99999 {
-                            max[axis] = max[axis].min(p.distance / p.normal[axis]);
-                        }
-                        if p.normal[axis] < -0.99999 {
-                            min[axis] = min[axis].max(p.distance / p.normal[axis]);
-                        }
-                    }
-                }
-            }
+            let (min, max) = brush_bounds(&planes);
             ensure!(
                 min.is_finite() && max.is_finite() && min.cmple(max + Vec3::splat(0.01)).all(),
                 "Brush {index} lacks valid axial bounds"
@@ -1114,8 +1099,48 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
     })
 }
 
+/// A bevel among a brush's later sides may turn a sliver inside out (Elite Force's voy4). Quake 3
+/// takes the bounds from the first six sides alone, so those stand in then.
+fn brush_bounds(planes: &[Plane]) -> (Vec3, Vec3) {
+    let (min, max) = axial_bounds(planes);
+    if min.cmple(max + Vec3::splat(0.01)).all() || planes.len() <= 6 {
+        return (min, max);
+    }
+    axial_bounds(&planes[..6])
+}
+
+/// The box that a brush's axis-aligned sides enclose. Infinite where it has none.
+fn axial_bounds(planes: &[Plane]) -> (Vec3, Vec3) {
+    let (mut min, mut max) = (Vec3::splat(f32::NEG_INFINITY), Vec3::splat(f32::INFINITY));
+    for p in planes {
+        for axis in 0..3 {
+            if p.normal[(axis + 1) % 3].abs() < 1e-6 && p.normal[(axis + 2) % 3].abs() < 1e-6 {
+                if p.normal[axis] > 0.99999 {
+                    max[axis] = max[axis].min(p.distance / p.normal[axis]);
+                }
+                if p.normal[axis] < -0.99999 {
+                    min[axis] = min[axis].max(p.distance / p.normal[axis]);
+                }
+            }
+        }
+    }
+    (min, max)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_brush_turned_inside_out_by_a_bevel_keeps_its_first_six_bounds() {
+        // voy4's brush 479 in Elite Force: a seventh side puts its top under its bottom.
+        let side = |normal: Vec3, distance: f32| Plane { normal, distance };
+        let mut planes = Vec::new();
+        for n in [Vec3::X, Vec3::Y, Vec3::Z] {
+            planes.extend([side(-n, 0.), side(n, 6.)]);
+        }
+        planes.push(side(Vec3::Z, -2.));
+        assert_eq!(brush_bounds(&planes), (Vec3::ZERO, Vec3::splat(6.)));
+        assert_eq!(brush_bounds(&planes[..6]), (Vec3::ZERO, Vec3::splat(6.)));
+    }
     #[test]
     fn a_player_clip_model_stops_the_player_and_lets_characters_through() {
         let mut world = World::fixture(&[]);

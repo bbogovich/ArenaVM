@@ -7,7 +7,7 @@ enemies, weapons, items, controls, menus and saves, and that game's known gaps.
 | Folder | Game | Engine branch | Data here | Status |
 |---|---|---|---|---|
 | [alice](alice/README.md) | American McGee's Alice (2000) | Übertools (Ritual), `FAKK` v42 maps | Yes | Supported by the code inherited from Looking Glass |
-| [ef](ef/README.md) | Star Trek: Voyager – Elite Force (2000) | id Tech 3 (Raven), `IBSP` v46 maps | No | Planned (Phase 9). Map format implemented but not run on real data |
+| [ef](ef/README.md) | Star Trek: Voyager – Elite Force (2000) | id Tech 3 (Raven), `IBSP` v46 maps | Yes | All 104 maps load and draw; not playable (Phase 9) |
 | [ef2](ef2/README.md) | Star Trek: Elite Force II (2003) | Übertools (Ritual), `EF2!` v20 maps | Yes | First new game; single player in progress (Phase 7) |
 
 More games can be added over time; see [Adding a game](#adding-a-game).

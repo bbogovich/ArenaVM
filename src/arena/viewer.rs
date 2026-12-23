@@ -1676,7 +1676,14 @@ fn aimed(scene: &Scene, from: Vec3, dir: Vec3) -> String {
 /// does not hide the rest.
 async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(folder)?;
-    let maps = super::maps(assets);
+    let mut maps = super::maps(assets);
+    // `ARENAVM_SWEEP_PART=2/4`: every fourth map from the second, to share the work out.
+    if let Some((part, of)) = std::env::var("ARENAVM_SWEEP_PART").ok().and_then(|v| {
+        let (part, of) = v.split_once('/')?;
+        Some((part.parse::<usize>().ok()?.checked_sub(1)?, of.parse::<usize>().ok().filter(|n| *n > 0)?))
+    }) {
+        maps = maps.into_iter().skip(part).step_by(of).collect();
+    }
     let mut failed = Vec::new();
     for name in &maps {
         let mut level = match load_level(assets, name) {
@@ -1728,7 +1735,7 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
         scene.draw(camera.position, 1., false, true, &transforms);
         crate::render_fx::finish();
         set_default_camera();
-        crate::viewer::save_capture(&folder.join(format!("{name}.png")))?;
+        crate::viewer::save_capture(&folder.join(format!("{}.png", name.replace('/', "-"))))?;
         next_frame().await;
         println!("OK {name}");
     }

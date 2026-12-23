@@ -21,6 +21,7 @@ use std::{
 };
 
 mod billboard_check;
+mod sky_box;
 mod sky_face_check;
 pub use sky_face_check::check_school_floor;
 mod water_check;
@@ -98,6 +99,7 @@ fn placement_batches(
         }
         let center = vertices.iter().map(|v| v.position).sum::<Vec3>() / vertices.len().max(1) as f32;
         out.push(Batch {
+            sky_box: None,
             live: None,
             name: surface.name.clone(),
             overlay: false,
@@ -204,6 +206,8 @@ fn doubled([r, g, b, a]: [u8; 4]) -> [u8; 4] {
     [r.saturating_mul(2), g.saturating_mul(2), b.saturating_mul(2), a]
 }
 struct Batch {
+    /// The sky box seen through it, under its own layers.
+    sky_box: Option<[Texture2D; 6]>,
     /// The surface it draws, for matching it to a clip's frames.
     name: String,
     /// Drawn over everything else, as hands holding a weapon are.
@@ -504,6 +508,38 @@ pub(crate) fn world_material(index: usize) -> Result<Rc<Material>> {
     })
 }
 #[allow(clippy::too_many_arguments)]
+/// The six pictures of a material's sky box, if it names one and all are there.
+fn sky_pictures(assets: &mut Assets, spec: Option<&texture::MaterialSpec>, cache: &mut BTreeMap<String, Texture2D>) -> Option<[Texture2D; 6]> {
+    let name = spec?.sky_box.as_ref()?;
+    let mut pictures = Vec::new();
+    for (end, ..) in sky_box::FACES {
+        let path = texture::resolve(assets, &format!("{name}_{end}"), &BTreeMap::new())?;
+        if !cache.contains_key(&path) {
+            cache.insert(path.clone(), upload(texture::decode(assets, &path).ok()?));
+        }
+        pictures.push(cache[&path].clone());
+    }
+    pictures.try_into().ok()
+}
+
+fn draw_sky_box(batch: &Batch, pictures: &[Texture2D; 6], material: &Material, camera: Vec3) {
+    material.set_uniform("FxModel", 0_f32);
+    material.set_uniform("FxAppearance", Vec4::ZERO);
+    crate::lighting::apply(material, false, false);
+    for (name, value) in [("Lit", 0_f32), ("ClampUV", 1.), ("Cutout", 0.), ("CutoutReference", 0.), ("FogMode", -1.)] {
+        material.set_uniform(name, value);
+    }
+    material.set_uniform("Gain", Vec4::ONE);
+    gl_use_material(material);
+    for (face, picture) in pictures.iter().enumerate() {
+        let triangles = batch.mesh.indices.chunks_exact(3).map(|t| [0, 1, 2].map(|i| batch.mesh.vertices[t[i] as usize].position));
+        let (vertices, indices) = sky_box::seen(face, triangles, camera);
+        if !indices.is_empty() {
+            draw_mesh(&Mesh { vertices, indices, texture: Some(picture.clone()) });
+        }
+    }
+}
+
 fn load_layers(
     assets: &mut Assets,
     name: &str,
@@ -849,6 +885,10 @@ fn draw_batch(
         };
         triangles.sort_by(|a, b| distance(b).total_cmp(&distance(a)));
         batch.mesh.indices = triangles.into_iter().flatten().collect();
+    }
+    if let Some(pictures) = &batch.sky_box {
+        draw_sky_box(batch, pictures, &materials[0], camera);
+        context.stats.draws += 1;
     }
     let mut queued = Vec::new();
     for layer in &batch.layers {
@@ -1525,7 +1565,9 @@ impl Scene {
                         &white,
                         &mut missing,
                     )?;
-                    if sky && portal && sky_origin.is_some() {
+                    let sky_box = sky_pictures(assets, spec, &mut cache);
+                    let box_alone = sky_box.is_some() && spec.is_some_and(|s| s.stages.is_empty());
+                    if box_alone || (sky && portal && sky_origin.is_some()) {
                         layers = vec![Layer {
                             spec: Stage {
                                 blend: Blend::Invisible,
@@ -1538,6 +1580,7 @@ impl Scene {
                     }
                     let i = batches.len();
                     batches.push(Batch {
+                        sky_box,
                         live: None,
                         name: String::new(),
                         overlay: false,
@@ -1628,6 +1671,7 @@ impl Scene {
             let vertices = shape.vertices(rope.origin, Quat::IDENTITY);
             let count = vertices.len();
             batches.push(Batch {
+                sky_box: None,
                 live: None,
                 name: String::new(),
                 overlay: false,
@@ -2083,6 +2127,7 @@ impl Scene {
                 .collect::<Vec<_>>();
             fresh_material |= Self::ready_materials(&mut self.materials, &mut self.bound_materials, &layers);
             self.batches.push(Batch {
+                sky_box: None,
                 name: surface.name.clone(),
                 overlay: false,
                 normals_ready: false,
@@ -2444,6 +2489,7 @@ pub async fn check_layers(scene: &Scene) -> Result<()> {
         })
         .collect::<Vec<_>>();
         let mut b = Batch {
+            sky_box: None,
             live: None,
             name: String::new(),
             overlay: false,

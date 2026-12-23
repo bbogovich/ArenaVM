@@ -411,6 +411,9 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
                 "skyparms" => {
                     spec.sky = true;
                     spec.cloud_height = t.get(2).and_then(|s| number(s)).unwrap_or(512.);
+                    if !matches!(arg, "" | "-") {
+                        spec.sky_box = Some(arg.to_owned());
+                    }
                 }
                 "deformvertexes" => {
                     let d = match arg {

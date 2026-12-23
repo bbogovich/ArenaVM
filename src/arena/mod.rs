@@ -190,11 +190,11 @@ pub fn command() -> Result<bool> {
     Ok(true)
 }
 
+/// Every map, those in folders too (Elite Force's `tour/deck01`).
 pub fn maps(assets: &Assets) -> Vec<String> {
     assets
         .names()
         .filter_map(|n| n.strip_prefix("maps/")?.strip_suffix(".bsp").map(str::to_owned))
-        .filter(|n| !n.contains('/'))
         .collect()
 }
 

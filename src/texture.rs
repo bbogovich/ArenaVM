@@ -44,6 +44,8 @@ pub struct MaterialSpec {
     pub portal_sky: bool,
     pub camera_portal: bool,
     pub cloud_height: f32,
+    /// The sky box's pictures, without their `_rt`, `_lf` and so on.
+    pub sky_box: Option<String>,
     pub deforms: Vec<crate::materials::Deform>,
     pub fog: Option<[f32; 4]>,
     pub stages: Vec<crate::materials::Stage>,

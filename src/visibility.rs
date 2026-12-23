@@ -74,10 +74,11 @@ impl Visibility {
                 );
                 let min = vec3(int(b, 8) as f32, int(b, 12) as f32, int(b, 16) as f32);
                 let max = vec3(int(b, 20) as f32, int(b, 24) as f32, int(b, 28) as f32);
-                ensure!(min.cmple(max).all(), "Inverted leaf bounds");
                 let (first, count) = if face_count_first { (36, 32) } else { (32, 36) };
                 let first = usize::try_from(int(b, first))?;
                 let count = usize::try_from(int(b, count))?;
+                // An empty leaf may keep the compiler's cleared bounds (Elite Force's tour/deck01).
+                ensure!(count == 0 || min.cmple(max).all(), "Inverted leaf bounds");
                 ensure!(
                     first
                         .checked_add(count)
