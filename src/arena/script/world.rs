@@ -3046,6 +3046,11 @@ impl Binding<'_> {
                 *world.deferred.entry(name.to_owned()).or_default() += 1;
                 done
             }
+            // Nothing to do. Distance fog is on wherever a far plane is set (levels only ever turn
+            // it on), nothing in the game reads the strict path flag, and characters here already
+            // take any drop on their way (gamex86.dll refuses more than 33 units, 1,000 with
+            // `allowfall`: `0x101172dc`).
+            "farplane_fog" | "strictlyfollowpath" | "allowfall" => done,
             "moveto" | "movetopos" => {
                 let goal = match a {
                     Some(Value::Entity(other)) => world.ents.get(*other).map_or(Vec3::ZERO, |e| e.origin),
@@ -3090,6 +3095,20 @@ impl Binding<'_> {
                     world.player_warp = Some(goal);
                 } else {
                     world.ents[id].origin = goal;
+                    world.collision_dirty = true;
+                }
+                done
+            }
+            // At once, whatever move is under way (gamex86.dll `0x102e0388`). Only the tripwire
+            // script asks for it, at the end of a track; the game's own tracks are all loops.
+            "jumpto" => {
+                let goal = match a {
+                    Some(Value::Vector(at)) => Some(*at),
+                    other => entity_arg(world, other).map(|e| world.ents[e].origin),
+                };
+                if let Some(goal) = goal {
+                    let ent = &mut world.ents[id];
+                    (ent.origin, ent.motion, ent.pending) = (goal, None, None);
                     world.collision_dirty = true;
                 }
                 done
@@ -3890,6 +3909,24 @@ mod tests {
             w.tick(0.1, Vec3::ZERO, false);
         }
         assert_eq!(w.ents[lift].origin, vec3(0., 0., -100.));
+    }
+    #[test]
+    fn a_thing_told_to_jump_is_there_at_once_with_what_is_bound_to_it() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let track = w.add(ent("track"));
+        let wire = w.add(ent("wire"));
+        w.ents[wire].bound = Some((track, vec3(0., 0., 8.)));
+        let start = w.add(ent("start"));
+        w.ents[start].origin = vec3(100., 0., 0.);
+        let mut run = |w: &mut World, name: &str, a: Value| {
+            Binding { world: w, assets: &mut assets }.command(None, Some(track), name, &[a]);
+            w.tick(0.05, Vec3::ZERO, false);
+        };
+        run(&mut w, "moveto", Value::Vector(vec3(-500., 0., 0.)));
+        run(&mut w, "jumpto", Value::Str("$start".into()));
+        assert_eq!((w.ents[track].origin, w.ents[wire].origin), (vec3(100., 0., 0.), vec3(100., 0., 8.)));
+        assert!(!w.busy(track), "the move under way is over");
     }
     #[test]
     fn a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot() {

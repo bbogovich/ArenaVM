@@ -77,7 +77,7 @@ to `m8l2b-drull_ruins2`.
   be waiting at the branching dialogue: `--arena-script-check` lists `branchdialog` as not
   implemented for this level. Until it is, neither answer can be chosen and the level cannot
   continue past its opening.
-- Other commands not yet implemented here: `allowfall`, `not_allowed_to_kill` (both on Krindo),
+- Other commands not yet implemented here: `not_allowed_to_kill` (both on Krindo),
   `putawayweapon`, `disableuseweapon`, `turntowardsentity`. The trace also reports 31 commands aimed at
   entities the map does not have; which ones was not checked.
 

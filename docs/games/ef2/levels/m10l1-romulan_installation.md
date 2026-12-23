@@ -84,7 +84,7 @@ trivia questions for the commander (`commanderBranchDialog1..3`), but no script 
   key, and the keypad minigame (`tri_keypad`) does not run (see
   [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
 - `--arena-script-check` with `ARENAVM_TRACE`: 54 characters and props, 28 with state machines.
-  Not implemented here: `addcustomthread`, `allowfall`, `closeportal`, `endpath`, `farplane_fog`,
+  Not implemented here: `addcustomthread`, `closeportal`, `endpath`,
   `getnextentity`, `target`, `watch`, `weather`, `wind_intensity`.
 
 ## Sources

@@ -74,7 +74,7 @@ The base is a mercenary starbase (the level definitions call its environment `k7
   does not run yet (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)), so the level appears
   unable to continue past it.
 - `--arena-script-check` with `ARENAVM_TRACE`: the intro cinematic plays from 2 s; 93 characters
-  and props, 62 with state machines. Commands not yet implemented here include `allowfall`,
+  and props, 62 with state machines. Commands not yet implemented here include
   `setactivationdelay`, `noise` (the locked-door sound), `followcombatrange`, `attachmodel` (the
   bartender's bottle) and `putawayweapon`/`disableuseweapon`.
 - The fight's end depends on the state machine's health condition and on the `meleehit` custom

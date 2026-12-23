@@ -67,7 +67,7 @@ The plain informant actor's death before the trap fails the mission (`failed`).
   of the level needs the boss killed, which the staged check does not do.
 - `--arena-script-check` with `ARENAVM_TRACE`: 9 characters and props, 7 with state machines. Not
   implemented here: `addcustomthread` (so Gonzales' cheer on damage does not fire),
-  `closeportal`, `openportal`, `farplane_fog`, `weather`, `wind_intensity`.
+  `closeportal`, `openportal`, `weather`, `wind_intensity`.
 - The boss's stage changes come from its state machine; whether they run in ArenaVM was not
   checked. ARENAVM.md notes that bosses relying on unimplemented AI conditions won't behave.
 
