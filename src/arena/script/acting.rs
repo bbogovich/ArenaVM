@@ -422,11 +422,30 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         }
         "proj" => throw(world, assets, id, actor, &event.args),
         "melee" => {
-            if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy) {
-                if world.ents[target].origin.distance(world.ents[id].origin) < 128. {
-                    // `melee damage from kind …`: the kind is what the damage modifiers go by.
+            // `melee damage tag kind "width length height" knockback …` (gamex86.dll `0x100bef5c`):
+            // from the tag, or the middle of the body without one, and that far ahead. It goes the
+            // way the body faces rather than the way the tag points, and only for the enemy (both
+            // assumed). A hit runs the character's `meleehit` thread.
+            if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy).filter(|t| !world.ents[*t].removed) {
+                let e = &world.ents[id];
+                let ahead = e.rotation * Vec3::X;
+                // `origin` is between the feet, where the floor would stop it: that's the middle too.
+                let tag = event.args.get(1).filter(|t| !t.eq_ignore_ascii_case("origin")).and_then(|t| actor.bone(t));
+                let from = e.origin + tag.map_or(Vec3::Z * 48., |b| e.rotation * b.translation);
+                let size = event.args.get(3).map(|v| v.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
+                let (width, length, height) = match size.as_deref() {
+                    Some([w, l, h]) => (*w, *l, *h),
+                    _ => (16., 112., 64.),
+                };
+                let feet = world.stance(target);
+                let body = (feet + super::brain::TARGET_BOX.0, feet + super::brain::TARGET_BOX.1);
+                let room = super::arsenal::swing_room(solid, from, ahead, length);
+                if super::arsenal::swing_meets(from, ahead, room, width, height, body).is_some() {
+                    // The kind is what the damage modifiers go by.
                     let kind = event.args.get(2).map(String::as_str).unwrap_or("");
                     world.hurt_at(target, number(0).unwrap_or(5.), Some(id), kind, None);
+                    let thread = world.ents[id].key(&format!("{CUSTOM_THREAD}meleehit")).map(str::to_owned).unwrap_or_default();
+                    world.start_thread(&thread, Some(id));
                 }
             }
         }
@@ -1085,7 +1104,7 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             done
         }
         // `addcustomthread ( "damaged" , thread )`: run when it is hurt; an empty name clears it
-        // (gamex86.dll `0x100bd470`; other thread types aren't used by the data).
+        // (gamex86.dll `0x100bd470`); `meleehit` when a swing of its own lands.
         "addcustomthread" => {
             let kind = text(a).to_ascii_lowercase();
             let thread = text(args.get(1));
@@ -1348,8 +1367,10 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
                 let held = world.add_named(Ent { class: "weapon".into(), solid: false, ..Default::default() });
                 give_body(world, assets, held, rig, 1., None);
                 if let Some(body) = &mut world.ents[held].actor {
-                    // Its own resting clip may be a firing or holstering one; hold it still.
-                    body.body = None;
+                    // Held still as its resting clip starts: the clip may be a firing one, and the
+                    // model has no pose without one (all its parts end up at the hand).
+                    body.play(assets, "idle", true);
+                    body.hold_still();
                     body.skin(None, 0., true);
                 }
                 actor.carried = Some(held);

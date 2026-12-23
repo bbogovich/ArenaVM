@@ -27,6 +27,8 @@ pub struct Mode {
     pub regen: f32,
     pub means: String,
     pub melee: bool,
+    /// How wide, high and long a swing is (`meleeParms`).
+    pub swing: Vec3,
     /// The firing clip keeps playing while the trigger is held, and each shot it lets go pays.
     pub loopfire: bool,
     /// Held to charge, let go to fire: the longest charge, in seconds.
@@ -109,6 +111,10 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                     "clipsize" => m.clip = number as i32,
                     "startammo" => m.start = number as i32,
                     "bulletrange" => m.range = number,
+                    "meleeparms" => {
+                        let n = |i: usize| rest.get(i).and_then(|a| a.parse().ok()).unwrap_or(0.);
+                        m.swing = vec3(n(0), n(1), n(2));
+                    }
                     "bulletspread" => m.spread = vec2(number, rest.get(1).and_then(|a| a.parse().ok()).unwrap_or(number)),
                     "bulletcount" => m.bullets = number as u32,
                     "bulletdamage" | "meleedamage" => m.damage = number,
@@ -848,6 +854,43 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
     (best, who)
 }
 
+/// Whether a swing from `from` meets this box: a box `width` and `height` either way, carried
+/// `length` along (gamex86.dll `0x103508a8`; that the sizes are half the box's is assumed). How far
+/// along it does.
+pub fn swing_meets(from: Vec3, direction: Vec3, length: f32, width: f32, height: f32, bounds: (Vec3, Vec3)) -> Option<f32> {
+    let half = vec3(width, width, height);
+    ray_box(from, direction, bounds.0 - half, bounds.1 + half).filter(|t| *t <= length)
+}
+
+/// How far a swing goes before the world stops it.
+pub fn swing_room(solid: Option<&Solid>, from: Vec3, direction: Vec3, length: f32) -> f32 {
+    solid.map_or(length, |s| length * s.shot_sweep(from, from + direction * length, Vec3::splat(0.5)).fraction.min(1.))
+}
+
+/// Everyone and everything breakable the player's swing takes in, and where it meets each.
+#[allow(clippy::too_many_arguments)]
+fn struck(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, length: f32, width: f32, height: f32, skip: usize) -> Vec<(usize, Vec3)> {
+    // What can be broken is often solid itself, so the world's stop is a little short of it.
+    let room = (swing_room(solid, from, direction, length) + 2.).min(length);
+    let mut out = Vec::new();
+    for (id, e) in world.ents.iter().enumerate() {
+        if e.removed || e.hidden || world.one_body(id, skip) {
+            continue;
+        }
+        let bounds = match &e.actor {
+            Some(actor) if actor.rig.is_actor() && actor.health > 0. => (e.origin + vec3(-16., -16., 0.), e.origin + vec3(16., 16., 80.)),
+            _ => match e.damage_bounds(world) {
+                Some(hull) => hull,
+                None => continue,
+            },
+        };
+        if let Some(t) = swing_meets(from, direction, room, width, height, bounds) {
+            out.push((id, from + direction * t));
+        }
+    }
+    out
+}
+
 /// How far the tricorder's scan reaches. Not in the data; assumed.
 pub const SCAN_RANGE: f32 = 640.;
 
@@ -944,7 +987,7 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         launch(world, assets, &mode.projectile_path, eye + forward * 24., forward, player);
         return;
     }
-    let range = if mode.melee { mode.range.max(96.) } else if mode.range > 0. { mode.range } else { 4096. };
+    let range = if mode.swing.z > 0. { mode.swing.z } else if mode.melee { mode.range.max(96.) } else if mode.range > 0. { mode.range } else { 4096. };
     // Each bullet goes its own way; what one shot does to the same target lands as one harm.
     let mut hits: Vec<(usize, f32, Vec3)> = Vec::new();
     let mut shown = (eye + forward * range, false);
@@ -956,7 +999,13 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         if who.is_some() || !shown.1 {
             shown = (at, who.is_some());
         }
-        if let Some(target) = who {
+        if mode.melee {
+            // Whoever the swing takes in, not only what is in the middle of the view.
+            for (target, at) in struck(world, solid, eye, forward, range, mode.swing.x, mode.swing.y, player) {
+                shown = (at, true);
+                hits.push((target, mode.damage, at));
+            }
+        } else if let Some(target) = who {
             match hits.iter_mut().find(|(id, ..)| *id == target) {
                 Some((_, damage, point)) => (*damage, *point) = (*damage + mode.damage, at),
                 None => hits.push((target, mode.damage, at)),
@@ -1348,6 +1397,18 @@ mod tests {
         assert_eq!(w.arsenal.ammo["plasma"], MAX_AMMO);
         assert_eq!(w.player_health, 50., "an energy terminal doesn't heal");
         assert!(!w.ents[1].dispenser.as_ref().unwrap().running);
+    }
+
+    #[test]
+    fn a_swing_reaches_as_far_as_its_own_size() {
+        let body = (vec3(112., -16., 0.), vec3(144., 16., 92.));
+        let from = vec3(0., 0., 60.);
+        // The bat'leth, 20 wide and 96 long, against someone 128 away: its width just takes them in.
+        assert!(swing_meets(from, Vec3::X, 96., 20., 45., body).is_some());
+        assert!(swing_meets(from, Vec3::X, 96., 0., 0., body).is_none());
+        assert!(swing_meets(from, -Vec3::X, 96., 20., 45., body).is_none(), "not behind");
+        // A stamp, all round and with no length.
+        assert!(swing_meets(from, -Vec3::X, 0., 192., 64., body).is_some());
     }
 
     #[test]

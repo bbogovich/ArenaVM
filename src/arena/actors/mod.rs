@@ -38,6 +38,8 @@ pub struct Track {
     pub finished: bool,
     /// When `done` counts its time through from.
     since: f32,
+    /// Stopped where it is, letting none of its events go.
+    held: bool,
 }
 
 impl Track {
@@ -52,11 +54,15 @@ impl Track {
             started: false,
             finished: false,
             since: 0.,
+            held: false,
         }
     }
     /// Move on by `dt`, handing back the events it passed. A clip's first frame counts as passed
     /// when it starts, so an event on frame 0 goes off once for each play.
     pub fn advance(&mut self, dt: f32, out: &mut Vec<ClipEvent>) {
+        if self.held {
+            return;
+        }
         let frame_time = self.animation.frame_time;
         let frames = self.animation.frames.len() as f32;
         let before = self.time / frame_time;
@@ -572,6 +578,13 @@ impl Actor {
         }
         true
     }
+    /// Stop the clip it is in where it is.
+    pub fn hold_still(&mut self) {
+        self.fading = None;
+        if let Some(track) = &mut self.body {
+            track.held = true;
+        }
+    }
     /// The clip by this name, or failing that one of those that are the name with a number, picked
     /// at random: the lurker's machines ask for `sidestep_left`, `idle` and `pain`, and its file
     /// has only `sidestep_left2`, `idle1` and so on (derived from the files; each equally likely
@@ -964,6 +977,7 @@ mod tests {
             started: false,
             finished: false,
             since: 0.,
+            held: false,
         }
     }
     fn count(t: &mut Track, dt: f32) -> usize {

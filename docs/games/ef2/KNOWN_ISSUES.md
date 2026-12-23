@@ -319,6 +319,14 @@ Each level note has its own status section with what its staged check showed.
   glass, visors, the Borg boss's shield. The angle is taken as `dot`'s, from the surface to the eye (assumed).
 - Fixed (December 2026): `putawayweapon`, `deactivateweapon`, `disableuseweapon` and `giveweapon` did nothing. The
   player held a tricorder in Krindo's cell and in m9l1a's bar, and got no bat'leth for the duel there.
+- Fixed (December 2026): every melee attack reached 128 units, whatever its data said. Swings now have their own
+  width, height and length (`meleeParms`, and the `melee` clip event's vector), from 50 units for a Borg's fist to
+  512 for the bug queen, and one that lands runs the attacker's `meleehit` thread. Bonesaw in m9l1a, who stands
+  128 off, never landed a blow. Assumed: the sizes are half the box's, characters swing the way they face, and
+  only at their enemy.
+- Fixed (December 2026): weapons in characters' hands had all their parts drawn at the hand: knives floated by the
+  head, rifles were turned on their side, Idryll gauntlets sat across the arm, and muzzles were at the wrist. They
+  are held as their `idle` clip starts.
 - Fixed (December 2026): mercenaries, guards and Idryll who move while they fire (`MoveRandomDirection`'s sixth
   argument) walked where they were going. They keep facing their enemy, and step sideways or back away in
   their weapon's own clips. Seen in the character log in m9l1a, not yet on screen.
