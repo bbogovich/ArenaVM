@@ -170,7 +170,11 @@ fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     level.player = Player::spawn(&level.scene.world, eye);
     seed_random(&mut level);
     dress_new_bodies(&mut level, assets);
+    // Stood up for the first picture, but with no thoughts yet: the level's script says who is a
+    // friend and whose AI is off in its first step, which is still to come.
+    let held = std::mem::replace(&mut level.world.ai_held, true);
     crate::arena::script::acting::tick(&mut level.world, assets, Some(&level.scene.world), eye, 0.);
+    level.world.ai_held = held;
     Ok(level)
 }
 
