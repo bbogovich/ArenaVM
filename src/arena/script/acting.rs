@@ -2709,6 +2709,23 @@ mod tests {
     }
 
     #[test]
+    fn a_mouth_through_a_shut_door_spits_at_the_door() {
+        let door = Solid::fixture(&[(vec3(20., -100., 0.), vec3(24., 100., 200.))]);
+        for (solid, left) in [(None, 88.), (Some(&door), 100.)] {
+            let (mut w, mut assets) = world();
+            w.player_health = 100.;
+            w.ents[w.player].origin = vec3(300., 0., 0.);
+            w.rounds.insert("models/projectile/bolt.tik".into(), Some(super::super::arsenal::Round { speed: 1000., direct: 12., ..Default::default() }));
+            let shooter = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+            super::super::arsenal::launch(&mut w, &mut assets, "models/projectile/bolt.tik", vec3(40., 0., 56.), Vec3::X, shooter);
+            for _ in 0..30 {
+                super::super::arsenal::tick_flying(&mut w, &mut assets, solid, 1. / 30.);
+            }
+            assert_eq!(w.player_health, left, "door: {}", solid.is_some());
+        }
+    }
+
+    #[test]
     fn a_projectile_warns_who_it_is_heading_for_and_who_it_passes() {
         use super::super::arsenal::{bears_on, launch, tick_flying, Round};
         let (mut w, mut assets) = world();

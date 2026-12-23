@@ -1141,9 +1141,30 @@ pub(super) fn reaches_player(world: &World, owner: usize, at: Vec3, direction: V
     (!ours).then(|| ray_box(at, direction, feet + lo, feet + hi)).flatten()
 }
 
+/// A muzzle, or a creature's mouth, can reach through a wall or a shut door its owner stands
+/// against (m4l1a's lurkers). What has just been launched starts on the owner's side of it (assumed).
+fn keep_behind_walls(world: &mut World, solid: Option<&Solid>) {
+    let Some(solid) = solid else { return };
+    let mut flying = std::mem::take(&mut world.flying);
+    for shot in flying.iter_mut().filter(|s| !s.told) {
+        // Turrets and the like stand in their own solid shapes.
+        if shot.owner != world.player && world.ents.get(shot.owner).is_none_or(|e| e.actor.is_none()) {
+            continue;
+        }
+        let body = world.middle_of(shot.owner);
+        let way = solid.shot_sweep(body, shot.at, Vec3::ZERO);
+        if !way.start_solid && way.fraction < 1. {
+            let reach = (body.distance(shot.at) * way.fraction - 1.).max(0.);
+            shot.at = body + (shot.at - body).normalize_or_zero() * reach;
+        }
+    }
+    world.flying = flying;
+}
+
 /// Move what's in the air, and let it go off when it hits something.
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
+    keep_behind_walls(world, solid);
     warn(world, solid);
     let mut flying = std::mem::take(&mut world.flying);
     let mut blasts = Vec::new();
