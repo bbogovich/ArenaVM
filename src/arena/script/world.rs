@@ -552,8 +552,7 @@ const LATER: &[&str] = &[
     "followpath",
     "setactorflag", "archetype",
     "immobilize", "health", "gethealth", "pushable",
-    "isactoralive", "disconnectpathnodes", "connectpathnodes",
-    "removeactorsnamed", "fuzzyengine", "maxdist", "enablepain", "disablepain",
+    "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
     "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
@@ -2389,8 +2388,36 @@ impl Host for Binding<'_> {
                 done
             }
             "soundtrack" => done,
+            // The one console command of these with something to do in the world: m11l3b clears its
+            // shots away before a scene.
             "stuffcmd" => {
-                world.ui_commands.push(text(a));
+                let command = text(a);
+                if command.trim().eq_ignore_ascii_case("removeclass projectile") {
+                    world.flying.clear();
+                }
+                world.ui_commands.push(command);
+                done
+            }
+            // By its own name, without the `$` (gamex86.dll `0x10231cd0`: there, not dead, and with
+            // health left).
+            "isactoralive" => {
+                let actor = world.lookup(&text(a)).and_then(|id| world.ents[id].actor.as_ref());
+                Reply::Value(Value::Float(f32::from(actor.is_some_and(|actor| actor.health > 0.))))
+            }
+            "connectpathnodes" | "disconnectpathnodes" => {
+                world.nav.link(&text(a), &text(args.get(1)), name == "connectpathnodes");
+                done
+            }
+            // Every character of a kind, by its definition's `name` (gamex86.dll `0x1022e220`).
+            // Scenes clear the level's creatures away with it.
+            "removeactorsnamed" => {
+                let kind = text(a);
+                for e in &mut world.ents {
+                    if e.actor.as_ref().is_some_and(|actor| actor.type_name.eq_ignore_ascii_case(&kind)) {
+                        e.removed = true;
+                        world.collision_dirty = true;
+                    }
+                }
                 done
             }
             // `sendclientcommand player command`.

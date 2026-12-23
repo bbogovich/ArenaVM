@@ -353,6 +353,16 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
   so parameters declared again lost their values: the routing puzzle never saw its signal, and
   `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
+- Fixed (December 2026): `isActorAlive` always answered no, so scripts took living characters for dead
+  (m10l1's hound conversation, m11l3a's quads and turrets, m11l3b's taunting leader), and
+  `disconnectPathnodes` / `connectPathnodes` did nothing (m2l2's locked door, m6 deck 8's catwalk,
+  m7l1a's and m11l3b's broken bridges). Two characters within 1024 units with nothing between them still
+  walk straight at each other without using nodes, so a gap can stop one at its edge. Unit tests only;
+  not seen in those levels.
+- Fixed (December 2026): hidden characters didn't think (in gamex86.dll `hide`, `0x101f1d00`, only stops
+  the drawing); `WatchEntity` told to end with its clip didn't; `removeActorsNamed` (missions 3, 4, 7 and
+  11) removed nobody; characters that can `fly` fell. Together they kept m11l3b's serpent from fighting.
+  Assumed: a hidden character's clip events are dropped.
 - Fixed (December 2026): m11l3b's Romulan leader wasn't drawn, as his TIKI names its clips' folder with a
   leading slash.
 - Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left

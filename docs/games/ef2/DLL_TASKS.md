@@ -214,6 +214,9 @@ Class at `0x1003e34c`, Evaluate `0x1003e2ec` (a 9-way state table at `0x104f7570
   - ArenaVM: no-op. Never completes, which is right, but it never turns.
 - **`WatchEntity`.** Its Begin (`0x10056c90`) also saves the movement component's turn speed, as
   `RotateToEntity` does, so its arg 2 (`15`) is probably a turn speed too (*Derived*).
+  - With **arg 4** set it also succeeds once its clip has played (*Read*, `0x10057047`: `+0x90` is the
+    argument, `+0xb8` the clip's end). Done December 2026: attacks and poses written `100 , 20 ,
+    clip , 1` had gone round until something else ended their state.
 
 #### B7. Strafes, leaps, teleports and the rest (1–11 uses each)
 
@@ -444,7 +447,7 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
   - Teammates' 40-unit stop distance (no DLL source found).
   - `LeapToEnemy`'s argument.
   - `AnimatedTeleportToPosition`'s position naming.
-  - `WatchEntity`'s arguments 2–5 beyond the turn speed.
+  - `WatchEntity`'s argument 5 (a clip for turning, *Derived*).
 - **`allowfall`** is read by the walk test (`0x101172dc`): a step may go down 33 units, or 1,000 with
   the flag. ArenaVM's characters take any drop. In 12 levels visited headless (December 2026) none
   met one deeper than 33, so the limit isn't built.

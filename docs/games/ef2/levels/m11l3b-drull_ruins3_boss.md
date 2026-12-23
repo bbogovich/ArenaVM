@@ -6,7 +6,7 @@
 | Reached from | [`m11l3a-drull_ruins3_boss`](m11l3a-drull_ruins3_boss.md), through its `trigger_changelevel` |
 | Leads to | [`m12-end`](m12-end.md), through a `trigger_changelevel` the script spawns in `finalBoss_end` |
 | Script | `maps/m11l3b-drull_ruins3_boss.scr`, with `maps/m11/m11l3b_dialog.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Opening scene runs; the staged check stops at the first boss fight. The creature waves can't appear (`spawnnow` is not implemented). Not played by hand. |
+| ArenaVM status | Opening scene runs; the staged check stops at the first boss fight. Both boss fights run (December 2026); not played through. |
 
 ## What happens
 
@@ -59,18 +59,21 @@ The game's last fight, in two parts, in a lava chamber.
   fight (`runShieldPanelAttack`, and `monitorCommanderHealth` waiting for his health to drop),
   three `spawnWaves` threads, the power-up door loop and the `earthquakes` loop. The check
   doesn't fight, so it stops here.
-- `spawnnow` is not implemented in ArenaVM, so no crabs appear: `spawnWait` gets no creature
-  back. The `spawnWaves` loop waits for kills that can't happen; this doesn't block either boss,
-  whose stages go by health.
 - The serpent's stages rely on `getstage`, `gotonextstage` and `usebehaviorpackage`. ArenaVM's
   actor code handles all three (`getstage` answers the stage its state machine has moved to,
-  added November 2026). Not run. See [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on
+  added November 2026). See [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on
   bosses: AI is a first pass, and projectiles are drawn as instant shots.
 
 - December 2026: the Romulan leader wasn't drawn at all. His TIKI names its clips' folder with a
-  leading slash, which ArenaVM kept, so it found none of his clips. Seen in captures, with the
-  scenes started by hand: he sits at his station, takes the hit and answers Munro, and the
-  serpent rises. The fights themselves haven't been played.
+  leading slash, which ArenaVM kept, so it found none of his clips. Seen since in captures: his
+  scenes, shots wearing him down to 1 health and the scene that follows, and the serpent's fight
+  into its second stage (surfacing, rockets, going under, crabs, the scene between stages). The
+  player couldn't die in these tests, and stood where they were put. Not seen: the serpent's
+  death and the closing scene; the level hasn't been played through.
+- What had stopped the fight: hidden characters didn't think, so the serpent, which its script
+  hides, never surfaced; its `WatchEntity` moves never ended; it sank to the floor of the lava
+  though its definition says it can `fly`; and `removeActorsNamed` did nothing, so crabs bit the
+  frozen player to death during the scene between the two bosses.
 
 ## Sources
 

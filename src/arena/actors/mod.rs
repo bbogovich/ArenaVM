@@ -333,6 +333,7 @@ pub const FLAG_ALIASES: &[(&str, &str)] = &[
     ("cripple", "crippled"),
     ("in_alcove", "inalcove"),
     ("immortal", "immortal"),
+    ("fly", "fly"),
 ];
 
 /// Shield armour (`armor "ShieldArmor"`): while some is left it takes a hit's whole harm on

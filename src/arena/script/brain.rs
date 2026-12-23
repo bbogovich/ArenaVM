@@ -35,7 +35,7 @@ const TARGET_MIDDLE: Vec3 = vec3(0., 0., 40.);
 const TARGET_TOP: Vec3 = vec3(0., 0., 76.);
 /// How long what it saw is trusted before it looks again, seconds (gamex86.dll: 0.2 to 0.3).
 const SIGHT_RECHECK: (f32, f32) = (0.2, 0.3);
-/// Past this from the player, a character waits.
+/// Past this from the player, a character with no enemy waits.
 const ACTIVE_RANGE: f32 = 4000.;
 /// An errand's step while it waits to set out again.
 const LATER: u8 = 9;
@@ -377,8 +377,11 @@ pub fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: 
     }
     let Some(mut brain) = actor.brain.take() else { return };
     let now = world.time;
-    let near = world.ents[world.player].origin.distance(world.ents[id].origin) < ACTIVE_RANGE;
-    if now >= brain.next_think && near && !world.ents[id].hidden && world.cin_run.is_none() {
+    // Hiding only stops a character being drawn (gamex86.dll `0x101f1d00`): m11l3b's serpent moves
+    // about under the lava hidden, and its own machine brings it up. The DLL puts a character to
+    // sleep when no player has seen it for a while (`0x10111518`); the distance is ArenaVM's.
+    let awake = brain.enemy.is_some() || world.ents[world.player].origin.distance(world.ents[id].origin) < ACTIVE_RANGE;
+    if now >= brain.next_think && awake && world.cin_run.is_none() {
         brain.next_think = now + THINK;
         let mut cx = Context { world, assets, solid, id, actor, brain: &mut brain };
         cx.step();
@@ -1004,11 +1007,11 @@ impl Context<'_> {
             // `Watch ( speed )`, default 360 (`0x1015d5cc`).
             "watch" => self.actor.turn_speed = Some(number(0, 360.)),
             // `WatchEntity ( time , speed , clip … )`: arg 2 a speed (Derived from its Begin,
-            // `0x10056c74`).
+            // `0x10056c74`). With arg 4 set the clip plays once, and its end ends the watch.
             "watchentity" => {
                 self.actor.turn_speed = Some(number(1, 60.));
                 if let Some(c) = call.args.get(2) {
-                    self.actor.play(self.assets, c, true);
+                    self.actor.play(self.assets, c, number(3, 0.) == 0.);
                 }
             }
             "closeinonenemy" => {
@@ -1599,7 +1602,9 @@ impl Context<'_> {
                         if let Some(point) = self.enemy_point() {
                             self.face(point);
                         }
-                        if watched_enough(number(0, 1.), now - start) {
+                        // gamex86.dll `0x10057047`.
+                        let played = number(3, 0.) != 0. && self.actor.body.as_ref().is_none_or(|t| t.done());
+                        if played || watched_enough(number(0, 1.), now - start) {
                             self.actor.turn_speed = None;
                             self.brain.result = Some(true);
                         }

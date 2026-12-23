@@ -1477,7 +1477,12 @@ pub(super) fn crowds(from: Vec3, to: Vec3, player: Vec3) -> bool {
 }
 
 fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, dt: f32) -> Vec<ClipEvent> {
-    let events = if world.ents[id].hidden { Vec::new() } else { actor.advance(dt) };
+    // A hidden character's clips run on, or a machine waiting for one to end would wait for ever.
+    // Its events are dropped (assumed).
+    let mut events = actor.advance(dt);
+    if world.ents[id].hidden {
+        events.clear();
+    }
     let origin = world.ents[id].origin;
     let mut arrived = false;
     let speed = actor.body.as_ref().map_or(0., |t| actors::rig::travel_speed(&t.animation));
@@ -1572,9 +1577,9 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     }
     // A character left in the air with its AI on, as a flying creature that lands where its
     // flight ended (m4l1a's swarm), falls to the floor at FALL_SPEED (assumed); one a script
-    // holds (bound, moving, walking) or with its AI off stays where it is put.
+    // holds (bound, moving, walking) or with its AI off stays where it is put, and so does one that can `fly` (m11l3b's serpent).
     let e = &world.ents[id];
-    if actor.ai && actor.brain.is_some() && actor.walk.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
+    if actor.ai && !actor.flag("fly") && actor.brain.is_some() && actor.walk.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
         if let Some(solid) = solid {
             let drop = FALL_SPEED * dt;
             // Only towards a floor: with none below (a void, a test's open space) it stays.
@@ -2398,6 +2403,59 @@ mod tests {
         assert!(clear("REAR_CLEAR ( 64 )"));
     }
 
+    #[test]
+    fn a_watch_told_to_ends_with_its_clip() {
+        let open = Solid::fixture(&[]);
+        let state = |once: u8| {
+            let machine = format!("state START\n{{\n behavior WatchEntity ( 100 , 20 , \"wave\" , {once} , \"wave\" )\n states\n {{\n OVER : BEHAVIOR_SUCCESS\n }}\n}}\nstate OVER\n{{\n states\n {{\n }}\n}}\n");
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4), ("wave", 8)], "enemy", Some(&machine));
+            w.ents[0].origin = vec3(500., 0., 0.);
+            run(&mut w, &mut assets, Some(&open), 4.);
+            master_state(&w, id)
+        };
+        assert_eq!(state(1), "OVER");
+        assert_eq!(state(0), "START", "without it, its time counts");
+    }
+    #[test]
+    fn scripts_can_ask_whether_a_character_is_alive() {
+        let (mut w, mut assets) = world();
+        let cast = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let actor = w.ents[cast].actor.take();
+        let id = w.add_named(Ent { name: "patrol6".into(), actor, ..Default::default() });
+        let alive = |w: &mut World, assets: &mut Assets, name: &str| {
+            let reply = Binding { world: w, assets }.command(None, None, "isactoralive", &[Value::Str(name.into())]);
+            matches!(reply, Reply::Value(Value::Float(yes)) if yes == 1.)
+        };
+        assert!(alive(&mut w, &mut assets, "Patrol6"));
+        assert!(!alive(&mut w, &mut assets, "patrol7"), "never there");
+        w.ents[id].actor.as_mut().unwrap().health = 0.;
+        assert!(!alive(&mut w, &mut assets, "patrol6"));
+    }
+
+    #[test]
+    fn a_kind_of_character_is_removed_by_its_definitions_name() {
+        let (mut w, mut assets) = world();
+        let ids = ["crab", "crab", "lurker"].map(|kind| {
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+            w.ents[id].actor.as_mut().unwrap().type_name = kind.into();
+            id
+        });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, None, "removeactorsnamed", &[Value::Str("Crab".into())]);
+        assert_eq!(ids.map(|id| w.ents[id].removed), [true, true, false]);
+    }
+    #[test]
+    fn a_hidden_character_goes_on_thinking() {
+        let open = Solid::fixture(&[]);
+        let machine = "state START\n{\n states\n {\n UP : default\n }\n}\nstate UP\n{\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(machine));
+        w.ents[id].hidden = true;
+        w.ents[0].origin = vec3(500., 0., 0.);
+        run(&mut w, &mut assets, Some(&open), 1.);
+        assert_eq!(master_state(&w, id), "UP");
+    }
     #[test]
     fn a_chance_rolled_once_a_state_is_false_after_its_roll() {
         let open = Solid::fixture(&[]);

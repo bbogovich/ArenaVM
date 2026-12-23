@@ -2,7 +2,7 @@
 //! needed, and routes over it.
 use crate::collision::World as Solid;
 use macroquad::prelude::*;
-use std::collections::{BTreeMap, BinaryHeap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 
 const REACH: f32 = 520.;
 const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
@@ -47,6 +47,8 @@ pub struct Nav {
     grid: BTreeMap<(i32, i32), Vec<usize>>,
     /// Which helper nodes a character holds, so two don't crowd onto one.
     pub reserved: BTreeMap<usize, usize>,
+    /// Pairs of nodes a script has parted (`disconnectPathnodes`), the lower first.
+    pub parted: BTreeSet<(usize, usize)>,
 }
 
 fn cell(p: Vec3) -> (i32, i32) {
@@ -197,6 +199,9 @@ impl Nav {
             }
             let here = cost[&at];
             for next in self.neighbours(solid, at) {
+                if self.parted.contains(&(at.min(next), at.max(next))) {
+                    continue;
+                }
                 // (The neighbours are kept for good; what stands between them is not.)
                 if avoid && !Self::open(solid, self.nodes[at].origin, self.nodes[next].origin, true) {
                     continue;
@@ -264,6 +269,20 @@ impl Nav {
         self.reserved.retain(|_, holder| *holder != who);
         self.reserved.insert(found, who);
         Some(found)
+    }
+    /// Parts two named nodes, both ways, or lets them be joined again if the way between them is
+    /// clear by then (gamex86.dll `0x10275d6c`, `0x10275aec`).
+    pub fn link(&mut self, a: &str, b: &str, joined: bool) {
+        let named = |name: &str| self.by_name(&name.trim_start_matches('$').to_ascii_lowercase());
+        let (Some(a), Some(b)) = (named(a), named(b)) else { return };
+        if joined {
+            self.parted.remove(&(a.min(b), a.max(b)));
+            // What stood between them when first tested may be gone.
+            self.edges.remove(&a);
+            self.edges.remove(&b);
+        } else if a != b {
+            self.parted.insert((a.min(b), a.max(b)));
+        }
     }
     pub fn by_name(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|n| !name.is_empty() && n.name == name)
@@ -337,6 +356,21 @@ mod tests {
         assert!(path.len() >= 3, "{path:?}");
         assert_eq!(*path.back().unwrap(), goal);
         assert!(path.iter().any(|p| p.y > 200.), "by the gap: {path:?}");
+    }
+
+    #[test]
+    fn a_route_does_not_use_nodes_a_script_has_parted() {
+        let solid = Solid::fixture(&[(vec3(90., -500., -100.), vec3(110., 100., 300.))]);
+        let mut nav = Nav::from_entities(&[
+            entity(&[("classname", "info_pathnode"), ("origin", "20 300 0"), ("targetname", "Near")]),
+            entity(&[("classname", "info_pathnode"), ("origin", "180 300 0"), ("targetname", "Far")]),
+        ]);
+        let way = |nav: &mut Nav| nav.route(&solid, Vec3::ZERO, vec3(200., 0., 0.)).is_some();
+        assert!(way(&mut nav));
+        nav.link("far", "near", false);
+        assert!(!way(&mut nav), "either way round");
+        nav.link("$near", "Far", true);
+        assert!(way(&mut nav));
     }
 
     #[test]
