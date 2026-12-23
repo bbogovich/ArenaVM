@@ -226,6 +226,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
             "bloodmodel" if !world.restoring => {
                 world.ents[id].keys.insert("bloodmodel".into(), args.first().cloned().unwrap_or_default());
             }
+            "sethatemodifier" if !world.restoring => {
+                world.ents[id].keys.insert(super::brain::HATE.into(), args.first().cloned().unwrap_or_default());
+            }
             other => {
                 actor.flag_command(other, args);
             }
@@ -3478,6 +3481,37 @@ mod tests {
         assert_eq!(master_state(&w, id), "SCRIPTED");
         run(&mut w, &mut assets, Some(&solid), 1.);
         assert_eq!(master_state(&w, id), "FIGHT");
+    }
+
+    #[test]
+    fn the_more_hated_enemy_is_chosen_though_further() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some("state START\n{\n}\n"));
+        let near = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", None);
+        let far = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", None);
+        let player = w.player;
+        w.ents[player].origin = vec3(-500., 0., 10.);
+        for other in [near, far] {
+            w.ents[other].actor.as_mut().unwrap().health = 100.;
+        }
+        // A command to a name is to all who share it.
+        w.ents[near].name = "near".into();
+        w.ents[far].name = "far".into();
+        w.ents[near].origin = vec3(200., 0., 10.);
+        w.ents[far].origin = vec3(300., 60., 10.);
+        let solid = Solid::fixture(&[]);
+        let enemy = |w: &World| w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy;
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(enemy(&w), Some(near));
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(far), "sethatemodifier", &[Value::Float(3.)]);
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(enemy(&w), Some(far), "chosen again at once");
+        for other in [far, near] {
+            Binding { world: &mut w, assets: &mut assets }.command(None, Some(other), "sethatemodifier", &[Value::Float(0.)]);
+        }
+        w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = None;
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(enemy(&w), None);
     }
 
     #[test]

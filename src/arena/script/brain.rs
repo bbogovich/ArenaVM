@@ -194,6 +194,9 @@ struct Holding {
 const HOLD_TIME: f32 = 2.5;
 const TWITCH_WAIT: f32 = 2.5;
 
+/// The key a character's `sethatemodifier` is kept under.
+pub const HATE: &str = "arenavm_hate";
+
 #[derive(Default)]
 pub struct Brain {
     pub master: Option<Layer>,
@@ -251,6 +254,8 @@ pub struct Brain {
     /// Its enemy came from its group (`groupattack`), a script (`attack`) or its ears, not its
     /// own eyes: it keeps it while it lives, seen or not.
     pub told_enemy: bool,
+    /// The world's `hate_changes` when it last chose an enemy.
+    weighed: u32,
     /// One of its kind died and said so (`notifyothersatdeath`): `OTHER_DIED` until its machine
     /// next changes state (the game clears its state flags there, gamex86.dll `0x100e9004`).
     pub other_died: bool,
@@ -588,6 +593,10 @@ impl Context<'_> {
     fn look_round(&mut self) {
         if let Some(enemy) = self.brain.enemy {
             if self.alive(enemy) && (self.brain.told_enemy || self.distance_to(enemy) < self.brain.vision * 1.5) {
+                // A script changed whom they would rather fight: choose again, or keep this one.
+                if !self.brain.told_enemy && self.actor.ai && self.brain.weighed != self.world.hate_changes {
+                    self.brain.enemy = self.most_hated().or(Some(enemy));
+                }
                 return;
             }
             self.brain.enemy = None;
@@ -596,17 +605,29 @@ impl Context<'_> {
         if !self.actor.ai {
             return;
         }
+        self.brain.enemy = self.most_hated();
+    }
+    /// The enemy in sight it would rather fight: the nearest, its distance divided by its
+    /// `sethatemodifier`; one of 0 is never chosen (gamex86.dll `0x1010e128`; the game also weighs
+    /// the harm each has done, which this doesn't).
+    fn most_hated(&mut self) -> Option<usize> {
+        self.brain.weighed = self.world.hate_changes;
         let mut best: Option<(f32, usize)> = None;
         for other in 0..self.world.ents.len() {
             if other == self.id || !self.is_enemy_of_mine(other) || !self.alive(other) {
                 continue;
             }
             let d = self.distance_to(other);
-            if d <= self.brain.vision && best.is_none_or(|(b, _)| d < b) && self.sees(other) {
-                best = Some((d, other));
+            let hate = self.world.ents[other].keys.get(HATE).and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.);
+            if hate <= 0. {
+                continue;
+            }
+            let far = d / hate;
+            if d <= self.brain.vision && best.is_none_or(|(b, _)| far < b) && self.sees(other) {
+                best = Some((far, other));
             }
         }
-        self.brain.enemy = best.map(|(_, e)| e);
+        best.map(|(_, e)| e)
     }
     fn rule_passes(&mut self, rule: &Rule) -> bool {
         rule.conds.iter().all(|c| {

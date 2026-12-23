@@ -323,6 +323,9 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): characters now prefer whom a script tells them to (`sethatemodifier`: m4l1a, m4l1b, m4l2b,
+  m5l1b), choosing by distance divided by that figure. The game also weighs the harm each enemy has done; this
+  doesn't yet. Tested on fixtures, not watched in those levels.
 - Fixed (December 2026): the Klingon boss in m9l2 never folded up at his dock to scan, nor fired his missiles after
   a charge: scripts tell him to with `setbehaviorpackage`, which did nothing (gamex86.dll `0x100bb838`). Checked
   with the level's own `testScan` and `testBoost`; the whole fight hasn't been played.

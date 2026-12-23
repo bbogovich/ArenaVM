@@ -378,6 +378,8 @@ pub struct World {
     /// Scene cameras shake too (`canShakeCamera`); they don't unless a script says so.
     pub camera_shakes: bool,
     pub harms: Vec<super::quake::Harm>,
+    /// How often a script has changed whom characters would rather fight (`sethatemodifier`).
+    pub(super) hate_changes: u32,
     pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
     pub mission_failed: bool,
     /// When a character's `failmission <seconds>` fails the mission.
@@ -2677,6 +2679,12 @@ impl Binding<'_> {
                 } else {
                     keys.insert(super::acting::NO_SCRIPT_HARM.into(), "1".into());
                 }
+                return done;
+            }
+            // How much more, or less, those looking for an enemy want this one (sentient `+0x264`).
+            "sethatemodifier" => {
+                self.world.ents[id].keys.insert(super::brain::HATE.into(), float(a).to_string());
+                self.world.hate_changes += 1;
                 return done;
             }
             // A blow all round it, from a script (m6's flyers as they crash).
