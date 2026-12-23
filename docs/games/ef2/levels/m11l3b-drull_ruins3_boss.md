@@ -67,6 +67,11 @@ The game's last fight, in two parts, in a lava chamber.
   added November 2026). Not run. See [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on
   bosses: AI is a first pass, and projectiles are drawn as instant shots.
 
+- December 2026: the Romulan leader wasn't drawn at all. His TIKI names its clips' folder with a
+  leading slash, which ArenaVM kept, so it found none of his clips. Seen in captures, with the
+  scenes started by hand: he sits at his station, takes the hit and answers Munro, and the
+  serpent rises. The fights themselves haven't been played.
+
 ## Sources
 
 Read from the player's own data at run time: the map's entities, the level script, and the

@@ -353,6 +353,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
   so parameters declared again lost their values: the routing puzzle never saw its signal, and
   `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
+- Fixed (December 2026): m11l3b's Romulan leader wasn't drawn, as his TIKI names its clips' folder with a
+  leading slash.
 - Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left
   things on their paths; `animateonce` and `setframe` did nothing (the dead Borg boss stood up); and flyers
   crashing in m6 hurt nobody (`doradiusdamage` from a script). The cameras that circle something (`orbit`) came after.

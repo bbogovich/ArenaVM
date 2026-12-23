@@ -132,6 +132,10 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   runs between saves above. Checked as two runs: from the bay save to the weapon dude's scene,
   and from there to the lift into `m4l1b`. The fights are not the same twice; the drive
   ends early if the player dies.
+- December 2026: the door north of `escort_trigger` opens by itself only for characters; the
+  player presses its panel, on either side. With that in the route, and without the storeroom
+  (only the escort opens it), four of four runs from the escort reached `m4l1b`, though he died
+  in three. The whole route hasn't been run in one go since.
 - December 2026: the walking fix lets every alien reach the player, so the route now throws the
   rifle's grenades at the bay and at the big ones waiting in corridors, and uses the burst rifle
   from the crawlway on. From the bay save, 4 of 6 runs with different random numbers reached

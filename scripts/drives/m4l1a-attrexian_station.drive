@@ -201,6 +201,11 @@ fire 4
 wait 3
 # The locked door opens about 10 s after the escort trigger, once the weapon dude is done.
 wait 12
+# It shuts behind the escort, and opens by itself only for characters: its panel is on the right.
+go -975 8390
+face -944 8418 122
+use
+wait 1
 go -1024 8400
 go -1024 8700
 go -1030 8950
@@ -245,30 +250,9 @@ fire 4
 fire 4
 fire 4
 fire 10
-# Health at the east console, then back to the barricade room:
+# The storeroom's health console (2064 10240) is left out: only the escort opens the way to it,
+# and he may be dead by now.
 fire 3
-go 512 10408
-go 912 10352
-fire 2
-go 1088 10432
-go 1408 10460
-go 1696 10400
-go 1952 10336
-go 2010 10300
-face 2064 10240 140
-go 2224 10432
-go 2290 10480
-go 2030 10285
-face 2064 10240 130
-use
-hold 8
-go 1952 10336
-go 1696 10400
-go 1408 10460
-go 1088 10432
-go 912 10352
-go 512 10408
-go 345 10432
 go 250 10450
 # Six more come up the corridor: draw them, back off up the hall, grenades and then bullets.
 go -200 10450
@@ -307,6 +291,12 @@ go -930 9220
 go -960 9150
 go -1024 8700
 fire 2
+# The same door from this side: its other panel.
+go -1070 8530
+face -1104 8510 122
+use
+wait 1
+go -1024 8530
 go -1024 8300
 go -1000 8100
 go -976 7600

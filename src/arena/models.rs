@@ -130,8 +130,9 @@ fn strip_block_comments(text: &str) -> String {
     out
 }
 
+/// Packs name files from their root, so a leading slash, which a few models write, says nothing.
 fn clean(path: &str) -> String {
-    path.replace('\\', "/").trim_end_matches('/').to_ascii_lowercase()
+    path.replace('\\', "/").trim_matches('/').to_ascii_lowercase()
 }
 
 /// What the `setup` and `animations` blocks say, last statement winning, as an included base
@@ -608,6 +609,11 @@ mod tests {
         let parsed = parse("setup { replacesurface Material1 material1 models\\a\\b.skb models/a/b.skm surface m shader x.tga }").unwrap();
         assert_eq!(parsed.replacements, [("material1".to_string(), "material1".to_string(), "models/a/b.skb".to_string())]);
         assert!(parsed.skins.contains_key("m"));
+    }
+    #[test]
+    fn a_leading_slash_names_the_same_file() {
+        let parsed = parse("setup { path models/a } animations /models/char/b { sit sit.ska }").unwrap();
+        assert_eq!(parsed.animations, [("sit".to_string(), "models/char/b/sit.ska".to_string())]);
     }
     #[test]
     fn block_comments_vanish_even_when_unterminated() {
