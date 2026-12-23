@@ -238,9 +238,15 @@ and stops.
   window keeps the 4:3 height and shows more at the sides. The letterbox bars (0.14 of the height
   each, assumed) then cover what they did on a 4:3 screen.
 - Script fades (`fadein`, `fadeout`, `fade`, `alpha`) blend what an entity draws by its opacity;
-  below 0.05 it is gone and stops being solid. `displayeffect TransportIn`/`TransportOut` fade the
-  character over 1.5 s (assumed) and draw its body again in the beam shader (`transport`, or
-  `transport-<kind>` for a kind such as `Idryll`, matched by name), strongest half way.
+  below 0.05 it is gone and stops being solid.
+- `displayeffect <what> <kind>` (`TransportIn`, `TransportOut`, `FadeIn`, `FadeOut`) does what the
+  gameplay database's object of the two names together says. A fade takes `FadeTime`. A transporter's
+  beam gathers over `EffectTime`, drawn as the body again in `ShaderName`, with the sparkle and sound
+  of `EffectName`; then the body is there, or gone, and the beam clears over `TransportTime`. Its
+  animation, `Immobilize` and `HideFeatures` aren't done.
+- `warpto` a path node turns a character the node's way too. A character given another `model` takes
+  its new body and leaves nothing of the old one. `removeattachedmodel "tag_rhand"` takes the weapon
+  from its hand as well as models attached there.
 - A call volume (`trigger_volume_callvolume`, a lift's floor) goes off only when the player and
   everyone its `requiredentity` names (the map key, plus each name a script adds) stand in it.
   While the player stands in one, characters it names go to the helper nodes that target it, by

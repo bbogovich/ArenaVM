@@ -12,9 +12,6 @@ use std::collections::{BTreeMap, VecDeque};
 
 /// Batch id for a placed model a script can reach, above any inline model number.
 pub const PLACED_BASE: usize = 1_000_000;
-/// Seconds a `displayeffect TransportIn`/`TransportOut` fades its character over. Assumed: the
-/// effect lives in the game's code, and the training scripts wait about this long around it.
-const TRANSPORT_TIME: f32 = 1.5;
 /// How far over a moving platform a character may stand and still ride it, in units (a
 /// standing gap, assumed; scripts place characters 2 units over the floor).
 const RIDE_GAP: f32 = 8.;
@@ -128,7 +125,7 @@ pub struct Ent {
     pub(super) alpha: Option<f32>,
     pub(super) alpha_fade: Option<(f32, f32, f32, f32)>,
     /// A transporter beam on it: the shader drawn over its body, and when the beam began.
-    pub(super) beam: Option<(String, f32)>,
+    pub(super) beam: Option<super::fx::TransportBeam>,
     pub(super) on_damage: String,
     /// `addrequireddamagemod`: when any are given, only harm by one of these means of death
     /// (a weapon's `meansofdeath`) reaches it; the rest does nothing, not even its `ondamage`
@@ -541,20 +538,6 @@ pub fn parse_branches(text: &str) -> BTreeMap<String, Branch> {
     out
 }
 
-/// The shader of a transporter beam of the given kind (`Federation`, `Idryll`, `Romulan`,
-/// `FederationNoAnim`...): the game's shaders are `transport`, `transport-idryll` and so on.
-/// Matching the kind to the shader by name is ArenaVM's reading; the game code holds the real
-/// table. The renderer falls back to `transport` when there is no such shader.
-fn beam_shader(kind: &str) -> String {
-    let kind = kind.trim().to_ascii_lowercase();
-    let kind = kind.trim_end_matches("noanim").trim_end_matches("attach");
-    if kind.is_empty() || kind == "federation" {
-        "transport".into()
-    } else {
-        format!("transport-{kind}")
-    }
-}
-
 /// A branch dialog by name, from whichever `dialog/*.blg` defines it: visits to a deck share the
 /// deck's file, so the level's own name isn't enough.
 fn find_branch(assets: &mut Assets, name: &str) -> Option<Branch> {
@@ -939,12 +922,12 @@ impl World {
     pub fn beams(&self) -> Vec<(usize, Vec3, Quat, String, f32)> {
         let mut out = Vec::new();
         for (index, e) in self.ents.iter().enumerate() {
-            let Some((shader, start)) = &e.beam else { continue };
-            let t = (self.time - start) / TRANSPORT_TIME;
-            if e.actor.is_none() || e.removed || !(0. ..1.).contains(&t) {
+            let Some(beam) = &e.beam else { continue };
+            let t = beam.strength(self.time);
+            if e.actor.is_none() || e.removed || t <= 0. {
                 continue;
             }
-            out.push((PLACED_BASE + index, e.origin, e.rotation, shader.clone(), (t * std::f32::consts::PI).sin()));
+            out.push((PLACED_BASE + index, e.origin, e.rotation, beam.shader.clone(), t));
         }
         out
     }
@@ -2190,7 +2173,7 @@ fn angle_vectors(angles: Vec3) -> (Vec3, Vec3, Vec3) {
     )
 }
 /// An entity's `angles` (pitch yaw roll) or `angle` (yaw) key as a rotation.
-fn map_angles(e: &BTreeMap<String, String>) -> Quat {
+pub(super) fn map_angles(e: &BTreeMap<String, String>) -> Quat {
     let angles = match (e.get("angles").and_then(|s| crate::interaction::vector(s)), e.get("angle").and_then(|s| s.trim().parse::<f32>().ok())) {
         (Some(a), _) => a,
         (None, Some(yaw)) => vec3(0., yaw, 0.),
@@ -2693,21 +2676,7 @@ impl Binding<'_> {
                 return done;
             }
             "displayeffect" => {
-                // The character fades in or out over the effect's time, inside its beam.
-                let e = &mut self.world.ents[id];
-                let effect = text(a);
-                let transport = if effect.eq_ignore_ascii_case("transportin") {
-                    e.alpha_fade = Some((0., 1., now, TRANSPORT_TIME));
-                    true
-                } else if effect.eq_ignore_ascii_case("transportout") {
-                    e.alpha_fade = Some((e.alpha.unwrap_or(1.), 0., now, TRANSPORT_TIME));
-                    true
-                } else {
-                    false
-                };
-                if transport {
-                    e.beam = Some((beam_shader(&text(args.get(1))), now));
-                }
+                super::fx::display_effect(self.world, self.assets, id, &text(a), &text(args.get(1)));
                 return done;
             }
             "alpha" => {

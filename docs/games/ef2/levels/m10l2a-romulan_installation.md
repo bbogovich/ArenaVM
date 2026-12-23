@@ -6,7 +6,7 @@
 | Reached from | [`m10l1-romulan_installation`](m10l1-romulan_installation.md), through its second exit door |
 | Leads to | [`m10l2b-romulan_installation`](m10l2b-romulan_installation.md), when the exit lift is used (`ExitEvents`) |
 | Script | `maps/m10l2a-romulan_installation.scr`, with `maps/m10/m10_doors.scr`, `m10l2_tripwires.scr`, `m10l2a_dialog.scr`, `m10_common.scr` and global scripts (tripwires, tricorder keypad, archetypes) |
-| ArenaVM status | Runs its scenes, alarms and puzzles in the staged check. Not played through; the exit's lift move had not finished when the check stopped. |
+| ArenaVM status | Works from start to exit in a staged run. Not played through. |
 
 ## What happens
 
@@ -66,11 +66,10 @@ near (2299, 255, -120). The informant's death fails the mission (`fail`).
   trigger; not a play-through): the briefing ran and its three objectives were shown at 35.9 s;
   alarms, the secret weapon, both conversations and the dancer triggers ran. At 76.9 s it used
   `ExitEvents` (out of story order, before the data download). No level change followed: the
-  check stopped at 129 s with 48 triggers left and 8 threads waiting, one of them an
-  accelerated-move step (`globalAccelMove_DoMove_Relative`) on entity 420. `ExitEvents` waits for
-  the lift's move to finish before it spawns the `trigger_changelevel`, so this appears to be the
-  exit lift's move never completing, but entity 420 was not confirmed to be `exitLift`. This
-  needs a look.
+  check stopped at 129 s with 48 triggers left. That was the check, not the lift: on the real game
+  loop using it leads to `m10l2b` (below).
+- December 2026, staged on the real game loop (the player placed at each step in story order): the
+  briefing, the storage keypad, the data download, the informant's return and the exit lift all work.
 - Keypad puzzles use `tri_keypad`, which does not run in ArenaVM; holding the use key solves them
   (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
 - `--arena-script-check` with `ARENAVM_TRACE`: 19 characters and props, 9 with state machines. Not

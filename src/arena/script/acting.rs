@@ -939,6 +939,10 @@ pub fn remove_player_stand_in(world: &mut World) {
 pub fn change_body(world: &mut World, assets: &mut Assets, id: usize, model: &str) -> bool {
     let Some(rig) = rig_for(world, assets, model) else { return false };
     let ai = world.ents[id].actor.as_ref().map(|a| a.ai);
+    // The new body draws a weapon of its own; what the old one held goes with it.
+    if let Some(held) = world.ents[id].actor.as_mut().and_then(|a| a.carried.take()) {
+        world.ents[held].removed = true;
+    }
     world.ents[id].keys.insert("model".into(), model.to_owned());
     give_body(world, assets, id, rig, 1., None);
     if let (Some(ai), Some(actor)) = (ai, &mut world.ents[id].actor) {
@@ -1071,6 +1075,14 @@ fn run(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Actor, nam
             if let Some(goal) = place(world, a) {
                 world.ents[id].origin = goal;
                 actor.walk = None;
+            }
+            // It takes the node's direction too, even one the map gave none (gamex86.dll
+            // `0x100d2604`).
+            if let Some(node) = world.entity_arg(a).filter(|node| world.ents[*node].class == "info_pathnode") {
+                let ahead = super::world::map_angles(&world.ents[node].keys) * Vec3::X;
+                actor.facing = ahead.y.atan2(ahead.x).to_degrees();
+                actor.turn = None;
+                world.ents[id].rotation = Quat::from_rotation_z(actor.facing.to_radians());
             }
             done
         }
@@ -1506,7 +1518,7 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
         }
     }
     let Some(held) = actor.carried else { return };
-    let bone = actor.bone("tag_Rhand");
+    let bone = actor.bone(actors::WEAPON_BONE);
     // It fades as its holder does (a transporter beam), and is gone when the holder is.
     let alpha = world.ents[id].alpha;
     let e = &mut world.ents[held];
@@ -3628,6 +3640,28 @@ mod tests {
         assert_eq!(stops, 0, "walked a to c without stopping");
         assert_eq!(master_state(&w, id), "DONE", "the chain's end ends the patrol: {}", w.ents[id].origin);
         assert!(w.ents[id].origin.distance(vec3(400., 300., 0.)) < 8.);
+    }
+
+    #[test]
+    fn a_character_warped_to_a_node_faces_its_way_and_a_new_body_leaves_no_old_gun() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "", None);
+        let rotation = Quat::from_rotation_z(135f32.to_radians());
+        // As a map gives it: the direction is only a key.
+        let mark = w.add_named(Ent { name: "mark".into(), class: "info_pathnode".into(), origin: vec3(28., 1488., 0.), ..Default::default() });
+        w.ents[mark].keys.insert("angle".into(), "135".into());
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "warpto", &[Value::Str("mark".into())]);
+        run(&mut w, &mut assets, None, 0.2);
+        assert!((w.ents[id].actor.as_ref().unwrap().facing - 135.).abs() < 0.1);
+        assert!((w.ents[id].rotation * Vec3::X).distance(rotation * Vec3::X) < 0.01);
+        assert_eq!(w.ents[id].origin.truncate(), glam::vec2(28., 1488.));
+
+        let held = w.add_named(Ent { name: "gun".into(), class: "weapon".into(), ..Default::default() });
+        w.ents[id].actor.as_mut().unwrap().carried = Some(held);
+        let other = Rc::new(Rig::fixture(&[("idle", 4)]));
+        w.rigs.insert("models/other.tik".into(), Some(other));
+        assert!(change_body(&mut w, &mut assets, id, "other.tik"));
+        assert!(w.ents[held].removed);
     }
 
     #[test]

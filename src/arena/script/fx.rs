@@ -139,6 +139,67 @@ pub fn burst_sized(world: &mut World, assets: &mut Assets, path: &str, at: Vec3,
     }
 }
 
+/// A transporter's beam on a character: its shader, drawn over the body.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransportBeam {
+    pub shader: String,
+    begun: f32,
+    /// How long it takes to gather, and then to clear.
+    gathers: f32,
+    clears: f32,
+}
+
+impl TransportBeam {
+    /// How strong it is at `now`: it gathers over the effect's first stage and clears over its
+    /// second.
+    pub fn strength(&self, now: f32) -> f32 {
+        let t = now - self.begun;
+        let up = if self.gathers > 0. { t / self.gathers } else { 1. };
+        let down = if self.clears > 0. { (self.gathers + self.clears - t) / self.clears } else { 0. };
+        up.min(down).clamp(0., 1.)
+    }
+}
+
+/// Seconds a body takes to give way to the beam at its strongest (assumed; the game swaps them at
+/// once).
+const BODY_SWAP: f32 = 0.1;
+
+/// `displayeffect what kind`: a transporter or a fade, as the gameplay database's object of the two
+/// names together gives it (gamex86.dll `0x101e25a4`). `EffectTime` is how long the beam gathers,
+/// with its sparkle and sound; then the body is there, or gone, and the beam clears over
+/// `TransportTime`. A fade takes `FadeTime`. The animation, `Immobilize` and `HideFeatures` aren't
+/// done.
+pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &str, kind: &str) {
+    let what = what.trim().to_ascii_lowercase();
+    let coming = match what.as_str() {
+        "transportin" | "fadein" => true,
+        "transportout" | "fadeout" => false,
+        _ => return,
+    };
+    let kind = if kind.trim().is_empty() { "federation" } else { kind.trim() };
+    let Some(def) = world.gameplay.object(&format!("{what}{kind}")).cloned() else { return };
+    let (now, number) = (world.time, |key: &str| def.number(key).unwrap_or(0.).max(0.));
+    let (from, to) = if coming { (0., 1.) } else { (world.ents[id].alpha.unwrap_or(1.), 0.) };
+    if what.starts_with("fade") {
+        world.ents[id].alpha_fade = Some((from, to, now, number("FadeTime")));
+        return;
+    }
+    let (gathers, clears) = (number("EffectTime"), number("TransportTime"));
+    let e = &mut world.ents[id];
+    e.alpha_fade = Some((from, to, now + (gathers - BODY_SWAP).max(0.), BODY_SWAP));
+    let shader = def.text("ShaderName").unwrap_or("transport").to_ascii_lowercase();
+    e.beam = Some(TransportBeam { shader, begun: now, gathers, clears });
+    let at = world.middle_of(id);
+    let sound = def.text("SoundName").and_then(|name| alias(&world.ents[id].actor.as_ref()?.rig.aliases, name));
+    if let Some(sound) = sound {
+        world.events.push(Event::Sound(sound_path(&sound), at));
+    }
+    let Some(rig) = def.text("EffectName").and_then(|model| super::acting::rig_for(world, assets, model)) else { return };
+    let sparkle = world.add_named(super::world::Ent { class: "effect".into(), origin: at, start_origin: at, solid: false, ..Default::default() });
+    super::acting::give_body(world, assets, sparkle, rig, 1., None);
+    world.ents[sparkle].over_at = Some(now + gathers);
+}
+
 /// A number in a temporary model's settings: fixed, or picked at random each time.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Pick {
@@ -1276,5 +1337,28 @@ mod tests {
         spawn_particles(&mut w, &spawn, Frame { at: Vec3::ZERO, axes: Quat::IDENTITY, size: 3. }, None, false, None);
         let p = &w.fx.particles[0];
         assert_eq!((p.scale, p.at.x, p.velocity.x), (6., 9., 30.));
+    }
+
+    #[test]
+    fn a_transporter_and_a_fade_take_the_times_their_data_gives() {
+        let mut world = World::default();
+        let mut assets = Assets::fixture();
+        world.gameplay = Rc::new(crate::arena::gameplay::Gameplay::parse(
+            "OBJECT TransportInBorg DisplayEffects\n{\n float EffectTime 1\n float TransportTime 2\n string ShaderName transport-borg\n}\nOBJECT FadeInSlow DisplayEffects\n{\n float FadeTime 2.5\n}\n",
+        ));
+        let id = world.add_named(super::super::world::Ent { alpha: Some(0.), ..Default::default() });
+        display_effect(&mut world, &mut assets, id, "TransportIn", "Borg");
+        let beam = world.ents[id].beam.clone().unwrap();
+        assert_eq!(beam.shader, "transport-borg");
+        let strengths = [0., 0.5, 1., 2., 3., 9.].map(|t| beam.strength(t));
+        assert_eq!(strengths, [0., 0.5, 1., 0.5, 0., 0.]);
+        let (from, to, start, time) = world.ents[id].alpha_fade.unwrap();
+        assert_eq!((from, to), (0., 1.));
+        assert!((start + time - 1.).abs() < 1e-4, "the body is there once the beam has gathered");
+
+        display_effect(&mut world, &mut assets, id, "FadeIn", "Slow");
+        assert_eq!(world.ents[id].alpha_fade, Some((0., 1., 0., 2.5)), "m10l1's informant uncloaks");
+        display_effect(&mut world, &mut assets, id, "FadeIn", "Nonsense");
+        assert_eq!(world.ents[id].alpha_fade, Some((0., 1., 0., 2.5)));
     }
 }

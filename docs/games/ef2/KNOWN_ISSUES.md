@@ -21,7 +21,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
-| Transporter effect | The beam is drawn over the fading character with the game's `transport` shaders; which shader a kind (`Federation`, `Idryll`...) uses is matched by name, and the beam sound and particles aren't played |
+| Transporter effect | Times, shader, sparkle and sound come from the gameplay database (December 2026). The character's own beaming animation isn't played, and it can still move while it beams |
 
 ## Found driving the real game loop (November 2026)
 
@@ -455,3 +455,9 @@ Each level note has its own status section with what its staged check showed.
 - Not done: `drunk` projectiles fly straight, and an explosion with `radiusdamage` but no `radius`
   (lurker, chewer) harms only what the projectile hit. What the game takes as the radius then isn't
   known.
+- Fixed (December 2026): a character whose `model` a scene changed kept its old body as well, still in
+  its last pose, inside the new one: Munro's hazard suit came through the back of his Romulan disguise
+  in m10l1 and m10l2a. Eight levels' scenes change a model. The gun its old body held stayed too.
+- Fixed (December 2026): `displayeffect FadeIn`/`FadeOut` did nothing, so m10l1's informant, made
+  invisible for her entrance, was missing from the whole conversation.
+- Fixed (December 2026): `warpto` a path node left a character facing the way it had been.

@@ -2083,6 +2083,9 @@ impl Scene {
     ) -> Vec<crate::arena::actors::LiveHandle> {
         let mut handles = Vec::new();
         let mut fresh_material = false;
+        // A change of model: the body it had would stay, still in its last pose, inside the new one.
+        let model = crate::arena::script::world::PLACED_BASE + id;
+        self.batches.retain(|b| b.live.is_none() || b.model != Some(model));
         let Some(bank) = &mut self.bank else { return handles };
         for &index in &rig.drawn {
             let surface = &rig.skeleton.surfaces[index];
@@ -2147,7 +2150,7 @@ impl Scene {
                 portal: false,
                 layers,
                 center: Vec3::ZERO,
-                model: Some(crate::arena::script::world::PLACED_BASE + id),
+                model: Some(model),
             });
         }
         if fresh_material {

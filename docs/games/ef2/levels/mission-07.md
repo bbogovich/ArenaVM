@@ -5,7 +5,7 @@
 | Maps | 5, played in a fixed order with no branches |
 | Reached from | [`m6-exterior`](m6-exterior.md), the end of [Mission 6](mission-06.md) |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md) |
-| ArenaVM status | Not played through. `m7l2a` and `m7l2b` reached their exits in `--arena-visit-check`. `m7l1a`, `m7l1b` and `m7l2c` each have a gate that cannot open in ArenaVM: two depend on death threads set by script `killthread` calls, which ArenaVM ignores, and one is in a function that does not compile. |
+| ArenaVM status | Not played through. `m7l2a` and `m7l2b` reached their exits in `--arena-visit-check`. `m7l1a`'s last part works in staged runs, through to `m7l1b`. `m7l1b` and `m7l2c` were found to have gates that couldn't open, one of them because `killthread` was ignored; it no longer is, and they haven't been tried since. |
 
 ## Maps in order
 

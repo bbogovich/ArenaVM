@@ -402,6 +402,9 @@ pub struct Attached {
     pub playing: String,
 }
 
+/// The bone a character's weapon rides on.
+pub const WEAPON_BONE: &str = "tag_rhand";
+
 impl Attached {
     /// `attachmodel model bone [scale targetname detach_at_death removetime fadeintime
     /// fadeoutdelay fadetime offset angles]` (gamex86.dll `0x104d9680`). The times and the
@@ -448,6 +451,11 @@ impl Actor {
         } else if name == "removeattachedmodel" {
             // Its entity goes when `acting` finds nothing uses it.
             self.attached.retain(|a| !args.first().is_some_and(|bone| a.bone.eq_ignore_ascii_case(bone)));
+            // The game takes off whatever rides that bone (gamex86.dll `0x101d7900`), so this is how
+            // scenes take the gun from a hand. With a third word only that model goes.
+            if args.first().is_some_and(|bone| bone.eq_ignore_ascii_case(WEAPON_BONE)) && args.len() < 3 {
+                self.weapon = "none".into();
+            }
         } else if name == "attachanim" {
             let [clip, bone, ..] = args else { return true };
             for attached in self.attached.iter_mut().filter(|a| a.bone.eq_ignore_ascii_case(bone)) {
@@ -1080,6 +1088,11 @@ mod tests {
         assert!(actor.flag_command("setActorFlag", &words(&["InAlcove", "0"])));
         assert!(!actor.flag("inalcove"), "0 clears it, and names are not case-sensitive");
         assert!(actor.flag_command("notifyothersatdeath", &[]));
+        actor.weapon = "rifle".into();
+        actor.flag_command("removeattachedmodel", &words(&["tag_lhand"]));
+        assert_eq!(actor.weapon, "rifle");
+        actor.flag_command("removeattachedmodel", &words(&["tag_rhand"]));
+        assert_eq!(actor.weapon, "none", "a scene takes the gun from its hand");
         assert!(actor.flag("notifyothersatdeath"), "no argument sets it");
         actor.flag_command("setturretmode", &words(&["1"]));
         actor.flag_command("disable", &words(&["1"]));

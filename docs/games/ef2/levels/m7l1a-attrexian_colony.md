@@ -6,7 +6,7 @@
 | Reached from | [`m6-exterior`](m6-exterior.md), at the end of mission 6 |
 | Leads to | [`m7l1b-attrexian_colony`](m7l1b-attrexian_colony.md), by a `trigger_changelevel` in the sewer under the street |
 | Script | `maps/m7l1a-attrexian_colony.scr`, with `maps/m7/m7l1a_dialog.scr` and the global scripts |
-| ArenaVM status | Not playable to the end: the quad alien's death thread is set by the script, which ArenaVM ignores, so the way into the sewer never opens. |
+| ArenaVM status | Its last part works in staged runs, from the quad's arrival to the next level. Not played through from the start. |
 
 ## What happens
 
@@ -67,10 +67,11 @@ quad (`alien-type3-quad.tik`). Many fly in from `func_spawn` launchers via `glob
   `globalCommon_OnDamage` (waiting for something to be used or shot). The check visits the nearest
   trigger each time, so it took the level out of story order; it showed **AssistAttrexians**, marked
   **FollowAttrexianToSewer** done at 51 s, and reached the gate dialog (**GainAccess**) last.
-- The quad's death thread is set by `$citySewer_QuadAlienReal.killthread( ... )`, which ArenaVM
-  ignores. The script suggests that killing the quad therefore never shows the pipe fracture, so the
-  street never opens and the exit cannot be reached. The same ignored call is used for the civilians'
-  `attrexian_killThread` and the man-trap aliens' `checkCityManTrapAliensKilled`.
+- December 2026, staged on the real game loop (the player placed there, unable to die): the scene where
+  the quad kills the guide and its crash into the street both play; shot dead, it shows **EnterSewer**.
+  In another run, with its death thread started by hand, shooting the pipe's fracture opened the
+  street and the way down led to `m7l1b`. An older version of this note said `killthread` was ignored
+  and the exit couldn't be reached.
 - At the time of that check `followcombatrange`, `setbloodmodel`, `endpath`, `key`, `openportal`,
   `playerviewangles`, `watch` and `weather` were counted as not implemented (`weather` has been since).
 - Not tested by hand.
