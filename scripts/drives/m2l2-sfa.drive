@@ -13,17 +13,8 @@ fire 3
 wait 4
 fire 2
 go 3488 428
-fire 2
-wait 6
-fire 2
-wait 3
-fire 2
-wait 3
-fire 2
-wait 3
-fire 2
-wait 3
-fire 2
+# No pauses: one of the second wave may take the crate at the far end, and shows himself only now and then.
+fire 28
 # Korban opens the door and a second wave beams in behind, then he finds the vent.
 go 3488 124
 fire 2

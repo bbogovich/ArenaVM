@@ -353,6 +353,10 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a script function that declared a name twice got two variables, the second one empty,
   so parameters declared again lost their values: the routing puzzle never saw its signal, and
   `disconnectAllPathNodesInGrid` (m7l1a, m11l3b) and m10l2a's crate beam-in ran with nothing.
+- Fixed (December 2026): `spawn` given a model's file in place of a kind of entity made an empty entity.
+  Seen in captures since: m11l3b's serpent dying, the lurkers round Chell when m3l2's timer runs out, and
+  the sparks and explosions of m8l1a's crash. m5l2c's replacement cannons are made (from the trace only).
+  Not seen: the smoke of damaged flyers (`global_flyin`) and secret2's fighter blowing up.
 - Fixed (December 2026): `isActorAlive` always answered no, so scripts took living characters for dead
   (m10l1's hound conversation, m11l3a's quads and turrets, m11l3b's taunting leader), and
   `disconnectPathnodes` / `connectPathnodes` did nothing (m2l2's locked door, m6 deck 8's catwalk,

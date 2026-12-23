@@ -868,7 +868,12 @@ pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
         return;
     }
     match rig_for(world, assets, &model) {
-        Some(rig) => give_body(world, assets, id, rig, 1., None),
+        Some(rig) => {
+            if rig.is_actor() && world.ents[id].class == "script_model" {
+                world.ents[id].class = "actor".into();
+            }
+            give_body(world, assets, id, rig, 1., None);
+        }
         None => show_prop(world, id),
     }
 }
@@ -1828,8 +1833,12 @@ impl World {
         found.sort_by(|a, b| a.1.distance_squared(eye).total_cmp(&b.1.distance_squared(eye)));
         found
             .into_iter()
-            .find(|(id, p)| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(*id))
-            .map(|(_, p)| p)
+            .find_map(|(id, chest)| {
+                // One firing over cover shows only his head.
+                let head = self.ents[id].actor.is_some().then_some(chest + Vec3::Z * 20.);
+                let clear = |p: &Vec3| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(id);
+                [Some(chest), head].into_iter().flatten().find(clear)
+            })
     }
     /// For drives: the point to aim at on the entity named `name` (a script's `targetname`, without
     /// the `$`): the middle of the posed model drawn for it, or else the centre of the box a shot
@@ -2433,6 +2442,27 @@ mod tests {
         assert!(!alive(&mut w, &mut assets, "patrol6"));
     }
 
+    #[test]
+    fn a_model_can_be_spawned_by_its_file() {
+        let (mut w, mut assets) = world();
+        w.rigs.insert("models/char/snake.tik".into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        let words = ["char/Snake.tik", "origin", "10 20 30", "angles", "0 90 0", "scale", "1.7"].map(|word| Value::Str(word.into()));
+        let reply = Binding { world: &mut w, assets: &mut assets }.command(None, None, "spawn", &words);
+        let Reply::Value(Value::Entity(id)) = reply else { panic!("an entity") };
+        let e = &w.ents[id];
+        assert_eq!(e.origin, vec3(10., 20., 30.));
+        let actor = e.actor.as_ref().expect("a body");
+        assert!((actor.facing - 90.).abs() < 0.01);
+        assert_eq!(e.key("scale"), Some("1.7"));
+        // Scripts stand an empty model where something can be scanned (`globalArchetype_Setup`).
+        let mut thing = Rig::fixture(&[("idle", 1)]);
+        thing.classname = "script_model".into();
+        w.rigs.insert("models/fx/fx-dummy.tik".into(), Some(Rc::new(thing)));
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let Reply::Value(Value::Entity(id)) = binding.command(None, None, "spawn", &[Value::Str("fx/fx-dummy.tik".into())]) else { panic!("an entity") };
+        binding.command(None, Some(id), "archetype", &[Value::Str("DoorPanel".into())]);
+        assert_eq!(w.ents[id].key("archetype"), Some("DoorPanel"));
+    }
     #[test]
     fn a_kind_of_character_is_removed_by_its_definitions_name() {
         let (mut w, mut assets) = world();

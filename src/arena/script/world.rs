@@ -2527,6 +2527,15 @@ impl World {
             ent.keys.insert(key, value);
             i += 2;
         }
+        // A model may stand where the kind of entity goes: `spawn( "fx/fx-dummy.tik", … )`.
+        if ent.class.to_ascii_lowercase().ends_with(".tik") {
+            ent.keys.insert("model".into(), std::mem::replace(&mut ent.class, "script_model".into()));
+        }
+        if ent.keys.contains_key("model") {
+            if let Some(angles) = ent.key("angles").and_then(crate::interaction::vector) {
+                ent.rotation = turn(angles);
+            }
+        }
         self.add(ent)
     }
 }
@@ -2716,7 +2725,7 @@ impl Binding<'_> {
                 return done;
             }
             // What a scan says of it: its object in the gameplay database.
-            "archetype" if self.world.ents[id].actor.is_none() => {
+            "archetype" if self.world.ents[id].actor.as_ref().is_none_or(|a| !a.rig.is_actor()) => {
                 self.world.ents[id].keys.insert("archetype".into(), text(a));
                 return done;
             }

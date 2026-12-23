@@ -68,8 +68,9 @@ The game's last fight, in two parts, in a lava chamber.
   leading slash, which ArenaVM kept, so it found none of his clips. Seen since in captures: his
   scenes, shots wearing him down to 1 health and the scene that follows, and the serpent's fight
   into its second stage (surfacing, rockets, going under, crabs, the scene between stages). The
-  player couldn't die in these tests, and stood where they were put. Not seen: the serpent's
-  death and the closing scene; the level hasn't been played through.
+  player couldn't die in these tests, and stood where they were put. The serpent has been
+  beaten twice (about 90 seconds each, aim help on), and its death and the change to `m12-end` follow.
+  The level hasn't been played through.
 - What had stopped the fight: hidden characters didn't think, so the serpent, which its script
   hides, never surfaced; its `WatchEntity` moves never ended; it sank to the floor of the lava
   though its definition says it can `fly`; and `removeActorsNamed` did nothing, so crabs bit the
