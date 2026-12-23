@@ -1528,7 +1528,7 @@ impl World {
                 self.start_thread(&thread, Some(id));
                 // One with no time to hold for is worked on its own screen, which its thread puts
                 // up; the script then says how it went.
-                if self.plays_puzzles && !thread.is_empty() && self.ents[id].key("puzzleobject_timetouse").is_none_or(|t| t.trim().parse::<f32>().unwrap_or(0.) <= 0.) {
+                if self.plays_puzzles && !thread.is_empty() && self.held_for(id).is_none() {
                     self.ents[id].keys.insert("puzzle_done".into(), "playing".into());
                     return;
                 }
@@ -1581,7 +1581,15 @@ impl World {
         !self.huds.is_empty() && self.ents.iter().any(|e| !e.removed && e.keys.get("puzzle_done").is_some_and(|d| d == "playing"))
     }
     fn puzzle_time(&self, id: usize) -> f32 {
-        self.ents[id].key("puzzleobject_timetouse").and_then(|t| t.trim().parse::<f32>().ok()).filter(|t| *t > 0.).unwrap_or(3.)
+        self.held_for(id).unwrap_or(3.)
+    }
+    /// How long a puzzle has to be held to be solved, if holding is all it asks. `becomeModBarInSkill`
+    /// makes that so up to a skill, for 2 seconds if it had no time (gamex86.dll `0x102d4b7c`):
+    /// m7l1b's script puts up no screen on Easy.
+    fn held_for(&self, id: usize) -> Option<f32> {
+        let number = |key: &str| self.ents[id].key(key).and_then(|t| t.trim().parse::<f32>().ok());
+        let easy = number("becomemodbarinskill").is_some_and(|s| self.skill <= s);
+        number("puzzleobject_timetouse").filter(|t| *t > 0.).or(easy.then_some(2.))
     }
     /// Set the skill level (0 easy to 3 very hard, the setting `skill` the New Game screen sets):
     /// the gameplay database's `SkillLevel-PlayerDamage` scales the harm the player takes.
@@ -2738,7 +2746,7 @@ impl Binding<'_> {
                 return done;
             }
             // Kept under the names the map's own keys use, so placed puzzles read the same.
-            "puzzleobject_itemtouse" | "puzzleobject_timetouse" | "puzzleobject_solvedthread" | "puzzleobject_itemusedthread"
+            "becomemodbarinskill" | "puzzleobject_itemtouse" | "puzzleobject_timetouse" | "puzzleobject_solvedthread" | "puzzleobject_itemusedthread"
             | "puzzleobject_canceledthread" | "puzzleobject_failedthread" | "puzzleobject_timerhudname" => {
                 let e = &mut self.world.ents[id];
                 e.keys.retain(|k, _| !k.eq_ignore_ascii_case(name));
@@ -3850,6 +3858,13 @@ mod tests {
         assert_eq!(w.start_threads.len(), 1);
         Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "puzzleobject_canceled", &[]);
         assert!(w.puzzle_open(id));
+        // On a skill it is made easier in, holding is all it takes too.
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "becomemodbarinskill", &[Value::Float(0.)]);
+        for (skill, held) in [(1., None), (0., Some(2.))] {
+            w.skill = skill;
+            assert_eq!(w.held_for(id), held);
+        }
+        w.ents[id].keys.remove("becomemodbarinskill");
         // With the setting off, holding solves it.
         w.plays_puzzles = false;
         w.tick_puzzle(1., Vec3::ZERO, true, true, None);

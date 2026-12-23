@@ -123,20 +123,8 @@ go 1152 1760
 weapon 3
 fire 24
 report 40
-go 1152 1500
-fire 6
-go 1400 1760
-fire 6
-go 1152 1960
-fire 6
-go 900 1760
-fire 6
-go 1152 1760
-fire 6
-report 40
 # The simulation ends: the holodeck fades in and the player stands in it - Picard waits at the exit.
-# Back to the middle first: the hall can be won early, and the steps left over walk off it.
-free
+free 60
 # Through the middle of the exit door: its open leaves leave y 4136 to 4216.
 go 480 4176
 go -160 4176 scene

@@ -363,7 +363,9 @@ Each level note has its own status section with what its staged check showed.
   lifts and holodeck left the player facing the wrong way. Unit tested only.
 - Also since December 2026, not looked at in play: `threadname`, `terminate`, `killclass( "Actor" )` (m10l2a's
   briefing), `getvelocity`/`setvelocity` (flyers landing), `rotateTo`/`rotateYUpTo` (the short way: assumed).
-- Not done: `not_allowed_to_kill`, `becomeModBarInSkill` (an easier puzzle on Easy, m7l1b and m7l2b),
+- Fixed (December 2026): on Easy, m7l1b's generator could never be worked, so the level couldn't be finished
+  (`becomeModBarInSkill`). Holding the tricorder on it for 2 seconds does it there, as in the original.
+- Not done: `not_allowed_to_kill`,
   `scriptSlave_explode` (m3l1a's secret), `setEnemyTargeted`, `setTargetType`, puzzle `key`.
 - Fixed (December 2026): `spawn` given a model's file in place of a kind of entity made an empty entity.
   Seen in captures since: m11l3b's serpent dying, the lurkers round Chell when m3l2's timer runs out, and
