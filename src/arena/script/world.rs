@@ -846,6 +846,23 @@ impl World {
         let drawn = e.model.or_else(|| e.map_index.map(|index| PLACED_BASE + index));
         Some((e.origin, drawn))
     }
+    /// What each `portal_surface` (a viewscreen) shows: its place, and the place and direction of the
+    /// `portal_camera` it targets now. A camera looks at its own target, or else along its angles.
+    pub fn portal_links(&self) -> Vec<(Vec3, Vec3, Vec3)> {
+        let named = |name: &str, camera: bool| self.ents.iter().find(|e| !e.removed && !name.is_empty() && e.name.eq_ignore_ascii_case(name) && (!camera || e.class == "portal_camera"));
+        let link = |e: &Ent| {
+            let camera = named(&e.target, true)?;
+            let aim = named(&camera.target, false).map(|t| t.origin - camera.origin).and_then(Vec3::try_normalize);
+            // A direction can lack its last figure (m8l2a's is `0 90.180`).
+            let angles = camera.key("angles").map(|a| a.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
+            let along = match angles.as_deref() {
+                Some([pitch, yaw]) => Quat::from_rotation_z(yaw.to_radians()) * Quat::from_rotation_y(pitch.to_radians()) * Vec3::X,
+                _ => camera.rotation * Vec3::X,
+            };
+            Some((e.start_origin, camera.origin, aim.unwrap_or(along)))
+        };
+        self.ents.iter().filter(|e| e.class == "portal_surface").filter_map(link).collect()
+    }
     /// The view mode showing: night vision, or else the tricorder's.
     pub fn shown_view_mode(&self) -> &str {
         if self.night_vision {
@@ -3411,6 +3428,22 @@ mod tests {
         w.player = w.add(ent("player"));
         w
     }
+    #[test]
+    fn a_viewscreen_shows_the_camera_it_was_last_given() {
+        let mut w = World::default();
+        let ent = |name: &str, class: &str, target: &str, origin: Vec3| Ent { name: name.into(), class: class.into(), target: target.into(), origin, start_origin: origin, rotation: Quat::IDENTITY, ..Default::default() };
+        w.add_named(ent("screen", "portal_surface", "ships", vec3(1., 0., 0.)));
+        w.add_named(ent("ships", "portal_camera", "mark", vec3(0., 100., 0.)));
+        w.add_named(ent("mark", "info_notnull", "", vec3(0., 50., 0.)));
+        let krindo = w.add_named(ent("krindo", "portal_camera", "", vec3(9., 9., 9.)));
+        w.ents[krindo].keys.insert("angles".into(), "0 90.180".into());
+        assert_eq!(w.portal_links(), [(vec3(1., 0., 0.), vec3(0., 100., 0.), vec3(0., -1., 0.))]);
+        w.ents[0].target = "krindo".into();
+        let (_, at, way) = w.portal_links()[0];
+        assert_eq!(at, vec3(9., 9., 9.));
+        assert!(way.distance(Vec3::Y) < 0.01, "{way}");
+    }
+
     #[test]
     fn a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to() {
         let mut w = world();

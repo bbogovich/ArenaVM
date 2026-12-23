@@ -323,6 +323,10 @@ Each level note has its own status section with what its staged check showed.
   a player who came near: its own explosion hurt it, and that set it off again. An explosion a script placed now
   sets each thing off once; shots still do every time (assumed: how the original stops it wasn't found).
   `allowattackfromotherscriptobjects ( 0 )` (m5l2a's turret triggers) keeps such harm off altogether.
+- Fixed (December 2026): viewscreens that show another camera (`portal_surface`, `portal_camera`, the script's
+  `target` and `locatecamera`) were black. Seen working: the Romulan general in m12-end, Krindo in m6l0-attack,
+  Inigor in m8l2a. Their view has no sky, sprites or fog; `roll` is ignored and the picture kept upright (assumed).
+  m5l2c's two and the bridge between missions haven't been watched.
 - Fixed (December 2026): effects that brighten what is behind them (`GL_DST_COLOR GL_ONE`: plasma balls and their
   bursts) stayed at full strength until they vanished; they now fade as they are told to (by their colour, assumed).
   The m9l2 rig's shots still white out the view for a moment when they burst on the player; not compared with the

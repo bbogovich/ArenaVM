@@ -101,7 +101,7 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (read only).
 |---|---|
 | Head meshes | Named characters use their own heads through `replacesurface` (0.5.2). |
 | Faces | Facial morphs, lip-sync, blinking and head turns run (Phase 6). Spoken lines show as subtitles. Speech is not positioned in the room. |
-| Cinematics | `.cin` files play with their cast, cameras, cuts and fades. Viewscreens that show a character stay black (`m12-end`). |
+| Cinematics | `.cin` files play with their cast, cameras, cuts and fades. Viewscreens show the character on the other end (December 2026). |
 | State machines | Run, including `MS_Team.st` follow and fight. Behaviours with no stand-in hold position; for these characters that is `movefromconeoffire` (getting out of the player's line of fire). `ANY_ENEMIES_NEARBY` is always false. `IN_PLAYER_CONE_OF_FIRE` and `OTHER_DIED` follow the game DLL's rules (November 2026, see [DLL_GAP_ANALYSIS.md](DLL_GAP_ANALYSIS.md)). |
 | Teammate weapons | Shots are instant lines from about chest height at a fixed 50% accuracy; arms don't aim up or down. |
 | Health | Taken from the TIKI `health` key or the map entity, else 100 (`actors/mod.rs`). The `gameplay.gdb` values (1000 for the Hazard Team) are not read, so teammates without a TIKI `health` have 100 in ArenaVM. Whether the original applies the gdb value is inferred from `processgameplaydata` in the aidata TIKIs, not checked. |

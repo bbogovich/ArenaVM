@@ -80,7 +80,7 @@ No secret on this deck.
   the player longer than the check's 45-second idle limit.
 - Nothing after the opening scene has been checked. Visit 4's Telsia conversation and visit 8's
   deck choice are branching dialogue, which now runs but hasn't been checked here.
-- Viewscreens that show another camera stay black (known gap).
+- Viewscreens show what their camera sees (fixed December 2026; seen in m12-end and m6l0-attack, not yet here).
 
 ## Sources
 

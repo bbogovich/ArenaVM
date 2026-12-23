@@ -11,6 +11,10 @@ use macroquad::camera::Camera;
 
 pub(super) struct Portal {
     pub surface: usize,
+    /// Where its `portal_surface` marker is, which is how a script's links know it.
+    marker: Vec3,
+    /// The place of the brush model it is part of.
+    base: Vec3,
     model: usize,
     center: Vec3,
     normal: Vec3,
@@ -183,7 +187,9 @@ pub(super) fn load(
             .entities
             .iter()
             .find(|e| e.get("model").is_some_and(|s| s == &format!("*{model}")));
+        // Elite Force II's brush models are stored where they stand; Alice's about their origin.
         let base = owner
+            .filter(|_| crate::games::active().id == crate::games::GameId::Alice)
             .and_then(|e| e.get("origin"))
             .and_then(|s| vector(s))
             .unwrap_or(Vec3::ZERO);
@@ -224,7 +230,7 @@ pub(super) fn load(
             let Some(destination) = camera.get("origin").and_then(|s| vector(s)) else {
                 continue;
             };
-            let Some(aim) = map
+            let aim = map
                 .entities
                 .iter()
                 .find(|e| {
@@ -232,11 +238,14 @@ pub(super) fn load(
                         .is_some_and(|s| Some(s) == camera.get("target"))
                 })
                 .and_then(|e| e.get("origin"))
-                .and_then(|s| vector(s))
-            else {
-                continue;
+                .and_then(|s| vector(s));
+            let forward = match aim {
+                Some(aim) => (aim - destination).normalize_or_zero(),
+                // Elite Force II's cameras can be aimed by their angles alone. What the camera
+                // is linked to while playing replaces this (`link_camera_portals`).
+                None if crate::games::active().id != crate::games::GameId::Alice => Vec3::X,
+                None => continue,
             };
-            let forward = (aim - destination).normalize_or_zero();
             (destination, forward) };
             if normal.length_squared() < 0.9 || forward.length_squared() < 0.9 {
                 continue;
@@ -268,6 +277,8 @@ pub(super) fn load(
             portals.push(Portal {
                 cat, actor: None,
                 surface,
+                marker: marker.and_then(|e| vector(e.get("origin")?)).unwrap_or(center + base),
+                base,
                 model,
                 center,
                 normal,
@@ -365,6 +376,15 @@ impl Scene {
     pub fn set_reflection(&mut self, extra: Vec<(usize, Vec3, Quat)>, hide: Vec<usize>) {
         for portal in self.camera_portals.iter_mut().filter(|p| p.mirror) { portal.extra=extra.clone(); portal.hide=hide.clone(); }
     }
+    /// Point the apertures at the cameras a script has linked them to: each marker's place, with
+    /// where its camera is and the way it looks.
+    pub fn link_camera_portals(&mut self, links: &[(Vec3, Vec3, Vec3)]) {
+        for (marker, at, forward) in links {
+            for portal in self.camera_portals.iter_mut().filter(|p| !p.mirror && p.marker.distance_squared(*marker) < 1.) {
+                (portal.destination, portal.forward) = (*at, *forward);
+            }
+        }
+    }
     /// Prepare visible, one-level portal views before beginning the main frame's
     /// transparency queue. No main-view sky, lights or camera state is inherited.
     pub fn prepare_camera_portals(
@@ -411,7 +431,14 @@ impl Scene {
                 target.texture.set_filter(FilterMode::Linear);
                 portal.target = Some(target);
             }
-            let source = origin + rotation * portal.center;
+            // Elite Force II's cameras stand where the marker does, put onto the surface; its
+            // centre is what Alice's levels were checked with.
+            let pivot = if portal.mirror || crate::games::active().id == crate::games::GameId::Alice {
+                portal.center
+            } else {
+                portal.marker - portal.base - portal.normal * (portal.marker - portal.base - portal.center).dot(portal.normal)
+            };
+            let source = origin + rotation * pivot;
             let (eye, direction, up, plane, pvs) = if portal.mirror {
                 let normal = rotation * portal.normal;
                 let reflect = |v: Vec3| v - 2. * normal * v.dot(normal);
@@ -453,8 +480,8 @@ impl Scene {
                 stats: DrawStats::default(),
             };
             let reflected:Vec<_> = transforms.iter().filter(|t| !portal.mirror || !portal.hide.contains(&t.0)).cloned().chain(portal.extra.iter().cloned()).collect();
-            for b in self.batches.iter_mut().filter(|b| !b.sky) {
-                let t = b.model.and_then(|model| reflected.iter().find(|t| t.0 == model));
+            for b in self.batches.iter_mut().filter(|b| !b.sky && !b.overlay) {
+                let t = b.model.and_then(|model| if portal.mirror { reflected.iter().find(|t| t.0 == model) } else { find_transform(&reflected, model) });
                 if b.model.is_some() && t.is_none() {
                     continue;
                 }

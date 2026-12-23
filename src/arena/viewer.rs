@@ -1227,9 +1227,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some((origin, marker)) = level.world.sky_view() {
             level.scene.set_sky_view(Some(origin), marker);
         }
-        crate::lighting::select(crate::arena::script::fx::lights(&level.world), eye, &level.scene.world);
         // A view mode with `useFullBright` (night vision) draws the world without its lighting.
         let fullbright = fullbright || level.world.full_bright();
+        // Viewscreens show what the camera they are linked to sees.
+        level.scene.link_camera_portals(&level.world.portal_links());
+        level.scene.prepare_camera_portals(&view, time, fullbright, &transforms);
+        crate::lighting::select(crate::arena::script::fx::lights(&level.world), eye, &level.scene.world);
         crate::render_fx::begin_view(&view, time, &level.scene.atmosphere, fullbright);
         level.scene.draw(eye, time, fullbright, false, &transforms);
         level.scene.draw(eye, time, fullbright, true, &transforms);
