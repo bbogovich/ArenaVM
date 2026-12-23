@@ -365,6 +365,7 @@ and stops.
 - Gravity paths (`info_grav_pathnode`) draw the player along or towards them: the torn hull of
   m6-deck8, m7l1b's great fans, m4l1a's decompressing hallway. Scripts turn them on and off and set
   their reach and strength. Someone running can get away from one; someone standing can't.
+- Terrain tiles (surface kind 5) draw and collide by the triangles the map lists for them; those it leaves out are holes.
 - Push triggers (`trigger_push`, `trigger_pushany`) push whoever their
   spawnflags let them (above). One
   with a `target` and no `speed` throws them in an arc that tops out at the target, as Quake 3's

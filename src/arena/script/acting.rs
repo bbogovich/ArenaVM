@@ -261,7 +261,10 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         world.ents[id].solid = false;
         super::fx::add_emitters(world, assets, &rig.emitters, super::fx::Owner::Ent(id));
     }
-    if rig.is_actor() && !actor.statemap.is_empty() {
+    // A character's model that the map puts up as a `script_model` is a prop its scripts pose: the
+    // dead of missions 3 and 4, and the lurkers in m5l2b's tubes. The class the map names is what it
+    // is, whatever its model's definition says.
+    if rig.is_actor() && !world.ents[id].is_script_object() && !actor.statemap.is_empty() {
         actor.ai = true;
         actor.brain = Some(Box::new(super::brain::Brain::new()));
         for (command, args) in &rig.server {
@@ -432,15 +435,16 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         "proj" => throw(world, assets, id, actor, &event.args),
         "melee" => {
             // `melee damage tag kind "width length height" knockback …` (gamex86.dll `0x100bef5c`):
-            // from the tag, or the middle of the body without one, and that far ahead. It goes the
-            // way the body faces rather than the way the tag points, and only for the enemy (both
-            // assumed). A hit runs the character's `meleehit` thread.
+            // from the tag, the way the tag points (the queen bug's mouth stoops to her prey), or from
+            // the middle of the body, the way it faces, without one; and that far ahead. It goes
+            // only for the enemy (assumed). A hit runs the character's `meleehit` thread.
             if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy).filter(|t| !world.ents[*t].removed) {
                 let e = &world.ents[id];
                 let ahead = e.rotation * Vec3::X;
                 // `origin` is between the feet, where the floor would stop it: that's the middle too.
                 let tag = event.args.get(1).filter(|t| !t.eq_ignore_ascii_case("origin")).and_then(|t| actor.bone(t));
                 let from = e.origin + tag.map_or(Vec3::Z * 48., |b| e.rotation * b.translation);
+                let ahead = tag.map_or(ahead, |b| ahead_of(e.rotation * b.rotation, ahead));
                 let size = event.args.get(3).map(|v| v.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>());
                 let (width, length, height) = match size.as_deref() {
                     Some([w, l, h]) => (*w, *l, *h),
@@ -449,6 +453,9 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
                 let feet = world.stance(target);
                 let body = (feet + super::brain::TARGET_BOX.0, feet + super::brain::TARGET_BOX.1);
                 let room = super::arsenal::swing_room(solid, from, ahead, length);
+                if std::env::var_os("ARENAVM_TRACE_SWING").is_some() {
+                    println!("swing {:7.2} #{id} {} {:?} from {from:.0} ahead {ahead:.2} room {room:.0} body {:.0} target {feet:.0}", world.time, world.ents[id].name, event.args, world.ents[id].origin);
+                }
                 if super::arsenal::swing_meets(from, ahead, room, width, height, body).is_some() {
                     // The kind is what the damage modifiers go by.
                     let kind = event.args.get(2).map(String::as_str).unwrap_or("");
@@ -473,13 +480,92 @@ fn apply_event(world: &mut World, assets: &mut Assets, id: usize, actor: &mut Ac
         }
         "morph" => actor.morph(first, number(1).map(|v| v / 100.)),
         "unmorph" => actor.unmorph(first),
+        // Harm to everyone near, the same all the way out: the big aliens' stomp and gore
+        // (gamex86.dll `0x100c1ee4`). It goes out from the creature, whatever tag it names; what it
+        // throws them isn't done.
+        "radiusattack" => {
+            let word = |i: usize| event.args.get(i).map_or("", |w| w.trim_matches('"'));
+            world.harms.push(super::quake::Harm {
+                at: world.middle_of(id),
+                by: Some(id),
+                damage: number(2).unwrap_or(0.),
+                radius: number(3).unwrap_or(0.),
+                means: word(1).to_ascii_lowercase(),
+                flat: number(5).is_some_and(|c| c != 0.),
+            });
+        }
+        // Harm to its enemy wherever they are, and an effect on them (`0x100c29e4`).
+        "damageenemy" => {
+            if let Some(target) = actor.brain.as_ref().and_then(|b| b.enemy).filter(|t| !world.ents[*t].removed) {
+                if let Some(effect) = event.args.get(1) {
+                    world.bursts.push((super::fx::model_path(effect.trim_matches('"')), world.middle_of(target)));
+                }
+                world.hurt_at(target, number(0).unwrap_or(0.), Some(id), "crush", None);
+            }
+        }
+        "spawnactor" => hatch(world, assets, solid, id, actor, &event.args),
         "useactorweapon" => actor.weapon = first.to_ascii_lowercase(),
         "giveactorweapon" => actor.weapons.push(first.to_owned()),
         "attachmodel" | "removeattachedmodel" | "attachanim" => {
             actor.flag_command(&event.command, &event.args);
         }
+        // Said to the entity as a script would, once its body is back in the world (`tick_all`).
+        command if said_to_itself(command) => {
+            world.clip_commands.push((id, event.command.clone(), event.args.clone()));
+        }
         _ => {
             super::fx::clip_event(world, assets, solid, id, actor, event);
+        }
+    }
+}
+
+/// The way a tag points, or `body`, the way its body faces, if it points nowhere.
+fn ahead_of(turned: Quat, body: Vec3) -> Vec3 {
+    (turned * Vec3::X).try_normalize().unwrap_or(body)
+}
+
+/// What a clip can tell its own entity that a script could have said as well.
+fn said_to_itself(command: &str) -> bool {
+    const SAID: &[&str] = &[
+        "hide", "show", "remove", "solid", "notsolid", "nodamage", "takedamage", "immortal", "alpha", "fadein", "fadeout", "fade", "displayeffect",
+        "setactorflag", "flags", "gotostage", "removeactorweapon",
+    ];
+    SAID.contains(&command)
+}
+
+/// `spawnactor model tag how_many attack width height offset [force add_height]`: a creature gives
+/// birth, as mission 5's bugs do (gamex86.dll `0x100e9084`, `0x100eab48`). The young come out
+/// `offset` ahead of the tag, unless something is in the way there, and with `attack` go for the
+/// player. With no offset the game sets them in a ring of 250 round their parent; no definition
+/// asks for that and it isn't done.
+fn hatch(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &Actor, args: &[String]) {
+    let [model, tag, ..] = args else { return };
+    let number = |i: usize| args.get(i).and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
+    let model = super::fx::model_path(model.trim_matches('"'));
+    let Some(rig) = rig_for(world, assets, &model) else { return };
+    let frame = super::fx::tag_frame(world, id, Some(actor), tag.trim_matches('"'));
+    let origin = frame.at + frame.axes * Vec3::X * number(6) + Vec3::Z * number(8);
+    let half = vec3(number(4), number(4), number(5) * 0.5);
+    let middle = origin + Vec3::Z * half.z;
+    if number(7) == 0. && solid.is_some_and(|s| s.sweep(middle, middle, half).start_solid) {
+        return;
+    }
+    let name = format!("{}_spawned", world.ents[id].name);
+    for _ in 0..number(2).max(1.) as usize {
+        let new = world.add_named(Ent {
+            name: name.clone(),
+            class: "actor".into(),
+            origin,
+            start_origin: origin,
+            rotation: world.ents[id].rotation,
+            solid: true,
+            triggerable: true,
+            ..Default::default()
+        });
+        world.ents[new].keys.insert("model".into(), model.clone());
+        give_body(world, assets, new, rig.clone(), 1., None);
+        if number(3) != 0. {
+            world.clip_commands.push((new, "attackplayer".into(), Vec::new()));
         }
     }
 }
@@ -1273,6 +1359,10 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         carry_attached(world, assets, id, &mut actor, hidden || !draw);
         world.ents[id].actor = Some(actor);
     }
+    for (id, command, args) in std::mem::take(&mut world.clip_commands) {
+        let args = args.iter().map(|a| a.trim_matches('"')).map(|a| a.parse().map_or_else(|_| Value::Str(a.to_owned()), Value::Float)).collect::<Vec<_>>();
+        let _ = Binding { world, assets }.command(None, Some(id), &command, &args);
+    }
     for (effect, at, toward, size) in std::mem::take(&mut world.spurts) {
         super::fx::burst_sized(world, assets, &effect, at, toward, size);
     }
@@ -1496,10 +1586,12 @@ pub(super) fn crowds(from: Vec3, to: Vec3, player: Vec3) -> bool {
 
 fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, dt: f32) -> Vec<ClipEvent> {
     // A hidden character's clips run on, or a machine waiting for one to end would wait for ever.
-    // Its events are dropped (assumed).
+    // Of its events only those that say what becomes of it count, as a lurker blown apart hides at
+    // once and is removed a frame on, and m9l2's scene shows a character its clip hid; what would be
+    // seen or heard is dropped (assumed).
     let mut events = actor.advance(dt);
     if world.ents[id].hidden {
-        events.clear();
+        events.retain(|e| said_to_itself(&e.command));
     }
     let origin = world.ents[id].origin;
     let mut arrived = false;
@@ -3140,6 +3232,30 @@ mod tests {
         let off = (actor.facing - to.y.atan2(to.x).to_degrees() + 180.).rem_euclid(360.) - 180.;
         assert!(off.abs() < 5., "faces its enemy: {off}");
         assert!(w.ents[id].origin.length() > 10., "and moves: {}", w.ents[id].origin);
+    }
+
+    #[test]
+    fn a_clip_can_hide_and_remove_its_own_body_and_a_prop_has_no_mind() {
+        use crate::arena::actors::rig::{ClipEvent, When};
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4), ("gib", 4)], "enemy", None);
+        let event = |when, command: &str| ClipEvent { when, command: command.into(), args: Vec::new(), block: None };
+        let actor = w.ents[id].actor.as_mut().unwrap();
+        let rig = Rc::get_mut(&mut actor.rig).expect("its own");
+        rig.clips.get_mut("gib").unwrap().events = vec![event(When::Entry, "hide"), event(When::Frame(2), "remove")];
+        command(&mut Binding { world: &mut w, assets: &mut assets }, id, "anim", &[Value::Str("gib".into())]);
+        run(&mut w, &mut assets, None, 0.05);
+        assert!(w.ents[id].hidden && !w.ents[id].removed);
+        run(&mut w, &mut assets, None, 0.5);
+        assert!(w.ents[id].removed);
+        // The same model put up by the map as a prop only does what it's told.
+        for (class, mind) in [("actor", true), ("script_model", false)] {
+            let mut rig = Rig::fixture(&[("idle", 4)]);
+            rig.server.extend([("classname".to_owned(), vec!["Actor".to_owned()]), ("statemap".to_owned(), vec!["x.st".to_owned()])]);
+            let id = w.add_named(Ent { class: class.into(), ..Default::default() });
+            give_body(&mut w, &mut assets, id, Rc::new(rig), 1., None);
+            assert_eq!(w.ents[id].actor.as_ref().unwrap().brain.is_some(), mind, "{class}");
+        }
     }
 
     #[test]

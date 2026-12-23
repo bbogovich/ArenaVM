@@ -6,7 +6,7 @@
 | Reached from | [`m4l1a-attrexian_station`](m4l1a-attrexian_station.md), through its `trigger_changelevel` |
 | Leads to | [`m4l2b-attrexian_station`](m4l2b-attrexian_station.md), by script (`end_level`) |
 | Script | `maps/m4l1b-attrexian_station.scr`, with `maps/m4/m4l1b_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played in the real loop from the opening lift to the control room (November 2026); the pod launch is not yet reached. The visit check reached the command-core fight but did not finish it. |
+| ArenaVM status | Played through to `m4l2b` by the drive route (December 2026), pod launch and command core included. |
 
 ## What happens
 
@@ -80,11 +80,11 @@ Command-core waves use `globalSpawnWave_Start` groups `commandCoreGroupOne..Four
   play through, past both hallway scenes, to the control room (route by
   `--arena-route-check`; the doorway into the control room's corridor is only about 64 wide at
   (7078, 3066), so a route through (7105, 3069) wedges on its jamb). The control-room scene
-  plays and `LaunchPod` shows at 84 s. Not established yet: how the player reaches the pod
-  launch trigger (`controlRoom_seq03_launchPod`, (8044, 3744, 2420), on the upper level). The
-  lift `controlRoomLift` (top at about z 2184, 72 above the control-room floor) was not climbed
-  onto from (7584, 3569), and its use trigger was not reached; the 35 s timer ran out. Next:
-  look at it with captures and `ARENAVM_TRACE_FEET` while `lift_activate` lowers it.
+  plays and `LaunchPod` shows at 84 s.
+- The drive route (`scripts/drives/m4l1b-attrexian_station.drive`) plays the whole level. The control room's lift
+  comes down within 20 s of the scene and is entered from the east, at (7584, 3752); its button is at
+  (7514, 3748). The pod's console is at (8044, 3744, 2420). The command core was won with the burst rifle; the
+  assault rifle ran out of ammunition there.
 
 ## Sources
 

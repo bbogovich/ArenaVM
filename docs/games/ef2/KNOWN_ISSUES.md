@@ -380,7 +380,7 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): hidden characters didn't think (in gamex86.dll `hide`, `0x101f1d00`, only stops
   the drawing); `WatchEntity` told to end with its clip didn't; `removeActorsNamed` (missions 3, 4, 7 and
   11) removed nobody; characters that can `fly` fell. Together they kept m11l3b's serpent from fighting.
-  Assumed: a hidden character's clip events are dropped.
+  Assumed: a hidden character's clip events are dropped, but for those that change the character itself.
 - Fixed (December 2026): m11l3b's Romulan leader wasn't drawn, as his TIKI names its clips' folder with a
   leading slash.
 - Fixed (December 2026): slow motion (`time_scale`, at the end of m11l3b) ran at full speed; `endpath` left
@@ -393,6 +393,22 @@ Each level note has its own status section with what its staged check showed.
   puzzle screens, put up the same way, came after (T-40).
 - Fixed (December 2026): a character's kind was the first `name` in its definition, which is the kind it is made
   from, so `notifyothersatdeath` told every Attrexian man rather than those of one kind. It is the last one.
+- Fixed (December 2026): holes in terrain were filled in. A tile's own triangle list leaves out what the map cut
+  away and alternates its diagonals; every tile was built whole instead, so unseen ground blocked places under
+  hills in some 20 maps. m11l1a's quadruped hung in the air inside its corridor and fought from behind its door;
+  it now drops, is shoved out as the doors burst, and charges.
+- Fixed (December 2026): what an animation tells its own character (`hide`, `remove`, `takedamage`, `gotostage`…)
+  was dropped, so a lurker blown apart stayed in the air, still spraying (m4l1b's rescue scene). `radiusattack`,
+  `damageenemy` and `spawnactor` did not exist: Idryll elites' special attack now hurts (seen in m8l1a). The
+  quadrupeds' and the bug females' uses have not been seen working yet. Not done: the knockback of the first two,
+  and `spawnactor`'s ring of places when it is given no offset.
+- Fixed (December 2026): a character's model that a map puts up as a prop (`script_model`: the dead official of
+  m4l1b's failure scene, m5l2b's lurkers in tubes) was given a mind and could wander off.
+- Open: in one m3l1a replay of eight, something lifted the player 150 units off the cargo bay floor near
+  (560, 758) and dropped them between crates at (615, 567), where they stayed boxed in. Not reproduced.
+- Open: the queen bug (m5l1b) swings the way her mouth points, as the original's code says, and the swing passes
+  some 30 units over a standing player at the range she uses it. Her spat goo does hit. Whether the original
+  bends her neck towards the player as well is not known.
 - Fixed (December 2026): every melee attack reached 128 units, whatever its data said. Swings now have their own
   width, height and length (`meleeParms`, and the `melee` clip event's vector), from 50 units for a Borg's fist to
   512 for the bug queen, and one that lands runs the attacker's `meleehit` thread. Bonesaw in m9l1a, who stands

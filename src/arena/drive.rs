@@ -315,6 +315,11 @@ impl Drive {
                 true
             }
             Step::Report(lines) => {
+                let feet = seen.feet.unwrap_or(seen.eye);
+                let within = (0..90).step_by(6).flat_map(|z| [(0., 0.), (14., 0.), (-14., 0.), (0., 14.), (0., -14.)].map(|(x, y)| feet + Vec3::new(x, y, 2. + z as f32))).collect::<Vec<_>>();
+                for solid in seen.world.solid_at(&within) {
+                    println!("report: standing in {solid}");
+                }
                 for line in seen.world.report(seen.feet.unwrap_or(seen.eye), false).iter().take(*lines) {
                     println!("  {line}");
                 }

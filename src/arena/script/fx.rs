@@ -104,7 +104,7 @@ fn blast_event(world: &mut World, event: &ClipEvent, at: Vec3, by: Option<usize>
         "earthquake" => world.quake_at(at, number(0), number(1), number(2)),
         "doradiusdamage" => {
             let means = word(1).to_ascii_lowercase();
-            world.harms.push(super::quake::Harm { at, by, damage: number(0), radius: number(2), means });
+            world.harms.push(super::quake::Harm { at, by, damage: number(0), radius: number(2), means, flat: false });
         }
         _ => {
             let model = word(0).replace('\\', "/");

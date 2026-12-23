@@ -42,7 +42,7 @@ fn shown_side(spec: Option<&texture::MaterialSpec>, sky_model: bool) -> crate::m
     spec.map_or(FaceSide::Front, |s| s.face_side)
 }
 
-/// Terrain tiles hold no triangles of their own: give them the clockwise front other surfaces have,
+/// Terrain tiles' triangles go round either way: give them the clockwise front other surfaces have,
 /// on the side their stored normals point to, whether ground or ceiling.
 fn wind_by_normals(vertices: &[crate::bsp::MapVertex], indices: &mut [u16]) {
     for t in indices.chunks_exact_mut(3) {

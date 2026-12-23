@@ -399,6 +399,8 @@ pub struct World {
     /// Scene cameras shake too (`canShakeCamera`); they don't unless a script says so.
     pub camera_shakes: bool,
     pub harms: Vec<super::quake::Harm>,
+    /// What clips have told their entities to do that a script could have said as well.
+    pub clip_commands: Vec<(usize, String, Vec<String>)>,
     /// How often a script has changed whom characters would rather fight (`sethatemodifier`).
     pub(super) hate_changes: u32,
     pub rounds: BTreeMap<String, Option<super::arsenal::Round>>,
@@ -1775,7 +1777,7 @@ impl World {
             .ents
             .iter()
             .enumerate()
-            .filter(|(_, e)| !e.removed && !e.hidden && e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
+            .filter(|(_, e)| !e.removed && !e.hidden && !e.is_script_object() && e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
             .map(|(id, e)| (id, e.origin))
             .collect::<Vec<_>>();
         // Script objects that were told to touch triggers, as boxes: their brushes, or 16 units
@@ -2434,7 +2436,7 @@ impl Host for Binding<'_> {
                 let except = world.entity_arg(args.get(1));
                 for id in 0..world.ents.len() {
                     let e = &world.ents[id];
-                    let living = e.actor.as_ref().is_some_and(|actor| actor.rig.is_actor() && actor.health > 0.);
+                    let living = !e.is_script_object() && e.actor.as_ref().is_some_and(|actor| actor.rig.is_actor() && actor.health > 0.);
                     if living && !e.removed && id != world.player && Some(id) != except {
                         world.hurt_at(id, 100_000., None, "script", None);
                     }
@@ -2836,7 +2838,7 @@ impl Binding<'_> {
             }
             // A blow all round it, from a script (m6's flyers as they crash).
             "doradiusdamage" => {
-                let harm = super::quake::Harm { at: self.world.ents[id].origin, by: Some(id), damage: float(a), radius: float(args.get(2)), means: text(args.get(1)).to_ascii_lowercase() };
+                let harm = super::quake::Harm { at: self.world.ents[id].origin, by: Some(id), damage: float(a), radius: float(args.get(2)), means: text(args.get(1)).to_ascii_lowercase(), flat: false };
                 self.world.harms.push(harm);
                 return done;
             }

@@ -275,24 +275,10 @@ impl Layout {
     }
 }
 
-/// A tile of a terrain surface (Elite Force II): a square grid of vertices, row by row.
+/// A tile of a terrain surface (Elite Force II): a square grid of vertices, row by row, and the
+/// triangles between them that are there. Their diagonals alternate, and where the map cut a hole
+/// (a cave's mouth, a corridor running under a hill) they are left out.
 pub const TERRAIN: i32 = 5;
-
-fn terrain_tile(vertices: &[MapVertex]) -> (Vec<MapVertex>, Vec<u16>) {
-    let side = (vertices.len() as f32).sqrt().round() as usize;
-    if side < 2 || side * side != vertices.len() {
-        return (Vec::new(), Vec::new());
-    }
-    let mut indices = Vec::with_capacity((side - 1) * (side - 1) * 6);
-    for y in 0..side - 1 {
-        for x in 0..side - 1 {
-            let at = (y * side + x) as u16;
-            let (right, up, across) = (at + 1, at + side as u16, at + side as u16 + 1);
-            indices.extend_from_slice(&[at, right, across, at, across, up]);
-        }
-    }
-    (vertices.to_vec(), indices)
-}
 
 impl Bsp {
     /// Elite Force II stores each inline model around its entity's `origin`, unlike its relatives.
@@ -597,9 +583,6 @@ impl Bsp {
     pub fn triangulate(&self, surface: &Surface) -> (Vec<MapVertex>, Vec<u16>) {
         let verts =
             &self.vertices[surface.first_vertex..surface.first_vertex + surface.vertex_count];
-        if surface.kind == TERRAIN {
-            return terrain_tile(verts);
-        }
         if surface.kind != 2 {
             return (
                 verts.to_vec(),
@@ -843,23 +826,16 @@ mod tests {
         assert_eq!((v.surface, &v.base, &v.lights), (2, &vec![[1, 2, 3], [4, 5, 6]], &vec![(0, vec![[9, 0, 0], [0, 9, 0]])]));
     }
     #[test]
-    fn a_terrain_tile_is_a_grid_facing_up() {
-        let vertex = |x: f32, y: f32| MapVertex {
-            position: vec3(x, y, 0.),
-            normal: Vec3::Z,
-            uv: Vec2::ZERO,
-            light_uv: Vec2::ZERO,
-            color: [255; 4],
-        };
-        let vertices = (0..3).flat_map(|y| (0..3).map(move |x| vertex(x as f32, y as f32))).collect::<Vec<_>>();
-        let (out, indices) = terrain_tile(&vertices);
-        assert_eq!(out.len(), 9);
-        assert_eq!(indices.len(), 4 * 6);
-        for t in indices.chunks_exact(3) {
-            let [a, b, c] = [t[0], t[1], t[2]].map(|i| out[i as usize].position);
-            assert!((b - a).cross(c - a).z > 0., "tile triangle faces down");
-        }
-        assert!(terrain_tile(&vertices[..8]).1.is_empty());
+    fn a_terrain_tile_has_only_the_triangles_the_map_gives_it() {
+        let vertex = |x: f32, y: f32| MapVertex { position: vec3(x, y, 0.), normal: Vec3::Z, uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4] };
+        let mut map = Bsp::parse(&empty_map()).unwrap();
+        map.vertices = (0..3).flat_map(|y| (0..3).map(move |x| vertex(x as f32, y as f32))).collect();
+        // The first square whole, half the second, and a hole where the others would be.
+        map.indices = vec![4, 1, 0, 3, 4, 0, 4, 2, 1];
+        let tile = Surface { shader: 0, kind: TERRAIN, first_vertex: 0, vertex_count: 9, first_index: 0, index_count: 9, lightmap: -1, patch_width: 0, patch_height: 0 };
+        let (vertices, indices) = map.triangulate(&tile);
+        assert_eq!((vertices.len(), indices), (9, vec![4, 1, 0, 3, 4, 0, 4, 2, 1]));
+        assert!(map.triangulate(&Surface { index_count: 0, ..tile }).1.is_empty(), "cut away whole");
     }
     #[test]
     fn rejects_truncated_bad_version_negative_and_out_of_bounds() {

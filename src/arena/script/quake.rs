@@ -61,6 +61,8 @@ pub struct Harm {
     pub damage: f32,
     pub radius: f32,
     pub means: String,
+    /// The same all the way out to `radius` (`radiusattack`'s last word), and not for its maker.
+    pub flat: bool,
 }
 
 /// How a shot kicks the player's view, from its weapon's `viewshake` or `advancedViewShake`.
@@ -173,6 +175,10 @@ impl World {
     /// `radius`; whoever caused it takes half. Walls keep it out. `spared` has had its share: what
     /// the projectile hit (gamex86.dll `0x10355000`; the points looked at are Quake's, assumed).
     pub fn blast(&mut self, solid: Option<&Solid>, at: Vec3, by: Option<usize>, spared: Option<usize>, damage: f32, radius: f32, means: &str) {
+        self.blast_as(solid, Harm { at, by, damage, radius, means: means.into(), flat: false }, spared);
+    }
+    fn blast_as(&mut self, solid: Option<&Solid>, harm: Harm, spared: Option<usize>) {
+        let Harm { at, by, damage, radius, means, flat } = harm;
         let radius = if radius > 0. { radius } else { damage + REACH };
         let mut struck = Vec::new();
         for (id, e) in self.ents.iter().enumerate() {
@@ -187,6 +193,9 @@ impl World {
             }
             let middle = hull.map_or_else(|| self.middle_of(id), |(lo, hi)| (lo + hi) * 0.5);
             let mut share = damage * (1. - middle.distance(at) / radius);
+            if flat && share > 0. {
+                share = damage;
+            }
             if Some(id) == by {
                 share *= 0.5;
             }
@@ -203,12 +212,13 @@ impl World {
             }
         }
         for (id, share) in struck {
-            self.hurt_at(id, share, by, means, None);
+            self.hurt_at(id, share, by, &means, None);
         }
     }
     pub(super) fn do_harms(&mut self, solid: Option<&Solid>) {
         for h in std::mem::take(&mut self.harms) {
-            self.blast(solid, h.at, h.by, None, h.damage, h.radius, &h.means);
+            let spared = h.by.filter(|_| h.flat);
+            self.blast_as(solid, h, spared);
         }
     }
 }
@@ -318,5 +328,9 @@ mod tests {
         assert_eq!(world.player_health, 50.);
         world.blast(None, middle, None, Some(0), 40., 100., "explosion");
         assert_eq!(world.player_health, 50., "what it hit has had its share");
+        // A stomp does the same however near it is.
+        world.harms.push(Harm { at: middle + Vec3::X * 90., by: None, damage: 20., radius: 100., means: "alien_melee".into(), flat: true });
+        world.do_harms(None);
+        assert_eq!(world.player_health, 30.);
     }
 }
