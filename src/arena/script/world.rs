@@ -244,7 +244,9 @@ pub const PLAYERS: u32 = 4;
 pub const CHARACTERS: u32 = 8;
 pub const SCRIPT_OBJECTS: u32 = 32;
 
-/// A point that draws the player along, alone or as part of a path, and the key that says it works.
+/// A point that draws the player along, alone or as part of a path, and the key that says it
+/// works. Every new one has it (`World::add`). One in a save from before December 2026 doesn't,
+/// and stays off until a script sets it: that save's level had turned it off to no effect.
 const GRAVITY_POINT: &str = "info_grav_pathnode";
 const ACTIVE: &str = "$active";
 
@@ -761,8 +763,11 @@ impl World {
         };
         self.add(ent);
     }
-    fn add(&mut self, ent: Ent) -> usize {
+    fn add(&mut self, mut ent: Ent) -> usize {
         let id = self.ents.len();
+        if ent.class == GRAVITY_POINT {
+            ent.keys.entry(ACTIVE.into()).or_insert_with(|| "1".into());
+        }
         if !ent.name.is_empty() {
             self.by_name.entry(ent.name.clone()).or_default().push(id);
         }
@@ -1009,7 +1014,7 @@ impl World {
                         speed: number(id, "speed", 100.),
                         radius: number(id, "radius", 256.),
                         maxspeed: number(id, "maxspeed", 200.),
-                        active: number(id, ACTIVE, 1.) != 0.,
+                        active: number(id, ACTIVE, 0.) != 0.,
                     })
                     .collect(),
             })
@@ -3014,7 +3019,9 @@ impl Binding<'_> {
                 done
             }
             "speed" | "radius" | "maxspeed" if world.ents[id].class == GRAVITY_POINT => {
-                world.ents[id].keys.insert(name.to_owned(), float(a).to_string());
+                let keys = &mut world.ents[id].keys;
+                keys.insert(name.to_owned(), float(a).to_string());
+                keys.entry(ACTIVE.into()).or_insert_with(|| "1".into());
                 done
             }
             // With every point after it on the path (gamex86.dll `0x10238fe0`, `0x10239060`).
@@ -3992,6 +3999,11 @@ mod tests {
         assert_eq!(pulled(&w, 300.), Vec3::ZERO);
         run(&mut w, "radius", &[Value::Float(1024.)]);
         assert_eq!(pulled(&w, 1000.), vec3(-200., 0., 0.));
+        // As an older save has it, then as a script next sets it.
+        w.ents[hole].keys.remove(ACTIVE);
+        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
+        run(&mut w, "radius", &[Value::Float(666.)]);
+        assert_eq!(pulled(&w, 300.), vec3(-200., 0., 0.));
         run(&mut w, "remove", &[]);
         assert_eq!(pulled(&w, 300.), Vec3::ZERO);
     }

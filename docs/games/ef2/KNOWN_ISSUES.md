@@ -312,8 +312,10 @@ Each level note has its own status section with what its staged check showed.
   on such surfaces (m10l1 and others), so there both show the same mixed colour.
 - Fixed (December 2026): gravity paths (`info_grav_pathnode`) did nothing, so nobody was drawn to
   the breach in m6-deck8. Seen there: standing still kills in 3 s, running past reaches the force
-  field. m7l1b's fan draws the player in; m4l1a's hallway hasn't been tried. Assumed: the pull is
-  added 20 times a second, and legs push against it with Quake 3's figures.
+  field. m7l1b's fan draws the player in, and m4l1a's broken
+  window takes whoever strays towards it (its escape panel is out of reach of the pull). Assumed: the pull is
+  added 20 times a second, and legs push against it with Quake 3's figures. In a save made before
+  this, a path stays off until a script next sets it.
 - Fixed (December 2026): a creature pressed against a shut door spat through it, because its mouth
   was already on the other side (m4l1a's lurkers, which follow the player from the shuttle bay). A
   shot now starts on its shooter's side of what is between (assumed; the original wasn't checked).
