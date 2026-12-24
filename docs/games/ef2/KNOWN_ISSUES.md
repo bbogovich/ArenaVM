@@ -484,3 +484,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): the gas vents of m5l2a, m5l2b and m7l2b could not be welded, so mission 5 stopped
   there. Shots passed through everything hidden; hiding only stops a thing being drawn, and what is solid and
   waits to be harmed is now hit. Hidden characters are still left out.
+- Fixed (December 2026): curves that only stop the player, such as the clips round m5l2b's canisters and many
+  of the Enterprise's wall panels, stopped nothing. What a curve stops now goes by its contents, as for brushes.
+- Fixed (December 2026): a loaded save stopped everything that followed a path, such as m5l2b's hanging canisters,
+  and finished every scripted move at once, half turned if it was turning. Moves and paths now go on from where
+  they were. A save made before this still holds them stopped; load an earlier one or start the level again.

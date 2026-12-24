@@ -6,7 +6,7 @@
 | Reached from | [`m5l1b-drull_ruins1`](m5l1b-drull_ruins1.md) (first visit); [`m5l2b-drull_ruins1`](m5l2b-drull_ruins1.md) (second visit, spawn spot `m5l2b-to-m5l2a`) |
 | Leads to | [`m5l2b-drull_ruins1`](m5l2b-drull_ruins1.md) (first visit, east exit); [`m5l2c-drull_ruins1`](m5l2c-drull_ruins1.md) (second visit, west exit). Both are `trigger_changelevel` entities |
 | Script | `maps/m5l2a-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. First visit: the visit check destroyed the turrets and stalled in the gas chamber. The second visit can't happen in ArenaVM as it stands (see below). |
+| ArenaVM status | First visit can be finished: `scripts/drives/m5l2a-drull_ruins1.drive` (December 2026). The second visit has not been played. |
 
 ## Branches
 
@@ -74,6 +74,9 @@ script.
 
 ## ArenaVM status
 
+- December 2026: the first visit played through by a drive. The four turrets bob 448 units up and down, and the
+  lift's frame shields the southern two from its north side. Welding needs the phaser; Chell stands in front of
+  vents as she scans them, so some welds want a second pass. The notes below are from before the welds took harm.
 - `--arena-visit-check m5l2a-drull_ruins1` (first visit; staged, not a play-through) showed
   `FindScientists`, played the gas-chamber scene, showed `DestroyTurrets` and `SealGasVents`,
   walked through the four turret triggers and completed `DestroyTurrets` at 62 s. It stopped at

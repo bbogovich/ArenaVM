@@ -1,0 +1,364 @@
+# m5l1b-drull_ruins1: the ruins, the city and its queen, to m5l2a. Needs ARENAVM_AIM=1.
+# The queen beats this player, who only sidesteps (465 of her 2000 left at best): give ARENAVM_GOD=1 to reach m5l2a.
+# Up to her it plays without (3 of 3, December 2026).
+# Down through the ruins, and through the weak wall
+free 40
+weapon 2
+go -448 1840
+go -512 2100
+go -512 3168
+go -700 3500
+go -900 3752
+face -1118 3752 138
+fire 2 blind
+wait 2
+go -1200 3752
+go -1560 3800
+go -1860 3900
+go -1810 3930 jump
+go -1750 3930 jump
+go -1690 3930 jump
+go -1660 3930 jump
+go -1610 3930 jump
+go -1555 3930 jump
+go -1400 4000
+go -1150 4060 jump
+go -1100 4300 jump
+go -1040 4320
+go -1100 4460 jump
+go -1160 4640
+go -1500 4700
+go -1750 4700
+go -1950 4750
+go -1950 4900
+# The crate that brings the pillar down on the wall; the power
+go -1400 5150
+go -1400 5560
+go -1500 5700
+face -1392 5889 90
+fire 2 blind
+wait 8
+go -1400 5700
+go -864 5600
+go -864 5920
+go -864 6624
+go -896 7040
+go -1024 7520
+go -1152 7584
+go -1480 7808
+go -1592 7984
+go -1776 8400
+go -1904 8528
+go -2112 8608
+go -2544 8752
+go -2688 8800
+go -3072 8960
+go -3432 8992
+go -3872 9216
+go -3840 9270
+face -3840 9316 112
+use
+hold 6
+# Back to the stairs
+go -3872 9216
+go -3432 8992
+go -3072 8960
+go -2688 8800
+go -2544 8752
+go -2112 8608
+go -1904 8528
+go -1776 8400
+go -1592 7984
+go -1480 7808
+go -1152 7584
+go -1024 7520
+go -896 7040
+go -864 6624
+go -864 6304
+go -864 5920
+go -864 5600
+go -768 5184
+go -320 5088
+go 32 5024
+go 416 5024
+go 896 4984
+go 1280 4984
+go 1760 4928
+go 1750 4928
+face 1804 4928 640
+use
+wait 2
+# Up, across the falling tiles, and round to open the doors for the team; on to Chell's door
+go 1760 4984
+go 1784 5376
+go 1784 5760
+go 1792 6144
+go 1920 6608
+go 1920 6864
+weapon 3
+fire 8
+go 1940 7400
+fire 4
+go 1760 7400
+go 1560 7400 jump
+go 1310 7310 jump
+wait 0.6
+go 1245 7260
+go 1085 7095 jump
+go 1010 7085
+go 985 7100
+go 825 7265 jump
+go 760 7275
+go 730 7255
+go 560 7185 jump
+go 500 7170
+go 475 7170
+go 290 7170 jump
+go 300 7500
+go 100 7650
+go 432 7856
+go 864 7816
+go 1376 7752
+fire 4
+go 1700 7750
+fire 8
+face 1728 7822 1424
+use
+wait 6
+go 1376 7752
+go 864 7816
+go 432 7856
+go 96 7648
+go -96 8032
+go -96 8256
+go -96 8672
+go 0 9152
+go 0 9504
+go 0 9856
+go 96 10208
+go 192 10496
+go 224 10720
+face 224 10760 1420
+use
+# The bugs, while Chell opens it
+weapon 3
+wait 4
+fire 25
+fire 25
+fire 25
+# The bridge switch
+go 440 10760
+go 440 10930
+go 200 11100
+go -600 11060
+go -688 11050
+face -688 11032 1416
+use
+# Along the bridge as its pieces appear, one a second
+go -1050 11104
+go -1200 11104
+go -1312 11104
+go -1440 11104
+go -1568 11104
+go -1696 11104
+wait 1
+go -1824 11104
+wait 0.55
+go -1952 11104
+wait 0.55
+go -2080 11104
+wait 0.55
+go -2208 11104
+wait 0.55
+go -2336 11104
+wait 0.55
+go -2464 11104
+wait 0.55
+go -2592 11104
+wait 0.55
+go -2720 11104
+wait 0.55
+go -2860 11104
+# Its restore switch, and down to the exit gate. Each stretch raises one bug: kill it before going on.
+go -2912 11136
+go -3384 11104
+go -3560 11104
+go -3648 11168
+weapon 3
+go -3688 11520
+fire 6
+go -3904 11700
+fire 6
+go -3990 11646
+face -4027 11646 1409
+hold 5
+go -3990 11591
+face -4027 11591 1400
+hold 10
+go -3904 11880
+go -3904 12000
+fire 8
+go -4000 12192
+fire 6
+go -4300 12336
+fire 4
+go -4400 12350
+fire 8
+go -4608 12368
+fire 8
+go -4712 12512
+fire 6
+go -4660 12560
+face -4636 12572 1156
+use
+fire 6
+go -4660 12784
+go -4688 12904
+go -4288 12904
+fire 5
+go -3904 12960
+go -3520 13016
+go -3392 13312
+go -3264 13728
+go -3096 13728
+go -3040 13248
+go -3040 13120
+go -2984 12640
+go -2860 12793
+face -2908 12793 129
+hold 5
+go -2984 12640
+go -2656 12640
+go -2144 12640
+go -1664 12768
+go -1568 13248
+go -1544 13760
+go -1602 13700
+face -1602 13760 140
+# The queen, side to side between bursts to dodge what she spits; the lift
+go -1602 13700
+face -1602 13760 140
+use
+go -1300 13320
+wait 6
+weapon 3
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+weapon 4
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+weapon 3
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+go -1000 13300
+fire 2
+go -1300 13320
+fire 2
+weapon 2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1000 13300
+fire 2.2
+go -1300 13320
+fire 2.2
+go -1152 13800
+go -1152 14300
+go -1152 15000
+go -1152 15600
+go -1244 15825
+face -1244 15872 212
+use
+skip
+wait 6

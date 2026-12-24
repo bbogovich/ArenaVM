@@ -159,8 +159,8 @@ pub struct Ent {
 /// most a move may be behind, in seconds, so that a long hitch isn't made up in a rush.
 const CARRY: f32 = 0.1;
 
-#[derive(Clone, Copy)]
-struct Motion {
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Motion {
     from: Vec3,
     to: Vec3,
     from_rot: Quat,
@@ -181,8 +181,8 @@ pub(super) struct Beam {
 }
 
 /// A thing on a path (`followpath ( path , options… )`, gamex86.dll `0x102e5c10`).
-#[derive(Clone, Copy)]
-pub(super) struct Following {
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Following {
     rig: CameraRig,
     turning: Turning,
     /// `loop`: from the last node back to the first, for good.
@@ -190,7 +190,7 @@ pub(super) struct Following {
 }
 
 /// How a thing on a path turns (each frame, `0x102e6394`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Turning {
     /// As the path's nodes are turned.
     Path,
@@ -200,8 +200,8 @@ enum Turning {
     Kept,
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct CameraRig {
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CameraRig {
     /// The entity whose `path` it is on: for one circling something, the camera itself.
     path: usize,
     /// How far along (`sample`).
@@ -1124,33 +1124,6 @@ impl World {
     pub fn pushed_out(&self, feet: Vec3, room: impl Fn(Vec3) -> bool) -> Option<Vec3> {
         let ways = self.colliders().into_iter().filter_map(|c| c.separate_body(feet, PUSH_OUT));
         ways.filter(|to| *to != feet && room(*to)).min_by(|a, b| a.distance(feet).total_cmp(&b.distance(feet)))
-    }
-    /// How far something standing at `feet` is still to be carried by what it stands on: the
-    /// rest of that platform's motion under way (or of the platform it is bound to). A save
-    /// keeps a moving platform where it was going, so whoever rides it goes there too, or a lift
-    /// saved mid-ride leaves its rider in the air over an empty shaft (m4l1b's opening lift).
-    pub fn ride_remaining(&self, feet: Vec3) -> Vec3 {
-        let base = [vec2(0., 0.), vec2(12., 0.), vec2(-12., 0.), vec2(0., 12.), vec2(0., -12.)];
-        for e in &self.ents {
-            if e.removed || !e.solid {
-                continue;
-            }
-            // What moves it: itself, or the top of what it is bound to.
-            let mut root = e;
-            for _ in 0..8 {
-                match root.bound.and_then(|(parent, _)| self.ents.get(parent)) {
-                    Some(parent) => root = parent,
-                    None => break,
-                }
-            }
-            let Some(motion) = root.motion else { continue };
-            let Some(shape) = e.collider.as_ref() else { continue };
-            let now = e.placed(shape, e.origin);
-            if base.iter().any(|o| now.contains(feet + o.extend(-2.))) {
-                return motion.to - root.origin;
-            }
-        }
-        Vec3::ZERO
     }
     /// The point a scripted projectile is sent at: a body's middle, or a thing's origin (assumed;
     /// the DLL's field at `+0xf4` could be either).
@@ -2540,6 +2513,17 @@ impl World {
         }
     }
     /// A path built in the map editor: entities linked one to the next by `target`.
+    /// Lay out again the paths that things follow, which a save doesn't hold.
+    pub(super) fn relay_paths(&mut self) {
+        for id in 0..self.ents.len() {
+            let Some(path) = self.ents[id].follow.map(|f| f.rig.path) else { continue };
+            if path >= self.ents.len() {
+                self.ents[id].follow = None;
+            } else if self.ents[path].path.is_empty() {
+                self.ents[path].path = self.chain_nodes(path);
+            }
+        }
+    }
     pub(super) fn chain_nodes(&self, first: usize) -> Vec<PathNode> {
         let mut nodes = Vec::new();
         let mut seen = Vec::new();
@@ -3689,29 +3673,6 @@ mod tests {
         }
         assert!((w.ents[body].origin - vec3(10., 100., 0.)).length() < 0.5, "{}", w.ents[body].origin);
         assert!(w.ents[body].motion.is_none());
-    }
-    #[test]
-    fn a_rider_is_carried_to_where_its_moving_platform_is_going() {
-        let mut w = world();
-        let lift = w.add(ent("lift"));
-        w.ents[lift].solid = true;
-        w.ents[lift].collider = Some(Collider::box_bounds(vec3(-32., -32., -16.), vec3(32., 32., 0.)));
-        let cab = w.add(ent("cab"));
-        w.ents[cab].solid = true;
-        w.ents[cab].collider = Some(Collider::box_bounds(vec3(100., -32., -16.), vec3(164., 32., 0.)));
-        w.ents[cab].bound = Some((lift, Vec3::ZERO));
-        w.ents[lift].move_time = 8.;
-        w.take_pending(lift).0 += Vec3::Z * 1000.;
-        w.tick(0.001, Vec3::ZERO, false);
-        w.tick(2., Vec3::ZERO, false);
-        let up = w.ents[lift].origin.z;
-        assert!(up > 1. && up < 999., "{up}");
-        let rest = w.ride_remaining(vec3(0., 0., up));
-        assert!((rest.z - (1000. - up)).abs() < 0.01, "{rest}");
-        // On what is bound to it, too; and nothing for one standing off it.
-        let cab_top = w.ents[cab].origin.z;
-        assert!((w.ride_remaining(vec3(132., 0., cab_top)).z - (1000. - up)).abs() < 0.01);
-        assert_eq!(w.ride_remaining(vec3(300., 0., up)), Vec3::ZERO);
     }
     /// m3l1a's gravity unit slid over the player in one long frame, who then never got out.
     #[test]

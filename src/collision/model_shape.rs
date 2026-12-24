@@ -173,7 +173,7 @@ impl Template {
         for i in model.surfaces.clone().filter(|_| include_patches) {
             let s = &map.surfaces[i];
             let shader = &map.shaders[s.shader];
-            if s.kind != 2 || shader.contents & PLAYER_MASK == 0 || shader.flags & 0x4000 != 0 {
+            if s.kind != 2 || shader.contents & PLAYER_MASK == 0 {
                 continue;
             }
             let (v, indices) = map.triangulate(s);

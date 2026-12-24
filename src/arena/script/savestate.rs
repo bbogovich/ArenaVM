@@ -108,6 +108,16 @@ pub struct EntState {
     pub vars: BTreeMap<String, Value>,
     pub keys: BTreeMap<String, String>,
     pub move_time: f32,
+    /// A scripted move under way or asked for, and a path being followed. Saves from before
+    /// these hold what was moving at the end of its move, and what followed a path stopped.
+    #[serde(default)]
+    pub motion: Option<super::world::Motion>,
+    #[serde(default)]
+    pub pending: Option<(Vec3, Vec3)>,
+    #[serde(default)]
+    pub pending_speed: Option<f32>,
+    #[serde(default)]
+    pub follow: Option<super::world::Following>,
     pub spin: Vec3,
     pub bound: Option<(usize, Vec3)>,
     #[serde(default)]
@@ -241,20 +251,16 @@ pub fn blocked(world: &World) -> bool {
 }
 
 pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32, doors: Vec<(f32, u8, f32, bool, bool)>) -> Save {
-    // A platform on its way is saved where it was going; its rider goes with it.
-    let feet = feet + world.ride_remaining(feet);
     let held = world.ents.iter().filter_map(|e| e.actor.as_ref()).flat_map(|a| a.carried.into_iter().chain(a.attached.iter().filter_map(|a| a.ent))).collect::<Vec<_>>();
     let ents = world
         .ents
         .iter()
         .enumerate()
         .map(|(id, e)| {
-            // Something on its way ends up where it was going.
-            let origin = e.destination();
             EntState {
                 name: e.name.clone(),
                 class: e.class.clone(),
-                origin,
+                origin: e.origin,
                 rotation: e.rotation,
                 start_origin: e.start_origin,
                 hidden: e.hidden,
@@ -277,6 +283,10 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 vars: e.vars.iter().map(|(k, v)| (k.clone(), v.finite())).collect(),
                 keys: e.keys.clone(),
                 move_time: e.move_time,
+                motion: e.motion,
+                pending: e.pending,
+                pending_speed: e.pending_speed,
+                follow: e.follow,
                 spin: e.spin,
                 bound: e.bound,
                 bound_turn: Some(e.bound_turn),
@@ -473,6 +483,10 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.keys.clone_from(&state.keys);
         e.view_mode = super::world::view_mode_of(&e.keys);
         e.move_time = state.move_time;
+        e.motion = state.motion;
+        e.pending = state.pending;
+        e.pending_speed = state.pending_speed;
+        e.follow = state.follow;
         e.spin = state.spin;
         e.bound = state.bound;
         e.bound_turn = state.bound_turn.unwrap_or(Quat::IDENTITY);
@@ -566,6 +580,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             brain.told_enemy = saved.told_enemy;
         }
     }
+    world.relay_paths();
     world.collision_dirty = true;
     if let (Some(vm), Some(state)) = (vm, &save.vm) {
         vm.restore(state.clone());
@@ -654,6 +669,54 @@ mod tests {
         let actor = fresh.ents[who].actor.as_ref().unwrap();
         assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
         assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    #[test]
+    fn what_was_moving_or_on_a_path_goes_on_after_a_load() {
+        use crate::arena::script::vm::Host;
+        let named = |name: &str, class: &str, origin: Vec3, target: &str| Ent {
+            name: name.into(),
+            class: class.into(),
+            origin,
+            start_origin: origin,
+            target: target.into(),
+            solid: true,
+            ..Default::default()
+        };
+        let fill = |w: &mut World| {
+            w.player = w.add_named(named("player", "player", Vec3::ZERO, ""));
+            w.add_named(named("lift", "script_object", Vec3::ZERO, ""));
+            w.add_named(named("cart", "script_origin", Vec3::ZERO, ""));
+            for (name, x, y, next) in [("n1", 0., 0., "n2"), ("n2", 90., 0., "n3"), ("n3", 90., 90., "n4"), ("n4", 0., 90., "n1")] {
+                w.add_named(named(name, "info_splinepath", vec3(x, y, 0.), next));
+            }
+        };
+        let (mut world, mut assets) = (World::default(), Assets::fixture());
+        fill(&mut world);
+        world.ents[1].move_time = 2.;
+        world.ents[1].pending = Some((Vec3::Z * 100., vec3(0., 90., 0.)));
+        super::super::world::Binding { world: &mut world, assets: &mut assets }.command(
+            None, Some(2), "followpath", &[Value::Entity(3), Value::Str("loop".into())]);
+        assert!(world.ents[2].follow.is_some());
+        for _ in 0..20 {
+            world.tick(0.05, Vec3::ZERO, false);
+        }
+        let text = serde_json::to_string(&capture(&world, None, "m1", vec3(1., 2., 3.), 0., 0., vec![])).unwrap();
+        let back: Save = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.feet, vec3(1., 2., 3.));
+        let mut fresh = World::default();
+        fill(&mut fresh);
+        apply(&back, &mut fresh, None, &mut assets);
+        for _ in 0..30 {
+            world.tick(0.05, Vec3::ZERO, false);
+            fresh.tick(0.05, Vec3::ZERO, false);
+            for id in [1, 2] {
+                assert!(fresh.ents[id].origin.distance(world.ents[id].origin) < 0.01);
+                assert!(fresh.ents[id].rotation.dot(world.ents[id].rotation).abs() > 0.9999);
+            }
+        }
+        assert!((fresh.ents[1].origin.z - 100.).abs() < 0.01, "the lift gets where it was going");
+        assert!(fresh.ents[2].origin.distance(back.ents[2].origin) > 0.1, "the cart goes on");
     }
 
     #[test]

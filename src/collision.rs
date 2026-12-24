@@ -383,15 +383,19 @@ impl Collider {
         Ok(Self { player_clip_only: solids_only && any && clip_only, ..Self::from_hulls(hulls) })
     }
     /// `model` with its curved surfaces, solid as the world's are: the bars of m7l1b's sewer gate
-    /// are patches between two brush rails, and brushes alone let anyone walk through it.
+    /// are patches between two brush rails, and brushes alone let anyone walk through it. What a
+    /// curve stops is up to its contents alone: every clip carries the nonsolid flag (`0x4000`) too,
+    /// and the clips round m5l2b's canisters are there to be stood on.
     pub fn model_and_patches(map: &Bsp, index: usize) -> Result<Self> {
         let brushes = Self::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?;
         let mut hulls = Vec::new();
+        let mut clip_only = brushes.player_clip_only || brushes.hulls().is_empty();
         for surface in &map.surfaces[map.models[index].surfaces.clone()] {
             let shader = &map.shaders[surface.shader];
-            if surface.kind != 2 || shader.contents & PLAYER_MASK == 0 || shader.flags & 0x4000 != 0 {
+            if surface.kind != 2 || shader.contents & PLAYER_MASK == 0 {
                 continue;
             }
+            clip_only &= shader.contents & (PLAYER_MASK | MONSTER_CLIP) == PLAYER_CLIP;
             let (v, i) = map.triangulate(surface);
             hulls.extend(i.chunks_exact(3).filter_map(|t| {
                 triangle_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
@@ -401,7 +405,7 @@ impl Collider {
             return Ok(brushes);
         }
         hulls.extend(brushes.hulls().iter().cloned());
-        Ok(Self::from_hulls(hulls))
+        Ok(Self { player_clip_only: clip_only, ..Self::from_hulls(hulls) })
     }
     pub fn trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut out = Trace::default();
@@ -634,7 +638,6 @@ impl World {
             let shader = &map.shaders[surface.shader];
             if !(surface.kind == 2 || surface.kind == crate::bsp::TERRAIN)
                 || shader.contents & mask == 0
-                || shader.flags & 0x4000 != 0
             {
                 continue;
             }
@@ -646,8 +649,8 @@ impl World {
                     v[t[2] as usize].position,
                 ) {
                     hulls.push(hull);
-                    clip_only.push(false);
-                    blocks.push(1);
+                    clip_only.push(shader.contents & 1 == 0);
+                    blocks.push(shader.contents & mask);
                 }
             }
         }
