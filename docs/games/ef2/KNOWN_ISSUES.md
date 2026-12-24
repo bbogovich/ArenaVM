@@ -174,8 +174,9 @@ Chang and the drones, not on the drive's route.
 - A game saved during m4l1b's opening lift ride (the elevator rises 1184 units under the player)
   loaded with the player in the air over the empty shaft: the save keeps a moving platform where
   it was going, but kept the player where they stood, so they fell 3000 units to the shaft's
-  bottom. The player is now saved where the platform under them will carry them (checked: saved
-  3 s into the ride at z 1275, loaded at the top, z 2112).
+  bottom. The platform and
+  its rider are now both saved where they are, and the move goes on after the load (checked: the lift
+  passes the same heights as in a run that wasn't saved).
 
 ## Reported by hand testing, not yet investigated
 
@@ -492,3 +493,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): whoever landed on a moving platform hovered a few units over it, unable to walk or jump
   until it stopped, and a platform carried them straight through walls. They now stand on it, and a wall holds
   them while it goes on (m5l2b's pods and canisters need both).
+- Fixed (December 2026): shots stopped at the clips of moving things as if they were solid, so the vents of
+  m5l2b's gas towers couldn't be welded, and in m6's bridge battle nobody could see or hit anyone across the
+  rail (`seperationclip1`), so it never ended. They now pass what the game's own shots pass (gamex86.dll looks for
+  solid and `0x80000`): `moveclip` lets them by; `clipall` and force-field glass don't. In the level itself every
+  clip that isn't solid still lets shots by, `clipall` too, which that mask says should stop them.

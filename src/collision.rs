@@ -14,6 +14,10 @@ pub const PLAYER_CENTER: Vec3 = Vec3::new(0., 0., 28.);
 const PLAYER_MASK: i32 = 1 | 0x10000;
 const PLAYER_CLIP: i32 = 0x10000;
 const MONSTER_CLIP: i32 = 0x20000;
+/// What stops a shot, of the bits that stop bodies: Elite Force II's shots look for `0x6182001`
+/// (gamex86.dll), which has solid and this bit but neither clip above. `clipall` and force-field
+/// glass have it; `moveclip` doesn't.
+const SHOT_MASK: i32 = 1 | 0x80000;
 pub const LIQUID_MASK: i32 = 0x08 | 0x10 | 0x20;
 
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +74,8 @@ impl SweepBounds {
 struct Hull {
     planes: Vec<Plane>,
     bounds: Bounds,
+    /// Part of a moving shape that stops bodies and lets shots by.
+    shots_pass: bool,
 }
 impl Hull {
     /// Exact convex-volume membership, the same test `World::liquid_at` applies to static liquids.
@@ -106,7 +112,7 @@ impl Hull {
             bounds.min = bounds.min.min(at);
             bounds.max = bounds.max.max(at);
         }
-        Self { planes, bounds }
+        Self { planes, bounds, shots_pass: self.shots_pass }
     }
     fn transformed(source: &[Plane], origin: Vec3, rotation: Quat) -> Result<Self> {
         let mut vertices = Vec::<Vec3>::new();
@@ -192,6 +198,7 @@ impl Hull {
                 min: points.iter().copied().reduce(Vec3::min).unwrap(),
                 max: points.iter().copied().reduce(Vec3::max).unwrap(),
             },
+            shots_pass: false,
         })
     }
 }
@@ -377,7 +384,8 @@ impl Collider {
                 .iter()
                 .map(|&p| map.planes[p])
                 .collect::<Vec<_>>();
-            hulls.push(Hull::transformed(&planes, origin, rotation)?);
+            let hull = Hull::transformed(&planes, origin, rotation)?;
+            hulls.push(Hull { shots_pass: contents & SHOT_MASK == 0, ..hull });
         }
         let any = !hulls.is_empty();
         Ok(Self { player_clip_only: solids_only && any && clip_only, ..Self::from_hulls(hulls) })
@@ -399,6 +407,7 @@ impl Collider {
             let (v, i) = map.triangulate(surface);
             hulls.extend(i.chunks_exact(3).filter_map(|t| {
                 triangle_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
+                    .map(|h| Hull { shots_pass: shader.contents & SHOT_MASK == 0, ..h })
             }));
         }
         if hulls.is_empty() {
@@ -412,6 +421,20 @@ impl Collider {
         let query = SweepBounds::new(start, end, half);
         if self.bounds.is_some_and(|b| query.overlaps(b)) {
             self.clip(start, end, half, &mut out);
+        }
+        out
+    }
+    /// `trace` for a shot, which its clips let by: m5l2b's gas towers stand in a `moveclip` box, and
+    /// their vents are welded shut through it.
+    fn shot_trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
+        let mut out = Trace::default();
+        if self.bounds.is_some_and(|b| SweepBounds::new(start, end, half).overlaps(b)) {
+            let (start, end) = (start - self.offset, end - self.offset);
+            self.visit(&SweepBounds::new(start, end, half), &mut |h| {
+                if !h.shots_pass {
+                    clip_hull(h, start, end, half, &mut out);
+                }
+            });
         }
         out
     }
@@ -622,6 +645,7 @@ impl World {
             let hull = Hull {
                 planes,
                 bounds: Bounds { min, max },
+                shots_pass: false,
             };
             if contents & LIQUID_MASK != 0 {
                 liquids.push((contents & LIQUID_MASK, hull.clone()));
@@ -816,7 +840,7 @@ impl World {
         // Player clips let characters through, in an inline model as in the world.
         let characters = self.passes.get() & PLAYER_CLIP != 0;
         for collider in self.dynamic.iter().filter(|c| !(characters && c.player_clip_only)).chain(bodies) {
-            let t = collider.trace(start, end, half);
+            let t = collider.shot_trace(start, end, half);
             result.start_solid |= t.start_solid;
             result.all_solid |= t.all_solid;
             if t.fraction < result.fraction {
@@ -999,6 +1023,7 @@ impl World {
                 Hull {
                     planes,
                     bounds: Bounds { min, max },
+                    shots_pass: false,
                 }
             })
             .collect::<Vec<_>>();
@@ -1153,6 +1178,7 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
     Some(Hull {
         planes,
         bounds: Bounds { min, max },
+        shots_pass: false,
     })
 }
 
@@ -1209,6 +1235,18 @@ mod tests {
         assert_eq!(carried(Vec3::X * 50., Vec3::X * 3.), Vec3::X * 3., "one already inside isn't held");
     }
     #[test]
+    fn a_shot_passes_the_clips_of_a_moving_shape_and_not_its_solid_parts() {
+        let part = |x: f32, shots_pass| Hull { shots_pass, ..World::fixture(&[(Vec3::new(x, -20., 0.), Vec3::new(x + 10., 20., 60.))]).hulls[0].clone() };
+        let mut world = World::fixture(&[]);
+        let (a, b) = (Vec3::new(-100., 0., 30.), Vec3::new(100., 0., 30.));
+        let moved = Collider::from_hulls(vec![part(0., true), part(50., false)]);
+        for shape in [moved.clone(), moved.placed(Vec3::ZERO, Vec3::ZERO, Quat::from_rotation_z(0.1))] {
+            world.set_dynamic(vec![shape]);
+            assert!((world.sweep(a, b, Vec3::ZERO).fraction - 0.5).abs() < 0.03, "a body stops at the clip");
+            assert!((world.shot_sweep(a, b, Vec3::ZERO).fraction - 0.75).abs() < 0.03, "a shot at the solid part");
+        }
+    }
+    #[test]
     fn a_player_clip_model_stops_the_player_and_lets_characters_through() {
         let mut world = World::fixture(&[]);
         let mut field = Collider::fixture(Vec3::new(40., -100., 0.), Vec3::new(50., 100., 100.));
@@ -1223,7 +1261,7 @@ mod tests {
     fn a_move_along_a_face_rounding_brings_closer_is_not_stopped() {
         // A floor tilted a little, as m4l1a's catwalk grates are, and a body resting on it.
         let n = vec3(0., 0.0712, 0.9975).normalize();
-        let hull = Hull { planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
+        let hull = Hull { shots_pass: false, planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
         let half = Vec3::new(15., 15., 28.);
         let rest = n.abs().dot(half) / n.z + 0.02;
         let start = Vec3::new(0., 0., rest);

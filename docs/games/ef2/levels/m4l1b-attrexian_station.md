@@ -76,7 +76,7 @@ Command-core waves use `globalSpawnWave_Start` groups `commandCoreGroupOne..Four
 
 - November 2026, real game loop from a save made on the opening lift (`ARENAVM_AIM=1`, no
   teleports, not yet a drive in `scripts/drives/`): the save had kept the player mid-ride over an
-  empty shaft (fixed: a rider is saved where its platform is going). From the top the hallways
+  empty shaft (fixed: the lift goes on from where it was). From the top the hallways
   play through, past both hallway scenes, to the control room (route by
   `--arena-route-check`; the doorway into the control room's corridor is only about 64 wide at
   (7078, 3066), so a route through (7105, 3069) wedges on its jamb). The control-room scene

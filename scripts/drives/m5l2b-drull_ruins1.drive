@@ -1,0 +1,243 @@
+# m5l2b-drull_ruins1 from the start to its exit. Needs ARENAVM_AIM=1.
+# The opening scene, the button that ends the tripwires and traps the team, and the two lurkers.
+wait 2
+go 7088 -1344
+go 7136 -888
+go 7168 -392
+go 7168 -216
+go 7176 200
+go 7352 632
+go 7792 784 scene
+wait 4
+skip
+wait 5
+weapon 3
+go 8300 896
+wait 3
+go 8864 800
+face 8864 728 44
+use
+wait 3
+fire 15
+go 8928 832
+go 9056 576
+go 9168 320
+go 9240 256
+face 9900 300 120
+wait 3
+fire 6
+go 9600 420
+face 10100 400 150
+wait 2
+# The first pit: a canister is lifted onto the ledge with the player on it; then the next one across the
+# second pit, and a panel that opens the pods' shaft.
+go 9600 300
+go 9670 272
+until biofactoryLiftArm1_grabber 9729 833 101 10
+go 9738 272 crouch
+until biofactoryLiftArm1_grabber 9729 481 462 16
+wait 0.4
+go 9775 272 jump
+go 9850 272 crouch
+until biofactoryLiftArm1_grabber 9729 481 357 10
+until biofactoryLiftArm1_grabber 9729 833 101 10
+go 10120 272 jump
+go 10160 256
+go 10560 256
+go 10624 180
+go 10624 100
+until biofactoryConveyor2_canister1_alien1 10622 30 55 16
+go 10624 40 jump
+until biofactoryConveyor2_canister1_alien1 10622 -261 342 16
+go 10800 -270 jump
+wait 0.5
+go 10860 -270 crouch
+go 10940 -230
+go 10990 -60
+go 11090 -30
+go 11200 -30 jump
+go 11330 -30 jump
+go 11390 300 jump
+go 11390 545
+face 11426 560 268
+use
+wait 2
+# Up on one pod, across to the one going down, and off at the ledge.
+go 11440 300 jump
+go 11488 60
+go 11488 30
+wait 3.3
+go 11560 30
+wait 0.6
+go 11590 95
+wait 3.6
+go 11600 290 jump
+go 11640 350 crouch
+wait 0.01
+go 11560 385
+go 11200 440 jump
+# The console, and onto the roof of the pod it sends off: across the hall, and off at the ramp.
+wait 1
+go 11040 480
+go 11020 600
+go 10980 900
+go 10900 1152
+wait 1
+go 10640 1152
+go 10600 1376
+go 10568 1700
+go 10568 1770
+face 10568 1810 574
+use
+wait 3
+go 10480 1690
+go 10340 1760
+wait 6.8
+go 10310 1960 jump
+wait 12.3
+go 9325 2040
+go 9330 2075
+go 9460 2110 jump
+go 9620 2110
+go 9664 2500
+climb 9664 2584 30
+go 9640 2700
+# The second hall's tripwires, two at a jump; the floor hatch, and the crawlway under the last field.
+go 9640 3380
+go 8900 3456
+go 8860 3456
+go 8640 3456 jump
+go 8170 3456
+go 7950 3456 jump
+go 7900 3456
+go 7680 3456 jump
+go 7490 3456
+go 7280 3456 jump
+go 7110 3456
+go 6890 3456 jump
+go 6400 3456
+go 6144 3560
+go 6144 4150
+weapon 2
+face 6144 4272 0
+fire 3 blind
+wait 1
+go 6144 4285
+climb 6144 4312 -310
+go 6144 4262
+go 6205 4262
+go 6205 4400
+go 6144 4700
+go 6144 5080
+climb 6144 5144 60
+go 6250 5218
+face 6306 5218 50
+use
+wait 1
+# The turret, and the gas trap: the tricorder raises the towers, and each has a vent to weld.
+weapon 3
+go 6144 5250
+wait 1
+go 6144 5450
+go 6100 5800
+go 6000 6008
+go 5560 6008
+wait 2
+fire 6
+go 5300 6008
+fire 6
+go 4600 6008
+go 4250 6008
+go 3800 6100
+go 3700 6150
+wait 1
+go 3424 5900
+face 3424 5832 40
+weapon 1
+hold 8
+wait 4
+weapon 2
+go 3850 5880
+go 4030 5880
+go 4040 6008
+aim panel1_weld1
+fire 0.5 blind
+aim panel1_weld2
+fire 0.5 blind
+aim panel1_weld3
+fire 0.5 blind
+aim panel1_weld4
+fire 0.5 blind
+aim panel1_weld5
+fire 0.5 blind
+aim panel1_weld6
+fire 0.5 blind
+go 4030 5880
+go 3616 5890
+aim panel2_weld1
+fire 0.5 blind
+aim panel2_weld2
+fire 0.5 blind
+aim panel2_weld3
+fire 0.5 blind
+aim panel2_weld4
+fire 0.5 blind
+aim panel2_weld5
+fire 0.5 blind
+aim panel2_weld6
+fire 0.5 blind
+go 3150 5890
+go 3180 6008
+aim panel3_weld1
+fire 0.5 blind
+aim panel3_weld2
+fire 0.5 blind
+aim panel3_weld3
+fire 0.5 blind
+aim panel3_weld4
+fire 0.5 blind
+aim panel3_weld5
+fire 0.5 blind
+aim panel3_weld6
+fire 0.5 blind
+go 3100 6130
+go 2976 6130
+aim panel4_weld1
+fire 0.5 blind
+aim panel4_weld2
+fire 0.5 blind
+aim panel4_weld3
+fire 0.5 blind
+aim panel4_weld4
+fire 0.5 blind
+aim panel4_weld5
+fire 0.5 blind
+aim panel4_weld6
+fire 0.5 blind
+wait 7
+go 2990 6180
+go 3424 6200
+go 3424 6700
+wait 0.5
+# The blinking bridge. It can be crossed (jumping every other piece), but when depends on the four
+# timings its pieces blink at, which drift with the frame rate: stepped over here.
+tp 3424 8300 4
+wait 1
+go 3456 8490
+face 3456 8536 66
+use
+wait 3
+# The console makes the bridge whole and unlocks the way out.
+go 3424 8300
+go 3424 6700
+go 3424 6400
+go 3200 6190
+wait 6
+go 2600 6008
+go 2200 6008
+go 1850 6008
+wait 2
+go 1500 6008
+go 1024 5960
+go 1024 5600 scene
+level m5l2a-drull_ruins1

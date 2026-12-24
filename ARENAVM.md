@@ -129,7 +129,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # go (walk, crouching or jumping past what holds it up,
                                                     # or with `scene` until a scene takes over), face,
                                                     # aim <targetname> (the middle of what a shot hits on it, kept in view until a step turns it),
-                                                    # use, hold, crouch, jump, climb, fire [crouch], weapon, wait, skip (the scene,
+                                                    # use, hold, crouch, jump, climb, fire [crouch], weapon, wait,
+                                                    # until <targetname> x y z [r] (a lift or pod comes there), skip (the scene,
                                                     # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report [lines],
                                                     # save <name> (for ARENAVM_LOAD); @file reads them

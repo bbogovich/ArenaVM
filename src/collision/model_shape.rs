@@ -100,6 +100,7 @@ impl Convex {
                 min: points.iter().copied().reduce(Vec3::min).unwrap(),
                 max: points.iter().copied().reduce(Vec3::max).unwrap(),
             },
+            shots_pass: false,
         }
     }
 }

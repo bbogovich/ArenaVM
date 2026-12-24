@@ -18,6 +18,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round (at most 60 s) |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
@@ -41,6 +42,7 @@ enum Step {
     Weapon(usize),
     Wait(f32),
     Off(String),
+    Until(String, Vec3, f32),
     Free(f32),
     Skip,
     Level(String),
@@ -101,7 +103,7 @@ pub struct Drive {
     elapsed: f32,
     free: f32,
     started: bool,
-    /// The trigger an `off` waits for has been seen on.
+    /// The trigger an `off` waits for has been seen on; what an `until` waits for, away.
     was_on: bool,
     /// Getting past what holds the player up in a `go`.
     stuck_from: Vec3,
@@ -280,6 +282,17 @@ impl Drive {
                 }
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
+            Step::Until(name, at, r) => {
+                let mut named = seen.world.ents.iter().filter(|e| !e.removed && e.name == *name).peekable();
+                let missing = named.peek().is_none();
+                let there = named.any(|e| e.origin.distance(*at) <= *r);
+                self.was_on |= !there;
+                let over = self.elapsed > 60.;
+                if missing || over {
+                    println!("drive: '{name}' {}", if over { "didn't come in 60 s" } else { "isn't there" });
+                }
+                missing || over || (self.was_on && there)
+            }
             Step::Skip => {
                 if !seen.world.skip_thread.is_empty() && (seen.world.cinematic || seen.world.frozen) {
                     out.skip = true;
@@ -432,6 +445,7 @@ fn parse(line: &str) -> Option<Step> {
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
         "off" => Step::Off(words.get(1)?.to_string()),
+        "until" => Step::Until(words.get(1)?.to_lowercase(), point(2)?, n(5).unwrap_or(16.)),
         "skip" => Step::Skip,
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),
