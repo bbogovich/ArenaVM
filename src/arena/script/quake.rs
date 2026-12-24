@@ -1,6 +1,7 @@
 //! What shakes the player's view (`func_earthquake`, the `earthquake` command of scripts and
 //! definitions) and what blasts do to those near them, both as gamex86.dll has them.
 use super::world::World;
+use crate::assets::Assets;
 use crate::collision::World as Solid;
 use macroquad::prelude::*;
 
@@ -63,6 +64,32 @@ pub struct Harm {
     pub means: String,
     /// The same all the way out to `radius` (`radiusattack`'s last word), and not for its maker.
     pub flat: bool,
+}
+
+/// How a crate or barrel goes up (`ExplodeObject`, gamex86.dll `0x101fa9ac`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Explosive {
+    /// The effect it leaves in its place.
+    pub effect: String,
+    pub damage: f32,
+    pub radius: f32,
+}
+
+/// The explosive a definition describes, and the health it has before it goes up.
+pub(super) fn explosive_of(assets: &mut Assets, path: &str) -> Option<(Explosive, f32)> {
+    let text = crate::arena::models::expand(assets, path).ok()?;
+    read_explosive(&crate::arena::actors::rig::sections(&text).server)
+}
+fn read_explosive(server: &[(String, Vec<String>)]) -> Option<(Explosive, f32)> {
+    let words = |name: &str| server.iter().rev().find(|(c, _)| c.eq_ignore_ascii_case(name)).map(|(_, a)| a.as_slice());
+    words("classname")?.first().filter(|c| c.eq_ignore_ascii_case("explodeobject"))?;
+    let number = |name: &str, i: usize| words(name).and_then(|a| a.get(i)).and_then(|a| a.parse::<f32>().ok());
+    let explosive = Explosive {
+        effect: super::fx::model_path(words("doexplosion")?.first()?),
+        damage: number("dmg", 0).unwrap_or(120.),
+        radius: number("doexplosion", 1).unwrap_or(0.),
+    };
+    Some((explosive, number("health", 0).unwrap_or(0.)))
 }
 
 /// How a shot kicks the player's view, from its weapon's `viewshake` or `advancedViewShake`.
@@ -215,6 +242,19 @@ impl World {
             self.hurt_at(id, share, by, &means, None);
         }
     }
+    /// A crate or barrel goes up: it is gone, and from somewhere inside it comes the blast, which is
+    /// the doing of whoever set it off. One with a `wait` shorter than its `duration` goes off
+    /// several times in the original; no map places one, and it isn't done.
+    pub(super) fn blow_up(&mut self, id: usize, explosive: &Explosive) {
+        let e = &self.ents[id];
+        let (lo, hi) = e.damage_bounds(self).unwrap_or((e.origin, e.origin));
+        let within = |lo: f32, hi: f32| lo + (hi - lo) * macroquad::rand::gen_range(0f32, 1.);
+        let at = vec3(within(lo.x, hi.x), within(lo.y, hi.y), within(lo.z, hi.z));
+        self.bursts.push((explosive.effect.clone(), at));
+        self.harms.push(Harm { at, by: e.activator, damage: explosive.damage, radius: explosive.radius, means: "explosion".into(), flat: false });
+        self.ents[id].removed = true;
+        self.collision_dirty = true;
+    }
     pub(super) fn do_harms(&mut self, solid: Option<&Solid>) {
         for h in std::mem::take(&mut self.harms) {
             let spared = h.by.filter(|_| h.flat);
@@ -332,5 +372,35 @@ mod tests {
         world.harms.push(Harm { at: middle + Vec3::X * 90., by: None, damage: 20., radius: 100., means: "alien_melee".into(), flat: true });
         world.do_harms(None);
         assert_eq!(world.player_health, 30.);
+    }
+    #[test]
+    fn a_shot_crate_goes_up_with_its_neighbour_and_whoever_stands_by() {
+        let word = |c: &str, a: &[&str]| (c.to_owned(), a.iter().map(|w| w.to_string()).collect::<Vec<_>>());
+        let server = [word("classname", &["ExplodeObject"]), word("doexplosion", &["fx/fx-crate.tik", "196"]), word("health", &["25"])];
+        let (explosive, health) = read_explosive(&server).unwrap();
+        assert_eq!((explosive.damage, explosive.radius, health), (120., 196., 25.));
+        assert_eq!(explosive.effect, "models/fx/fx-crate.tik");
+        assert!(read_explosive(&[word("classname", &["ScriptModel"]), word("doexplosion", &["fx/fx-crate.tik"])]).is_none());
+
+        let mut world = World::default();
+        world.ents.push(Default::default());
+        world.ents[0].class = "player".into();
+        world.player = 0;
+        world.player_health = 100.;
+        for x in [150., 250., 900.] {
+            let mut e = crate::arena::script::world::Ent { durability: Some(health), explosive: Some(explosive.clone()), triggerable: true, ..Default::default() };
+            e.origin = vec3(x, 0., 40.);
+            e.start_origin = e.origin;
+            world.ents.push(e);
+        }
+        world.hurt(1, 10., Some(0));
+        assert!(!world.ents[1].removed);
+        world.hurt(1, 20., Some(0));
+        assert!(world.ents[1].removed && !world.ents[2].removed);
+        world.do_harms(None);
+        assert!(world.ents[2].removed, "its neighbour goes up next");
+        assert!(!world.ents[3].removed, "the far one is out of reach");
+        assert!(world.player_health < 100.);
+        assert_eq!(world.bursts.len(), 2);
     }
 }

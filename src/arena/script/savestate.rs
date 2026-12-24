@@ -477,7 +477,8 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.bound = state.bound;
         e.bound_turn = state.bound_turn.unwrap_or(Quat::IDENTITY);
         e.bound_bone.clone_from(&state.bound_bone);
-        e.durability = state.durability;
+        // A save from before a thing could break doesn't say; it has what its map gives it.
+        e.durability = state.durability.or(e.durability);
         e.alpha = state.alpha;
         if state.carried {
             e.actor = None;

@@ -677,6 +677,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
     let mut pickups = BTreeMap::<String, Option<(super::arsenal::Pickup, String)>>::new();
     let mut ghosts = BTreeMap::<String, bool>::new();
+    let mut explosives = BTreeMap::<String, Option<(super::quake::Explosive, f32)>>::new();
     let mut boneless = BTreeMap::<String, bool>::new();
     for (id, e) in map.entities.iter().enumerate() {
         if let Some(health) = e.get("health").and_then(|h| h.parse::<f32>().ok()) {
@@ -691,6 +692,17 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
         world.ents[id].dispenser = dispensers.entry(path.clone()).or_insert_with(|| super::arsenal::dispenser_of(assets, &path)).clone();
+        if !crate::arena::models::baked_into_map(e) {
+            if let Some((explosive, health)) = explosives.entry(path.clone()).or_insert_with(|| super::quake::explosive_of(assets, &path)) {
+                let mut explosive = explosive.clone();
+                if let Some(damage) = e.get("dmg").and_then(|d| d.trim().parse().ok()) {
+                    explosive.damage = damage;
+                }
+                let own = e.get("health").and_then(|h| h.trim().parse::<f32>().ok());
+                world.ents[id].durability = Some(own.unwrap_or(*health));
+                world.ents[id].explosive = Some(explosive);
+            }
+        }
         let pickup = pickups.entry(path.clone()).or_insert_with(|| super::arsenal::pickup_of(assets, &path)).clone();
         // Items, and collectibles under any classname (`secret_goldenstarship_*`).
         if crate::arena::models::is_item_class(e) || pickup.as_ref().is_some_and(|p| matches!(p.0, super::arsenal::Pickup::Secret)) {
@@ -1871,7 +1883,8 @@ impl World {
                     if self.ents[target].triggers_on_death() {
                         // A trigger set off by being destroyed, as cracks in a wall are by shots.
                         self.fire(target);
-                    } else if self.ents[target].breaks_when_fired() {
+                    } else if self.ents[target].breaks_when_fired() || self.ents[target].explosive.is_some() {
+                        self.ents[target].activator = from;
                         self.fire(target);
                     } else {
                         let thread = self.ents[target].thread.clone();

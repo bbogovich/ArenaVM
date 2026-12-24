@@ -139,6 +139,8 @@ pub struct Ent {
     pub(super) handles_damage: bool,
     /// What it can take, for things that break. Characters keep theirs on the actor.
     pub durability: Option<f32>,
+    /// How it goes up when its health runs out, for a model that explodes (`classname ExplodeObject`).
+    pub explosive: Option<super::quake::Explosive>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
@@ -1297,6 +1299,9 @@ impl World {
         }
         if self.ents[id].breaks_when_fired() {
             self.break_apart(id);
+        }
+        if let Some(explosive) = self.ents[id].explosive.clone() {
+            self.blow_up(id, &explosive);
         }
         if class == "func_door" {
             // A door's leaves share its name and open together, as linked doors do, unless the

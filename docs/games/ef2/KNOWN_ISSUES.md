@@ -469,3 +469,7 @@ Each level note has its own status section with what its staged check showed.
   the original's do, and phaser, disruptor, photon and sniper kills vaporize.
 - Fixed (December 2026): the use key worked every switch within arm's reach at once. m3l2's bridge door
   has a button on either side, near enough for both. It now works the one faced.
+- Fixed (December 2026): exploding crates and barrels (`ExplodeObject`) did nothing when shot, in 12
+  campaign levels. They now go up with a blast (120 damage unless `dmg` says otherwise) that sets off
+  others near them. Those marked `make_static` (m2l1, one multiplayer map) are part of the map and
+  still don't.
