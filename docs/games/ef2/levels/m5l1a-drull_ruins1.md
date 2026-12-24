@@ -6,7 +6,7 @@
 | Reached from | The Enterprise, visit 3: `maps/igm3/ent-deck7a-mission3.scr` spawns the change of level |
 | Leads to | [`m5l1b-drull_ruins1`](m5l1b-drull_ruins1.md), by script (`endOfLevel`) |
 | Script | `maps/m5l1a-drull_ruins1.scr`, with `maps/m5/m5l1a_dialog.scr`, `maps/igm_common/ent_cin_igm247.scr` and the shared `global_*` scripts |
-| ArenaVM status | Reaches its exit in the visit check, at 38.5 s. |
+| ArenaVM status | Played through by a drive (`scripts/drives/m5l1a-drull_ruins1.drive`, December 2026): 36 s, scenes skipped. |
 
 ## What happens
 
@@ -48,6 +48,9 @@ No enemies.
 
 ## ArenaVM status
 
+- `scripts/drives/m5l1a-drull_ruins1.drive` plays it through the real game loop, both opening scenes and the
+  camp's skipped: `ProceedToLifeforms` completes as the camp scene ends, and the exit leads to
+  `m5l1b-drull_ruins1`.
 - `--arena-visit-check m5l1a-drull_ruins1` (staged, not a play-through) showed
   `ProceedToLifeforms`, walked into the camp trigger at 2 s, was held by the campsite scene until
   about 36 s, then walked to the cave and **reached its exit at 38.5 s**. `ProceedToLifeforms` did

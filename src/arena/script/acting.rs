@@ -1322,9 +1322,12 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     world.hear_noises();
     super::arsenal::tick_pickups(world, assets);
     for (id, clip) in std::mem::take(&mut world.deaths) {
+        let mut length = 0.;
         if let (Some(actor), Some(clip)) = (&mut world.ents[id].actor, clip) {
             actor.play(assets, &clip, false);
+            length = actor.clip_length(assets, &clip).unwrap_or(0.);
         }
+        super::remains::begin(world, assets, id, length);
     }
     let now = world.time;
     world.tracers.retain(|t| t.2 > now);
@@ -1381,6 +1384,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     for e in world.ents.iter_mut().filter(|e| e.over_at.is_some_and(|t| t < world.time)) {
         e.removed = true;
     }
+    super::remains::tick(world, assets);
     drop_loose(world);
     hang(world);
     push_aside(world, solid, dt);
@@ -1929,6 +1933,7 @@ impl World {
             self.make_noise(self.ents[target].origin, Some(target));
         }
         if died {
+            self.slain(target, means);
             self.died(target);
         }
     }

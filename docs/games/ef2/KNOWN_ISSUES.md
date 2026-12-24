@@ -21,7 +21,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
-| Transporter effect | Times, shader, sparkle and sound come from the gameplay database (December 2026). The character's own beaming animation isn't played, and it can still move while it beams |
+| Transporter effect | Times, shader, sparkle and sound come from the gameplay database (December 2026). The character can still move while it beams |
 
 ## Found driving the real game loop (November 2026)
 
@@ -465,3 +465,7 @@ Each level note has its own status section with what its staged check showed.
   script objects have such parts: the player walked through the bars of m7l1b's sewer gate.
 - Fixed (December 2026): the use key opened any door near the player, including some 200 that only a
   panel or a script should open. It now opens plain doors only, as the original does.
+- Fixed (December 2026): bodies lay where they fell for good. They now dissolve, fade or beam away as
+  the original's do, and phaser, disruptor, photon and sniper kills vaporize.
+- Fixed (December 2026): the use key worked every switch within arm's reach at once. m3l2's bridge door
+  has a button on either side, near enough for both. It now works the one faced.

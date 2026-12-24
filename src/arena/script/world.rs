@@ -246,6 +246,9 @@ pub struct View {
     pub fov: f32,
 }
 
+/// How far off a use trigger answers: they sit in walls and consoles, at arm's length.
+const SWITCH_REACH: f32 = 64.;
+
 /// Whom a trigger answers to: bits of its `spawnflags` (`Ent::answers_to`).
 pub const PLAYERS: u32 = 4;
 pub const CHARACTERS: u32 = 8;
@@ -1228,6 +1231,33 @@ impl World {
             self.start_threads.push((name.to_owned(), current));
         }
     }
+    /// The use trigger a press works, as the box it fills now: of those the player can reach, the one
+    /// looked at, or else the nearest to that. Others set in the same place answer with it, but not
+    /// the ones round about: m3l2's bridge door has a button on either side, within reach at once,
+    /// and both together would open and shut it.
+    fn switch_faced(&self, feet: Vec3) -> Option<(Vec3, Vec3)> {
+        let sizes = crate::games::active();
+        let eye = feet + Vec3::Z * sizes.eye;
+        let facing = self.arsenal.forward.normalize_or_zero();
+        let aim = |(lo, hi): (Vec3, Vec3)| {
+            if let Some(far) = super::arsenal::ray_box(eye, facing, lo, hi).filter(|_| facing != Vec3::ZERO) {
+                return 2. + 1. / (1. + far);
+            }
+            let at = eye.clamp(lo, hi) - eye;
+            // Through its middle or its nearest side, whichever is the nearer to the line of sight.
+            let middle = (lo + hi) * 0.5 - eye;
+            if at == Vec3::ZERO { 1. } else { at.normalize().dot(facing).max(middle.normalize_or_zero().dot(facing)) }
+        };
+        self.ents
+            .iter()
+            .filter(|e| matches!(e.class.as_str(), "trigger_use" | "trigger_useonce") && !e.removed && e.triggerable && self.time >= e.next_fire && e.answers_to() & PLAYERS != 0)
+            .filter_map(|e| e.volume.map(|(lo, hi)| (lo + e.origin - e.start_origin, hi + e.origin - e.start_origin)))
+            .filter(|(lo, hi)| {
+                let r = vec3(SWITCH_REACH, SWITCH_REACH, 0.);
+                (feet + r + Vec3::Z * sizes.body).cmpge(*lo).all() && (feet - r).cmple(*hi).all()
+            })
+            .max_by(|a, b| aim(*a).total_cmp(&aim(*b)))
+    }
     /// A trigger going off, or a script firing an entity: run its thread and fire its targets.
     pub fn fire(&mut self, id: usize) {
         let Some(e) = self.ents.get(id) else { return };
@@ -1775,6 +1805,7 @@ impl World {
                 (id, e.origin + lo, e.origin + hi)
             })
             .collect::<Vec<_>>();
+        let pressed = using.then(|| self.switch_faced(feet)).flatten();
         for id in 0..self.ents.len() {
             let e = &self.ents[id];
             let Some((min, max)) = e.volume else { continue };
@@ -1788,8 +1819,7 @@ impl World {
             // The whole body counts: feet to head, shoulder to shoulder.
             let height = crate::games::active().body;
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
-            // Use triggers sit in walls and consoles, so they answer from arm's length.
-            let reach = if uses { 64. } else { 15. };
+            let reach = if uses { SWITCH_REACH } else { 15. };
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
             let answers = e.answers_to();
             let player_in = answers & PLAYERS != 0 && within(feet, reach);
@@ -1814,7 +1844,7 @@ impl World {
                 && ready
                 && gathered
                 && !e.triggers_on_death()
-                && if uses { using } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
+                && if uses { pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all()) } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
             self.ents[id].inside = inside;
             if inside && !was_inside {
                 let touch = self.ents[id].on_touch.clone();
@@ -4023,6 +4053,25 @@ mod tests {
         w.ents[id].triggerable = true;
         w.tick(0.1, Vec3::ZERO, true);
         assert_eq!(w.take_threads().len(), 1);
+    }
+    #[test]
+    fn of_two_switches_in_reach_only_the_one_faced_is_pressed() {
+        // The buttons on either side of m3l2's bridge door.
+        let mut w = world();
+        let [west, south] = [vec3(-1408., 3868., 68.), vec3(-1356., 3784., 68.)].map(|at| {
+            let id = volume(&mut w, "trigger_use", "press");
+            let half = vec3(8., 8., 12.);
+            w.ents[id].volume = Some((at - half, at + half));
+            id
+        });
+        let feet = vec3(-1341., 3851., 0.);
+        let eye = feet + Vec3::Z * crate::games::active().eye;
+        for id in [west, south] {
+            let (lo, hi) = w.ents[id].volume.unwrap();
+            w.arsenal.forward = ((lo + hi) * 0.5 - eye).normalize();
+            w.tick(2., feet, true);
+            assert_eq!(w.take_threads(), [("press".to_string(), Some(id))]);
+        }
     }
     #[test]
     fn a_changelevel_names_its_spawn_spot_and_the_player_arrives_there() {

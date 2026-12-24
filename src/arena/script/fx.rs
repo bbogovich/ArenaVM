@@ -165,39 +165,52 @@ impl TransportBeam {
 const BODY_SWAP: f32 = 0.1;
 
 /// `displayeffect what kind`: a transporter or a fade, as the gameplay database's object of the two
-/// names together gives it (gamex86.dll `0x101e25a4`). `EffectTime` is how long the beam gathers,
-/// with its sparkle and sound; then the body is there, or gone, and the beam clears over
-/// `TransportTime`. A fade takes `FadeTime`. The animation, `Immobilize` and `HideFeatures` aren't
-/// done.
+/// names together gives it (gamex86.dll `0x101e25a4`); some data gives both in one word, with a
+/// hyphen. `EffectTime` is how long the shader gathers, with the sparkle and sound. Then a
+/// transported body is there, or gone, and the shader clears over `TransportTime`; a faded one
+/// comes or goes over `FadeTime`. The transporting clips are the characters' plain idles.
+/// `Immobilize` and `HideFeatures` aren't done.
 pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &str, kind: &str) {
-    let what = what.trim().to_ascii_lowercase();
-    let coming = match what.as_str() {
-        "transportin" | "fadein" => true,
-        "transportout" | "fadeout" => false,
-        _ => return,
-    };
-    let kind = if kind.trim().is_empty() { "federation" } else { kind.trim() };
-    let Some(def) = world.gameplay.object(&format!("{what}{kind}")).cloned() else { return };
+    let name = format!("{what}{kind}").replace(['-', ' '], "").to_ascii_lowercase();
+    let Some(what) = ["transportin", "transportout", "fadein", "fadeout"].into_iter().find(|w| name.starts_with(w)) else { return };
+    let coming = what.ends_with("in");
+    let name = if name == what { format!("{what}federation") } else { name };
+    let Some(def) = world.gameplay.object(&name).cloned() else { return };
     let (now, number) = (world.time, |key: &str| def.number(key).unwrap_or(0.).max(0.));
     let (from, to) = if coming { (0., 1.) } else { (world.ents[id].alpha.unwrap_or(1.), 0.) };
-    if what.starts_with("fade") {
-        world.ents[id].alpha_fade = Some((from, to, now, number("FadeTime")));
+    let fades = what.starts_with("fade");
+    let gathers = number("EffectTime");
+    let clears = number(if fades { "FadeTime" } else { "TransportTime" });
+    let e = &mut world.ents[id];
+    e.alpha_fade = Some(if fades { (from, to, now + gathers, clears) } else { (from, to, now + (gathers - BODY_SWAP).max(0.), BODY_SWAP) });
+    if fades && gathers <= 0. {
         return;
     }
-    let (gathers, clears) = (number("EffectTime"), number("TransportTime"));
-    let e = &mut world.ents[id];
-    e.alpha_fade = Some((from, to, now + (gathers - BODY_SWAP).max(0.), BODY_SWAP));
     let shader = def.text("ShaderName").unwrap_or("transport").to_ascii_lowercase();
     e.beam = Some(TransportBeam { shader, begun: now, gathers, clears });
-    let at = world.middle_of(id);
+    // The sparkle comes at the bone `EffectPosName` gives; `centroid` is the middle.
+    let e = &world.ents[id];
+    let bone = def.text("EffectPosName").and_then(|name| e.actor.as_ref()?.bone(name));
+    let at = bone.map_or_else(|| world.middle_of(id), |b| e.origin + e.rotation * b.translation);
     let sound = def.text("SoundName").and_then(|name| alias(&world.ents[id].actor.as_ref()?.rig.aliases, name));
     if let Some(sound) = sound {
         world.events.push(Event::Sound(sound_path(&sound), at));
     }
     let Some(rig) = def.text("EffectName").and_then(|model| super::acting::rig_for(world, assets, model)) else { return };
-    let sparkle = world.add_named(super::world::Ent { class: "effect".into(), origin: at, start_origin: at, solid: false, ..Default::default() });
-    super::acting::give_body(world, assets, sparkle, rig, 1., None);
-    world.ents[sparkle].over_at = Some(now + gathers);
+    // Sparks on `NumEffects` bones picked at random, which they follow (assumed of `AttachEffect`),
+    // or one sparkle in the middle.
+    let bones = world.ents[id].actor.as_ref().filter(|_| def.text("EffectPosName").is_some_and(|p| p.eq_ignore_ascii_case("randombone")));
+    let bones = bones.map(|a| a.rig.skeleton.bones.iter().map(|b| b.name.clone()).collect::<Vec<_>>()).filter(|b| !b.is_empty());
+    let spots: Vec<Option<String>> = match bones {
+        Some(bones) => (0..number("NumEffects") as usize).map(|_| Some(bones[macroquad::rand::gen_range(0, bones.len())].clone())).collect(),
+        None => vec![None],
+    };
+    for bone in spots {
+        let bound = bone.is_some().then_some((id, Vec3::ZERO));
+        let sparkle = world.add_named(super::world::Ent { class: "effect".into(), origin: at, start_origin: at, solid: false, bound, bound_bone: bone, ..Default::default() });
+        super::acting::give_body(world, assets, sparkle, rig.clone(), 1., None);
+        world.ents[sparkle].over_at = Some(now + gathers);
+    }
 }
 
 /// A number in a temporary model's settings: fixed, or picked at random each time.

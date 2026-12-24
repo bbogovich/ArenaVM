@@ -8,6 +8,7 @@ pub mod lights;
 pub mod noise;
 pub mod objectives;
 pub mod quake;
+pub mod remains;
 pub mod savestate;
 pub mod talk;
 pub mod brain;

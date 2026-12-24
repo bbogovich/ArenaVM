@@ -245,8 +245,14 @@ and stops.
 - `displayeffect <what> <kind>` (`TransportIn`, `TransportOut`, `FadeIn`, `FadeOut`) does what the
   gameplay database's object of the two names together says. A fade takes `FadeTime`. A transporter's
   beam gathers over `EffectTime`, drawn as the body again in `ShaderName`, with the sparkle and sound
-  of `EffectName`; then the body is there, or gone, and the beam clears over `TransportTime`. Its
-  animation, `Immobilize` and `HideFeatures` aren't done.
+  of `EffectName`; then the body is there, or gone, and the beam clears over `TransportTime`. The
+  transporting clips are plain idles. `Immobilize` and `HideFeatures` aren't done.
+- The dead go as the original has them go (`remains.rs`). A killing shot of a `vaporize` kind, or a
+  `sniper` one, dissolves the body at once with `FadeOutPhaser`, `FadeOutDisruptor`, `FadeOutPhoton` or
+  `FadeOutSniper` (gamex86.dll `0x102f0522`), unless it has the `cannotdisintegrate` flag. Any other
+  body lies 5 seconds after its death clip, then goes as its definition says (`0x100dceac`):
+  `deathfade`, `deathsink`, or its `deatheffect`, 5 seconds of it. One told none of these stays.
+  Assumed: that the 5 seconds count from the clip's end, and how `deathsink` looks.
 - `warpto` a path node turns a character the node's way too. A character given another `model` takes
   its new body and leaves nothing of the old one. `removeattachedmodel "tag_rhand"` takes the weapon
   from its hand as well as models attached there.
