@@ -762,12 +762,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             voice.last_health = level.world.player_health;
             // A lift or platform the script moved takes whoever stands on it along.
             if let Some(player) = level.player.as_mut().filter(|_| !flying) {
+                let body = if crouched { crate::games::active().crouched_body } else { crate::games::active().body };
                 let carried = level.world.carried(&places, player.feet);
+                let carried = level.scene.world.carried_by(player.feet, body, carried);
                 if carried != Vec3::ZERO {
+                    // One just landing on it goes on falling the last little way: stopped short of it,
+                    // they would ride in the air, unable to walk or jump, till it did.
                     player.feet += carried;
-                    if carried.z > 0. {
-                        player.velocity.z = player.velocity.z.max(0.);
-                    }
                 }
             }
             dress_new_bodies(&mut level, &mut assets);

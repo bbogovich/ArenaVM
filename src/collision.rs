@@ -772,6 +772,30 @@ impl World {
         let center = feet + Vec3::Z * half;
         !self.sweep(center, center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
     }
+    /// How far of `by` a body at `feet` can be carried by what it stands on: the level's own walls
+    /// hold it back, or slide it along, while the platform goes on under it. Up and down are left
+    /// alone, and so is one already inside a wall. What is lower than a step doesn't stop it.
+    pub fn carried_by(&self, feet: Vec3, height: f32, by: Vec3) -> Vec3 {
+        let step = 18f32.min(height * 0.5);
+        let half = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, (height - step) * 0.5);
+        let mut at = feet + Vec3::Z * (step + half.z);
+        let (from, mut left) = (at, by.with_z(0.));
+        for _ in 0..2 {
+            if left.length_squared() < 1e-9 {
+                break;
+            }
+            let t = self.ledge_trace(at, at + left, half);
+            if t.start_solid {
+                return by;
+            }
+            // Short of the wall, not on it, so the next move along it doesn't start inside it.
+            let clear = if t.fraction < 1. { (t.fraction - 0.03 / left.length()).max(0.) } else { 1. };
+            at += left * clear;
+            left *= 1. - t.fraction;
+            left -= t.normal.with_z(0.) * left.dot(t.normal);
+        }
+        (at - from).with_z(by.z)
+    }
     pub fn set_bodies(&mut self, bodies: Vec<Collider>) {
         self.bodies = bodies;
     }
@@ -1173,6 +1197,16 @@ mod tests {
         planes.push(side(Vec3::Z, -2.));
         assert_eq!(brush_bounds(&planes), (Vec3::ZERO, Vec3::splat(6.)));
         assert_eq!(brush_bounds(&planes[..6]), (Vec3::ZERO, Vec3::splat(6.)));
+    }
+    #[test]
+    fn what_carries_the_player_into_a_wall_leaves_them_at_it() {
+        let world = World::fixture(&[(Vec3::new(50., -100., 0.), Vec3::new(60., 100., 200.)), (Vec3::new(20., -100., -10.), Vec3::new(50., 100., 4.))]);
+        let carried = |feet: Vec3, by: Vec3| world.carried_by(feet, 72., by);
+        assert_eq!(carried(Vec3::ZERO, Vec3::new(5., 5., 3.)), Vec3::new(5., 5., 3.));
+        let into = carried(Vec3::ZERO, Vec3::new(80., 7., 3.));
+        assert!((into.x + PLAYER_HALF.x - 50.).abs() < 0.1, "held at the wall: {into}");
+        assert!((into.y - 7.).abs() < 0.1 && into.z == 3., "and slid along it: {into}");
+        assert_eq!(carried(Vec3::X * 50., Vec3::X * 3.), Vec3::X * 3., "one already inside isn't held");
     }
     #[test]
     fn a_player_clip_model_stops_the_player_and_lets_characters_through() {

@@ -211,7 +211,7 @@ go -1024 8700
 go -1030 8950
 go -960 9150
 go -930 9220
-go -900 9280
+go -932 9280
 face -856 9312 116
 use
 # A chewer comes through the blown door as the panel is pressed: the burst rifle, at once.

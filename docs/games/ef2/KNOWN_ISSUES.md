@@ -489,3 +489,6 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a loaded save stopped everything that followed a path, such as m5l2b's hanging canisters,
   and finished every scripted move at once, half turned if it was turning. Moves and paths now go on from where
   they were. A save made before this still holds them stopped; load an earlier one or start the level again.
+- Fixed (December 2026): whoever landed on a moving platform hovered a few units over it, unable to walk or jump
+  until it stopped, and a platform carried them straight through walls. They now stand on it, and a wall holds
+  them while it goes on (m5l2b's pods and canisters need both).
