@@ -6,7 +6,7 @@
 | Reached from | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), first visit, east exit (arrives at `m5l2a-to-m5l2b`) |
 | Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), by script (`levelTransition`), spawn spot `m5l2b-to-m5l2a` |
 | Script | `maps/m5l2b-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check was held by the opening scene for its whole 45 s. |
+| ArenaVM status | Can be finished: `scripts/drives/m5l2b-drull_ruins1.drive` (December 2026), but for the blinking bridge, which that route steps over and a separate run crossed. |
 
 ## What happens
 
@@ -66,6 +66,15 @@ Lurkers, mostly spawned by script (`globalBioFactorySpawn`), and five or six tur
 
 ## ArenaVM status
 
+- December 2026, real game loop with a mortal player: finished 4 of 4. The way through: the canister in the first
+  pit is lifted onto the ledge with the player on it, the next one crosses the second pit; up on one pod and down
+  on another to the ledge; the console, and the roof of the pod it sends off, across the hall to a ramp and ladder;
+  over the second hall's tripwires; the floor hatch and crawlway; the turret; the gas trap; the bridge; the console
+  and the way out. The order follows Ulf's walkthrough
+  (https://d359kt517rb57l.cloudfront.net/ef2/walk/ulf/m5to8.htm). Health stations stand at (10208, 0, 160) and
+  (5024, 5856, 52); the gas costs about 50 health while the four vents are welded.
+- The bridge's 11 pieces blink at four timings. It was crossed in a run of its own (god mode, a start worked out
+  from the running threads): pieces 1, 3, 5, 7, 9 and 10, jumping over the rest.
 - `--arena-visit-check m5l2b-drull_ruins1` (staged, not a play-through) walked into
   `tripwiresKillAliens` at 0.1 s, showed and completed the two carried objectives, and was then
   frozen by the `m5l2-bioscan` cinematic until the check stopped at 45 s with 20 triggers left and

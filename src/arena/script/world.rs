@@ -2644,7 +2644,13 @@ impl Binding<'_> {
             "iswithindistanceof" => {
                 let near = entity_arg(self.world, a).is_some_and(|other| {
                     let (from, to) = (self.world.ents[id].origin, self.world.ents[other].origin);
-                    from.distance_squared(to) < float(args.get(1)).powi(2)
+                    let within = |at: Vec3| at.distance_squared(to) < float(args.get(1)).powi(2);
+                    // gamex86.dll (`0x101eb8b4`) measures between the origins. m5l2c has Chell come
+                    // within 64 of a point 68 over the floor they stand on, or the level waits for
+                    // ever, so the middle of a character counts too (assumed; why the original's
+                    // passes isn't known).
+                    let middle = self.world.ents[id].actor.as_ref().filter(|a| a.rig.is_actor()).map(|_| from + vec3(0., 0., 40.));
+                    within(from) || middle.is_some_and(within)
                 });
                 return Reply::Value(Value::Float(near as i32 as f32));
             }

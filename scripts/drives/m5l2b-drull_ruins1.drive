@@ -43,6 +43,10 @@ until biofactoryLiftArm1_grabber 9729 481 357 10
 until biofactoryLiftArm1_grabber 9729 833 101 10
 go 10120 272 jump
 go 10160 256
+# A health station.
+go 10208 50
+face 10208 0 160
+hold 6
 go 10560 256
 go 10624 180
 go 10624 100
@@ -66,11 +70,11 @@ wait 2
 go 11440 300 jump
 go 11488 60
 go 11488 30
-wait 3.3
+until biofactoryPodConveyor1_pod3 11584 16 106 10
 go 11560 30
 wait 0.6
 go 11590 95
-wait 3.6
+until biofactoryPodConveyor1_pod3 11584 16 811 10
 go 11600 290 jump
 go 11640 350 crouch
 wait 0.01
@@ -129,7 +133,7 @@ go 6205 4262
 go 6205 4400
 go 6144 4700
 go 6144 5080
-climb 6144 5144 60
+climb 6144 5144 -4
 go 6250 5218
 face 6306 5218 50
 use
@@ -146,6 +150,11 @@ wait 2
 fire 6
 go 5300 6008
 fire 6
+# Another health station: the gas costs about 50.
+go 5024 5905
+face 5024 5856 60
+hold 6
+go 4980 6008
 go 4600 6008
 go 4250 6008
 go 3800 6100
@@ -215,7 +224,18 @@ fire 0.5 blind
 aim panel4_weld6
 fire 0.5 blind
 wait 7
-go 2990 6180
+# Back to the health station before the last fight.
+go 3300 6170
+go 3800 6170
+go 4400 6008
+go 4980 6008
+go 5024 5905
+face 5024 5856 60
+hold 6
+go 4980 6008
+go 4400 6008
+go 3800 6170
+go 3500 6190
 go 3424 6200
 go 3424 6700
 wait 0.5
@@ -229,15 +249,22 @@ use
 wait 3
 # The console makes the bridge whole and unlocks the way out.
 go 3424 8300
-go 3424 6700
+# The last aliens come as the console is used: fought from the bridge's end, with the Idryll rifle
+# (the assault rifle is empty by now).
+weapon 4
+go 3424 6900
+fire 8
 go 3424 6400
+fire 8
 go 3200 6190
 wait 6
 go 2600 6008
+fire 8
 go 2200 6008
 go 1850 6008
+fire 5
 wait 2
 go 1500 6008
-go 1024 5960
+go 1024 5940
 go 1024 5600 scene
 level m5l2a-drull_ruins1

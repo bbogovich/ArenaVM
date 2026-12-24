@@ -498,3 +498,7 @@ Each level note has its own status section with what its staged check showed.
   rail (`seperationclip1`), so it never ended. They now pass what the game's own shots pass (gamex86.dll looks for
   solid and `0x80000`): `moveclip` lets them by; `clipall` and force-field glass don't. In the level itself every
   clip that isn't solid still lets shots by, `clipall` too, which that mask says should stop them.
+- Fixed with a guess (December 2026): m5l2c waited for ever for Chell to reach the first console, so the second
+  wave of turrets never came. The script wants them within 64 units of a point 68 over the floor there, and the
+  original too measures from the feet (`isWithinDistanceOf`, gamex86.dll `0x101eb8b4`); what lets it pass there
+  isn't known. A character is now also near when the middle of their body is.
