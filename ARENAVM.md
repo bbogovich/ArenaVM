@@ -140,7 +140,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # is in its sights, so ammunition isn't wasted; `fire <s> blind`
                                                     # pulls it anyway (at a weak door). An @file
                                                     # path is read from where the command is given
-    ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour
+    ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour; `=all`: harm to everyone
     ARENAVM_TRACE_TALK=1 arenavm --data <discs> --map <map> --frames N   # each answer to Use, and each remark characters make on their own
     ARENAVM_TRACE_WALK=1 arenavm --data <discs> --map <map> --frames N   # what holds up a character walking on its own
     ARENAVM_BACKGROUND=1 arenavm …               # macOS: open behind other windows, with no Dock icon, and never take the

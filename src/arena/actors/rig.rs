@@ -402,11 +402,20 @@ impl Rig {
         let text = models::expand(assets, path)?;
         let parsed = models::parse(&text).with_context(|| format!("Definition {path}"))?;
         let found = sections(&text);
-        if parsed.skeleton.is_some() || (found.emitters.is_empty() && found.clips.values().all(|c| c.events.is_empty())) {
+        if parsed.skeleton.is_some() {
             return Ok(None);
         }
-        if !crate::decorations::model_facts(&text).is_ok_and(|f| f.invisible || f.hidden.contains("all")) {
-            return Ok(None);
+        // An actor that hides itself is there for its health alone: the gauges a script fills or
+        // empties (m5l2c's progress, m6-exterior's ship).
+        let says = |command: &str| found.server.iter().rev().find(|(c, _)| c == command);
+        let gauge = says("hide").is_some() && says("classname").and_then(|(_, a)| a.first()).is_some_and(|c| c.eq_ignore_ascii_case("actor"));
+        if !gauge {
+            if found.emitters.is_empty() && found.clips.values().all(|c| c.events.is_empty()) {
+                return Ok(None);
+            }
+            if !crate::decorations::model_facts(&text).is_ok_and(|f| f.invisible || f.hidden.contains("all")) {
+                return Ok(None);
+            }
         }
         let mut clips = found.clips;
         let mut read = Vec::new();
@@ -450,13 +459,17 @@ impl Rig {
             server: found.server,
             emitters: found.emitters,
             classname,
-            effect: true,
+            effect: !gauge,
             offset: Vec3::ZERO,
             upper: vec![false; tags.len()],
             head: None,
             skeleton: Skeleton { bones: tags.iter().map(|t| Bone { parent: None, name: t.clone() }).collect(), surfaces: Vec::new() },
             loaded: RefCell::new(loaded),
         }))
+    }
+    /// An actor with no body, there for its health and the bar that shows it.
+    pub fn is_gauge(&self) -> bool {
+        self.is_actor() && !self.effect && self.skeleton.bones.is_empty() && self.skeleton.surfaces.is_empty()
     }
     /// An effect that is over once its clip has played: an explosion, or one sent to the game's
     /// client a single time (`svflags +sendonce`).

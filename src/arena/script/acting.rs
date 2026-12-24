@@ -261,6 +261,11 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         world.ents[id].solid = false;
         super::fx::add_emitters(world, assets, &rig.emitters, super::fx::Owner::Ent(id));
     }
+    if rig.is_gauge() {
+        // Its bar shows while its AI runs, and scripts turn that off first (m5l2c).
+        actor.ai = true;
+        world.ents[id].solid = false;
+    }
     // A character's model that the map puts up as a `script_model` is a prop its scripts pose: the
     // dead of missions 3 and 4, and the lurkers in m5l2b's tubes. The class the map names is what it
     // is, whatever its model's definition says.
@@ -744,7 +749,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         if !live && !*boneless.entry(path.clone()).or_insert_with(|| crate::arena::models::boneless(assets, &path)) {
             continue;
         }
-        let Some(rig) = rig_for(world, assets, &path).filter(|r| live || r.effect) else { continue };
+        let Some(rig) = rig_for(world, assets, &path).filter(|r| live || r.effect || r.classname == "actor") else { continue };
         let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite() && *s > 0. && *s <= 100.);
         world.ents[id].rotation = crate::decorations::rotation(e);
         give_body(world, assets, id, rig, scale.unwrap_or(1.), e.get("anim").map(String::as_str));
@@ -1842,6 +1847,12 @@ impl World {
             self.arsenal.flash = 0.35;
             return;
         }
+        // ARENAVM_TRACE_HURT=all: harm to everyone else too.
+        if std::env::var_os("ARENAVM_TRACE_HURT").is_some_and(|v| v == "all") {
+            let who = from.and_then(|id| self.ents.get(id).map(|e| format!("#{id} {} ({})", e.name, e.class)));
+            let e = &self.ents[target];
+            println!("harm {:7.2} #{target} {} ({}) {amount:.1} by {means:?} from {}", self.time, e.name, e.class, who.unwrap_or_else(|| "nothing".into()));
+        }
         // Only the means it requires reach it (gamex86.dll event `0x103e6420`; that the check
         // comes before `ondamage` is assumed).
         if self.ents[target].no_damage {
@@ -2376,6 +2387,33 @@ mod tests {
         let mut within = |d: f32| matches!(binding.command(None, Some(id), "iswithindistanceof", &[Value::Entity(far), number(d)]), Reply::Value(Value::Float(v)) if v == 1.);
         assert!(within(65.) && !within(64.));
         let _ = binding.command(None, Some(id), "updatebosshealth", &[number(0.)]);
+        assert_eq!(binding.world.boss(), None);
+    }
+
+    #[test]
+    fn an_unseen_gauge_holds_health_and_fills_the_bar() {
+        let (mut world, mut assets) = world();
+        let mut rig = Rig::fixture(&[("idle", 1)]);
+        rig.classname = "actor".into();
+        rig.drawn.clear();
+        rig.skeleton.bones.clear();
+        rig.skeleton.surfaces.clear();
+        let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        rig.server = vec![
+            ("name".into(), words(&["Gauge"])),
+            ("updatebosshealth".into(), Vec::new()),
+            ("health".into(), words(&["1000"])),
+            ("maxhealth".into(), words(&["1001"])),
+            ("maxbosshealth".into(), words(&["1000"])),
+        ];
+        let id = world.add_named(Ent { name: "gauge".into(), solid: true, ..Default::default() });
+        give_body(&mut world, &mut assets, id, Rc::new(rig), 1., None);
+        assert!(!world.ents[id].solid);
+        assert_eq!(world.boss(), Some(("Gauge".into(), 1.)));
+        let mut binding = Binding { world: &mut world, assets: &mut assets };
+        let _ = binding.command(None, Some(id), "addhealth", &[Value::Float(-75.)]);
+        assert!(matches!(binding.command(None, Some(id), "gethealth", &[]), Reply::Value(Value::Float(h)) if h == 925.));
+        let _ = binding.command(None, Some(id), "ai_off", &[]);
         assert_eq!(binding.world.boss(), None);
     }
 

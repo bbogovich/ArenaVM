@@ -505,3 +505,6 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): the game slowed to a crawl wherever a viewscreen or a window onto another place was in
   sight (m5l2c's turret chamber and gallery): macroquad gave every render target a copy step, done after every
   draw call. Our copy of it now does that only for multisampled targets.
+- Fixed (December 2026): gauges had no health (actors nobody sees, with a vertex model: `chell-activitity-gauge`,
+  `enterprise-e-healthbar`). In m5l2c the mission failed at the first hit on Chell instead of the fourteenth, and
+  no bar showed (m6-exterior's script keeps its bar off). That their AI runs from the start is assumed, as m5l2c's script turns it off first.
