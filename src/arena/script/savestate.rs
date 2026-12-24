@@ -435,7 +435,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.arsenal.current = save.current;
     world.arsenal.holstered = save.holstered;
     world.arsenal.locked = save.weapons_locked;
-    world.nav.parted.clone_from(&save.parted_nodes);
+    world.nav.restore_parted(&save.parted_nodes);
     if !save.player_model.is_empty() {
         world.player_model.clone_from(&save.player_model);
     }

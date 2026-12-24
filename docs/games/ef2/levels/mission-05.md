@@ -5,7 +5,7 @@
 | Maps | 5 maps, 6 visits: `m5l1a`, `m5l1b`, `m5l2a`, `m5l2b`, `m5l2a` again, `m5l2c`. There is no `m5l1c` map |
 | Reached from | The Enterprise, visit 3: `maps/igm3/ent-deck7a-mission3.scr` changes level to `m5l1a-drull_ruins1` |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), Enterprise visit 4 (`game.globalMissionEnterprise` set to 4) |
-| ArenaVM status | Not played through. Only `m5l1a` reached its exit in `--arena-visit-check`. `m5l1b` crashes the check with a stack overflow; `m5l2a`, `m5l2b` and `m5l2c` stalled. The route can't currently be completed: the second visit to `m5l2a` depends on a game variable ArenaVM doesn't carry between levels. |
+| ArenaVM status | `m5l1a` and `m5l1b` can be finished: drives play them (December 2026). `m5l2a`, `m5l2b` and `m5l2c` have not been played through; `--arena-visit-check` stalled in each. |
 
 ## Maps in order
 

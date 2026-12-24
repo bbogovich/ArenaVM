@@ -1747,6 +1747,13 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
 }
 
 impl Ent {
+    /// Whether a shot finds it although it isn't drawn. `hide` only stops a thing being drawn
+    /// (gamex86.dll `0x101f1d00`); scripts say `notsolid` as well when it should be out of the way.
+    /// The welds of mission 5's gas vents are hidden until the phaser has been over them. Hidden
+    /// characters are left out of this: not all of those scripts hide were checked.
+    pub(super) fn takes_shots_unseen(&self) -> bool {
+        self.solid && self.actor.is_none() && self.bound_bone.is_none() && !self.on_damage.is_empty()
+    }
     pub(super) fn damage_bounds(&self, world: &World) -> Option<(Vec3, Vec3)> {
         world.damage_bounds_of(self)
     }
@@ -1971,8 +1978,10 @@ impl World {
             .find_map(|(id, chest)| {
                 // One firing over cover shows only his head.
                 let head = self.ents[id].actor.is_some().then_some(chest + Vec3::Z * 20.);
+                // And one as large as a house has its chest elsewhere.
+                let body = self.ents[id].actor.as_ref().and_then(|a| a.drawn_bounds()).map(|(lo, hi)| self.ents[id].origin + self.ents[id].rotation * ((lo + hi) * 0.5));
                 let clear = |p: &Vec3| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(id);
-                [Some(chest), head].into_iter().flatten().find(clear)
+                [Some(chest), head, body].into_iter().flatten().find(clear)
             })
     }
     /// For drives: the point to aim at on the entity named `name` (a script's `targetname`, without

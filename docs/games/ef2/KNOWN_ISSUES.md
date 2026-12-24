@@ -473,3 +473,14 @@ Each level note has its own status section with what its staged check showed.
   campaign levels. They now go up with a blast (120 damage unless `dmg` says otherwise) that sets off
   others near them. Those marked `make_static` (m2l1, one multiplayer map) are part of the map and
   still don't.
+- Fixed (December 2026): m5l1b's queen could not be hurt, so mission 5 could not go on. Shots only met a
+  box the size of a person at her feet; they now also meet a character's body as it is drawn.
+- Open: that box, 32 x 32 x 80, still counts for everyone, so a shot just over a small bug or a lurker hits it.
+  Teammates aim at a height that relies on it.
+- Fixed (December 2026): about 10 frames a second on m5l1b's roofs, and wherever a character kept after
+  something it had no way to. Nodes found to have no way between them are now remembered.
+- Fixed (December 2026): push triggers only felt the middle of a body, so bugs dropped onto m5l1b's
+  ledges stayed there.
+- Fixed (December 2026): the gas vents of m5l2a, m5l2b and m7l2b could not be welded, so mission 5 stopped
+  there. Shots passed through everything hidden; hiding only stops a thing being drawn, and what is solid and
+  waits to be harmed is now hit. Hidden characters are still left out.

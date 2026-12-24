@@ -830,7 +830,7 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
     }
     let mut who = None;
     for (id, e) in world.ents.iter().enumerate() {
-        if e.removed || e.hidden || world.one_body(id, skip) {
+        if e.removed || (e.hidden && !e.takes_shots_unseen()) || world.one_body(id, skip) {
             continue;
         }
         let bounds = match &e.actor {
@@ -844,7 +844,15 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
         // shootable volume set into a surface (a crack in a wall) is hit by a shot that meets the
         // surface within 48 units of it (assumed; training3's cracks sit 33 units behind their rock).
         let margin = if e.volume.is_some() { 48. } else { 2. };
-        if let Some(t) = ray_box(from, direction, bounds.0, bounds.1) {
+        // The original's shots look for the body as it is drawn, not its box (`usebbox` turns that
+        // off; nothing in the data does): m5l1b's queen stands three times her size. The box
+        // everyone had before still counts too, for those not drawn yet.
+        let drawn = e.actor.as_ref().filter(|a| a.rig.is_actor()).and_then(|a| {
+            let back = e.rotation.inverse();
+            a.drawn_hit(back * (from - e.origin), back * direction)
+        });
+        let boxed = ray_box(from, direction, bounds.0, bounds.1);
+        if let Some(t) = [drawn, boxed].into_iter().flatten().reduce(f32::min) {
             if t < best + margin && who.is_none_or(|_| t < best) {
                 best = t;
                 who = Some(id);
@@ -874,7 +882,7 @@ fn struck(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, len
     let room = (swing_room(solid, from, direction, length) + 2.).min(length);
     let mut out = Vec::new();
     for (id, e) in world.ents.iter().enumerate() {
-        if e.removed || e.hidden || world.one_body(id, skip) {
+        if e.removed || (e.hidden && !e.takes_shots_unseen()) || world.one_body(id, skip) {
             continue;
         }
         let bounds = match &e.actor {
@@ -1625,5 +1633,19 @@ mod tests {
         let (reach, hit) = trace(&world, Some(&wall), eye, Vec3::X, 1000., 0);
         assert_eq!(hit, None);
         assert!(reach < 101., "{reach}");
+    }
+    #[test]
+    fn a_hidden_thing_is_still_shot_while_it_is_solid() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        let weld = Ent { name: "weld".into(), origin: vec3(200., 0., 40.), solid: true, hidden: true, on_damage: "welded".into(), ..Default::default() };
+        let weld = world.add_named(weld);
+        let shot = |world: &World| trace(world, None, vec3(0., 0., 40.), Vec3::X, 1000., 0).1;
+        assert_eq!(shot(&world), Some(weld));
+        world.ents[weld].solid = false;
+        assert_eq!(shot(&world), None, "`notsolid` takes it out of the way");
+        world.ents[weld].solid = true;
+        world.ents[weld].on_damage.clear();
+        assert_eq!(shot(&world), None, "nothing to be harmed");
     }
 }

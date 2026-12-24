@@ -49,6 +49,9 @@ pub struct Nav {
     pub reserved: BTreeMap<usize, usize>,
     /// Pairs of nodes a script has parted (`disconnectPathnodes`), the lower first.
     pub parted: BTreeSet<(usize, usize)>,
+    /// From and to: nodes found to have no way between them, until a script changes the links.
+    /// Someone after a thing they can't reach asks again at every look.
+    cut_off: BTreeSet<(usize, usize)>,
 }
 
 fn cell(p: Vec3) -> (i32, i32) {
@@ -118,8 +121,12 @@ impl Nav {
     }
     /// Is the straight way clear of the map, and of what stands in it for good if `avoid`?
     fn open(solid: &Solid, a: Vec3, b: Vec3, avoid: bool) -> bool {
+        Self::clear(solid, a, b) && !(avoid && Self::blocked(solid, a, b))
+    }
+    /// Does something that stands there until it is broken stand in the way?
+    fn blocked(solid: &Solid, a: Vec3, b: Vec3) -> bool {
         let up = BODY_CENTER + Vec3::Z * 18.;
-        Self::clear(solid, a, b) && !(avoid && solid.obstructed(a + up, b + up, BODY_HALF))
+        solid.obstructed(a + up, b + up, BODY_HALF)
     }
     /// How much of the straight way from `a` to `b` a body can go.
     pub fn clear_length(solid: &Solid, a: Vec3, b: Vec3) -> f32 {
@@ -170,6 +177,9 @@ impl Nav {
         }
         let start = self.nearest_open(solid, from, avoid)?;
         let goal = self.nearest_open(solid, to, avoid)?;
+        if self.cut_off.contains(&(start, goal)) {
+            return None;
+        }
         #[derive(PartialEq)]
         struct Open(f32, usize);
         impl Eq for Open {}
@@ -203,7 +213,7 @@ impl Nav {
                     continue;
                 }
                 // (The neighbours are kept for good; what stands between them is not.)
-                if avoid && !Self::open(solid, self.nodes[at].origin, self.nodes[next].origin, true) {
+                if avoid && Self::blocked(solid, self.nodes[at].origin, self.nodes[next].origin) {
                     continue;
                 }
                 let step = self.nodes[at].origin.distance(self.nodes[next].origin);
@@ -216,6 +226,9 @@ impl Nav {
             }
         }
         if !found {
+            if !avoid {
+                self.cut_off.insert((start, goal));
+            }
             return None;
         }
         let mut path = VecDeque::from([to]);
@@ -276,6 +289,7 @@ impl Nav {
         let named = |name: &str| self.by_name(&name.trim_start_matches('$').to_ascii_lowercase());
         let (Some(a), Some(b)) = (named(a), named(b)) else { return };
         if joined {
+            self.cut_off.clear();
             self.parted.remove(&(a.min(b), a.max(b)));
             // What stood between them when first tested may be gone.
             self.edges.remove(&a);
@@ -283,6 +297,11 @@ impl Nav {
         } else if a != b {
             self.parted.insert((a.min(b), a.max(b)));
         }
+    }
+    /// The pairs parted when a game was saved, in place of those parted now.
+    pub fn restore_parted(&mut self, parted: &BTreeSet<(usize, usize)>) {
+        self.parted.clone_from(parted);
+        self.cut_off.clear();
     }
     pub fn by_name(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|n| !name.is_empty() && n.name == name)
@@ -371,6 +390,10 @@ mod tests {
         assert!(!way(&mut nav), "either way round");
         nav.link("$near", "Far", true);
         assert!(way(&mut nav));
+        nav.link("far", "near", false);
+        assert!(!way(&mut nav) && !way(&mut nav));
+        nav.restore_parted(&BTreeSet::new());
+        assert!(way(&mut nav), "what was cut off is asked again");
     }
 
     #[test]

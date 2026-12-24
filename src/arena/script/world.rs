@@ -970,7 +970,10 @@ impl World {
             let (min, max) = e.volume?;
             let shift = e.origin - e.start_origin;
             let (min, max) = (min + shift, max + shift);
-            if at.x < min.x || at.x > max.x || at.y < min.y || at.y > max.y || at.z + height < min.z || at.z > max.z {
+            // Any part of the body will do, as for other triggers: m5l1b's bugs drop onto ledges with
+            // only their edge over the trigger that blows them off.
+            let side = Vec3::new(15., 15., 0.);
+            if (at + side + Vec3::Z * height).cmplt(min).any() || (at - side).cmpgt(max).any() {
                 return None;
             }
             let speed = e.key("speed").and_then(|s| s.trim().parse::<f32>().ok()).filter(|s| *s > 0.).unwrap_or(1000.);
@@ -3796,6 +3799,9 @@ mod tests {
         let time = v.z / crate::movement::GRAVITY;
         assert!((v.y * time - 224.).abs() < 1. && v.x.abs() < 0.01, "{v}");
         assert!(w.push_at(vec3(0., 0., 200.), 92., PLAYERS).is_none(), "above it");
+        let edge = w.ents[pad].volume.unwrap().1.x;
+        assert!(w.push_at(vec3(edge + 10., 0., 0.), 92., PLAYERS).is_some(), "its edge over the pad");
+        assert!(w.push_at(vec3(edge + 20., 0., 0.), 92., PLAYERS).is_none(), "beside it");
         w.ents[pad].keys.remove("target");
         w.ents[pad].keys.insert("angles".into(), "-15 270 0".into());
         w.ents[pad].keys.insert("speed".into(), "800".into());

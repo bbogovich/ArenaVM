@@ -138,6 +138,22 @@ impl Track {
     }
 }
 
+/// Where a ray meets a triangle, from either side.
+fn ray_triangle(from: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
+    let (ab, ac) = (b - a, c - a);
+    let across = direction.cross(ac);
+    let det = ab.dot(across);
+    if det.abs() < 1e-8 {
+        return None;
+    }
+    let to = from - a;
+    let u = to.dot(across) / det;
+    let turned = to.cross(ab);
+    let v = direction.dot(turned) / det;
+    let t = ac.dot(turned) / det;
+    (u >= 0. && v >= 0. && u + v <= 1. && t >= 0.).then_some(t)
+}
+
 /// A `.lip` file: which mouth, brow and face shapes each row of a spoken line asks for.
 #[derive(Default)]
 pub struct Lip {
@@ -940,6 +956,24 @@ impl Actor {
         let (lo, hi) = self.live.iter().map(|h| h.borrow()).fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(lo, hi), l| (lo.min(l.min), hi.max(l.max)));
         (lo.x <= hi.x).then_some((lo, hi))
     }
+    /// How far along a ray (in the model's own space, `direction` one unit long) what is drawn is
+    /// met, if it is.
+    pub fn drawn_hit(&self, from: Vec3, direction: Vec3) -> Option<f32> {
+        let mut best = None::<f32>;
+        for (&index, handle) in self.rig.drawn.iter().zip(&self.live) {
+            let live = handle.borrow();
+            if crate::arena::script::arsenal::ray_box(from, direction, live.min, live.max).is_none() {
+                continue;
+            }
+            for corners in self.rig.skeleton.surfaces[index].indices.chunks_exact(3) {
+                let [Some(a), Some(b), Some(c)] = [0, 1, 2].map(|i| live.positions.get(corners[i] as usize).copied()) else { continue };
+                if let Some(t) = ray_triangle(from, direction, a, b, c).filter(|t| best.is_none_or(|b| *t < b)) {
+                    best = Some(t);
+                }
+            }
+        }
+        best
+    }
     /// The name of the bone nearest a point in the character's own space.
     pub fn nearest_bone(&self, point: Vec3) -> Option<String> {
         self.global
@@ -1156,5 +1190,14 @@ mod tests {
         // A step of no time (or a broken one) turns nothing rather than panicking.
         assert_eq!(turn_towards(0., 90., -1.), 0.);
         assert_eq!(turn_towards(0., 90., f32::NAN), 0.);
+    }
+    #[test]
+    fn a_ray_meets_a_triangle_inside_its_edges_and_ahead_only() {
+        let [a, b, c] = [vec3(10., -5., 0.), vec3(10., 5., 0.), vec3(10., 0., 10.)];
+        assert_eq!(ray_triangle(vec3(0., 0., 2.), Vec3::X, a, b, c), Some(10.));
+        assert_eq!(ray_triangle(vec3(20., 0., 2.), -Vec3::X, a, b, c), Some(10.), "from behind too");
+        assert!(ray_triangle(vec3(0., 4., 9.), Vec3::X, a, b, c).is_none(), "past its edge");
+        assert!(ray_triangle(vec3(0., 0., 2.), -Vec3::X, a, b, c).is_none(), "behind the eye");
+        assert!(ray_triangle(vec3(0., 0., 2.), Vec3::Y, a, b, c).is_none(), "along it");
     }
 }

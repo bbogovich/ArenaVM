@@ -6,7 +6,7 @@
 | Reached from | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md), by script |
 | Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md): the end-lift scene (`liftDown`) fires the `trigger_changelevel` `endLevelTrigger` |
 | Script | `maps/m5l1b-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check reaches `FindScouting` and stops at 128 s with 35 triggers left (November 2026). |
+| ArenaVM status | Can be finished: played through in legs by a drive with no harm to the player (`scripts/drives/m5l1b-drull_ruins1.drive`, December 2026), its power puzzle solved for the player. |
 
 ## What happens
 
@@ -62,6 +62,13 @@ Most are spawned through `func_spawn` chains (149 `func_spawn` entities).
 
 ## ArenaVM status
 
+- December 2026: the way through. Shoot the weak wall by the start, climb the fallen blocks to the window over
+  the gate, and drop into the city. Shoot the crate at the foot of the pillar at (-1280, 5952): it falls and
+  breaks the wall to the power panel. Back up the stairs, over the solid squares of the falling floor, along to
+  the button that opens the doors for the team. Kill eleven bugs at Chell's door, follow the bridge's pieces
+  across as they appear, restore it, open the exit gate, and kill the queen.
+- Fixed on that way: exploding crates, the queen being out of harm's reach, bugs stranded on ledges, and 10
+  frames a second on the roofs (see `KNOWN_ISSUES.md`).
 - Fixed (November 2026): a chain of targets that comes back to an entity already firing now stops
   there. `--arena-visit-check m5l1b-drull_ruins1` then runs through the cave-in, shows
   `RestorePower`, completes `FindScouting` at 80 s, and stops at 128 s with 35 triggers left and
