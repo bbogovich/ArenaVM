@@ -502,3 +502,6 @@ Each level note has its own status section with what its staged check showed.
   wave of turrets never came. The script wants them within 64 units of a point 68 over the floor there, and the
   original too measures from the feet (`isWithinDistanceOf`, gamex86.dll `0x101eb8b4`); what lets it pass there
   isn't known. A character is now also near when the middle of their body is.
+- Fixed (December 2026): the game slowed to a crawl wherever a viewscreen or a window onto another place was in
+  sight (m5l2c's turret chamber and gallery): macroquad gave every render target a copy step, done after every
+  draw call. Our copy of it now does that only for multisampled targets.

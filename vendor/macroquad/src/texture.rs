@@ -428,7 +428,8 @@ pub fn render_target_ex(width: u32, height: u32, params: RenderTargetParams) -> 
     };
     let render_pass;
     let texture;
-    if params.sample_count != 0 {
+    // Patched: `!= 0` also gave single-sampled targets a resolve copy, done after every draw call.
+    if params.sample_count > 1 {
         let color_resolve_texture =
             get_quad_context().new_render_texture(miniquad::TextureParams {
                 width,

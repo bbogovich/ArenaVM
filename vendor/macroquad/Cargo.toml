@@ -1,4 +1,5 @@
-# Macroquad 0.4.14 from crates.io (MIT OR Apache-2.0), with one change by ArenaVM in
+# Macroquad 0.4.14 from crates.io (MIT OR Apache-2.0), with two changes by ArenaVM. In src/texture.rs,
+# a render target has a resolve copy only when it is multisampled. And in
 # src/quad_gl.rs (QuadGl::draw) and src/lib.rs (end_frame): each flush writes its draw calls'
 # vertices and indices to one shared buffer pair, instead of a buffer pair per draw call
 # rewritten between draws. Examples and tests are left out.
