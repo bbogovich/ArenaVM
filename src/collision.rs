@@ -86,16 +86,6 @@ impl Hull {
     /// Box sweeps also need world-axis and edge/axis separating planes. Rotating
     /// the BSP's precomputed bevels alone leaves phantom solid corners outside
     /// the model bounds, so a downward trace can report start-solid at clear feet.
-    fn translated(&self, offset: Vec3) -> Self {
-        Self {
-            planes: self
-                .planes
-                .iter()
-                .map(|p| Plane { normal: p.normal, distance: p.distance + p.normal.dot(offset) })
-                .collect(),
-            bounds: Bounds { min: self.bounds.min + offset, max: self.bounds.max + offset },
-        }
-    }
     /// Turned by `rotation` about `pivot`, which moves to `origin`. Every plane of a convex hull
     /// still bounds it once turned, so the planes are turned as they are; the box round it is
     /// the box round its turned corners, a little loose.
@@ -224,6 +214,12 @@ fn add_support(planes: &mut Vec<Plane>, points: &[Vec3], normal: Vec3) {
 #[derive(Clone, Debug)]
 pub struct Collider {
     hulls: std::sync::Arc<Vec<Hull>>,
+    /// How far the hulls stand from where they were made. Moving a shape changes only this: a
+    /// lift's room can be thousands of hulls, and moves every frame.
+    offset: Vec3,
+    /// A search tree over many hulls, made at the first query and shared by every moved copy.
+    tree: std::sync::Arc<std::sync::OnceLock<Node>>,
+    /// Around the hulls where they stand.
     bounds: Option<Bounds>,
     lazy: Option<std::sync::Arc<model_shape::Placed>>,
     /// Made only of player clip: it stops the player, and characters pass (a Borg forcefield).
@@ -242,13 +238,26 @@ impl Collider {
         if let Some(b) = self.bounds {
             return Some((b.min, b.max));
         }
-        self.hulls().iter().fold(None, |acc, h| Some(match acc {
-            None => (h.bounds.min, h.bounds.max),
-            Some((lo, hi)) => (lo.min(h.bounds.min), hi.max(h.bounds.max)),
-        }))
+        self.hulls().iter().map(|h| h.bounds).reduce(Bounds::union).map(|b| (b.min + self.offset, b.max + self.offset))
     }
     fn hulls(&self) -> &[Hull] {
         self.lazy.as_ref().map_or(self.hulls.as_slice(), |p|p.hulls())
+    }
+    /// Each hull the query may meet; the query is in the hulls' own place, without the offset.
+    fn visit(&self, query: &SweepBounds, callback: &mut impl FnMut(&Hull)) {
+        /// Fewer than this are looked through one by one.
+        const TREE_FROM: usize = 64;
+        let hulls = self.hulls();
+        if hulls.len() < TREE_FROM {
+            hulls.iter().filter(|h| query.overlaps(h.bounds)).for_each(callback);
+            return;
+        }
+        let tree = self.tree.get_or_init(|| Node::build(hulls, &mut (0..hulls.len()).collect::<Vec<_>>()));
+        tree.visit(query, &mut |i| {
+            if query.overlaps(hulls[i].bounds) {
+                callback(&hulls[i]);
+            }
+        });
     }
     /// A representative point in one convex brush, even when the union's
     /// bounding-box centre lies in a gap between disconnected brushes.
@@ -256,7 +265,7 @@ impl Collider {
         for hull in self.hulls().iter() {
             let center = (hull.bounds.min + hull.bounds.max) * 0.5;
             if hull.contains(center) {
-                return Some(center);
+                return Some(center + self.offset);
             }
             let mut sum = Vec3::ZERO;
             let mut count = 0;
@@ -284,14 +293,17 @@ impl Collider {
                 }
             }
             if count > 0 && hull.contains(sum / count as f32) {
-                return Some(sum / count as f32);
+                return Some(sum / count as f32 + self.offset);
             }
         }
         None
     }
     /// Whether the point lies inside any of this collider's convex hulls.
     pub fn contains(&self, point: Vec3) -> bool {
-        self.hulls().iter().any(|h| h.contains(point))
+        let point = point - self.offset;
+        let mut inside = false;
+        self.visit(&SweepBounds::new(point, point, Vec3::ZERO), &mut |h| inside = inside || h.contains(point));
+        inside
     }
     #[cfg(test)]
     pub fn fixture(min: Vec3, max: Vec3) -> Self {
@@ -305,6 +317,8 @@ impl Collider {
         let bounds = hulls.iter().map(|h| h.bounds).reduce(Bounds::union);
         Self {
             hulls: std::sync::Arc::new(hulls),
+            offset: Vec3::ZERO,
+            tree: Default::default(),
             bounds,
             lazy: None,
             player_clip_only: false,
@@ -330,17 +344,13 @@ impl Collider {
         if rotation.angle_between(Quat::IDENTITY) < 1e-4 {
             return self.translated(origin - pivot);
         }
-        let hulls = self.hulls.iter().map(|h| h.turned(pivot, origin, rotation)).collect::<Vec<_>>();
+        let hulls = self.hulls().iter().map(|h| h.turned(pivot - self.offset, origin, rotation)).collect::<Vec<_>>();
         Self { player_clip_only: self.player_clip_only, ..Self::from_hulls(hulls) }
     }
-    /// The same solid moved by `offset`. Mover paths use it every frame, so it reuses the
-    /// transformed hull code rather than re-reading the map.
+    /// The same solid moved by `offset`, sharing its hulls.
     pub fn translated(&self, offset: Vec3) -> Self {
-        if offset == Vec3::ZERO {
-            return self.clone();
-        }
-        let hulls = self.hulls.iter().map(|h| h.translated(offset)).collect::<Vec<_>>();
-        Self { player_clip_only: self.player_clip_only, ..Self::from_hulls(hulls) }
+        let bounds = self.bounds.map(|b| Bounds { min: b.min + offset, max: b.max + offset });
+        Self { offset: self.offset + offset, bounds, ..self.clone() }
     }
     pub fn model(
         map: &Bsp,
@@ -372,17 +382,38 @@ impl Collider {
         let any = !hulls.is_empty();
         Ok(Self { player_clip_only: solids_only && any && clip_only, ..Self::from_hulls(hulls) })
     }
+    /// `model` with its curved surfaces, solid as the world's are: the bars of m7l1b's sewer gate
+    /// are patches between two brush rails, and brushes alone let anyone walk through it.
+    pub fn model_and_patches(map: &Bsp, index: usize) -> Result<Self> {
+        let brushes = Self::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?;
+        let mut hulls = Vec::new();
+        for surface in &map.surfaces[map.models[index].surfaces.clone()] {
+            let shader = &map.shaders[surface.shader];
+            if surface.kind != 2 || shader.contents & PLAYER_MASK == 0 || shader.flags & 0x4000 != 0 {
+                continue;
+            }
+            let (v, i) = map.triangulate(surface);
+            hulls.extend(i.chunks_exact(3).filter_map(|t| {
+                triangle_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
+            }));
+        }
+        if hulls.is_empty() {
+            return Ok(brushes);
+        }
+        hulls.extend(brushes.hulls().iter().cloned());
+        Ok(Self::from_hulls(hulls))
+    }
     pub fn trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
         let mut out = Trace::default();
         let query = SweepBounds::new(start, end, half);
         if self.bounds.is_some_and(|b| query.overlaps(b)) {
-            for h in self.hulls().iter() {
-                if query.overlaps(h.bounds) {
-                    clip_hull(h, start, end, half, &mut out);
-                }
-            }
+            self.clip(start, end, half, &mut out);
         }
         out
+    }
+    fn clip(&self, start: Vec3, end: Vec3, half: Vec3, out: &mut Trace) {
+        let (start, end) = (start - self.offset, end - self.offset);
+        self.visit(&SweepBounds::new(start, end, half), &mut |h| clip_hull(h, start, end, half, out));
     }
     pub fn touches(&self, start: Vec3, end: Vec3, half: Vec3) -> bool {
         let t = self.trace(start, end, half);
@@ -396,11 +427,12 @@ impl Collider {
         let start=feet+PLAYER_CENTER;
         let mut point=start;
         for _ in 0..32 {
+            let local=point-self.offset;
             let correction=self.hulls().iter().find_map(|h| {
-                if point.cmplt(h.bounds.min-PLAYER_HALF).any() || point.cmpgt(h.bounds.max+PLAYER_HALF).any() {return None;}
+                if local.cmplt(h.bounds.min-PLAYER_HALF).any() || local.cmpgt(h.bounds.max+PLAYER_HALF).any() {return None;}
                 let mut nearest=(f32::INFINITY,Vec3::ZERO);
                 for p in &h.planes {
-                    let depth=p.distance+p.normal.abs().dot(PLAYER_HALF)-p.normal.dot(point);
+                    let depth=p.distance+p.normal.abs().dot(PLAYER_HALF)-p.normal.dot(local);
                     if depth<0. {return None;}
                     if depth<nearest.0 {nearest=(depth,p.normal);}
                 }
@@ -664,9 +696,7 @@ impl World {
             if Some(*id) == ignore {
                 continue;
             }
-            for h in collider.hulls().iter() {
-                clip_hull(h, start, end, half, &mut result);
-            }
+            collider.clip(start, end, half, &mut result);
         }
         result
     }
@@ -783,7 +813,7 @@ impl World {
             });
         }
         for c in &self.settled_supports {
-            for hull in c.hulls().iter() { clip_hull(hull, start, end, half, &mut result); }
+            c.clip(start, end, half, &mut result);
         }
         result
     }
@@ -1359,6 +1389,22 @@ mod tests {
         let t = w.sweep(Vec3::ZERO, vec3(20., 0., 0.), Vec3::ZERO);
         assert!(t.start_solid && !t.all_solid);
         assert_eq!(t.fraction, 1.);
+    }
+    #[test]
+    fn a_moved_or_turned_shape_of_many_hulls_is_met_where_it_stands() {
+        let boxes = (0..100).map(|i| (vec3(i as f32 * 20., 0., 0.), vec3(i as f32 * 20. + 10., 10., 10.))).collect::<Vec<_>>();
+        let made = super::Collider::from_hulls(World::fixture(&boxes).hulls);
+        let away = vec3(5000., -300., 40.);
+        let moved = made.translated(away).translated(vec3(0., 0., 1.));
+        let at = away + vec3(1985., 5., 6.);
+        assert!(moved.contains(at) && !made.contains(at) && !moved.contains(at + vec3(10., 0., 0.)));
+        assert_eq!(moved.extent().unwrap().1, away + vec3(1990., 10., 11.));
+        let t = moved.trace(at + Vec3::Z * 50., at - Vec3::Z * 50., Vec3::ZERO);
+        assert!((t.fraction - 0.45).abs() < 0.01 && t.normal == Vec3::Z, "{t:?}");
+        assert!(moved.separate_body(at + Vec3::Z * 4. , 100.).is_some_and(|f| f.distance(at) > 5.));
+        // Turned a quarter about where its corner was moved to: the row now runs along y.
+        let turned = moved.placed(away, Vec3::ZERO, Quat::from_rotation_z(std::f32::consts::FRAC_PI_2));
+        assert!(turned.contains(vec3(-5., 1985., 6.)) && !turned.contains(vec3(1985., 5., 6.)));
     }
     #[test]
     fn patch_triangle_has_both_sides_and_bounds() {

@@ -229,6 +229,8 @@ impl Template {
         });
         Collider {
             hulls: std::sync::Arc::new(Vec::new()),
+            offset: Vec3::ZERO,
+            tree: Default::default(),
             bounds,
             lazy: Some(std::sync::Arc::new(Placed {
                 geometry: self.geometry.clone(),

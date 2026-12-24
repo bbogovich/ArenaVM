@@ -729,7 +729,7 @@ impl World {
         let trigger = class.starts_with("trigger_");
         let collider = model
             .filter(|_| !trigger && class != "func_door")
-            .and_then(|i| Collider::model(map, i, Vec3::ZERO, Quat::IDENTITY, true).ok());
+            .and_then(|i| Collider::model_and_patches(map, i).ok());
         let flag = |key: &str| e.get(key).and_then(|v| v.parse::<f32>().ok());
         let ent = Ent {
             name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),

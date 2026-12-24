@@ -31,6 +31,8 @@ pub struct Door {
     pub noise: Option<String>,
     /// Opens when someone comes near. Otherwise it waits for a trigger, a script or the use key.
     pub auto: bool,
+    /// Opened by something else (a panel's trigger, a script), so the use key only finds it shut.
+    pub elsewhere: bool,
     pub locked: bool,
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
@@ -40,6 +42,20 @@ pub struct Door {
 /// `spawnflags` bit on doors that open as someone approaches. Inferred: most doors have it,
 /// including ordinary corridor doors no script ever names.
 const DOOR_AUTO_OPEN: u32 = 64;
+
+/// `spawnflags` bit on doors that something else opens. The use key opens only doors with neither
+/// this nor `DOOR_AUTO_OPEN` (gamex86.dll `0x101c19a4`).
+const DOOR_ELSEWHERE: u32 = 128;
+
+/// What using a door did.
+#[derive(Debug, PartialEq)]
+pub enum Used {
+    Nothing,
+    /// It moves, one way or the other.
+    Moves,
+    /// Shut, and not for this to open.
+    Shut,
+}
 
 /// `spawnflags` bit on doors that stay open until told to close. Inferred: every door a level
 /// script both opens and closes carries it (m3l1a's airlock and cargo bay doors, m3l1b's
@@ -89,6 +105,23 @@ impl Door {
             3 => State::Closing,
             _ => State::Closed,
         };
+    }
+    /// Someone used it: a plain door opens. One that `faced` the player as they used it also closes
+    /// if it stood open, and says it is shut if something else is to open it.
+    pub fn used(&mut self, faced: bool) -> Used {
+        match self.state {
+            State::Closed if self.elsewhere && faced => Used::Shut,
+            State::Closed | State::Closing if !(self.locked || self.auto || self.elsewhere) => {
+                self.requested = true;
+                Used::Moves
+            }
+            State::Open { .. } if faced && !(self.locked || self.auto || self.elsewhere) => {
+                self.requested = false;
+                self.state = State::Closing;
+                Used::Moves
+            }
+            _ => Used::Nothing,
+        }
     }
     pub fn offset(&self) -> Vec3 {
         self.direction * self.position
@@ -167,7 +200,7 @@ impl Movers {
                 "func_door" => {
                     // A model with an origin brush keeps its bounds about that origin, not where
                     // it stands (m4l1a's `jimmyjuicer` door): its brushes say where it is.
-                    let collider = Collider::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?;
+                    let collider = Collider::model_and_patches(map, index)?;
                     let (min, max) = collider.extent().unwrap_or((min, max));
                     let direction = direction(float(e, "angle").unwrap_or(0.));
                     let flags = e.get("spawnflags").and_then(|f| f.parse::<u32>().ok()).unwrap_or(0);
@@ -184,6 +217,7 @@ impl Movers {
                         sound_move: e.get("sound_move").cloned(),
                         sound_stop: e.get("sound_stop").cloned(),
                         auto: flags & DOOR_AUTO_OPEN != 0,
+                        elsewhere: flags & DOOR_ELSEWHERE != 0,
                         locked: e.contains_key("lock"),
                         noise: None,
                         requested: false,
@@ -267,6 +301,7 @@ mod tests {
             sound_move: Some("move".into()),
             sound_stop: Some("stop".into()),
             auto: true,
+            elsewhere: false,
             locked: false,
             noise: None,
             requested: false,
@@ -290,6 +325,21 @@ mod tests {
         }
         assert_eq!(d.state, State::Closed);
         assert_eq!(d.position, 0.);
+    }
+    #[test]
+    fn use_opens_only_plain_doors() {
+        let mut d = door();
+        assert_eq!(d.used(true), Used::Nothing, "an approach opens it");
+        d.auto = false;
+        assert_eq!(d.used(false), Used::Moves);
+        assert!(d.requested);
+        d.state = State::Open { remaining: -1. };
+        assert_eq!(d.used(false), Used::Nothing);
+        assert_eq!(d.used(true), Used::Moves);
+        assert_eq!(d.state, State::Closing);
+        let mut d = Door { auto: false, elsewhere: true, ..door() };
+        assert_eq!((d.used(false), d.used(true)), (Used::Nothing, Used::Shut));
+        assert!(!d.requested);
     }
     #[test]
     fn a_door_stays_open_for_someone_near_and_reopens_when_blocked() {

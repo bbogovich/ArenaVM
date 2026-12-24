@@ -6,7 +6,7 @@
 | Reached from | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md), through the street into the sewer |
 | Leads to | [`m7l2a-attrexian_colony`](m7l2a-attrexian_colony.md), by the use trigger at the top of the exit shaft |
 | Script | `maps/m7l1b-attrexian_colony.scr`, with `global_tricorderRoute`, `global_archetype` and `maps/m7/m7l1b_dialog.scr` |
-| ArenaVM status | Not playable to the end. Four functions of the script do not compile, and they include the one that opens the gate after the basher pit. |
+| ArenaVM status | Its scenes, gate and exit work in staged runs. Not played through. |
 
 ## What happens
 
@@ -38,31 +38,22 @@ Roughly west to east, as the layout and triggers suggest:
    is lowered (`sewerCollapseExit_ladderButton1`), and the `trigger_use` at (4216, 572, 944), thread
    `levelExit`, changes level to `m7l2a-attrexian_colony`.
 
-## The four functions that do not compile
+## The team's appearances in the sewer
 
-`--arena-script-check` reports `sewerTeamSighting1_alien1Killthread`, `sewerTeamSighting2`,
-`sewerTeamSighting3` and `sewerTeamSighting3_AiOn` as not compiling, at lines 6139, 6167, 6213 and
-6241. Those line numbers count the included global scripts; in `m7l1b-attrexian_colony.scr` itself
-the lines are 976, 1004, 1050 and 1078.
+Four functions, `sewerTeamSighting1_alien1Killthread`, `sewerTeamSighting2`, `sewerTeamSighting3` and
+`sewerTeamSighting3_AiOn`, share a typo in the game's script: the call that turns off Korban's AI (his
+targetname here is `klingon`) reads `ai_off);`. ArenaVM leaves that one statement out and runs the rest
+(assumed: how Ritual's own compiler got past it is not known).
 
-**Cause.** Each of the four has the same typo in the game's script: the call that turns off Korban's
-AI (his targetname here is `klingon`) is missing its opening parenthesis, `ai_off)` instead of
-`ai_off()`. ArenaVM's compiler rejects the whole function, so all four do nothing. How Ritual's own
-compiler handled the line is not known; the level is finishable in the original game, which suggests
-it accepted it.
-
-**What they cover.** All four are the team's appearances in the sewer:
-
-| Function | Trigger | Effect when missing |
+| Function | Trigger | What it does |
 |---|---|---|
-| `sewerTeamSighting1_alien1Killthread` | Death thread of the alien in sighting 1 | The team does not run off after the fight. It is also set with a script `killthread`, which ArenaVM ignores anyway |
-| `sewerTeamSighting2` | `trigger_once` at (5536, 832, 36) | The team does not appear on the catwalks |
-| `sewerTeamSighting3` | `trigger_once` at (5824, -272, 224) | The team does not appear after the basher pit |
-| `sewerTeamSighting3_AiOn` | `trigger_once` at (5320, -768, 288) | **ReuniteWithTeam** never completes, there is no autosave, and `afterBasherGateDoor1` stays unusable, so gate `t348` stays shut |
+| `sewerTeamSighting1_alien1Killthread` | Death thread of the alien in sighting 1 | The team runs off after the fight |
+| `sewerTeamSighting2` | `trigger_once` at (5536, 832, 36) | The team runs past on the catwalks |
+| `sewerTeamSighting3` | `trigger_once` at (5824, -272, 224) | The team appears after the basher pit |
+| `sewerTeamSighting3_AiOn` | `trigger_once` at (5320, -768, 288) | The team rejoins: completes **ReuniteWithTeam**, autosaves, and makes the panel `afterBasherGateDoor1` usable, which opens gate `t348` |
 
-The last row is the blocking one. The script suggests the player cannot get from the basher pit to
-the exit in ArenaVM, unless gate `t348` opens some other way; its `spawnflags` are 128, not the 64
-that ArenaVM treats as opening on approach.
+The gate's `spawnflags` are 128 (opened by something else), so neither walking up to it nor using it
+opens it: only the panel does.
 
 ## Characters
 
@@ -81,22 +72,22 @@ monster.
 | What | Where | Notes |
 |---|---|---|
 | Exit | `trigger_use` at (4216, 572, 944), thread `levelExit` | Spawns a `trigger_changelevel` to `m7l2a-attrexian_colony`. A `trigger_exit` at (4004, 616, 976) marks the area |
-| Gate | `afterBasherGateDoor1` / `t348` | See above |
-| Mission failure | `attrexian_killThread` | A colonist dies (set with script `killthread`, so not in ArenaVM) |
+| Gate | `afterBasherGateDoor1` / `t348`, at (5632, -64, 194) | See above |
+| Mission failure | `attrexian_killThread` | A colonist dies (set with script `killthread`) |
 | Secrets | Five `trigger_secret` volumes | Golden starships `secret_goldenstarship_excelsior` at (3888, -972, 132) and `secret_goldenstarship_ecentaur` at (4768, 1020, 0) |
 | Crate monster | Five `trigger_useonce` crates, thread `crateMonsterAccessCheck` | Using all of them prints a countdown and opens `secretCrateMonsterEntrance1`; behind it is a boss built from crates (`char/secret-cratemonster.tik`, 2600 health) |
 
 ## ArenaVM status
 
-- The four functions above do not compile.
-- `--arena-visit-check m7l1b-attrexian_colony` (a staged check, not a play-through) showed
-  **ReuniteWithTeam**, **RescueTrappedAttrexians** and **RestorePower**, completed none of them, and
-  stopped at 75 s with 44 triggers left. It walked into `sewer_attrexians_door_down_dialog` at 30 s;
-  the rescue cinematic's end thread, `sewer_attrexians_door_down_dialog_SkipThread`, was still
-  waiting on a timer 45 s later. Why it did not finish was not established.
-- `attach` is counted as not implemented (eight calls), so the crate monster's parts are not
-  attached to it.
-- Not tested by hand.
+Staged runs in the real loop on 23 December 2026 (jumping to each place, player unharmed):
+
+- The team runs past at sighting 2, rejoins at sighting 3, **ReuniteWithTeam** completes, and the panel
+  then opens the gate. Before the team is back the panel does nothing and the gate holds. Until that
+  day the gate stopped nobody: its bars are curved surfaces, which moving things didn't have solid.
+- The rescue scene plays to its end and completes **RescueTrappedAttrexians**.
+- The exit leads to `m7l2a`.
+
+Not played through from its start, and not driven by a route.
 
 ## Sources
 

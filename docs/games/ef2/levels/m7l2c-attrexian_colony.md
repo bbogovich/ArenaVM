@@ -6,7 +6,7 @@
 | Reached from | [`m7l2b-attrexian_colony`](m7l2b-attrexian_colony.md), out of the factory |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), after the closing cinematic |
 | Script | `maps/m7l2c-attrexian_colony.scr`, with `global_flyin`, `global_transporter` and `global_archetype` |
-| ArenaVM status | Not playable to the end: the crash-site trigger is enabled by alien death threads that the script sets, and ArenaVM ignores those. |
+| ArenaVM status | The crash site and the ending work in staged runs, through to `m8l1a`. Not played through. |
 
 ## What happens
 
@@ -57,15 +57,12 @@ bashers from `func_spawn` spawners, and the four crash-site aliens.
 
 ## ArenaVM status
 
-- `--arena-visit-check m7l2c-attrexian_colony` (a staged check, not a play-through) showed and
-  completed the carried-over objectives, showed **InvestigateCrash** at 6 s, and stopped at 63 s with
-  8 triggers left and 8 threads waiting, six of them door and lift switches waiting to be used
-  (`Time(inf)`). It walked into `crashSiteAliens` but never into `crash_site_dialog`.
-- Why: `crashSiteAliens` sets the four aliens' death threads with script `killthread` calls, which
-  ArenaVM ignores, so `crashSiteTrigger` is never enabled and the ending cannot be reached. The quad's
-  death thread is set the same way, so Sydney's check-in and the autosave after it do not happen.
-- `weather`, `openportal` and `closeportal` are counted as not implemented.
-- Not tested by hand.
+Staged runs in the real loop on 23 December 2026 (jumping to each place, player unharmed): killing the
+four crash-site aliens enabled `crashSiteTrigger`; touching it completed **FindElderlyIdryll** and
+**InvestigateCrash**, the scan and the closing scene played, and the level changed to `m8l1a`.
+
+- The platform, the lifts and the city doors were not driven in these runs.
+- `openportal` and `closeportal` do nothing.
 
 ## Sources
 

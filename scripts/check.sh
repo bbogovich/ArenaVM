@@ -5,6 +5,8 @@
 # no game content is in the repository: set ARENAVM_EF2, ARENAVM_ALICE and ARENAVM_EF1 to the
 # data folders. They run side by side, each with its own home and its own log in target/check/.
 set -eu
+# Game windows stay behind the developer's own.
+export ARENAVM_BACKGROUND=1
 cd "$(dirname "$0")/.."
 PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo build --release --all-targets

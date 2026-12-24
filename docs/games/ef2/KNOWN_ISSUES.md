@@ -461,3 +461,7 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): `displayeffect FadeIn`/`FadeOut` did nothing, so m10l1's informant, made
   invisible for her entrance, was missing from the whole conversation.
 - Fixed (December 2026): `warpto` a path node left a character facing the way it had been.
+- Fixed (December 2026): the curved parts of doors and script objects weren't solid. Ten doors and some 480
+  script objects have such parts: the player walked through the bars of m7l1b's sewer gate.
+- Fixed (December 2026): the use key opened any door near the player, including some 200 that only a
+  panel or a script should open. It now opens plain doors only, as the original does.

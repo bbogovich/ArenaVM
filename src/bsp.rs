@@ -761,6 +761,25 @@ mod placing_tests {
     }
 
     #[test]
+    fn a_moving_models_curved_bars_are_solid() {
+        let mut map = Bsp::parse_for_test();
+        let corner = |x: f32, z: f32| MapVertex {
+            position: vec3(x, 0., z), normal: Vec3::Y, uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4],
+        };
+        map.vertices = (0..9).map(|i| corner((i % 3) as f32 * 40. - 40., (i / 3) as f32 * 40. - 40.)).collect();
+        map.shaders = vec![Shader { name: String::new(), flags: 0, contents: 1 }];
+        map.models[1].brushes = 0..0;
+        let bars = &mut map.surfaces[0];
+        (bars.kind, bars.vertex_count, bars.patch_width, bars.patch_height) = (2, 9, 3, 3);
+        let blocked = |map: &Bsp| {
+            let shape = crate::collision::Collider::model_and_patches(map, 1).unwrap();
+            shape.touches(vec3(0., -50., 0.), vec3(0., 50., 0.), Vec3::splat(8.))
+        };
+        assert!(blocked(&map));
+        map.shaders[0].contents = 0;
+        assert!(!blocked(&map), "a patch of something not solid stays open");
+    }
+    #[test]
     fn an_inline_model_moves_to_its_origin_with_its_own_planes() {
         let mut map = Bsp::parse_for_test();
         map.shift_model(1, vec3(100., 0., 0.));

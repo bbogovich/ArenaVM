@@ -37,7 +37,7 @@ enum Step {
     Hold(f32),
     Crouch(f32),
     Jump,
-    Fire(f32, u8, bool),
+    Fire(f32, u8, bool, bool),
     Weapon(usize),
     Wait(f32),
     Off(String),
@@ -71,6 +71,8 @@ pub struct Controls {
     pub use_held: bool,
     /// 0 for the fire, 1 for the alternate fire.
     pub fire: Option<u8>,
+    /// Fire whatever is in the sights: a weak door is no target to `ARENAVM_AIM`.
+    pub fire_blind: bool,
     pub weapon: Option<usize>,
     /// Skip the scene running.
     pub skip: bool,
@@ -258,8 +260,9 @@ impl Drive {
                 out.jump = true;
                 true
             }
-            Step::Fire(s, mode, crouch) => {
+            Step::Fire(s, mode, crouch, blind) => {
                 out.fire = Some(*mode);
+                out.fire_blind = *blind;
                 out.crouch = *crouch;
                 self.elapsed >= *s
             }
@@ -425,7 +428,7 @@ fn parse(line: &str) -> Option<Step> {
         "hold" => Step::Hold(n(1)?),
         "crouch" => Step::Crouch(n(1)?),
         "jump" => Step::Jump,
-        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch")),
+        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), words.contains(&"blind")),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
         "off" => Step::Off(words.get(1)?.to_string()),

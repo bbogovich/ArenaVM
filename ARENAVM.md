@@ -136,11 +136,14 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step, or as soon as the player dies (see src/arena/drive.rs). With
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
-                                                    # is in its sights, so ammunition isn't wasted. An @file
+                                                    # is in its sights, so ammunition isn't wasted; `fire <s> blind`
+                                                    # pulls it anyway (at a weak door). An @file
                                                     # path is read from where the command is given
     ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour
     ARENAVM_TRACE_TALK=1 arenavm --data <discs> --map <map> --frames N   # each answer to Use, and each remark characters make on their own
     ARENAVM_TRACE_WALK=1 arenavm --data <discs> --map <map> --frames N   # what holds up a character walking on its own
+    ARENAVM_BACKGROUND=1 arenavm …               # macOS: open behind other windows, with no Dock icon, and never take the
+                                                    # keyboard; it runs on while covered. For every test run (add --no-audio)
     ARENAVM_SEED=7 arenavm --data <discs> --map <map>   # the same random numbers at every level start and load; otherwise they come from the clock
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
                                                     # print what level scripts `print` (their own warnings)
@@ -266,6 +269,11 @@ and stops.
   Standing and crouched body heights (92, 54) are assumed: the player model
   stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
+- The use key opens a door only if it has neither spawnflag 64 nor 128; it closes such a door again when
+  it stands open and the player faces it. A 128 door is opened by something else (a panel, a script), and
+  when faced and used while shut it only sounds locked (gamex86.dll `0x101c19a4`).
+- Doors and script objects are solid in their curved parts (patches) as well as their brushes, as the
+  world is: m7l1b's sewer gate is bars between two rails.
 - Doors: spawnflag 64 opens a door as someone comes near (a door whose model has an origin
   brush is found where its brushes are; such doors never opened before November 2026); a door with spawnflag 32 stays open
   until a script closes it (both inferred from how the maps and scripts use them: every door a
@@ -562,7 +570,8 @@ and stops.
 - `spawnflags` 64 on doors is taken to mean "opens on approach", inferred from how widely it's used.
 - `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
   leaves the player in the air after a short walk. Neither cause is known yet.
-- 63 of 751 doors don't test as blocking when closed. They may be non-solid by design; not checked.
+- Some doors don't test as blocking when closed (63 of 751 before their curved parts became solid in
+  December 2026). They may be non-solid by design; not checked since.
 - Walk speed and eye height are provisional values, not measured from the original.
 - Exported scenes have no vertex colours yet, so terrain layers don't blend in Blender, and props
   baked into a map show at full brightness there rather than with their baked shading.

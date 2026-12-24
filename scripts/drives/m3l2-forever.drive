@@ -91,6 +91,10 @@ climb -272 4440 0
 go -200 4480
 go -200 4300
 go -500 4272
+# The damaged bridge door is weak (the tricorder shows it) and solid: shoot it open.
+face -654 4256 68
+fire 2 blind
+wait 1
 go -900 4272
 go -1100 4050
 go -1100 3925 scene

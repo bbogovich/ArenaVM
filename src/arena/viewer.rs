@@ -37,6 +37,9 @@ fn load(assets: &mut Assets, name: &str) -> Result<Scene> {
 }
 
 /// What is true of the map being played, replaced whole on a level change.
+/// `door_triggered` in the game's `global0.scr`: used, but opened from elsewhere.
+const DOOR_SHUT_SOUND: &str = "sound/environment/switch/locked2.wav";
+
 struct Level {
     scene: Scene,
     movers: Movers,
@@ -337,6 +340,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         kept.clone_from(&save.kept);
         flags.clone_from(&save.flags);
     }
+    let mut paced = None;
     loop {
         let frame_start = std::time::Instant::now();
         // Macroquad times frames by the wall clock, which can step back (a clock correction), so
@@ -698,7 +702,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let hold_fire = hold_fire.filter(|_| level.world.time >= fire_at);
         // A drive aiming with ARENAVM_AIM pulls the trigger only with something in its sights, as
         // a player saving ammunition would.
-        let driven_fire = driven.fire.filter(|_| !auto_aim || in_sights.is_some());
+        let driven_fire = driven.fire.filter(|_| !auto_aim || driven.fire_blind || in_sights.is_some());
         if fighting {
             if !ui.played.is_empty() {
                 // The clicks are the puzzle's.
@@ -1029,8 +1033,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 if let Some(noise) = &door.noise {
                     audio.world_effect_at(noise, center);
                 }
-                if !door.locked {
-                    door.requested = true;
+                let reach = listener + camera.forward() * 96.;
+                let faced = door.collider.translated(door.offset()).touches(listener, reach, Vec3::ZERO);
+                if door.used(faced) == super::movers::Used::Shut && door.noise.is_none() {
+                    audio.world_effect_at(DOOR_SHUT_SOUND, center);
                 }
             }
             let wanted = door.requested || (door.auto && !door.locked && close);
@@ -1517,6 +1523,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 s.batches - s.culled, s.batches, s.triangles, s.draws, s.cluster, level.world.fx.summary(),
             );
         }
+        crate::background::pace(&mut paced);
         next_frame().await;
     }
 }

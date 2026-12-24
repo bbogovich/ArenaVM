@@ -1,3 +1,4 @@
+mod background;
 mod acting;
 mod ambient_animation;
 mod animation_events;
@@ -155,6 +156,7 @@ pub struct Options {
 }
 
 fn main() {
+    background::from_environment();
     if let Err(error) = run() {
         eprintln!("ArenaVM: {error:#}");
         std::process::exit(1);
