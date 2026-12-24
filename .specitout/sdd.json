@@ -1,7 +1,7 @@
 {
   "forge": "none",
   "project": "ArenaVM",
-  "kind": "implementation",
+  "kind": "prototype",
   "spec": null,
   "specVersion": null,
   "labels": [
