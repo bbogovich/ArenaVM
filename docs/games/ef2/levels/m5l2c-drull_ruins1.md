@@ -6,7 +6,7 @@
 | Reached from | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), second visit, west exit |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), by script (`cinematicDrullSon_SkipThread`); sets `game.globalMissionEnterprise` to 4 |
 | Script | `maps/m5l2c-drull_ruins1.scr`, with `maps/m5/m5l2c_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Script runs. Not played through. The visit check reached the scientists' scene before the turrets and stopped at 52 s. In ArenaVM this map is not reachable by playing (see `m5l2a`). |
+| ArenaVM status | Plays from start to exit (December 2026) with a player who can't die (`scripts/drives/m5l2c-drull_ruins1.drive`). A mortal scripted player gets as far as the bashers and seldom beats both; not played by hand. |
 
 ## What happens
 
@@ -28,6 +28,9 @@ The team is back together. `FindScientists` is shown; `DestroyTurrets`, `SealGas
 4. **Bashers.** Entering the boss room (`sequenceBossFight`) locks the door behind; `basher1` charges
    through a door, and `basher2` bursts out of a wall (`basherWallExplode`). When two kills are
    counted (`checkBossKilled`) the door unlocks. A console (`bossBridgeMove`) lowers a bridge.
+   The wall `basher2` comes out of has no floor for a second, until the rubble is solid. When it
+   spits first instead of charging it drops into the trench below (z -2912), where it can be
+   followed by the ladder in the first half of the room. Whether the original's does isn't known.
 5. **The son.** `cinematicDrullSon`: Munro finds Krindo and `FindIdryllSon` completes. During the
    scene the final room's platform and walkways break up in explosions (`endExplode`). The scene's
    end changes level to `ent-deck1_bridge` and sets the mission number to 4.

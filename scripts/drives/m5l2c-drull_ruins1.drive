@@ -1,0 +1,194 @@
+# m5l2c-drull_ruins1 from the start to its exit. Needs ARENAVM_AIM=1, and
+# ARENAVM_GOD=1 to be sure of an end: a mortal player seldom survives both bashers this way.
+# The turret chamber: shoot the four turrets, wave after wave, while Chell works.
+wait 2
+weapon 4
+go -5120 -3980
+wait 1
+go -5120 -3740
+go -4960 -3560
+go -4800 -3420
+wait 7
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+aim biofactoryTurret2
+fire 1.8 blind
+aim biofactoryTurret1
+fire 1.8 blind
+aim biofactoryTurret3
+fire 1.8 blind
+aim biofactoryTurret4
+fire 1.8 blind
+wait 12
+# The health station, then the scientists behind the unlocked door.
+go -4960 -3560
+go -5240 -3746
+face -5313 -3746 -151
+use
+hold 3
+go -5120 -3740
+go -4960 -3560
+go -4800 -3420
+go -4608 -3000
+go -4608 -2600
+go -4608 -2404 scene
+wait 1
+skip
+free 60
+# The lift down, and the three lurkers at the bottom.
+go -5490 -2112
+face -5522 -2112 -26
+use
+wait 17
+weapon 3
+fire 10
+go -5300 -2112
+go -5100 -2112
+fire 5
+go -4700 -2112
+fire 5
+go -4600 -1950
+fire 8
+go -4600 -1700
+fire 6
+# The other health station.
+go -4340 -1312
+face -4256 -1312 -2520
+use
+hold 3
+fire 4
+use
+hold 2
+go -4500 -1300
+go -4500 -1100
+go -4400 -700
+go -4100 -488
+go -3900 -488
+# The first basher breaks out of its door: from corner to corner until it is dead.
+go -3400 -488
+go -3152 -780
+go -3400 -300
+wait 1.5
+fire 2
+go -2950 -250
+fire 2
+go -3450 -650
+fire 2
+go -2950 -250
+fire 2
+go -3450 -650
+fire 2
+go -2950 -250
+fire 2
+go -3450 -650
+# The bridge, and the second one, out of the wall across it. Sometimes that one falls into the
+# trench below, where this route doesn't look for it.
+go -2900 -376
+face -2866 -376 -2494
+use
+wait 9
+go -2750 -488
+go -2536 -488
+go -2300 -488
+wait 2
+fire 1.2
+go -2150 -300
+fire 1.2
+go -2150 -650
+fire 1.2
+go -2150 -300
+fire 1.2
+go -2150 -650
+fire 1.2
+go -2150 -300
+fire 1.2
+go -2150 -650
+weapon 2
+fire 2.5
+go -2150 -300
+fire 2.5
+go -2150 -650
+fire 2.5
+go -2150 -300
+fire 2.5
+go -2150 -650
+fire 2.5
+go -2150 -300
+fire 2.5
+go -2150 -650
+fire 2.5
+go -2150 -300
+fire 2.5
+go -2150 -650
+# The son, and his scene, which leads to ent-deck1_bridge.
+go -2150 -400
+go -1896 -400
+go -1896 60
+wait 1
+go -1896 288 scene
+wait 4
+skip
+free 60
+report 1

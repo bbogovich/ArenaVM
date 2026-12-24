@@ -39,14 +39,16 @@ pub fn from_environment() {
     #[link(name = "AppKit", kind = "framework")]
     extern "C" {}
     static SET_POLICY: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    const ACCESSORY: i64 = 1;
+    // `NSApplicationActivationPolicyProhibited`. A mere accessory is still put in front when the app
+    // in front started it, as a terminal does.
+    const PROHIBITED: i64 = 2;
     const VISIBLE: u64 = 1 << 1;
 
     extern "C" fn stay_inactive(_: Id, _: Id, _: i8) {}
-    extern "C" fn accessory(this: Id, name: Id, _: i64) -> i8 {
+    extern "C" fn prohibited(this: Id, name: Id, _: i64) -> i8 {
         let Some(&original) = SET_POLICY.get().filter(|&&p| p != 0) else { return 0 };
         // SAFETY: the method this replaced, with its own signature.
-        unsafe { std::mem::transmute::<usize, extern "C" fn(Id, Id, i64) -> i8>(original)(this, name, ACCESSORY) }
+        unsafe { std::mem::transmute::<usize, extern "C" fn(Id, Id, i64) -> i8>(original)(this, name, PROHIBITED) }
     }
     extern "C" fn to_the_back(this: Id, _: Id, sender: Id) {
         // SAFETY: `orderBack:` takes the window, its selector and a sender, and returns nothing.
@@ -67,7 +69,7 @@ pub fn from_environment() {
         // SAFETY: each method below has the signature its Objective-C type string gives.
         unsafe { class_replaceMethod(objc_getClass(class.as_ptr()), sel_registerName(name.as_ptr()), method, types.as_ptr()) }
     };
-    let original = replace("NSApplication", "setActivationPolicy:", accessory as *const c_void, "c@:q");
+    let original = replace("NSApplication", "setActivationPolicy:", prohibited as *const c_void, "c@:q");
     let _ = SET_POLICY.set(original as usize);
     replace("NSApplication", "activateIgnoringOtherApps:", stay_inactive as *const c_void, "v@:c");
     replace("NSWindow", "orderFront:", to_the_back as *const c_void, "v@:@");
