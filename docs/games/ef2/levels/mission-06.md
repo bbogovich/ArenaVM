@@ -5,7 +5,7 @@
 | Maps | 5, played in a fixed order with no branches |
 | Reached from | [`ent-deck1_bridge`](ent-deck1_bridge.md) during the fourth Enterprise visit (IGM 4) |
 | Leads to | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md) directly, the start of [Mission 7](mission-07.md); there is no Enterprise visit in between |
-| ArenaVM status | Every playable level has a recorded route to its exit (December 2026). `m6-deck1_bridge_redalert` and `m6-exterior` are finished by a player who can die; `m6-deck8_redalert` and `m6-deck16_engineering` so far only by one who can't. |
+| ArenaVM status | Every playable level has a recorded route to its exit (December 2026). A player who can die finishes all four. |
 
 ## Maps in order
 

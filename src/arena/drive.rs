@@ -20,7 +20,7 @@
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
 //! | `wary [r]` | From here on, stop on a `go` or in a `wait` to shoot (and dodge) while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Not between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
-//! | `weapon n` | Change to the nth weapon carried, counting from 1 |
+//! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
 //! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
@@ -143,6 +143,8 @@ pub struct Drive {
     /// How far a step that shoots may stray to `dodge`, and where it began.
     dodge: f32,
     stand: Option<Vec2>,
+    /// Where to go back to before walking on, after dodging away from there, and how long that may take.
+    home: Option<(Vec2, f32)>,
     /// How near an enemy stops a `wary` player; the one being fought with its health and for how
     /// long that hasn't changed; and those nothing came of.
     wary: f32,
@@ -181,7 +183,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, home: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -193,6 +195,12 @@ impl Drive {
         let mut out = self.step(dt, seen);
         if self.surprised(seen) {
             out.fire = None;
+        }
+        // A gun run dry is changed for the next, as anyone would.
+        if let (Some(0), None, Some(slot)) = (out.fire, out.weapon, seen.world.arsenal.spare()) {
+            let name = |s: usize| seen.world.arsenal.weapons.get(s).map_or("", |w| &w.name);
+            println!("drive {:7.2} {} out of ammunition for {}, on to {}", seen.world.time, seen.map, seen.world.arsenal.current.map_or("", name), name(slot));
+            out.weapon = Some(slot);
         }
         out
     }
@@ -230,13 +238,13 @@ impl Drive {
         let stops = self.wary > 0. && !opened && !seen.frozen && matches!(self.steps.get(self.at), Some((_, Step::Go(_, _, _, false) | Step::Wait(_))));
         if let (true, Some(feet)) = (stops, seen.feet) {
             if self.fights(dt, seen) {
-                let stand = *self.stand.get_or_insert(feet.truncate());
+                let stand = self.stand_at(feet);
                 out.wish = self.evade(seen, feet, stand);
                 out.fire = Some(0);
                 self.feet_before = seen.feet;
                 return out;
             }
-            self.stand = None;
+            self.leave_stand();
         }
         let Some((text, step)) = self.steps.get(self.at) else { return out };
         let where_ = seen.feet.map_or("flying".to_owned(), |f| format!("{:.0} {:.0} {:.0}", f.x, f.y, f.z));
@@ -244,6 +252,18 @@ impl Drive {
             self.started = true;
             self.began_in = seen.map.to_string();
             println!("drive {:7.2} {} [{}] {text}  (feet {where_})", seen.world.time, seen.map, self.at + 1);
+        }
+        // A walk sets off from where it was planned to, not from where dodging left the player: a few
+        // steps to one side lead into a crate or a doorway's frame.
+        if let (Step::Go(..), Some((home, left)), Some(feet), false) = (step, self.home, seen.feet, seen.frozen) {
+            let back = home - feet.truncate();
+            if back.length() > 12. && left > 0. {
+                self.home = Some((home, left - dt));
+                out.wish = back.normalize();
+                self.feet_before = seen.feet;
+                return out;
+            }
+            self.home = None;
         }
         self.elapsed += dt;
         if !seen.frozen {
@@ -271,10 +291,10 @@ impl Drive {
                         out.crouch = *gait == Gait::Crouch;
                         out.jump = *gait == Gait::Jump && seen.grounded;
                         // Held up by something: try what a player would, in turn: crouch under it,
-                        // jump onto it, then jump and pull the legs up.
+                        // jump onto it, jump and pull the legs up, then step round it on either side.
                         if !seen.frozen && *gait == Gait::Walk {
                             let before = self.attempt;
-                            self.unstick(dt, feet, seen.grounded, &mut out);
+                            self.unstick(dt, feet, seen, &mut out);
                             // An enemy may be what holds them up. Auto-aim lets go a shot only at one.
                             if self.trying > 0. && std::env::var_os("ARENAVM_AIM").is_some() {
                                 out.fire = Some(0);
@@ -541,7 +561,7 @@ impl Drive {
             }
         };
         if let (true, Some(feet)) = (shoots && self.dodge > 0. && !seen.frozen, seen.feet) {
-            let stand = *self.stand.get_or_insert(feet.truncate());
+            let stand = self.stand_at(feet);
             out.wish = self.evade(seen, feet, stand);
         }
         self.feet_before = seen.feet;
@@ -566,7 +586,7 @@ impl Drive {
             self.started = false;
             self.attempt = 0;
             self.trying = 0.;
-            self.stand = None;
+            self.leave_stand();
             if self.finished() {
                 println!("drive {:7.2} {} finished (feet {where_})", seen.world.time, seen.map);
             }
@@ -590,18 +610,26 @@ impl Drive {
         true
     }
 
+    /// Where the player makes a stand: here, or where they were before dodging took them off.
+    fn stand_at(&mut self, feet: Vec3) -> Vec2 {
+        let home = self.home.map(|(at, _)| at);
+        *self.stand.get_or_insert(home.unwrap_or(feet.truncate()))
+    }
+
+    /// The stand is over: remember the place, to set off from there.
+    fn leave_stand(&mut self) {
+        if let Some(at) = self.stand.take() {
+            self.home = Some((at, 1.5));
+        }
+    }
+
     /// Which way to step from the shots about to hit, the soonest first; back to `stand` when none is.
     fn evade(&self, seen: &Seen, feet: Vec3, stand: Vec2) -> Vec2 {
         let mut shots = seen.world.flying.iter().filter(|s| s.owner != seen.world.player).filter_map(|s| threat(s.at, s.velocity, feet)).collect::<Vec<_>>();
         shots.sort_by(|a, b| a.0.total_cmp(&b.0));
         let free = |way: Vec2| {
-            let to = feet + (way * 24.).extend(0.);
-            let room = |solid: &crate::collision::World| {
-                let (middle, half) = (Vec3::Z * 57., Vec3::new(15., 15., 37.));
-                let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
-                clear && solid.sweep(to + middle, to + middle - Vec3::Z * 60., half).fraction < 1.
-            };
-            (to.truncate() - stand).length() <= if self.dodge > 0. { self.dodge } else { 64. } && seen.solid.is_none_or(room)
+            let to = feet.truncate() + way * 24.;
+            (to - stand).length() <= if self.dodge > 0. { self.dodge } else { 64. } && room(seen, feet, way)
         };
         let back = stand - feet.truncate();
         match shots.first() {
@@ -612,7 +640,8 @@ impl Drive {
     }
 
     /// Held up in a `go`: every half second without progress, try the next way past.
-    fn unstick(&mut self, dt: f32, feet: Vec3, grounded: bool, out: &mut Controls) {
+    fn unstick(&mut self, dt: f32, feet: Vec3, seen: &Seen, out: &mut Controls) {
+        let grounded = seen.grounded;
         self.stuck_clock += dt;
         if self.stuck_clock >= 0.5 {
             let moved = (feet - self.stuck_from).truncate().length();
@@ -622,7 +651,7 @@ impl Drive {
                 self.attempt += 1;
                 self.trying = 1.5;
                 // Crouching led under a lip, not past it: no jump gets anywhere from there.
-                if self.attempt % 3 != 2 {
+                if self.attempt % 5 != 2 {
                     self.tried_from = feet;
                 }
             }
@@ -630,13 +659,20 @@ impl Drive {
         if self.trying > 0. {
             self.trying -= dt;
             let back = (self.tried_from - feet).truncate();
-            match self.attempt % 3 {
+            match self.attempt % 5 {
                 1 => out.crouch = true,
                 2 if self.trying > 1. && back.length() > 3. && back.length() < 32. && grounded => out.wish = back.normalize(),
                 2 => out.jump = grounded,
-                _ => {
+                3 => {
                     out.jump = grounded;
                     out.crouch = !grounded;
+                }
+                // Caught on a doorway's frame: a step to one side, then on; the next time to the other.
+                side => {
+                    let way = if side == 4 { out.wish.perp() } else { -out.wish.perp() };
+                    if self.trying > 1.25 && room(seen, feet, way) {
+                        out.wish = way;
+                    }
                 }
             }
         }
@@ -738,6 +774,16 @@ fn parse(line: &str) -> Option<Step> {
         "press" => Step::Press(words.get(1)?.to_string()),
         "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
+    })
+}
+
+/// Whether there is room for the player to step that way, and floor to stand on there.
+fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
+    let to = feet + (way * 24.).extend(0.);
+    seen.solid.is_none_or(|solid| {
+        let (middle, half) = (Vec3::Z * 57., Vec3::new(15., 15., 37.));
+        let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
+        clear && solid.sweep(to + middle, to + middle - Vec3::Z * 60., half).fraction < 1.
     })
 }
 

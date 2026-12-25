@@ -86,8 +86,12 @@ planned as more than one map and cut down to `m4l2b`.
 - **The fire jump.** From the ledge's north-east corner, (189, -3646), jump past the thick pipe on to the pipe end
   at (304, -3712), and on east to the walkway at x 450. A jump from further south meets the thick pipe.
 - **Defending the engineer.** Stand right in front of the console, (2700, -3060): chewers that burst near the
-  engineer do most of the harm. One rifle runs dry after about 26 seconds and the engineer then falls; opening
-  with the Attrexian rifle and refilling at the console (2434, -3104) won eight tries of eight.
+  engineer do most of the harm. Ammunition decides it: open with the Attrexian rifle, refill at the console
+  (2434, -3104), and change guns when one runs dry. That won 8 tries of 8 with a player who can't die; without
+  changing guns it won 7 of 12 (25 December 2026). Stopping at the health console beside it as
+  well, (2434, -3040), leaves the engineer alone too long (lost 3 of 3).
+- A player who can die who dodged and stopped to fight on the way reached that fight, and
+  fell there within ten seconds in 4 tries of 4. Changing guns hasn't been tried with one.
 - `--arena-visit-check m4l2b-attrexian_station` (staged, not a play-through) showed
   `RescueChiefEngineer` and stopped at 45 s with 8 triggers left. `cinematic_intro` was waiting on
   an entity (a stand-in's walk or a tram move); the tram scene alone holds about 40 s of waits.

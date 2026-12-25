@@ -1,5 +1,7 @@
-# m6-deck8_redalert, from the transporter room to main engineering. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1:
-# a player who can die falls in the cargo bay.
+# m6-deck8_redalert, from the transporter room to main engineering. Needs ARENAVM_AIM=1.
+# With a player who can die: 4 of 4 seeds.
+dodge 80
+wary
 wait 3
 free 60
 weapon 3
@@ -24,8 +26,13 @@ go -11008 300
 # The cargo bay: the wounded one's death starts the fight
 go -11008 420
 wait 1
+# Back into the corridor, where neither catwalk sniper can see the player, until the floor is clear
+go -11008 100
+wait 25
 go -11008 640
 fire 6
+# Clear of the crate's corner
+go -11040 800
 go -11130 1000
 fire 10
 go -11130 1330
@@ -39,6 +46,13 @@ go -11060 1850
 go -11232 1864
 climb -11232 1892 290
 go -11160 1800
+# Ammunition and health, on the wall behind
+go -11101 1880
+face -11101 1920 320
+hold 4
+go -11053 1880
+face -11053 1920 320
+hold 4
 fire 4
 go -10760 1770
 fire 3
@@ -65,6 +79,11 @@ go -11636 610 crouch
 face -11636 500 300
 use
 wait 1.5
+# The plasma leak starts as someone nears it, and pulses: off 1 s, 2 s, then 4 s. Down through the long gap.
+go -11640 528 crouch
+off blinkyplasma_trigger
+off blinkyplasma_trigger
+off blinkyplasma_trigger
 go -11645 470 crouch
 wait 2
 go -11700 428 crouch
@@ -90,6 +109,15 @@ go -12640 -186 crouch
 go -12640 -130 crouch
 go -12640 -60
 wait 2
+go -12700 -40
+# Health and ammunition, either side of the hallway's end
+go -12748 34
+face -12788 34 65
+hold 4
+go -12700 -40
+go -12748 -166
+face -12788 -166 64
+hold 4
 go -12700 -40
 go -12960 -40
 fell tuvokHallCover1 8
@@ -135,8 +163,9 @@ use
 wait 1.5
 go -12060 -1312
 fire 3
+# The hall guard must fall: the last door stays shut while any attacker lives
 go -12020 -1190
-fire 8
+fell sickbayHallGuard1 25
 go -11900 -1184
 go -11780 -1184
 fire 4

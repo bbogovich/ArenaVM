@@ -8,7 +8,8 @@ weapon 3
 go -1480 -1792
 go -1352 -2048
 go -1256 -2304
-go -744 -2336
+# Through the middle of the door: its frame catches a player 30 units off it.
+go -744 -2304
 go -296 -2336
 go -160 -2608
 # Three creatures outside the engineer's room, with Gonzales

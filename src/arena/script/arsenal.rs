@@ -451,6 +451,22 @@ impl Arsenal {
             self.ammo.get(&weapon.modes[self.mode].ammo).copied().unwrap_or(0)
         }
     }
+    /// Out of ammunition for good, clip and pool both: the slot of the next weapon that can still
+    /// fire, one that refills itself last. None while the weapon out can fire, or refills itself.
+    pub fn spare(&self) -> Option<usize> {
+        let at = self.current?;
+        let left = |w: &PlayerWeapon| {
+            let mode = &w.modes[0];
+            self.clips.get(&w.name).copied().unwrap_or(0) + self.ammo.get(&mode.ammo).copied().unwrap_or(0) >= mode.required
+        };
+        let paid = |w: &PlayerWeapon| w.modes[0].required > 0 && !w.modes[0].ammo.is_empty();
+        let now = self.weapons.get(at)?;
+        if !paid(now) || now.modes[0].regen > 0. || left(now) {
+            return None;
+        }
+        let others = || (1..self.weapons.len()).map(|by| (at + by) % self.weapons.len()).filter(|&s| paid(&self.weapons[s]) && left(&self.weapons[s]));
+        others().find(|&s| self.weapons[s].modes[0].regen <= 0.).or_else(|| others().next())
+    }
     fn can_pay(&self, mode: &Mode) -> bool {
         mode.required <= 0 || mode.ammo.is_empty() || self.loaded() >= mode.required
     }
@@ -1660,6 +1676,25 @@ mod tests {
         assert_eq!(w.player_health, 100.);
         let d = w.ents[1].dispenser.as_ref().unwrap();
         assert!(!d.running && (d.left - 190.).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_dry_weapon_gives_way_to_the_next_that_can_fire() {
+        let gun = |name: &str, regen: f32| {
+            let mut w = PlayerWeapon { name: name.into(), ..Default::default() };
+            w.modes[0] = Mode { ammo: name.into(), required: 5, regen, ..Default::default() };
+            Rc::new(w)
+        };
+        let mut a = Arsenal { weapons: vec![gun("phaser", 3.), gun("shotgun", 0.), gun("empty", 0.), gun("rifle", 0.)], current: Some(1), ..Default::default() };
+        a.ammo = [("phaser", 50), ("shotgun", 5), ("empty", 4), ("rifle", 5)].into_iter().map(|(n, c)| (n.to_string(), c)).collect();
+        assert_eq!(a.spare(), None, "one shot left");
+        a.ammo.insert("shotgun".into(), 4);
+        assert_eq!(a.spare(), Some(3), "past the empty one");
+        a.ammo.insert("rifle".into(), 0);
+        assert_eq!(a.spare(), Some(0), "the phaser last");
+        a.current = Some(0);
+        a.ammo.insert("phaser".into(), 0);
+        assert_eq!(a.spare(), None, "it refills itself");
     }
 
     #[test]
