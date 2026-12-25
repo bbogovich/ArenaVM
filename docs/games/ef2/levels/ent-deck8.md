@@ -6,7 +6,7 @@
 | Reached from | `m2l2-sfa` (visit 1), `m4l2b-attrexian_station` (visit 3), `m8l1b`/`m8l2b-drull_ruins2` (visit 6), `m10l2b-romulan_installation` (visit 8); weapon lessons [`ent-training_weap1`](ent-training_weap1.md), [`weap3`](ent-training_weap3.md), [`weap4`](ent-training_weap4.md); the turbolift |
 | Leads to | Other decks by turbolift; [`ent-deck7b`](ent-deck7b.md) directly (visit 6); the weapon lessons; [`m10l1-romulan_installation`](m10l1-romulan_installation.md) (end of visit 7) |
 | Script | `maps/ent-deck8.scr`, with `maps/igm1..igm8/ent-deck8-mission<N>.scr`, `maps/igm1,4,6,7/holodeck_IGM<N>.scr`, `maps/igm_common/igm_turbolift.scr` and `maps/igm_common/ent_cin_igm168.scr` |
-| ArenaVM status | Visit 1 played in the real loop from m2l2's end through the lesson, deck 7a and the bridge into `m3l1a-forever` (`scripts/drives/ent-deck8-visit1.drive`, November 2026). |
+| ArenaVM status | Every visit that comes here plays through: 1, 3, 4, 6, 7 and 8 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 Deck 8 is the hub of the between-mission visits: four of the eight visits start here, and every
 holodeck weapon lesson starts from its armory and holodeck. Rooms used by the script: transporter

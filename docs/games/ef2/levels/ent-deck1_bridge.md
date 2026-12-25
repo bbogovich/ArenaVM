@@ -6,7 +6,7 @@
 | Reached from | `m3l2-forever` (visit 2), `m5l2c-drull_ruins1` (visit 4), `m9l2-klingon_base` (visit 7), [`ent-training_weap2`](ent-training_weap2.md), [`ent-deck7b`](ent-deck7b.md) directly (visit 4), the turbolift |
 | Leads to | [`m3l1a-forever`](m3l1a-forever.md) (end of visit 1), [`m6l0-attack`](m6l0-attack.md) (end of visit 4), [`ent-deck7b`](ent-deck7b.md) directly (visit 4), other decks by turbolift |
 | Script | `maps/ent-deck1_bridge.scr`, with `maps/igm1..igm8/ent-deck1_bridge-mission<N>.scr`, `maps/igm_common/igm_turbolift.scr` and `maps/igm_common/ent_cin_igm247.scr` |
-| ArenaVM status | Visits 1 and 2 played in the real loop (`scripts/drives/ent-deck8-visit1.drive`, `ent-deck1-visit2.drive`, November 2026): Picard's scene launches `m3l1a-forever`; visit 2's debrief and the lift to deck 7b. |
+| ArenaVM status | Every visit that comes here plays through: 1, 2, 4, 7 and 8 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 The bridge, Picard's ready room and the observation lounge. Visits 2, 4 and 7 start here, and visit 1
 ends here.

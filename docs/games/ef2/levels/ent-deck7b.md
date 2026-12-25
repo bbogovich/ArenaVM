@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 2 and 6); [`ent-deck1_bridge`](ent-deck1_bridge.md) directly (visit 4); [`ent-deck8`](ent-deck8.md) directly (visit 6) |
 | Leads to | [`m4l1a-attrexian_station`](m4l1a-attrexian_station.md) (end of visit 2), [`m9l1a-klingon_base`](m9l1a-klingon_base.md) (end of visit 6), [`ent-deck1_bridge`](ent-deck1_bridge.md) directly (visit 4), other decks by turbolift |
 | Script | `maps/ent-deck7b.scr`, with `maps/igm1..igm8/ent-deck7b-mission<N>.scr`, `maps/igm_common/igm_turbolift.scr`, `maps/global_scripts/global_shuttles.scr` and `global_tricorderMod.scr` |
-| ArenaVM status | Visit 2 played in the real loop (`scripts/drives/ent-deck1-visit2.drive`, November 2026), through the repair to `m4l1a-attrexian_station`. Visits 4 and 6 not checked. |
+| ArenaVM status | Every visit that comes here plays through: 2, 4 and 6 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 Hazard Team areas and the shuttle bay: four shuttle pads on lifts (`shuttleBayLift1` to `4`, called
 with `triggerSuttleBayLift*` use triggers), three space doors (left, centre, right) opened from

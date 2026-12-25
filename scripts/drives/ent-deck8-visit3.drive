@@ -46,6 +46,7 @@ go -10300 -76 scene
 wait 4
 free 100
 go -10080 -928
+go -9960 -930
 # Round the reading desk to a terminal, and out: Picard calls
 go -9860 -985
 go -9660 -985

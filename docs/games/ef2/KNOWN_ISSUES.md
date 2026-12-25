@@ -102,6 +102,11 @@ What a drive could not do as a player:
   7b's shuttle repair (holding Use on the console stands in for the minigame) and the departure
   into `m4l1a-attrexian_station`. The shuttle's ramp needed `rotateX` moves to turn the entity
   about its own axes (fixed November 2026).
+- Enterprise visits 3, 4, 6, 7 and 8 are driven whole, each into its mission (routes in
+  [ENTERPRISE.md](ENTERPRISE.md#arenavm-status)). Visit 4 stopped for good after the grenade
+  lesson, and started again if the game was saved and loaded between two lift rides: the bridge was
+  set up afresh where the scripts expect it as it was left. Levels are now kept until
+  `noIntermission` (fixed 25 December 2026).
 - Mission 4: `m4l1a` is driven from its start to its exit into `m4l1b`
   (`scripts/drives/m4l1a-attrexian_station.drive`): the shuttle bay (lurkers, the crate stack,
   the fallen brace, the catwalk and its falling grates), the hallways, the cart puzzle and ride,

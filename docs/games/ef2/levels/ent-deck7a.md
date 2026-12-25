@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 1, 3, 7); [`ent-deck11`](ent-deck11.md) or [`ent-deck7c`](ent-deck7c.md) directly (visit 8) |
 | Leads to | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md) (end of visit 3), [`m11l1a-drull_ruins3`](m11l1a-drull_ruins3.md) (end of visit 8), other decks by turbolift |
 | Script | `maps/ent-deck7a.scr`, with `maps/igm1..igm8/ent-deck7a-mission<N>.scr` and `maps/igm_common/igm_turbolift.scr` |
-| ArenaVM status | Visit 1 played in the real loop (`scripts/drives/ent-deck8-visit1.drive`, November 2026): Jurot, Chell and the lift to the bridge. |
+| ArenaVM status | Every visit that comes here plays through: 1, 3, 7 and 8 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 The Hazard Team's deck: the operations and briefing room, the locker room, and halls. Three visits
 end with a briefing here.

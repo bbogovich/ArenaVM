@@ -55,22 +55,30 @@ Missions 6, 7 and 8 run back to back with no visit between them (`m6-exterior` l
 `m7l2c` to `m8l1a`). The developer map `ent-deck` sends its IGM5 target to `m7l3-attrexian_colony`,
 a map that does not exist, which suggests a visit between missions 6 and 7 was planned and cut.
 
-### Open question: IGM4 to mission 6
+### How visit 4 gets to mission 6
 
-`ent-training_weap2.scr` sets the step counter `game.checkEntMission4RoomsVisited` to 10 and then
-sets the mission number to **5** before loading the bridge. The bridge's step-10 scene (Interlude
-cutscene, `m6l1_idcap`, then `m6l0-attack`) is in the visit-4 script and only runs when the number
-is 4; with 5 the bridge runs the empty visit-5 setup and its turbolift rule tests a visit-7 counter.
-Read literally, the scripts leave the player on the bridge with no way on. How the shipped game gets
-from here to `m6l0-attack` has not been established.
+`ent-training_weap2.scr` sets the step counter `game.checkEntMission4RoomsVisited` to 10 and the
+mission number to **5** before loading the bridge, whose visit-5 script is empty. The visit goes on
+because the bridge isn't started again: it is come back to as it was left, and each deck's script
+keeps the number it was set up with (`missionEnterprise`, still 4). Its arrival thread,
+`justLoadedDeckThread`, goes by that number, finds step 10, and plays the Interlude cutscene and
+`m6l1_idcap`, which launch `m6l0-attack`. Read from the scripts, and played that way in ArenaVM
+(25 December 2026).
 
 ## ArenaVM status
 
-Visits 1 and 2 are played through in the real loop (`scripts/drives/ent-deck8-visit1.drive`,
-`scripts/drives/ent-deck1-visit2.drive`, November 2026), and so is visit 3, with either answer to Telsia
-(`scripts/drives/ent-deck8-visit3.drive`, 25 December 2026). It starts from the developers' map
-[`ent-deck`](levels/ent-deck.md), where shooting a visit's sign loads that visit; all five signs with content
-after visit 2's work. Visits 4, 6, 7 and 8 open properly and have not been played further. Each deck has
+All seven visits with content play through in the real loop, each to the mission it launches, by
+recorded routes in `scripts/drives/` (visits 1 and 2 in November, the others on 25 December 2026):
+`ent-deck8-visit1`, `ent-deck1-visit2`, `ent-deck8-visit3`, `ent-deck1-visit4` (Kleeya) and
+`ent-deck1-visit4-telsia`, `ent-deck8-visit6`, `ent-deck1-visit7` and `ent-deck8-visit8`. From visit 3
+on they start on the developers' map [`ent-deck`](levels/ent-deck.md), where shooting a visit's sign
+loads that visit. Visits 3 and 8 were played with either answer to their choice. Visit 6 was only
+played through Telsia's scene, and visit 7 only with the answers that get Omag to talk. In the
+lessons of visits 4, 6 and 7 the routes' player can't die; one who could fell to the grenade lesson,
+two tries of two.
+
+Decks are kept as they were left until the visit ends (see
+[ARENAVM.md](../../../ARENAVM.md#known-gaps)). Each deck has
 also been run with `--arena-visit-check`, which starts the deck with
 the mission number unset (0), so each deck runs its default visit: 1 on decks 7a, 7c, 8 and 16, 2
 on the bridge and 7b, 3 on deck 11. The check moves the player from trigger to trigger; it is a
@@ -78,10 +86,8 @@ staged check, not a play-through, and does not follow a visit's steps (talking t
 characters, then taking the lift). No deck reached a level change in it; results are in each
 deck's note.
 
-Things the visits depend on that ArenaVM does not do yet (see
-[ARENAVM.md](../../../ARENAVM.md#known-gaps)): branching dialogue (visits 3, 4, 6, 7 and 8 have
-steps that wait on it) and the tricorder minigames (visit 2's shuttle repair, the deck 7a lockers), whose stand-in is to
-hold Use on the puzzle; that is enough for visit 2's repair.
+The tricorder minigames (visit 2's shuttle repair, the deck 7a lockers) have a stand-in: holding Use
+on the puzzle. That is enough for visit 2's repair.
 
 ## Sources
 

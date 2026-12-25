@@ -6,7 +6,7 @@
 | Reached from | `ent-deck8`: taking the photon burst from the holodeck weapon stand (`maps/igm6/holodeck_IGM6.scr`) |
 | Leads to | `ent-deck8`, at `spawnSpotHoloDeck`, through the script thread `IGM6IsOver` |
 | Script | `maps/ent-training_weap3.scr` |
-| ArenaVM status | Ends: killing the six enemies runs the group death thread and the level changes to `ent-deck8` at `spawnSpotHoloDeck` (fight check, November 2026). Not hand-tested. |
+| ArenaVM status | Plays from its start back to the ship within visit 6's route, with a player who can't die (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 ## How the player gets here
 

@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 3, 4 and 8); [`ent-deck7c`](ent-deck7c.md) directly (visit 4, if Munro chooses Kleeya) |
 | Leads to | [`ent-deck7a`](ent-deck7a.md) directly (visit 8), other decks by turbolift |
 | Script | `maps/ent-deck11.scr`, with `maps/igm1..igm8/ent-deck11-mission<N>.scr` and `maps/igm_common/igm_turbolift.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 3) answers Telsia's branching dialogue and goes on to the library; it stops later. |
+| ArenaVM status | Every visit that comes here plays through: 3, 4 and 8 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 The ship's library and the astrometrics lab. The astrometrics dome can show planets: the base script
 spawns models for Earth, the Moon, a sun and Vazbaj (Kleeya's world, by the model name

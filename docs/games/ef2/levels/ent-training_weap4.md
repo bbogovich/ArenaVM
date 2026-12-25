@@ -6,7 +6,7 @@
 | Reached from | `ent-deck8`: taking the tetryon gatling gun from the holodeck weapon stand (`maps/igm7/holodeck_IGM7.scr`) |
 | Leads to | `ent-deck8`, at `spawnSpotHoloDeck`, through the script thread `IGM7IsOver` |
 | Script | `maps/ent-training_weap4.scr` |
-| ArenaVM status | Ends: killing the nine enemies runs the group death thread and the level changes to `ent-deck8` at `spawnSpotHoloDeck` (fight check, November 2026). Not hand-tested. |
+| ArenaVM status | Plays from its start back to the ship within visit 7's route, with a player who can't die (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 ## How the player gets here
 

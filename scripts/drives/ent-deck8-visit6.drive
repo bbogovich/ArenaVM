@@ -1,0 +1,161 @@
+# Enterprise visit 6 (between missions 8 and 9) played through: run with --map ent-deck ARENAVM_GOD=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit6.drive
+# Meets Telsia in the lounge.
+# Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
+wait 1
+shoot IGM6 8
+level ent-deck8
+wait 5
+skip
+wait 1
+skip
+level ent-deck7b
+wait 5
+skip
+free 90
+# From the shuttle bay up to the hall by its lift, and to deck 7c
+go -8656 -5464
+go -8776 -5304
+go -9168 -5120
+go -9368 -5120
+go -9760 -5256
+go -9950 -5780
+face -10008 -5824 -132
+use
+wait 8
+go -9960 -5940
+face -10028 -5953 -154
+use
+wait 8
+go -9960 -5790
+go -9940 -5100
+go -9990 -5024
+go -10200 -5030
+go -10304 -4848
+go -10352 -4352
+go -10088 -4096
+go -9632 -4008
+go -9360 -3792
+go -9312 -3744
+go -9460 -3568
+go -9604 -3468
+go -9650 -3570
+face -9629 -3622 60
+use
+level ent-deck7c
+wait 6
+free
+go -9928 768
+go -10044 880
+go -9800 1228
+go -9872 1312
+go -10248 1536
+# The lounge; coming back through its door brings Korban's call
+go -10400 1632 scene
+go -10464 1632 scene
+wait 2
+skip
+free 60
+go -10616 1696
+go -10464 1632
+wait 14
+go -10248 1536
+go -9872 1312
+go -9800 1228
+go -10044 880
+go -9928 768
+go -9900 810
+face -9866 834 60
+use
+level ent-deck8
+wait 6
+free
+go -12120 -2336
+go -12004 -2256
+go -11840 -2080
+go -11896 -1948
+go -12032 -1472
+go -12104 -1312
+go -12192 -1312
+go -12288 -1216
+go -12430 -1200
+face -12492 -1252 60
+use
+wait 12
+go -12400 -876
+go -12465 -730
+face -12422 -696 62
+use
+wait 2
+go -12488 -548
+go -12488 -340
+level ent-training_weap3
+wait 6
+# The photon burst lesson
+fell enemy1 6
+go 3680 -1152
+go 3680 -640
+fell enemy1 enemy2 8
+go 3632 -176
+fell enemy1 enemy2 8
+go 3552 160
+fell enemy1 enemy2 8
+go 3328 544
+fell enemy1 enemy2 40
+go 3248 640
+go 3328 1056
+fell enemy3 6
+go 3640 1408
+fell enemy3 enemy4 45
+go 3720 1472
+fell enemy3 enemy4 30
+go 4032 1152
+fell enemy3 enemy4 15
+fell enemy5 enemy6 5
+go 4288 1088
+go 4448 1008
+fell enemy5 enemy6 30
+go 4704 752
+fell enemy1 enemy2 enemy3 enemy4 enemy5 enemy6 40
+level ent-deck8
+wait 6
+free
+go -12530 -590
+face -12554 -624 62
+use
+wait 2
+go -12488 -700
+go -12465 -760
+go -12400 -876
+go -12288 -1216
+wait 14
+go -12192 -1312
+go -12104 -1312
+go -12032 -1472
+go -11896 -1948
+go -11840 -2080
+go -12004 -2256
+go -12120 -2336
+go -12216 -2241
+go -12240 -2272
+face -12278 -2306 60
+use
+level ent-deck7b
+wait 6
+free
+go -9604 -3468
+go -9460 -3568
+go -9312 -3744
+go -9360 -3792
+go -9632 -4008
+go -10088 -4096
+go -10352 -4352
+go -10304 -4848
+go -10200 -5030
+go -9990 -5024
+# The scene by the bay door ends the visit
+go -9940 -5100 scene
+go -9960 -5300 scene
+wait 3
+skip
+level m9l1a-klingon_base
+wait 3

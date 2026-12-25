@@ -6,7 +6,7 @@
 | Reached from | The turbolift (visits 4, 6 and 8) |
 | Leads to | [`ent-deck11`](ent-deck11.md) directly (visit 4, if Munro chooses Kleeya), [`ent-deck7a`](ent-deck7a.md) directly (visit 8), other decks by turbolift |
 | Script | `maps/ent-deck7c.scr`, with `maps/igm1..igm8/ent-deck7c-mission<N>.scr` and `maps/igm_common/igm_turbolift.scr` |
-| ArenaVM status | Not played through. `--arena-visit-check` (visit 1, where nothing happens here) walks the door triggers and stops with no level change, as expected. |
+| ArenaVM status | Every visit that comes here plays through: 4 (both ways), 6 (Telsia's scene only) and 8 (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 Hazard Team crew quarters and the Hazard Team lounge. This is where the love-interest scenes with
 Telsia and Kleeya happen. Quarters doors 1 to 3 are locked and unlocked by the visit scripts

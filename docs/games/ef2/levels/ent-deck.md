@@ -6,7 +6,7 @@
 | Reached from | Nothing in the game: no script or menu loads it. Only by loading the map directly |
 | Leads to | [`ent-deck8`](ent-deck8.md) (visits 1, 3, 6, 8), [`ent-deck1_bridge`](ent-deck1_bridge.md) (visits 2, 4, 7), `m7l3-attrexian_colony` (visit 5, a map that does not exist) |
 | Script | `maps/ent-deck.scr` |
-| ArenaVM status | Loads and runs its script. `--arena-visit-check` finds no triggers: the map is driven by shooting. |
+| ArenaVM status | Loads and runs; shooting a visit's sign loads that visit, which is how the routes of visits 3 to 8 start (25 December 2026; routes in [ENTERPRISE.md](../ENTERPRISE.md#arenavm-status)). |
 
 A tiny test room with eight panels, not part of the game's story. It appears to be a developer
 shortcut for starting any of the eight between-mission visits. Its script header is a copy of the
