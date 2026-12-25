@@ -67,13 +67,29 @@ again PreventBombs
 # The power puzzle, held through with the tricorder. Left too long, the core has to be ejected instead.
 wait 14
 go -2230 -60
+go -2290 -60
+go -2290 -250
 go -2430 -200
 weapon 1
 wait 1
 face -2415 -87 75
 wait 0.5
 hold 8
-wait 22
+wait 2
+# When that comes too late to save the core, it is ejected at the panel up the stairs; otherwise this does nothing
+go -2420 -251
+go -2544 -244
+go -2724 160
+go -2867 493
+wait 5
+face -2901 522 128
+hold 8
+wait 12
+free 60
+wait 8
+go -2724 160
+go -2560 90
+go -2290 90
 # By the right side door to the turbolift
 go -2230 -60
 go -1900 -90

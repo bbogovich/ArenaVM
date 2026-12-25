@@ -2,7 +2,7 @@
 # Out through the hull hatch.
 skip
 free 30
-climb -19968 12900 936
+climb -19968 12900 928
 face -19934 12897 1009
 use
 wait 3.2

@@ -128,6 +128,8 @@ pub struct Drive {
     stuck_from: Vec3,
     stuck_clock: f32,
     attempt: u32,
+    /// Where the present attempt began.
+    tried_from: Vec3,
     trying: f32,
     /// Where the player was last frame, for the speed a `leap` steers against.
     feet_before: Option<Vec3>,
@@ -164,7 +166,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -490,12 +492,18 @@ impl Drive {
             if moved < 12. && self.trying <= 0. {
                 self.attempt += 1;
                 self.trying = 1.5;
+                // Crouching led under a lip, not past it: no jump gets anywhere from there.
+                if self.attempt % 3 != 2 {
+                    self.tried_from = feet;
+                }
             }
         }
         if self.trying > 0. {
             self.trying -= dt;
+            let back = (self.tried_from - feet).truncate();
             match self.attempt % 3 {
                 1 => out.crouch = true,
+                2 if self.trying > 1. && back.length() > 3. && back.length() < 32. && grounded => out.wish = back.normalize(),
                 2 => out.jump = grounded,
                 _ => {
                     out.jump = grounded;

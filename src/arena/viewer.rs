@@ -558,8 +558,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 jump: !frozen && jumping,
                 // Always Run (the game's `cl_run`, on unless changed) makes Shift walk; off, Shift runs.
                 run: ui.settings.on("cl_run") != ui.bindings.held(&input, "+speed") && !crouched,
-                swim: forward * ui.bindings.axis(&input, "+forward", "+back") + right * ui.bindings.axis(&input, "+moveright", "+moveleft"),
-                rise: ui.bindings.axis(&input, "+moveup", "+movedown"),
+                swim: forward * ui.bindings.axis(&input, "+forward", "+back") + right * ui.bindings.axis(&input, "+moveright", "+moveleft") + driven.wish.extend(0.),
+                rise: ui.bindings.axis(&input, "+moveup", "+movedown") + f32::from(driven.jump),
                 use_pressed: ui.bindings.pressed(&input, "+use"),
             };
             player.gravity = level.world.gravity;

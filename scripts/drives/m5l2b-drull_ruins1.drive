@@ -26,6 +26,8 @@ go 9240 256
 face 9900 300 120
 wait 3
 fire 6
+# Round the low machinery
+go 9400 340
 go 9600 420
 face 10100 400 150
 wait 2
