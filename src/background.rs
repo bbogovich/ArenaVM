@@ -1,7 +1,9 @@
-//! `ARENAVM_BACKGROUND=1`: test runs open behind every other window, without a Dock icon, and never
-//! take the keyboard. The window library always brings its window to the front and stops drawing one
-//! that is covered, with no setting for either, so on macOS the calls it makes are replaced before it
-//! makes them. Elsewhere, and without the variable, nothing changes.
+//! `ARENAVM_BACKGROUND=1`: test runs play in a window that is never put on screen, without a Dock
+//! icon, and never take the keyboard. `ARENAVM_BACKGROUND=behind` puts the window behind the others
+//! instead, to be looked at; over a full-screen app that still shows, as a new window joins the space in
+//! front. The window library always brings its window to the front and stops drawing one that is
+//! covered, with no setting for either, so on macOS the calls it makes are replaced before it makes
+//! them. Elsewhere, and without the variable, nothing changes.
 
 use std::time::{Duration, Instant};
 
@@ -57,6 +59,7 @@ pub fn from_environment() {
             send(this, sel_registerName(c"orderBack:".as_ptr()), sender);
         }
     }
+    extern "C" fn stay_unseen(_: Id, _: Id, _: Id) {}
     extern "C" fn always_visible(_: Id, _: Id) -> u64 {
         VISIBLE
     }
@@ -72,8 +75,12 @@ pub fn from_environment() {
     let original = replace("NSApplication", "setActivationPolicy:", prohibited as *const c_void, "c@:q");
     let _ = SET_POLICY.set(original as usize);
     replace("NSApplication", "activateIgnoringOtherApps:", stay_inactive as *const c_void, "v@:c");
-    replace("NSWindow", "orderFront:", to_the_back as *const c_void, "v@:@");
-    replace("NSWindow", "makeKeyAndOrderFront:", to_the_back as *const c_void, "v@:@");
+    let behind = std::env::var_os("ARENAVM_BACKGROUND").is_some_and(|v| v == "behind");
+    let order = if behind { to_the_back } else { stay_unseen } as *const c_void;
+    replace("NSWindow", "orderFront:", order, "v@:@");
+    replace("NSWindow", "makeKeyAndOrderFront:", order, "v@:@");
+    // Going full screen would show it, and take the screen.
+    replace("NSWindow", "toggleFullScreen:", stay_unseen as *const c_void, "v@:@");
     replace("NSWindow", "occlusionState", always_visible as *const c_void, "Q@:");
 }
 

@@ -145,8 +145,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour; `=all`: harm to everyone
     ARENAVM_TRACE_TALK=1 arenavm --data <discs> --map <map> --frames N   # each answer to Use, and each remark characters make on their own
     ARENAVM_TRACE_WALK=1 arenavm --data <discs> --map <map> --frames N   # what holds up a character walking on its own
-    ARENAVM_BACKGROUND=1 arenavm …               # macOS: open behind other windows, with no Dock icon, and never take the
-                                                    # keyboard; it runs on while covered. For every test run (add --no-audio)
+    ARENAVM_BACKGROUND=1 arenavm …               # macOS: play in a window that is never put on screen, with no Dock icon, and never
+                                                    # take the keyboard. For every test run (add --no-audio). `=behind` puts the window
+                                                    # behind the others, to be watched, but that shows over a full-screen app
     ARENAVM_SEED=7 arenavm --data <discs> --map <map>   # the same random numbers at every level start and load; otherwise they come from the clock
     ARENAVM_TRACE_PRINT=1 arenavm --data <discs> --map <map> --frames N
                                                     # print what level scripts `print` (their own warnings)
