@@ -214,15 +214,14 @@ pub struct Save {
     pub view_mode: String,
     #[serde(default)]
     pub night_vision: bool,
-    /// The `game.` variables the level's setup used, as they were once it was set up.
+    /// The scripts have called `noIntermission` (see `World::no_intermission`).
     #[serde(default)]
-    pub setup_vars: BTreeMap<String, Value>,
+    pub no_intermission: bool,
     /// Levels left earlier and kept to come back to, by map (see the viewer's level changes).
-    #[serde(default)]
+    /// Saves from before kept levels were dropped between visits call these `kept`, and lose them:
+    /// theirs may be of a visit long over.
+    #[serde(default, rename = "joined")]
     pub kept: BTreeMap<String, Save>,
-    /// Flags levels' setups have cleared this game (see `World::setup_flags`).
-    #[serde(default)]
-    pub flags: std::collections::BTreeSet<String>,
     /// Threads asked for but not yet started, as a player start's arrival thread is when a
     /// game is saved on arriving.
     #[serde(default)]
@@ -384,9 +383,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         view_modes: world.view_modes.clone(),
         view_mode: world.view_mode.clone(),
         night_vision: world.night_vision,
-        setup_vars: world.setup_vars.clone(),
+        no_intermission: world.no_intermission,
         kept: BTreeMap::new(),
-        flags: Default::default(),
         start_threads: world.start_threads.clone(),
         group_threads: world.group_threads.clone(),
         adaption: world.adaption.clone(),
@@ -437,8 +435,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.view_modes.clone_from(&save.view_modes);
     world.view_mode.clone_from(&save.view_mode);
     world.night_vision = save.night_vision;
-    world.setup_reads = None;
-    world.setup_vars.clone_from(&save.setup_vars);
+    world.no_intermission = save.no_intermission;
     world.group_threads.clone_from(&save.group_threads);
     world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
@@ -727,6 +724,19 @@ mod tests {
         }
         assert!((fresh.ents[1].origin.z - 100.).abs() < 0.01, "the lift gets where it was going");
         assert!(fresh.ents[2].origin.distance(back.ents[2].origin) > 0.1, "the cart goes on");
+    }
+
+    /// `noIntermission` may come well before the change of level it is for.
+    #[test]
+    fn a_change_without_an_intermission_is_still_to_come_after_a_load() {
+        let mut world = World::default();
+        let mut assets = Assets::fixture();
+        let mut b = super::super::world::Binding { world: &mut world, assets: &mut assets };
+        super::super::vm::Host::command(&mut b, None, None, "nointermission", &[]);
+        assert!(world.no_intermission);
+        let mut fresh = World::default();
+        apply(&capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]), &mut fresh, None, &mut assets);
+        assert!(fresh.no_intermission);
     }
 
     #[test]

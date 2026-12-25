@@ -236,10 +236,9 @@ and stops.
   puts the player at the arrival spot and runs that spot's thread, with what the player carries
   now. EF2's Enterprise decks need this: each sets its visit up from scratch in `main` (the
   arrival scene, the step counter reset) and handles a return only in its arrival thread, and
-  scripts call `dontSaveOrientation` before leaving. The rule for when a kept level is set up
-  afresh instead is ArenaVM's: when a `game.` variable its setup (its script's first step)
-  read, and did not itself clear, has changed since, as the mission number does between visits.
-  Flags one level's setup clears for the next (`game.globalTurboliftRide`) don't count. Saves
+  scripts call `dontSaveOrientation` before leaving. When kept levels are dropped is
+  ArenaVM's rule: at a change of level after `noIntermission`, which EF2's scripts call at every
+  change from the Enterprise to a mission and at none within a visit. Saves
   keep the kept levels; any other change of map (the menu, a developer key) drops them.
 - Vertex-animated props stop people as a box around their resting mesh, so awkward shapes block more
   than they appear to; shots and sight meet only the mesh. Skeletal props aren't solid. A prop whose definition makes it `ghost` or

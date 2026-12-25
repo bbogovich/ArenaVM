@@ -244,7 +244,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     // Levels left by a level change, kept to come back to (see `keep_level`), and whether the
     // change pending is one.
     let mut kept: std::collections::BTreeMap<String, crate::arena::script::savestate::Save> = Default::default();
-    let mut flags = std::collections::BTreeSet::new();
     let mut keep_left = false;
     // A drive's `save` step, taken where saves are made.
     let mut drive_save: Option<String> = None;
@@ -342,7 +341,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     if let Some(save) = start_save.take() {
         restore(&mut level, &mut assets, &save, &mut camera);
         kept.clone_from(&save.kept);
-        flags.clone_from(&save.flags);
     }
     let mut paced = None;
     loop {
@@ -969,7 +967,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             if crate::arena::script::savestate::blocked(&level.world) {
                 notice = Some(("Can't save during a scene or a puzzle".to_owned(), level.world.time + 2.));
             } else {
-                match write_save(&level, &maps[index], &camera, flying, &kept, &flags, &name) {
+                match write_save(&level, &maps[index], &camera, flying, &kept, &name) {
                     Ok(()) => {
                         last_save = name;
                         notice = Some(("Game saved".to_owned(), level.world.time + 2.));
@@ -988,7 +986,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 audio.load(&mut assets, &maps[index], &level.scene.map);
                 restore(&mut level, &mut assets, &save, &mut camera);
                 kept.clone_from(&save.kept);
-                flags.clone_from(&save.flags);
                 flying = level.player.is_none();
                 clock = FixedClock::default();
                 dead_since = None;
@@ -1018,7 +1015,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                         audio.load(&mut assets, &maps[index], &level.scene.map);
                         restore(&mut level, &mut assets, &save, &mut camera);
                         kept.clone_from(&save.kept);
-                        flags.clone_from(&save.flags);
                         flying = level.player.is_none();
                         dead_since = None;
                     }
@@ -1145,28 +1141,24 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         if let Some(next) = pending.take() {
-            // A level the scripts leave is kept, to be come back to as it was left; any other
-            // change of map (the menu, a developer key) starts afresh.
-            flags.extend(level.world.setup_flags.iter().cloned());
-            if std::mem::take(&mut keep_left) {
+            // A level the scripts leave is kept, to be come back to as it was left, unless the
+            // change ends the set of joined levels. Any other change of map (the menu, a
+            // developer key) starts afresh.
+            if std::mem::take(&mut keep_left) && !level.world.no_intermission {
                 if !crate::arena::script::savestate::blocked(&level.world) {
                     kept.insert(maps[index].clone(), capture(&level, &maps[index], &camera, flying));
                 }
             } else {
                 kept.clear();
-                flags.clear();
             }
             index = next;
             let held = carry.take();
             let spot = std::mem::take(&mut arrive_at);
             show_loading(&mut ui, &mut assets, &maps[index]).await;
             level = load_level(&mut assets, &if spot.is_empty() { maps[index].clone() } else { format!("{}${spot}", maps[index]) })?;
-            let game_vars = held.as_ref().map_or_else(Default::default, |h| h.game_vars.clone());
             if let Some(save) = kept.remove(&maps[index]) {
-                if World::setup_holds(&save.setup_vars, &game_vars, &flags) {
-                    return_to(&mut level, &mut assets, &save, &mut camera);
-                    println!("Back to {} as it was left", maps[index]);
-                }
+                return_to(&mut level, &mut assets, &save, &mut camera);
+                println!("Back to {} as it was left", maps[index]);
             }
             if let Some(held) = held {
                 held.apply(&mut level.world);
@@ -1176,7 +1168,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             flying = level.player.is_none();
             clock = FixedClock::default();
             dead_since = None;
-            if write_save(&level, &maps[index], &camera, flying, &kept, &flags, "auto").is_ok() {
+            if write_save(&level, &maps[index], &camera, flying, &kept, "auto").is_ok() {
                 last_save = "auto".to_owned();
             }
         }
@@ -1798,10 +1790,9 @@ impl Carry {
     }
 }
 
-fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, kept: &std::collections::BTreeMap<String, crate::arena::script::savestate::Save>, flags: &std::collections::BTreeSet<String>, name: &str) -> Result<()> {
+fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, kept: &std::collections::BTreeMap<String, crate::arena::script::savestate::Save>, name: &str) -> Result<()> {
     let mut save = capture(level, map, camera, flying);
     save.kept.clone_from(kept);
-    save.flags.clone_from(flags);
     crate::arena::script::savestate::write(&save, name)?;
     Ok(())
 }
@@ -1830,9 +1821,10 @@ fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script
 /// the spot's thread run, carrying what the player carries now (applied after this). Whether
 /// the original keeps a level this way isn't documented; the scripts expect it (EF2's Enterprise
 /// decks set themselves up from scratch in `main` and handle a return in their arrival thread,
-/// and call `dontSaveOrientation` before leaving), so it is assumed. A level is only kept while
-/// the `game.` variables its setup read hold what they did once it was set up, so a later visit
-/// that changes them (another mission number) sets the level up afresh.
+/// and call `dontSaveOrientation` before leaving), so it is assumed. So is when kept levels are
+/// dropped: at a change after `noIntermission`. EF2's scripts call that at every change from the
+/// Enterprise to a mission and at none within a visit, so each visit sets its decks up afresh, and
+/// one deck is come back to even though the mission number has moved on (visit 4's bridge).
 fn return_to(level: &mut Level, assets: &mut Assets, save: &crate::arena::script::savestate::Save, camera: &mut Camera) {
     let arrival_threads = level.world.take_threads();
     let feet = level.player.as_ref().map(|p| p.feet);
