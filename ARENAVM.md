@@ -196,7 +196,8 @@ and stops.
 | `src/` (the files directly in it) | What games share: data files, maps, collision, movement, rendering, sound, input |
 | `src/games/mod.rs` | The profile of each game: what the engine has to know about it |
 | `src/games/alice/` | American McGee's Alice, from Looking Glass: levels, characters, weapons, menus, saves, command line |
-| `src/arena/` | The script-driven game loop, for every other game. Today that is Elite Force II, and its rules are not yet separated from the general loop |
+| `src/games/ef2/` | Elite Force II: its profile, default controls, the Borg's adaptive armour and the few file names the data doesn't give |
+| `src/arena/` | The game loop for every game but Alice. It runs what the data says: Ritual's level scripts, AI, weapons and menus, which today means Elite Force II |
 | `src/platform/`, `macos/` | macOS and Windows differences |
 | `scripts/drives/ef2/` | Recorded test routes for Elite Force II |
 | `tools/alice/` | Alice's inspection tools, checks and level launchers. What is left in `tools/` builds and packages |

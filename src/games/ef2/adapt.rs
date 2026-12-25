@@ -1,8 +1,8 @@
 //! Elite Force II's adaptive armour (`armor "AdaptiveArmor"`): the Borg learn the player's weapons.
 //! The rules are in the game DLL, not its data (gamex86.dll `0x1012457c`, `0x10124eb8`,
 //! `0x10124d40`, `0x10124a10`; docs/games/ef2/DLL_TASKS.md, "Adaptive armour").
-use super::lang::Value;
-use super::world::World;
+use crate::arena::script::lang::Value;
+use crate::arena::script::world::World;
 use crate::arena::actors::Actor;
 use macroquad::prelude::Vec3;
 use serde::{Deserialize, Serialize};
@@ -68,7 +68,7 @@ impl World {
         self.adaption.load_at = None;
         self.adaption.loaded = true;
         for kind in CARRIED {
-            if let Some(total) = self.game_vars.get(kind).map(|v| super::vm::float(Some(v))) {
+            if let Some(total) = self.game_vars.get(kind).map(|v| crate::arena::script::vm::float(Some(v))) {
                 self.learn(kind, total);
             }
         }
@@ -104,7 +104,7 @@ impl World {
                 let total = *total;
                 // The running total is added, not the hit, so what the next level reads is larger
                 // than the harm done: as the original does it.
-                let kept = self.game_vars.get(&means).map_or(0., |v| super::vm::float(Some(v)));
+                let kept = self.game_vars.get(&means).map_or(0., |v| crate::arena::script::vm::float(Some(v)));
                 self.game_vars.insert(means.clone(), Value::Float(kept + total));
             } else {
                 self.learn(&means, amount);
@@ -164,7 +164,7 @@ mod tests {
     fn world() -> (World, Rc<Rig>) {
         let mut world = World::default();
         for name in ["player", "chell", "drone"] {
-            world.add_named(Ent { name: name.into(), class: name.into(), ..Default::default() });
+            world.add_named(Ent::fixture(name));
         }
         let mut rig = Rig::fixture(&[("idle", 4)]);
         let words = |line: &str| line.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
@@ -208,7 +208,7 @@ mod tests {
         let drone = Actor::new(rig, 1.);
         w.through_adaptive(&drone, 2, 110., Some(0), "phaser", None);
         w.through_adaptive(&drone, 2, 100., Some(0), "phaser", None);
-        assert!((super::super::vm::float(w.game_vars.get("phaser")) - 320.2).abs() < 0.01, "110.1 and then 210.1 more");
+        assert!((crate::arena::script::vm::float(w.game_vars.get("phaser")) - 320.2).abs() < 0.01, "110.1 and then 210.1 more");
         let (mut next, _) = world();
         next.game_vars = w.game_vars.clone();
         next.adaptive_appeared();

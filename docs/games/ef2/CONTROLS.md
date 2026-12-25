@@ -126,4 +126,4 @@ backquote for the map list, `[` and `]` for the previous and next map, and Retur
 scene along. At any time: V toggles flying (Q and E go down and up, Shift faster), F2 toggles
 lighting, T prints the materials in view, F6 exports the map to `~/Documents/ArenaVM Exports`.
 
-Source: `src/arena/bindings.rs`, `src/arena/ui.rs`, `src/arena/viewer.rs`.
+Source: `src/games/ef2/controls.rs`, `src/arena/bindings.rs`, `src/arena/ui.rs`, `src/arena/viewer.rs`.

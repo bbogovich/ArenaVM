@@ -169,7 +169,7 @@ pub fn command() -> Result<bool> {
         return script::visit_check(&mut assets, map).map(|_| true);
     }
     if let Some(map) = &args.fight_check {
-        return script::fight_check(&mut assets, map, "models/weapons/worldmodel-compressionrifle.tik").map(|_| true);
+        return script::fight_check(&mut assets, map, games::ef2::CHECK_WEAPON).map(|_| true);
     }
     if args.script_check {
         return script::check(&mut assets).map(|_| true);

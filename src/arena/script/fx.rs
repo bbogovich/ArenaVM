@@ -939,10 +939,10 @@ fn mark_colored(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: 
 /// The patch of shield that stops a hit on adaptive armour, facing where it came from. Drawn flat
 /// with the shader of one of the three `fx-borg-sheild` models, at about their size (assumed); the
 /// fade is assumed too.
-pub fn shield(world: &mut World, shield: super::adapt::Shield) {
+pub fn shield(world: &mut World, shield: crate::games::ef2::adapt::Shield) {
     let now = world.time;
     world.fx.particles.push(Particle {
-        shader: format!("textures/borg/sheild-0{}", macroquad::rand::gen_range(1, 4)),
+        shader: crate::games::ef2::shield_patch(macroquad::rand::gen_range(1, 4)),
         at: shield.at,
         velocity: Vec3::ZERO,
         accel: Vec3::ZERO,

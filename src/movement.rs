@@ -1129,7 +1129,7 @@ mod tests {
             ]);
             let against = world.body_trace(vec3(0., 0., 0.1), vec3(100., 0., 0.1));
             let start = vec3(100. * against.fraction, 0., 0.1);
-            crate::games::EF2_STEPS.iter().any(|&step| {
+            crate::games::ef2::STEPS.iter().any(|&step| {
                 step_up(&world, start, vec3(300., 0., 0.), step)
                     .is_some_and(|(end, _)| end.x > start.x + 1. && (end.z - height).abs() < 0.2)
             })

@@ -336,7 +336,7 @@ pub struct World {
     /// The character the player has just used, for it to answer (`talk::tick`).
     pub(super) talk_to: Option<usize>,
     /// A context every character is asked for a remark in, at the next tick.
-    pub(super) remark_for_all: Option<&'static str>,
+    pub(crate) remark_for_all: Option<&'static str>,
     /// The entities a fire is passing through just now, to stop a chain that loops.
     firing: Vec<usize>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
@@ -377,10 +377,10 @@ pub struct World {
     /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
     pub(super) bursts: Vec<(String, Vec3)>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
-    pub adaption: super::adapt::Adaption,
-    pub(super) shields: Vec<super::adapt::Shield>,
+    pub adaption: crate::games::ef2::adapt::Adaption,
+    pub(crate) shields: Vec<crate::games::ef2::adapt::Shield>,
     /// Hits shield armour stopped since the last frame: their means, where, and facing which way.
-    pub(super) reflections: Vec<(String, Vec3, Vec3)>,
+    pub(crate) reflections: Vec<(String, Vec3, Vec3)>,
     /// Weapons that don't work on this level (`$world.addbroken`), as the I-Mod while it is jammed.
     pub broken: std::collections::BTreeSet<String>,
     pub deaths: Vec<(usize, Option<String>)>,
@@ -603,6 +603,11 @@ impl World {
 }
 
 impl Ent {
+    /// An entity with a name and nothing else, for tests.
+    #[cfg(test)]
+    pub(crate) fn fixture(name: &str) -> Self {
+        Self { name: name.into(), class: name.into(), ..Default::default() }
+    }
     /// Saying anything, a script's line or a remark of its own.
     pub(super) fn talking(&self, now: f32) -> bool {
         self.speaking_until > now || self.remark_until > now
@@ -2022,7 +2027,7 @@ impl World {
         self.start_thread(&thread, None);
         Some(thread)
     }
-    pub(super) fn add_named(&mut self, ent: Ent) -> usize {
+    pub(crate) fn add_named(&mut self, ent: Ent) -> usize {
         self.add(ent)
     }
     pub(super) fn lookup_public(&self, name: &str) -> Option<usize> {

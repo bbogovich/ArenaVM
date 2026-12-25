@@ -252,7 +252,7 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         actor.health = health;
         actor.max_health = health;
     }
-    if super::adapt::adapts(&actor) {
+    if crate::games::ef2::adapt::adapts(&actor) {
         world.adaptive_appeared();
     }
     let rest = clip.map(str::to_owned).filter(|c| rig.clips.contains_key(&c.to_ascii_lowercase()));
@@ -794,7 +794,7 @@ pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw:
     let moving = velocity.truncate().length() > 20.;
     let forced = world.ents[world.player].key(super::world::MOVE_TYPE).map(str::to_owned);
     let yaw = if moving && forced.as_deref() == Some("3rdperson") { velocity.y.atan2(velocity.x) } else { yaw };
-    let model = if world.player_model.is_empty() && forced.is_some() { PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
+    let model = if world.player_model.is_empty() && forced.is_some() { crate::games::ef2::PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
     if world.player_body.as_ref().is_some_and(|(_, m)| *m != model) {
         if let Some((old, _)) = world.player_body.take() {
             world.ents[old].removed = true;
@@ -920,9 +920,6 @@ pub const CUSTOM_THREAD: &str = "customthread:";
 /// How a spawner keeps the commands it will give what it spawns, among its keys.
 pub const SPAWN_KEY: &str = "spawnkey:";
 
-/// The model a stand-in for the player starts in when the script hasn't given the player one
-/// (assumed; the scripts set the stand-in's model straight after making it).
-const PLAYER_STAND_IN_MODEL: &str = "models/char/munro.tik";
 
 /// `fakeplayer`: a character named `fakeplayer` standing where the player stands and facing the
 /// way they face, for a scene to move and speak through (gamex86.dll event `0x104c3ae0`: "create
@@ -930,8 +927,8 @@ const PLAYER_STAND_IN_MODEL: &str = "models/char/munro.tik";
 /// Gives the stand-in, or nothing when no model can be loaded.
 pub fn make_player_stand_in(world: &mut World, assets: &mut Assets) -> Option<usize> {
     remove_player_stand_in(world);
-    let model = if world.player_model.is_empty() { PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
-    let rig = rig_for(world, assets, &model).or_else(|| rig_for(world, assets, PLAYER_STAND_IN_MODEL))?;
+    let model = if world.player_model.is_empty() { crate::games::ef2::PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
+    let rig = rig_for(world, assets, &model).or_else(|| rig_for(world, assets, crate::games::ef2::PLAYER_STAND_IN_MODEL))?;
     let origin = world.ents[world.player].origin;
     let ahead = world.arsenal.forward;
     let id = world.add_named(Ent {
@@ -1958,7 +1955,7 @@ impl World {
         let was_alive = actor.health > 0.;
         let asked = amount;
         let mut amount = self.modified(&actor, amount, from, means);
-        if super::adapt::adapts(&actor) {
+        if crate::games::ef2::adapt::adapts(&actor) {
             amount = self.through_adaptive(&actor, target, amount, from, means, point);
         }
         amount = self.through_guard(&mut actor, target, amount, from, means, point);
@@ -3024,7 +3021,7 @@ mod tests {
     #[test]
     fn nobody_can_hurt_the_player_while_a_stand_in_plays_their_part() {
         let (mut w, mut assets) = world();
-        w.rigs.insert(PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.rigs.insert(crate::games::ef2::PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
         w.player_health = 100.;
         let (player, foe) = (w.player, w.add_named(Ent { name: "foe".into(), ..Default::default() }));
         make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
@@ -3040,7 +3037,7 @@ mod tests {
     #[test]
     fn the_player_takes_the_place_of_the_stand_in_as_it_goes() {
         let (mut w, mut assets) = world();
-        w.rigs.insert(PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.rigs.insert(crate::games::ef2::PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
         let id = make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
         assert_eq!(w.player_warp, None, "making one moves nobody");
         w.ents[id].origin = vec3(-232., 4712., -1016.);

@@ -18,24 +18,12 @@ const FADES: f32 = 1. / 0.03 / 20.;
 /// `deathsink`: how far down and how long (assumed).
 const SINKS: (f32, f32) = (48., 3.);
 
-/// The effect that dissolves whoever a harm of this kind kills (gamex86.dll `0x102f0522` and
-/// `0x102f197c`).
-fn dissolving(means: &str) -> Option<&'static str> {
-    Some(match means.to_ascii_lowercase().as_str() {
-        "vaporize" | "vaporize_comp" => "FadeOutPhaser",
-        "vaporize_disruptor" => "FadeOutDisruptor",
-        "vaporize_photon" => "FadeOutPhoton",
-        "sniper" => "FadeOutSniper",
-        _ => return None,
-    })
-}
-
 impl World {
     /// A character was killed by harm of this kind.
     pub(super) fn slain(&mut self, id: usize, means: &str) {
         let e = &mut self.ents[id];
         let spared = e.actor.as_ref().is_none_or(|a| !a.rig.is_actor() || a.flag("cannotdisintegrate"));
-        if let Some(effect) = dissolving(means).filter(|_| !spared) {
+        if let Some(effect) = crate::games::ef2::dissolving(means).filter(|_| !spared) {
             e.keys.insert(DISSOLVE.into(), effect.into());
         }
     }
