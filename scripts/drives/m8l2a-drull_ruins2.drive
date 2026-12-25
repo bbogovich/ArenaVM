@@ -1,0 +1,107 @@
+# m8l2a-drull_ruins2, to m8l2b-drull_ruins2. Needs ARENAVM_AIM=1, ARENAVM_GOD=1 and ARENAVM_CHOICE=2 (the second answer to Krindo).
+wait 2
+skip
+wait 3
+skip
+wait 24
+weapon 5
+# Out of the lift; the walkway blows up behind the basher
+go -2612 4568
+go -2812 4544
+fire 3
+go -2812 4300
+fire 8
+go -2660 3870
+go -2660 3700
+go -2660 3640
+leap -2660 3330
+go -2808 3200
+fire 4
+go -2808 2932
+fire 5
+go -2808 2200
+fire 5
+go -3400 2116
+fire 5
+# The doors open once everything here is dead
+go -4100 2116
+fire 8
+go -4192 2116
+wait 3
+go -4376 2136
+go -4736 2112
+go -5016 2088
+fire 6
+go -5400 1900
+fire 5
+go -5440 1700
+go -5472 1360
+go -5440 864
+fire 6
+go -5440 200
+fire 5
+go -5440 -128
+go -5440 -640
+fire 5
+go -5440 -1056
+go -5440 -1440
+fire 6
+go -5568 -1664
+go -5728 -2016
+go -6304 -2176
+fire 6
+go -6816 -2176
+fire 5
+go -7328 -2176
+fire 5
+go -7744 -1952
+# The tunnel ahead breaks away; from its end, down onto the root beside it
+go -7904 -1472
+go -8000 -1300
+go -8000 -1000
+wait 14
+go -8060 -640
+go -8060 -510
+leap -8190 -250
+go -8200 180
+go -8230 260
+go -8280 330
+go -8292 450
+go -8292 584
+go -8280 740
+go -8172 904
+go -8132 944
+go -8012 1304
+fire 4
+go -8000 1700
+fire 4
+go -8000 2090
+# The energy and health consoles, and the ladder from its north side
+go -8110 2090
+go -8110 2230
+go -8080 2318
+wait 0.3
+face -8080 2360 -260
+hold 8
+go -7918 2318
+wait 0.3
+face -7918 2361 -260
+hold 4
+go -8000 2230
+go -8000 2195
+climb -8000 2110 2
+go -8000 2060
+go -8110 2070
+go -8110 2250
+fire 4
+go -8008 2330
+wait 1
+go -8032 2656
+fire 5
+go -8040 2904
+go -8288 3080
+fire 3
+go -8500 3104
+go -8648 3104 scene
+level m8l2b-drull_ruins2
+report 5

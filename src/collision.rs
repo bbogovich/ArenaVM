@@ -76,6 +76,8 @@ struct Hull {
     bounds: Bounds,
     /// Part of a moving shape that stops bodies and lets shots by.
     shots_pass: bool,
+    /// A piece of a curve, whose first plane is its back: it stops only what comes at its front.
+    one_sided: bool,
 }
 impl Hull {
     /// Exact convex-volume membership, the same test `World::liquid_at` applies to static liquids.
@@ -112,7 +114,7 @@ impl Hull {
             bounds.min = bounds.min.min(at);
             bounds.max = bounds.max.max(at);
         }
-        Self { planes, bounds, shots_pass: self.shots_pass }
+        Self { planes, bounds, shots_pass: self.shots_pass, one_sided: self.one_sided }
     }
     fn transformed(source: &[Plane], origin: Vec3, rotation: Quat) -> Result<Self> {
         let mut vertices = Vec::<Vec3>::new();
@@ -199,6 +201,7 @@ impl Hull {
                 max: points.iter().copied().reduce(Vec3::max).unwrap(),
             },
             shots_pass: false,
+            one_sided: false,
         })
     }
 }
@@ -412,7 +415,7 @@ impl Collider {
             clip_only &= shader.contents & (PLAYER_MASK | MONSTER_CLIP) == PLAYER_CLIP;
             let (v, i) = map.triangulate(surface);
             hulls.extend(i.chunks_exact(3).filter_map(|t| {
-                triangle_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
+                curve_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
                     .map(|h| Hull { shots_pass: shader.contents & SHOT_MASK == 0, ..h })
             }));
         }
@@ -652,6 +655,7 @@ impl World {
                 planes,
                 bounds: Bounds { min, max },
                 shots_pass: false,
+                one_sided: false,
             };
             if contents & LIQUID_MASK != 0 {
                 liquids.push((contents & LIQUID_MASK, hull.clone()));
@@ -678,7 +682,7 @@ impl World {
                     v[t[1] as usize].position,
                     v[t[2] as usize].position,
                 ) {
-                    hulls.push(hull);
+                    hulls.push(Hull { one_sided: surface.kind == 2, ..hull });
                     clip_only.push(shader.contents & 1 == 0);
                     blocks.push(shader.contents & mask);
                 }
@@ -1030,6 +1034,7 @@ impl World {
                     planes,
                     bounds: Bounds { min, max },
                     shots_pass: false,
+                    one_sided: false,
                 }
             })
             .collect::<Vec<_>>();
@@ -1087,9 +1092,10 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
     let mut enter = f32::NEG_INFINITY;
     let mut leave = 1.0f32;
     let mut normal = Vec3::ZERO;
+    let mut through_back = false;
     let mut starts_out = false;
     let mut ends_out = false;
-    for p in &hull.planes {
+    for (side, p) in hull.planes.iter().enumerate() {
         let expanded = p.distance + p.normal.abs().dot(half);
         let a = p.normal.dot(start) - expanded;
         let b = p.normal.dot(end) - expanded;
@@ -1109,6 +1115,7 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
             if fraction > enter {
                 enter = fraction;
                 normal = p.normal;
+                through_back = hull.one_sided && side == 0;
             }
         } else if b > a {
             leave = leave.min((a + SKIN) / (a - b));
@@ -1116,6 +1123,11 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
         if enter > leave {
             return;
         }
+    }
+    // As Quake 3's patches: whoever came through the back of a curve moves on out of it, and only a
+    // test in place finds them in it.
+    if through_back || (!starts_out && hull.one_sided && start != end) {
+        return;
     }
     if !starts_out {
         result.start_solid = true;
@@ -1133,6 +1145,12 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
 
 // A thin, two-sided triangular prism. Face and edge/axis bevels describe the
 // Minkowski expansion for a box. Tessellation is an approximation of curved patches.
+/// A triangle of a curve, wound as `Bsp::triangulate` gives it. Quake 3 collides with a curve's front
+/// alone, the side its normals are on: m8l2b's end lift stands in a ring of clip that lets riders in
+/// and keeps them there.
+fn curve_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
+    triangle_hull(a, b, c).map(|h| Hull { one_sided: true, ..h })
+}
 fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
     let cross = (b - a).cross(c - a);
     if cross.length_squared() < 1e-6 {
@@ -1185,6 +1203,7 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
         planes,
         bounds: Bounds { min, max },
         shots_pass: false,
+        one_sided: false,
     })
 }
 
@@ -1278,7 +1297,7 @@ mod tests {
     fn a_move_along_a_face_rounding_brings_closer_is_not_stopped() {
         // A floor tilted a little, as m4l1a's catwalk grates are, and a body resting on it.
         let n = vec3(0., 0.0712, 0.9975).normalize();
-        let hull = Hull { shots_pass: false, planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
+        let hull = Hull { shots_pass: false, one_sided: false, planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
         let half = Vec3::new(15., 15., 28.);
         let rest = n.abs().dot(half) / n.z + 0.02;
         let start = Vec3::new(0., 0., rest);
@@ -1497,6 +1516,28 @@ mod tests {
         // Turned a quarter about where its corner was moved to: the row now runs along y.
         let turned = moved.placed(away, Vec3::ZERO, Quat::from_rotation_z(std::f32::consts::FRAC_PI_2));
         assert!(turned.contains(vec3(-5., 1985., 6.)) && !turned.contains(vec3(1985., 5., 6.)));
+    }
+    #[test]
+    fn a_curve_stops_only_what_comes_at_its_front() {
+        // Wound as `triangulate` winds a cell whose width runs along x and height along y: up is the front.
+        let hull = curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.)).unwrap();
+        let turned = hull.turned(Vec3::ZERO, Vec3::ZERO, Quat::from_rotation_x(std::f32::consts::PI));
+        let go = |hull: &Hull, from: f32, to: f32| {
+            let mut t = Trace::default();
+            clip_hull(hull, vec3(-20., -20., from), vec3(-20., -20., to), Vec3::splat(5.), &mut t);
+            t
+        };
+        assert!(go(&hull, 50., -50.).fraction < 0.5);
+        assert_eq!(go(&hull, -50., 50.).fraction, 1.);
+        let on = go(&hull, -2., 50.);
+        assert!(on.fraction == 1. && !on.start_solid, "on its way through: {on:?}");
+        assert!(go(&hull, 2., 2.).start_solid);
+        let flat = |hull: &Hull, from: f32, to: f32| {
+            let mut t = Trace::default();
+            clip_hull(hull, vec3(-20., 20., from), vec3(-20., 20., to), Vec3::splat(5.), &mut t);
+            t.fraction
+        };
+        assert!(flat(&turned, -50., 50.) < 0.5 && flat(&turned, 50., -50.) == 1., "its front turns with it");
     }
     #[test]
     fn patch_triangle_has_both_sides_and_bounds() {

@@ -64,6 +64,8 @@ pub struct Ent {
     pub triggerable: bool,
     /// A script object told `touchtriggers`: it sets off the triggers that answer to such things.
     pub(super) touches_triggers: bool,
+    /// Where a character stood when the triggers were last looked at.
+    pub(super) stood_at: Option<Vec3>,
     pub light: Lamp,
     /// When an effect that plays once is over, and goes.
     pub(super) over_at: Option<f32>,
@@ -1775,14 +1777,20 @@ impl World {
             self.carry_riders(&previous);
         }
         let body = feet + Vec3::Z * 28.;
-        // Characters on their feet, for the triggers that answer to them.
+        // Characters on their feet, for the triggers that answer to them. One touches them only as it
+        // moves (gamex86.dll `0x1011ab3c`, actor flag `havemoved`): m8l2b's Krindo stands all along in
+        // the trigger the player is to set off.
         let walkers = self
             .ents
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.removed && !e.hidden && !e.is_script_object() && e.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.))
+            .filter(|(_, e)| e.stood_at.is_some_and(|at| at != e.origin))
             .map(|(id, e)| (id, e.origin))
             .collect::<Vec<_>>();
+        for e in self.ents.iter_mut().filter(|e| e.actor.is_some()) {
+            e.stood_at = Some(e.origin);
+        }
         // Script objects that were told to touch triggers, as boxes: their brushes, or 16 units
         // round a placed model (assumed).
         let objects = self

@@ -1,0 +1,159 @@
+# m9l1a-klingon_base, to m9l1b-klingon_base. Needs ARENAVM_AIM=1, ARENAVM_GOD=1 and ARENAVM_CHOICE=2,1 (what Omag wants to hear).
+# The doors open for the player at their panels only; used while open, a panel shuts them
+wait 4
+skip
+free 60
+go -1728 0
+go -1600 256
+go -1420 560
+go -1345 545
+wait 0.3
+face -1312 552 37
+use
+go -1392 591
+wait 0.7
+go -1311 672
+go -1240 770
+go -1100 716
+wait 0.3
+face -1064 716 37
+use
+go -1096 792
+wait 0.7
+go -984 792
+go -864 560
+go -744 192
+go -744 -504
+go -760 -896
+go -592 -1088
+go -440 -1056
+go -40 -1000
+go 52 -945
+wait 0.3
+face 52 -904 37
+use
+go -32 -960
+wait 0.7
+go -32 -800
+go -100 -760
+go -242 -640
+go -242 -410
+wait 8
+# The cage match
+face -272 -360 56
+wait 0.3
+use
+wait 4
+skip
+free 60
+fire 40
+free 60
+# Omag, behind the lounge's door
+go 560 -260
+go 590 -250
+wait 0.3
+face 596 -214 53
+use
+go 512 -240
+wait 0.7
+go 590 150
+wait 0.3
+face 604 186 53
+use
+go 512 160
+wait 0.7
+go 496 304 scene
+free 240
+# Out by the other door, once Omag is through it
+wait 2
+go 1111 260
+wait 0.3
+face 1068 230 53
+use
+go 1152 260
+wait 0.7
+go 1152 60
+go 1200 -32
+go 1568 -32
+# The energy console, then the corridor's three fights
+go 1640 40
+wait 0.3
+face 1663 101 58
+hold 6
+weapon 3
+go 1610 -90
+wait 0.3
+face 1656 -116 37
+use
+go 1610 -32
+wait 0.7
+go 1760 -32
+fell hallway_seq01_knife1 20
+go 1840 60
+fell hallway_seq01_rifle1 15
+fell hallway_seq01_rifle2 15
+fell hallway_seq01_rifle3 15
+fell hallway_seq01_knife2 15
+fell hallway_seq01_batleth1 15
+go 1840 352
+go 1850 700
+go 1888 984
+fell hallway_seq02_batleth1 15
+fell hallway_seq02_knife1 15
+go 1890 1200
+go 1792 1328
+fell hallway_seq03_knife1 12
+fell hallway_seq03_batleth1 12
+fell hallway_seq03_rifle1 12
+fell hallway_seq03_rifle2 12
+go 1600 1312
+go 1376 1240
+go 1056 1240
+go 700 1320
+# The warehouse, up its ladder and out along the catwalk
+weapon 2
+go 634 1450
+wait 0.3
+face 634 1498 44
+use
+go 544 1450
+wait 0.7
+go 544 1620
+wait 1
+go 600 1750
+go 700 1850
+fire 6
+go 816 1780
+fire 6
+go 1060 1860
+fire 5
+fell hallway_seq05_rifle1 10
+fell hallway_seq05_rifle2 10
+fell hallway_seq05_knife1 10
+fell hallway_seq05_batleth1 10
+go 1060 2256
+fell hallway_seq05_batleth2 12
+go 960 2470
+go 960 2600
+fell hallway_seq05_batleth2 12
+go 1060 2650
+go 940 2680
+go 822 2680
+climb 822 2745 270
+go 960 2690
+go 960 2480
+go 1040 2400
+go 1060 1950
+fire 5
+go 1100 1830
+wait 0.3
+face 1144 1804 293
+use
+go 1100 1888
+wait 0.7
+go 1250 1888
+fire 5
+go 1376 2000
+go 1376 2300
+go 1376 2830 scene
+level m9l1b-klingon_base

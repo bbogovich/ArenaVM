@@ -3356,6 +3356,25 @@ mod tests {
     }
 
     #[test]
+    fn a_character_sets_off_a_trigger_only_as_it_moves() {
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "", None);
+        w.ents[id].origin = vec3(500., 0., 0.);
+        let mut trigger = Ent { class: "trigger_once".into(), thread: "scene".into(), volume: Some((vec3(400., -100., -10.), vec3(600., 100., 100.))), ..Default::default() };
+        trigger.keys.insert("spawnflags".into(), "8".into());
+        let trigger = w.add_named(trigger);
+        w.ents[trigger].triggerable = false;
+        let away = vec3(-1000., 0., 0.);
+        w.tick(0.1, away, false);
+        w.ents[trigger].triggerable = true;
+        w.tick(0.1, away, false);
+        assert!(w.start_threads.is_empty(), "it stood there all along");
+        w.ents[id].origin.x += 1.;
+        w.tick(0.1, away, false);
+        assert_eq!(w.start_threads.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["scene"]);
+    }
+
+    #[test]
     fn random_walks_keep_to_their_side_and_repeat_only_when_told() {
         let machine = |call: &str| format!("state START\n{{\n Behavior {call}\n states\n {{\n DONE : BEHAVIOR_SUCCESS\n FAILED : BEHAVIOR_FAILED\n }}\n}}\nstate DONE\n{{\n states\n {{\n }}\n}}\nstate FAILED\n{{\n states\n {{\n }}\n}}\n");
         let clips: &[(&str, usize)] = &[("idle", 4), ("walk", 10)];

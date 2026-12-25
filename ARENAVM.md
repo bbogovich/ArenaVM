@@ -92,7 +92,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     ARENAVM_LOOK=tuvok ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=400 arenavm --data <discs> --map <map> --frames N --capture out.png
                                                     # keep the view on a named entity, zoomed in; out-<frame>.png every 400 frames
     ARENAVM_CHOICE=2 arenavm --data <discs> --arena-visit-check <map>
-                                                    # answer conversation choices with option 2 (default 1);
+                                                    # answer conversation choices with option 2 (default 1),
+                                                    # or with 2,1 the first with 2 and the rest with 1;
                                                     # in the real loop it answers them instead of the player
     ARENAVM_TRACE_FACE=<targetname> ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check
                                                     # a character's lip-sync row and face shape weights each frame
@@ -291,7 +292,9 @@ and stops.
   it stands open and the player faces it. A 128 door is opened by something else (a panel, a script), and
   when faced and used while shut it only sounds locked (gamex86.dll `0x101c19a4`).
 - Doors and script objects are solid in their curved parts (patches) as well as their brushes, as the
-  world is: m7l1b's sewer gate is bars between two rails.
+  world is: m7l1b's sewer gate is bars between two rails. A curve, there or in the world, stops only what
+  comes at its front, the side its normals are on, as in Quake 3: m8l2b's end lift stands in a ring of clip
+  that lets riders in and holds them.
 - Doors: spawnflag 64 opens a door as someone comes near (a door whose model has an origin
   brush is found where its brushes are; such doors never opened before November 2026); a door with spawnflag 32 stays open
   until a script closes it or it is fired again (gamex86.dll `0x101c0a83`, `0x101c2316`; m8l1b's stairs go
@@ -392,7 +395,9 @@ and stops.
   `0x1031422c`). Most classes start with the player alone, so 12 means characters only;
   `trigger_hurt` and the push triggers start with both, so 4 on one spares the player. 1 on a
   `trigger_once` or `trigger_multiple` leaves nothing to touch: scripts and damage set it off.
-  16 (projectiles) isn't read, and `touchtriggers 0` doesn't stop a character.
+  16 (projectiles) isn't read, and `touchtriggers 0` doesn't stop a character. A character touches
+  triggers only as it moves (gamex86.dll `0x1011ab3c`): one standing in a trigger as a script enables it
+  doesn't set it off.
 - `trigger_hurt` harms one body in it every `wait` seconds (0.2 without one) by its `damage` (10
   without one; `dmg` means nothing) of its `damagetype` (`crush` without one). The player comes
   first when several stand in it, and armour and the skill level soften it (all assumed).

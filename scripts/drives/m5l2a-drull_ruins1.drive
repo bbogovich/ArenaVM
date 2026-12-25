@@ -184,5 +184,5 @@ go 3072 -1500
 go 3072 -1150
 go 3140 -900
 go 3140 -600
-go 3400 -600
-wait 5
+go 3400 -600 scene
+level m5l2b-drull_ruins1

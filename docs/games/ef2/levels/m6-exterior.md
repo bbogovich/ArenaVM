@@ -90,8 +90,8 @@ No secrets or collectibles in the entity lump.
   - Each of the command ship's three parts takes 10 cannon shots and is open to them for about 2 s
     a pass (6 shots landed in one).
   - The enemy's photons must be shot down. Each fighter's takes 25 of the Enterprise's 1000 health and each of the
-    command ship's 100, and left alone they end the mission in about 80 s, before a third part can be hit
-    a second time. Killing the fighters didn't help: they go on firing after their last life, as the script has it.
+    command ship's 100, and left alone they end the mission in about 80 s, before a part that
+    outlasted its first pass comes round again. Killing the fighters didn't help: they go on firing after their last life, as the script has it.
     With the photons shot down between passes the Enterprise wasn't hit once (three runs of three). Before
     late December 2026 the photons fell short and none of this mattered.
 - Not tested by hand.

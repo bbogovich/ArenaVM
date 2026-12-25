@@ -233,6 +233,16 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a door that toggles (`spawnflags` 32), fired a second time, closes. m8l1b lowers the
   pit's stairs as it starts and raises them once the leviathans are dead; they stayed down, so the level could not
   be finished.
+- `func_fulcrum` platforms (m9l1b's floating crates, m11l2a's rocks) are solid but don't tip under weight.
+- Two recorded routes meant for a player who can die no longer get through: `m4l1a` (its first steam vents do
+  15 damage several times over in one burst) and `m1l3` (the boss). Both end the same way on builds from before
+  the changes below, and m4l1a finishes with `ARENAVM_GOD=1`.
+- Fixed (December 2026): curves stopped people and shots from both sides. m8l2b's end lift stands in a ring of
+  curved clip that faces inward, so nobody could step onto it. They now stop only what comes at their front, as
+  Quake 3's do; that Elite Force II's own collision does the same is inferred from this map.
+- Fixed (December 2026): a character standing still in a trigger as a script enabled it set it off. m8l2b's
+  stalker scene is such a trigger, with Krindo in it, so it played as soon as the end room was cleared, with the
+  player still outside. Characters touch triggers only as they move (gamex86.dll `0x1011ab3c`).
 - Fixed (December 2026): projectiles that take damage can be shot out of the air (gamex86.dll `0x1035aef8`).
 - Fixed (December 2026): the player stuck in mid-air at an edge, seen at m3l2's first crawl tube
   door. Jumping there caught Alice's ledge grab, which EF2 doesn't have (its player has no such

@@ -325,6 +325,14 @@ pub fn visit_check(assets: &mut Assets, name: &str) -> Result<()> {
 }
 
 /// One level of `visit_check`. Gives the level it ended into, if any, and the game's variables.
+/// The answers `ARENAVM_CHOICE` lists for the conversation choices of a check, counting from 1.
+pub fn choices() -> std::collections::VecDeque<usize> {
+    std::env::var("ARENAVM_CHOICE").map(|s| s.split(',').filter_map(|n| n.trim().parse().ok()).collect()).unwrap_or_default()
+}
+/// The answer to the next choice; the last one serves for all that follow.
+pub fn next_choice(answers: &mut std::collections::VecDeque<usize>) -> Option<usize> {
+    if answers.len() > 1 { answers.pop_front() } else { answers.front().copied() }
+}
 fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang::Value>) -> Result<(Option<String>, BTreeMap<String, lang::Value>)> {
     let (name, spot) = full.split_once('$').unwrap_or((full, ""));
     let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
@@ -336,6 +344,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
     let mut shown = Vec::new();
     let mut idle = 0;
     let mut tick = 0;
+    let mut answers = choices();
     let mut hold = 0;
     let mut last = String::new();
     let mut visited = Vec::new();
@@ -363,7 +372,7 @@ fn visit_level(assets: &mut Assets, full: &str, game_vars: BTreeMap<String, lang
         idle += 1;
         // A conversation choice is answered with ARENAVM_CHOICE's option, or the first.
         if let Some(name) = world.branch.as_ref().map(|b| b.name.clone()) {
-            let n = std::env::var("ARENAVM_CHOICE").ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(1);
+            let n = next_choice(&mut answers).unwrap_or(1);
             if let Some(thread) = world.choose(n) {
                 println!("{:>6.1} s  chooses {n} of {name}: {thread}", tick as f32 * 0.05);
                 idle = 0;
@@ -689,4 +698,14 @@ pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
     }
     println!("{spec}: went {:.0} along, ended at {:.0}, highest feet {top:.0}", (player.feet - start).truncate().dot(way), player.feet);
     Ok(())
+}
+
+#[cfg(test)]
+mod choice_tests {
+    #[test]
+    fn listed_answers_are_given_in_turn_and_the_last_repeats() {
+        let mut answers = [2, 1].into();
+        assert_eq!([0; 3].map(|_| super::next_choice(&mut answers)), [Some(2), Some(1), Some(1)]);
+        assert_eq!(super::next_choice(&mut Default::default()), None);
+    }
 }

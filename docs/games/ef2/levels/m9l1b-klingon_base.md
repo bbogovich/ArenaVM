@@ -6,7 +6,7 @@
 | Reached from | [`m9l1a-klingon_base`](m9l1a-klingon_base.md), arriving at the `info_player_start` named `m9l1a-to-m9l1b` (2208, 1504, 272) |
 | Leads to | [`m9l2-klingon_base`](m9l2-klingon_base.md), through the map's `trigger_changelevel` at (-1744, 1504, -776) with spawn spot `m9l1b-to-m9l2` |
 | Script | `maps/m9l1b-klingon_base.scr`, with global scripts for loadout, maths and accelerated movement |
-| ArenaVM status | Runs its corridor fights. Not played through; the staged check stopped at the exit lift's button. |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/m9l1b-klingon_base.drive`, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -51,6 +51,10 @@ No secrets or golden starships in this map.
 
 ## ArenaVM status
 
+- Played through (December 2026). The bridge falls into a ramp down to the warehouse floor. The pit is crossed
+  westward on two floating crates (`func_fulcrum`, tops level with the floor), each a full running jump away;
+  they should tip under weight, which ArenaVM doesn't do. The last wave's two rocket launchers together do 100
+  damage, so the route runs along the south wall for the lift.
 - `--arena-visit-check m9l1b-klingon_base` (staged: the player is moved from trigger to trigger;
   not a play-through): `FollowOmag` was shown and all four Omag paths, the bridge collapse and
   the hallway fights ran. The check stopped at 71 s with 21 triggers left and one thread waiting,

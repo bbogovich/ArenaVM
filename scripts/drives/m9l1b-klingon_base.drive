@@ -1,0 +1,103 @@
+# m9l1b-klingon_base, to m9l2-klingon_base. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+wait 1
+weapon 2
+go 2260 1900
+go 2272 2230
+go 2200 2480
+fire 6
+go 1800 2560
+fire 8
+go 1420 2600
+fire 6
+go 1330 2640
+# The door before the bridge, by its panel; the bridge falls into a ramp
+go 1340 2682
+wait 0.3
+face 1340 2714 312
+use
+go 1248 2670
+wait 0.6
+go 1248 2790
+fire 4
+go 1248 2900
+fire 5
+go 1247 2885
+wait 0.3
+face 1247 2849 345
+go 1400 2952
+wait 6
+fell hallway_seq03_pistol1 10
+fell hallway_seq02_grenade1 10
+fell hallway_seq02_grenade2 10
+go 1600 2950
+leap 1960 2950
+fire 6
+go 1960 3100
+go 1960 3420
+fell hallway_seq03_shotgun1 10
+go 1850 3450
+# Across the pit on two crates. Each jump starts within 20 units of an edge, and aims past its
+# landing so as not to slow down.
+go 1960 3432
+go 1767 3432
+leap 1430 3432
+wait 0.3
+go 1608 3440
+go 1483 3478
+leap 1110 3560
+wait 0.3
+fire 6
+go 1290 3530
+go 1163 3525
+leap 900 3525
+fire 6
+# The long corridor, clear of its pillars
+go 790 3560
+wait 0.3
+face 744 3604 37
+use
+go 800 3520
+wait 0.6
+go 640 3520
+fire 6
+go 496 3520
+fire 5
+go 250 3520
+fire 5
+go 100 3480
+fire 6
+go 100 3100
+fell hallway_seq05_knife1 5
+go 100 2750
+fire 5
+go 10 2740
+go 10 2400
+fire 5
+go 10 2060
+fire 8
+go 10 1920
+go -250 1920
+fell hallway_seq06_pistol1 5
+fell hallway_seq06_shotgun1 5
+go -450 1810
+fire 5
+go -850 1810
+fire 5
+# Run for the lift: two rockets at once, from the far doors, kill even who can't die
+weapon 3
+go -1232 1780
+go -1700 1760
+go -2060 1745
+face -2072 1703 56
+use
+go -1984 1735
+wait 0.5
+go -1984 1600
+go -1984 1504
+go -1744 1504
+wait 0.3
+go -1705 1504
+face -1678 1504 57
+use
+wait 14
+level m9l2-klingon_base

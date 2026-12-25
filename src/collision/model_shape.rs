@@ -101,6 +101,7 @@ impl Convex {
                 max: points.iter().copied().reduce(Vec3::max).unwrap(),
             },
             shots_pass: false,
+            one_sided: false,
         }
     }
 }
@@ -135,7 +136,7 @@ impl Geometry {
             .map(|s| s.at(origin, rotation))
             .collect::<Vec<_>>();
         hulls.extend(self.patches.iter().filter_map(|p| {
-            triangle_hull(
+            curve_hull(
                 origin + rotation * p[0],
                 origin + rotation * p[1],
                 origin + rotation * p[2],
@@ -279,7 +280,7 @@ mod tests {
     fn patch_only_template_has_rotated_support_and_empty_outside() {
         let t = Template::from_parts(
             vec![],
-            vec![[vec3(-60., -60., 0.), vec3(60., -60., 0.), vec3(0., 60., 0.)]],
+            vec![[vec3(60., -60., 0.), vec3(-60., -60., 0.), vec3(0., 60., 0.)]],
         );
         let c = t.at(vec3(20., 30., 40.), Quat::from_rotation_y(0.3));
         assert!(c.lazy.as_ref().unwrap().hulls.get().is_none());

@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck7b`](ent-deck7b.md) during the sixth Enterprise visit: `maps/igm6/ent-deck7b-mission6.scr` (`cinematicDepartForMissionIGM6End`) changes level here and sets `game.globalMissionEnterprise` to 7 |
 | Leads to | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), through the map's `trigger_changelevel` at (1376, 2848, 352) with spawn spot `m9l1a-to-m9l1b` |
 | Script | `maps/m9l1a-klingon_base.scr`, with `maps/m9/m9l1a_dialog.scr` and global scripts |
-| ArenaVM status | Opening cinematic plays; the bar and its conversations run. Not played through: the meeting with Omag leads into branching dialogue, which now runs but hasn't been checked here. |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/m9l1a-klingon_base.drive`, with a player who can't die (2 of 2, 25 December 2026). |
 
 ## What happens
 
@@ -65,20 +65,20 @@ The base is a mercenary starbase (the level definitions call its environment `k7
 
 ## ArenaVM status
 
+- Played through (December 2026). The doors open by themselves for characters only; the player uses the panel
+  beside each, which shuts the door if it is open. The cage match ends as it should, in under 40 s. Omag's first
+  question moves on with its second answer and his second question with its first (`ARENAVM_CHOICE=2,1`). The
+  warehouse is left by the ladder at (822, 2739) and the catwalk above.
 - `--arena-visit-check m9l1a-klingon_base` (staged: the player is moved from trigger to trigger;
   not a play-through): both opening objectives shown; 49 triggers visited, including the
   conversations, `omagFollowPath02`, `barrelPuzzle` and the hallway fights. At 50 s it reached
   `cinematicArm_MeetOmag_Start` and `FindOmag` was completed, then it stopped at 95 s with 63
   triggers left. The staged check reached the VIP room without the cage match, because the cage
-  match starts from a use trigger. The Omag scene leads into a branching dialogue, which ArenaVM
-  does not run yet (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)), so the level appears
-  unable to continue past it.
+  match starts from a use trigger. That was before branching dialogue worked.
 - `--arena-script-check` with `ARENAVM_TRACE`: the intro cinematic plays from 2 s; 93 characters
   and props, 62 with state machines. Commands not yet implemented here include
   `setactivationdelay`, `noise` (the locked-door sound), `followcombatrange`, `attachmodel` (the
   bartender's bottle) and `putawayweapon`/`disableuseweapon`.
-- The fight's end depends on the state machine's health condition and on the `meleehit` custom
-  thread; whether ArenaVM ends the cage match correctly was not checked.
 
 ## Sources
 

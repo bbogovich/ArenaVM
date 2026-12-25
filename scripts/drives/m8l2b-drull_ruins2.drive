@@ -1,0 +1,98 @@
+# m8l2b-drull_ruins2, to ent-deck8 and mission 9. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# In through the doors, the dark room and the first lift
+wait 1
+weapon 2
+go -9168 2984
+go -9288 2700
+wait 3
+go -9296 2332
+fire 4
+go -9344 2208
+fire 6
+go -9664 2000
+fire 6
+go -9760 2000
+go -10292 2208
+fire 6
+go -10320 2704
+fire 4
+go -10324 2795
+weapon 1
+wait 1
+face -10324 2844 58
+use
+hold 14
+weapon 2
+go -10320 2704
+go -10472 2576
+go -10516 2800
+go -10516 2964
+wait 16
+# Two bashers, the energy dispenser and the small lift, ridden from on it
+go -9884 2900
+fell basher_10 25
+weapon 2
+go -9724 2900
+fell basher_10 25
+go -9556 2700
+wait 2
+go -9548 2184
+go -9324 1848
+fire 4
+go -9036 1848
+wait 1
+go -8532 1880
+fire 4
+go -8440 2160
+wait 0.3
+face -8440 2216 2440
+hold 8
+go -8420 1840
+go -8280 1840
+wait 0.5
+face -8316 1911 2424
+use
+wait 7
+go -7900 1840
+weapon 5
+fire 5
+go -7600 1840
+fire 8
+go -7200 1840
+fire 4
+wait 2
+go -7096 1840
+wait 6
+go -6950 1840
+go -6688 1848
+fire 2
+# Round the end lift to the stalker, which comes as the player nears Krindo
+go -6692 1816
+go -6492 1712
+go -6300 1500
+go -5756 1400
+go -5250 1500
+go -5000 1840
+go -4850 1950 scene
+wait 3
+skip
+free 60
+weapon 5
+fell predator 60
+weapon 4
+fell predator 20
+weapon 2
+fell predator 60
+# The lift comes down for Krindo; its clip lets riders in and holds them
+go -5250 1500
+go -5450 1450
+go -5752 1450
+wait 14
+go -5400 1450
+go -5400 2100
+go -5752 2200
+go -5752 1960
+go -5752 1838 scene
+wait 14
+skip
+level ent-deck8

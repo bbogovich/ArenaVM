@@ -306,8 +306,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     // ARENAVM_LOOK=<targetname>: keep the view on that entity's face; ARENAVM_FOV=<degrees>
     // narrows the view to zoom in. ARENAVM_CAPTURE_EVERY=<frames> saves a capture that often.
     let look_at = std::env::var("ARENAVM_LOOK").ok();
-    // ARENAVM_CHOICE=<n>: answer every conversation choice with option n, counting from 1.
-    let choice = std::env::var("ARENAVM_CHOICE").ok().and_then(|s| s.trim().parse::<usize>().ok());
+    // ARENAVM_CHOICE=<n>[,<n>…]: answer conversation choices with option n, counting from 1: the first
+    // with the first number and so on, and the rest with the last.
+    let mut choices = super::script::choices();
     let view_fov = std::env::var("ARENAVM_FOV").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(75.);
     let capture_every = std::env::var("ARENAVM_CAPTURE_EVERY").ok().and_then(|s| s.trim().parse::<usize>().ok()).filter(|n| *n > 0);
     // ARENAVM_TRACE_FEET: print where the player stands every frame.
@@ -884,9 +885,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 ui.push(&mut assets, "missionfailure");
             }
         }
-        // A conversation choice: ARENAVM_CHOICE=<n> makes it for checks, otherwise the player does.
+        // A conversation choice: ARENAVM_CHOICE makes it for checks, otherwise the player does.
         if let Some(branch) = level.world.branch.clone() {
-            if let Some(n) = choice {
+            if let Some(n) = super::script::next_choice(&mut choices) {
                 if let Some(thread) = level.world.choose(n) {
                     println!("Choice {n} of {}: {thread}", branch.name);
                 }

@@ -6,7 +6,7 @@
 | Reached from | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), after Munro is captured |
 | Leads to | [`m8l2b-drull_ruins2`](m8l2b-drull_ruins2.md), through the map's `trigger_changelevel` at (-8648, 3104, 128) with spawn spot `m8l2a-to-m8l2b` |
 | Script | `maps/m8l2a-drull_ruins2.scr`, with `maps/m8/m8_drullDoors.scr`, `m8_alienCombat.scr`, `m8_forcefields.scr` and global scripts |
-| ArenaVM status | The opening branching dialogue runs: the staged check answered `m8l2bHostageChoice` at 18 s (option 1, `failedBranch`) and stopped at 258 s with 29 triggers left. Not played through. |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/m8l2a-drull_ruins2.drive`, with a player who can't die (3 of 3, 25 December 2026). One who can died in the first fight after the walkway (1 try). |
 
 ## What happens
 
@@ -71,12 +71,14 @@ to `m8l2b-drull_ruins2`.
 
 ## ArenaVM status
 
+- Played through (December 2026), giving Krindo the second answer (`ARENAVM_CHOICE=2`). After the walkway
+  blows up, its debris is crossed on the right edge (x -2660), with a jump at y 3640. The falling tunnel
+  leaves a root to walk down, from about (-8150, -320) to (-8012, 1304, -320); the ladder at (-8000, 2138)
+  is climbed from its north side. The energy and health consoles are below.
 - `--arena-visit-check m8l2a-drull_ruins2` (staged: the player is moved from trigger to trigger;
   not a play-through): one trigger was visited, then the check stopped at 45 s with 29 triggers
-  left and 12 threads waiting, all of them the background alien launchers. The opening appears to
-  be waiting at the branching dialogue: `--arena-script-check` lists `branchdialog` as not
-  implemented for this level. Until it is, neither answer can be chosen and the level cannot
-  continue past its opening.
+  left and 12 threads waiting, all of them the background alien launchers. That was before the
+  branching dialogue worked.
 - Other commands not yet implemented here: `not_allowed_to_kill` (both on Krindo),
   `putawayweapon`, `disableuseweapon`, `turntowardsentity`. The trace also reports 31 commands aimed at
   entities the map does not have; which ones was not checked.

@@ -6,7 +6,7 @@
 | Reached from | [`m8l2a-drull_ruins2`](m8l2a-drull_ruins2.md), through that map's `trigger_changelevel` |
 | Leads to | [`ent-deck8`](ent-deck8.md), after the shuttle scene. Sets `game.globalMissionEnterprise` to 6. The script also names `m8l1b-drull_ruins2`, but only in commented-out lines (see Branches) |
 | Script | `maps/m8l2b-drull_ruins2.scr`, with `maps/m8/m8_drullDoors.scr`, `m8_alienCombat.scr` and global scripts |
-| ArenaVM status | Loads; the first doors, lift and secret run. Not played through; the staged check stopped with 15 triggers left, before the end-room fight. |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/m8l2b-drull_ruins2.drive`, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -75,6 +75,11 @@ set, so later levels hand it out through `globalLoadout_SecretWeapon`.
 
 ## ArenaVM status
 
+- Played through (December 2026). The small lift is called from on it: stand on the platform at (-8280, 1840)
+  and press the panel at (-8316, 1911). Way from the end room to the stalker: south round the end lift, by
+  (-5756, 1400). The stalker's scene starts within x -4920 to -4664; its 1,800 health lasts about 50 s against
+  the Attrexian rifle. The end lift comes down for Krindo and can be boarded from the north or the south.
+  The rune secret wasn't tried.
 - `--arena-visit-check m8l2b-drull_ruins2` (staged: the player is moved from trigger to trigger;
   not a play-through): `ProtectKrindo` shown; the doors, lights-off room, rune panel, staff pickup,
   basher door, small lift and autosave triggers ran. The check stopped at 68 s with 15 triggers
