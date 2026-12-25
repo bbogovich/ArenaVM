@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck8_redalert`](m6-deck8_redalert.md), through the Jefferies tube from sickbay |
 | Leads to | [`m6-deck1_bridge_redalert`](m6-deck1_bridge_redalert.md), by the turbolift once the warp core is safe |
 | Script | `maps/m6-deck16_engineering.scr`, with `global_spawnWave`, `global_array`, `global_tricorderMod`, `global_tricorderKeypad`, `global_tricorderRoute`, `global_cinematicFX` and `maps/m6/m6-deck16_dialog.scr` |
-| ArenaVM status | Plays from start to exit by a recorded route with a player who can't die. See below. |
+| ArenaVM status | Plays from start to exit by a recorded route, with a player who can die (25 December 2026). See below. |
 
 ## What happens
 
@@ -65,9 +65,13 @@ calls it.
 ## ArenaVM status
 
 - `scripts/drives/m6-deck16_engineering.drive` plays the level from the ladder shaft to the turbolift through the
-  real loop, with a player who can't die (December 2026, 4 of 4 seeds). The waves of bombers and defenders arrive,
+  real loop, with a player who can die (25 December 2026, 4 of 4 seeds, taking 48 to 93 damage in all). The waves of bombers and defenders arrive,
   clearing them completes **ClearEngineering** and **PreventBombs**, and the power puzzle (held through with the
-  tricorder) completes **ReRoutePower**. A player who can die falls as the waves begin with this route.
+  tricorder) completes **ReRoutePower**. What keeps the player alive is stopping to fight whoever shows (`wary`) and stepping out of the way
+  of shots (`dodge`).
+- A bomber killed within 0.1 s of beaming in isn't in its group yet, so the group's death thread never runs and no
+  more waves come. The original counts deaths the same way (gamex86.dll `0x1023d404`), and only someone already
+  firing at the spot could do it. The recorded player waits 0.3 s when somebody appears.
 - Taking too long over the power puzzle (about 90 s after the area was secure, in two runs) brings the
   **EjectWarpCore** branch, as the script means it to. Ejecting the core hasn't been tried.
 - The core itself can be shot: each of `triggerWarpCore_Top`, `_Middle` and `_Bottom` has 100 health, and

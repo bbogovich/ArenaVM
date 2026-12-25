@@ -244,8 +244,8 @@ Each level note has its own status section with what its staged check showed.
   pit's stairs as it starts and raises them once the leviathans are dead; they stayed down, so the level could not
   be finished.
 - `func_fulcrum` platforms (m9l1b's floating crates, m11l2a's rocks) are solid but don't tip under weight.
-- Two recorded routes meant for a player who can die no longer get through: `m4l1a` (its first steam vents do
-  15 damage several times over in one burst) and `m1l3` (the boss). Both end the same way on builds from before
+- Two recorded routes meant for a player who can die don't get through reliably: `m4l1a` (the lurkers that burst
+  beside the player, then its steam vents and the chewers' explosions; two of two died on 25 December 2026) and `m1l3` (the boss). Both end the same way on builds from before
   the changes below, and m4l1a finishes with `ARENAVM_GOD=1`.
 - Fixed (December 2026): curves stopped people and shots from both sides. m8l2b's end lift stands in a ring of
   curved clip that faces inward, so nobody could step onto it. They now stop only what comes at their front, as

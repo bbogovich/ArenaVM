@@ -2013,11 +2013,19 @@ impl World {
     /// For checks: the point to aim at on the nearest live enemy, or on the nearest thing a script
     /// waits to see damaged (a target), within `reach` of `eye` and with a clear line from it.
     pub fn aim_point(&self, solid: Option<&Solid>, eye: Vec3, reach: f32) -> Option<Vec3> {
+        self.in_sight(solid, eye, reach, |_, _| true).map(|(_, at)| at)
+    }
+    /// For drives: the nearest live enemy within `reach` with a clear line from `eye`, but for `spared` ones.
+    pub fn foe_in_sight(&self, solid: Option<&Solid>, eye: Vec3, reach: f32, spared: &[usize]) -> Option<usize> {
+        let foe = |id: usize, e: &Ent| e.solid && !spared.contains(&id) && e.actor.as_ref().is_some_and(|a| a.ai);
+        self.in_sight(solid, eye, reach, foe).map(|(id, _)| id)
+    }
+    fn in_sight(&self, solid: Option<&Solid>, eye: Vec3, reach: f32, wanted: impl Fn(usize, &Ent) -> bool) -> Option<(usize, Vec3)> {
         let mut found = self
             .ents
             .iter()
             .enumerate()
-            .filter(|(_, e)| !e.removed && !e.hidden)
+            .filter(|(id, e)| !e.removed && !e.hidden && wanted(*id, e))
             .filter_map(|(id, e)| match &e.actor {
                 Some(a) if a.actor_type == "enemy" && a.health > 0. && !a.invulnerable => Some((id, e.origin + Vec3::Z * 48.)),
                 None if !e.on_damage.is_empty() || e.triggers_on_death() => self.damage_bounds_of(e).map(|(min, max)| (id, (min + max) * 0.5)),
@@ -2034,7 +2042,7 @@ impl World {
                 // And one as large as a house has its chest elsewhere.
                 let body = self.ents[id].actor.as_ref().and_then(|a| a.drawn_bounds()).map(|(lo, hi)| self.ents[id].origin + self.ents[id].rotation * ((lo + hi) * 0.5));
                 let clear = |p: &Vec3| super::arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(id);
-                [Some(chest), head, body].into_iter().flatten().find(clear)
+                [Some(chest), head, body].into_iter().flatten().find(clear).map(|at| (id, at))
             })
     }
     /// For drives: the point to aim at on the entity named `name` (a script's `targetname`, without

@@ -1,8 +1,10 @@
 # m4l1a-attrexian_station played through the real game loop, from the start of the shuttle-bay
 # fight (the end of scripts/drives/ent-deck1-visit2.drive) to the lift into m4l1b. Use with
-# ARENAVM_AIM=1. Pieced together from runs between saves; see the level note.
+# ARENAVM_AIM=1. This player dies more often than not: give ARENAVM_GOD=1 to reach m4l1b. Pieced together from runs between saves; see the level note.
 # The bay fight and the crate stack up to the fallen brace, the catwalk and its falling grates.
-# The rifle's grenades (its second fire) keep the aliens off; its bullets leave about 30 health:
+# The rifle's grenades (its second fire) keep the aliens off; its bullets leave about 30 health.
+# At the crates bullets do better: thrown lurkers land beside the player, too close for grenades.
+dodge 60
 fire 4 2
 fire 4 2
 go -3900 10500
@@ -10,9 +12,8 @@ fire 4 2
 go -3900 9800
 fire 3 2
 go -4160 9300
-fire 4 2
-fire 4 2
-fire 4 2
+fire 12
+fell shuttlebaygroupone_spawnedai_1 shuttlebaygroupone_spawnedai_2 shuttlebaygroupone_spawnedai_3 shuttlebaygroupone_spawnedai_4 shuttlebaygroupone_spawnedai_5 shuttlebaygroupone_spawnedai_6 shuttlebaygroupone_spawnedai_7 shuttlebaygroupone_spawnedai_8 shuttlebaygroupone_spawnedai_9 25
 go -4280 9080
 go -4280 9020 jump
 go -4340 9020 jump

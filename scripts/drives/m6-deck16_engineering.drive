@@ -1,4 +1,7 @@
-# m6-deck16_engineering, from the ladder shaft to the turbolift. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m6-deck16_engineering, from the ladder shaft to the turbolift. Needs ARENAVM_AIM=1.
+# Stopping to fight whoever shows, and stepping out of the way of their shots, keeps the player alive.
+dodge 80
+wary
 wait 3
 free 60
 climb -3342 -2235 20

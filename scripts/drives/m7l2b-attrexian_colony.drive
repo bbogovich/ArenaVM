@@ -133,9 +133,20 @@ go 1240 -3870
 fire 5
 go 1320 -3890
 go 1360 -3925
+# Three pistons, crossed under while they are up. Their seven moves come round every 21 s, and only
+# one of the first one's three rises has the second and third after it in turn. Whichever it is at,
+# two waits of 13 s from its top end on the same one, and the right one is due 10.5 s after that.
+until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
+wait 13
+until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
+wait 13
+until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
+wait 10.5
 leap 1360 -4070
 go 1360 -4205
 leap 1360 -4320
+go 1360 -4400
+wait 0.5
 go 1360 -4460
 leap 1360 -4660
 go 1360 -4640

@@ -1,5 +1,7 @@
 # m8l1b-drull_ruins2, to m8l2a-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
-# The regulator that powers the bridge, and the bridge
+# The regulator that powers the bridge, and the bridge. The weapons aren't all handed out at first:
+# number 3 is the tricorder then.
+wait 3
 weapon 3
 go 232 -5900
 go 232 -5000

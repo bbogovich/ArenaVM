@@ -72,6 +72,9 @@ fly-in launchers.
   the doors unlock.
 - The walk past the second-floor pistons is along the narrow ledge beside them, with four jumps; the last
   gap is over a deadly pit.
+  Each piston rises for 3 s, holds for 2 and slams down; the seven moves come round every 21 s, and only one
+  of the first piston's three rises is followed by the second and third in turn. The route waits for that one
+  (it used to leap at any time and mostly fell between them).
 - The route leaves the basher that comes out of the lift shaft on the third floor alive.
 - Not tested by hand.
 
