@@ -76,7 +76,7 @@ impl Nav {
             if !helper && class != "info_pathnode" {
                 continue;
             }
-            let Some(origin) = e.get("origin").and_then(|s| crate::interaction::vector(s)) else { continue };
+            let Some(origin) = e.get("origin").and_then(|s| crate::bsp::vector(s)) else { continue };
             let lookup = |key: &str| {
                 e.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.clone())
             };

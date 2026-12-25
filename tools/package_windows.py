@@ -7,8 +7,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYER_FILES = ('Launch.cmd', 'Setup.cmd', 'tools/windows_setup.ps1', 'LICENSE-MIT', 'LEGAL.md',
-                'docs/INSTALL.md', 'docs/KNOWN_ISSUES.md', 'docs/CONTROLS.md',
-                'docs/CAMPAIGN_RUN_AUDIT.md', 'docs/SAVES.md')
+                'docs/looking-glass/INSTALL.md', 'docs/games/alice/KNOWN_ISSUES.md', 'docs/games/alice/CONTROLS.md',
+                'docs/games/alice/CAMPAIGN_RUN_AUDIT.md', 'docs/games/alice/SAVES.md')
 QUICK_START = r"""LOOKING GLASS - WINDOWS PREVIEW
 
 1. Extract the whole ZIP (right-click > Extract All).
@@ -40,8 +40,8 @@ preview in a separate folder and follow its save compatibility notes before
 copying private/. Do not delete your old installation until the new one works.
 Moving the folder requires recreating a desktop shortcut, if you use one.
 
-This is an unsigned, experimental preview. See docs/KNOWN_ISSUES.md and
-docs/INSTALL.md for limitations and troubleshooting. Check the release source
+This is an unsigned, experimental preview. See docs/games/alice/KNOWN_ISSUES.md and
+docs/looking-glass/INSTALL.md for limitations and troubleshooting. Check the release source
 and checksum if Windows flags an unknown publisher. Do not disable security.
 
 Esc: menu. F5/F9: quick save/load. Controls can be changed in Settings.

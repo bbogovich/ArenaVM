@@ -24,7 +24,7 @@ class SourcePackageTests(unittest.TestCase):
             "src/route.json": '[{"walk":[1,2,3]}]\n',
             "Launch.cmd": "@echo off\n",
             "Setup.cmd": "@echo off\n",
-            "tools/launchers/Launch-Test.cmd": "@echo off\n",
+            "tools/alice/launchers/Launch-Test.cmd": "@echo off\n",
             ".github/ISSUE_TEMPLATE/bug_report.yml": "name: Bug report\n",
         }
         for name, text in files.items():

@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use macroquad::prelude::*;
 
 pub fn config() -> macroquad::conf::Conf {
-    let mut conf = crate::viewer::config();
+    let mut conf = crate::platform::config();
     conf.miniquad_conf.window_title = format!("ArenaVM {}", env!("CARGO_PKG_VERSION"));
     conf
 }
@@ -1449,7 +1449,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let (Some(every), Some(path)) = (capture_every, &args.capture) {
             if frame % every as u64 == 0 {
                 let stem = path.with_extension("");
-                crate::viewer::save_capture(&std::path::PathBuf::from(format!("{}-{frame:06}.png", stem.display())))?;
+                crate::render::save_capture(&std::path::PathBuf::from(format!("{}-{frame:06}.png", stem.display())))?;
             }
         }
         if is_key_pressed(KeyCode::T) || args.frames.is_some_and(|limit| frame >= limit) {
@@ -1482,7 +1482,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             println!("Controller: {}", if input.connected() { "connected" } else { "not found" });
             println!("At the end: {} at {:.1} s of play, {} shots, {} hits, health {:.0}, armour {:.0}, ammunition {:?}, player at {:.0}, objectives {:?}", maps[index], level.world.time, level.world.arsenal.shots, level.world.arsenal.hits, level.world.player_health, level.world.arsenal.armor, level.world.arsenal.ammo, level.player.as_ref().map_or(camera.position, |p| p.feet), level.world.objectives.list.iter().filter(|o| o.shown).map(|o| (o.name.as_str(), o.complete)).collect::<Vec<_>>());
             if let Some(path) = &args.capture {
-                crate::viewer::save_capture(path)?;
+                crate::render::save_capture(path)?;
             }
             return Ok(());
         }
@@ -1748,7 +1748,7 @@ async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Result<()> {
         scene.draw(camera.position, 1., false, true, &transforms);
         crate::render_fx::finish();
         set_default_camera();
-        crate::viewer::save_capture(&folder.join(format!("{}.png", name.replace('/', "-"))))?;
+        crate::render::save_capture(&folder.join(format!("{}.png", name.replace('/', "-"))))?;
         next_frame().await;
         println!("OK {name}");
     }

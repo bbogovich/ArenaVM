@@ -754,7 +754,7 @@ impl World {
         }
         result
     }
-    pub fn set_weapon_obstacles(&mut self, obstacles: Vec<crate::combat::Target>) {
+    pub fn set_weapon_obstacles(&mut self, obstacles: Vec<crate::games::alice::combat::Target>) {
         self.weapon_obstacles = obstacles
             .into_iter()
             .map(|t| {

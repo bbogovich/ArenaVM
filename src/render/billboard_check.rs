@@ -101,7 +101,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
     let mut report = audit(assets)?;
     let mut scene = Scene::load(assets, "skool1")?;
     let target = vec3(-2372., 2622., -435.);
-    let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+    let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
     interactions.set_entry(assets, &scene.map, "skool1", None)?;
     let poses = interactions.transforms();
     for (index, (offset, time)) in [
@@ -130,7 +130,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             crate::render_fx::finish().1 == 0,
             "Billboard capture queue overflow"
         );
-        crate::viewer::save_capture(std::path::Path::new(&format!(
+        crate::render::save_capture(std::path::Path::new(&format!(
             "private/billboards/skool1-fire-{index}.png"
         )))?;
         gl_use_default_material();

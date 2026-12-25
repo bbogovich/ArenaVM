@@ -1,12 +1,5 @@
 //! World batches, animated material layers and inline door models.
-use crate::{
-    assets::Assets,
-    bsp::Bsp,
-    collision::World,
-    environment::Atmosphere,
-    materials::{Blend, Stage},
-    texture,
-};
+use crate::{assets::Assets, bsp::Bsp, collision::World, environment::Atmosphere, materials::{Blend, Stage}, texture};
 use anyhow::{Context, Result};
 use macroquad::{
     miniquad::{
@@ -59,7 +52,7 @@ fn wind_by_normals(vertices: &[crate::bsp::MapVertex], indices: &mut [u16]) {
 fn placement_batches(
     assets: &mut Assets,
     placement: &crate::decorations::Placement,
-    motion: Option<crate::sky_sequence::Motion>,
+    motion: Option<crate::games::alice::sky_sequence::Motion>,
     specs: &BTreeMap<String, texture::MaterialSpec>,
     cache: &mut BTreeMap<String, Texture2D>,
     fallback: &Texture2D,
@@ -119,7 +112,7 @@ fn placement_batches(
                 .iter()
                 .map(|l| crate::model_detail::Level { indices: l.indices.clone(), error: l.error * placement.scale })
                 .collect(),
-            animation: (surface.frames.len() > 1).then(|| crate::ambient_animation::Frames {
+            animation: (surface.frames.len() > 1).then(|| crate::games::alice::ambient_animation::Frames {
                 positions: surface.frames.clone(),
                 frame_time: placement.model.frame_time,
                 transform: placement.pose,
@@ -216,12 +209,12 @@ struct Batch {
     /// A character's surface: vertices and bounds come from the actor layer, in its own space.
     live: Option<crate::arena::actors::LiveHandle>,
     face_side: crate::materials::FaceSide,
-    motion: Option<crate::sky_sequence::Motion>,
+    motion: Option<crate::games::alice::sky_sequence::Motion>,
     full_indices: Vec<u16>,
     parts: Vec<Part>,
     bounds: (Vec3, Vec3),
     detail: Vec<crate::model_detail::Level>,
-    animation: Option<crate::ambient_animation::Frames>,
+    animation: Option<crate::games::alice::ambient_animation::Frames>,
     mesh: Mesh,
     base: Vec<Vertex>,
     normals: Vec<Vec3>,
@@ -256,7 +249,7 @@ pub struct Scene {
     /// The renderer id of the sky camera's own entity, left out of the sky view.
     sky_marker: Option<usize>,
     sky_rotation: Quat,
-    sky_motion: Option<crate::sky_sequence::Motion>,
+    sky_motion: Option<crate::games::alice::sky_sequence::Motion>,
     sky_props: Vec<Batch>,
     sky_backdrop: Option<Texture2D>,
     bank: Option<Bank>,
@@ -1167,7 +1160,7 @@ impl Scene {
         camera_portal::check(assets).await?;
         let mut scene = Self::load(assets, "fortress1")?;
         check_layers(&scene).await?;
-        let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
         interactions.set_entry(assets, &scene.map, "fortress1", None)?;
         let mut views = vec![
             (
@@ -1197,10 +1190,10 @@ impl Scene {
                 vec3(80., -2100., 750.),
             ),
         ];
-        let (eye, yaw) = crate::interaction::spawn(&scene.map, None);
+        let (eye, yaw) = crate::games::alice::interaction::spawn(&scene.map, None);
         views.push(("entry", eye, eye + vec3(yaw.cos(), yaw.sin(), 0.)));
         let f = interactions.fortress.as_mut().unwrap();
-        f.state.cinema.beat = Some(crate::fortress::cinema::Beat::Arrival);
+        f.state.cinema.beat = Some(crate::games::alice::fortress::cinema::Beat::Arrival);
         for (label, time) in [
             ("arrival", 4.),
             ("arrival-cave", 23.),
@@ -1235,7 +1228,7 @@ impl Scene {
                     crate::render_fx::finish();
                     set_default_camera();
                     if frame == 2 {
-                        crate::viewer::save_capture(std::path::Path::new(&format!(
+                        crate::render::save_capture(std::path::Path::new(&format!(
                             "private/fortress-{name}-{optimized}.png"
                         )))?;
                         let pixels = get_screen_data().bytes;
@@ -1424,7 +1417,7 @@ impl Scene {
     pub fn load_for(
         assets: &mut Assets,
         name: &str,
-        difficulty: crate::powerups::Difficulty,
+        difficulty: crate::games::alice::powerups::Difficulty,
     ) -> Result<Self> {
         let mut map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
             .with_context(|| format!("Loading {name}"))?;
@@ -1474,17 +1467,17 @@ impl Scene {
             if e.get("classname")
                 .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door" || c == "func_rope")
                 || (name == "skool1"
-                    && (crate::interaction::school_platform(e).is_some()
-                        || crate::school::supported_inline(e)
-                        || crate::school::theatre_picture(e)))
-                || (name == "skool2" && (crate::gym::supported(e) || crate::school2::supported(e)))
-                || (name == "gvillage" && crate::village::supported(e))
-                || (name == "fortress1" && crate::fortress::supported(e))
-                || (name == "fortress2" && crate::beyond::supported(e))
-                || (name == "potears1" && crate::pool::supported(e))
-                || (name == "pandemonium" && crate::pandemonium::supported(e))
-                || (name == "potears3" && crate::duchess::supported(e))
-                || crate::levels::owns_submodel(name, e)
+                    && (crate::games::alice::interaction::school_platform(e).is_some()
+                        || crate::games::alice::school::supported_inline(e)
+                        || crate::games::alice::school::theatre_picture(e)))
+                || (name == "skool2" && (crate::games::alice::gym::supported(e) || crate::games::alice::school2::supported(e)))
+                || (name == "gvillage" && crate::games::alice::village::supported(e))
+                || (name == "fortress1" && crate::games::alice::fortress::supported(e))
+                || (name == "fortress2" && crate::games::alice::beyond::supported(e))
+                || (name == "potears1" && crate::games::alice::pool::supported(e))
+                || (name == "pandemonium" && crate::games::alice::pandemonium::supported(e))
+                || (name == "potears3" && crate::games::alice::duchess::supported(e))
+                || crate::games::alice::levels::owns_submodel(name, e)
             {
                 if let Some(i) = e
                     .get("model")
@@ -1504,7 +1497,7 @@ impl Scene {
         let camera_portals = camera_portal::load(assets, name, &map, &world, &specs)?;
         let mut groups = BTreeMap::<(usize, usize), usize>::new();
         let sky_origin = crate::sky::origin(assets, name, &map)?;
-        let mut sky_motions = crate::sky_sequence::motions(assets, &map, name)?;
+        let mut sky_motions = crate::games::alice::sky_sequence::motions(assets, &map, name)?;
         for model in models {
             if world.traversal.ropes.iter().any(|r| r.model == model) {
                 continue;
@@ -2701,7 +2694,7 @@ pub async fn check_decorations(assets: &mut Assets) -> Result<()> {
             .iter()
             .find(|p| p.entity == entity)
             .context("Missing staged decoration")?;
-        let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
         interactions.set_entry(assets, &scene.map, name, None)?;
         interactions.sync(&mut scene.world);
         let poses = interactions.transforms();
@@ -2776,7 +2769,7 @@ pub async fn check_decorations(assets: &mut Assets) -> Result<()> {
                 before = pixels;
             }
             let suffix = if restored { "restored" } else { "without" };
-            crate::viewer::save_capture(std::path::Path::new(&format!(
+            crate::render::save_capture(std::path::Path::new(&format!(
                 "private/decorations-{name}-{suffix}.png"
             )))?;
             gl_use_default_material();
@@ -2798,7 +2791,7 @@ pub async fn check_depth() -> Result<()> {
         materials.push(
             load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::character::VERTEX,
+                    vertex: crate::games::alice::character::VERTEX,
                     fragment: &source,
                 },
                 MaterialParams {
@@ -2982,4 +2975,34 @@ mod billboard_tests {
             }
         }
     }
+}
+
+/// Write what is on the screen to a PNG.
+pub(crate) fn save_capture(path: &std::path::Path) -> Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    let frame = get_screen_data();
+    // OpenGL reads rows from the bottom; PNG stores rows from the top.
+    let mut pixels = frame.bytes;
+    let stride = frame.width as usize * 4;
+    // The window is opaque, but material stages write their texture alpha to the framebuffer.
+    // Saved as-is, those pixels turn transparent and image viewers show the page behind them.
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel[3] = 255;
+    }
+    for y in 0..frame.height as usize / 2 {
+        let opposite = frame.height as usize - 1 - y;
+        let (top, bottom) = pixels.split_at_mut(opposite * stride);
+        top[y * stride..(y + 1) * stride].swap_with_slice(&mut bottom[..stride]);
+    }
+    image::save_buffer(
+        path,
+        &pixels,
+        frame.width as u32,
+        frame.height as u32,
+        image::ColorType::Rgba8,
+    )?;
+    println!("Capture: {}", path.display());
+    Ok(())
 }

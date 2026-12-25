@@ -4,7 +4,7 @@ use anyhow::ensure;
 
 pub async fn check_school_floor(assets: &mut Assets) -> Result<()> {
     let mut scene = Scene::load(assets, "skool1")?;
-    let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+    let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
     interactions.set_entry(assets, &scene.map, "skool1", None)?;
     let poses = interactions.transforms();
     let sides: Vec<_> = scene.sky_props.iter().map(|b| b.face_side).collect();
@@ -67,7 +67,7 @@ pub async fn check_school_floor(assets: &mut Assets) -> Result<()> {
                 set_default_camera();
                 if frame == 2 {
                     frames.push(get_screen_data());
-                    crate::viewer::save_capture(std::path::Path::new(&format!(
+                    crate::render::save_capture(std::path::Path::new(&format!(
                         "private/floor-{name}-{}.png",
                         if two_sided { "old" } else { "fixed" }
                     )))?;

@@ -68,7 +68,7 @@ Enemies: Idryll boarders, `char/idryll-m6-rebel-{rifle,pistol}-{shield,noshield}
 
 ## ArenaVM status
 
-- `scripts/drives/m6-deck8_redalert.drive` plays the level from the transporter room to main engineering through the
+- `scripts/drives/ef2/m6-deck8_redalert.drive` plays the level from the transporter room to main engineering through the
   real loop, with a player who can't die (December 2026, 4 of 4 seeds). All four objectives are shown, and
   **AssistKorban** and **AssistJurot** completed. A player who can die falls in the cargo bay with this route; it
   hasn't been played by hand.

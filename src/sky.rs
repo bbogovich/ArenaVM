@@ -17,13 +17,13 @@ pub fn fortress_exterior(name: &str, model: usize, material: &str, min: Vec3, ma
 }
 
 pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>> {
-    if name == "keep" { return Ok(map.entities.iter().find(|e| e.get("targetname").is_some_and(|n| n=="black_sky")).and_then(|e| e.get("origin")).and_then(|s| crate::interaction::vector(s))); }
+    if name == "keep" { return Ok(map.entities.iter().find(|e| e.get("targetname").is_some_and(|n| n=="black_sky")).and_then(|e| e.get("origin")).and_then(|s| crate::bsp::vector(s))); }
     let script = format!("maps/{name}.scr");
     let mut names = BTreeSet::new();
     if assets.contains(&script) {
         let text = String::from_utf8_lossy(&assets.read(&script)?).into_owned();
         if matches!(name, "hedge1" | "hedge3" | "grounds1") {
-            let initial = crate::sky_sequence::sky_target(&crate::sky_sequence::body(
+            let initial = crate::games::alice::sky_sequence::sky_target(&crate::games::alice::sky_sequence::body(
                 &text,
                 if name == "grounds1" {
                     "WorldInit"
@@ -36,7 +36,7 @@ pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>
                 .iter()
                 .find(|e| e.get("targetname") == initial.as_ref())
                 .and_then(|e| e.get("origin"))
-                .and_then(|p| crate::interaction::vector(p))
+                .and_then(|p| crate::bsp::vector(p))
             {
                 return Ok(Some(p));
             }
@@ -62,7 +62,7 @@ pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>
             e.get("classname").is_some_and(|c| c == "script_skyorigin")
                 || e.get("targetname").is_some_and(|n| names.contains(n))
         })
-        .filter_map(|e| e.get("origin").and_then(|p| crate::interaction::vector(p)))
+        .filter_map(|e| e.get("origin").and_then(|p| crate::bsp::vector(p)))
         .collect::<Vec<_>>();
     // A changing sky camera needs its owning level controller. Do not pick an
     // arbitrary room from mutually exclusive views (notably the hedge maps).
@@ -195,13 +195,13 @@ pub async fn render_check(assets: &mut Assets) -> Result<()> {
             anyhow::ensure!(view.is_some(), "No clear slime inspection camera");
             view.unwrap()
         } else if eye == Vec3::ZERO {
-            let (eye, yaw) = crate::interaction::spawn(&scene.map, None);
+            let (eye, yaw) = crate::games::alice::interaction::spawn(&scene.map, None);
             (eye, eye + vec3(yaw.cos(), yaw.sin(), 0.4) * 300.)
         } else {
             (eye, target)
         };
         let mut particles = crate::particles::Steam::load(assets, &scene.map)?;
-        let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
         interactions.set_entry(assets, &scene.map, name, None)?;
         interactions.sync(&mut scene.world);
         if name == "garden1" {
@@ -237,7 +237,7 @@ pub async fn render_check(assets: &mut Assets) -> Result<()> {
             });
             if frame == 120 {
                 let suffix = if lower_slime { "-lower" } else { "" };
-                crate::viewer::save_capture(std::path::Path::new(&format!(
+                crate::render::save_capture(std::path::Path::new(&format!(
                     "private/fidelity-{name}{suffix}.png"
                 )))?;
                 println!(
@@ -290,11 +290,11 @@ pub async fn corpus_check(assets: &mut Assets) -> Result<()> {
     for name in &names {
         let mut scene = crate::render::Scene::load(assets, name)?;
         let mut particles = crate::particles::Steam::load(assets, &scene.map)?;
-        let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
         interactions.set_entry(assets, &scene.map, name, None)?;
         interactions.sync(&mut scene.world);
         let transforms = interactions.transforms();
-        let (eye, yaw) = crate::interaction::spawn(&scene.map, None);
+        let (eye, yaw) = crate::games::alice::interaction::spawn(&scene.map, None);
         let direction = vec3(yaw.cos(), yaw.sin(), 0.2).normalize();
         particles.sync(&interactions.event_world);
         particles.update(1. / 30., eye, &scene.world);

@@ -60,7 +60,7 @@ No enemies.
   triggers, then stopped at 82 s with 38 triggers left and 16 threads waiting: turbolift button
   waits, crew idle animations and crew waiting to be talked to. No level change was expected: the
   visit waits for the player to talk to Chell.
-- November 2026, real game loop, visit 2 (`scripts/drives/ent-deck1-visit2.drive`): out of the
+- November 2026, real game loop, visit 2 (`scripts/drives/ef2/ent-deck1-visit2.drive`): out of the
   lift (its doors face north-east), along the corridors to the bay 3 gallery, down on bay lift 3,
   three talks with Chell (the third starts the fault and the 80 s countdown), up the shuttle's
   rear ramp, round the cabin's side aisle (the middle is walled off level with the side doors) to

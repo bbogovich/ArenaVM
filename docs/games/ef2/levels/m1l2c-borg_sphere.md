@@ -6,7 +6,7 @@
 | Reached from | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md) (east exit), or [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) after its two generators are down |
 | Leads to | [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) on a first visit; [`m1l3-borg_boss`](m1l3-borg_boss.md) on a second |
 | Script | `maps/m1l2c-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played in the real loop as the second branch map, from `m1l2b` to `m1l3` (`scripts/drives/m1l2c-borg_sphere.drive`, November 2026). The first-branch route (from `m1l2a`) is not driven. |
+| ArenaVM status | Played in the real loop as the second branch map, from `m1l2b` to `m1l3` (`scripts/drives/ef2/m1l2c-borg_sphere.drive`, November 2026). The first-branch route (from `m1l2a`) is not driven. |
 
 ## What happens
 
@@ -83,7 +83,7 @@ like editor leftovers.
 
 ## ArenaVM status
 
-- November 2026, real game loop as the second branch map (`scripts/drives/m1l2c-borg_sphere.drive`,
+- November 2026, real game loop as the second branch map (`scripts/drives/ef2/m1l2c-borg_sphere.drive`,
   entered from `m1l2b`'s drive; no teleports, no god mode): arriving at `m1l2b-to-m1l2c`,
   `PathGenerator1Field` is already gone, so the corridor runs north and east along the lower deck
   to the room under the generator 3 power cup, which is shot through a window from

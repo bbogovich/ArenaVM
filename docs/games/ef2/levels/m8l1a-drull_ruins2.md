@@ -6,7 +6,7 @@
 | Reached from | [`m7l2c-attrexian_colony`](m7l2c-attrexian_colony.md), whose script spawns a `trigger_changelevel` to this map |
 | Leads to | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), through the map's `trigger_changelevel` at (232, 3456, 10) |
 | Script | `maps/m8l1a-drull_ruins2.scr`, with global scripts for loadout, maths, cinematic effects and accelerated movement |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m8l1a-drull_ruins2.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m8l1a-drull_ruins2.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 

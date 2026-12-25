@@ -51,7 +51,7 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
 
 ## ArenaVM status
 
-- `scripts/drives/m11l3a-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
+- `scripts/drives/ef2/m11l3a-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
   who can't die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. Three
   plays of three reached `m11l3b` (25 December 2026).
 - **The way over the lava.** The first predator's death raises `rockPlat1`. Take a run-up on to it, and leap off it

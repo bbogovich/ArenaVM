@@ -53,7 +53,7 @@ The game's last fight, in two parts, in a lava chamber.
 
 ## ArenaVM status
 
-- `scripts/drives/m11l3b-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
+- `scripts/drives/ef2/m11l3b-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
   who can't die, on to `m12-end` (25 December 2026). The Romulan leader falls in about half a minute to the
   Idryll rifle from the near end of his bridge, (0, 2700); the serpent takes about two minutes and nearly all the
   ammunition there is: `beamInFedAmmo` at (430, 2834) and the two Idryll packs either side of the console by it.

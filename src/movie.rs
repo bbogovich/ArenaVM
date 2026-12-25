@@ -1,7 +1,8 @@
 //! Bounded RoQ video reader for the user's original movies. No external player required.
 //! Format facts were cross-checked against FFmpeg's RoQ decoder; this implementation
 //! owns two RGBA frames and decodes the small vector codebooks directly.
-use crate::{assets::Assets, audio::Audio, input::Input, preferences::Preferences, ui::Ui};
+use crate::{assets::Assets, audio::Audio, input::Input, preferences::Preferences};
+use crate::games::alice::ui::Ui;
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 use std::sync::Arc;
@@ -273,7 +274,7 @@ pub async fn play(
     let soundtrack = audio.movie_sound(assets, &format!("video/{name}.mp3"))?;
     let mut elapsed = 0_f64;
     let mut paused = false;
-    let mut skip = crate::cinematic::Skip::default();
+    let mut skip = crate::games::alice::cinematic::Skip::default();
     input.suppress();
     // Clear the menu confirmation press before arming the movie's skip control.
     next_frame().await;

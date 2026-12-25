@@ -61,7 +61,7 @@ No enemies.
 
 ## ArenaVM status
 
-- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ent-training3.drive`:
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training3.drive`:
   the console, the tricorder scan of a crystal (aim and hold fire), the blip lesson, the
   modulation console (scanned for its 3 s), the plasma conduit (shot with the phaser) and the five
   cracks (shot) each complete their objective, and `area3_End` changes level to `ent-training4`.

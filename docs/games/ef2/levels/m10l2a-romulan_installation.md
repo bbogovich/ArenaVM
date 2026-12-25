@@ -62,7 +62,7 @@ near (2299, 255, -120). The informant's death fails the mission (`fail`).
 
 ## ArenaVM status
 
-- `scripts/drives/m10l2a-romulan_installation.drive` plays the whole level through the real game loop, 2 of 2 plays
+- `scripts/drives/ef2/m10l2a-romulan_installation.drive` plays the whole level through the real game loop, 2 of 2 plays
   with a player who can't die: the briefing, the ladder console, the security panel (5 s with the tricorder),
   the storage keypad, the pit and the ducts under the hall, the data download, the computer room door, the
   informant and the exit lift. The light beams of the first room set off the alarm on the way in, and one who

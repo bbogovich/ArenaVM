@@ -1,11 +1,6 @@
 //! One transparent queue for world, skin, pickup and effect geometry.
 //! Packets own their uniforms: shared pipeline state never leaks across actors.
-use crate::{
-    assets::Assets,
-    environment::Atmosphere,
-    materials::{Blend, Stage},
-    texture,
-};
+use crate::{assets::Assets, environment::Atmosphere, materials::{Blend, Stage}, texture};
 use anyhow::Result;
 use macroquad::prelude::*;
 use std::{
@@ -857,7 +852,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
         pixel.r > pixel.g + 0.25 && pixel.g > 0.15,
         "Dynamic light did not reach GPU: {pixel:?}"
     );
-    crate::viewer::save_capture(std::path::Path::new(
+    crate::render::save_capture(std::path::Path::new(
         "private/render-fx/light-regression.png",
     ))?;
     next_frame().await;
@@ -970,7 +965,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
     let mut timings = Vec::new();
     for name in ["skool1", "potears1", "pandemonium"] {
         scene = crate::render::Scene::load(assets, name)?;
-        let mut interactions = crate::interaction::Interactions::load(&scene.map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
         interactions.set_entry(assets, &scene.map, name, None)?;
         let mut steam = crate::particles::Steam::load(assets, &scene.map)?;
         steam.animate(1.);
@@ -1022,7 +1017,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
                     samples.push(ms);
                 }
                 if enabled && i == 7 {
-                    crate::viewer::save_capture(std::path::Path::new(&format!(
+                    crate::render::save_capture(std::path::Path::new(&format!(
                         "private/render-fx/{name}.png"
                     )))?;
                 }

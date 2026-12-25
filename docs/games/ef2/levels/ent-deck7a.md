@@ -50,7 +50,7 @@ No enemies.
 
 ## ArenaVM status
 
-- November 2026, real game loop, visit 1 (`scripts/drives/ent-deck8-visit1.drive`, arriving by
+- November 2026, real game loop, visit 1 (`scripts/drives/ef2/ent-deck8-visit1.drive`, arriving by
   the lift from deck 8 with the step counter at 3): talking to Jurot by the lockers completes
   `IGM1VisitLockers`, talking to Chell in the briefing room completes `IGM1VisitBreifing` and
   shows `IGM1GoToBridge` (counter 5), and the lift button changes level to the bridge. The lift

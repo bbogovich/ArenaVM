@@ -210,7 +210,7 @@ impl Model {
                             enabled: get(1) == "emitteron",
                         },
                         "spawngib" if server => {
-                            let Some(offset) = crate::interaction::vector(get(2)) else {
+                            let Some(offset) = crate::bsp::vector(get(2)) else {
                                 continue;
                             };
                             Command::Gib {

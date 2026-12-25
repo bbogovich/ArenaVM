@@ -1,4 +1,4 @@
-//! Checked readers for the observed SKL/SKAN version 2 and 3 files. See docs/CHARACTER.md.
+//! Checked readers for the observed SKL/SKAN version 2 and 3 files. See docs/games/alice/CHARACTER.md.
 use crate::{assets::Assets, bsp::tokens};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;

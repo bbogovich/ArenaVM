@@ -147,7 +147,7 @@ impl LightGroups {
 #[derive(Debug)]
 pub struct Bsp {
     pub visibility: crate::visibility::Visibility,
-    pub difficulty: crate::powerups::Difficulty,
+    pub difficulty: crate::games::alice::powerups::Difficulty,
     pub models: Vec<Model>,
     pub fogs: Vec<Fog>,
     pub shaders: Vec<Shader>,
@@ -294,7 +294,7 @@ impl Bsp {
             else {
                 continue;
             };
-            let Some(origin) = e.get("origin").and_then(|o| crate::interaction::vector(o)) else { continue };
+            let Some(origin) = e.get("origin").and_then(|o| crate::bsp::vector(o)) else { continue };
             self.shift_model(model, origin);
         }
     }
@@ -789,6 +789,20 @@ mod placing_tests {
         let moved = &map.planes[map.side_planes[0]];
         assert_eq!((moved.normal, moved.distance), (Vec3::X, 110.));
         assert_eq!(map.planes[0].distance, 10., "the shared plane is left for others");
+    }
+}
+
+/// Three numbers in an entity's value, such as its `origin`.
+pub fn vector(s: &str) -> Option<Vec3> {
+    let v = s
+        .split_whitespace()
+        .map(str::parse::<f32>)
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .ok()?;
+    if v.len() != 3 || v.iter().any(|v| !v.is_finite()) {
+        None
+    } else {
+        Some(vec3(v[0], v[1], v[2]))
     }
 }
 

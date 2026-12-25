@@ -250,7 +250,7 @@ impl Movers {
                             map.entities.iter().find(|d| d.get("targetname") == Some(target))
                         })
                         .and_then(|d| d.get("origin"))
-                        .and_then(|o| crate::interaction::vector(o));
+                        .and_then(|o| crate::bsp::vector(o));
                     if let Some(destination) = destination {
                         result.teleports.push((min, max, destination));
                     }

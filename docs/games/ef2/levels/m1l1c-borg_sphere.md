@@ -6,7 +6,7 @@
 | Reached from | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through its `trigger_changelevel` |
 | Leads to | [`m1l2a-borg_sphere`](m1l2a-borg_sphere.md); the script spawns and fires a `trigger_changelevel` at the end of `cinematic_ending` |
 | Script | `maps/m1l1c-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts |
-| ArenaVM status | Played through in the real loop to `m1l2a` (`scripts/drives/m1l1c-borg_sphere.drive`, November 2026). |
+| ArenaVM status | Played through in the real loop to `m1l2a` (`scripts/drives/ef2/m1l1c-borg_sphere.drive`, November 2026). |
 
 ## What happens
 
@@ -71,7 +71,7 @@ that beam in from spawners (`seq_telsia_underattack_spawner1` to `3`) during the
 
 ## ArenaVM status
 
-- November 2026, real game loop (`scripts/drives/m1l1c-borg_sphere.drive`, no teleports, no god
+- November 2026, real game loop (`scripts/drives/ef2/m1l1c-borg_sphere.drive`, no teleports, no god
   mode): the start lift takes the player down, the corridors lead to `seq_telsiaFound` (FindTelsia
   done, SaveTelsia shown at 40 s) and `forcefield_green6`/`_7` close. Distribution node 1 can only
   be shot from the west side of Telsia's room, reached round by the west corridor (x 2125); hitting

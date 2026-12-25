@@ -6,7 +6,7 @@
 | Reached from | [`m2l1-sfa`](m2l1-sfa.md), after the Telsia scene |
 | Leads to | [`ent-deck8`](ent-deck8.md), after the closing scene with Picard. Sets `game.globalMissionEnterprise` to 1 |
 | Script | `maps/m2l2-sfa.scr`, with global scripts for spawn waves, tricorder route puzzles and moving lifts |
-| ArenaVM status | Driven in the real loop to the barracks junction panel (`scripts/drives/m2l2-sfa.drive`, November 2026); the player doesn't survive the barracks wave yet. |
+| ArenaVM status | Driven in the real loop to the barracks junction panel (`scripts/drives/ef2/m2l2-sfa.drive`, November 2026); the player doesn't survive the barracks wave yet. |
 
 ## What happens
 
@@ -104,7 +104,7 @@ cameras `m2l3_picard_shot1/2`), and several `m2l3` files are present but loaded 
 ## ArenaVM status
 
 - November 2026, real game loop, no god mode (`ARENAVM_AIM=1
-  ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive`, entered from `m2l1-sfa` or with `--map`): played
+  ARENAVM_DRIVE=@scripts/drives/ef2/m2l2-sfa.drive`, entered from `m2l1-sfa` or with `--map`): played
   to `ent-deck8`. The lift down, the hallway fights, Korban's vent and the flame-jet shaft, the
   barracks junction panel, then its spawn wave, which is four waves of one to three
   (`globalSpawnWave_Setup("spawnBarracks1_", 11, 4, 1, 3, 10)`), each beaming in only when the

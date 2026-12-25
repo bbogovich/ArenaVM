@@ -31,7 +31,7 @@ if not exist "target\release\looking-glass.exe" (
     if errorlevel 1 (
         echo This source folder needs Rust to build the game.
         echo A Windows release ZIP includes looking-glass.exe and does not need Rust.
-        echo See docs\INSTALL.md for setup and build instructions.
+        echo See docs\looking-glass\INSTALL.md for setup and build instructions.
         pause
         popd
         exit /b 1

@@ -1,0 +1,48 @@
+# How the game's last level is played: run with ARENAVM_GOD=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m11l3b-drull_ruins3_boss.drive
+# A player who can't die; ends as m12-end begins.
+wait 1
+# Ammunition from the console first
+go 400 6625
+face 448 6625 -620
+hold 6
+go 0 6500
+go 0 6100
+go 0 5700
+go 0 5300
+go -80 5180
+# The opening scene, then the bridge drops into place
+wait 25
+free 40
+go 0 4600
+go 420 4300
+go 420 3750
+go 370 3500
+go 300 3300
+go 150 3150
+go 0 2700
+# The Romulan leader, whenever a shield panel is up
+weapon 4
+shoot renegade_romulan 40
+# His end, and the serpent rises: 3500 health, through every weapon there is
+free 120
+weapon 4
+fell finalboss 25
+# More ammunition: a trigger that beams it in, then two Idryll packs
+go 430 2834
+wait 2.5
+go 312 2380
+go 312 2335
+go 312 2460
+go 71 2460
+go 71 2345
+go 0 2694
+fell finalboss 30
+weapon 7
+fell finalboss 25
+fell finalboss 25
+weapon 6
+fell finalboss 25
+weapon 2
+fell finalboss 60
+# It dies in a scene, and the game moves on to its ending
+level m12-end

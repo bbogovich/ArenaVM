@@ -1,0 +1,34 @@
+# m5l1a-drull_ruins1 (the scientists' camp) played through the real game loop to m5l1b-drull_ruins1:
+# ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m5l1a-drull_ruins1.drive
+# The two opening scenes skipped, over the hills to the camp, its scene, and on to the cave mouth.
+# Nobody is to be shot: any scientist's death fails the mission.
+skip
+skip
+free 90
+go 9088 -10464
+go 8976 -10208
+go 8784 -9792
+go 9088 -9408
+go 9216 -9280
+go 9472 -8896
+go 9472 -8768
+go 9408 -8320
+go 9328 -7808
+go 9320 -7680
+go 9600 -7296
+go 9984 -7168
+go 10368 -7040
+go 10752 -6784
+go 11008 -6400
+go 11008 -6400
+skip
+free 60
+go 11008 -6400
+go 11392 -6272
+go 11648 -6272
+go 12160 -6208
+go 12544 -6080
+go 12736 -5888
+go 12736 -5760
+go 12800 -5760
+wait 3

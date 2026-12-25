@@ -1,0 +1,113 @@
+# m4l1b-attrexian_station played through the real game loop to m4l2b-attrexian_station:
+# ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m4l1b-attrexian_station.drive
+# The opening lift, the hallways, the control room's pod launch, the upper level round to the
+# command core, its four waves and the rescue scene (skipped). No god mode.
+free
+wait 14
+weapon 2
+go 5664 1696
+go 5300 1696
+wait 5
+fire 6
+go 5024 1744
+fire 6
+go 4896 1744
+go 4720 1824
+fire 8
+go 4720 1952
+fire 6
+go 4716 2276
+fire 6
+go 4816 2720
+fire 4
+go 4896 2880
+wait 5
+fire 8
+go 5408 2896
+go 5920 2896
+go 6432 2896
+fire 10
+go 6944 2896
+go 7072 2984
+wait 1
+go 7072 3180
+report 41
+go 7200 3392
+go 7440 3464 scene
+skip
+free
+# The Attrexian brings the lift down in at most 20 s of the pod's 35; it is entered from the east.
+go 7744 3472
+go 7728 3744
+wait 20
+go 7570 3750
+face 7514 3748 2174
+wait 1
+use
+wait 5
+go 7728 3744
+go 8000 3744
+face 8044 3744 2420
+use
+wait 2
+report 42
+go 7728 3744
+go 7728 3960
+go 7300 3980
+go 7180 4120
+go 7072 4320
+wait 2
+go 7072 4500
+fire 3
+go 7072 4672
+go 6860 4672
+wait 1
+go 6720 4672
+go 6656 4600
+climb 6656 4400 2630
+report 43
+go 6600 4672
+wait 2
+go 6551 4672
+fire 10
+go 6223 4720
+fire 6
+# The big door's button on this side:
+go 5990 4560
+face 5930 4512 2656
+weapon 4
+use
+wait 1
+fire 8
+report 44
+go 6012 4400
+fire 8
+go 5967 3840
+fire 6
+go 5967 3584
+go 5983 3088
+fire 4
+go 5791 2944
+go 5575 2944
+wait 1
+go 5360 2944
+go 5260 2944
+wait 1
+go 5119 2944
+go 5119 2688
+go 5023 2688
+go 4735 2688
+go 4655 2752
+go 4655 2864
+report 45
+go 4631 3280 scene
+skip
+free
+# The burst rifle: the assault rifle runs out here, and its owner is mobbed. An official must live too.
+weapon 4
+fire 45
+report 46
+skip
+level m4l2b-attrexian_station
+wait 4
+report 47

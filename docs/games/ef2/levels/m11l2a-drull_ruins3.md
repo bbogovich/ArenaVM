@@ -52,7 +52,7 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
 
 ## ArenaVM status
 
-- `scripts/drives/m11l2a-drull_ruins3.drive` plays the whole level through the real game loop, with a player who
+- `scripts/drives/ef2/m11l2a-drull_ruins3.drive` plays the whole level through the real game loop, with a player who
   can't die: the lift, the big door, the floating rocks, the ambush and its two doors, the lava hall, the two
   corridors, and the final lift down to `m11l3a`. Four plays of four finished (25 December 2026).
 - **The way.** From the third rock, jump due east at y -1440 to the low ledge. In the lava hall the way on is a

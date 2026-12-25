@@ -1,0 +1,166 @@
+# Enterprise visit 7 (between missions 9 and 10) played through: run with --map ent-deck ARENAVM_CHOICE=2,1,1,2,2,2 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck1-visit7.drive
+# The choices are the answers that get Omag to talk.
+# Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
+wait 1
+shoot IGM7 8
+level ent-deck1_bridge
+wait 5
+skip
+wait 1
+skip
+free 60
+go 1528 -5768
+go 1576 -5560
+go 1590 -5480
+go 1800 -5208
+go 1776 -5112
+go 1688 -5108
+go 1800 -4928
+go 1544 -4784
+go 1500 -4775
+face 1450 -4817 60
+use
+level ent-deck8
+wait 6
+free
+go -12120 -2336
+go -11744 -2112
+go -11580 -2132
+go -11104 -2260
+go -10660 -2180
+go -10364 -1940
+go -10292 -1848
+go -10208 -1488
+go -10144 -1088
+go -10096 -792 scene
+go -9984 -800 scene
+# Omag's questioning, which can be skipped only after the last answer
+wait 185
+skip
+wait 4
+skip
+free 60
+go -9952 -800
+go -10096 -792
+go -10248 -520
+go -10360 -304
+go -10700 -36
+go -11088 0
+go -11476 -48
+go -11720 -232
+go -11872 -456
+go -11944 -876
+go -11940 -1016
+go -12104 -1312
+go -12192 -1312
+go -12192 -1312
+go -12288 -1216
+go -12430 -1200
+face -12492 -1252 60
+use
+wait 14
+go -12400 -876
+go -12465 -730
+face -12422 -696 62
+use
+wait 2
+go -12488 -548
+go -12488 -340
+level ent-training_weap4
+wait 6
+# The tetryon gatling gun lesson
+fell enemy7 enemy8 12
+go 3680 -1152
+go 3680 -640
+fell enemy1 enemy2 8
+go 3632 -176
+fell enemy1 enemy2 8
+go 3552 160
+fell enemy1 enemy2 8
+go 3328 544
+fell enemy1 enemy2 40
+go 3248 640
+go 3328 1056
+fell enemy3 6
+go 3640 1408
+fell enemy3 enemy4 45
+go 3720 1472
+fell enemy3 enemy4 30
+go 4032 1152
+fell enemy3 enemy4 15
+fell enemy5 enemy6 5
+go 4288 1088
+go 4448 1008
+fell enemy5 enemy6 30
+go 4704 752
+fell enemy9 20
+fell enemy1 enemy2 enemy3 enemy4 enemy5 enemy6 enemy7 enemy8 enemy9 40
+level ent-deck8
+wait 6
+free
+go -12530 -590
+face -12554 -624 62
+use
+wait 2
+go -12488 -700
+go -12465 -760
+go -12400 -876
+go -12288 -1216
+wait 8
+go -12192 -1312
+go -12104 -1312
+go -12032 -1472
+go -11896 -1948
+go -11840 -2080
+go -12004 -2256
+go -12120 -2336
+go -12216 -2241
+go -12240 -2272
+face -12278 -2306 60
+use
+level ent-deck7a
+wait 6
+free
+go -10024 864
+go -10168 756
+go -10304 624
+go -10264 304
+go -10200 -80
+go -10096 -584
+go -10088 -776
+# The briefing room, whose scene launches m5l1a
+go -10248 -1184 scene
+go -10320 -1184 scene
+wait 1
+skip
+free 60
+go -10320 -1184
+go -10248 -1184
+go -10088 -776
+go -10096 -584
+go -10200 -80
+go -10264 304
+go -10304 624
+go -10168 756
+go -10024 864
+go -9928 768
+go -9900 810
+face -9866 834 60
+use
+level ent-deck8
+wait 6
+free
+go -12120 -2336
+go -12004 -2256
+go -11840 -2080
+go -11888 -1732
+go -11936 -1488
+go -11944 -1184
+# Doctor Stevenson, who ends the visit
+go -11792 -1184
+go -11804 -880
+face -11793 -825 60
+use
+wait 30
+level m10l1-romulan_installation
+wait 3

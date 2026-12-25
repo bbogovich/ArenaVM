@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck1_bridge_redalert`](m6-deck1_bridge_redalert.md) |
 | Leads to | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md) directly, with no Enterprise visit between the missions |
 | Script | `maps/m6-exterior.scr`, with `maps/m6/m6-exterior_globals.scr`, `_cinematics.scr`, `_stage1.scr`, `_stage2.scr`, `global_acceleratedMovement` and `global_cinematicFX` |
-| ArenaVM status | Can be finished: `scripts/drives/m6-exterior.drive` (December 2026), by a player who can die, from the hatch to mission 7. |
+| ArenaVM status | Can be finished: `scripts/drives/ef2/m6-exterior.drive` (December 2026), by a player who can die, from the hatch to mission 7. |
 
 ## What happens
 
@@ -75,7 +75,7 @@ No secrets or collectibles in the entity lump.
   turret, locked, with the Enterprise cannon's view and `DisableIdryllCommandShip` shown. The
   stage 2 fight itself was not played. Since then the turret's model turns with the view and its
   `disableinventory` blocks weapon changes (unit tests only).
-- Played from start to end in December 2026 (`scripts/drives/m6-exterior.drive`): three times
+- Played from start to end in December 2026 (`scripts/drives/ef2/m6-exterior.drive`): three times
   of three in one go, in about 4 minutes, ending with 17 to 58 health. What the level asks of the
   player, seen in those runs:
   - Each device stands in a wall of `clipall` (`group1Clip2` to `group3Clip2`, curved surfaces with

@@ -731,7 +731,7 @@ impl World {
     }
     fn add_map_entity(&mut self, map: &Bsp, index: usize, e: &BTreeMap<String, String>) {
         let class = e.get("classname").cloned().unwrap_or_default();
-        let origin = e.get("origin").and_then(|s| crate::interaction::vector(s)).unwrap_or(Vec3::ZERO);
+        let origin = e.get("origin").and_then(|s| crate::bsp::vector(s)).unwrap_or(Vec3::ZERO);
         let model = e
             .get("model")
             .and_then(|m| m.strip_prefix('*'))
@@ -750,7 +750,7 @@ impl World {
             // starts turned as the map's `angles` give it; other entities' are read elsewhere. Its
             // `angle` is only which way it goes forward (gamex86.dll 0x102dfd48): m2l0's fleet hangs
             // from origins with one, and flew backwards when that turned them.
-            rotation: match e.get("angles").and_then(|s| crate::interaction::vector(s)) {
+            rotation: match e.get("angles").and_then(|s| crate::bsp::vector(s)) {
                 Some(angles) if class == "script_origin" => turn(angles),
                 _ => Quat::IDENTITY,
             },
@@ -995,7 +995,7 @@ impl World {
                 }
                 return Some(Push::Throw((goal - at).normalize_or_zero() * speed));
             }
-            let (pitch, yaw) = match (e.key("angles").and_then(crate::interaction::vector), e.key("angle").and_then(|a| a.trim().parse::<f32>().ok())) {
+            let (pitch, yaw) = match (e.key("angles").and_then(crate::bsp::vector), e.key("angle").and_then(|a| a.trim().parse::<f32>().ok())) {
                 (Some(a), _) => (a.x, a.y),
                 (None, Some(yaw)) => (0., yaw),
                 _ => (0., 0.),
@@ -2180,7 +2180,7 @@ fn angle_vectors(angles: Vec3) -> (Vec3, Vec3, Vec3) {
 }
 /// An entity's `angles` (pitch yaw roll) or `angle` (yaw) key as a rotation.
 pub(super) fn map_angles(e: &BTreeMap<String, String>) -> Quat {
-    let angles = match (e.get("angles").and_then(|s| crate::interaction::vector(s)), e.get("angle").and_then(|s| s.trim().parse::<f32>().ok())) {
+    let angles = match (e.get("angles").and_then(|s| crate::bsp::vector(s)), e.get("angle").and_then(|s| s.trim().parse::<f32>().ok())) {
         (Some(a), _) => a,
         (None, Some(yaw)) => vec3(0., yaw, 0.),
         _ => return Quat::IDENTITY,
@@ -2583,7 +2583,7 @@ impl World {
             ent.keys.insert("model".into(), std::mem::replace(&mut ent.class, "script_model".into()));
         }
         if ent.keys.contains_key("model") {
-            if let Some(angles) = ent.key("angles").and_then(crate::interaction::vector) {
+            if let Some(angles) = ent.key("angles").and_then(crate::bsp::vector) {
                 ent.rotation = turn(angles);
             }
         }
@@ -3961,7 +3961,7 @@ mod tests {
     }
     #[test]
     fn map_keys_notsolid_and_hide_start_a_brush_that_way() {
-        let mut map = crate::interaction::tests::fixture();
+        let mut map = crate::games::alice::interaction::tests::fixture();
         let brush = |name: &str, key: Option<&str>| {
             let mut e = BTreeMap::from([
                 ("classname".to_owned(), "script_object".to_owned()),
@@ -3982,7 +3982,7 @@ mod tests {
     }
     #[test]
     fn spawn_flag_1_starts_script_objects_and_models_not_solid() {
-        let mut map = crate::interaction::tests::fixture();
+        let mut map = crate::games::alice::interaction::tests::fixture();
         let thing = |class: &str, flags: &str| {
             [("classname", class), ("targetname", "it"), ("spawnflags", flags)].map(|(k, v)| (k.to_owned(), v.to_owned())).into()
         };

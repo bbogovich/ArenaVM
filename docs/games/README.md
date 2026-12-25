@@ -12,14 +12,12 @@ enemies, weapons, items, controls, menus and saves, and that game's known gaps.
 
 More games can be added over time; see [Adding a game](#adding-a-game).
 
-## Where the Alice documents are
+## What belongs to which game
 
-The Alice documents stay in `docs/` itself, where Looking Glass keeps them, so pulls from the
-upstream projects don't conflict. [alice/README.md](alice/README.md) indexes them by topic. Moving
-them into `games/alice/` can be done later, once upstream merges no longer matter.
-
-Documents in `docs/` that are not about Alice (install, code signing, website, development
-history) are about Looking Glass itself.
+Anything for one game goes in that game's folder: documents in `docs/games/<game>/`, code in `src/games/<game>/`,
+test routes in `scripts/drives/<game>/` and tools in `tools/<game>/`. Documents about the Looking Glass project itself
+(install, code signing, website, history) are in [docs/looking-glass](../looking-glass/README.md), and the
+map-by-map layout of the code is in [ARENAVM.md](../../ARENAVM.md#code-layout).
 
 ## What the documents may contain
 

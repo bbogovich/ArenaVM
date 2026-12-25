@@ -1,0 +1,78 @@
+# Enterprise visit 8 (between missions 10 and 11) played through: run with --map ent-deck ARENAVM_CHOICE=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck8-visit8.drive
+# The choice in the lift is Kleeya, on deck 11.
+# Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
+wait 1
+shoot IGM8 8
+level ent-deck8
+wait 5
+skip
+free 60
+go -9760 -1240
+# Sick bay, where the implants come out
+go -9968 -1440
+go -10088 -1452
+go -10236 -1716
+go -10364 -1940
+go -10660 -2180
+go -11104 -2260
+go -11580 -2132
+go -11804 -1900
+go -11888 -1732
+go -11936 -1488
+go -11944 -1184
+go -11792 -1184
+go -11840 -1184
+go -11392 -1260
+go -11150 -1240
+wait 10
+go -11392 -1260
+go -11792 -1184
+go -11944 -1184
+go -11936 -1488
+go -11888 -1732
+go -11840 -2080
+go -12004 -2256
+go -12120 -2336
+go -12216 -2241
+go -12240 -2272
+face -12278 -2306 60
+use
+level ent-deck1_bridge
+wait 6
+free
+go 1600 -4840
+go 1688 -4932
+# The observation lounge: Picard's briefing
+go 1760 -4860 scene
+go 1756 -4764 scene
+wait 6
+skip
+free 120
+wait 25
+go 2116 -4840
+go 2216 -4904
+go 2380 -4760
+go 2350 -4720
+face 2326 -4690 60
+use
+level ent-deck11
+wait 6
+free
+go -9932 0
+go -10064 152
+go -9792 368
+go -9908 564
+go -10164 740
+go -10468 812
+go -10960 928
+go -11024 992
+go -11072 1456
+go -11072 1440
+wait 6
+skip
+# The last briefing starts by itself
+level ent-deck7a
+wait 4
+skip
+level m11l1a-drull_ruins3
+wait 3

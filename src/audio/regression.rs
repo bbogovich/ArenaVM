@@ -4,8 +4,8 @@ use super::*;
 pub fn check(assets: &mut Assets) -> Result<()> {
     let model = events::Model::load(assets, "models/alice.tik")?;
     let def = crate::skeletal::Definition::alice(assets)?;
-    for file in crate::character::CLIPS {
-        let alias = crate::character::sound_alias(file);
+    for file in crate::games::alice::character::CLIPS {
+        let alias = crate::games::alice::character::sound_alias(file);
         ensure!(
             def.animations
                 .get(alias)

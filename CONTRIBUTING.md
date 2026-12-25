@@ -37,7 +37,7 @@ python tools/check_source.py --worktree
 python -m unittest discover -s tools -p "test_source_package.py"
 ```
 
-Game-data checks need a compatible local installation; see `docs/VALIDATION.md`.
+Game-data checks need a compatible local installation; see `docs/games/alice/VALIDATION.md`.
 Use isolated test saves. Verify watched, skipped, paused and restored outcomes
 when editing scenes, and real player traversal when editing world machinery.
 Do not weaken combat or force progression to make a route check pass.

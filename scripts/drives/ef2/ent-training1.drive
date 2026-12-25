@@ -1,0 +1,64 @@
+# ent-training1 played through the real game loop: ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive
+free
+go 1700 1750
+go 1700 1400
+go 2150 1400
+go 2150 1750
+wait 12
+free
+go 1960 1300
+free
+go 1960 1100
+go 1960 900
+go 1960 760
+go 1960 600
+free
+go 1964 300
+go 1964 130
+free
+go 1964 -60 crouch
+go 2053 -100 crouch
+go 2116 -156 crouch
+go 2300 -156 crouch
+free
+go 2700 -156
+go 2884 -156
+free
+go 2988 -156
+go 3160 -156
+go 3348 -156
+free
+go 3600 -156
+go 3660 -40
+climb 3720 -40 440
+face 3730 44 440
+jump
+wait 1
+go 3620 -124
+free
+report
+go 4000 -160
+go 4104 -160
+free
+# the crouch-jump lesson: drop into the pit (which removes the clip over the far crates), then
+# climb the crates on the north side, crouch-jumping the 72 unit step, onto the far ledge
+go 4150 -160
+go 4300 -190
+go 4450 -100
+go 4470 60
+go 4568 78
+go 4670 70
+go 4690 -14
+go 4670 -110
+go 4800 -160
+free
+go 4988 -160
+free
+go 5170 -160
+go 5600 -160 crouch
+go 5936 -170 crouch
+climb 5936 -230 -90
+go 5980 -45
+free
+level ent-training2
+report

@@ -526,7 +526,7 @@ impl Steam {
     pub fn check_runtime(
         &mut self,
         world: &World,
-        state: &mut crate::event::Runtime,
+        state: &mut crate::games::alice::event::Runtime,
     ) -> Result<()> {
         use anyhow::ensure;
         ensure!(
@@ -603,7 +603,7 @@ impl Steam {
         self.puffs
             .retain(|p| !self.emitters[p.emitter].spec.start_off);
     }
-    pub fn sync(&mut self, state: &crate::event::Runtime) {
+    pub fn sync(&mut self, state: &crate::games::alice::event::Runtime) {
         for e in &mut self.emitters {
             e.enabled = state.enabled(crate::entity::Id(e.id))
                 && e.animation_enabled.unwrap_or(!e.spec.start_off);
@@ -624,8 +624,8 @@ impl Steam {
     /// Pickup emitters belong to the collectible's entity, including its light.
     pub fn collected(
         &mut self,
-        items: &[crate::inventory::Pickup],
-        stats: &crate::inventory::Stats,
+        items: &[crate::games::alice::inventory::Pickup],
+        stats: &crate::games::alice::inventory::Stats,
     ) {
         let available = items.iter().filter(|p| !stats.collected.contains(&p.id))
             .filter_map(|p| p.id.rsplit(':').next()?.parse::<usize>().ok())
@@ -676,7 +676,7 @@ impl Steam {
             if !map.difficulty.allows(flags) {
                 continue;
             }
-            let Some(origin) = e.get("origin").and_then(|v| crate::interaction::vector(v)) else {
+            let Some(origin) = e.get("origin").and_then(|v| crate::bsp::vector(v)) else {
                 continue;
             };
             let text =
@@ -684,7 +684,7 @@ impl Steam {
             let definitions = parse(&text);
             let selected_clip = e.get("anim").map(String::as_str)
                 .or_else(|| (model == "lantern.tik").then_some("lantern"));
-            let tan = crate::weapons::read_model_clip(
+            let tan = crate::games::alice::weapons::read_model_clip(
                 assets, model.trim_end_matches(".tik"), selected_clip,
             ).ok();
             let scale = e
@@ -711,7 +711,7 @@ impl Steam {
                 // The original 200+100/s additive altar plume saturates this
                 // renderer's LDR target. Keep the weapon readable without
                 // reducing the authored motion, colours or other emitters.
-                if crate::inventory::WEAPONS
+                if crate::games::alice::inventory::WEAPONS
                     .iter()
                     .any(|(id, _)| model == format!("altar_{id}.tik"))
                 {
@@ -993,7 +993,7 @@ impl PickupBurst {
             uniforms.push(UniformDesc::new("Additive", UniformType::Float1));
             let m = load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::character::VERTEX,
+                    vertex: crate::games::alice::character::VERTEX,
                     fragment: &crate::environment::fragment(FRAGMENT),
                 },
                 MaterialParams {
@@ -1103,7 +1103,7 @@ fn shared_materials() -> Result<Vec<std::rc::Rc<Material>>> {
             uniforms.push(UniformDesc::new("Additive", UniformType::Float1));
             let material = load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::character::VERTEX,
+                    vertex: crate::games::alice::character::VERTEX,
                     fragment: &fragment,
                 },
                 MaterialParams {
@@ -1465,11 +1465,11 @@ mod tests {
         a.steam.emitters[0].pickup = true;
         a.steam.emitters[0].id = 7;
         a.steam.emitters[1].id = 8;
-        let p = crate::inventory::Pickup {
+        let p = crate::games::alice::inventory::Pickup {
             id: "fixture:7".into(), model: "p_m1".into(), origin: Vec3::ZERO,
-            kind: crate::inventory::PickupKind::Will, amount: 15.,
+            kind: crate::games::alice::inventory::PickupKind::Will, amount: 15.,
         };
-        let mut s = crate::inventory::Stats::default();
+        let mut s = crate::games::alice::inventory::Stats::default();
         a.steam.collected(std::slice::from_ref(&p), &s);
         assert!(a.steam.emitters.iter().all(|e| e.enabled));
         a.steam.collected(&[], &s); // Reserved for another visit.

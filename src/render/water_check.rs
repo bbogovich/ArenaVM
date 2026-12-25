@@ -44,7 +44,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             pixels(&mut scene, &camera, time);
             next_frame().await;
             images.push(pixels(&mut scene, &camera, time));
-            crate::viewer::save_capture(&root.join(format!("{name}-{label}.png")))?;
+            crate::render::save_capture(&root.join(format!("{name}-{label}.png")))?;
             next_frame().await;
         }
         let changed = |a: usize, b: usize| images[a].bytes.chunks_exact(4).zip(images[b].bytes.chunks_exact(4)).filter(|(x,y)| x != y).count();

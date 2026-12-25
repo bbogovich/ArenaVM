@@ -64,7 +64,7 @@ calls it.
 
 ## ArenaVM status
 
-- `scripts/drives/m6-deck16_engineering.drive` plays the level from the ladder shaft to the turbolift through the
+- `scripts/drives/ef2/m6-deck16_engineering.drive` plays the level from the ladder shaft to the turbolift through the
   real loop, with a player who can die (25 December 2026, 4 of 4 seeds, taking 48 to 93 damage in all). The waves of bombers and defenders arrive,
   clearing them completes **ClearEngineering** and **PreventBombs**, and the power puzzle (held through with the
   tricorder) completes **ReRoutePower**. What keeps the player alive is stopping to fight whoever shows (`wary`) and stepping out of the way

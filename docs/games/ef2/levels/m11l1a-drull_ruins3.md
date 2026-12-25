@@ -70,7 +70,7 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 
 ## ArenaVM status
 
-- `scripts/drives/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 3 of 3 plays with a
+- `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 3 of 3 plays with a
   player who can't die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
   hall, the cave door shot open, both waves of the last arena, the commander, and on to `m11l2a`.
 - **The way.** Two platforms over the lava sink under the player (`func_sinkobject`); jump onto the first from the

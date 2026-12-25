@@ -1,0 +1,102 @@
+# m2l1-sfa played through the real game loop: ARENAVM_CHOICE=1 ARENAVM_DRIVE=@scripts/drives/ef2/m2l1-sfa.drive
+# (ARENAVM_CHOICE answers Telsia's question, 1 to 3. Without it the choice waits for a player.)
+# Waits out the team's conversation, takes the right-hand lift down when the visitor page
+# unlocks it, walks to the main entrance for the scene with Tuvok, then by the lecture hall
+# lift to the headmaster, back down and out to Telsia in the courtyard, into m2l2.
+# The cab panels sit at the side of the cab, out of reach from its middle.
+free
+wait 50
+go -2164 5360
+go -1856 5440
+wait 4
+go -1856 5560
+go -1810 5566
+face -1766 5568 1210
+use
+wait 10
+go -1696 1560
+go -1752 1488
+go -1912 1296
+go -2040 1296
+go -2496 1248
+# On the way the scene with Tuvok starts, and is skipped.
+go -2816 1248 scene
+skip
+free
+go -2816 1248
+# To the lecture hall building's lift, whose call trigger opens it.
+go -3328 1224
+go -3280 720
+go -3184 320
+go -2800 320
+go -2416 320
+go -2032 320
+go -1648 320
+go -1248 320
+go -816 320
+go -816 -48
+go -928 -528
+go -1008 -720
+go -1056 -1200
+go -912 -1680
+go -816 -2160
+go -824 -2496
+go -1064 -2496
+go -1320 -2624
+go -1328 -2744
+go -1152 -2872
+go -856 -2872
+go -736 -3320
+go -672 -3472
+go -608 -3976
+go -672 -4488
+wait 3
+go -672 -4620
+go -715 -4635
+face -762 -4632 90
+use
+wait 12
+report 12
+# Upstairs: out of the cab to the headmaster's office.
+go 448 5440
+go 472 5360
+go 24 5360
+go -288 5360
+go -672 5360
+go -864 5360
+go -832 5674
+free
+wait 12
+# Leaving, the hall's trigger has Telsia call Munro to the courtyard.
+go -864 5360
+go -480 5360
+go 24 5264
+go 24 5312
+wait 8
+go 472 5360
+go 448 5540
+go 448 5580
+go 495 5570
+face 538 5568 1210
+use
+wait 12
+report 12
+# Down at the lecture hall, out to the courtyard and Telsia.
+go -672 -4488
+go -608 -3976
+go -672 -3472
+# Straight through the doors, clear of their frame, before turning.
+go -672 -3360
+go -736 -3320
+go -856 -2872
+go -1152 -2872
+go -1328 -2744
+go -1760 -2496
+go -2056 -2496
+go -2560 -2496
+go -2560 -2688
+go -2880 -3020
+face -2880 -3104 -112
+use
+free
+level m2l2-sfa

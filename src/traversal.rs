@@ -1,14 +1,9 @@
 //! Reviewed BSP movement volumes and ropes. No original scripts are executed.
 pub mod current;
 mod water_rope_check;
-use crate::{
-    bsp::Bsp,
-    collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF},
-    entity::Id,
-    event::Runtime,
-    interaction::vector,
-    movement::{Player, GRAVITY},
-};
+use crate::{bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, entity::Id, movement::{Player, GRAVITY}};
+use crate::bsp::vector;
+use crate::games::alice::event::Runtime;
 use anyhow::{Context, Result};
 use macroquad::prelude::*;
 
@@ -256,7 +251,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> Result<()> {
     for (name, id) in [("potears1", 7), ("gvillage", 9), ("garden1", 54)] {
         let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
         let mut world = World::from_bsp(&map)?;
-        let mut interactions = crate::interaction::Interactions::load(&map)?;
+        let mut interactions = crate::games::alice::interaction::Interactions::load(&map)?;
         interactions.set_entry(assets, &map, name, None)?;
         interactions.sync(&mut world);
         let force = world
@@ -309,7 +304,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> Result<()> {
         }
         interactions.event_world.set_enabled(Id(id), false)?;
         let saved = serde_json::to_vec(&interactions.snapshot())?;
-        let mut loaded = crate::interaction::Interactions::load(&map)?;
+        let mut loaded = crate::games::alice::interaction::Interactions::load(&map)?;
         loaded.set_entry(assets, &map, name, None)?;
         loaded.restore(&serde_json::from_slice(&saved)?, &map)?;
         loaded.sync(&mut world);

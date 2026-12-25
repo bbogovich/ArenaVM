@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck1_bridge`](ent-deck1_bridge.md), end of Enterprise visit 1 (`maps/igm1/ent-deck1_bridge-mission1.scr` spawns the change of level) |
 | Leads to | [`m3l1b-forever`](m3l1b-forever.md), by script (`ChangeLevel`) |
 | Script | `maps/m3l1a-forever.scr`, with `maps/igm_common/ent_cin_igm247.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/m3l1a-forever.drive` |
+| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/ef2/m3l1a-forever.drive` |
 
 ## What happens
 
@@ -68,7 +68,7 @@ No fights are scripted on this map.
 
 ## ArenaVM status
 
-- November 2026, real game loop: `scripts/drives/m3l1a-forever.drive` plays the level from the
+- November 2026, real game loop: `scripts/drives/ef2/m3l1a-forever.drive` plays the level from the
   arrival at the end of Enterprise visit 1 (the visit chain's automatic save on arrival, with
   `ARENAVM_LOAD`) to its exit into `m3l1b`, no teleports, about 5 minutes of play. The route:
   - The cargo bay door panel's pocket is reached over the diagonal crate stack, climbed from the

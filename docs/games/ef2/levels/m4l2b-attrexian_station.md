@@ -81,7 +81,7 @@ planned as more than one map and cut down to `m4l2b`.
 
 ## ArenaVM status
 
-- `scripts/drives/m4l2b-attrexian_station.drive` plays the whole level through the real game loop, skipping the
+- `scripts/drives/ef2/m4l2b-attrexian_station.drive` plays the whole level through the real game loop, skipping the
   scenes, with a player who can't die, though the engineer can (25 December 2026).
 - **The fire jump.** From the ledge's north-east corner, (189, -3646), jump past the thick pipe on to the pipe end
   at (304, -3712), and on east to the walkway at x 450. A jump from further south meets the thick pipe.

@@ -71,7 +71,7 @@ No enemies.
 ## ArenaVM status
 
 - November 2026, real game loop, chained from m2l2's drive so the visit has m2l2's game
-  variables (`scripts/drives/m2l2-sfa.drive` then `ent-deck8-visit1.drive`): the arrival, the
+  variables (`scripts/drives/ef2/m2l2-sfa.drive` then `ent-deck8-visit1.drive`): the arrival, the
   armory, the lesson and back, then the lift to deck 7a, and from there the bridge. Back from the
   lesson the deck replayed its arrival scene: `setupMission1Deck8` runs from `main` on every load
   and resets the step counter to 0, so the visit could never reach 5 steps; only the player
@@ -80,7 +80,7 @@ No enemies.
   (Korban's line, the rifle taken back, the door unlocked, counter 3) and the lift goes to 7a.
   The holodeck door opens from its inside panel at (-12554, -624); the lift button answers within
   84 units of the player, so the drive stands at (-12240, -2272).
-- November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit1.drive`):
+- November 2026, real game loop (`ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck8-visit1.drive`):
   the arrival scene (skipped), the walk to the armory and Korban's scene (skipped;
   `IGM1VisitArmory` completes, `IGM1HoloDeck` shows), the holodeck doors from their panel, and
   the field assault rifle on the stand, which changes level to `ent-training_weap1`. Touching

@@ -6,7 +6,7 @@
 | Reached from | [`m7l2b-attrexian_colony`](m7l2b-attrexian_colony.md), out of the factory |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), after the closing cinematic |
 | Script | `maps/m7l2c-attrexian_colony.scr`, with `global_flyin`, `global_transporter` and `global_archetype` |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m7l2c-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m7l2c-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 

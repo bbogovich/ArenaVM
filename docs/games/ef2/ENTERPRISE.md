@@ -68,7 +68,7 @@ keeps the number it was set up with (`missionEnterprise`, still 4). Its arrival 
 ## ArenaVM status
 
 All seven visits with content play through in the real loop, each to the mission it launches, by
-recorded routes in `scripts/drives/` (visits 1 and 2 in November, the others on 25 December 2026):
+recorded routes in `scripts/drives/ef2/` (visits 1 and 2 in November, the others on 25 December 2026):
 `ent-deck8-visit1`, `ent-deck1-visit2`, `ent-deck8-visit3`, `ent-deck1-visit4` (Kleeya) and
 `ent-deck1-visit4-telsia`, `ent-deck8-visit6`, `ent-deck1-visit7` and `ent-deck8-visit8`. From visit 3
 on they start on the developers' map [`ent-deck`](levels/ent-deck.md), where shooting a visit's sign

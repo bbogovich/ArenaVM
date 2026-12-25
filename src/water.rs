@@ -130,10 +130,7 @@ impl Immersion {
 }
 
 pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
-    use crate::{
-        bsp::Bsp,
-        movement::{Controls, FixedClock, Player},
-    };
+    use crate::{bsp::Bsp, movement::{Controls, FixedClock, Player}};
     use anyhow::{ensure, Context};
     let mut volumes = 0;
     let mut wet_maps = 0;
@@ -554,10 +551,8 @@ mod tests {
     }
     #[test]
     fn underwater_restart_preserves_air_damage_cadence_and_eventual_death() {
-        use crate::{
-            inventory::Stats,
-            movement::{Controls, FixedClock, Player},
-        };
+        use crate::movement::{Controls, FixedClock, Player};
+use crate::games::alice::inventory::Stats;
         let w = pool();
         let mut p = Player::new(Vec3::ZERO);
         for _ in 0..599 {

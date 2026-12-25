@@ -6,7 +6,7 @@
 | Reached from | [`m3l1b-forever`](m3l1b-forever.md), by script |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), by script; sets `game.globalMissionEnterprise` to 2 |
 | Script | `maps/m3l2-forever.scr`, with `maps/m3/m3l2_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played to its end in the real loop (November 2026, `scripts/drives/m3l2-forever.drive`): the bridge, the transporter room, the race back to Chell and on to `ent-deck1_bridge` |
+| ArenaVM status | Played to its end in the real loop (November 2026, `scripts/drives/ef2/m3l2-forever.drive`): the bridge, the transporter room, the race back to Chell and on to `ent-deck1_bridge` |
 
 ## What happens
 
@@ -66,7 +66,7 @@ Lurkers (`char/alien-type1a-lurker.tik`), mostly spawned in groups by triggers n
 
 ## ArenaVM status
 
-- November 2026, real game loop: `scripts/drives/m3l2-forever.drive` (with `ARENAVM_AIM`) plays
+- November 2026, real game loop: `scripts/drives/ef2/m3l2-forever.drive` (with `ARENAVM_AIM`) plays
   from the arrival at the end of `m3l1b` to the bridge: out of the turbolift, Franklin's scene,
   round the middle of the deck (north through the doors at (-1104, 2396)) to the Jefferies tube
   entrance by (-168, 3356), through the tubes (button doors at (-256, 3502) and (-252, 4290)) and

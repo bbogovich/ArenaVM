@@ -75,13 +75,13 @@ Command-core waves use `globalSpawnWave_Start` groups `commandCoreGroupOne..Four
   blinkers, and `HelpDefendStation` was not completed.
 
 - November 2026, real game loop from a save made on the opening lift (`ARENAVM_AIM=1`, no
-  teleports, not yet a drive in `scripts/drives/`): the save had kept the player mid-ride over an
+  teleports, not yet a drive in `scripts/drives/ef2/`): the save had kept the player mid-ride over an
   empty shaft (fixed: the lift goes on from where it was). From the top the hallways
   play through, past both hallway scenes, to the control room (route by
   `--arena-route-check`; the doorway into the control room's corridor is only about 64 wide at
   (7078, 3066), so a route through (7105, 3069) wedges on its jamb). The control-room scene
   plays and `LaunchPod` shows at 84 s.
-- The drive route (`scripts/drives/m4l1b-attrexian_station.drive`) plays the whole level. The control room's lift
+- The drive route (`scripts/drives/ef2/m4l1b-attrexian_station.drive`) plays the whole level. The control room's lift
   comes down within 20 s of the scene and is entered from the east, at (7584, 3752); its button is at
   (7514, 3748). The pod's console is at (8044, 3744, 2420). The command core was won with the burst rifle; the
   assault rifle ran out of ammunition there.

@@ -6,7 +6,7 @@
 | Reached from | [`m7l1b-attrexian_colony`](m7l1b-attrexian_colony.md), up the sewer exit shaft |
 | Leads to | [`m7l2b-attrexian_colony`](m7l2b-attrexian_colony.md), through the factory entrance |
 | Script | `maps/m7l2a-attrexian_colony.scr`, with `global_flyin` and `global_archetype` |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m7l2a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m7l2a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 

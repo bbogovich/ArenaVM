@@ -1,11 +1,6 @@
 //! Original decorative placements, excluding game actors, pickups and script-owned props.
-use crate::{
-    assets::Assets,
-    bsp::Bsp,
-    interaction::vector,
-    skeletal::{Definition, Transform},
-    texture,
-};
+use crate::{assets::Assets, bsp::Bsp, skeletal::{Definition, Transform}, texture};
+use crate::bsp::vector;
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 use std::{
@@ -350,15 +345,15 @@ fn parent_supported(map: &str, e: &Entity) -> bool {
         Some("func_door" | "func_rotatingdoor")
     ) || match map {
         "skool1" => {
-            crate::school::supported_inline(e) || crate::interaction::school_platform(e).is_some()
+            crate::games::alice::school::supported_inline(e) || crate::games::alice::interaction::school_platform(e).is_some()
         }
-        "skool2" => crate::school2::supported(e) || crate::gym::supported(e),
-        "fortress1" => crate::fortress::supported(e),
-        "fortress2" => crate::beyond::supported(e),
-        "gvillage" => crate::village::supported(e),
-        "pandemonium" => crate::pandemonium::supported(e),
-        "potears1" => crate::pool::supported(e),
-        _ => crate::levels::owns_submodel(map, e),
+        "skool2" => crate::games::alice::school2::supported(e) || crate::games::alice::gym::supported(e),
+        "fortress1" => crate::games::alice::fortress::supported(e),
+        "fortress2" => crate::games::alice::beyond::supported(e),
+        "gvillage" => crate::games::alice::village::supported(e),
+        "pandemonium" => crate::games::alice::pandemonium::supported(e),
+        "potears1" => crate::games::alice::pool::supported(e),
+        _ => crate::games::alice::levels::owns_submodel(map, e),
     }
 }
 
@@ -604,7 +599,7 @@ impl Catalog {
                     },
                 );
             }
-            let mut clip = crate::ambient_animation::clip(name, e).map(str::to_owned);
+            let mut clip = crate::games::alice::ambient_animation::clip(name, e).map(str::to_owned);
             if clip.is_none() {
                 let clips: BTreeSet<_> = actions
                     .iter()
@@ -627,7 +622,7 @@ impl Catalog {
                     result.deferred.push((id, "model initially hidden".into()));
                     continue;
                 }
-                let (mut def, tan) = crate::weapons::read_model_clip(
+                let (mut def, tan) = crate::games::alice::weapons::read_model_clip(
                     assets,
                     &model,
                     clip.as_deref().or(meta.clip.as_deref()),

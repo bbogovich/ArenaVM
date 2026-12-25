@@ -6,7 +6,7 @@
 | Reached from | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), after Munro is captured |
 | Leads to | [`m8l2b-drull_ruins2`](m8l2b-drull_ruins2.md), through the map's `trigger_changelevel` at (-8648, 3104, 128) with spawn spot `m8l2a-to-m8l2b` |
 | Script | `maps/m8l2a-drull_ruins2.scr`, with `maps/m8/m8_drullDoors.scr`, `m8_alienCombat.scr`, `m8_forcefields.scr` and global scripts |
-| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/m8l2a-drull_ruins2.drive`, with a player who can't die (3 of 3, 25 December 2026). One who can died in the first fight after the walkway (1 try). |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m8l2a-drull_ruins2.drive`, with a player who can't die (3 of 3, 25 December 2026). One who can died in the first fight after the walkway (1 try). |
 
 ## What happens
 

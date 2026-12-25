@@ -6,7 +6,7 @@
 | Reached from | [`m1l1a-borg_sphere`](m1l1a-borg_sphere.md), through its `trigger_changelevel` |
 | Leads to | [`m1l1c-borg_sphere`](m1l1c-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1b-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts |
-| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/m1l1b-borg_sphere.drive`, November 2026): RescueChang done, `m1l1c` loads at 215 s. |
+| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/ef2/m1l1b-borg_sphere.drive`, November 2026): RescueChang done, `m1l1c` loads at 215 s. |
 
 ## What happens
 
@@ -70,7 +70,7 @@ from `m1l1a`.
 
 ## ArenaVM status
 
-- November 2026, real game loop (`scripts/drives/m1l1b-borg_sphere.drive`, no teleports, no god
+- November 2026, real game loop (`scripts/drives/ef2/m1l1b-borg_sphere.drive`, no teleports, no god
   mode): after the opening the player is shut between the two `forcefield_green3` fields.
   Shooting the plasma conduit on the east wall (`plasmaConduit1`) opens a crouch-high way behind its
   pipes to the room with distribution node 1 and `powerCoupling3`, which drops both fields. The

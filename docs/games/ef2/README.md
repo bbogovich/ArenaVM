@@ -66,7 +66,7 @@ the `secret1` to `secret3` notes.
 ## Status in short
 
 **Every level of missions 1 to 11 can be played from its start to its exit** (25 December 2026), each by a recorded
-route in `scripts/drives/`, and the ending runs on to the credits. Many of the routes are for a player who can't
+route in `scripts/drives/ef2/`, and the ending runs on to the credits. Many of the routes are for a player who can't
 die: a route's first lines and its level's page say which. So can every visit to the
 Enterprise. The campaign hasn't been played in one go. [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists what
 is still wrong or missing.

@@ -1,7 +1,7 @@
 # ArenaVM status
 
 ArenaVM is a fork of [Looking Glass](https://github.com/looking-glass-project/LookingGlass), the
-engine it is built on ([its README](docs/LOOKING_GLASS.md)), extended into an engine for several
+engine it is built on ([its README](docs/looking-glass/README.md)), extended into an engine for several
 games of the Quake 3 family. The player supplies the game;
 nothing from any game belongs in this repository.
 
@@ -188,6 +188,24 @@ check also uses the doors and consoles a script hooked a use thread to, counts a
 240 s rather than 45 s while a scene is running; once every trigger is visited it walks into the
 level's `trigger_changelevel`. A `--frames` run that disconnects to the menu prints where it ended
 and stops.
+
+## Code layout
+
+| Folder | What is in it |
+|---|---|
+| `src/` (the files directly in it) | What games share: data files, maps, collision, movement, rendering, sound, input |
+| `src/games/mod.rs` | The profile of each game: what the engine has to know about it |
+| `src/games/alice/` | American McGee's Alice, from Looking Glass: levels, characters, weapons, menus, saves, command line |
+| `src/arena/` | The script-driven game loop, for every other game. Today that is Elite Force II, and its rules are not yet separated from the general loop |
+| `src/platform/`, `macos/` | macOS and Windows differences |
+| `scripts/drives/ef2/` | Recorded test routes for Elite Force II |
+| `tools/alice/` | Alice's inspection tools, checks and level launchers. What is left in `tools/` builds and packages |
+| `docs/games/<game>/` | Each game's documents |
+| `docs/looking-glass/` | Documents of the Looking Glass project itself |
+
+A few shared files still contain Alice cases, because Looking Glass was written for one game: `render.rs`, `audio.rs`,
+`decorations.rs`, `movement.rs`, `traversal.rs`, `render_fx.rs`, `collision.rs` and `bsp.rs` import from `games::alice`.
+Every such place shows up in a search for `games::alice` outside its folder.
 
 ## Where the differences between games live
 

@@ -1,0 +1,124 @@
+# Enterprise visit 4 (between missions 5 and 6) played through: run with --map ent-deck ARENAVM_CHOICE=2 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck1-visit4.drive
+# The choice is Kleeya's; ent-deck1-visit4-telsia.drive plays the other.
+# Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
+wait 1
+shoot IGM4 8
+level ent-deck1_bridge
+wait 5
+skip
+free 60
+go 2116 -4840
+go 2216 -4904
+go 2380 -4760
+go 2350 -4720
+face 2326 -4690 60
+use
+# Kleeya's door on deck 7c, and the scene she leads to on deck 11
+level ent-deck7c
+wait 6
+free
+go -10044 880
+go -10304 592
+go -10264 304
+go -10188 -160
+go -10188 -544
+go -10108 -1016
+go -10044 -1056 scene
+face -10032 -1056 60
+use
+level ent-deck11
+wait 4
+skip
+free 100
+go -11048 1800
+go -11072 1456
+go -11024 992
+go -10960 928
+go -10468 812
+go -10164 740
+go -9908 564
+go -9792 368
+go -10064 152
+go -9932 0
+go -9928 0
+go -9900 42
+face -9866 66 60
+use
+level ent-deck1_bridge
+wait 4
+skip
+# Two scenes with the Drull's shuttle between them, then Korban by the other lift
+level ent-deck7b
+wait 4
+skip
+level ent-deck1_bridge
+wait 4
+skip
+wait 2
+skip
+free 60
+go 2116 -4840
+go 2216 -4904
+go 2380 -4760
+go 2350 -4720
+face 2326 -4690 60
+use
+level ent-deck8
+wait 6
+free
+go -12120 -2336
+go -12004 -2256
+go -11840 -2080
+go -11896 -1948
+go -12032 -1472
+go -12104 -1312
+go -12192 -1312
+go -12288 -1216
+go -12430 -1200
+face -12492 -1252 60
+use
+wait 12
+go -12400 -876
+go -12465 -730
+# The holodeck, and the grenade lesson
+face -12422 -696 62
+use
+wait 2
+go -12488 -548
+go -12488 -340
+level ent-training_weap2
+wait 6
+fell enemy1 6
+go 3680 -1152
+go 3680 -640
+fell enemy1 enemy2 8
+go 3632 -176
+fell enemy1 enemy2 8
+go 3552 160
+fell enemy1 enemy2 enemy6 12
+go 3328 544
+fell enemy1 enemy2 enemy6 30
+go 3328 800
+go 3328 1040
+fell enemy3 6
+go 3640 1408
+fell enemy3 enemy4 45
+go 3720 1472
+fell enemy3 enemy4 enemy5 20
+go 3890 1300
+fell enemy3 enemy4 enemy5 12
+go 4032 1152
+fell enemy3 enemy4 enemy5 15
+fell enemy5 enemy6 5
+go 4288 1088
+go 4448 1008
+fell enemy5 enemy6 12
+fell enemy1 enemy2 enemy3 enemy4 enemy5 enemy6 40
+level ent-deck1_bridge
+wait 4
+skip
+wait 2
+skip
+# The bridge again, as it was left, and the attack
+level m6l0-attack
+wait 3

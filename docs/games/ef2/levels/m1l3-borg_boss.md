@@ -6,7 +6,7 @@
 | Reached from | Whichever of [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) and [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md) the player finishes second, by script (`LevelEnd`) |
 | Leads to | [`m2l0-sfa`](m2l0-sfa.md), by script after the boss dies |
 | Script | `maps/m1l3-borg_boss.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts. The boss's AI is the state machine `ai/BrgBos/MS_BrgBos.st` with its packages |
-| ArenaVM status | Played through in the real loop to `m2l0` with the aiming hook (`scripts/drives/m1l3-borg_boss.drive`), through all four of the boss's stages since December 2026. |
+| ArenaVM status | Played through in the real loop to `m2l0` with the aiming hook (`scripts/drives/ef2/m1l3-borg_boss.drive`), through all four of the boss's stages since December 2026. |
 
 ## What happens
 
@@ -101,7 +101,7 @@ names exist; the terminals above are separate terminal entities.
   [KNOWN_ISSUES.md](../KNOWN_ISSUES.md)). He is now moved to within 288 units of the arena's centre,
   drawn 1.4 times as large, and the camera closes in on his face, as the script says; checked in
   captured frames. Six of six seeds still win, losing 0 to 45 health.
-- November 2026 (before the above), real game loop (`ARENAVM_AIM=1`, `scripts/drives/m1l3-borg_boss.drive`): after
+- November 2026 (before the above), real game loop (`ARENAVM_AIM=1`, `scripts/drives/ef2/m1l3-borg_boss.drive`): after
   the opening scene, about 120 shots of the i-mod kill the boss in 15 s; the nodes and panels
   are never needed, the closing scene plays and the level changes to `m2l0-sfa`. The boss's
   adaptive armour (modelled since December 2026) never learns the i-mod, and its i-mod

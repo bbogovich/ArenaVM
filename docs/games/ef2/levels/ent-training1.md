@@ -50,7 +50,7 @@ No enemies.
 
 ## ArenaVM status
 
-- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ent-training1.drive`:
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive`:
   every lesson's trigger, the Jefferies tube (crouched) and both ladders were played as a player
   would, and the level changed to `ent-training2` at about 115 s, in one run. The ladder at (3690, -40) is climbed
   through a hatch: at the top the player jumps off backwards onto the floor behind.

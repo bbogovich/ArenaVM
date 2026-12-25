@@ -235,7 +235,7 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
             "takedamage" => hurts = true,
             "proj_notshootable" => spared = true,
             "setsize" => {
-                let corner = |i: usize| args.get(i).and_then(|a| crate::interaction::vector(a)).unwrap_or_default();
+                let corner = |i: usize| args.get(i).and_then(|a| crate::bsp::vector(a)).unwrap_or_default();
                 round.size = (corner(0), corner(1));
             }
             "speed" => round.speed = number,

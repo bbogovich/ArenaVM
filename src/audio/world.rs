@@ -50,7 +50,7 @@ impl State {
 }
 
 pub fn collect(
-    interactions: &crate::interaction::Interactions,
+    interactions: &crate::games::alice::interaction::Interactions,
     loops: &mut Vec<LoopCue>,
 ) -> Vec<Clock> {
     let mut clocks = Vec::new();
@@ -82,7 +82,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
     let map = Bsp::parse(&assets.read("maps/skool1.bsp")?)?;
     let mut world = World::from_bsp(&map)?;
     let mut player = Player::new(map.spawn().0);
-    let mut school = crate::school::School::load(&map, false)?;
+    let mut school = crate::games::alice::school::School::load(&map, false)?;
     let mut observer = State::default();
     observer.update(Vec::new());
     school.event("push_bookshelf1");
@@ -108,7 +108,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
     loops.retain(|l| l.id == 1001);
     ensure!(loops.len() == 1, "Moving school lift is silent");
     let saved = school.snapshot();
-    let mut restored = crate::school::School::load(&map, false)?;
+    let mut restored = crate::games::alice::school::School::load(&map, false)?;
     restored.restore(&saved, &map)?;
     let mut after = Vec::new();
     let mut clocks = Vec::new();
@@ -125,7 +125,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
 
     let map = Bsp::parse(&assets.read("maps/pandemonium.bsp")?)?;
     let mut world = World::from_bsp(&map)?;
-    let mut cart = crate::pandemonium::Pandemonium::load(assets, &map)?;
+    let mut cart = crate::games::alice::pandemonium::Pandemonium::load(assets, &map)?;
     for (phase, expected) in [
         ("pand-cart", Some("mine_lift1.wav")),
         ("pand-rail", Some("mine_lift3.wav")),
@@ -156,7 +156,7 @@ pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
             "Cart audio differs after restore"
         );
     }
-    cart.state.cart = crate::pandemonium::Cart::Rail;
+    cart.state.cart = crate::games::alice::pandemonium::Cart::Rail;
     cart.state.cinema.beat = None;
     let mut observer = State::default();
     observer.update(Vec::new());
@@ -174,8 +174,8 @@ pub fn check(assets: &mut crate::assets::Assets) -> anyhow::Result<()> {
         );
     }
     let map = Bsp::parse(&assets.read("maps/gvillage.bsp")?)?;
-    let mut cinema = crate::village::cinema::Cinema::load(assets, &map)?;
-    cinema.state.beat = Some(crate::village::cinema::Beat::Fall);
+    let mut cinema = crate::games::alice::village::cinema::Cinema::load(assets, &map)?;
+    cinema.state.beat = Some(crate::games::alice::village::cinema::Beat::Fall);
     let mut observer = State::default();
     observer.update(Vec::new());
     let mut cues = Vec::new();

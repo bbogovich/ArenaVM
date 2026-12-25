@@ -8,7 +8,7 @@ pub(super) fn check(assets: &mut crate::assets::Assets) -> Result<()> {
     for name in ["potears1", "garden1", "garden2"] {
         // Use the player's loaded world, including controller-owned water and
         // movers. Raw BSP water alone misses the raised Pool surface.
-        let route = crate::route::Route::new(assets, name, None)?;
+        let route = crate::games::alice::route::Route::new(assets, name, None)?;
         let world = route.world;
         for rope in &world.traversal.ropes {
             let bottom = rope.anchor - Vec3::Z * rope.length;

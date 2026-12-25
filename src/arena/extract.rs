@@ -394,7 +394,7 @@ fn export_map(
     let mut lights = Vec::new();
     for e in &map.entities {
         let class = e.get("classname").map(String::as_str).unwrap_or("");
-        let origin = e.get("origin").and_then(|s| crate::interaction::vector(s));
+        let origin = e.get("origin").and_then(|s| crate::bsp::vector(s));
         if class == "worldspawn" || e.get("model").is_some_and(|m| m.starts_with('*')) {
             continue;
         }
@@ -403,7 +403,7 @@ fn export_map(
             if options.lighting == Lighting::Relight {
                 let value = e.get("light").and_then(|v| v.parse::<f32>().ok()).unwrap_or(300.);
                 let colour = e.get("_color").or_else(|| e.get("color"))
-                    .and_then(|s| crate::interaction::vector(s)).unwrap_or(Vec3::ONE);
+                    .and_then(|s| crate::bsp::vector(s)).unwrap_or(Vec3::ONE);
                 glb.lights.push(json!({
                     "type": "point",
                     "color": colour.to_array(),

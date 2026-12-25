@@ -1,0 +1,38 @@
+# m1l2a-borg_sphere played through the real game loop: ARENAVM_DRIVE=@scripts/drives/ef2/m1l2a-borg_sphere.drive
+# Skips the opening lift scene, goes south and east to the yellow forcefield and holds Use at its
+# panel, then round to the room with distribution node 1 and shoots its plasma conduit (FindImod
+# done, DisNode1_Field down). Back north through where the field was, through the big room and
+# out by the west exit into m1l2b. Weapon slots are those of a level entered from m1l1c (2 is
+# the phaser). It shoots with the phaser: played on from m1l1a, the plasma weapons are empty
+# by now.
+skip
+free
+wait 2
+weapon 2
+go -900 300
+go -900 -100
+go -900 -600
+go -900 -900
+go -260 -900
+go -320 -1110
+face -380 -1104 372
+hold 9
+go -260 -1250
+go -260 -1400
+go -960 -1440
+weapon 2
+wait 1
+aim disnode1_plasma
+fire 3
+wait 2
+go -260 -1250
+go -260 -900
+go 440 -900
+go 440 0
+go 440 800
+go 440 1300
+go 440 1700
+go 440 2340
+go -300 2340
+go -620 2340
+level m1l2b-borg_sphere

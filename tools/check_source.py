@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {
     ".gitignore", ".gitattributes", "Cargo.toml", "Cargo.lock", "README.md",
     "LEGAL.md", "LICENSE-MIT", "Setup.cmd", "CONTRIBUTING.md", "SECURITY.md",
-    "THIRD_PARTY_NOTICES.txt", "build.rs",
+    "THIRD_PARTY_NOTICES.txt", "build.rs", "ARENAVM.md", ".specitout/sdd.json",
 }
 SUFFIXES = {
     "src": {".rs", ".json"}, "docs": {".md"}, "tools": {".py", ".ps1", ".java", ".cmd", ".md"},
-    "macos": {".m", ".swift"},
+    "macos": {".m", ".swift"}, "scripts": {".sh", ".drive"},
 }
 # Authored public website files only; media retains its exact hash boundary.
 SITE_FILES = {
@@ -34,6 +34,13 @@ GAMEPLAY_MEDIA = {
     "docs/media/gameplay/pale-realm.mp4": "864262da7717b8e193be1f6f6f4f994de90b1781b8c804da62869f678b9102b0",
     "docs/media/gameplay/pale-realm.gif": "56e0ef4b94b96493212ac2fe39369b458960d6c2212c2bf512246e5cad74d5fe",
 }
+# The patched copy of macroquad: text, and exactly these binary files.
+VENDORED = ("vendor", "macroquad")
+VENDORED_BINARY = {
+    "vendor/macroquad/src/ProggyClean.ttf": "527d2a443ce051f93f7e77b855609722b8cb220a9f104b4aa037be5c90b71324",
+    "vendor/macroquad/src/font.png": "634ed3801b905c8fa55b3abd3ff3c319d629712599928b62128061c8823cce78",
+    "vendor/macroquad/src/ui/combobox.img": "881379bc94e541ee0e1f912ec609edacdb99571f2957036cd330f6748c027d50",
+}
 SECRET = re.compile(
     rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|"
     rb"AKIA[A-Z0-9]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
@@ -45,6 +52,8 @@ def allowed(path):
     if p.is_absolute() or ".." in p.parts or "\\" in path:
         return False
     if path in GAMEPLAY_MEDIA or path in SITE_FILES:
+        return True
+    if p.parts[:2] == VENDORED or path == ".specitout/sdd.json":
         return True
     if len(p.parts) == 1:
         return path in ROOT_FILES or (path.startswith("Launch") and p.suffix == ".cmd")
@@ -66,6 +75,9 @@ def audit_data(path, data):
     if path in GAMEPLAY_MEDIA:
         if hashlib.sha256(data).hexdigest() != GAMEPLAY_MEDIA[path]:
             errors.append(f"Unreviewed gameplay media content: {path}")
+    elif path in VENDORED_BINARY:
+        if hashlib.sha256(data).hexdigest() != VENDORED_BINARY[path]:
+            errors.append(f"Unreviewed vendored binary content: {path}")
     elif b"\0" in data:
         errors.append(f"Binary content in source file: {path}")
     if SECRET.search(data):

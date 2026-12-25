@@ -6,7 +6,7 @@
 | Reached from | [`m1l1c-borg_sphere`](m1l1c-borg_sphere.md), by script |
 | Leads to | [`m1l2b-borg_sphere`](m1l2b-borg_sphere.md) or [`m1l2c-borg_sphere`](m1l2c-borg_sphere.md), the player's choice of two `trigger_changelevel` exits |
 | Script | `maps/m1l2a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played through in the real loop to `m1l2b` by the west exit (`scripts/drives/m1l2a-borg_sphere.drive`, November 2026). |
+| ArenaVM status | Played through in the real loop to `m1l2b` by the west exit (`scripts/drives/ef2/m1l2a-borg_sphere.drive`, November 2026). |
 
 ## What happens
 
@@ -77,7 +77,7 @@ branch.
 
 ## ArenaVM status
 
-- November 2026, real game loop (`scripts/drives/m1l2a-borg_sphere.drive`, entered from `m1l1c`'s
+- November 2026, real game loop (`scripts/drives/ef2/m1l2a-borg_sphere.drive`, entered from `m1l1c`'s
   drive, no teleports, no god mode): south from the start, the yellow forcefield's panel answers
   to Use held within 128 units for its 7 s, and the room beyond leads west to distribution node
   1; its plasma conduit is shot from (-960, -1440) and FindImod completes (the objectives are

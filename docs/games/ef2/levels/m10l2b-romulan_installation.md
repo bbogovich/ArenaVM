@@ -60,7 +60,7 @@ The plain informant actor's death before the trap fails the mission (`failed`).
 
 ## ArenaVM status
 
-- `scripts/drives/m10l2b-romulan_installation.drive` plays the whole level through the real game loop, 4 of 4 plays
+- `scripts/drives/ef2/m10l2b-romulan_installation.drive` plays the whole level through the real game loop, 4 of 4 plays
   with a player who can die (25 December 2026): the lift, the trap, the fight, and on to `ent-deck8`.
 - The fight runs: the informant closes in, strafes, cloaks and warps between nodes, and strikes up close for 35.
   About 30 hits from the disruptor finish them. That each of the four stages keeps to its own

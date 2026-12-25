@@ -72,7 +72,7 @@ trivia questions for the commander (`commanderBranchDialog1..3`), but no script 
 
 ## ArenaVM status
 
-- `scripts/drives/m10l1-romulan_installation.drive` plays the whole level through the real game loop: the ledge
+- `scripts/drives/ef2/m10l1-romulan_installation.drive` plays the whole level through the real game loop: the ledge
   round the gorge, both gate guards, the searchlight yard, Khoal's credentials, the security station, the
   keypad, the informant (scene skipped), the comm station and both exit doors. 2 of 2 plays with a player who
   can't die reached `m10l2a`. One who can fell 3 of 3 between the comm station and the exit, where the alarm

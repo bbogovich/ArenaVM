@@ -1,7 +1,0 @@
-# m2l0-sfa played through the real game loop: ARENAVM_DRIVE=@scripts/drives/m2l0-sfa.drive
-# A scene only: skips the space scene, then the Academy scene, into m2l1.
-wait 2
-skip
-wait 3
-skip
-level m2l1-sfa

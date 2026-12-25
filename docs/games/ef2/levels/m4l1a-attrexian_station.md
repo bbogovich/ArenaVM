@@ -6,7 +6,7 @@
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` spawns the change of level |
 | Leads to | [`m4l1b-attrexian_station`](m4l1b-attrexian_station.md), through a `trigger_changelevel` entity at the top of the end lift |
 | Script | `maps/m4l1a-attrexian_station.scr`, with `maps/m4/m4l1a_dialog.scr`, `maps/m4/m4l1a_intro.scr` and the shared `global_*` scripts |
-| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); driven in the real loop from start to exit (`scripts/drives/m4l1a-attrexian_station.drive`), no teleports. |
+| ArenaVM status | Reached in the real loop from Enterprise visit 2 (November 2026); driven in the real loop from start to exit (`scripts/drives/ef2/m4l1a-attrexian_station.drive`), no teleports. |
 
 ## What happens
 
@@ -78,7 +78,7 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
 
 ## ArenaVM status
 
-- November 2026, real game loop, arriving from `scripts/drives/ent-deck1-visit2.drive`: the
+- November 2026, real game loop, arriving from `scripts/drives/ef2/ent-deck1-visit2.drive`: the
   Enterprise and landing scenes play (the second can't be skipped in the drive; it runs about
   60 s), `CommandCenter` and `FindDallasCrew` show, and the bay wave starts. The flying lurkers
   hung in the air where their flight ended, and the fallen brace barely moved (its loop reads
@@ -128,7 +128,7 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   to the lift door's panel (1068, 6376), into the lift and Use on its panel (1536, 6464, bound
   to the lift, which the script raised 160 units at the start). The lift rises into
   `m4l1b-attrexian_station`. `GetBackAttrexian` is never listed (not looked into).
-- `scripts/drives/m4l1a-attrexian_station.drive` is the whole level, pieced together from the
+- `scripts/drives/ef2/m4l1a-attrexian_station.drive` is the whole level, pieced together from the
   runs between saves above. Checked as two runs: from the bay save to the weapon dude's scene,
   and from there to the lift into `m4l1b`. The fights are not the same twice; the drive
   ends early if the player dies.

@@ -1,9 +1,6 @@
 //! Sound facade over the shared animation-event timeline.
 pub use crate::animation_events::Span;
-use crate::{
-    animation_events::{Command, Model as Events},
-    assets::Assets,
-};
+use crate::{animation_events::{Command, Model as Events}, assets::Assets};
 use anyhow::Result;
 #[derive(Clone, Debug)]
 pub struct Cue {

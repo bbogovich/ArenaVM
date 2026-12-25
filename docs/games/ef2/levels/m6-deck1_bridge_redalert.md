@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck16_engineering`](m6-deck16_engineering.md), by turbolift |
 | Leads to | [`m6-exterior`](m6-exterior.md), when the closing cinematic ends or is skipped |
 | Script | `maps/m6-deck1_bridge_redalert.scr`, with `global_spawnWave`, `global_array` and `global_cinematicFX` |
-| ArenaVM status | Can be finished: `scripts/drives/m6-deck1_bridge_redalert.drive` (December 2026). The route finished four times of four. The battle took the test player 51 to 63 health from cover, with the phaser; standing in the open they died in 28 s. |
+| ArenaVM status | Can be finished: `scripts/drives/ef2/m6-deck1_bridge_redalert.drive` (December 2026). The route finished four times of four. The battle took the test player 51 to 63 health from cover, with the phaser; standing in the open they died in 28 s. |
 
 ## What happens
 

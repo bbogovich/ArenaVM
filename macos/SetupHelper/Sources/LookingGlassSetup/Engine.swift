@@ -1,4 +1,4 @@
-// Runs the engine's setup commands (src/data_setup.rs) and decodes their JSON.
+// Runs the engine's setup commands (src/games/alice/data_setup.rs) and decodes their JSON.
 // All the data rules live in the engine; this file only starts it and reads lines.
 import AppKit
 import Foundation

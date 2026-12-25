@@ -795,7 +795,7 @@ impl Audio {
         } else {
             Default::default()
         };
-        alice_sounds.retain(&crate::character::CLIPS.map(crate::character::sound_alias));
+        alice_sounds.retain(&crate::games::alice::character::CLIPS.map(crate::games::alice::character::sound_alias));
         let own_effects: Vec<&str> = if alice {
             EFFECTS
                 .iter()
@@ -803,9 +803,9 @@ impl Audio {
                 .chain(alice_sounds.paths())
                 .chain(EXTRA_EFFECTS.iter().copied())
                 .chain(WORLD_EFFECTS.iter().copied())
-                .chain(crate::dice::SOUNDS.iter().copied())
-                .chain(crate::beyond::SOUNDS.iter().copied())
-                .chain(crate::ladybug::SOUNDS.iter().copied())
+                .chain(crate::games::alice::dice::SOUNDS.iter().copied())
+                .chain(crate::games::alice::beyond::SOUNDS.iter().copied())
+                .chain(crate::games::alice::ladybug::SOUNDS.iter().copied())
                 .collect()
         } else {
             Vec::new()
@@ -1060,7 +1060,7 @@ impl Audio {
     pub fn world_effect(&mut self, path: &str) {
         self.queue(path, None, 1.);
     }
-    pub fn feedback(&mut self, feedback: &crate::combat::Feedback) {
+    pub fn feedback(&mut self, feedback: &crate::games::alice::combat::Feedback) {
         for (path, origin) in &feedback.cue_sounds {
             self.world_effect_at(path, *origin);
         }
@@ -1173,7 +1173,7 @@ impl Audio {
     pub fn world(
         &mut self,
         assets: &mut Assets,
-        interactions: &crate::interaction::Interactions,
+        interactions: &crate::games::alice::interaction::Interactions,
         mut loops: Vec<LoopCue>,
     ) {
         let clocks = world::collect(interactions, &mut loops);
@@ -1589,10 +1589,10 @@ pub fn check(assets: &mut Assets) -> Result<()> {
             .map(String::from),
     );
     refs.extend(EXTRA_EFFECTS.iter().map(|s| s.to_string()));
-    refs.extend(crate::beyond::SOUNDS.map(String::from));
+    refs.extend(crate::games::alice::beyond::SOUNDS.map(String::from));
     refs.extend(WORLD_EFFECTS.iter().map(|s| s.to_string()));
-    refs.extend(crate::dice::SOUNDS.map(String::from));
-    refs.extend(crate::ladybug::SOUNDS.map(String::from));
+    refs.extend(crate::games::alice::dice::SOUNDS.map(String::from));
+    refs.extend(crate::games::alice::ladybug::SOUNDS.map(String::from));
     let mut missing = Vec::new();
     let mut decoded = 0;
     for path in refs {

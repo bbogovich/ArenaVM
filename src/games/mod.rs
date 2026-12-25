@@ -1,6 +1,7 @@
 //! Game profiles: the differences between Quake 3 family games that the engine has to know.
 //! A profile says what a game *is*, never what happens in it. Levels, story and characters
 //! come only from the player's data.
+pub mod alice;
 use crate::assets::Assets;
 use anyhow::{bail, Result};
 use std::sync::OnceLock;

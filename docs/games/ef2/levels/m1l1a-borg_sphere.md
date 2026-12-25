@@ -6,7 +6,7 @@
 | Reached from | [`m0-intro`](m0-intro.md), whose script spawns a `trigger_changelevel` to this map when it ends |
 | Leads to | [`m1l1b-borg_sphere`](m1l1b-borg_sphere.md), through a `trigger_changelevel` entity |
 | Script | `maps/m1l1a-borg_sphere.scr`, with `maps/m1/m1_forcefields.scr`, `maps/m1/m1_deathCinematic.scr` and the `global_*` scripts (tricorder, loadout, cinematic effects) |
-| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/m1l1a-borg_sphere.drive`, November 2026): the opening is skipped, the node and coupling 2 are shot, the lift is ridden, Chell is freed, and power coupling 1 is shot from inside its shaft, reached by crawling through the hole the plasma conduit leaves (see below). |
+| ArenaVM status | Played to the exit in the real loop with no teleports (`scripts/drives/ef2/m1l1a-borg_sphere.drive`, November 2026): the opening is skipped, the node and coupling 2 are shot, the lift is ridden, Chell is freed, and power coupling 1 is shot from inside its shaft, reached by crawling through the hole the plasma conduit leaves (see below). |
 
 ## What happens
 
@@ -71,7 +71,7 @@ I-Mod, and the structural-integrity view mode. Health 100, armour 50.
 
 ## ArenaVM status
 
-- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive`
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ef2/m1l1a-borg_sphere.drive`
   (no teleports): Esc (the drive's `skip`) skips the opening through its `skipthread`, FindChell
   shows at 8 s; the phaser destroys distribution node 2 from the hall (which runs
   `borgGroup1Dead`) and power coupling 2 from (351, -1180), which drops `forcefield_green1`

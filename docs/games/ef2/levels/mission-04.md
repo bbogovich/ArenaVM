@@ -5,7 +5,7 @@
 | Maps | 3, in a straight line: `m4l1a`, `m4l1b`, `m4l2b`. There is no `m4l2a` map |
 | Reached from | The Enterprise, visit 2: `maps/igm2/ent-deck7b-mission2.scr` changes level to `m4l1a-attrexian_station` |
 | Leads to | [`ent-deck8`](ent-deck8.md), Enterprise visit 3 (`game.globalMissionEnterprise` set to 3) |
-| ArenaVM status | All three levels play from start to exit by recorded routes (`scripts/drives/`, 25 December 2026); `m4l2b`'s is for a player who can't die. Reached from Enterprise visit 2 in the real loop |
+| ArenaVM status | All three levels play from start to exit by recorded routes (`scripts/drives/ef2/`, 25 December 2026); `m4l2b`'s is for a player who can't die. Reached from Enterprise visit 2 in the real loop |
 
 ## Maps in order
 

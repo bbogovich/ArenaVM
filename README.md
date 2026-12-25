@@ -9,7 +9,7 @@ supply from your own copy.
 > project is built on.** Looking Glass is the Looking Glass contributors' re-creation of the engine for *American McGee's
 > Alice*. The renderer, file formats and tools ArenaVM started from are theirs, and so is all of the Alice gameplay.
 > Their commits are kept in this repository's history, their README is in
-> [docs/LOOKING_GLASS.md](docs/LOOKING_GLASS.md), and their MIT licence and copyright notice apply unchanged.
+> [docs/looking-glass/README.md](docs/looking-glass/README.md), and their MIT licence and copyright notice apply unchanged.
 >
 > ArenaVM adds support for more games and a macOS version. It is a separate project: please report ArenaVM's problems
 > here, not to Looking Glass.

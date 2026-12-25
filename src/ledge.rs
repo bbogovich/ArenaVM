@@ -1,9 +1,5 @@
 //! Geometry-driven airborne catches. All motion uses the ordinary swept player body.
-use crate::{
-    collision::World,
-    movement::{Controls, FIXED_DT},
-    water::Immersion,
-};
+use crate::{collision::World, movement::{Controls, FIXED_DT}, water::Immersion};
 use anyhow::{ensure, Result};
 use macroquad::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -293,7 +289,8 @@ pub fn probe(map: &crate::bsp::Bsp, world: &World) -> Option<(Vec3, Vec2)> {
     None
 }
 pub fn check(assets: &mut crate::assets::Assets) -> Result<()> {
-    use crate::{bsp::Bsp, interaction::Interactions, movement::Player};
+    use crate::{bsp::Bsp, movement::Player};
+use crate::games::alice::interaction::Interactions;
     // Sloped rock shelves on the Pool riverbank: catches worked, pull-up failed.
     let map = Bsp::parse(&assets.read("maps/potears1.bsp")?)?;
     let world = World::from_bsp(&map)?;
@@ -403,12 +400,8 @@ pub fn check(assets: &mut crate::assets::Assets) -> Result<()> {
 }
 
 pub async fn render_check(assets: &mut crate::assets::Assets) -> Result<()> {
-    use crate::{
-        character::{Character, WeaponInput},
-        interaction::Interactions,
-        movement::Player,
-        render::Scene,
-    };
+    use crate::{movement::Player, render::Scene};
+use crate::games::alice::{character::{Character, WeaponInput}, interaction::Interactions};
     for name in ["fortress1", "potears1"] {
         let mut scene = Scene::load(assets, name)?;
         let mut i = Interactions::load(&scene.map)?;
@@ -454,7 +447,7 @@ pub async fn render_check(assets: &mut crate::assets::Assets) -> Result<()> {
                     aim: forward.extend(0.),
                     first_person: false,
                 },
-                &crate::combat::Context {
+                &crate::games::alice::combat::Context {
                     world: &scene.world,
                     targets: &[],
                 },
@@ -490,7 +483,7 @@ pub async fn render_check(assets: &mut crate::assets::Assets) -> Result<()> {
             });
             set_default_camera();
             if [30, 160, 280, 400].contains(&frame) {
-                crate::viewer::save_capture(std::path::Path::new(&format!(
+                crate::render::save_capture(std::path::Path::new(&format!(
                     "private/ledge-{name}-{frame}.png"
                 )))?;
             }

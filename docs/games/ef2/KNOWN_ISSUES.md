@@ -25,7 +25,7 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 ## Found driving the real game loop (November 2026)
 
 `ARENAVM_DRIVE` plays a level through the real loop from a list of player actions; the routes
-are in `scripts/drives/`. Training 1 to 3, m1l1a and m1l1b play to their exits that way, with no teleports.
+are in `scripts/drives/ef2/`. Training 1 to 3, m1l1a and m1l1b play to their exits that way, with no teleports.
 What a drive could not do as a player:
 
 - Training 1's crouch-jump crates and training 3's night-vision cave were first teleported over;
@@ -34,11 +34,11 @@ What a drive could not do as a player:
 - `m1l1a-borg_sphere`: power coupling 1, which drops `forcefield_green3`, sits in a shaft reached
   only by crawling through the hole the plasma conduit by Chell's cell leaves; effect emitters there
   were solid and blocked the hole (fixed). The drive now plays the level to its exit into `m1l1b`.
-- `m1l1b-borg_sphere`: played to its exit (`scripts/drives/m1l1b-borg_sphere.drive`) once characters
+- `m1l1b-borg_sphere`: played to its exit (`scripts/drives/ef2/m1l1b-borg_sphere.drive`) once characters
   could set off triggers flagged for them (Chell's elevator console) and conduits' damage triggers
   with no health answered to shots.
 - Mission 1 from `m1l1c` on: `m1l1c`, `m1l2a`, `m1l2b` (first branch), `m1l2c` (second branch),
-  `m1l3` and `m2l0` are played to their exits (`scripts/drives/`), reaching `m2l1-sfa`; `forcefield_green9` turned out to be the way on, not a gate
+  `m1l3` and `m2l0` are played to their exits (`scripts/drives/ef2/`), reaching `m2l1-sfa`; `forcefield_green9` turned out to be the way on, not a gate
   behind the player (see the level note). Call volumes now wait for everyone their
   `requiredentity` names, and teammates walk to the lift's helper nodes when the player stands in
   one (fixed November 2026). The other branch order (m1l2c first) was not driven.
@@ -54,7 +54,7 @@ What a drive could not do as a player:
   lift did not rise within the drive's 35 s wait (its call volume waits for Chell and Telsia), and
   the drive went on from below. Not reproduced since, alone or played on, with
   `ARENAVM_TRACE_ACTORS` (three runs); where the two stood that time was not traced.
-- Mission 2: `m2l1-sfa` is played to `m2l2-sfa` (`scripts/drives/m2l1-sfa.drive`, with
+- Mission 2: `m2l1-sfa` is played to `m2l2-sfa` (`scripts/drives/ef2/m2l1-sfa.drive`, with
   `ARENAVM_CHOICE`). Its turbolifts needed map `uservar` keys, trigger volumes that move with a
   bound panel, `vec_x` component reads, and script origins turned by their map angles with bound
   cabs turning and colliding with them (fixed November 2026).
@@ -66,7 +66,7 @@ What a drive could not do as a player:
   left Chell and Telsia in mid-air part way down). Checked by height,
   Chell stands within 2 units of the player's floor and her mesh is 91 units tall (scale 0.95 on
   the large body), Tuvok's 97, with the player's eye at 85 (the DLL's default view height; it was an assumed 88 then).
-- `m2l2-sfa` is driven (`scripts/drives/m2l2-sfa.drive`) to its end and into `ent-deck8`, with no
+- `m2l2-sfa` is driven (`scripts/drives/ef2/m2l2-sfa.drive`) to its end and into `ent-deck8`, with no
   god mode (November 2026): the barracks waves, the second lift, the great hall and Picard's
   scene. Characters' fire was
   heavy (one shotgun mercenary in `ent-training_weap1` fired 20 shots a second at a fixed 50%
@@ -74,30 +74,30 @@ What a drive could not do as a player:
   about 3 shots a second in bursts for that mercenary (fixed November 2026, see ARENAVM.md). A dead
   player in a drive leaves the game paused on the mission-failure screen, which looks like a
   stall in the drive's output.
-- Enterprise visit 1 (`scripts/drives/ent-deck8-visit1.drive`) plays the holodeck lesson to its
+- Enterprise visit 1 (`scripts/drives/ef2/ent-deck8-visit1.drive`) plays the holodeck lesson to its
   end and returns to deck 8 with the holodeck objective done (the lesson part checked from the
   lesson's own start; from `--map ent-deck8` the drive waits in the arrival scene, which needs the
   visit's variables from m2l2's end). Only the nearest mercenary used to
   engage: `groupattack` did nothing and characters took any combat node in range; now the group
   is told of the player and each keeps to its own `setnodeid` nodes, so the shotgun mercenaries
   come and the route finds the three pistol mercenaries at their posts (fixed November 2026).
-- Enterprise visit 1 is driven whole (`scripts/drives/ent-deck8-visit1.drive`), chained from
+- Enterprise visit 1 is driven whole (`scripts/drives/ef2/ent-deck8-visit1.drive`), chained from
   m2l2's drive: deck 8, the lesson, deck 7a, the bridge and on into `m3l1a-forever`. It needed
   levels kept when left and restored on coming back (deck 8 set its visit up again on every load),
   the `map` command the turbolift uses, and saves keeping threads waiting to start (an automatic
   save on arriving dropped the arrival thread) (fixed November 2026).
 - Mission 3: `m3l1a-forever` is driven from visit 1's arrival to its exit
-  (`scripts/drives/m3l1a-forever.drive`). It needed the level's low gravity (`physicsvar`, an
+  (`scripts/drives/ef2/m3l1a-forever.drive`). It needed the level's low gravity (`physicsvar`, an
   unknown command before), airlock doors that stay open until the script closes them
   (spawnflag 32) and the airlock's clip starting not solid as its map key says (all fixed
   November 2026). Saves made before these fixes keep the old door and clip state.
-  `m3l1b-forever` is driven to its exit too (`scripts/drives/m3l1b-forever.drive`), with no
+  `m3l1b-forever` is driven to its exit too (`scripts/drives/ef2/m3l1b-forever.drive`), with no
   engine change; its lounge door arms about 30 s after its scare starts (not explained).
-  `m3l2-forever` is driven to its end (`scripts/drives/m3l2-forever.drive`): the way to the
+  `m3l2-forever` is driven to its end (`scripts/drives/ef2/m3l2-forever.drive`): the way to the
   transporter room is a crouch-height tunnel beside the broken hall's force fields. The
   transporter scene froze the player after a load, as cinematic objects lost their file in saves
   (fixed November 2026).
-- Enterprise visit 2 is driven whole (`scripts/drives/ent-deck1-visit2.drive`): the bridge, deck
+- Enterprise visit 2 is driven whole (`scripts/drives/ef2/ent-deck1-visit2.drive`): the bridge, deck
   7b's shuttle repair (holding Use on the console stands in for the minigame) and the departure
   into `m4l1a-attrexian_station`. The shuttle's ramp needed `rotateX` moves to turn the entity
   about its own axes (fixed November 2026).
@@ -113,7 +113,7 @@ What a drive could not do as a player:
   trigger down without letting go, so a charged weapon hardly ever fired: with taps, a player who can die gets
   through visit 4's grenade lesson, 10 of 10 (fixed 25 December 2026).
 - Mission 4: `m4l1a` is driven from its start to its exit into `m4l1b`
-  (`scripts/drives/m4l1a-attrexian_station.drive`): the shuttle bay (lurkers, the crate stack,
+  (`scripts/drives/ef2/m4l1a-attrexian_station.drive`): the shuttle bay (lurkers, the crate stack,
   the fallen brace, the catwalk and its falling grates), the hallways, the cart puzzle and ride,
   the barricade, the escort, the decompression, the weapons locker and the lift. Flying
   lurkers left hanging where their flight ended, `getAngles` returning negative angles, and

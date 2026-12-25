@@ -943,7 +943,7 @@ mod tests {
             p.tick(&world, Controls::default());
             let floor = p.feet.z;
             let mut apex = floor;
-            let mut stats = crate::inventory::Stats::default();
+            let mut stats = crate::games::alice::inventory::Stats::default();
             for tick in 0..240 {
                 let landings = p.landings;
                 p.tick(
@@ -1053,7 +1053,7 @@ mod tests {
         let world = floor();
         for (height, damaging) in [(45., false), (500., true)] {
             let mut p = Player::new(vec3(0., 0., height));
-            let mut stats = crate::inventory::Stats::default();
+            let mut stats = crate::games::alice::inventory::Stats::default();
             for _ in 0..360 {
                 let before = p.landings;
                 p.tick(&world, Controls::default());

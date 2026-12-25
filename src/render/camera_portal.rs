@@ -1,11 +1,9 @@
 //! Linked camera apertures, with an independent PVS and a clipped remote view.
 //! Original brush transforms own visibility; no gameplay or saved cast is added.
 use super::*;
-use crate::{
-    interaction::vector,
-    skeletal::{Animation, Definition, Skeleton, Transform},
-    weapons::Prop,
-};
+use crate::skeletal::{Animation, Definition, Skeleton, Transform};
+use crate::bsp::vector;
+use crate::games::alice::weapons::Prop;
 use anyhow::ensure;
 use macroquad::camera::Camera;
 
@@ -27,8 +25,8 @@ pub(super) struct Portal {
     ready: bool,
     pupil: Option<Pupil>,
     mirror: bool,
-    cat: Option<crate::npc::Puppet>,
-    actor: Option<crate::level::ReflectionActor>,
+    cat: Option<crate::games::alice::npc::Puppet>,
+    actor: Option<crate::games::alice::level::ReflectionActor>,
     extra: Vec<(usize, Vec3, Quat)>,
     hide: Vec<usize>,
 }
@@ -273,7 +271,7 @@ pub(super) fn load(
             } else {
                 None
             };
-            let cat = if name == "hatter1" && mirror { Some(crate::npc::Puppet::load(assets,"c_cheshire", &["sit_talk1"],specs)?) } else {None};
+            let cat = if name == "hatter1" && mirror { Some(crate::games::alice::npc::Puppet::load(assets,"c_cheshire", &["sit_talk1"],specs)?) } else {None};
             portals.push(Portal {
                 cat, actor: None,
                 surface,
@@ -370,7 +368,7 @@ impl Scene {
         }
         Ok(())
     }
-    pub fn set_reflection_actor(&mut self, actor: Option<crate::level::ReflectionActor>) {
+    pub fn set_reflection_actor(&mut self, actor: Option<crate::games::alice::level::ReflectionActor>) {
         for p in &mut self.camera_portals { p.actor = actor; }
     }
     pub fn set_reflection(&mut self, extra: Vec<(usize, Vec3, Quat)>, hide: Vec<usize>) {
@@ -537,7 +535,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             .any(|p| p.model == 10 && p.pupil.is_some()),
         "School camera portal missing"
     );
-    let mut fortress = crate::fortress::Fortress::load(assets, &scene.map, true)?;
+    let mut fortress = crate::games::alice::fortress::Fortress::load(assets, &scene.map, true)?;
     fortress.state.shutters = true;
     for (label, dx, time) in [("center", 0., 0.), ("left", -140., 3.), ("right", 140., 6.)] {
         let mut state = serde_json::to_value(fortress.snapshot())?;
@@ -604,7 +602,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             crate::render_fx::finish();
             set_default_camera();
             if mode == 2 {
-                crate::viewer::save_capture(std::path::Path::new(&format!(
+                crate::render::save_capture(std::path::Path::new(&format!(
                     "private/fortress-window-{label}.png"
                 )))?;
             }
@@ -616,7 +614,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             }
             next_frame().await;
         }
-        let pixels = crate::character::visible_pixels(&samples[0], &samples[2]);
+        let pixels = crate::games::alice::character::visible_pixels(&samples[0], &samples[2]);
         ensure!(
             pixels > 1000,
             "School portal view missing at {label}: {pixels} pixels"
@@ -624,10 +622,10 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
         ensure!(
             samples[2].bytes == samples[3].bytes && samples[2].bytes == samples[4].bytes,
             "Paused or rebuilt portal changed (pause={}, rebuild={})",
-            crate::character::visible_pixels(&samples[2], &samples[3]),
-            crate::character::visible_pixels(&samples[2], &samples[4])
+            crate::games::alice::character::visible_pixels(&samples[2], &samples[3]),
+            crate::games::alice::character::visible_pixels(&samples[2], &samples[4])
         );
-        let pupil_pixels = crate::character::visible_pixels(&samples[1], &samples[2]);
+        let pupil_pixels = crate::games::alice::character::visible_pixels(&samples[1], &samples[2]);
         if label == "center" {
             ensure!(pupil_pixels > 50, "Portal pupil is missing: {pupil_pixels}");
         }
@@ -652,7 +650,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
     // The same doorway stays closed on the first visit and before the return
     // reveal. The portal must remain behind its shutters and ordinary scenery.
     for returning in [false, true] {
-        let fortress = crate::fortress::Fortress::load(assets, &scene.map, returning)?;
+        let fortress = crate::games::alice::fortress::Fortress::load(assets, &scene.map, returning)?;
         let transforms: Vec<_> = fortress.transforms().collect();
         let camera = Camera3D {
             position: vec3(-3840., 4100., 570.),
@@ -683,7 +681,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
             crate::render_fx::finish();
             set_default_camera();
             if enabled {
-                crate::viewer::save_capture(std::path::Path::new(&format!(
+                crate::render::save_capture(std::path::Path::new(&format!(
                     "private/fortress-window-closed-{returning}.png"
                 )))?;
             }
@@ -693,7 +691,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
         ensure!(
             samples[0].bytes == samples[1].bytes,
             "Closed shutters reveal the portal (return={returning}, pixels={}, prepared={:?})",
-            crate::character::visible_pixels(&samples[0], &samples[1]),
+            crate::games::alice::character::visible_pixels(&samples[0], &samples[1]),
             scene
                 .camera_portals
                 .iter()

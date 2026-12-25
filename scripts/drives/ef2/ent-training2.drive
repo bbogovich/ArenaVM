@@ -1,0 +1,52 @@
+# ent-training2 played through the real game loop: ARENAVM_DRIVE=@scripts/drives/ef2/ent-training2.drive
+free
+go -1408 -64
+free
+go -1408 100
+go -1408 178
+jump
+go -1408 500
+go -1408 664
+jump
+go -1408 1010
+go -1408 1176
+jump
+go -1408 1400
+free
+go -1408 1600
+go -1408 1792
+go -1060 1792
+go -992 1792
+free
+go -700 1792
+free
+go -639 1440
+face -639 1408 -110
+use
+wait 6
+report
+go -320 1900
+go -320 2112
+free
+go -160 2010
+face -160 1985 -130
+use
+wait 2
+free
+go -40 2020
+face -8 2020 -115
+use
+wait 1
+go -20 2112
+go 160 2112
+face 160 2188 -130
+use
+wait 6
+free
+go 344 2112
+go 560 2112
+go 640 2250
+go 640 2504
+free
+level ent-training3
+report

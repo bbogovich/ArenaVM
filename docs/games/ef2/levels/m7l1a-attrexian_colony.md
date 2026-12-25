@@ -6,7 +6,7 @@
 | Reached from | [`m6-exterior`](m6-exterior.md), at the end of mission 6 |
 | Leads to | [`m7l1b-attrexian_colony`](m7l1b-attrexian_colony.md), by a `trigger_changelevel` in the sewer under the street |
 | Script | `maps/m7l1a-attrexian_colony.scr`, with `maps/m7/m7l1a_dialog.scr` and the global scripts |
-| ArenaVM status | Plays from the landing pad to the next level on the real game loop, by the recorded route `scripts/drives/m7l1a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from the landing pad to the next level on the real game loop, by the recorded route `scripts/drives/ef2/m7l1a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 

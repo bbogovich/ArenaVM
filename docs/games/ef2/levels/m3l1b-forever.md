@@ -6,7 +6,7 @@
 | Reached from | [`m3l1a-forever`](m3l1a-forever.md), by script |
 | Leads to | [`m3l2-forever`](m3l2-forever.md), by script (`enterTurbolift`) |
 | Script | `maps/m3l1b-forever.scr` and the shared `global_*` scripts |
-| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/m3l1b-forever.drive` |
+| ArenaVM status | Played to its exit in the real loop (November 2026), `scripts/drives/ef2/m3l1b-forever.drive` |
 
 ## What happens
 
@@ -61,7 +61,7 @@
 
 ## ArenaVM status
 
-- November 2026, real game loop: `scripts/drives/m3l1b-forever.drive` (with `ARENAVM_AIM`)
+- November 2026, real game loop: `scripts/drives/ef2/m3l1b-forever.drive` (with `ARENAVM_AIM`)
   plays the level from the arrival at the end of `m3l1a` to the turbolift's change of level to
   `m3l2`, no teleports and no god mode, about 4 minutes of play. The route, which the script
   forces: the hall north of the start blows up behind the player and broken doors close both

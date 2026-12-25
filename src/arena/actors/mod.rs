@@ -448,7 +448,7 @@ impl Attached {
 /// The top of the box a definition gives its character: `setsize "-18 -18 0" "18 18 48"`.
 fn height(server: &[(String, Vec<String>)]) -> Option<f32> {
     let (_, args) = server.iter().rev().find(|(command, _)| command == "setsize")?;
-    crate::interaction::vector(args.get(1)?).map(|top| top.z).filter(|z| *z > 0.)
+    crate::bsp::vector(args.get(1)?).map(|top| top.z).filter(|z| *z > 0.)
 }
 
 impl Actor {

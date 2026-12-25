@@ -65,13 +65,13 @@ No secret on this deck.
 
 ## ArenaVM status
 
-- November 2026, real game loop, visit 1 (`scripts/drives/ent-deck8-visit1.drive`, by the lift
+- November 2026, real game loop, visit 1 (`scripts/drives/ef2/ent-deck8-visit1.drive`, by the lift
   from deck 7a): walking out of the lift into `triggerBridge` starts `igm1-picard`; skipped, its
   end thread completes `IGM1GoToBridge`, sets the mission number to 2 and changes level to
   `m3l1a-forever`. The bridge is then kept as it was left; in visit 2 the mission number it read
   on arriving has changed, so it is set up afresh (see ARENAVM.md, levels come back as they were
   left).
-- November 2026, real game loop, visit 2 (`scripts/drives/ent-deck1-visit2.drive`, arriving from
+- November 2026, real game loop, visit 2 (`scripts/drives/ef2/ent-deck1-visit2.drive`, arriving from
   `m3l2-forever`): the debrief (skipped), Chell's call showing `IGM2GoToShuttleBay`, and the east
   turbolift to deck 7b.
 - `--arena-visit-check ent-deck1_bridge` runs visit 2 (mission number unset). It stopped at 45 s

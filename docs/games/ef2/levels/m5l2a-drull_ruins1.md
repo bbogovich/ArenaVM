@@ -6,7 +6,7 @@
 | Reached from | [`m5l1b-drull_ruins1`](m5l1b-drull_ruins1.md) (first visit); [`m5l2b-drull_ruins1`](m5l2b-drull_ruins1.md) (second visit, spawn spot `m5l2b-to-m5l2a`) |
 | Leads to | [`m5l2b-drull_ruins1`](m5l2b-drull_ruins1.md) (first visit, east exit); [`m5l2c-drull_ruins1`](m5l2c-drull_ruins1.md) (second visit, west exit). Both are `trigger_changelevel` entities |
 | Script | `maps/m5l2a-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | First visit can be finished: `scripts/drives/m5l2a-drull_ruins1.drive` (December 2026). The second visit works too, from the lift to the west exit and on to `m5l2c` (tested with a player who can't die; no route recorded). |
+| ArenaVM status | First visit can be finished: `scripts/drives/ef2/m5l2a-drull_ruins1.drive` (December 2026). The second visit works too, from the lift to the west exit and on to `m5l2c` (tested with a player who can't die; no route recorded). |
 
 ## Branches
 

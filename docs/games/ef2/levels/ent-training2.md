@@ -69,7 +69,7 @@ No enemies.
 
 ## ArenaVM status
 
-- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ent-training2.drive`:
+- November 2026, real game loop driven by `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training2.drive`:
   the three platform jumps (each a running jump from the edge), the drop, the health terminal
   (Use), the power panel, the door's panel and the lift all answer as they should, every
   objective completes, and the level changes to `ent-training3` at 75 s. Doors hold open 3 s, so
