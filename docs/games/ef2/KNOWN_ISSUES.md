@@ -225,6 +225,15 @@ Each level note has its own status section with what its staged check showed.
   looked unreproducible). A character now rides when the platform's top is anywhere up to 8 units
   under its feet. The scene's camera `watch`es `$fakeplayer`, which ArenaVM now makes (DLL_TASKS
   T-31), so it follows the riders down.
+- Fixed (December 2026): what a script fires at an angle (`projectileattackentity` with a third argument) is
+  lobbed so that it lands on its target, and goes off when it's due (gamex86.dll `0x101ddfcc`, `0x10211790`). It
+  flew straight and fell short, so m8l1a's mortar never broke the bridge that blocks the way. In m6-exterior
+  the enemy ships' photons fell short too, so the Enterprise could not be lost; now it is, in about 80 s, unless
+  they are shot down.
+- Fixed (December 2026): a door that toggles (`spawnflags` 32), fired a second time, closes. m8l1b lowers the
+  pit's stairs as it starts and raises them once the leviathans are dead; they stayed down, so the level could not
+  be finished.
+- Fixed (December 2026): projectiles that take damage can be shot out of the air (gamex86.dll `0x1035aef8`).
 - Fixed (December 2026): the player stuck in mid-air at an edge, seen at m3l2's first crawl tube
   door. Jumping there caught Alice's ledge grab, which EF2 doesn't have (its player has no such
   states or clips); only Alice grabs ledges now.

@@ -36,6 +36,8 @@ pub struct Door {
     pub locked: bool,
     /// Moves alone, whatever it touches.
     pub alone: bool,
+    /// Fired while open, it closes.
+    pub fired_shut: bool,
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
     pub collider: Collider,
@@ -64,10 +66,13 @@ pub enum Used {
     Shut,
 }
 
-/// `spawnflags` bit on doors that stay open until told to close. Inferred: every door a level
-/// script both opens and closes carries it (m3l1a's airlock and cargo bay doors, m3l1b's
-/// turbolift, m6l0's transporter room), and the airlock must stay open for the team to follow.
+/// `spawnflags` bit on doors that stay open until told to close (gamex86.dll `0x101c0a83`): m3l1a's
+/// airlock and cargo bay doors, m3l1b's turbolift, m6l0's transporter room.
 const DOOR_TOGGLE: u32 = 32;
+
+/// `spawnflags` bits on doors that close when fired again while open (gamex86.dll DoorFire,
+/// `0x101c2316`): m8l1b's staircases, lowered as the level starts and raised by a second `trigger`.
+const DOOR_FIRED_SHUT: u32 = DOOR_TOGGLE | 1;
 
 /// Seconds a door stays open: none for a door that waits to be closed, else its `wait` (3 s
 /// without one).
@@ -227,6 +232,7 @@ impl Movers {
                         elsewhere: flags & DOOR_ELSEWHERE != 0,
                         locked: e.contains_key("lock"),
                         alone: flags & DOOR_ALONE != 0,
+                        fired_shut: flags & DOOR_FIRED_SHUT != 0,
                         noise: None,
                         requested: false,
                         collider,
@@ -287,6 +293,22 @@ impl Movers {
     pub fn open(&mut self, model: usize) {
         for i in self.linked(model) {
             self.doors[i].requested = true;
+        }
+    }
+    /// Fired by a trigger or a script's `trigger`: opens, or closes if it stands open and is one that
+    /// does. `fired` holds the doors fired at the same moment, so that a doorway whose leaves are all
+    /// fired moves once.
+    pub fn fire(&mut self, model: usize, fired: &mut Vec<usize>) {
+        if fired.contains(&model) {
+            return;
+        }
+        let Some(door) = self.doors.iter().find(|d| d.model == model) else { return };
+        let shut = door.fired_shut && matches!(door.state, State::Open { .. } | State::Opening);
+        fired.extend(self.linked(model).into_iter().map(|i| self.doors[i].model));
+        if shut {
+            self.close(model);
+        } else {
+            self.open(model);
         }
     }
     /// Told to close, with the doors linked to it.
@@ -350,9 +372,27 @@ mod tests {
             elsewhere: false,
             locked: false,
             alone: false,
+            fired_shut: false,
             noise: None,
             requested: false,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
+        }
+    }
+    #[test]
+    fn firing_an_open_toggle_door_shuts_it_once_for_all_its_leaves() {
+        let leaf = |model, fired_shut| Door { model, fired_shut, auto: false, wait: -1., ..door() };
+        for toggles in [true, false] {
+            let mut m = Movers { doors: vec![leaf(1, toggles), leaf(2, toggles)], teleports: vec![], level_exits: vec![] };
+            let mut fire = |m: &mut Movers| {
+                let mut fired = vec![];
+                m.fire(1, &mut fired);
+                m.fire(2, &mut fired);
+            };
+            fire(&mut m);
+            assert!(m.doors.iter().all(|d| d.requested), "both leaves open");
+            m.doors.iter_mut().for_each(|d| d.state = State::Open { remaining: -1. });
+            fire(&mut m);
+            assert_eq!(m.doors.iter().all(|d| d.state == State::Closing), toggles);
         }
     }
     #[test]

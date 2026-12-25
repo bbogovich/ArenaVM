@@ -165,9 +165,10 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # <home>/<game>/crash-<time>.txt, then ends the program
     arenavm --data <discs> --arena-floor-map "map x0 y0 x1 y1 cell ztop"
                                                     # the floor's height over an area, a character a cell, to plan a drive
-    arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1"
+    arenavm --data <discs> --arena-route-check "map x0 y0 z0 x1 y1 z1 [cell]"
                                                     # the way a character would walk between two points
-                                                    # over the map's path nodes, as drive `go` steps
+                                                    # over the map's path nodes, as drive `go` steps; where
+                                                    # the nodes don't join them, the way over the ground
     arenavm --data <discs> --arena-sight-check "map x y z radius [hx hy hz] [cell]"
                                                     # every place a player can stand or crouch with a clear shot
                                                     # at a point (or a box round it), nearest first
@@ -293,8 +294,12 @@ and stops.
   world is: m7l1b's sewer gate is bars between two rails.
 - Doors: spawnflag 64 opens a door as someone comes near (a door whose model has an origin
   brush is found where its brushes are; such doors never opened before November 2026); a door with spawnflag 32 stays open
-  until a script closes it (both inferred from how the maps and scripts use them: every door a
-  script both opens and closes has 32); others close after their `wait` (3 s without one).
+  until a script closes it or it is fired again (gamex86.dll `0x101c0a83`, `0x101c2316`; m8l1b's stairs go
+  down and up that way; 64 is inferred from how the maps use it); others close after their `wait` (3 s
+  without one).
+- Projectiles that take damage (`takedamage` and `health` in their definition) can be shot down by the
+  player's instant shots, unless marked `proj_NotShootable`: they go off where they are, as the shooter's
+  doing (gamex86.dll `0x1035aef8`). Characters' shots and projectiles don't hit projectiles.
 - A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
 - `$player.useentity($thing)` puts the player in a stationary vehicle (a model whose definition
   has `classname StationaryVehicle`, such as m6-exterior's turret): the player looks out from its
@@ -320,8 +325,8 @@ and stops.
   on only when that is blocked), if it is `pushable` (the default) and not an enemy, until the
   two bodies' boxes no longer meet across that line (inferred; how far and how fast is assumed).
 - A level's `$world.physicsvar("gravity", n)` sets the player's gravity (the Dallas's low gravity
-  in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters, shots and falling
-  things keep their usual fall, and the other physics variables are ignored.
+  in m3l1a, 0 and below in m6-exterior); it is kept in saves. Characters and falling
+  things keep their usual fall (projectiles use the level's), and the other physics variables are ignored.
 - **Puzzles.** A puzzle (`puzzle_object`) is solved by holding its item to it for
   its `puzzleobject_timetouse`: holding Use within 128 units, or aiming the tricorder and holding
   its fire. While Use is held on it, the item it names (`puzzleobject_itemtouse`, matched by the
@@ -588,8 +593,6 @@ and stops.
   them. m7l1b's sewer-sighting threads each have `$klingon.ai_off);` (assumed: the original's
   compiler gets past it, as the level plays there).
 - `spawnflags` 64 on doors is taken to mean "opens on approach", inferred from how widely it's used.
-- `m8l1a-drull_ruins2` has no room at its start point and opens flying; `m6-deck16_engineering`
-  leaves the player in the air after a short walk. Neither cause is known yet.
 - Some doors don't test as blocking when closed (63 of 751 before their curved parts became solid in
   December 2026). They may be non-solid by design; not checked since.
 - Walk speed and eye height are provisional values, not measured from the original.

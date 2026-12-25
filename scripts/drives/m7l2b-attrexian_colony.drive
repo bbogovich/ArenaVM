@@ -1,0 +1,343 @@
+# m7l2b-attrexian_colony, to m7l2c-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+wait 3
+weapon 3
+go -160 -3740
+fire 4
+go -160 -4000
+fire 4
+go 220 -4300
+fire 10
+go -24 -4584
+fire 4
+go -88 -4800
+fire 3
+off factoryLevel1FlamePuzzle1_flame1hurt
+go -88 -5440
+go 20 -5500
+go 40 -5620
+fire 4
+go 50 -5700
+go 160 -5850
+fire 4
+go 180 -6000
+go 190 -6155
+go 330 -6155
+go 440 -6110
+fire 4
+go 600 -6050
+fire 4
+go 900 -5990
+go 950 -5975
+weapon 1
+wait 1
+face 960 -5936 264
+hold 10
+wait 2
+weapon 3
+fire 2
+go 700 -6000
+go 470 -6060
+go 448 -6064
+wait 2
+fire 10
+go 440 -6120
+go 330 -6155
+go 190 -6155
+fire 5
+go 180 -5900
+go 200 -5760
+fire 15
+go 40 -5670
+fire 5
+go -120 -5670
+fire 3
+go -420 -5625
+fire 5
+go -500 -5625
+fire 2
+go -624 -5616
+wait 2
+fire 5
+go -384 -5660
+fire 4
+go -330 -5500
+fire 8
+go -330 -5300
+fire 5
+go -300 -4860
+fire 5
+go -736 -4860
+fire 4
+go -736 -4950
+climb -736 -4992 100
+weapon 3
+climb -736 -4992 108
+go -736 -4890
+fire 2
+go -690 -4850
+wait 0.3
+face -668 -4812 164
+use
+wait 1.5
+go -736 -4800
+go -736 -4700
+fire 5
+go -736 -4300
+go -660 -4080
+wait 0.3
+face -624 -4056 67
+use
+fire 12
+wait 6
+go -760 -4000
+fire 5
+go -700 -3780
+wait 0.3
+face -645 -3866 60
+use
+wait 3
+wait 9
+weapon 3
+go -790 -3800
+wait 0.3
+face -860 -3860 850
+wait 0.3
+fire 1.5 blind
+wait 1
+go -860 -3850
+climb -920 -3850 680
+face -912 -3908 742
+use
+wait 3
+go -860 -3925 620
+go -760 -3930
+go -760 -4060
+fire 5
+fire 3
+go -736 -4300
+go -736 -4540
+go -440 -4552
+fire 4
+go -300 -4240
+fire 10
+go -300 -3870
+fire 4
+go 60 -3870
+fire 3
+go 700 -3870
+fire 5
+go 690 -3930
+go 860 -3930
+fire 2
+go 1240 -3870
+fire 5
+go 1320 -3890
+go 1360 -3925
+leap 1360 -4070
+go 1360 -4205
+leap 1360 -4320
+go 1360 -4460
+leap 1360 -4580
+go 1360 -4640
+go 1372 -4732
+leap 1382 -4795
+go 1366 -4800
+leap 1290 -4905
+weapon 3
+fire 4
+go 1240 -4985
+wait 0.3
+face 1204 -5016 584
+use
+wait 2
+go 1272 -5010
+go 1272 -5104
+fire 4
+go 920 -5192
+fire 4
+go 832 -5416
+go 832 -5608
+fire 3
+go 1088 -5608
+go 1088 -5864
+fire 4
+go 1060 -5940
+go 960 -5960
+fire 15
+go 704 -5960
+fire 5
+go 192 -5960
+fire 3
+go -100 -5940
+go -160 -5928
+wait 0.3
+face -234 -5898 896
+use
+wait 2
+go -208 -5930
+go -208 -6010
+go -240 -6080
+go -288 -6160
+climb -288 -6204 1508
+weapon 5
+go -240 -6090
+wait 0.3
+go -190 -6000
+wait 0.3
+face -181 -6037 1568
+use
+wait 2.5
+go -208 -5930
+fire 3
+go -320 -5640
+fire 4
+go -384 -5384
+fire 3
+go -384 -5128
+fire 3
+go -384 -4940
+fire 10
+go -384 -4850
+fell factoryLevel3Hallway1spawn1spawned factoryLevel3Hallway1spawn2spawned factoryLevel3Hallway1spawn3spawned 30
+go -384 -4700
+fire 6
+go -800 -4640
+fire 6
+go -1000 -4580
+wait 0.3
+face -988 -4552 1544
+use
+wait 2.5
+go -1056 -4560
+go -1056 -4464
+fire 4
+go -1060 -4280
+go -896 -4192
+fire 6
+go -640 -4192
+fire 3
+go -128 -4192
+go 0 -4290
+fire 5
+wait 5
+go 0 -4650
+fire 2
+weapon 5
+go 0 -4650
+go 20 -4740
+wait 0.3
+face 56 -4800 1544
+use
+wait 2
+go 48 -4736
+go 150 -4736
+fire 5
+go 304 -4736
+fire 4
+go 384 -4660
+go 424 -4600
+go 600 -4580
+go 640 -4575
+fire 6
+weapon 2
+wait 1
+aim gaspanel1_weld1
+fire 0.5 blind
+aim gaspanel1_weld2
+fire 0.5 blind
+aim gaspanel1_weld3
+fire 0.5 blind
+aim gaspanel1_weld14
+fire 0.5 blind
+aim gaspanel1_weld15
+fire 0.5 blind
+aim gaspanel1_weld4
+fire 0.5 blind
+aim gaspanel1_weld5
+fire 0.5 blind
+aim gaspanel1_weld6
+fire 0.5 blind
+aim gaspanel1_weld7
+fire 0.5 blind
+aim gaspanel1_weld8
+fire 0.5 blind
+aim gaspanel1_weld9
+fire 0.5 blind
+aim gaspanel1_weld10
+fire 0.5 blind
+aim gaspanel1_weld11
+fire 0.5 blind
+aim gaspanel1_weld12
+fire 0.5 blind
+aim gaspanel1_weld13
+fire 0.5 blind
+aim gaspanel1_weld1
+fire 0.5 blind
+aim gaspanel1_weld2
+fire 0.5 blind
+aim gaspanel1_weld3
+fire 0.5 blind
+aim gaspanel1_weld14
+fire 0.5 blind
+aim gaspanel1_weld15
+fire 0.5 blind
+aim gaspanel1_weld4
+fire 0.5 blind
+aim gaspanel1_weld5
+fire 0.5 blind
+aim gaspanel1_weld6
+fire 0.5 blind
+aim gaspanel1_weld7
+fire 0.5 blind
+aim gaspanel1_weld8
+fire 0.5 blind
+aim gaspanel1_weld9
+fire 0.5 blind
+aim gaspanel1_weld10
+fire 0.5 blind
+aim gaspanel1_weld11
+fire 0.5 blind
+aim gaspanel1_weld12
+fire 0.5 blind
+aim gaspanel1_weld13
+fire 0.5 blind
+wait 2
+weapon 5
+go 740 -4590
+go 832 -4688
+go 736 -4992
+fire 3
+go 640 -5056
+go 448 -5056
+go 448 -5250
+go 420 -5290
+wait 0.3
+face 380 -5304 1544
+use
+wait 2.5
+go 448 -5296
+go 448 -5392
+fire 4
+go 544 -5488
+go 736 -5568
+wait 25
+go 864 -5728
+fire 4
+go 864 -5856
+fire 4
+go 850 -6095
+wait 0.3
+face 852 -6136 1540
+use
+wait 3
+go 940 -6110
+go 960 -6180
+go 960 -6340
+fire 3
+go 880 -6600
+go 840 -6760
+wait 0.3
+face 808 -6792 1540
+use
+wait 3
+level m7l2c-attrexian_colony

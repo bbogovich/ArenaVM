@@ -6,7 +6,7 @@
 | Reached from | [`m7l2b-attrexian_colony`](m7l2b-attrexian_colony.md), out of the factory |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), after the closing cinematic |
 | Script | `maps/m7l2c-attrexian_colony.scr`, with `global_flyin`, `global_transporter` and `global_archetype` |
-| ArenaVM status | The crash site and the ending work in staged runs, through to `m8l1a`. Not played through. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m7l2c-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 
@@ -61,7 +61,14 @@ Staged runs in the real loop on 23 December 2026 (jumping to each place, player 
 four crash-site aliens enabled `crashSiteTrigger`; touching it completed **FindElderlyIdryll** and
 **InvestigateCrash**, the scan and the closing scene played, and the level changed to `m8l1a`.
 
-- The platform, the lifts and the city doors were not driven in these runs.
+
+Played from its start to `m8l1a` by the recorded route on 25 December 2026, 4 of 4, with auto-aim and a
+player who can't die: the shuttle, the quad fight, both lifts, the garage, the city doors, the four
+crash-site aliens and the closing scene.
+
+- The shuttle's trigger (`platformShuttle_takeoff`) is under the platform lift, so the scene starts once
+  the lift goes down. The quad lands on the ledge below.
+- The terminals at (-960, 3360, 888) and (-960, 3424, 888) stand out into the walkway; pass south of them.
 - `openportal` and `closeportal` do nothing.
 
 ## Sources

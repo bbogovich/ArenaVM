@@ -1,0 +1,124 @@
+# m7l2c-attrexian_colony, to m8l1a-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+wait 3
+go -1728 3860
+go -1728 3560
+go -1728 3400
+go -1728 3090
+wait 0.3
+face -1728 3042 1394
+use
+wait 6
+go -1700 2900
+go -1400 3100
+wait 10
+weapon 5
+fell platformQuad 30
+weapon 6
+fell platformQuad 1.6
+wait 0.3
+fell platformQuad 1.6
+wait 0.3
+weapon 5
+fell platformQuad 20
+go -1300 3250
+go -960 3300
+wait 0.3
+face -960 3360 900
+use
+hold 6
+go -975 3215
+go -100 3215
+go 0 3500
+go 120 3530
+wait 0.3
+face 158 3568 882
+use
+wait 15
+go 0 3560
+go 0 3800
+go 85 3750
+wait 0.3
+face 127 3709 913
+use
+wait 15
+go 0 3560
+go 0 3420
+go 168 3190
+fire 3
+go 240 3310
+wait 0.3
+face 288 3312 104
+use
+hold 6
+go -160 3360
+go -416 3104
+fire 3
+go -544 2976
+go -832 2592
+fire 3
+go -928 2336
+go -1040 2090
+fire 3
+wait 0.3
+face -1056 2034 114
+use
+wait 9
+weapon 5
+go -960 2070
+go -672 2080
+go -660 1900
+fire 4
+go -408 1664
+fire 3
+go -152 1536
+go 104 1408
+fire 3
+go 360 1280
+go 464 960
+fire 3
+go 560 1130
+go 744 1032
+go 720 860
+wait 0.3
+face 670 824 136
+use
+wait 3.3
+go 800 830
+go 800 640
+fire 6
+weapon 2
+go 744 300
+fire 10
+go 744 -200
+fire 6
+go 715 -300
+wait 0.3
+face 670 -320 144
+use
+wait 3.3
+go 800 -330
+go 800 -560
+fire 4
+weapon 6
+go 800 -800
+wait 2
+fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
+wait 0.3
+fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
+wait 0.3
+fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
+wait 0.3
+weapon 5
+fell endAlien1 endAlien2 endAlien3 endAlien4 20
+weapon 2
+fell endAlien1 endAlien2 endAlien3 endAlien4 15
+go 864 -960
+go 1120 -1216
+go 1504 -1344
+go 1760 -1472
+go 2016 -1600
+go 2272 -1856
+go 2400 -2240
+go 2528 -2624
+wait 30
+level m8l1a-drull_ruins2

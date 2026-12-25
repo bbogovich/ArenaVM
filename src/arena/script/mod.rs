@@ -4,6 +4,7 @@ pub mod adapt;
 pub mod arsenal;
 pub mod flare;
 pub mod fx;
+pub mod ground;
 pub mod lights;
 pub mod noise;
 pub mod objectives;
@@ -504,7 +505,8 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()> {
 }
 
 /// With no window: the way a character would walk between two points over the map's path nodes,
-/// as `go` steps for a drive. Takes a map and the two points.
+/// as `go` steps for a drive; where the nodes don't join them, the way over the ground itself.
+/// Takes a map, the two points and, for the ground, the size of a cell (32).
 pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()> {
     let words = spec.split_whitespace().collect::<Vec<_>>();
     anyhow::ensure!(words.len() >= 7, "map x0 y0 z0 x1 y1 z1");
@@ -531,7 +533,14 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()> {
                 println!("go {:.0} {:.0}  (z {:.0})", p.x, p.y, p.z);
             }
         }
-        None => println!("no route from {from} to {to} over the path nodes"),
+        None => {
+            println!("no route from {from} to {to} over the path nodes");
+            let (way, there) = ground::route(&solid, from, to, if words.len() > 7 { number(7).max(16.) } else { 32. });
+            println!("over the ground{}, {} steps:", if there { "" } else { ", only to the nearest place reached" }, way.len());
+            for (p, jump) in way {
+                println!("go {:.0} {:.0}{}  (z {:.0})", p.x, p.y, if jump { " jump" } else { "" }, p.z);
+            }
+        }
     }
     Ok(())
 }

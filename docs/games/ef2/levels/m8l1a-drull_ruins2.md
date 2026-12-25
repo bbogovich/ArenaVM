@@ -6,7 +6,7 @@
 | Reached from | [`m7l2c-attrexian_colony`](m7l2c-attrexian_colony.md), whose script spawns a `trigger_changelevel` to this map |
 | Leads to | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), through the map's `trigger_changelevel` at (232, 3456, 10) |
 | Script | `maps/m8l1a-drull_ruins2.scr`, with global scripts for loadout, maths, cinematic effects and accelerated movement |
-| ArenaVM status | Opens with the player in the air: there is no room to stand at the start point (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)). The staged check stopped during the opening cinematic. Not played through. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m8l1a-drull_ruins2.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 
@@ -62,16 +62,21 @@ The crashed shuttle's doors are locked (`doorLocked` plays a refusal sound).
 
 | What | Where | Notes |
 |---|---|---|
-| Start | `info_player_start` (11056, -7928, -726), moved by the script to (11076, -7896, -702) | ArenaVM finds no room to stand here |
+| Start | `info_player_start` (11056, -7928, -726), moved by the script to (11076, -7896, -702) | |
 | Exit | `trigger_changelevel` at (232, 3456, 10) | To `m8l1b-drull_ruins2`. No `spawnspot` is set; `m8l1b` has one `info_player_start` |
 | Secret | `trigger_secret` at (-1740, -1152, 48) | Counts a secret area |
 | Collectibles | `secret1` at (-3069, -12391, -104) and `secret2` at (-1096, -1108, -40), both `secret_goldenstarship_Idryll` | Golden starships. `seqsecret1` at (-3056, -12392, -52) and `seqsecret2` at (-1080, -1104, -32) show them |
 
 ## ArenaVM status
 
-- **Start position.** ARENAVM.md records that this map has no room at its start point and opens
-  with the player flying; the cause is not known. The script's own move to (11076, -7896, -702) is
-  about 45 units from the `info_player_start`.
+- **Played through** by the recorded route on 25 December 2026, with auto-aim and a player who can't die.
+  It skips the opening scene.
+- **The way west.** The fallen tower closes the short way, and the second bridge's pier (`bridgeDebris2`)
+  the only other one. The pier goes once the first three rebels are dead and the mortar has hit
+  `mortarTargetPos6`, about 17 s later. Until December 2026 the mortar's shells flew straight and fell
+  short, so that never happened.
+- **Start position.** The player used to open the level flying, with no room to stand. They now stand on
+  the ground at (11076, -7896, -748) and can walk off; which change fixed it was not looked into.
 - `--arena-visit-check m8l1a-drull_ruins2` (a staged check that moves the player from trigger to
   trigger, not a play-through): `FindEntrance` was shown, then the check stopped at 45 s with 18
   triggers left and 7 threads waiting. Three were the opening cinematic's threads

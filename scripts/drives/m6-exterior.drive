@@ -41,6 +41,6 @@ hold 6
 # The turret: the command ship shows one part at a time, for about 2 s that a shot can reach it.
 skip
 free 60
-shoot idryll_weapons idryll_warpdrive idryll_engines 400
+shoot idryll_weapons idryll_warpdrive idryll_engines and shots 400
 skip
 level m7l1a-attrexian_colony

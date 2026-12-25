@@ -6,7 +6,7 @@
 | Reached from | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), through that map's `trigger_changelevel` |
 | Leads to | [`m8l2a-drull_ruins2`](m8l2a-drull_ruins2.md), after Munro is captured (`levelTransition`). The script also names [`ent-deck8`](ent-deck8.md), but that path cannot be reached in the shipped data (see Branches) |
 | Script | `maps/m8l1b-drull_ruins2.scr`, with global scripts for loadout, tricorder puzzles, maths and accelerated movement |
-| ArenaVM status | Loads and runs its first fights and the first leviathan scene. Not played through; the staged check stopped at the first leviathan fight. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m8l1b-drull_ruins2.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 
@@ -80,6 +80,10 @@ which the mission returned to this map for its ending. It cannot be reached in n
 
 ## ArenaVM status
 
+- **Played through** by the recorded route on 25 December 2026, with auto-aim and a player who can't die. In the
+  pit, each leviathan has 500 health; the Attrexian rifle takes 15 a hit. Once the last two are dead the
+  staircases at both sides of the door (`staircase1`), which the script lowers as the level starts, come up again:
+  they are the only way to the capture scene.
 - `--arena-visit-check m8l1b-drull_ruins2` (staged: the player is moved from trigger to trigger;
   not a play-through): `FindEntrance` was shown, the rebel and mortar triggers ran, and
   `cutsceneLeviathan1` played at 12 s. The check then stopped at 69 s with 6 triggers left and 3

@@ -1,0 +1,109 @@
+# m8l1a-drull_ruins2, to m8l1b-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+skip
+wait 1
+free 60
+weapon 3
+go 9204 -8952
+fire 3
+go 8580 -8952
+go 8196 -9240
+fire 6
+go 7188 -10440
+fire 6
+go 5846 -11668
+fire 6
+go 5478 -11596
+go 5024 -11400
+fire 4
+go 4650 -11264
+fire 4
+fell idryll_soldier1 idryll_soldier2 idryll_soldier3 40
+wait 22
+wait 10
+go 5096 -12188
+go 5048 -12476
+go 4880 -12788
+go 4184 -12860
+fire 2
+go 3965 -12800
+go 3600 -12700
+go 3400 -12700
+go 2856 -12412
+fire 3
+go 2184 -11932
+fire 4
+go 2416 -11904
+go 2296 -11672
+go 1936 -11416
+fire 5
+go 1752 -11336
+go 1336 -11176
+fire 5
+go 1136 -11104
+go 736 -11024
+fire 5
+go 320 -10968
+fire 5
+go 32 -10864
+go 48 -10688
+fire 5
+go 80 -10248
+go 64 -9896
+fire 4
+go -208 -9544
+go -440 -9416
+fire 4
+go -672 -9256
+go -576 -8928
+fire 4
+go -496 -8736
+go -336 -8664
+fire 3
+go 144 -8688
+go 368 -8336
+go 584 -7992
+go 808 -7616
+go 960 -7176
+fire 3
+go 1064 -6720
+go 896 -6296
+fire 6
+go 680 -5976
+go 576 -5864
+fire 5
+go 336 -5416
+go 232 -4928
+go 128 -4448
+go 8 -3952
+go 16 -3472
+fire 3
+go -120 -3000
+go -120 -2880
+go -360 -2480
+fire 5
+go -240 -2224
+go -128 -1880
+fire 5
+go 0 -1520
+go 120 -1040
+go 232 -696
+go 232 -500
+fire 8
+go 232 -232
+fire 6
+go 232 288
+fire 4
+go 288 672
+go 296 1176
+fire 4
+go 288 1432
+go 296 1848
+fire 5
+go 264 2296
+fire 4
+go 272 2840
+fire 3
+go 232 3080
+wait 2
+go 232 3456 scene
+level m8l1b-drull_ruins2

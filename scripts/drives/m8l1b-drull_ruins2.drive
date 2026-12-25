@@ -1,0 +1,115 @@
+# m8l1b-drull_ruins2, to m8l2a-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# The regulator that powers the bridge, and the bridge
+weapon 3
+go 232 -5900
+go 232 -5000
+fire 5
+go 1792 -4880
+fire 3
+go 2312 -4880
+fire 3
+go 3096 -4850
+fire 3
+go 3096 -4760
+go 3096 -4160
+fire 6
+go 3040 -4000
+weapon 1
+wait 1
+face 3026 -3944 98
+use
+hold 14
+weapon 3
+go 3096 -4160
+go 3096 -4850
+fire 3
+go 2312 -4880
+go 700 -4960
+go 488 -4945
+wait 0.3
+face 488 -4885 -6
+use
+wait 21
+go 536 -4920
+go 336 -4904
+go 296 -4408
+go 296 -4240
+go 168 -3736
+fire 4
+go 232 -3000
+fire 6
+go -168 -2560
+go -408 -2520
+fire 4
+go -408 -1680
+fire 5
+go -88 -1600
+go -8 -1000
+fire 4
+go -8 -300
+fire 4
+# Up the stairs to the bridge the mortars bring down
+weapon 3
+go 56 -48
+fire 3
+go 56 688
+fire 4
+go 56 1464
+fire 5
+go 0 1700
+go 0 1900
+go 300 1920
+go 404 1996
+fire 3
+go 652 2344
+fire 3
+go 880 2570
+go 696 2836
+go 500 3010
+fire 5
+go 232 3244
+fire 4
+go -8 3656
+fire 3
+go 0 4072
+go 0 4300
+wait 12
+free 60
+wait 3
+# The leviathans
+go -42 4000
+weapon 5
+fell leviathan1 12
+go 300 4000
+fell leviathan1 12
+go -300 4000
+fell leviathan1 12
+weapon 2
+fell leviathan1 25
+free 60
+wait 3
+weapon 5
+fell leviathan2 leviathan3 15
+go -42 4000
+fell leviathan2 leviathan3 15
+go 300 4000
+fell leviathan2 leviathan3 15
+go -300 4300
+fell leviathan2 leviathan3 15
+weapon 6
+fell leviathan2 leviathan3 1.5
+wait 0.3
+fell leviathan2 leviathan3 1.5
+wait 0.3
+weapon 2
+fell leviathan2 leviathan3 25
+# Their death raises the stairs to the door
+wait 8
+go -500 4900
+go -690 5180
+go -640 5320
+go -430 5530
+go -250 5570
+go 0 5610
+go 0 5720 scene
+level m8l2a-drull_ruins2

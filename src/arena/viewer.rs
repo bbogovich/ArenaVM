@@ -792,6 +792,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         }
         let bodies = level.world.body_colliders(feet);
         level.scene.world.set_bodies(bodies);
+        let mut fired_doors = Vec::new();
         for event in std::mem::take(&mut level.world.events) {
             match event {
                 Event::Sound(path, origin) => {
@@ -825,6 +826,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     }
                 }
                 Event::OpenDoor(model) => level.movers.open(model),
+                Event::FireDoor(model) => level.movers.fire(model, &mut fired_doors),
                 Event::CloseDoor(model) => level.movers.close(model),
                 Event::LockDoor(model, locked) => {
                     if let Some(door) = level.movers.door_mut(model) {

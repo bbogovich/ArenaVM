@@ -278,6 +278,8 @@ pub enum Event {
     Dialog(String, Vec3),
     OpenDoor(usize),
     CloseDoor(usize),
+    /// A door fired by a trigger or a script's `trigger`: it opens, or closes if it is one that does.
+    FireDoor(usize),
     LockDoor(usize, bool),
     /// A door's stay-open time (negative: stays open) and its use sound, from scripts.
     DoorWait(usize, f32),
@@ -1299,7 +1301,7 @@ impl World {
             };
             for leaf in leaves {
                 if let Some(model) = self.ents[leaf].model {
-                    self.events.push(Event::OpenDoor(model));
+                    self.events.push(Event::FireDoor(model));
                 }
             }
         }
@@ -3555,14 +3557,15 @@ impl Binding<'_> {
                 done
             }
             // `projectileattackentity ( tiki , target [, angle , life] )`: a projectile straight at
-            // the target. gamex86.dll's handler (`0x101ddfcc`) reads only the first two
-            // arguments; the angle and life scripts give do nothing.
+            // the target or, given an angle, lobbed at it (gamex86.dll `0x101ddfcc`).
             "projectileattackentity" => {
                 let Some(target) = entity_arg(world, args.get(1)).filter(|t| *t != id && !world.ents[*t].removed) else { return done };
                 let (from, to) = (world.ents[id].origin, world.middle_of(target));
                 let ahead = (to - from).normalize_or_zero();
-                if ahead != Vec3::ZERO {
-                    super::arsenal::launch(world, self.assets, &text(a), from, ahead, id);
+                match args.get(2).map(|v| float(Some(v))) {
+                    Some(angle) => super::arsenal::launch_lobbed(world, self.assets, &text(a), from, to, id, angle, args.get(3).map(|v| float(Some(v)))),
+                    None if ahead != Vec3::ZERO => super::arsenal::launch(world, self.assets, &text(a), from, ahead, id),
+                    None => {}
                 }
                 done
             }
@@ -3946,12 +3949,12 @@ mod tests {
         let a = leaf(&mut w, 3, "0");
         leaf(&mut w, 4, "0");
         w.fire(a);
-        let opened = w.events.iter().filter(|e| matches!(e, Event::OpenDoor(_))).count();
+        let opened = w.events.iter().filter(|e| matches!(e, Event::FireDoor(_))).count();
         assert_eq!(opened, 2);
         w.events.clear();
         let c = leaf(&mut w, 5, "4");
         w.fire(c);
-        assert_eq!(w.events.iter().filter(|e| matches!(e, Event::OpenDoor(_))).count(), 1, "spawnflag 4 keeps a leaf alone");
+        assert_eq!(w.events.iter().filter(|e| matches!(e, Event::FireDoor(_))).count(), 1, "spawnflag 4 keeps a leaf alone");
     }
     #[test]
     fn map_keys_notsolid_and_hide_start_a_brush_that_way() {

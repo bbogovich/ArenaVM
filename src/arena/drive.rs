@@ -16,7 +16,7 @@
 //! | `jump` | Press jump once |
 //! | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
 //! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
-//! | `shoot name… [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default) |
+//! | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
@@ -177,10 +177,12 @@ impl Drive {
     pub fn tick(&mut self, dt: f32, seen: &Seen) -> Controls {
         let mut out = Controls::default();
         self.watch_objectives(seen);
-        // A dead player leaves the game on the mission-failure screen: say so and stop, rather
+        // A dead player or a failed mission leaves the game on the failure screen: say so and stop, rather
         // than wait there looking like a stall.
-        if seen.world.player_health <= 0. && self.at < self.steps.len() {
-            println!("drive {:7.2} {} the player died during [{}] {}", seen.world.time, seen.map, self.at + 1, self.steps[self.at].0);
+        let dead = seen.world.player_health <= 0.;
+        if (dead || seen.world.mission_failed) && self.at < self.steps.len() {
+            let how = if dead { "the player died" } else { "gave up: the mission failed" };
+            println!("drive {:7.2} {} {how} during [{}] {}", seen.world.time, seen.map, self.at + 1, self.steps[self.at].0);
             self.at = self.steps.len();
             return out;
         }
@@ -316,18 +318,24 @@ impl Drive {
             Step::Shoot(names, s) => {
                 let world = seen.world;
                 let life = |id: usize| world.ents[id].actor.as_ref().map(|a| a.health).or(world.ents[id].durability);
-                let left = names
-                    .iter()
-                    .filter_map(|name| Some((name, world.ents.iter().position(|e| !e.removed && e.name == *name)?)))
-                    .filter(|&(_, id)| life(id).is_none_or(|l| l > 0.))
-                    .collect::<Vec<_>>();
+                let standing = |names: &'_ [String]| {
+                    names
+                        .iter()
+                        .filter_map(|name| Some((name.clone(), world.ents.iter().position(|e| !e.removed && e.name == *name)?)))
+                        .filter(|&(_, id)| life(id).is_none_or(|l| l > 0.))
+                        .collect::<Vec<_>>()
+                };
+                // Those after `and` are shot when none of the others can be hit, and needn't fall.
+                let (names, after) = names.split_at(names.iter().position(|n| n == "and").unwrap_or(names.len()));
+                let left = standing(names);
+                let others = standing(after);
                 let over = self.elapsed > *s;
                 if over {
-                    println!("drive: not destroyed in {s} s: {:?}", left.iter().map(|&(name, id)| (name, life(id))).collect::<Vec<_>>());
+                    println!("drive: not destroyed in {s} s: {:?}", left.iter().map(|(name, id)| (name, life(*id))).collect::<Vec<_>>());
                 }
                 out.fire_blind = true;
                 out.holds_view = true;
-                let mut shown = left.iter().filter(|(_, id)| !world.ents[*id].hidden).filter_map(|&(name, id)| {
+                let mut shown = left.iter().chain(&others).filter(|(_, id)| !world.ents[*id].hidden).filter_map(|&(ref name, id)| {
                     let to = world.aim_centre(name)?.0 - seen.eye;
                     let (yaw, pitch) = (to.y.atan2(to.x), to.z.atan2(to.truncate().length()));
                     let (yaw, pitch) = world.vehicle.as_ref().map_or((yaw, pitch), |v| v.clamp_view(yaw, pitch));
@@ -335,8 +343,20 @@ impl Drive {
                     let lands = crate::arena::script::arsenal::meets_first(world, seen.solid, seen.eye, ahead, to.length() * 1.1, id, world.player);
                     Some(((yaw, pitch), lands))
                 });
+                // `shots` after `and`: what others have in the air, the hardest hitting first.
+                let mut flying = world.flying.iter().filter(|s| s.owner != world.player && s.round.health > 0.).collect::<Vec<_>>();
+                flying.retain(|_| after.iter().any(|n| n == "shots"));
+                flying.sort_by(|a, b| b.damage.total_cmp(&a.damage).then((a.at - seen.eye).length().total_cmp(&(b.at - seen.eye).length())));
+                let incoming = flying.into_iter().find_map(|s| {
+                    let to = s.at - seen.eye;
+                    let (yaw, pitch) = (to.y.atan2(to.x), to.z.atan2(to.truncate().length()));
+                    let (yaw, pitch) = world.vehicle.as_ref().map_or((yaw, pitch), |v| v.clamp_view(yaw, pitch));
+                    let ahead = Vec3::new(yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), pitch.sin());
+                    let (clear, _) = crate::arena::script::arsenal::trace(world, seen.solid, seen.eye, ahead, to.length() * 1.1, world.player);
+                    crate::arena::script::arsenal::shot_in_the_way(world, seen.eye, ahead, clear).map(|_| ((yaw, pitch), true))
+                });
                 let first = shown.next();
-                if let Some((view, lands)) = first.filter(|(_, lands)| *lands).or_else(|| shown.find(|(_, lands)| *lands)).or(first) {
+                if let Some((view, lands)) = first.filter(|(_, lands)| *lands).or_else(|| shown.find(|(_, lands)| *lands)).or(incoming).or(first) {
                     out.face = Some(view);
                     out.fire = lands.then_some(0);
                 }

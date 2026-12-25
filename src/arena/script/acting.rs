@@ -2938,6 +2938,59 @@ mod tests {
     }
 
     #[test]
+    fn a_script_lobs_a_projectile_that_falls_and_it_goes_off_when_it_is_due() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        w.rounds.insert("models/projectile/mortar.tik".into(), Some(super::super::arsenal::Round { speed: 500., gravity: 1., ..Default::default() }));
+        let turret = w.add_named(Ent { name: "turret".into(), class: "script_model".into(), origin: vec3(0., 0., 100.), ..Default::default() });
+        w.add_named(Ent { name: "mark".into(), class: "script_origin".into(), origin: vec3(1500., -2000., -300.), ..Default::default() });
+        let words = |rest: &[f32]| [Value::Str("models/projectile/mortar.tik".into()), Value::Str("$mark".into())].into_iter().chain(rest.iter().map(|n| Value::Float(*n))).collect::<Vec<_>>();
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(turret), "projectileattackentity", &words(&[70.]));
+        let v = w.flying[0].velocity;
+        assert!((v.z / v.truncate().length() - 70f32.to_radians().tan()).abs() < 0.01, "{v:?}");
+        let mut last = Vec3::ZERO;
+        let mut high = 0f32;
+        while let Some(shot) = w.flying.first() {
+            (last, high) = (shot.at, high.max(shot.at.z));
+            w.time += 0.02;
+            super::super::arsenal::tick_flying(&mut w, &mut assets, None, 0.02);
+        }
+        assert!(high > 1000. && last.distance(vec3(1500., -2000., -300.)) < 60., "went off at {last:?}, up to {high}");
+        // A fuse of its own, before it gets there.
+        let start = w.time;
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(turret), "projectileattackentity", &words(&[70., 1.]));
+        while !w.flying.is_empty() {
+            w.time += 0.02;
+            super::super::arsenal::tick_flying(&mut w, &mut assets, None, 0.02);
+        }
+        assert!((w.time - start - 1.).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_projectile_with_health_can_be_shot_down_and_one_without_cannot() {
+        use super::super::arsenal;
+        for health in [10., 0.] {
+            let (mut w, mut assets) = world();
+            let size = (Vec3::splat(-50.), Vec3::splat(50.));
+            w.rounds.insert("models/projectile/ball.tik".into(), Some(arsenal::Round { speed: 100., health, size, ..Default::default() }));
+            let foe = w.add_named(Ent { name: "ship".into(), class: "script_model".into(), origin: vec3(1000., 0., 40.), ..Default::default() });
+            arsenal::launch(&mut w, &mut assets, "models/projectile/ball.tik", vec3(900., 30., 40.), -Vec3::X, foe);
+            let met = arsenal::shot_in_the_way(&w, vec3(0., 0., 40.), Vec3::X, 2000.);
+            assert_eq!(met.map(|(t, _)| t), (health > 0.).then_some(850.));
+            assert!(arsenal::shot_in_the_way(&w, vec3(0., 0., 40.), Vec3::X, 800.).is_none(), "something nearer takes the shot");
+            if let Some((_, shot)) = met {
+                let player = w.player;
+                arsenal::shot_down(&mut w, shot, 5., player);
+                arsenal::tick_flying(&mut w, &mut assets, None, 0.02);
+                assert_eq!(w.flying.len(), 1, "half its health is left");
+                arsenal::shot_down(&mut w, shot, 5., player);
+                arsenal::tick_flying(&mut w, &mut assets, None, 0.02);
+            }
+            assert_eq!(w.flying.len(), usize::from(health == 0.));
+        }
+    }
+
+    #[test]
     fn a_part_hangs_from_its_bone_and_one_bodys_shots_pass_its_parts() {
         let mut w = World::default();
         let mut assets = crate::assets::Assets::fixture();

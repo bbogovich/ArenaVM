@@ -150,6 +150,10 @@ pub struct Round {
     pub mark: (String, f32),
     /// It warns the characters it passes near (`notifyactors`).
     pub warns: bool,
+    /// What it takes to shoot it down (`health`), 0 for one that can't be, and the box to hit
+    /// (`setsize`).
+    pub health: f32,
+    pub size: (Vec3, Vec3),
 }
 
 pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
@@ -158,9 +162,17 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
     let found = sections(&text);
     let mut round = Round { speed: 1000., ..Round::default() };
     let mut explosion = None;
+    let (mut hurts, mut spared) = (false, false);
     for (command, args) in &found.server {
         let number = args.first().and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
         match command.as_str() {
+            "health" => round.health = number,
+            "takedamage" => hurts = true,
+            "proj_notshootable" => spared = true,
+            "setsize" => {
+                let corner = |i: usize| args.get(i).and_then(|a| crate::interaction::vector(a)).unwrap_or_default();
+                round.size = (corner(0), corner(1));
+            }
             "speed" => round.speed = number,
             "hitdamage" => round.direct = number,
             "gravity" => round.gravity = number,
@@ -171,6 +183,9 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
             "notifyactors" => round.warns = number != 0.,
             _ => {}
         }
+    }
+    if !hurts || spared {
+        round.health = 0.;
     }
     if let Some(file) = explosion {
         let file = super::fx::model_path(&file);
@@ -199,10 +214,14 @@ pub struct Flying {
     pub owner: usize,
     pub damage: f32,
     pub dies: f32,
+    /// When it goes off by itself, if it does.
+    pub goes_off: Option<f32>,
     /// Its definition draws it in flight; if not, it's drawn as a small ball.
     pub shown: bool,
     /// Whoever it was launched at has been told.
     told: bool,
+    /// What it takes yet to shoot it down.
+    health: f32,
 }
 
 #[derive(Default)]
@@ -1002,7 +1021,11 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
     let bullets = if mode.bullet { mode.bullets.max(1) } else { 1 };
     for _ in 0..bullets {
         let aim = stray(forward, mode.spread, range);
-        let (reach, who) = trace(world, solid, eye, aim, range, player);
+        let (mut reach, mut who) = trace(world, solid, eye, aim, range, player);
+        if let Some((t, shot)) = shot_in_the_way(world, eye, aim, reach).filter(|_| mode.bullet) {
+            (reach, who) = (t, None);
+            shot_down(world, shot, mode.damage, player);
+        }
         let at = eye + aim * reach;
         if who.is_some() || !shown.1 {
             shown = (at, who.is_some());
@@ -1033,6 +1056,25 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
     }
 }
 
+/// The projectile someone else sent up that a shot meets within `range`, and how far along. Those
+/// that take damage can be shot unless their definition says not (gamex86.dll `proj_NotShootable`,
+/// `0x1035c318`).
+pub fn shot_in_the_way(world: &World, from: Vec3, direction: Vec3, range: f32) -> Option<(f32, usize)> {
+    let flying = world.flying.iter().enumerate().filter(|(_, s)| s.health > 0. && s.owner != world.player);
+    let met = flying.filter_map(|(i, s)| Some((ray_box(from, direction, s.at + s.round.size.0, s.at + s.round.size.1)?, i)));
+    met.filter(|(t, _)| *t < range).min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// Shoot at a projectile in the air. Once its health is gone it goes off where it is, and what
+/// that does is whoever shot it's doing (gamex86.dll `0x1035aef8`).
+pub fn shot_down(world: &mut World, shot: usize, damage: f32, by: usize) {
+    let shot = &mut world.flying[shot];
+    shot.health -= damage;
+    if shot.health <= 0. {
+        shot.owner = by;
+    }
+}
+
 /// Which way a bullet goes: at the end of its range it may be up to `spread` units off, across and
 /// up, evenly (gamex86.dll BulletAttack `0x103543c8`).
 pub fn stray(ahead: Vec3, spread: Vec2, range: f32) -> Vec3 {
@@ -1040,6 +1082,12 @@ pub fn stray(ahead: Vec3, spread: Vec2, range: f32) -> Vec3 {
     let up = across.cross(ahead);
     let off = |amount: f32| if amount > 0. { macroquad::rand::gen_range(-amount, amount) / range.max(1.) } else { 0. };
     (ahead + across * off(spread.x) + up * off(spread.y)).normalize_or_zero()
+}
+
+/// How fast things in the air fall: the level's own gravity (gamex86.dll reads
+/// `sv_currentGravity`, `0x101de2c6`).
+fn falling(world: &World) -> f32 {
+    world.gravity.filter(|g| *g > 0.).unwrap_or(crate::movement::GRAVITY)
 }
 
 /// Send a projectile on its way at its own speed.
@@ -1069,11 +1117,43 @@ pub fn launch_at(world: &mut World, assets: &mut Assets, path: &str, from: Vec3,
         at: from,
         velocity: direction * speed.filter(|s| *s > 0.).unwrap_or(round.speed).max(1.),
         damage: round.direct,
+        health: round.health,
         round,
         owner,
         dies: time + 10.,
+        goes_off: None,
         told: false,
     });
+}
+
+/// How a thing thrown up at `angle` degrees gets from one point to another under `gravity`: the
+/// velocity it starts with and its time in the air (gamex86.dll `0x10211790`). `None` where that
+/// angle never gets there.
+pub fn lob(from: Vec3, to: Vec3, angle: f32, gravity: f32) -> Option<(Vec3, f32)> {
+    let across = (to - from).with_z(0.);
+    let rise = across.length() * angle.to_radians().tan();
+    let squared = 2. * (rise - (to.z - from.z)) / gravity;
+    (gravity > 0. && squared > 1e-4).then(|| {
+        let time = squared.sqrt();
+        ((across + Vec3::Z * rise) / time, time)
+    })
+}
+
+/// Lob a projectile at a point, going up at `angle` degrees. It goes off after `fuse` seconds, or
+/// when it's due there (gamex86.dll `0x101ddfcc`). One that doesn't fall goes straight.
+pub fn launch_lobbed(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, to: Vec3, owner: usize, angle: f32, fuse: Option<f32>) {
+    let before = world.flying.len();
+    launch(world, assets, path, from, (to - from).normalize_or_zero(), owner);
+    let (now, falls) = (world.time, falling(world));
+    let Some(shot) = world.flying.get_mut(before) else { return };
+    let way = lob(from, to, angle, shot.round.gravity * falls);
+    if let Some((velocity, _)) = way {
+        shot.velocity = velocity;
+    }
+    if let Some(time) = fuse.or(way.map(|w| w.1)) {
+        shot.goes_off = Some(now + time);
+        shot.dies = now + time + 10.;
+    }
 }
 
 /// How far ahead a projectile gives warning, how long after its launch, and how near one that
@@ -1190,9 +1270,15 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
     warn(world, solid);
     let mut flying = std::mem::take(&mut world.flying);
     let mut blasts = Vec::new();
+    let pull = falling(world);
     flying.retain_mut(|shot| {
-        shot.velocity.z -= shot.round.gravity * 800. * dt;
-        let step = shot.velocity * dt;
+        if shot.round.health > 0. && shot.health <= 0. {
+            blasts.push((shot.at, None, shot.damage, shot.round.clone(), shot.owner, None, shot.velocity.normalize_or_zero()));
+            return false;
+        }
+        let falls = shot.round.gravity * pull * dt;
+        let step = (shot.velocity - Vec3::Z * falls * 0.5) * dt;
+        shot.velocity.z -= falls;
         let length = step.length();
         let direction = step.normalize_or_zero();
         let (mut reach, mut who) = trace(world, solid, shot.at, direction, length.max(1.), shot.owner);
@@ -1207,6 +1293,10 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
             return false;
         }
         shot.at += step;
+        if shot.goes_off.is_some_and(|t| t <= now) {
+            blasts.push((shot.at, None, shot.damage, shot.round.clone(), shot.owner, None, direction));
+            return false;
+        }
         now < shot.dies
     });
     world.flying = flying;

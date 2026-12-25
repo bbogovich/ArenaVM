@@ -6,7 +6,7 @@
 | Reached from | [`m7l2a-attrexian_colony`](m7l2a-attrexian_colony.md), through the factory entrance |
 | Leads to | [`m7l2c-attrexian_colony`](m7l2c-attrexian_colony.md), from the factory's upper level |
 | Script | `maps/m7l2b-attrexian_colony.scr`, with `global_weld`, `global_tricorderRoute`, `global_flyin` and `global_archetype` |
-| ArenaVM status | `--arena-visit-check` reaches the exit, but the lift-power puzzle, the welding and several death-triggered events were not exercised. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/m7l2b-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 
@@ -64,14 +64,15 @@ fly-in launchers.
 
 - `--arena-visit-check m7l2b-attrexian_colony` (a staged check, not a play-through) completed
   **EnterFactory**, showed **ExploreFactory**, walked through the floors, the wounded-engineer
-  cinematic (about 40 s) and the gas chamber triggers, and reached the exit at 80 s. **RestoreLiftPower**
-  was never shown: the check does not solve puzzle objects, and it moves the player between triggers
-  rather than riding the lift.
+  cinematic (about 40 s) and the gas chamber triggers, and reached the exit at 80 s.
 - The tricorder route puzzle is one of the minigames ArenaVM replaces with holding F.
-- Damage-type requirements (`addrequireddamagemod`) are not acted on, so the weld panels would take
-  any damage. Whether the welding itself works was not checked.
-- The engineer's and the crushed aliens' death threads are set with script `killthread` calls, which
-  ArenaVM ignores, so only the first alien comes to the piston.
+- Played through by the recorded route on 25 December 2026, 3 of 3, with auto-aim and a player who can't
+  die (hurt 824 to 1073): the flame corridor, the lift power, the basement, the lift shaft, the pistons
+  and catwalk, the third-floor ambush, the gas chamber and the exit. The phaser welds the three leaks and
+  the doors unlock.
+- The walk past the second-floor pistons is along the narrow ledge beside them, with four jumps; the last
+  gap is over a deadly pit.
+- The route leaves the basher that comes out of the lift shaft on the third floor alive.
 - Not tested by hand.
 
 ## Sources
