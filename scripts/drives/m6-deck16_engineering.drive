@@ -1,0 +1,92 @@
+# m6-deck16_engineering, from the ladder shaft to the turbolift. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+wait 3
+free 60
+climb -3342 -2235 20
+go -3304 -2050
+weapon 3
+go -3304 -1700
+face -3304 -1600 60
+use
+wait 1.5
+go -3304 -1600
+# Round the first corner to the corridor's door
+go -3420 -1560
+go -3480 -1530
+go -3510 -1440
+go -3480 -1370
+go -3480 -1150
+go -3300 -1088
+go -3140 -1088
+face -3000 -1088 60
+use
+wait 1.5
+go -2992 -1096
+fire 8
+# Under and through the wreckage
+go -2700 -1096
+fire 4
+go -2416 -1000
+go -2440 -600
+# The blast door is shut: round by the left side door
+go -2800 -600
+go -2960 -540
+go -3060 -450
+go -3090 -330
+go -3070 -230
+wait 1
+go -2990 -130
+go -2900 -60
+go -2740 64
+# Barclay calls Munro over; walking up to him starts the bombers
+wait 15
+go -2600 -60
+go -2500 -180
+go -2430 -200
+wait 3
+free 60
+# Five waves, round the core. The burst rifle, as the spreading shots of weapon 3 hit the core too, and
+# 100 damage to it fails the level.
+weapon 4
+wait 1
+loop
+shoot idryllBomberA idryllBomberB idryllDefender 6
+go -2600 -60
+go -2740 64
+shoot idryllBomberA idryllBomberB idryllDefender 6
+go -2760 200
+shoot idryllBomberA idryllBomberB idryllDefender 6
+go -2740 64
+go -2090 64
+shoot idryllBomberA idryllBomberB idryllDefender 6
+go -2070 200
+shoot idryllBomberA idryllBomberB idryllDefender 6
+go -2090 64
+go -2230 -60
+go -2430 -200
+again PreventBombs
+# The power puzzle, held through with the tricorder. Left too long, the core has to be ejected instead.
+wait 14
+go -2230 -60
+go -2430 -200
+weapon 1
+wait 1
+face -2415 -87 75
+wait 0.5
+hold 8
+wait 22
+# By the right side door to the turbolift
+go -2230 -60
+go -1900 -90
+go -1840 -120
+wait 1
+go -1740 -225
+go -1690 -290
+go -1640 -400
+go -1520 -450
+go -1400 -560
+wait 1
+go -1310 -505
+go -1268 -440
+face -1303 -392 80
+use
+level m6-deck1_bridge_redalert

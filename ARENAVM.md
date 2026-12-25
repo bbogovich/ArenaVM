@@ -135,6 +135,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # no scene holds the player), level, tp, report [lines],
                                                     # leap x y [fire] (jump and steer down onto a point),
                                                     # shoot <targetname>… [s] (whichever shows, until all are destroyed),
+                                                    # fight <targetname> x y z [r] (fire until a door or such is there),
+                                                    # fell <targetname…> [s] (fire until they are dead),
+                                                    # loop … again <objective> (repeat until it is done),
                                                     # save <name> (for ARENAVM_LOAD); @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step, or as soon as the player dies (see src/arena/drive.rs). With
@@ -234,8 +237,9 @@ and stops.
   keep the kept levels; any other change of map (the menu, a developer key) drops them.
 - Vertex-animated props stop people as a box around their resting mesh, so awkward shapes block more
   than they appear to; shots and sight meet only the mesh. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
-  `notsolid` on spawning (effect emitters) isn't solid; otherwise its `setsize` isn't used, as it
-  doesn't match its mesh.
+  `notsolid` on spawning (effect emitters) isn't solid, nor is a `script_model` or `script_object` with
+  spawn flag 1. Surfaces the definition hides (`+nodraw`) don't count. Its `setsize` isn't used,
+  though the original uses it for people where there is one.
 - Lip-sync: a `.lip` row's mouth shape is held at full weight until the next one, each shape
   easing in at 14 a second (assumed). Shape offsets are in the frame of the bone each vertex is
   weighted to, as the mesh's own offsets are. An expression a line names (`exp_Laugh`) lasts until

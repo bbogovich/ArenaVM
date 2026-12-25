@@ -6,7 +6,7 @@
 | Reached from | [`m6l0-attack`](m6l0-attack.md) |
 | Leads to | [`m6-deck16_engineering`](m6-deck16_engineering.md), from the Jefferies tube behind sickbay |
 | Script | `maps/m6-deck8_redalert.scr`, with `global_tricorderMod`, `global_archetype` and `maps/m6/m6-idrylldialog.scr` |
-| ArenaVM status | `--arena-visit-check` reaches the exit, but only because script-spawned enemies never appear. Several scripted fights depend on commands ArenaVM ignores; see below. |
+| ArenaVM status | Plays from start to exit by a recorded route with a player who can't die. See below. |
 
 ## What happens
 
@@ -68,22 +68,14 @@ Enemies: Idryll boarders, `char/idryll-m6-rebel-{rifle,pistol}-{shield,noshield}
 
 ## ArenaVM status
 
-- `--arena-visit-check m6-deck8_redalert` (a staged check, not a play-through) reached the exit at
-  31 s. **RepelInvaders** and **AssistKorban** were shown; **AssistKorban** was never completed.
-  **AssistJurot** was marked done 0.2 s after the check entered sickbay, without having been shown.
-- Why: `spawnnow` is not implemented and returns nothing, so every wave in sickbay falls straight
-  through to the next and the fight ends at once. The same applies to the Tuvok replacements, the
-  cargo-bay floor and ladder spawns.
-- Script-set death threads are ignored. A call such as `$doomedIdryll1.killthread( "..." )` does
-  nothing in ArenaVM (only a `killthread` key in the entity lump is honoured). This level relies on
-  it in the Tuvok hallway (`tuvokIdryllDeath1`/`2`) and to start the cargo bay
-  (`seqMainCargoBay_RealStart`). The script suggests that in play Tuvok never opens his door and
-  Korban never reaches his panel, so **AssistKorban**, the cargo-bay forcefields and Korban's
-  Jefferies tube never happen. Whether the cargo bay is on the only route to sickbay was not checked.
-- `groupdeaththread` and `setspawngroupdeaththread` are not acted on, so the second armoury wave
-  never comes.
-- `deactivate`, `followcombatrange` and `ai_off` (as an AI command) are counted as not implemented.
-- Not tested by hand.
+- `scripts/drives/m6-deck8_redalert.drive` plays the level from the transporter room to main engineering through the
+  real loop, with a player who can't die (December 2026, 4 of 4 seeds). All four objectives are shown, and
+  **AssistKorban** and **AssistJurot** completed. A player who can die falls in the cargo bay with this route; it
+  hasn't been played by hand.
+- Korban opens his tube, Tuvok his door and Jurot hers once their attackers are dead. The doors then need Use.
+- **Open:** one of Tuvok's second pair killed within 0.05 s of beaming in isn't counted by the script (see
+  `KNOWN_ISSUES.md`), and he never opens the door. The route holds its fire as they arrive.
+- The plasma leak in Korban's tube, at (-11644, 485), costs a player who doesn't time it about 60 health.
 
 ## Sources
 

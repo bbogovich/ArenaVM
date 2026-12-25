@@ -1,0 +1,159 @@
+# m6-deck8_redalert, from the transporter room to main engineering. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1:
+# a player who can die falls in the cargo bay.
+wait 3
+free 60
+weapon 3
+wait 1
+# The first hallway, and its two Idryll
+go -9880 -1440
+go -10070 -1440
+fire 3
+go -10070 -1008
+fire 4
+go -10090 -704
+fire 3
+# The breach pulls at whoever stops; north-east of this line it kills.
+go -10200 -440
+go -10330 -290
+go -10440 -180
+go -10560 -90
+go -10650 -20
+fire 3
+go -11008 -20
+go -11008 300
+# The cargo bay: the wounded one's death starts the fight
+go -11008 420
+wait 1
+go -11008 640
+fire 6
+go -11130 1000
+fire 10
+go -11130 1330
+fire 10
+# Round the crates and up the ladder to the catwalk
+go -10850 1360
+go -10850 1620
+fire 4
+go -11060 1720
+go -11060 1850
+go -11232 1864
+climb -11232 1892 290
+go -11160 1800
+fire 4
+go -10760 1770
+fire 3
+go -10744 1660
+go -10744 1400
+fire 3
+go -10800 1250
+fire 3
+go -10960 1250
+fire 5
+go -11200 1250
+fire 5
+go -11400 1240
+# Korban opens his tube once they are all dead; its inner doors open to Use.
+fight korban_jtubedoor -11636 978 372 20
+go -11405 1060
+go -11520 1020
+go -11636 1010
+face -11636 900 300
+use
+wait 1.5
+go -11636 900 crouch
+go -11636 610 crouch
+face -11636 500 300
+use
+wait 1.5
+go -11645 470 crouch
+wait 2
+go -11700 428 crouch
+go -12000 428 crouch
+go -12080 400 crouch
+climb -12098 388 290
+go -12066 340 crouch
+face -12066 200 300
+use
+wait 1.5
+go -12066 250 crouch
+go -12066 -100 crouch
+go -12076 -186 crouch
+face -12200 -186 300
+use
+wait 1.5
+go -12240 -186 crouch
+wait 3
+go -12420 -186 crouch
+go -12640 -186 crouch
+# Tuvok's hallway: two attackers, and one more for each 5 s after it dies. Hold fire then: one killed
+# within 0.05 s of arriving isn't counted by the script, and Tuvok waits for ever.
+go -12640 -130 crouch
+go -12640 -60
+wait 2
+go -12700 -40
+go -12960 -40
+fell tuvokHallCover1 8
+go -13200 -60
+fell tuvokHallCover1 15
+wait 6
+fell tuvokIdryllDeath1B 15
+go -13400 -80
+fell tuvokHallCover2 5
+go -13560 -120
+fell tuvokHallCover2 10
+wait 6
+fell tuvokIdryllDeath2B 15
+go -13440 -60
+# Tuvok opens the panel, then the door
+fight tuvok_jtube_doorup -13557 -193 101 3
+wait 6
+go -13508 -150
+face -13508 -300 60
+use
+wait 1.5
+go -13508 -400
+go -13508 -780
+# The armoury, and the hall to sickbay
+go -13200 -805
+go -12990 -805
+fire 3
+go -12870 -805
+face -12700 -805 60
+use
+wait 1.5
+go -12700 -805
+fire 3
+go -12560 -900
+go -12560 -1100
+fire 3
+go -12360 -1100
+go -12280 -1320
+fire 3
+go -12180 -1312
+face -12000 -1312 60
+use
+wait 1.5
+go -12060 -1312
+fire 3
+go -12020 -1190
+fire 8
+go -11900 -1184
+go -11780 -1184
+fire 4
+# Sickbay: three waves of two
+go -11440 -1187
+# Jurot opens the tube to engineering when they are dead
+fight doorSickbayJTube -11157 -1450 102 6
+wait 1
+go -11200 -1250
+go -11200 -1440
+face -11100 -1440 60
+use
+wait 1.5
+go -11060 -1440 crouch
+go -10910 -1440 crouch
+face -10800 -1440 60
+use
+wait 1.5
+go -10800 -1432 crouch scene
+level m6-deck16_engineering

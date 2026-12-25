@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck8_redalert`](m6-deck8_redalert.md), through the Jefferies tube from sickbay |
 | Leads to | [`m6-deck1_bridge_redalert`](m6-deck1_bridge_redalert.md), by the turbolift once the warp core is safe |
 | Script | `maps/m6-deck16_engineering.scr`, with `global_spawnWave`, `global_array`, `global_tricorderMod`, `global_tricorderKeypad`, `global_tricorderRoute`, `global_cinematicFX` and `maps/m6/m6-deck16_dialog.scr` |
-| ArenaVM status | Not playable through. The start is a ledge above a ladder shaft, and the warp-core fight depends on spawning that ArenaVM does not do. |
+| ArenaVM status | Plays from start to exit by a recorded route with a player who can't die. See below. |
 
 ## What happens
 
@@ -23,7 +23,7 @@ start.
    beam in and plant a bomb. Then **ClearEngineering** and **PreventBombs** start, with a warp-core
    temperature bar on the HUD (`warpCoreTemp`). Five waves (`WCORE_BOMB_WAVES`) each bring two
    bombers, who run to bomb positions, and defenders who cover them. Destroyed equipment heats the
-   core faster; destroying more than six objects yourself (`handleDestructivePlayer`) blows it.
+   core faster. Before the bomb run, destroying more than six objects yourself (`handleDestructivePlayer`) blows it.
 4. **Area secure** (`puzzleWarpCore_AreaSecure`). The crew comes back and the blast door opens.
    **ReRoutePower** asks Munro to use the tricorder on an energy panel (`brushTricorderPanel1`, a
    route puzzle) to bleed energy from the core.
@@ -64,30 +64,15 @@ calls it.
 
 ## ArenaVM status
 
-**The start.** `--arena-walk-check` reports this map as the one that leaves the map while walking:
-from feet at (-3402, -2212, 266) the check walks east for two seconds and ends at
-(-3315, -2223, 205), not on the ground, ten seconds later. That walk takes the player off the
-start ledge into the ladder shaft. Two `--arena-path-check` runs dropped from the same spot
-((-3315, -2223, 205) and (-3342, -2225, 250)) fall to the deck floor at z 10 with no damage, so the
-shaft has a floor; why the walk check stays at 205 was not established. The walk check runs without
-the level script and without ladders. In the game proper the ladder is the way down: once the body
-is within reach of the ladder volume, ArenaVM holds the player still unless they push forward, and
-looking down while pushing climbs down (`src/arena/viewer.rs`). Climbing up the same ladder from the
-bottom was checked with `--arena-path-check ... climb` and reaches z 338. Climbing down by hand has
-not been checked.
-
-**The fight.** Bombers and defenders are spawned with `spawnNow`, which ArenaVM does not implement.
-`bomberSpawnWave_SpawnBomber` retries every 0.1 s until a bomber appears, so no wave ever arrives or
-dies, `puzzleWarpCore_AreaSecure` is never reached, and the script suggests the warp-core timer then
-runs to meltdown and fails the mission. `groupDeathThread`, which the waves also use, is not acted on
-either. The two tricorder puzzles are minigames that ArenaVM replaces with holding F.
-
-**Checks.**
-
-- `--arena-visit-check m6-deck16_engineering` (a staged check, not a play-through) stopped at 63 s
-  with 55 triggers left and no threads waiting. It showed **RepelInvaders** and **GetToEngineering**,
-  passed the turbolift (which refused, as it should), then kept visiting `damageObjects_*` triggers;
-  repeats of the same thread name do not count as progress, so it gave up before reaching Barclay.
+- `scripts/drives/m6-deck16_engineering.drive` plays the level from the ladder shaft to the turbolift through the
+  real loop, with a player who can't die (December 2026, 4 of 4 seeds). The waves of bombers and defenders arrive,
+  clearing them completes **ClearEngineering** and **PreventBombs**, and the power puzzle (held through with the
+  tricorder) completes **ReRoutePower**. A player who can die falls as the waves begin with this route.
+- Taking too long over the power puzzle (about 90 s after the area was secure, in two runs) brings the
+  **EjectWarpCore** branch, as the script means it to. Ejecting the core hasn't been tried.
+- The core itself can be shot: each of `triggerWarpCore_Top`, `_Middle` and `_Bottom` has 100 health, and
+  destroying one blows the core. Weapon 3's spreading shots do it by accident, and so do enemies firing at a
+  player who stands in front of it.
 - `openportal` and `canshakecamera` are counted as not implemented.
 - Not tested by hand.
 

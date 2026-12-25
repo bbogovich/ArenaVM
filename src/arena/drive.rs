@@ -5,7 +5,7 @@
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
 //! | `face x y z` | Turn to look at the point |
 //! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
@@ -17,10 +17,13 @@
 //! | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
 //! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
 //! | `shoot name… [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default) |
+//! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
 //! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round (at most 60 s) |
+//! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
+//! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s) |
@@ -31,6 +34,8 @@
 use macroquad::math::{vec2, Vec2, Vec3};
 
 enum Step {
+    Loop,
+    Again(String),
     Go(Vec2, Option<f32>, Gait, bool),
     Face(Vec3),
     Aim(String),
@@ -42,11 +47,13 @@ enum Step {
     Jump,
     Leap(Vec2, bool),
     Shoot(Vec<String>, f32),
+    Fell(Vec<String>, f32),
     Fire(f32, u8, bool, bool),
     Weapon(usize),
     Wait(f32),
     Off(String),
     Until(String, Vec3, f32),
+    Fight(String, Vec3, f32),
     Free(f32),
     Skip,
     Level(String),
@@ -113,6 +120,10 @@ pub struct Drive {
     /// The trigger an `off` waits for has been seen on; what an `until` waits for, away; whoever
     /// makes a `leap`, off the ground.
     was_on: bool,
+    /// Rounds of the `loop` under way.
+    rounds: u32,
+    /// The level the step under way began in.
+    began_in: String,
     /// Getting past what holds the player up in a `go`.
     stuck_from: Vec3,
     stuck_clock: f32,
@@ -153,7 +164,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -175,6 +186,7 @@ impl Drive {
         let where_ = seen.feet.map_or("flying".to_owned(), |f| format!("{:.0} {:.0} {:.0}", f.x, f.y, f.z));
         if !self.started {
             self.started = true;
+            self.began_in = seen.map.to_string();
             println!("drive {:7.2} {} [{}] {text}  (feet {where_})", seen.world.time, seen.map, self.at + 1);
         }
         self.elapsed += dt;
@@ -185,7 +197,7 @@ impl Drive {
             Step::Go(goal, height, gait, until_scene) => match seen.feet {
                 Some(feet) => {
                     let to = *goal - feet.truncate();
-                    if to.length() < 20. || (*until_scene && seen.frozen) {
+                    if to.length() < 20. || (*until_scene && (seen.frozen || *seen.map != *self.began_in)) {
                         true
                     } else if self.free > 30. {
                         println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
@@ -320,6 +332,16 @@ impl Drive {
                 }
                 over || left.is_empty()
             }
+            Step::Fell(names, s) => {
+                let lives = |e: &super::script::world::Ent| !e.removed && e.actor.as_ref().map(|a| a.health).or(e.durability).is_none_or(|l| l > 0.);
+                let left = seen.world.ents.iter().filter(|e| names.contains(&e.name) && lives(e)).map(|e| &e.name).collect::<Vec<_>>();
+                let over = self.elapsed > *s;
+                if over && !left.is_empty() {
+                    println!("drive: still standing after {s} s: {left:?}");
+                }
+                out.fire = (!left.is_empty()).then_some(0);
+                over || left.is_empty()
+            }
             Step::Fire(s, mode, crouch, blind) => {
                 out.fire = Some(*mode);
                 out.fire_blind = *blind;
@@ -331,6 +353,22 @@ impl Drive {
                 true
             }
             Step::Wait(s) => self.elapsed >= *s,
+            Step::Loop => {
+                self.rounds = 0;
+                true
+            }
+            Step::Again(objective) => {
+                self.rounds += 1;
+                let reached = self.objectives.iter().any(|(name, _, done)| *done && name.eq_ignore_ascii_case(objective));
+                let start = self.steps[..self.at].iter().rposition(|(_, s)| matches!(s, Step::Loop));
+                match start {
+                    _ if reached => (),
+                    Some(_) if self.rounds >= 40 => println!("drive: '{objective}' isn't done after 40 rounds"),
+                    Some(start) => self.at = start,
+                    None => println!("drive: no loop to go back to"),
+                }
+                true
+            }
             Step::Off(name) => {
                 let on = seen.world.trigger_on(name);
                 self.was_on |= on == Some(true);
@@ -350,6 +388,15 @@ impl Drive {
                     println!("drive: '{name}' {}", if over { "didn't come in 60 s" } else { "isn't there" });
                 }
                 missing || over || (self.was_on && there)
+            }
+            Step::Fight(name, at, r) => {
+                out.fire = Some(0);
+                let there = seen.world.ents.iter().any(|e| !e.removed && e.name == *name && e.origin.distance(*at) <= *r);
+                let over = self.elapsed > 120.;
+                if over && !there {
+                    println!("drive: '{name}' didn't come in 120 s of fighting");
+                }
+                there || over
             }
             Step::Skip => {
                 if !seen.world.skip_thread.is_empty() && (seen.world.cinematic || seen.world.frozen) {
@@ -507,7 +554,7 @@ fn parse(line: &str) -> Option<Step> {
         "crouch" => Step::Crouch(n(1)?),
         "jump" => Step::Jump,
         "leap" => Step::Leap(vec2(n(1)?, n(2)?), words.contains(&"fire")),
-        "shoot" => {
+        "shoot" | "fell" => {
             let (seconds, names) = match words.last()?.parse::<f32>() {
                 Ok(s) => (s, &words[1..words.len() - 1]),
                 Err(_) => (60., &words[1..]),
@@ -515,13 +562,17 @@ fn parse(line: &str) -> Option<Step> {
             if names.is_empty() {
                 return None;
             }
-            Step::Shoot(names.iter().map(|n| n.trim_start_matches('$').to_lowercase()).collect(), seconds)
+            let names = names.iter().map(|n| n.trim_start_matches('$').to_lowercase()).collect();
+            if words[0] == "fell" { Step::Fell(names, seconds) } else { Step::Shoot(names, seconds) }
         }
         "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), words.contains(&"blind")),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
+        "loop" => Step::Loop,
+        "again" => Step::Again(words.get(1)?.to_string()),
         "off" => Step::Off(words.get(1)?.to_string()),
         "until" => Step::Until(words.get(1)?.to_lowercase(), point(2)?, n(5).unwrap_or(16.)),
+        "fight" => Step::Fight(words.get(1)?.trim_start_matches('$').to_lowercase(), point(2)?, n(5).unwrap_or(16.)),
         "skip" => Step::Skip,
         "free" => Step::Free(n(1).unwrap_or(240.)),
         "level" => Step::Level(words.get(1)?.to_string()),
@@ -558,9 +609,23 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_ends_on_a_named_objective() {
+        assert!(matches!(parse("loop"), Some(Step::Loop)));
+        assert!(matches!(parse("again PreventBombs"), Some(Step::Again(o)) if o == "PreventBombs"));
+        assert!(parse("again").is_none());
+    }
+
+    #[test]
+    fn a_fight_step_reads_what_ends_it() {
+        assert!(matches!(parse("fight $Tube_Door 1 2 3 8"), Some(Step::Fight(name, at, r)) if name == "tube_door" && at == Vec3::new(1., 2., 3.) && r == 8.));
+        assert!(parse("fight door").is_none());
+    }
+
+    #[test]
     fn a_shoot_step_reads_its_names_and_time() {
         assert!(matches!(parse("shoot $Weapons engines 90"), Some(Step::Shoot(names, s)) if names == ["weapons", "engines"] && s == 90.));
         assert!(matches!(parse("shoot node2"), Some(Step::Shoot(names, s)) if names == ["node2"] && s == 60.));
         assert!(parse("shoot 90").is_none() && parse("shoot").is_none());
+        assert!(matches!(parse("fell $Guard1 guard2 20"), Some(Step::Fell(names, s)) if names == ["guard1", "guard2"] && s == 20.));
     }
 }
