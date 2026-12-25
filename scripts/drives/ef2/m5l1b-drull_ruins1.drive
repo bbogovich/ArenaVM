@@ -1,7 +1,8 @@
 # m5l1b-drull_ruins1: the ruins, the city and its queen, to m5l2a. Needs ARENAVM_AIM=1.
-# The queen beats this player, who only sidesteps (465 of her 2000 left at best): give ARENAVM_GOD=1 to reach m5l2a.
-# Up to her it plays without (3 of 3, December 2026).
+# With a player who can die, the queen included: 4 of 4 (25 December 2026).
 # Down through the ruins, and through the weak wall
+dodge 80
+wary
 free 40
 weapon 2
 go -448 1840

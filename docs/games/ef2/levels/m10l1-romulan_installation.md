@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck8`](ent-deck8.md) during the seventh Enterprise visit: `maps/igm7/ent-deck8-mission7.scr` (`stevensonDialog7_10`) changes level here and sets `game.globalMissionEnterprise` to 8 |
 | Leads to | [`m10l2a-romulan_installation`](m10l2a-romulan_installation.md), when the second exit door is used (`openSecondExitDoor`) |
 | Script | `maps/m10l1-romulan_installation.scr`, with `maps/m10/m10_common.scr`, `m10_searchlight.scr`, `m10_doors.scr`, `m10l1_dialog.scr`, `maps/m11/m11_groupspawn.scr` and global scripts (tricorder puzzles, archetypes, sound panning) |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (25 December 2026). |
 
 ## What happens
 
@@ -75,8 +75,8 @@ trivia questions for the commander (`commanderBranchDialog1..3`), but no script 
 - `scripts/drives/ef2/m10l1-romulan_installation.drive` plays the whole level through the real game loop: the ledge
   round the gorge, both gate guards, the searchlight yard, Khoal's credentials, the security station, the
   keypad, the informant (scene skipped), the comm station and both exit doors. 2 of 2 plays with a player who
-  can't die reached `m10l2a`. One who can fell 3 of 3 between the comm station and the exit, where the alarm
-  turns every guard hostile; up to there nobody shoots.
+  can't die reached `m10l2a`. The alarm after the comm station turns every guard hostile (up to there nobody
+  shoots): one who can die has to stop and shoot them there, and then comes through unhurt.
 - The searchlights each follow their own loop at a fixed pace, so the yard is a matter of timing. The route
   waits for `searchlight1` at its south-west corner, 68 s into the level.
 - The keypad's own game (`tri_keypad`) does not run; holding the tricorder on it for 5 s solves it (see

@@ -5,7 +5,7 @@
 | Maps | 4, played in a fixed order |
 | Reached from | [`m7l2c-attrexian_colony`](m7l2c-attrexian_colony.md), the end of Mission 7 |
 | Leads to | [`ent-deck8`](ent-deck8.md), the sixth Enterprise visit (`game.globalMissionEnterprise` 6) |
-| ArenaVM status | All four play through from start to exit by recorded routes, with a player who can't die (25 December 2026). |
+| ArenaVM status | All four play through from start to exit by recorded routes (25 December 2026). A player who can die survives `m8l1b` and `m8l2a`, not yet `m8l1a` or `m8l2b`. |
 
 ## Maps in order
 

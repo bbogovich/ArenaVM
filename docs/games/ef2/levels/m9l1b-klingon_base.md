@@ -6,7 +6,7 @@
 | Reached from | [`m9l1a-klingon_base`](m9l1a-klingon_base.md), arriving at the `info_player_start` named `m9l1a-to-m9l1b` (2208, 1504, 272) |
 | Leads to | [`m9l2-klingon_base`](m9l2-klingon_base.md), through the map's `trigger_changelevel` at (-1744, 1504, -776) with spawn spot `m9l1b-to-m9l2` |
 | Script | `maps/m9l1b-klingon_base.scr`, with global scripts for loadout, maths and accelerated movement |
-| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m9l1b-klingon_base.drive`, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m9l1b-klingon_base.drive`, with a player who can die (25 December 2026). |
 
 ## What happens
 

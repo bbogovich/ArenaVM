@@ -65,7 +65,8 @@ calls it.
 ## ArenaVM status
 
 - `scripts/drives/ef2/m6-deck16_engineering.drive` plays the level from the ladder shaft to the turbolift through the
-  real loop, with a player who can die (25 December 2026, 4 of 4 seeds, taking 48 to 93 damage in all). The waves of bombers and defenders arrive,
+  real loop, with a player who can die (25 December 2026, 7 of 8 seeds, stopping at the health console at
+  (-3306, -912) before the core; without that stop 5 of 10). The waves of bombers and defenders arrive,
   clearing them completes **ClearEngineering** and **PreventBombs**, and the power puzzle (held through with the
   tricorder) completes **ReRoutePower**. What keeps the player alive is stopping to fight whoever shows (`wary`) and stepping out of the way
   of shots (`dodge`).
@@ -76,7 +77,9 @@ calls it.
   **EjectWarpCore** branch, as the script means it to. Ejecting the core hasn't been tried.
 - The core itself can be shot: each of `triggerWarpCore_Top`, `_Middle` and `_Bottom` has 100 health, and
   destroying one blows the core. Weapon 3's spreading shots do it by accident, and so do enemies firing at a
-  player who stands in front of it.
+  player who stands in front of it. Shooting up more than six other pieces of equipment blows it as well
+  (`handleDestructivePlayer`). 2 plays of 18 ended in a failed mission with the player alive; which of these it was
+  wasn't traced.
 - `openportal` and `canshakecamera` are counted as not implemented.
 - Not tested by hand.
 

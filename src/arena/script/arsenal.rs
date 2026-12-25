@@ -452,19 +452,22 @@ impl Arsenal {
         }
     }
     /// Out of ammunition for good, clip and pool both: the slot of the next weapon that can still
-    /// fire, one that refills itself last. None while the weapon out can fire, or refills itself.
+    /// fire. None while the weapon out can fire, or refills itself.
     pub fn spare(&self) -> Option<usize> {
+        let mode = &self.weapon()?.modes[0];
+        let spent = mode.required > 0 && !mode.ammo.is_empty() && mode.regen <= 0. && !self.has_shot(self.weapon()?);
+        if spent { self.next_gun() } else { None }
+    }
+    /// A shot left, in the clip or in the pool.
+    fn has_shot(&self, w: &PlayerWeapon) -> bool {
+        let mode = &w.modes[0];
+        self.clips.get(&w.name).copied().unwrap_or(0) + self.ammo.get(&mode.ammo).copied().unwrap_or(0) >= mode.required
+    }
+    /// The slot of the next weapon after this one that can fire, one that refills itself last.
+    pub fn next_gun(&self) -> Option<usize> {
         let at = self.current?;
-        let left = |w: &PlayerWeapon| {
-            let mode = &w.modes[0];
-            self.clips.get(&w.name).copied().unwrap_or(0) + self.ammo.get(&mode.ammo).copied().unwrap_or(0) >= mode.required
-        };
-        let paid = |w: &PlayerWeapon| w.modes[0].required > 0 && !w.modes[0].ammo.is_empty();
-        let now = self.weapons.get(at)?;
-        if !paid(now) || now.modes[0].regen > 0. || left(now) {
-            return None;
-        }
-        let others = || (1..self.weapons.len()).map(|by| (at + by) % self.weapons.len()).filter(|&s| paid(&self.weapons[s]) && left(&self.weapons[s]));
+        let fires = |w: &PlayerWeapon| w.modes[0].required > 0 && !w.modes[0].ammo.is_empty() && self.has_shot(w);
+        let others = || (1..self.weapons.len()).map(|by| (at + by) % self.weapons.len()).filter(|&s| fires(&self.weapons[s]));
         others().find(|&s| self.weapons[s].modes[0].regen <= 0.).or_else(|| others().next())
     }
     fn can_pay(&self, mode: &Mode) -> bool {
@@ -1188,7 +1191,7 @@ pub fn stray(ahead: Vec3, spread: Vec2, range: f32) -> Vec3 {
 
 /// How fast things in the air fall: the level's own gravity (gamex86.dll reads
 /// `sv_currentGravity`, `0x101de2c6`).
-fn falling(world: &World) -> f32 {
+pub fn falling(world: &World) -> f32 {
     world.gravity.filter(|g| *g > 0.).unwrap_or(crate::movement::GRAVITY)
 }
 
@@ -1695,6 +1698,11 @@ mod tests {
         a.current = Some(0);
         a.ammo.insert("phaser".into(), 0);
         assert_eq!(a.spare(), None, "it refills itself");
+        // A tool is never spent, but there is a gun to draw instead of it.
+        a.weapons.push(Rc::new(PlayerWeapon { name: "tricorder".into(), tool: true, ..Default::default() }));
+        a.current = Some(4);
+        a.ammo.insert("rifle".into(), 5);
+        assert_eq!((a.spare(), a.next_gun()), (None, Some(3)));
     }
 
     #[test]

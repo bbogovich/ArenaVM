@@ -18,8 +18,8 @@
 //! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
 //! | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
-//! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
-//! | `wary [r]` | From here on, stop on a `go` or in a `wait` to shoot (and dodge) while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Not between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
+//! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
+//! | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console within 320 units and back. Not between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
@@ -28,7 +28,7 @@
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
-//! | `level name` | Wait until that level has loaded (at most 300 s) |
+//! | `level name` | Wait until that level has loaded (at most 300 s). Reached early, the steps before it are passed over |
 //! | `report [n]` | Print the debug dump's first n lines (12) |
 //! | `press name` | Work that button on the screen in front, as a click would |
 //! | `thread name` | Start that script thread, to see what a level does without playing up to it |
@@ -143,6 +143,11 @@ pub struct Drive {
     /// How far a step that shoots may stray to `dodge`, and where it began.
     dodge: f32,
     stand: Option<Vec2>,
+    /// On the way to a console and back, and when each was last gone to.
+    errand: Option<Errand>,
+    called: BTreeMap<usize, f32>,
+    /// The tool put away for a fight.
+    tool: Option<usize>,
     /// Where to go back to before walking on, after dodging away from there, and how long that may take.
     home: Option<(Vec2, f32)>,
     /// How near an enemy stops a `wary` player; the one being fought with its health and for how
@@ -183,7 +188,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, home: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, home: None, errand: None, called: BTreeMap::new(), tool: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -241,10 +246,33 @@ impl Drive {
                 let stand = self.stand_at(feet);
                 out.wish = self.evade(seen, feet, stand);
                 out.fire = Some(0);
+                // Nobody fights with a tricorder: draw a gun, and take the tool out again after.
+                let arsenal = &seen.world.arsenal;
+                if let (true, Some(gun)) = (arsenal.weapon().is_some_and(|w| w.tool), arsenal.next_gun()) {
+                    self.tool = self.tool.or(arsenal.current);
+                    out.weapon = Some(gun);
+                }
                 self.feet_before = seen.feet;
                 return out;
             }
             self.leave_stand();
+            if let Some(tool) = self.tool.take() {
+                out.weapon = Some(tool);
+                return out;
+            }
+            if matches!(self.steps.get(self.at), Some((_, Step::Go(_, _, Gait::Walk, _)))) && self.refills(dt, feet, seen, &mut out) {
+                self.feet_before = seen.feet;
+                return out;
+            }
+        }
+        // The level can end before its route does, when a fight goes better than it was planned:
+        // on to the step that waits for the next one.
+        if self.started && *seen.map != *self.began_in {
+            let next = self.steps[self.at..].iter().position(|(_, s)| matches!(s, Step::Level(_)));
+            if let Some(ahead) = next.filter(|&n| n > 0 && matches!(&self.steps[self.at + n].1, Step::Level(to) if seen.map.eq_ignore_ascii_case(to))) {
+                self.at += ahead;
+                (self.started, self.elapsed, self.free) = (false, 0., 0.);
+            }
         }
         let Some((text, step)) = self.steps.get(self.at) else { return out };
         let where_ = seen.feet.map_or("flying".to_owned(), |f| format!("{:.0} {:.0} {:.0}", f.x, f.y, f.z));
@@ -257,7 +285,7 @@ impl Drive {
         // steps to one side lead into a crate or a doorway's frame.
         if let (Step::Go(..), Some((home, left)), Some(feet), false) = (step, self.home, seen.feet, seen.frozen) {
             let back = home - feet.truncate();
-            if back.length() > 12. && left > 0. {
+            if back.length() > 12. && left > 0. && room(seen, feet, back.normalize()) {
                 self.home = Some((home, left - dt));
                 out.wish = back.normalize();
                 self.feet_before = seen.feet;
@@ -623,18 +651,91 @@ impl Drive {
         }
     }
 
+    /// Hurt or short of ammunition with a console near by that has some: over to it, and back again.
+    fn refills(&mut self, dt: f32, feet: Vec3, seen: &Seen, out: &mut Controls) -> bool {
+        let world = seen.world;
+        if self.errand.is_none() && seen.grounded {
+            let now = world.time;
+            let near = |(id, e): (usize, &super::script::world::Ent)| {
+                let gives = e.dispenser.as_ref().is_some_and(|d| d.left >= 20. && wants(world, d, 80., 120));
+                let called = self.called.get(&id).is_some_and(|&t| (0. ..30.).contains(&(now - t)));
+                let level = (0. ..110.).contains(&(e.origin.z - feet.z));
+                // In front of it, clear of the wall it is on.
+                let to = e.origin.truncate() + (e.rotation * Vec3::X).truncate().normalize_or_zero() * 44.;
+                let far = to.distance(feet.truncate());
+                (gives && !called && level && !e.removed && !e.hidden && far < 320. && walkable(seen, feet, to)).then_some((far, id, to))
+            };
+            let found = world.ents.iter().enumerate().filter_map(near).min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, console, to)) = found {
+                println!("drive {:7.2} {} to the console at {:.0} (health {:.0})", now, seen.map, world.ents[console].origin, world.player_health);
+                self.called.insert(console, now);
+                self.home = None;
+                self.errand = Some(Errand { console, to, from: feet.truncate(), back: false, left: 10. });
+            }
+        }
+        let Some(errand) = &mut self.errand else { return false };
+        errand.left -= dt;
+        let goal = if errand.back { errand.from } else { errand.to };
+        let way = goal - feet.truncate();
+        let console = world.ents.get(errand.console);
+        let more = console.and_then(|e| e.dispenser.as_ref()).is_some_and(|d| d.left > 0. && wants(world, d, 99., 390));
+        if errand.back && (way.length() < 16. || errand.left <= 0.) {
+            self.errand = None;
+            return false;
+        }
+        if !errand.back && (errand.left <= 0. || !more) {
+            (errand.back, errand.left) = (true, 4.);
+        } else if way.length() >= 12. {
+            out.wish = way.normalize();
+            out.face = Some((way.y.atan2(way.x), 0.));
+        } else if let Some(console) = console {
+            let to = console.origin - seen.eye;
+            out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+            out.use_pressed = !console.dispenser.as_ref().is_some_and(|d| d.running);
+            out.use_held = true;
+        }
+        true
+    }
+
     /// Which way to step from the shots about to hit, the soonest first; back to `stand` when none is.
     fn evade(&self, seen: &Seen, feet: Vec3, stand: Vec2) -> Vec2 {
         let mut shots = seen.world.flying.iter().filter(|s| s.owner != seen.world.player).filter_map(|s| threat(s.at, s.velocity, feet)).collect::<Vec<_>>();
         shots.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // A lobbed shell is out-walked, not side-stepped: away from where it will come down.
+        let pull = crate::arena::script::arsenal::falling(seen.world);
+        let shells = seen.world.flying.iter().filter(|s| s.owner != seen.world.player && s.round.gravity > 0. && s.round.radius > 0.);
+        let coming = shells.filter_map(|s| lands(s.at, s.velocity, s.round.gravity * pull, feet.z).filter(|(_, at)| at.distance(feet.truncate()) < s.round.radius + 24.));
+        if let Some((_, at)) = coming.min_by(|a, b| a.0.total_cmp(&b.0)) {
+            let off = (feet.truncate() - at).try_normalize().unwrap_or(Vec2::X);
+            let ways = [0f32, 0.8, -0.8, 1.6, -1.6].map(|turn| Vec2::from_angle(turn).rotate(off));
+            return ways.into_iter().find(|way| (feet.truncate() + *way * 24. - stand).length() < 320. && room(seen, feet, *way)).unwrap_or(Vec2::ZERO);
+        }
         let free = |way: Vec2| {
             let to = feet.truncate() + way * 24.;
             (to - stand).length() <= if self.dodge > 0. { self.dodge } else { 64. } && room(seen, feet, way)
         };
         let back = stand - feet.truncate();
+        // Out of reach of whoever is close enough to strike, straight away from them or slantwise.
+        // But a blade has to get close.
+        let blade = seen.world.arsenal.weapon().is_some_and(|w| w.modes[0].melee && w.modes[0].projectile_path.is_empty() && !w.modes[0].bullet);
+        let near = |from: Vec2, reach: f32| {
+            if blade {
+                return None;
+            }
+            let foe = |e: &&super::script::world::Ent| !e.removed && !e.hidden && e.solid && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0.);
+            away(from.extend(feet.z), reach, seen.world.ents.iter().filter(foe).map(|e| e.origin))
+        };
+        if let (true, Some(off)) = (shots.is_empty(), near(feet.truncate(), 180.)) {
+            let off = off.normalize_or_zero();
+            let ways = [0f32, 0.8, -0.8, 1.6, -1.6].map(|turn| Vec2::from_angle(turn).rotate(off));
+            let open = |way: &Vec2| (feet.truncate() + *way * 24. - stand).length() < 240. && room(seen, feet, *way);
+            return ways.into_iter().find(open).unwrap_or(Vec2::ZERO);
+        }
         match shots.first() {
             Some(&(_, way)) => [way, -way].into_iter().find(|&way| free(way)).unwrap_or(Vec2::ZERO),
-            None if back.length() > 16. => back.normalize(),
+            None if near(stand, 240.).is_some() => Vec2::ZERO,
+            // Not over an edge: a stand can begin in the step off a ladder.
+            None if back.length() > 16. && room(seen, feet, back.normalize()) => back.normalize(),
             None => Vec2::ZERO,
         }
     }
@@ -777,19 +878,91 @@ fn parse(line: &str) -> Option<Step> {
     })
 }
 
-/// Whether there is room for the player to step that way, and floor to stand on there.
+/// When, within two seconds, and where a thing thrown so comes down to that height.
+fn lands(at: Vec3, velocity: Vec3, gravity: f32, floor: f32) -> Option<(f32, Vec2)> {
+    let (up, over) = (velocity.z, at.z - floor);
+    let time = (up + (up * up + 2. * gravity * over).max(0.).sqrt()) / gravity.max(1.);
+    (over > 0. && time < 2.).then(|| (time, (at + velocity * time).truncate()))
+}
+
+/// A trip to a console: where to stand at it, where the walk was left, whether on the way back,
+/// and how much longer this part may take.
+struct Errand {
+    console: usize,
+    to: Vec2,
+    from: Vec2,
+    back: bool,
+    left: f32,
+}
+
+/// Whether the player has less than so much of what a console gives, and a use for it.
+fn wants(world: &crate::arena::script::world::World, d: &crate::arena::script::arsenal::Dispenser, health: f32, rounds: i32) -> bool {
+    let arsenal = &world.arsenal;
+    match d.kind.as_str() {
+        "ammo" => arsenal.weapons.iter().any(|w| w.modes[0].ammo == d.subtype) && arsenal.ammo.get(&d.subtype).copied().unwrap_or(0) < rounds,
+        "health" => world.player_health < health,
+        _ => false,
+    }
+}
+
+/// Whether the player can walk straight there, with floor all the way.
+fn walkable(seen: &Seen, feet: Vec3, to: Vec2) -> bool {
+    let way = to - feet.truncate();
+    let on = way.normalize_or_zero();
+    (0..(way.length() / 24.).ceil() as usize).all(|i| room(seen, feet + (on * 24. * i as f32).extend(0.), on))
+}
+
+/// From the nearest of those foes to someone there, if it is within reach and not a storey above or below.
+fn away(from: Vec3, reach: f32, foes: impl Iterator<Item = Vec3>) -> Option<Vec2> {
+    let off = foes.filter(|f| (f.z - from.z).abs() < 120.).map(|f| (from - f).truncate()).filter(|off| off.length() < reach);
+    off.min_by(|a, b| a.length().total_cmp(&b.length()))
+}
+
+/// Whether there is room for the player to step that way, and floor to stand on there that does no harm.
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
     let to = feet + (way * 24.).extend(0.);
     seen.solid.is_none_or(|solid| {
         let (middle, half) = (Vec3::Z * 57., Vec3::new(15., 15., 37.));
         let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
-        clear && solid.sweep(to + middle, to + middle - Vec3::Z * 60., half).fraction < 1.
+        let drop = solid.sweep(to + middle, to + middle - Vec3::Z * 60., half).fraction;
+        clear && drop < 1. && !seen.world.harmful_at(to - Vec3::Z * 60. * drop)
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shell_is_known_by_where_it_comes_down() {
+        let (time, at) = lands(Vec3::new(0., 0., 100.), Vec3::new(200., 0., 0.), 800., 0.).unwrap();
+        assert!((time - 0.5).abs() < 1e-3 && at.distance(vec2(100., 0.)) < 0.1, "{time} {at}");
+        assert!(lands(Vec3::new(0., 0., 100.), Vec3::new(0., 0., 1200.), 800., 0.).is_none(), "long in the air yet");
+    }
+
+    #[test]
+    fn a_console_is_wanted_for_what_is_short() {
+        use crate::arena::script::{arsenal::{Dispenser, Mode, PlayerWeapon}, world::World};
+        let console = |kind: &str| Dispenser { kind: kind.into(), subtype: if kind == "ammo" { "plasma".into() } else { String::new() }, ..Default::default() };
+        let mut world = World::default();
+        world.player_health = 70.;
+        assert!(wants(&world, &console("health"), 80., 120) && !wants(&world, &console("health"), 60., 120));
+        assert!(!wants(&world, &console("ammo"), 80., 120), "no gun that uses it");
+        let mut gun = PlayerWeapon::default();
+        gun.modes[0] = Mode { ammo: "plasma".into(), ..Default::default() };
+        world.arsenal.weapons.push(std::rc::Rc::new(gun));
+        assert!(wants(&world, &console("ammo"), 80., 120));
+        world.arsenal.ammo.insert("plasma".into(), 120);
+        assert!(!wants(&world, &console("ammo"), 80., 120), "enough of it");
+    }
+
+    #[test]
+    fn the_nearest_foe_in_reach_is_backed_away_from() {
+        let at = |x: f32, z: f32| Vec3::new(x, 0., z);
+        assert_eq!(away(at(0., 0.), 180., [at(150., 0.), at(-100., 0.)].into_iter()), Some(vec2(100., 0.)), "the nearer one");
+        assert_eq!(away(at(0., 0.), 180., [at(200., 0.)].into_iter()), None, "out of reach");
+        assert_eq!(away(at(0., 0.), 180., [at(50., 300.)].into_iter()), None, "on the floor above");
+    }
 
     #[test]
     fn a_leap_steers_to_the_point_and_brakes_before_it() {

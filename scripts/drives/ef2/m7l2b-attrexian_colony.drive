@@ -72,7 +72,8 @@ go -736 -4950
 climb -736 -4992 100
 weapon 3
 climb -736 -4992 108
-go -736 -4890
+# Well off the ladder before standing to shoot
+go -736 -4830
 fire 2
 go -690 -4850
 wait 0.3

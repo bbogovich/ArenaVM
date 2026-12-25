@@ -6,7 +6,7 @@
 | Reached from | [`m10l1-romulan_installation`](m10l1-romulan_installation.md), through its second exit door |
 | Leads to | [`m10l2b-romulan_installation`](m10l2b-romulan_installation.md), when the exit lift is used (`ExitEvents`) |
 | Script | `maps/m10l2a-romulan_installation.scr`, with `maps/m10/m10_doors.scr`, `m10l2_tripwires.scr`, `m10l2a_dialog.scr`, `m10_common.scr` and global scripts (tripwires, tricorder keypad, archetypes) |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (25 December 2026). |
 
 ## What happens
 
@@ -65,8 +65,8 @@ near (2299, 255, -120). The informant's death fails the mission (`fail`).
 - `scripts/drives/ef2/m10l2a-romulan_installation.drive` plays the whole level through the real game loop, 2 of 2 plays
   with a player who can't die: the briefing, the ladder console, the security panel (5 s with the tricorder),
   the storage keypad, the pit and the ducts under the hall, the data download, the computer room door, the
-  informant and the exit lift. The light beams of the first room set off the alarm on the way in, and one who
-  can die fell soon after (1 of 1). The console at (608, 1040, -328) switches those beams off; no play used it.
+  informant and the exit lift. The light beams of the first room set off the alarm on the way in, and guards
+  beam in from then on; one who can die has to stop and shoot them, and comes through 70 to 80 health down in all. The console at (608, 1040, -328) switches those beams off; no play used it.
 - The double door at (2272, 496) stays locked (`lock` 1 in the map). The way to the informant is the
   door at (3104, 752), at the east end of the hall.
 - Keypad puzzles use `tri_keypad`, which does not run in ArenaVM; holding the use key solves them

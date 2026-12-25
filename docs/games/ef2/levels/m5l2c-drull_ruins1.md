@@ -6,7 +6,7 @@
 | Reached from | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), second visit, west exit |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), by script (`cinematicDrullSon_SkipThread`); sets `game.globalMissionEnterprise` to 4 |
 | Script | `maps/m5l2c-drull_ruins1.scr`, with `maps/m5/m5l2c_dialog.scr` and the shared `global_*` scripts |
-| ArenaVM status | Plays from start to exit (December 2026) with a player who can't die (`scripts/drives/ef2/m5l2c-drull_ruins1.drive`). A mortal scripted player gets as far as the bashers and seldom beats both; not played by hand. |
+| ArenaVM status | Plays from start to exit with a player who can die, 4 of 4 (25 December 2026, `scripts/drives/ef2/m5l2c-drull_ruins1.drive`): take ammunition before each basher, from the console at (-4256, -1376) and the dispenser at (-3056, -792), as the turrets use it all up. Not played by hand. |
 
 ## What happens
 

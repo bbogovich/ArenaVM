@@ -1,6 +1,8 @@
-# m5l2c-drull_ruins1 from the start to its exit. Needs ARENAVM_AIM=1, and
-# ARENAVM_GOD=1 to be sure of an end: a mortal player seldom survives both bashers this way.
+# m5l2c-drull_ruins1 from the start to its exit. Needs ARENAVM_AIM=1.
+# With a player who can die: 4 of 4 (25 December 2026).
 # The turret chamber: shoot the four turrets, wave after wave, while Chell works.
+dodge 80
+wary
 wait 2
 weapon 4
 go -5120 -3980
@@ -121,6 +123,14 @@ hold 3
 fire 4
 use
 hold 2
+# Ammunition as well: only the phaser is left by now
+go -4340 -1376
+face -4256 -1376 -2520
+hold 4
+go -4340 -1312
+face -4256 -1312 -2520
+hold 4
+weapon 3
 go -4500 -1300
 go -4500 -1100
 go -4400 -700
@@ -144,6 +154,13 @@ go -2950 -250
 fire 2
 go -3450 -650
 # The bridge, and the second one, out of the wall across it
+# Ammunition from the dispenser in the corner, before the second basher
+go -3152 -720
+go -3056 -730
+face -3056 -792 -2503
+hold 4
+weapon 3
+go -3152 -650
 go -2900 -376
 face -2866 -376 -2494
 use

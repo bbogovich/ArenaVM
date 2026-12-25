@@ -5,7 +5,7 @@
 | Maps | 5 maps, 6 visits: `m5l1a`, `m5l1b`, `m5l2a`, `m5l2b`, `m5l2a` again, `m5l2c`. There is no `m5l1c` map |
 | Reached from | The Enterprise, visit 3: `maps/igm3/ent-deck7a-mission3.scr` changes level to `m5l1a-drull_ruins1` |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), Enterprise visit 4 (`game.globalMissionEnterprise` set to 4) |
-| ArenaVM status | `m5l1a` and `m5l1b` can be finished: drives play them (December 2026). `m5l2a`, `m5l2b` and `m5l2c` have not been played through; `--arena-visit-check` stalled in each. |
+| ArenaVM status | Every level has a recorded route to its exit that a player who can die survives (December 2026). |
 
 ## Maps in order
 

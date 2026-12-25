@@ -1083,6 +1083,15 @@ impl World {
             })
             .collect()
     }
+    /// For drives: whether a player standing there would be in a `trigger_hurt` that is on now.
+    pub fn harmful_at(&self, feet: Vec3) -> bool {
+        let height = crate::games::active().body;
+        self.ents.iter().filter(|e| e.class == "trigger_hurt" && !e.removed && e.triggerable && e.answers_to() & PLAYERS != 0).any(|e| {
+            let Some((min, max)) = e.volume else { return false };
+            let at = feet - (e.origin - e.start_origin);
+            at.x + 15. >= min.x && at.x - 15. <= max.x && at.y + 15. >= min.y && at.y - 15. <= max.y && at.z + height >= min.z && at.z <= max.z
+        })
+    }
 
     /// The solid entities that take up any of these points, by class, name and model.
     pub fn solid_at(&self, points: &[Vec3]) -> Vec<String> {
@@ -3764,6 +3773,17 @@ mod tests {
         w.tick(0.001, Vec3::ZERO, false);
         w.tick(1., Vec3::ZERO, false);
         assert!((w.ents[child].origin - vec3(5., 0., 8.)).length() < 0.01);
+    }
+    #[test]
+    fn a_place_in_a_hurt_trigger_is_known_as_harmful() {
+        let mut w = world();
+        let lava = volume(&mut w, "trigger_hurt", "");
+        assert!(w.harmful_at(Vec3::ZERO) && !w.harmful_at(vec3(100., 0., 0.)));
+        w.ents[lava].triggerable = false;
+        assert!(!w.harmful_at(Vec3::ZERO), "a vent that is off");
+        w.ents[lava].triggerable = true;
+        w.ents[lava].keys.insert("spawnflags".into(), "4".into());
+        assert!(!w.harmful_at(Vec3::ZERO), "characters only");
     }
     fn volume(w: &mut World, class: &str, thread: &str) -> usize {
         let mut e = ent("v");
