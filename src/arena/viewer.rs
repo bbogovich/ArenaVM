@@ -824,20 +824,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                         println!("Music {mood}: {error:#}");
                     }
                 }
-                Event::OpenDoor(model) => {
-                    if let Some(door) = level.movers.door_mut(model) {
-                        door.requested = true;
-                    }
-                }
-                Event::CloseDoor(model) => {
-                    if let Some(door) = level.movers.door_mut(model) {
-                        door.requested = false;
-                        door.position = door.position.max(0.);
-                        if !matches!(door.state, super::movers::State::Closed) {
-                            door.state = super::movers::State::Closing;
-                        }
-                    }
-                }
+                Event::OpenDoor(model) => level.movers.open(model),
+                Event::CloseDoor(model) => level.movers.close(model),
                 Event::LockDoor(model, locked) => {
                     if let Some(door) = level.movers.door_mut(model) {
                         door.locked = locked;

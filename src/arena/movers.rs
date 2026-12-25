@@ -34,6 +34,8 @@ pub struct Door {
     /// Opened by something else (a panel's trigger, a script), so the use key only finds it shut.
     pub elsewhere: bool,
     pub locked: bool,
+    /// Moves alone, whatever it touches.
+    pub alone: bool,
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
     pub collider: Collider,
@@ -46,6 +48,11 @@ const DOOR_AUTO_OPEN: u32 = 64;
 /// `spawnflags` bit on doors that something else opens. The use key opens only doors with neither
 /// this nor `DOOR_AUTO_OPEN` (gamex86.dll `0x101c19a4`).
 const DOOR_ELSEWHERE: u32 = 128;
+
+/// `spawnflags` bit on doors that move alone though they touch another. Inferred: Quake's "don't
+/// link", and the maps set it on touching doors that must part (m8l2b's rune slabs, m4l1a's
+/// lockers, m7l1a's gate) but not on a doorway's two leaves.
+const DOOR_ALONE: u32 = 4;
 
 /// What using a door did.
 #[derive(Debug, PartialEq)]
@@ -219,6 +226,7 @@ impl Movers {
                         auto: flags & DOOR_AUTO_OPEN != 0,
                         elsewhere: flags & DOOR_ELSEWHERE != 0,
                         locked: e.contains_key("lock"),
+                        alone: flags & DOOR_ALONE != 0,
                         noise: None,
                         requested: false,
                         collider,
@@ -253,6 +261,44 @@ impl Movers {
     /// How far an inline model's door has slid; zero for anything that isn't a door.
     pub fn slide(&self, model: usize) -> Vec3 {
         self.doors.iter().find(|d| d.model == model).map_or(Vec3::ZERO, Door::offset)
+    }
+    /// A door and those that open and close with it: the ones its closed shape touches, and theirs
+    /// in turn. Often only one leaf of a doorway has a name for its panel to open (m7l2a).
+    pub fn linked(&self, model: usize) -> Vec<usize> {
+        let Some(first) = self.doors.iter().position(|d| d.model == model) else { return vec![] };
+        let mut found = vec![first];
+        let mut next = 0;
+        while next < found.len() {
+            let door = &self.doors[found[next]];
+            next += 1;
+            if door.alone {
+                continue;
+            }
+            for (i, other) in self.doors.iter().enumerate() {
+                let touching = other.min.cmple(door.max + Vec3::ONE).all() && other.max.cmpge(door.min - Vec3::ONE).all();
+                if touching && !other.alone && !found.contains(&i) {
+                    found.push(i);
+                }
+            }
+        }
+        found
+    }
+    /// Told to open, with the doors linked to it.
+    pub fn open(&mut self, model: usize) {
+        for i in self.linked(model) {
+            self.doors[i].requested = true;
+        }
+    }
+    /// Told to close, with the doors linked to it.
+    pub fn close(&mut self, model: usize) {
+        for i in self.linked(model) {
+            let door = &mut self.doors[i];
+            door.requested = false;
+            door.position = door.position.max(0.);
+            if door.state != State::Closed {
+                door.state = State::Closing;
+            }
+        }
     }
     pub fn door_mut(&mut self, model: usize) -> Option<&mut Door> {
         self.doors.iter_mut().find(|d| d.model == model)
@@ -303,6 +349,7 @@ mod tests {
             auto: true,
             elsewhere: false,
             locked: false,
+            alone: false,
             noise: None,
             requested: false,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
@@ -325,6 +372,18 @@ mod tests {
         }
         assert_eq!(d.state, State::Closed);
         assert_eq!(d.position, 0.);
+    }
+    #[test]
+    fn touching_leaves_open_together_unless_marked_alone() {
+        let leaf = |model: usize, x: f32, alone: bool| Door { model, min: vec3(x, 0., 0.), max: vec3(x + 10., 4., 90.), alone, ..door() };
+        let mut m = Movers { doors: vec![leaf(1, 0., false), leaf(2, 10., false), leaf(3, 40., false), leaf(4, 20., true)], teleports: vec![], level_exits: vec![] };
+        m.open(1);
+        assert_eq!(m.doors.iter().map(|d| d.requested).collect::<Vec<_>>(), [true, true, false, false]);
+        m.open(4);
+        assert!(!m.doors[2].requested && m.doors[3].requested, "one marked alone takes nothing with it");
+        m.doors[1].state = State::Open { remaining: -1. };
+        m.close(1);
+        assert_eq!((m.doors[0].state, m.doors[1].state, m.doors[1].requested), (State::Closed, State::Closing, false));
     }
     #[test]
     fn use_opens_only_plain_doors() {
