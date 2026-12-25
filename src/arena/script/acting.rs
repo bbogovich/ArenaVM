@@ -727,7 +727,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
                 // Too thin or too tall to be something a person would be stopped by.
                 if (hi - lo).min_element() >= 4. && (hi - lo).max_element() <= 512. {
                     world.ents[id].collider = Some(crate::collision::Collider::boxed_mesh(&mesh, lo, hi));
-                    world.ents[id].solid = true;
+                    // Whether it is solid at the start was settled when it was made (spawn flag 1).
                     if std::env::var_os("ARENAVM_PROPS").is_some() {
                         println!("prop {id} {} {path}: {lo:.0} to {hi:.0}", world.ents[id].name);
                     }

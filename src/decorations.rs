@@ -107,6 +107,12 @@ pub(crate) struct ModelFacts {
     pub invisible: bool,
     pub clip: Option<String>,
 }
+impl ModelFacts {
+    /// Whether the definition leaves this surface drawn (`surface <name> +nodraw` hides it).
+    pub fn draws(&self, surface: &str) -> bool {
+        !self.hidden.contains("all") && !self.hidden.contains(surface)
+    }
+}
 pub(crate) fn model_facts(text: &str) -> Result<ModelFacts> {
     let m = metadata(text)?;
     Ok(ModelFacts { offset: m.offset, hidden: m.hidden, invisible: m.invisible, clip: m.clip })
@@ -863,6 +869,12 @@ mod tests {
             (rotation(&Entity::from([("angle".into(), "-1".into())])) * Vec3::X).distance(Vec3::Z)
                 < 0.0001
         );
+    }
+    #[test]
+    fn a_hidden_surface_is_not_drawn_and_all_hides_every_one() {
+        let rib = model_facts("init { server { setsize \"-62 -119 105\" \"62 -98 132\" surface material100 +nodraw } }").unwrap();
+        assert!(rib.draws("material1") && !rib.draws("material100"));
+        assert!(!model_facts("init { server { surface all +nodraw } }").unwrap().draws("material1"));
     }
     #[test]
     fn setup_origin_and_initial_visibility_are_scoped_to_the_model() {

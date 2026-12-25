@@ -751,10 +751,11 @@ impl World {
             start_origin: origin,
             model,
             map_index: Some(index),
-            // Inferred: clips around player starts carry this flag and no script ever clears them.
+            // Flag 1 says `notsolid` to a script_object or script_model once it has spawned
+            // (gamex86.dll 0x102de6c7, in the constructor both classes share).
             // A map's `notsolid` key is the command said on spawning (m3l1a's airlock clip,
             // made solid only once the team is inside).
-            solid: !(class == "script_object" && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0))
+            solid: !(matches!(class.as_str(), "script_object" | "script_model") && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0))
                 && flag("notsolid").is_none_or(|v| v == 0.),
             // So is `hide` (a light panel shown only once its door unlocks).
             hidden: flag("hide").is_some_and(|v| v != 0.),
@@ -3963,6 +3964,18 @@ mod tests {
         assert!(!get("clip").solid && !get("clip").hidden);
         assert!(get("light").hidden && get("light").solid);
         assert!(get("wall").solid && !get("wall").hidden);
+    }
+    #[test]
+    fn spawn_flag_1_starts_script_objects_and_models_not_solid() {
+        let mut map = crate::interaction::tests::fixture();
+        let thing = |class: &str, flags: &str| {
+            [("classname", class), ("targetname", "it"), ("spawnflags", flags)].map(|(k, v)| (k.to_owned(), v.to_owned())).into()
+        };
+        for (class, flags, solid) in [("script_object", "1", false), ("script_model", "3", false), ("script_model", "2", true), ("func_plat", "1", true)] {
+            map.entities = vec![thing(class, flags)];
+            let w = World::new(&map);
+            assert_eq!(w.ents[w.all_named("it")[0]].solid, solid, "{class} {flags}");
+        }
     }
     #[test]
     fn a_once_trigger_fires_once_and_a_multiple_waits_between_firings() {

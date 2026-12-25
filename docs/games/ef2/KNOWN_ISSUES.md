@@ -515,3 +515,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): shots and sight stopped at the box around a prop, even where nothing is drawn. An
   Idryll of m6-deck8's hallway stands inside a wrecked hall section and couldn't be hit, so Tuvok never opened
   the way on. They now meet the prop's mesh; people still meet its box (m5l2b's pods are ridden on it).
+- Fixed (December 2026): `script_model` props with spawn flag 1 were solid, and a prop's box took in surfaces its
+  definition hides. Either blocked the first corridor of m6-deck16 with wreckage you should walk under or through.
+- Open: in m6-deck8's hallway, an Idryll of the second pair killed within 0.05 s of beaming in isn't counted, as the
+  script gives it its `killthread` only then. Tuvok never opens the door and the level can't go on. Whether the
+  original protects someone who is still beaming in isn't known.

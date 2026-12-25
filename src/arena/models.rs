@@ -418,9 +418,10 @@ pub fn vertex_mesh(assets: &mut Assets, path: &str) -> Option<Vec<[Vec3; 3]>> {
     }
     let model = tan::Model::parse(&read_any(assets, &parsed.path, file).ok()?).ok()?;
     let scale = parsed.scale;
-    let offset = crate::decorations::model_facts(&text).map(|f| f.offset).unwrap_or(Vec3::ZERO);
+    let facts = crate::decorations::model_facts(&text).ok();
+    let offset = facts.as_ref().map_or(Vec3::ZERO, |f| f.offset);
     let mut mesh = Vec::new();
-    for surface in &model.surfaces {
+    for surface in model.surfaces.iter().filter(|s| facts.as_ref().is_none_or(|f| f.draws(&s.name))) {
         let Some(points) = surface.frames.first() else { continue };
         let at = |i: u16| points.get(i as usize).map(|p| *p * scale + offset);
         mesh.extend(surface.indices.chunks_exact(3).filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?])));
@@ -468,7 +469,7 @@ pub fn load(assets: &mut Assets, path: &str) -> Result<Option<Loaded>> {
     };
     let surfaces = surfaces
         .into_iter()
-        .filter(|s| !facts.hidden.contains("all") && !facts.hidden.contains(&s.name))
+        .filter(|s| facts.draws(&s.name))
         // A surface no definition gives a material is not meant to be drawn on its own.
         .filter(|s| parsed.skins.contains_key(&s.name) || parsed.skins.contains_key("all"))
         .collect::<Vec<_>>();
