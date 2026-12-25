@@ -1,0 +1,46 @@
+# m6-exterior, to m7l1a-attrexian_colony. Needs ARENAVM_AIM=1.
+# Out through the hull hatch.
+skip
+free 30
+climb -19968 12900 936
+face -19934 12897 1009
+use
+wait 3.2
+climb -19968 12900 1130
+# Each device stands in a wall that stops shots and is open at the top, with some of its three
+# saboteurs inside. Their shield attack reaches anyone within 900 units, wall or no wall, so the
+# ones outside are shot from further off with the sniper rifle, and the rest from above in the
+# leap over the wall. Device 2 first, then 3 and 1.
+weapon 4
+go -20420 11000
+fire 5
+weapon 3
+go -21072 10500
+leap -21000 10040 fire
+weapon 1
+aim group2Puzzle
+hold 6
+weapon 4
+go -21650 12450
+fire 6
+weapon 3
+go -21256 13330
+leap -21256 13735 fire
+weapon 1
+aim group3Puzzle
+hold 6
+weapon 4
+go -18900 15950
+fire 4
+weapon 3
+go -18368 16620
+leap -18368 17015 fire
+weapon 1
+aim group1Puzzle
+hold 6
+# The turret: the command ship shows one part at a time, for about 2 s that a shot can reach it.
+skip
+free 60
+shoot idryll_weapons idryll_warpdrive idryll_engines 400
+skip
+level m7l1a-attrexian_colony

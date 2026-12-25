@@ -1759,6 +1759,13 @@ impl Ent {
     pub(super) fn takes_shots_unseen(&self) -> bool {
         self.solid && self.actor.is_none() && self.bound_bone.is_none() && !self.on_damage.is_empty()
     }
+    /// A living character scripts made `notsolid`: shots and swings go through them. The command
+    /// clears the entity's solid type (gamex86.dll `0x101f1c00`); that shots go by it is assumed, as
+    /// they are traced in the game's own program. The scripts count on it: m11l3b's serpent is made
+    /// solid only while up, and m6-exterior's saboteurs, never quite dead, drift away without it.
+    pub(super) fn lets_shots_by(&self) -> bool {
+        !self.solid && self.actor.as_ref().is_some_and(|a| a.rig.is_actor() && a.health > 0.)
+    }
     pub(super) fn damage_bounds(&self, world: &World) -> Option<(Vec3, Vec3)> {
         world.damage_bounds_of(self)
     }

@@ -133,6 +133,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # until <targetname> x y z [r] (a lift or pod comes there), skip (the scene,
                                                     # once it can be skipped), free (until
                                                     # no scene holds the player), level, tp, report [lines],
+                                                    # leap x y [fire] (jump and steer down onto a point),
+                                                    # shoot <targetname>… [s] (whichever shows, until all are destroyed),
                                                     # save <name> (for ARENAVM_LOAD); @file reads them
                                                     # from a file. Prints each step, objective and scan; ends 4 s
                                                     # after the last step, or as soon as the player dies (see src/arena/drive.rs). With

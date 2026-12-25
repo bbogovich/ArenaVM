@@ -6,7 +6,7 @@
 | Reached from | [`m6-deck1_bridge_redalert`](m6-deck1_bridge_redalert.md) |
 | Leads to | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md) directly, with no Enterprise visit between the missions |
 | Script | `maps/m6-exterior.scr`, with `maps/m6/m6-exterior_globals.scr`, `_cinematics.scr`, `_stage1.scr`, `_stage2.scr`, `global_acceleratedMovement` and `global_cinematicFX` |
-| ArenaVM status | Stage 1 plays; stage 2 puts the player in the turret (`useentity`), checked with teleports and god mode only. The turret's model turning with the view and the weapon lock (`disableinventory`) are unit-tested, not seen in a run. The stage 2 fight was not played. |
+| ArenaVM status | Can be finished: `scripts/drives/m6-exterior.drive` (December 2026), by a player who can die, from the hatch to mission 7. |
 
 ## What happens
 
@@ -75,7 +75,21 @@ No secrets or collectibles in the entity lump.
   turret, locked, with the Enterprise cannon's view and `DisableIdryllCommandShip` shown. The
   stage 2 fight itself was not played. Since then the turret's model turns with the view and its
   `disableinventory` blocks weapon changes (unit tests only).
-- Not tested by hand.
+- Played from start to end in December 2026 (`scripts/drives/m6-exterior.drive`): three times
+  of three in one go, in about 4 minutes, ending with 17 to 58 health. What the level asks of the
+  player, seen in those runs:
+  - Each device stands in a wall of `clipall` (`group1Clip2` to `group3Clip2`, curved surfaces with
+    no brushes) that stops the player and their shots and is open at the top, 176 units up. In this
+    gravity a jump rises about 660 units and lasts 8 s, so the way in is over the top.
+  - The saboteurs' shield attack (`damageenemy` in their clip) takes 7 health from their enemy
+    wherever they are, through the wall too, but they only start it within 900 units. The sniper
+    rifle kills in one shot from further off.
+  - They are `immortal` and never quite die: at 1 health their state machine has `IdryllFloatAway`
+    make them `notsolid` and float them off. Shots went on hitting them, and shielded those behind,
+    until shots learnt to pass characters made `notsolid`.
+  - Each of the command ship's three parts takes 10 cannon shots and is open to them for about 2 s
+    a pass (6 shots landed in one).
+- Not tested by hand, and the fighters weren't shot at.
 
 ## Sources
 

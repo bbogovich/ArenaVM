@@ -437,6 +437,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     grounded: level.player.as_ref().is_some_and(|p| p.grounded),
                     frozen: level.world.frozen || level.world.arsenal.immobile || level.world.view().is_some(),
                     world: &level.world,
+                    solid: Some(&level.scene.world),
                 };
                 let driven = drive.tick(dt, &seen);
                 if let Some((yaw, pitch)) = driven.face {
@@ -668,7 +669,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             }
         }
         let view_position = level.world.view();
-        let in_sights = level.world.aim_point(Some(&level.scene.world), camera.position, 4096.).filter(|_| auto_aim);
+        let in_sights = level.world.aim_point(Some(&level.scene.world), camera.position, 4096.).filter(|_| auto_aim && !driven.holds_view);
         if let Some(at) = in_sights {
             let to = at - camera.position;
             camera.yaw = to.y.atan2(to.x);

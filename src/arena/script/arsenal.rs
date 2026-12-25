@@ -830,7 +830,7 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
     }
     let mut who = None;
     for (id, e) in world.ents.iter().enumerate() {
-        if e.removed || (e.hidden && !e.takes_shots_unseen()) || world.one_body(id, skip) {
+        if e.removed || (e.hidden && !e.takes_shots_unseen()) || e.lets_shots_by() || world.one_body(id, skip) {
             continue;
         }
         let bounds = match &e.actor {
@@ -882,7 +882,7 @@ fn struck(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, len
     let room = (swing_room(solid, from, direction, length) + 2.).min(length);
     let mut out = Vec::new();
     for (id, e) in world.ents.iter().enumerate() {
-        if e.removed || (e.hidden && !e.takes_shots_unseen()) || world.one_body(id, skip) {
+        if e.removed || (e.hidden && !e.takes_shots_unseen()) || e.lets_shots_by() || world.one_body(id, skip) {
             continue;
         }
         let bounds = match &e.actor {
@@ -1125,7 +1125,7 @@ fn meets(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, rang
 }
 
 /// Whether a line of `range` from `from` meets `target` before anything else, passing `skip` by.
-pub(super) fn meets_first(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, target: usize, skip: usize) -> bool {
+pub fn meets_first(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, range: f32, target: usize, skip: usize) -> bool {
     let (reach, first) = trace(world, solid, from, direction, range, skip);
     if target != world.player {
         return first == Some(target);
@@ -1629,6 +1629,11 @@ mod tests {
         let eye = vec3(0., 0., 40.);
         assert_eq!(trace(&world, None, eye, Vec3::X, 1000., 0).1, Some(who));
         assert_eq!(trace(&world, None, eye, Vec3::Y, 1000., 0).1, None);
+        world.ents[who].solid = false;
+        assert_eq!(trace(&world, None, eye, Vec3::X, 1000., 0).1, None, "`notsolid`, alive or not, lets shots by");
+        assert!(struck(&world, None, eye, Vec3::X, 1000., 8., 8., 0).is_empty(), "and swings");
+        world.ents[who].solid = true;
+        assert_eq!(struck(&world, None, eye, Vec3::X, 1000., 8., 8., 0).len(), 1);
         let wall = Solid::fixture(&[(vec3(100., -500., -500.), vec3(110., 500., 500.))]);
         let (reach, hit) = trace(&world, Some(&wall), eye, Vec3::X, 1000., 0);
         assert_eq!(hit, None);

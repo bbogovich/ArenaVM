@@ -14,7 +14,9 @@
 //! | `hold s` | Hold Use for s seconds |
 //! | `crouch s` | Hold crouch for s seconds |
 //! | `jump` | Press jump once |
+//! | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
 //! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
+//! | `shoot name… [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default) |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
@@ -38,6 +40,8 @@ enum Step {
     Hold(f32),
     Crouch(f32),
     Jump,
+    Leap(Vec2, bool),
+    Shoot(Vec<String>, f32),
     Fire(f32, u8, bool, bool),
     Weapon(usize),
     Wait(f32),
@@ -75,6 +79,8 @@ pub struct Controls {
     pub fire: Option<u8>,
     /// Fire whatever is in the sights: a weak door is no target to `ARENAVM_AIM`.
     pub fire_blind: bool,
+    /// The view is the step's: `ARENAVM_AIM` mustn't turn it to something nearer.
+    pub holds_view: bool,
     pub weapon: Option<usize>,
     /// Skip the scene running.
     pub skip: bool,
@@ -94,6 +100,7 @@ pub struct Seen<'a> {
     pub grounded: bool,
     pub frozen: bool,
     pub world: &'a crate::arena::script::world::World,
+    pub solid: Option<&'a crate::collision::World>,
 }
 
 pub struct Drive {
@@ -103,13 +110,16 @@ pub struct Drive {
     elapsed: f32,
     free: f32,
     started: bool,
-    /// The trigger an `off` waits for has been seen on; what an `until` waits for, away.
+    /// The trigger an `off` waits for has been seen on; what an `until` waits for, away; whoever
+    /// makes a `leap`, off the ground.
     was_on: bool,
     /// Getting past what holds the player up in a `go`.
     stuck_from: Vec3,
     stuck_clock: f32,
     attempt: u32,
     trying: f32,
+    /// Where the player was last frame, for the speed a `leap` steers against.
+    feet_before: Option<Vec3>,
     objectives: Vec<(String, bool, bool)>,
     scanned: Option<usize>,
     /// What an `aim` turned the view to. The view keeps following it through the steps after,
@@ -143,7 +153,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., objectives: Vec::new(), scanned: None, tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -262,6 +272,54 @@ impl Drive {
                 out.jump = true;
                 true
             }
+            Step::Leap(goal, fire) => match (seen.feet, self.feet_before) {
+                (Some(feet), Some(before)) if self.elapsed <= 30. => {
+                    let speed = if dt > 0. { (feet - before).truncate() / dt } else { Vec2::ZERO };
+                    if *fire {
+                        out.fire = Some(0);
+                    }
+                    // `was_on`: off the ground since the jump.
+                    if self.was_on {
+                        out.wish = steer(*goal - feet.truncate(), speed);
+                        seen.grounded
+                    } else {
+                        out.jump = seen.grounded;
+                        self.was_on = self.trying > 0. && !seen.grounded;
+                        self.trying = f32::from(seen.grounded);
+                        false
+                    }
+                }
+                _ => true,
+            },
+            Step::Shoot(names, s) => {
+                let world = seen.world;
+                let life = |id: usize| world.ents[id].actor.as_ref().map(|a| a.health).or(world.ents[id].durability);
+                let left = names
+                    .iter()
+                    .filter_map(|name| Some((name, world.ents.iter().position(|e| !e.removed && e.name == *name)?)))
+                    .filter(|&(_, id)| life(id).is_none_or(|l| l > 0.))
+                    .collect::<Vec<_>>();
+                let over = self.elapsed > *s;
+                if over {
+                    println!("drive: not destroyed in {s} s: {:?}", left.iter().map(|&(name, id)| (name, life(id))).collect::<Vec<_>>());
+                }
+                out.fire_blind = true;
+                out.holds_view = true;
+                let mut shown = left.iter().filter(|(_, id)| !world.ents[*id].hidden).filter_map(|&(name, id)| {
+                    let to = world.aim_centre(name)?.0 - seen.eye;
+                    let (yaw, pitch) = (to.y.atan2(to.x), to.z.atan2(to.truncate().length()));
+                    let (yaw, pitch) = world.vehicle.as_ref().map_or((yaw, pitch), |v| v.clamp_view(yaw, pitch));
+                    let ahead = Vec3::new(yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), pitch.sin());
+                    let lands = crate::arena::script::arsenal::meets_first(world, seen.solid, seen.eye, ahead, to.length() * 1.1, id, world.player);
+                    Some(((yaw, pitch), lands))
+                });
+                let first = shown.next();
+                if let Some((view, lands)) = first.filter(|(_, lands)| *lands).or_else(|| shown.find(|(_, lands)| *lands)).or(first) {
+                    out.face = Some(view);
+                    out.fire = lands.then_some(0);
+                }
+                over || left.is_empty()
+            }
             Step::Fire(s, mode, crouch, blind) => {
                 out.fire = Some(*mode);
                 out.fire_blind = *blind;
@@ -342,6 +400,7 @@ impl Drive {
                 true
             }
         };
+        self.feet_before = seen.feet;
         // A step that turns the view ends the tracking of an `aim`; otherwise the view stays on
         // its target, wherever the player has slid to since.
         if out.face.is_some() {
@@ -417,6 +476,12 @@ impl Drive {
     }
 }
 
+/// Which way to push in the air to come to rest over a point `to` away, moving at `speed`: towards
+/// it, and against the speed that would carry the player past it.
+fn steer(to: Vec2, speed: Vec2) -> Vec2 {
+    ((to - speed * 0.8) / 40.).clamp_length_max(1.)
+}
+
 fn parse(line: &str) -> Option<Step> {
     let words = line.split_whitespace().collect::<Vec<_>>();
     let n = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok());
@@ -441,6 +506,17 @@ fn parse(line: &str) -> Option<Step> {
         "hold" => Step::Hold(n(1)?),
         "crouch" => Step::Crouch(n(1)?),
         "jump" => Step::Jump,
+        "leap" => Step::Leap(vec2(n(1)?, n(2)?), words.contains(&"fire")),
+        "shoot" => {
+            let (seconds, names) = match words.last()?.parse::<f32>() {
+                Ok(s) => (s, &words[1..words.len() - 1]),
+                Err(_) => (60., &words[1..]),
+            };
+            if names.is_empty() {
+                return None;
+            }
+            Step::Shoot(names.iter().map(|n| n.trim_start_matches('$').to_lowercase()).collect(), seconds)
+        }
         "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), words.contains(&"blind")),
         "weapon" => Step::Weapon(n(1)? as usize),
         "wait" => Step::Wait(n(1)?),
@@ -455,4 +531,36 @@ fn parse(line: &str) -> Option<Step> {
         "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_leap_steers_to_the_point_and_brakes_before_it() {
+        assert!(steer(vec2(500., 0.), Vec2::ZERO).x > 0.99, "far off, push towards it");
+        assert!(steer(vec2(100., 0.), vec2(300., 0.)).x < -0.9, "about to fly past, push back");
+        // Carried on with a player's acceleration in the air, it settles on the point.
+        let (mut at, mut speed) = (Vec2::ZERO, vec2(300., 0.));
+        for _ in 0..600 {
+            speed = (speed + steer(vec2(400., 60.) - at, speed) * 300. / 60.).clamp_length_max(320.);
+            at += speed / 60.;
+        }
+        assert!(at.distance(vec2(400., 60.)) < 10., "{at}");
+    }
+
+    #[test]
+    fn a_leap_reads_its_point_and_fire() {
+        assert!(matches!(parse("leap 10 -20"), Some(Step::Leap(p, false)) if p == vec2(10., -20.)));
+        assert!(matches!(parse("leap 10 -20 fire"), Some(Step::Leap(_, true))));
+        assert!(parse("leap 10").is_none());
+    }
+
+    #[test]
+    fn a_shoot_step_reads_its_names_and_time() {
+        assert!(matches!(parse("shoot $Weapons engines 90"), Some(Step::Shoot(names, s)) if names == ["weapons", "engines"] && s == 90.));
+        assert!(matches!(parse("shoot node2"), Some(Step::Shoot(names, s)) if names == ["node2"] && s == 60.));
+        assert!(parse("shoot 90").is_none() && parse("shoot").is_none());
+    }
 }
