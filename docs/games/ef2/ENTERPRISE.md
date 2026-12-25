@@ -67,7 +67,10 @@ from here to `m6l0-attack` has not been established.
 ## ArenaVM status
 
 Visits 1 and 2 are played through in the real loop (`scripts/drives/ent-deck8-visit1.drive`,
-`scripts/drives/ent-deck1-visit2.drive`, November 2026); the others have not been. Each deck has
+`scripts/drives/ent-deck1-visit2.drive`, November 2026), and so is visit 3, with either answer to Telsia
+(`scripts/drives/ent-deck8-visit3.drive`, 25 December 2026). It starts from the developers' map
+[`ent-deck`](levels/ent-deck.md), where shooting a visit's sign loads that visit; all five signs with content
+after visit 2's work. Visits 4, 6, 7 and 8 open properly and have not been played further. Each deck has
 also been run with `--arena-visit-check`, which starts the deck with
 the mission number unset (0), so each deck runs its default visit: 1 on decks 7a, 7c, 8 and 16, 2
 on the bridge and 7b, 3 on deck 11. The check moves the player from trigger to trigger; it is a

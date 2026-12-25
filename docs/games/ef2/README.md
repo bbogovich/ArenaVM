@@ -65,6 +65,8 @@ the `secret1` to `secret3` notes.
 
 ## Status in short
 
-The training levels and parts of each mission run. **No mission can yet be played through**: the
-level notes say where each one stops, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) groups the causes.
-The biggest is that several commands that count enemy deaths do nothing.
+**Every level of missions 1 to 11 can be played from its start to its exit** (25 December 2026), each by a recorded
+route in `scripts/drives/`, and the ending runs on to the credits. Many of the routes are for a player who can't
+die: a route's first lines and its level's page say which. The campaign hasn't been played in one go, and of the
+visits to the Enterprise only 1 and 2 have been played through. [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists what
+is still wrong or missing.
