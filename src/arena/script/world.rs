@@ -2387,6 +2387,9 @@ impl Host for Binding<'_> {
             "spawn" => {
                 let id = world.spawn(args);
                 super::acting::spawned(world, self.assets, id);
+                if text(a).to_ascii_lowercase().ends_with(".tik") {
+                    super::acting::spawned_by_file(world, id);
+                }
                 Reply::Value(Value::Entity(id))
             }
             "createcinematic" => Reply::Value(Value::Entity(world.create_cinematic(self.assets, &text(a)))),

@@ -979,12 +979,16 @@ pub fn spawned(world: &mut World, assets: &mut Assets, id: usize) {
     }
     match rig_for(world, assets, &model) {
         Some(rig) => {
-            if rig.is_actor() && world.ents[id].class == "script_model" {
-                world.ents[id].class = "actor".into();
-            }
             give_body(world, assets, id, rig, 1., None);
         }
         None => show_prop(world, id),
+    }
+}
+/// A character spawned by its model file is a live one. One spawned as a `script_model` is only
+/// its likeness, flown along a path by its script (`globalFlyin_SpawnLaunch`).
+pub fn spawned_by_file(world: &mut World, id: usize) {
+    if world.ents[id].actor.as_ref().is_some_and(|a| a.rig.is_actor()) {
+        world.ents[id].class = "actor".into();
     }
 }
 
@@ -2671,6 +2675,20 @@ mod tests {
         assert!(!alive(&mut w, &mut assets, "patrol6"));
     }
 
+    #[test]
+    fn a_characters_likeness_is_a_prop_and_one_spawned_by_file_is_live() {
+        let (mut w, mut assets) = world();
+        let mut rig = Rig::fixture(&[("idle", 4)]);
+        rig.classname = "actor".into();
+        w.rigs.insert("models/char/lurker.tik".into(), Some(Rc::new(rig)));
+        let mut spawn = |words: &[&str]| {
+            let words = words.iter().map(|word| Value::Str((*word).into())).collect::<Vec<_>>();
+            let Reply::Value(Value::Entity(id)) = (Binding { world: &mut w, assets: &mut assets }).command(None, None, "spawn", &words) else { panic!("an entity") };
+            (w.ents[id].class.clone(), w.ents[id].on_rails())
+        };
+        assert_eq!(spawn(&["script_model", "model", "char/lurker.tik"]), ("script_model".to_owned(), true));
+        assert_eq!(spawn(&["char/lurker.tik"]), ("actor".to_owned(), false));
+    }
     #[test]
     fn a_model_can_be_spawned_by_its_file() {
         let (mut w, mut assets) = world();
