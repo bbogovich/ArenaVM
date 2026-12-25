@@ -227,6 +227,9 @@ pub struct Save {
     /// game is saved on arriving.
     #[serde(default)]
     pub start_threads: Vec<(String, Option<usize>)>,
+    /// Saves before it have these among the characters' keys.
+    #[serde(default)]
+    pub group_threads: BTreeMap<String, String>,
     /// What the Borg have learnt of the player's weapons on this level.
     #[serde(default)]
     pub adaption: super::adapt::Adaption,
@@ -385,6 +388,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         kept: BTreeMap::new(),
         flags: Default::default(),
         start_threads: world.start_threads.clone(),
+        group_threads: world.group_threads.clone(),
         adaption: world.adaption.clone(),
         broken: world.broken.clone(),
         vm: vm.map(Vm::snapshot),
@@ -435,6 +439,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.night_vision = save.night_vision;
     world.setup_reads = None;
     world.setup_vars.clone_from(&save.setup_vars);
+    world.group_threads.clone_from(&save.group_threads);
     world.loops = save.loops.clone();
     // Older saves kept every variable together, under its full name.
     for (name, value) in &save.level_vars {

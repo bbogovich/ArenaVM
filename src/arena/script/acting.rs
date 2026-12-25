@@ -2932,6 +2932,29 @@ mod tests {
     }
 
     #[test]
+    fn a_group_s_thread_stays_with_the_group() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let a = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let b = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        // Both leave a group that had a thread for another, whose thread only one is told.
+        for id in [a, b] {
+            binding.command(None, Some(id), "setgroupid", &[Value::Float(999.)]);
+            binding.command(None, Some(id), "groupdeaththread", &[Value::Str("oldGroup".into())]);
+            binding.command(None, Some(id), "setgroupid", &[Value::Float(123.)]);
+        }
+        binding.command(None, Some(a), "groupdeaththread", &[Value::Str("allGone".into())]);
+        w.hurt(a, 500., Some(0));
+        // Its body is gone by the time the other falls.
+        w.ents[a].removed = true;
+        w.ents[a].actor = None;
+        assert!(w.take_threads().is_empty());
+        w.hurt(b, 500., Some(0));
+        assert_eq!(w.take_threads(), [("allGone".to_owned(), Some(b))]);
+    }
+
+    #[test]
     fn spawnnow_gives_the_spawner_s_character_with_its_name_and_commands() {
         use super::super::vm::Host;
         let (mut w, mut assets) = world();

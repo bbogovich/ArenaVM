@@ -328,6 +328,9 @@ pub struct World {
     /// `level_ai(0)`: every character's AI held until `level_ai(1)` (a holodeck lesson's
     /// opening, while its grid fades).
     pub ai_held: bool,
+    /// The thread each group runs when its last member dies (`groupdeaththread`), by group number.
+    /// It is the group's, not the member's it was told through.
+    pub(super) group_threads: BTreeMap<String, String>,
     /// A save is being read, which has every character's parts already.
     pub(super) restoring: bool,
     /// The character the player has just used, for it to answer (`talk::tick`).
@@ -1174,8 +1177,9 @@ impl World {
         if members.iter().any(|e| !e.removed && e.actor.as_ref().is_some_and(|a| a.health > 0.)) {
             return;
         }
-        // Any member may have been told the group's thread; the last told wins.
-        let thread = members.iter().rev().find_map(|e| e.key("groupdeaththread").filter(|t| !t.is_empty())).unwrap_or_default().to_owned();
+        // Told to the group by a script, or else given to a member by its spawner.
+        let given = || members.iter().rev().find_map(|e| e.key("groupdeaththread").filter(|t| !t.is_empty())).map(str::to_owned);
+        let thread = self.group_threads.get(&group).cloned().or_else(given).unwrap_or_default();
         self.start_thread(&thread, Some(id));
     }
     /// `notifyothersatdeath`: a character dying with that flag tells every other living character
@@ -3564,9 +3568,17 @@ impl Binding<'_> {
                 done
             }
             // What a character's death sets off, kept as keys as the map would give them.
-            "killthread" | "groupdeaththread" | "setgroupid" | "setnodeid" => {
+            "killthread" | "setgroupid" | "setnodeid" => {
                 let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
                 world.ents[id].keys.insert(name.to_owned(), value);
+                done
+            }
+            // The group keeps it, whoever of it is told and wherever that one goes after
+            // (gamex86.dll `0x100bb4a0`, `0x1023d4ec`).
+            "groupdeaththread" => {
+                if let Some(group) = world.ents[id].key("setgroupid").filter(|g| !g.is_empty()).map(str::to_owned) {
+                    world.group_threads.insert(group, text(a));
+                }
                 done
             }
             // `projectileattackentity ( tiki , target [, angle , life] )`: a projectile straight at
