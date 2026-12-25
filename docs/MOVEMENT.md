@@ -35,7 +35,7 @@ A separate bounding-volume hierarchy narrows each swept-box query. Clipping the 
 - Gravity: 800 units per second squared; jump impulse: 270 units per second.
 - Ground normals require Z ≥ 0.65. Contact and velocity checks use the ground normal so ascent on ramps does not falsely become airborne.
 - Up to five slide contacts per tick; multiple plane constraints handle wall corners.
-- Upward step trials are limited to 18 units and accepted only with a walkable landing and improved horizontal progress. Grounded motion can follow small downward steps.
+- Upward step trials are limited to 18 units (Elite Force II: 33, then 16.5, from its game DLL) and accepted only with a walkable landing and improved horizontal progress. Grounded motion can follow small downward steps.
 - Tab and P pause simulation; Home resets; F4 changes walk/fly mode. Switching to walking requires a clear body volume. Leaving map bounds returns the prototype player to its start.
 
 The UI uses a first-person camera until Alice's model and third-person camera exist. No weapons, interaction, health, enemy AI or progression is implied by the word "movement".

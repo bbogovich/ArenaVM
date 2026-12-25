@@ -1,0 +1,181 @@
+# m10l2a-romulan_installation whole, from its start to the holding cells: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m10l2a-romulan_installation
+# The informant's briefing. The light beams in the next room set off the alarm, and guards beam in from then on.
+wait 3
+report 3
+go -352 824
+go -296 1232
+go -20 1312
+go -56 1400 scene
+wait 4
+skip
+free 200
+wait 3
+report 20
+save l2a
+weapon 1
+go 128 1400
+face 156 1408 -320
+use
+wait 1.5
+go 120 1456
+go 280 1456
+report 12
+go 800 1400
+go 800 1100
+go 860 1040
+go 895 1012
+face 924 992 -320
+use
+wait 1.5
+go 1000 1040
+go 1215 1056
+face 1264 1056 -328
+hold 4
+report 20
+save l2b
+wait 5
+# The unfolded ladder and the duct behind it to the lit stairs.
+go 1240 971
+climb 1300 971 -285
+go 1400 971 crouch
+go 1560 973 crouch
+report 5
+climb 1620 973 -192
+go 1660 973
+report 20
+save l2c
+# The security room: its panel gives the storage room's code.
+go 1664 1028
+go 1776 1130
+go 1944 1020
+go 2024 900
+face 2076 848 60
+go 2050 870
+use
+wait 1.5
+go 2060 896
+go 2140 896
+go 2408 896
+wait 0.5
+face 2428 848 60
+go 2405 875
+use
+wait 1.5
+go 2470 896
+go 2624 832
+go 2688 768
+go 2800 860
+weapon 1
+go 2820 898
+face 2858 898 56
+use
+hold 6
+wait 1
+save l2d
+weapon 2
+go 2688 768
+go 2624 832
+go 2500 900
+face 2468 944 60
+go 2492 925
+use
+wait 1.5
+go 2480 896
+go 2400 896
+go 2328 1076
+go 2328 1372
+go 1928 1372
+go 1416 1372
+go 1240 1660
+go 1260 1860
+weapon 1
+go 1290 1896
+face 1328 1896 40
+hold 6
+wait 2
+report 10
+save l2e
+go 1300 1984
+go 1420 1984
+go 1600 1984
+report 25
+save l2f
+# Over the pit, along the ducts under the hall and up into the research room.
+go 1656 1920
+go 1664 1840
+go 1824 1824
+go 1856 1792
+go 1856 1750 jump
+go 1760 1728
+report 3
+go 1696 1664 jump
+wait 0.5
+report 5
+face 1696 1624 -48
+use
+wait 1.5
+go 1696 1590 crouch
+report 5
+go 1696 1550 crouch
+face 1696 1532 -48
+use
+wait 1.5
+go 1696 1504 crouch
+report 5
+go 2688 1504 crouch
+face 2688 1532 -48
+use
+wait 1.5
+go 2688 1590 crouch
+go 2690 1700 crouch
+report 5
+save l2g
+go 2688 1712 crouch
+go 2536 1712 crouch
+go 2536 1860 crouch
+go 2536 1940 crouch
+report 5
+face 2536 1966 40
+use
+wait 1.5
+go 2536 2000
+report 25
+save l2h
+weapon 1
+go 2700 2170
+go 2745 2176
+report 20
+face 2780 2176 64
+use
+hold 5
+wait 1
+report 25
+save l2i
+# Out through the computer room and round to the informant, who opens the lift.
+weapon 2
+go 2816 2000
+go 2816 1780
+go 2816 1684
+go 2760 1508
+go 2850 1400
+go 3050 1350
+go 3104 1200
+go 3104 830
+go 3104 700
+go 3104 560
+go 3060 420
+go 3000 200 scene
+wait 3
+report 20
+skip
+free 120
+save l2j
+wait 22
+report 20
+go 3420 96
+go 3500 96
+face 3533 96 -115
+use
+report 5
+level m10l2b-romulan_installation
+report 25

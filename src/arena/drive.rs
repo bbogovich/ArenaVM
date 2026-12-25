@@ -421,7 +421,7 @@ impl Drive {
             }
             Step::Fight(name, at, r) => {
                 out.fire = Some(0);
-                let there = seen.world.ents.iter().any(|e| !e.removed && e.name == *name && e.origin.distance(*at) <= *r);
+                let there = seen.world.ents.iter().any(|e| !e.removed && !e.hidden && e.name == *name && e.origin.distance(*at) <= *r);
                 let over = self.elapsed > 120.;
                 if over && !there {
                     println!("drive: '{name}' didn't come in 120 s of fighting");

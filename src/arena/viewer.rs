@@ -52,7 +52,7 @@ struct Level {
 
 fn apply_collision(level: &mut Level) {
     let mut colliders = level.world.colliders();
-    colliders.extend(level.movers.colliders());
+    colliders.extend(level.movers.colliders(|model| level.world.door(model).is_none_or(|e| e.solid && !e.removed)));
     level.scene.world.set_dynamic(colliders);
     level.scene.world.set_obstacles(level.world.obstacles());
     level.world.collision_dirty = false;
@@ -317,6 +317,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
     // `acting::report` says: place, clip, state and behaviour).
     let trace_actors = std::env::var("ARENAVM_TRACE_ACTORS").ok().and_then(|s| s.trim().parse::<f32>().ok());
     let mut traced_actors_at = f32::MIN;
+    // ARENAVM_TRACE_THINGS=<start of a name>: print where everything so named is, ten times a second.
+    let trace_things = std::env::var("ARENAVM_TRACE_THINGS").ok().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+    let mut traced_things_at = f32::MIN;
     // "seconds x y z", repeated: put the player places at set times, to look at later stages.
     let mut teleports = std::env::var("ARENAVM_TELEPORT").ok().map_or_else(Vec::new, |t| {
         let v = t.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>();
@@ -642,6 +645,12 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 println!("actor {:.2} {line}", level.world.time);
             }
         }
+        if let Some(start) = trace_things.as_ref().filter(|_| level.world.time < traced_things_at || level.world.time - traced_things_at >= 0.1) {
+            traced_things_at = level.world.time;
+            for e in level.world.ents.iter().filter(|e| !e.removed && e.name.starts_with(start.as_str())) {
+                println!("thing {:.2} {} {:.0} {:.0} {:.0}{}", level.world.time, e.name, e.origin.x, e.origin.y, e.origin.z, if e.hidden { " hidden" } else { "" });
+            }
+        }
         if trace_feet {
             if let Some(p) = &level.player {
                 let held = if level.world.frozen { " frozen" } else if level.world.arsenal.immobile { " immobile" } else { "" };
@@ -705,6 +714,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // A drive aiming with ARENAVM_AIM pulls the trigger only with something in its sights, as
         // a player saving ammunition would.
         let driven_fire = driven.fire.filter(|_| !auto_aim || driven.fire_blind || in_sights.is_some());
+        // In scenes too, where a battle may go on round the player.
+        if god && level.world.player_health > 0. {
+            level.world.player_health = 100.;
+        }
         if fighting {
             if !ui.played.is_empty() {
                 // The clicks are the puzzle's.
@@ -712,9 +725,6 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 0);
             } else if ui.bindings.held(&input, "+attackright") || hold_fire == Some(1) || driven_fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut level.world, &mut assets, Some(&level.scene.world), 1);
-            }
-            if god {
-                level.world.player_health = 100.;
             }
             if switch_at.is_some_and(|t| level.world.time >= t) {
                 switch_at = None;
@@ -1020,6 +1030,10 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let listener = camera.position;
         let mut changed = false;
         for (index, door) in level.movers.doors.iter_mut().enumerate() {
+            if level.world.door(door.model).is_some_and(|e| e.removed) {
+                level.world.areas.set_open(index, true);
+                continue;
+            }
             let center = (door.min + door.max) * 0.5;
             let close = near(listener, door.min, door.max, 96.) || level.world.walker_near(door.min, door.max);
             if using && close {
@@ -2107,7 +2121,7 @@ pub fn walk_check(assets: &mut Assets) -> Result<()> {
         let mut world = crate::collision::World::from_bsp(&map)?;
         let movers = Movers::load(&map)?;
         let mut colliders = World::new(&map).colliders();
-        colliders.extend(movers.colliders());
+        colliders.extend(movers.colliders(|_| true));
         world.set_dynamic(colliders);
         let starts = map.entities.iter().filter(|e| e.get("classname").is_some_and(|c| {
             c == "info_player_start" || c == "info_player_deathmatch"

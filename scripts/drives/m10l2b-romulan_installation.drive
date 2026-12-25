@@ -1,0 +1,18 @@
+# m10l2b-romulan_installation whole: the lift, the informant's trap and the fight with him, on to the Enterprise: ARENAVM_AIM=1 --map m10l2b-romulan_installation
+wait 32
+go 1592 1352
+go 1984 1408
+go 2496 1408
+go 2880 1408
+go 3296 1472
+go 3656 1500 scene
+go 3696 1472 scene
+wait 4
+skip
+free 120
+# He is back in four seconds, a disruptor's 30 shots strong. The scene after him lasts three minutes.
+wait 4
+fire 12
+wait 18
+skip
+level ent-deck8

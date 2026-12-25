@@ -48,6 +48,11 @@ pub fn entity_model(
     if e.get("classname").is_some_and(|c| c.eq_ignore_ascii_case("info_splinepath")) {
         return None;
     }
+    // A spawner's model is what it will make (assumed); drawn as an effect, mission 11's ammunition
+    // spawners were taken for that and never went off.
+    if e.get("classname").is_some_and(|c| c.to_ascii_lowercase().starts_with("func_spawn")) {
+        return None;
+    }
     if let Some(model) = e.get("model") {
         if model.starts_with('*') {
             return None;
@@ -645,6 +650,7 @@ mod tests {
         assert_eq!(entity_model(&entity(&[("model", "fx/a.TIK")]), &classes).unwrap(), "models/fx/a.tik");
         assert!(entity_model(&entity(&[("model", "*3")]), &classes).is_none());
         assert!(entity_model(&entity(&[("classname", "info_splinepath"), ("model", "vehicle/galaxy.tik")]), &classes).is_none());
+        assert!(entity_model(&entity(&[("classname", "func_spawn"), ("model", "fx/sparkle.tik")]), &classes).is_none(), "what it makes, not what it is");
         assert!(entity_model(&entity(&[("classname", "light")]), &classes).is_none());
     }
 }

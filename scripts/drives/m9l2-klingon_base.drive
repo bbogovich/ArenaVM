@@ -1,0 +1,72 @@
+# m9l2-klingon_base whole, from its start to the bridge: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m9l2-klingon_base
+# Hits take the rig's armour and health alike. With its armour gone it breaks down for ten seconds, or until it takes 20 more
+# harm, so hold fire: the lamp over the near switch lights, that switch sends the rig to the vent, the far one burns it for 500.
+# Each stage change plays a scene; the rig must be itself again before the next shot.
+wait 4
+skip
+free 60
+go 1152 864
+weapon 3
+fight switchMoveBoss_IndicatorLight 1152 954 129 60
+weapon 1
+face 1152 941 64
+use
+go 1090 830
+go 910 1040
+go 940 1290
+go 1090 1450
+go 1152 1438
+face 1152 1358 60
+use
+wait 5
+free 60
+go 1090 1450
+go 940 1290
+go 910 1040
+go 1090 830
+go 1152 864
+wait 2
+weapon 3
+fight switchMoveBoss_IndicatorLight 1152 954 129 60
+weapon 1
+face 1152 941 64
+use
+go 1090 830
+go 910 1040
+go 940 1290
+go 1090 1450
+go 1152 1438
+face 1152 1358 60
+use
+wait 5
+free 60
+go 1090 1450
+go 940 1290
+go 910 1040
+go 1090 830
+go 1152 864
+wait 2
+weapon 3
+fight switchMoveBoss_IndicatorLight 1152 954 129 60
+weapon 1
+face 1152 941 64
+use
+go 1090 830
+go 910 1040
+go 940 1290
+go 1090 1450
+go 1152 1438
+face 1152 1358 60
+use
+wait 5
+free 60
+go 1090 1450
+go 940 1290
+go 910 1040
+go 1090 830
+go 1152 864
+wait 2
+# He gets up from the wreck.
+weapon 3
+fell boss_merc 90
+level ent-deck1_bridge

@@ -74,6 +74,9 @@ pub struct ActorState {
     #[serde(default)]
     pub told_enemy: bool,
     pub thinks: bool,
+    /// Its machine has run, so it doesn't begin again after a load.
+    #[serde(default)]
+    pub begun: bool,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -332,6 +335,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     told_enemy: a.brain.as_ref().is_some_and(|b| b.told_enemy),
                     noise_at: a.brain.as_ref().and_then(|b| b.noise_at),
                     thinks: a.brain.is_some(),
+                    begun: a.brain.as_ref().is_some_and(|b| b.begun),
                 }),
             }
         })
@@ -578,6 +582,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             brain.words.clone_from(&saved.words);
             brain.noise_at = saved.noise_at;
             brain.told_enemy = saved.told_enemy;
+            brain.begun = saved.begun;
         }
     }
     world.relay_paths();

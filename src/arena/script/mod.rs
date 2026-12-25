@@ -484,7 +484,7 @@ pub fn floor_map(assets: &mut Assets, spec: &str) -> Result<()> {
         }
     }
     let mut colliders = world.colliders();
-    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders(|_| true));
     solid.set_dynamic(colliders);
     let (x0, y0, x1, y1, step, top) = (number(1), number(2), number(3), number(4), number(5).max(8.), number(6));
     // Each cell: the floor below `top`, in steps of 32 units down (0-9, then a-z), '#' where `top`
@@ -531,7 +531,7 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()> {
         }
     }
     let mut colliders = world.colliders();
-    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders(|_| true));
     solid.set_dynamic(colliders);
     solid.set_obstacles(world.obstacles());
     let (from, to) = (vec3(number(1), number(2), number(3)), vec3(number(4), number(5), number(6)));
@@ -572,7 +572,7 @@ pub fn sight_check(assets: &mut Assets, spec: &str) -> Result<()> {
         }
     }
     let mut colliders = world.colliders();
-    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders(|_| true));
     solid.set_dynamic(colliders);
     let target = vec3(number(1, 0.), number(2, 0.), number(3, 0.));
     let radius = number(4, 512.);
@@ -647,7 +647,7 @@ pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
     }
     let mut solid = crate::collision::World::from_bsp(&map)?;
     let mut colliders = world.colliders();
-    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders());
+    colliders.extend(crate::arena::movers::Movers::load(&map)?.colliders(|_| true));
     solid.set_dynamic(colliders);
     let profile = crate::games::active();
     let start = vec3(number(1), number(2), number(3));

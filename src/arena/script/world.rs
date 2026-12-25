@@ -1060,6 +1060,11 @@ impl World {
         self.collision_dirty = true;
     }
 
+    /// The door a brush model belongs to. How it slides is `Movers`' business; whether it is
+    /// still there and solid is a script's (m11l1a's barricade is shot away, doors and all).
+    pub fn door(&self, model: usize) -> Option<&Ent> {
+        self.ents.iter().find(|e| e.class == "func_door" && e.model == Some(model))
+    }
     pub fn colliders(&self) -> Vec<Collider> {
         self.solid_shapes(|_| true)
     }
@@ -3601,6 +3606,15 @@ impl Binding<'_> {
                 }
                 done
             }
+            // Its whole group changes sides (gamex86.dll `0x100bc5d8`): m10l1's alarm.
+            "groupactortype" => {
+                for member in world.group_of(id) {
+                    if let Some(actor) = &mut world.ents[member].actor {
+                        actor.actor_type = text(a).to_ascii_lowercase();
+                    }
+                }
+                done
+            }
             // From now on this spawner gives nothing while someone stands in its spot
             // (gamex86.dll `0x1030c1dc` only sets the flag).
             "checkforspace" => {
@@ -4209,6 +4223,16 @@ mod tests {
         assert_eq!(pulled(&w, 300.), vec3(-200., 0., 0.));
         run(&mut w, "remove", &[]);
         assert_eq!(pulled(&w, 300.), Vec3::ZERO);
+    }
+    #[test]
+    fn removing_a_door_by_name_takes_every_leaf_of_it() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let leaves = [7, 113].map(|model| w.add(Ent { class: "func_door".into(), model: Some(model), ..ent("doors") }));
+        assert!([7, 113].iter().all(|&m| w.door(m).is_some_and(|e| e.solid && !e.removed)));
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(leaves[0]), "remove", &[]);
+        assert!([7, 113].iter().all(|&m| w.door(m).is_some_and(|e| e.removed)));
+        assert!(w.collision_dirty && w.door(8).is_none());
     }
     #[test]
     fn a_thing_told_to_jump_is_there_at_once_with_what_is_bound_to_it() {

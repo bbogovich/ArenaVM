@@ -5,7 +5,7 @@
 | Maps | 3, played in a fixed order with no branches |
 | Reached from | [`ent-deck8`](ent-deck8.md) in the seventh Enterprise visit (`maps/igm7/ent-deck8-mission7.scr`) |
 | Leads to | [`ent-deck8`](ent-deck8.md), the eighth Enterprise visit (`game.globalMissionEnterprise` 8) |
-| ArenaVM status | Not played through. No map reached its exit in `--arena-visit-check`. In `m10l2a` the exit lift's move appears not to finish, which would keep the level from changing (not yet confirmed). |
+| ArenaVM status | All three levels play through to their exits by recorded routes (25 December 2026). In `m10l1` and `m10l2a` a player who can die doesn't survive the route yet; in `m10l2b` they do. |
 
 ## Maps in order
 

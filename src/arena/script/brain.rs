@@ -201,6 +201,10 @@ pub const HATE: &str = "arenavm_hate";
 pub struct Brain {
     pub master: Option<Layer>,
     pub package: Option<Layer>,
+    /// Its machine has run before. The original's keeps running with AI off, in its AI_OFF state,
+    /// and leaves by that state's rules (gamex86.dll `0x100c97dc`): to START in nearly every
+    /// machine, but the Klingon boss rig's to AUTO, as its START adds armour.
+    pub begun: bool,
     /// What a script told it to do (`setbehaviorpackage`), taken up at its next thought.
     pub told_package: Option<String>,
     behavior: Option<Running>,
@@ -410,7 +414,11 @@ impl Context<'_> {
         if self.brain.master.is_none() {
             let path = self.actor.statemap.clone();
             if let Some(map) = state_map(self.world, self.assets, &path) {
-                self.enter(true, map, "START");
+                // Taken up again after `ai_off`, or a load: where its AI_OFF state would send it.
+                let resume = map.find("AI_OFF").filter(|_| self.brain.begun);
+                let next = resume.and_then(|s| self.first_passing(&map.states[s].rules));
+                self.enter(true, map, next.as_deref().unwrap_or("START"));
+                self.brain.begun = true;
             }
         }
         if let Some(name) = self.brain.told_package.take() {
@@ -852,6 +860,15 @@ impl Context<'_> {
             "followcombatrange" => self.brain.follow_combat_range.0 = Self::number(&call.args, 0, 512.),
             "followcombatrangemin" => self.brain.follow_combat_range.1 = Self::number(&call.args, 0, 256.),
             "actortype" => self.actor.actor_type = a.to_ascii_lowercase(),
+            // Its whole group changes sides (gamex86.dll `0x100bc5d8` hands them `actortype`).
+            "groupactortype" => {
+                self.actor.actor_type = a.to_ascii_lowercase();
+                for member in self.world.group_of(self.id) {
+                    if let Some(actor) = &mut self.world.ents[member].actor {
+                        actor.actor_type = a.to_ascii_lowercase();
+                    }
+                }
+            }
             "setmasterstate" => {
                 if let Some(map) = self.brain.master.as_ref().map(|l| l.map.clone()) {
                     self.leave(true);
@@ -872,7 +889,7 @@ impl Context<'_> {
             }
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
             "incontext" => super::talk::remark(self.world, self.assets, self.id, self.actor, a),
-            "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "groupactortype" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
+            "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
             other => {
                 if !self.actor.flag_command(other, &call.args) {
                     self.counted("command", other);

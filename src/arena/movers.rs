@@ -260,9 +260,9 @@ impl Movers {
         }
         Ok(result)
     }
-    /// The doors' solid shapes, as they stand now.
-    pub fn colliders(&self) -> Vec<Collider> {
-        self.doors.iter().map(|d| d.collider.translated(d.offset())).collect()
+    /// The solid shapes, as they stand now, of the doors that are `solid` (told by model).
+    pub fn colliders(&self, solid: impl Fn(usize) -> bool) -> Vec<Collider> {
+        self.doors.iter().filter(|d| solid(d.model)).map(|d| d.collider.translated(d.offset())).collect()
     }
     /// How far an inline model's door has slid; zero for anything that isn't a door.
     pub fn slide(&self, model: usize) -> Vec3 {
@@ -377,6 +377,12 @@ mod tests {
             requested: false,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
         }
+    }
+    #[test]
+    fn a_door_a_script_has_done_away_with_blocks_nobody() {
+        let m = Movers { doors: vec![door(), Door { model: 2, ..door() }], teleports: vec![], level_exits: vec![] };
+        assert_eq!(m.colliders(|_| true).len(), 2);
+        assert_eq!(m.colliders(|model| model != 2).len(), 1);
     }
     #[test]
     fn firing_an_open_toggle_door_shuts_it_once_for_all_its_leaves() {

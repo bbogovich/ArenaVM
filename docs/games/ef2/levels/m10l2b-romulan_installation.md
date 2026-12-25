@@ -6,7 +6,7 @@
 | Reached from | [`m10l2a-romulan_installation`](m10l2a-romulan_installation.md), by its exit lift |
 | Leads to | [`ent-deck8`](ent-deck8.md), after the closing cinematic. Sets `game.globalMissionEnterprise` to 8 |
 | Script | `maps/m10l2b-romulan_installation.scr`, with `maps/m10/m10_doors.scr`, `m10_common.scr` and global scripts |
-| ArenaVM status | The lift ride and the boss-fight cinematic run. Not played through; the staged check stopped at the boss fight. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (25 December 2026). |
 
 ## What happens
 
@@ -60,16 +60,14 @@ The plain informant actor's death before the trap fails the mission (`failed`).
 
 ## ArenaVM status
 
-- `--arena-visit-check m10l2b-romulan_installation` (staged: the player is moved from trigger to
-  trigger; not a play-through): both opening objectives shown; `Cinematic_BossFight` ran at 2 s,
-  `FollowInformant` completed, and `DefeatInformant` was shown at 24.9 s when the cinematic ended.
-  The check stopped at 70 s with 2 triggers left and one thread waiting (the steam loop). The rest
-  of the level needs the boss killed, which the staged check does not do.
-- `--arena-script-check` with `ARENAVM_TRACE`: 9 characters and props, 7 with state machines. Not
-  implemented here: `addcustomthread` (so Gonzales' cheer on damage does not fire),
-  `closeportal`, `openportal`, `weather`, `wind_intensity`.
-- The boss's stage changes come from its state machine; whether they run in ArenaVM was not
-  checked. ARENAVM.md notes that bosses relying on unimplemented AI conditions won't behave.
+- `scripts/drives/m10l2b-romulan_installation.drive` plays the whole level through the real game loop, 4 of 4 plays
+  with a player who can die (25 December 2026): the lift, the trap, the fight, and on to `ent-deck8`.
+- The fight runs: the informant closes in, strafes, cloaks and warps between nodes, and strikes up close for 35.
+  About 30 hits from the disruptor finish them. That each of the four stages keeps to its own
+  nodes and talk wasn't checked.
+- The closing cinematic lasts 3,659 frames, about three minutes. The route skips it.
+- Not looked at: whether Gonzales cheers when the boss is hit, and the `closeportal`, `openportal`, `weather`
+  and `wind_intensity` commands, which did nothing when last checked.
 
 ## Sources
 

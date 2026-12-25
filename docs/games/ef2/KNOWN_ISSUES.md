@@ -340,6 +340,25 @@ Each level note has its own status section with what its staged check showed.
   was already on the other side (m4l1a's lurkers, which follow the player from the shuttle bay). A
   shot now starts on its shooter's side of what is between (assumed; the original wasn't checked).
 - Fixed (December 2026): muzzle flashes, projectiles and effects lit nothing around them.
+- Fixed (December 2026): the Klingon boss rig had twice its armour, and gained more at every load. A character whose
+  AI came back on began its machine again at START; the original's machine waits in its AI_OFF state and leaves by
+  that state's rules (gamex86.dll `0x100c97dc`). That is START in 85 of the 86 machines, but AUTO in the rig's.
+- Fixed (December 2026): m10l1's guards kept ignoring the player after the alarm. The script turns a whole group with
+  `groupactortype` (gamex86.dll `0x100bc5d8`), which was ignored; mission 9's and 10's state machines use it too.
+- Fixed (December 2026): the player could be killed during m11l1a's closing scenes, by the battle round the place
+  they stand. A stand-in (`fakeplayer`) plays their part there, and meanwhile the original makes the real player
+  hidden, held still and not solid (gamex86.dll `0x10299db4`), so nothing aimed or thrown finds them.
+- Fixed (December 2026): mission 11's Federation ammunition never beamed in. Its spawners have a sparkle for a
+  `model`, and an entity with an effect's model was made an effect, so firing them did nothing. A spawner now stays
+  one, isn't drawn, and makes its `model` when no `modelname` is given (assumed). Their script also makes the
+  ammunition hidden; what beams in is shown (assumed: gamex86.dll's `hide` only stops a thing being drawn, and what
+  draws it again wasn't found).
+- Fixed (December 2026): a door a script removes (`remove`) or makes `notsolid` went on blocking the way, unseen.
+  m11l1a's barricade couldn't be passed once shot open.
+- Fixed (December 2026): the player got stuck on stairs with 20-unit steps (m10l2a) and had to jump up them. The step
+  height was Quake 3's 18, an assumption. The original tries 33 units, then 16.5, and keeps what gets farther
+  (gamex86.dll `0x101879d0`). Not copied: it also steps in mid-air, and takes a step that gets nowhere farther
+  than sliding along the wall would.
 - Fixed (December 2026): m9l1a failed its mission five seconds in. Characters had one thought as a level loaded,
   before its script's first step had said who is a friend, so the neutral mercenaries turned on another
   character and the mission failed. Any level whose script changes sides or turns AI off at its start had it.

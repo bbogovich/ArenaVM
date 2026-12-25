@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck8`](ent-deck8.md) during the seventh Enterprise visit: `maps/igm7/ent-deck8-mission7.scr` (`stevensonDialog7_10`) changes level here and sets `game.globalMissionEnterprise` to 8 |
 | Leads to | [`m10l2a-romulan_installation`](m10l2a-romulan_installation.md), when the second exit door is used (`openSecondExitDoor`) |
 | Script | `maps/m10l1-romulan_installation.scr`, with `maps/m10/m10_common.scr`, `m10_searchlight.scr`, `m10_doors.scr`, `m10l1_dialog.scr`, `maps/m11/m11_groupspawn.scr` and global scripts (tricorder puzzles, archetypes, sound panning) |
-| ArenaVM status | Opening and the first stealth section run. Not played through; the staged check stopped during the long informant scene. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -72,16 +72,14 @@ trivia questions for the commander (`commanderBranchDialog1..3`), but no script 
 
 ## ArenaVM status
 
-- `--arena-visit-check m10l1-romulan_installation` (staged: the player is moved from trigger to
-  trigger; not a play-through): `EnterBase` and `MeetInformant` shown; the staged order destroyed
-  the comm equipment (completing `CreateDiversion`) before meeting the informant, and it walked
-  into the trigger that makes all guards hostile. At 43.6 s it reached `cinematicInformant` and
-  stopped at 89 s with 34 triggers left and 35 threads waiting. One was the informant scene,
-  waiting on a line of dialogue; the rest were searchlight and crate-selector loops. The scene
-  has about 20 lines, so the check may have stopped while it was still playing rather than at a
-  stall; this was not separated.
-- Credential scans and the keypad use tricorder puzzles; ArenaVM solves puzzles by holding the use
-  key, and the keypad minigame (`tri_keypad`) does not run (see
+- `scripts/drives/m10l1-romulan_installation.drive` plays the whole level through the real game loop: the ledge
+  round the gorge, both gate guards, the searchlight yard, Khoal's credentials, the security station, the
+  keypad, the informant (scene skipped), the comm station and both exit doors. 2 of 2 plays with a player who
+  can't die reached `m10l2a`. One who can fell 3 of 3 between the comm station and the exit, where the alarm
+  turns every guard hostile; up to there nobody shoots.
+- The searchlights each follow their own loop at a fixed pace, so the yard is a matter of timing. The route
+  waits for `searchlight1` at its south-west corner, 68 s into the level.
+- The keypad's own game (`tri_keypad`) does not run; holding the tricorder on it for 5 s solves it (see
   [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
 - `--arena-script-check` with `ARENAVM_TRACE`: 54 characters and props, 28 with state machines.
   Not implemented here: `addcustomthread`, `closeportal`, `endpath`,

@@ -182,7 +182,7 @@ is left out, because holding is what it means.
 | `AndM9` | Andorian mercs | — | — | |
 | `NasM9` | Nausicaan | — | — | Blocks the player's bat'leth swings (December 2026, not yet watched). |
 | `KBKln` | Lurok | — | — | |
-| `KBRig` | Klingon boss rig | — | — | Its shield, damage and repair stages follow its armour (December 2026, not yet watched). Its two arms are characters of their own, hung from its bones (`attachactor`), and shoot when it tells them to (seen in m9l2, December 2026). |
+| `KBRig` | Klingon boss rig | — | — | Its shield, damage and repair stages follow its armour (played through, December 2026). Its two arms are characters of their own, hung from its bones (`attachactor`), and shoot when it tells them to (seen in m9l2, December 2026). |
 | `RomM2` | M2 Romulans | — | `ENEMY_CAN_SEE_CURRENT_NODE` | |
 | `RomM10` | M10 Romulans | — | `ENEMY_CAN_SEE_CURRENT_NODE` | Search for noises and raise alarms since December 2026 (seen in m10l2a). |
 | `RomM11` | Empty Crown | — | `ENEMY_CAN_SEE_CURRENT_NODE` | `SnipeEnemy` (snipers): the sniper faces its enemy for the first argument's seconds, then fires once. The second argument is when the aim stops following (derived); the last three move the aim aside by up to twice their value on each axis, so the first shot can miss on purpose (gamex86.dll `0x10046744`; December 2026). |

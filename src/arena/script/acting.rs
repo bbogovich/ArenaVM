@@ -841,7 +841,8 @@ fn run_spawners(world: &mut World, assets: &mut Assets) {
 pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Option<usize> {
     // Scripts name models from inside `models/` (`item/ammo_small.tik`); definitions are read by
     // their full path.
-    let model = world.ents[spawner].key("modelname")?.replace('\\', "/");
+    let given = &world.ents[spawner];
+    let model = given.key("modelname").or_else(|| given.key("model"))?.replace('\\', "/");
     let model = if model.to_ascii_lowercase().starts_with("models/") { model } else { format!("models/{model}") };
     let rig = rig_for(world, assets, &model);
     let pickup = super::arsenal::pickup_of(assets, &model);
@@ -891,6 +892,12 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         let _ = binding.command(None, Some(id), &command, &[Value::Str(value)]);
     }
     if let Some(effect) = effect {
+        // What beams in is there to see and to take, though its script had it made hidden: mission
+        // 11's ammunition is, and nothing in the script shows it again (assumed; gamex86.dll's
+        // `hide` only stops a thing being drawn, and what draws it again wasn't found).
+        if effect.to_ascii_lowercase().starts_with("transportin") {
+            binding.world.ents[id].hidden = false;
+        }
         let args = effect.split_whitespace().map(|w| Value::Str(w.to_owned())).collect::<Vec<_>>();
         let _ = binding.command(None, Some(id), "displayeffect", &args);
     }
@@ -1847,6 +1854,11 @@ impl World {
     pub fn hurt_at(&mut self, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
         if target == self.player {
             if self.arsenal.no_damage || self.mission_failed {
+                return;
+            }
+            // While a stand-in plays their part the player isn't solid (gamex86.dll `0x10299db4`), so nothing
+            // aimed or thrown finds them; m11l1a ends in a battle round the place they stand.
+            if from.is_some_and(|by| by != target) && !self.all_named("fakeplayer").is_empty() {
                 return;
             }
             // Armour doesn't soften a fall, and the skill level doesn't change it (assumed).
@@ -2833,6 +2845,29 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_taken_up_again_goes_where_its_ai_off_state_sends_it() {
+        // The Klingon boss rig's: START adds armour, and must do so only once.
+        let machine = "state START\n{\n entrycommands\n {\n addtomyarmor 250\n }\n states\n {\n AUTO : default\n }\n}\n\
+            state AI_OFF\n{\n states\n {\n STAGE_4 : STAGE ( 4 )\n AUTO : IN_AI_MODE\n }\n}\n\
+            state AUTO\n{\n states\n {\n }\n}\nstate STAGE_4\n{\n states\n {\n }\n}\n";
+        let open = Solid::fixture(&[]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(machine));
+        w.ents[id].actor.as_mut().unwrap().guard = Some(crate::arena::actors::Guard { amount: 0., up: true, multiplier: 0., cover: None, open_to: Vec::new() });
+        let armour = |w: &World| w.ents[id].actor.as_ref().unwrap().guard.as_ref().unwrap().amount;
+        run(&mut w, &mut assets, Some(&open), 0.5);
+        assert_eq!((master_state(&w, id).as_str(), armour(&w)), ("AUTO", 250.));
+        for (stage, expect) in [(1, "AUTO"), (4, "STAGE_4")] {
+            w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().stage = stage;
+            let mut binding = Binding { world: &mut w, assets: &mut assets };
+            command(&mut binding, id, "ai_off", &[]);
+            command(&mut binding, id, "ai_on", &[]);
+            run(&mut w, &mut assets, Some(&open), 0.5);
+            assert_eq!((master_state(&w, id).as_str(), armour(&w)), (expect, 250.));
+        }
+    }
+
+    #[test]
     fn a_script_clip_holds_off_a_working_machine_until_it_has_played() {
         let open = Solid::fixture(&[]);
         let machine = "state START\n{\n legs\n {\n idle : default\n }\n states\n {\n }\n}\n";
@@ -2919,6 +2954,39 @@ mod tests {
         assert_eq!(size(&w), Some(1.5), "as large as its spawner");
         Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "scale", &[Value::Float(0.5)]);
         assert_eq!(size(&w), Some(0.5), "a size set replaces the last");
+    }
+
+    #[test]
+    fn nobody_can_hurt_the_player_while_a_stand_in_plays_their_part() {
+        let (mut w, mut assets) = world();
+        w.rigs.insert(PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.player_health = 100.;
+        let (player, foe) = (w.player, w.add_named(Ent { name: "foe".into(), ..Default::default() }));
+        make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
+        w.hurt_at(player, 10., Some(foe), "bullet", None);
+        assert_eq!(w.player_health, 100.);
+        w.hurt_at(player, 10., None, "crush", None);
+        assert_eq!(w.player_health, 90., "what the level itself does still counts");
+        remove_player_stand_in(&mut w);
+        w.hurt_at(player, 10., Some(foe), "bullet", None);
+        assert_eq!(w.player_health, 80.);
+    }
+
+    #[test]
+    fn what_a_spawner_beams_in_is_seen_though_made_hidden() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        w.rigs.insert("models/char/x.tik".into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        let spawner = w.add_named(Ent { name: "spawner".into(), class: "func_spawn".into(), ..Default::default() });
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        let words = |list: &[&str]| list.iter().map(|s| Value::Str((*s).into())).collect::<Vec<_>>();
+        binding.command(None, Some(spawner), "modelname", &words(&["char/x.tik"]));
+        binding.command(None, Some(spawner), "setspawnkeyvalue", &words(&["hide", "1"]));
+        let Reply::Value(Value::Entity(plain)) = binding.command(None, Some(spawner), "spawnnow", &[]) else { panic!("no entity") };
+        binding.command(None, Some(spawner), "spawneffectname", &words(&["TransportIn", "Federation"]));
+        let Reply::Value(Value::Entity(beamed)) = binding.command(None, Some(spawner), "spawnnow", &[]) else { panic!("no entity") };
+        assert!(w.ents[plain].hidden, "its script shows it when it likes");
+        assert!(!w.ents[beamed].hidden);
     }
 
     #[test]
@@ -3182,6 +3250,24 @@ mod tests {
         let mut binding = Binding { world: &mut w, assets: &mut assets };
         binding.command(None, Some(ids[3]), "sendeventtogroup", &[Value::Str("hide".into())]);
         assert_eq!(ids.map(|id| w.ents[id].hidden), [true, true, false, true], "one with no group is alone");
+        let mut binding = Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(ids[1]), "groupactortype", &[Value::Str("Friend".into())]);
+        assert_eq!(ids.map(|id| w.ents[id].actor.as_ref().unwrap().actor_type.clone()), ["friend", "friend", "enemy", "enemy"]);
+    }
+
+    #[test]
+    fn one_whose_machine_changes_sides_takes_its_group_along() {
+        // As mission 10's snow guards do once the player has attacked one.
+        let machine = "state START\n{\n entrycommands\n {\n groupactortype \"enemy\"\n }\n states\n {\n }\n}\n";
+        let (mut w, mut assets) = world();
+        let ids = [(1, Some(machine)), (1, None), (2, None)].map(|(group, machine)| {
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "civilian", machine);
+            w.ents[id].name = format!("e{id}");
+            w.ents[id].keys.insert("setgroupid".into(), group.to_string());
+            id
+        });
+        run(&mut w, &mut assets, Some(&Solid::fixture(&[])), 0.5);
+        assert_eq!(ids.map(|id| w.ents[id].actor.as_ref().unwrap().actor_type.clone()), ["enemy", "enemy", "civilian"]);
     }
 
     #[test]

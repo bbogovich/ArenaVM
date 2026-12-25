@@ -70,6 +70,8 @@ use
 wait 2
 # Up on one pod, across to the one going down, and off at the ledge.
 go 11440 300 jump
+# Let the pod before it go by.
+wait 2.9
 go 11488 60
 go 11488 30
 until biofactoryPodConveyor1_pod3 11584 16 106 10

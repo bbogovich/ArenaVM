@@ -1,0 +1,170 @@
+# m11l1a-drull_ruins3 whole, from its opening to the fallen commander: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m11l1a-drull_ruins3
+wait 3
+skip
+free 200
+weapon 4
+go -6700 -3900
+go -6750 -3600
+go -6700 -3100
+go -6300 -3050
+go -5900 -3150
+go -5550 -3400
+fire 12
+fire 12
+go -5376 -3744
+go -5056 -4064
+go -4768 -4416
+go -4392 -4736
+fire 5
+go -4000 -5088
+fire 10
+weapon 3
+go -3840 -5400
+# The barricade: its door goes when what holds it is shot
+go -3390 -5210
+fire 8
+go -3320 -5140
+go -3260 -4792
+fire 8
+go -2850 -4600
+fire 8
+go -2850 -4000
+fire 6
+go -2850 -3650
+fire 6
+go -2560 -3350
+face -2560 -3170 120
+fire 5 blind
+go -2560 -3080 scene
+wait 4
+skip
+free 200
+wait 1
+fire 8
+weapon 6
+go -2560 -2560
+wait 1
+go -2464 -2504
+fire 5
+go -2750 -2200
+fire 4
+go -2900 -2150
+go -3000 -2000
+go -3064 -1850
+fire 4
+go -3200 -1700
+go -3400 -1600
+go -3450 -1372
+fire 8
+go -3750 -1084
+fire 5
+go -3700 -700
+go -3900 -500
+go -3950 -260
+fire 4
+go -3700 60
+go -3300 300
+go -3100 540
+fire 4
+go -2800 900
+go -2600 940
+weapon 7
+go -2300 1072
+# Ammunition beams in here, and again further on
+go -2174 1072
+wait 0.5
+go -2160 976
+# From the ledge onto the first of two platforms that sink under the player
+go -2010 960
+go -1980 700 jump
+go -1880 590
+go -1700 470 jump
+go -1500 460
+go -1100 480
+go -900 600
+fire 12
+weapon 7
+go -500 0
+go -100 -600
+# The cave door can be shot open; the way through is on the left, past the leaf that stays
+go 130 -950
+fire 6
+go 130 -1200
+go 384 -1400
+go 672 -1664
+go 960 -1856
+go 1152 -1984
+go 1552 -2196
+fire 6
+go 1920 -2208
+go 2072 -2096
+fire 5
+go 2528 -1920
+go 2816 -1856
+fire 5
+go 3040 -1408
+go 3296 -1184
+go 3296 -768
+fire 5
+go 3136 -320
+fire 5
+go 3136 64
+go 2696 304
+wait 2.5
+go 2660 360
+go 2700 300
+wait 0.5
+go 2960 544
+go 3232 736
+fire 4
+go 3744 768
+go 4096 544
+fire 5
+go 4192 440
+go 4640 288
+fire 4
+go 5024 192
+go 5408 192
+# The last arena. Its three large crates of Idryll are what the commander will take
+go 5700 530
+go 5900 400
+go 6219 805
+go 6265 800
+weapon 7
+go 6500 300
+wait 1.5
+go 6762 352
+go 6682 352
+go 6400 -100
+fire 8
+go 6500 -500
+fire 8
+go 6528 -900
+fire 6
+shoot tower6RemoveActor and tower7RemoveActor 20
+go 6528 -1300
+fire 8
+go 6354 -2060
+wait 2.5
+go 6354 -2112
+go 6290 -2112
+fire 16
+go 6528 -1850
+fire 6
+shoot tower7RemoveActor 20
+go 6100 -1500
+go 6000 -1200
+shoot tower6RemoveActor 20
+# The commander comes down from the ship once the second wave is dead: 2,500 health
+skip
+free 60
+wait 1.5
+weapon 4
+wait 6
+fell commander 60
+weapon 2
+fell commander 40
+skip
+wait 1
+skip
+level m11l2a-drull_ruins3

@@ -9,7 +9,8 @@ pub const EYE_HEIGHT: f32 = 48.;
 pub const FIXED_DT: f32 = 1. / 120.;
 // Brisk walk: about two authored strides per second (51.3-51.7 units each).
 pub const WALK_SPEED: f32 = 104.;
-const STEP_HEIGHT: f32 = 18.;
+/// How far a walking player follows the ground down.
+const STEP_DOWN: f32 = 18.;
 pub const GRAVITY: f32 = 800.;
 // Local Player jump event: half gravity in the ordinary, unpowered state.
 // Horizontal acceleration and animation timing remain provisional.
@@ -35,6 +36,20 @@ struct Climb {
     raised: Vec3,
     end: Vec3,
     elapsed: f32,
+}
+
+/// Where a tick's move ends when it starts from up to `height` higher and settles back down, if
+/// that is on ground to walk on.
+fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -> Option<(Vec3, Vec3)> {
+    let up = world.body_trace(start, start + Vec3::Z * height);
+    if up.start_solid || up.all_solid || up.fraction <= 0. {
+        return None;
+    }
+    let height = height * up.fraction;
+    let (step, step_velocity) = slide(world, start + Vec3::Z * height, velocity, FIXED_DT);
+    let down = world.body_trace(step, step - Vec3::Z * (height + 2.));
+    (!down.start_solid && down.fraction < 1. && down.normal.z >= GROUND_Z)
+        .then(|| (step - Vec3::Z * (height + 2.) * down.fraction, step_velocity))
 }
 
 /// A step on the ground with Quake 3's friction and acceleration (assumed for Elite Force II,
@@ -554,20 +569,13 @@ impl Player {
         let velocity = self.velocity;
         let (mut next, mut next_velocity) = slide(world, start, velocity, FIXED_DT);
         if was_ground && horizontal.length_squared() > 0.1 {
-            let up = world.body_trace(start, start + Vec3::Z * STEP_HEIGHT);
-            if !up.start_solid && !up.all_solid && up.fraction > 0. {
-                let height = STEP_HEIGHT * up.fraction;
-                let raised = start + Vec3::Z * height;
-                let (step, step_velocity) = slide(world, raised, velocity, FIXED_DT);
-                let down = world.body_trace(step, step - Vec3::Z * (height + 2.));
-                if !down.start_solid && down.fraction < 1. && down.normal.z >= GROUND_Z {
-                    let step = step - Vec3::Z * (height + 2.) * down.fraction;
-                    if (step - start).truncate().length_squared()
-                        > (next - start).truncate().length_squared() + 0.0001
-                    {
-                        next = step;
-                        next_velocity = step_velocity;
-                    }
+            for &height in crate::games::active().steps {
+                let Some((step, step_velocity)) = step_up(world, start, velocity, height) else { continue };
+                if (step - start).truncate().length_squared()
+                    > (next - start).truncate().length_squared() + 0.0001
+                {
+                    next = step;
+                    next_velocity = step_velocity;
                 }
             }
         }
@@ -602,7 +610,7 @@ impl Player {
         }
         // Only supported walking follows small downward steps; airborne players keep their arc.
         let distance = if was_ground && !jump {
-            STEP_HEIGHT + 2.
+            STEP_DOWN + 2.
         } else {
             2.
         };
@@ -1111,6 +1119,23 @@ mod tests {
                 assert!(p.feet.z < 0.1);
             }
         }
+    }
+    #[test]
+    fn elite_force_2_steps_up_33_units_and_no_more() {
+        let climbs = |height: f32| {
+            let world = World::fixture(&[
+                (vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.)),
+                (vec3(50., -100., 0.), vec3(500., 100., height)),
+            ]);
+            let against = world.body_trace(vec3(0., 0., 0.1), vec3(100., 0., 0.1));
+            let start = vec3(100. * against.fraction, 0., 0.1);
+            crate::games::EF2_STEPS.iter().any(|&step| {
+                step_up(&world, start, vec3(300., 0., 0.), step)
+                    .is_some_and(|(end, _)| end.x > start.x + 1. && (end.z - height).abs() < 0.2)
+            })
+        };
+        assert!(climbs(16.) && climbs(20.) && climbs(32.));
+        assert!(!climbs(35.));
     }
     #[test]
     fn ceiling_stops_jump_and_player_returns_to_floor() {

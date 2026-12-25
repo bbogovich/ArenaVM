@@ -6,7 +6,7 @@
 | Reached from | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), arriving at the `info_player_start` named `m9l1b-to-m9l2` (1152, 512, 0) |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), after the closing cinematic. Sets `game.globalMissionEnterprise` to 7 |
 | Script | `maps/m9l2-klingon_base.scr` (about 4,600 lines, mostly boss logic), with global scripts for loadout, maths, cinematic effects, accelerated movement and archetypes |
-| ArenaVM status | The intro cinematic plays. Not played through; the boss fight depends on state-machine stages and timing that have not been checked. |
+| ArenaVM status | Plays through from the intro to the bridge (25 December 2026) by the recorded route `scripts/drives/m9l2-klingon_base.drive`, three of three, with a player who can't die. |
 
 ## What happens
 
@@ -20,13 +20,16 @@ The whole level is one boss fight in a circular docking arena with four airlocks
    (`bossThink_StateEvalLoop`, `bossThink_AttackEvalLoop`).
 2. **The rig.** The rig rotates around the arena's centre (`boss_rig_mover`) and attacks with a
    scanning beam (`arenaScan_*`, damage to the player inside the beam), flame bursts from wall
-   doors (`arenaFlameburst_*`), and airlocks that open under the player (`arenaAirlock_*`). The only
-   rig damage in the script comes from the vent, through two switches. `switchMoveBoss_Trigger` at
-   (1152, 941, 64) drives the rig toward the vent when the rig allows it
-   (`bossGet_PlayerCanPosition`), and `switchActivateVent_Trigger` at (1152, 1358, 60) fires the
-   vent (`arenaVent_Fire`), which recharges afterwards. The rig takes damage only while it sits over
-   `bossVentSpot` with the vent burning.The state machine also puts the rig into a repair state
-   (`bossAI_EnterRepairState`); when that happens was not checked.
+   doors (`arenaFlameburst_*`), and airlocks that open under the player (`arenaAirlock_*`). Shots take
+   its armour (250) and its health (2,400) alike. When the armour is gone it breaks down
+   (`bossAI_EnterRepairState`) for ten seconds, or until it takes more than 20 further harm, and only then can
+   the vent be used on it, through two switches. `switchMoveBoss_Trigger` at
+   (1152, 941, 64) drives the rig toward the vent while it is broken down
+   (`bossGet_PlayerCanPosition`; the lamp `switchMoveBoss_IndicatorLight` over it is lit then), and `switchActivateVent_Trigger` at (1152, 1358, 60) fires the
+   vent (`arenaVent_Fire`), which recharges afterwards. The burning vent
+   does 500 harm, once, while the rig sits over `bossVentSpot`. After a stage change the rig comes back
+   with only 10 armour. Shot before it is itself again, it breaks down without the script taking notice, so
+   the lamp stays dark until the next time.
 3. **Phases.** The rig's state machine runs `bossAI_EnterPhase2`, `3` and `4` as its stage rises.
    Each phase change plays a short scene (`cinematicStageChange_*`) and sets new timings for the flame
    bursts and scan beam; phase 2 adds the scan attack, phase 3 turns flame bursts off (the airlock attack
@@ -76,14 +79,12 @@ No secrets or golden starships in this map.
   were fighting at the end; the standing player took no damage in 90 s. That was before
   December 2026, when the rig neither saw all round (`fov 360`) nor had its two arms. Since then a
   test run shows it fighting from the end of the intro, its arms shooting (10 a hit): a player who
-  stands still is dead 5 s later. The vent, the repair state and the later phases aren't watched.
+  stands still is dead 5 s later.
+- Played in December 2026: breakdown, both switches, the burn, all three stage changes with their scenes,
+  the boss on foot (600 health, seven shotgun blasts) and the closing scene.
   A bolt that hits bursts at the player's eyes and whitens most of the screen for about a second; the
   effect's data is followed, but it hasn't been compared with the game. The rig's own gun
   (`StationaryFireCombat`: aim, then fire for 1.5 to 2 s) lands 5 or 6 bullets of 0.5 in that time.
-  `setmyarmormultiplier` isn't handled; the data only ever sets it to 1.
-- Whether the rig's state machine reaches its stage conditions in ArenaVM, so that the phase
-  threads run, was not checked. ARENAVM.md notes that bosses depending on unimplemented AI
-  conditions won't behave.
 
 ## Sources
 

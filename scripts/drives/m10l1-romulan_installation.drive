@@ -1,0 +1,211 @@
+# m10l1-romulan_installation whole, from its start to the labs: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m10l1-romulan_installation
+# In a Romulan uniform nobody minds the player until the comm station blows up. Being seen by a searchlight fails the mission.
+wait 6
+skip
+free 120
+# The ledge along the gorge.
+go 9584 -5552
+go 8752 -5584
+go 7696 -6512
+go 7504 -6480
+go 7390 -6160 8
+wait 0.3
+go 7345 -6090 8
+go 7345 -5990 8
+go 7390 -5900
+go 7376 -5808
+go 7472 -5680
+go 7440 -5296
+go 7152 -4976
+go 6704 -4944
+go 6416 -4880
+go 6224 -4656
+go 6256 -3408
+weapon 1
+go 6310 -3310
+face 6326 -3256 -44
+hold 4
+# The guard talks for half a minute before he opens the gate. Then across the yard past ten searchlights, each on its own
+# loop: the legs are timed from the first one's arrival at its south-west corner, 68 s into the level.
+until gate3bottom1 6272 -3200 -120 4
+go 6272 -2900
+until searchlight1 5928 -2456 32 20
+go 6664 -2504
+go 6664 -1896
+go 6696 -1832
+go 6696 -1320
+go 6728 -1288
+go 6728 -1224
+go 6792 -1160
+go 6792 -1128
+go 6952 -968
+go 6984 -968
+go 7144 -808
+go 7144 -520
+wait 0.1
+go 7144 -488
+go 7560 -72
+go 7560 -40
+go 7592 -8
+go 7624 -8
+go 7656 24
+go 7976 88
+go 8808 -40
+go 9384 88
+go 9900 80
+go 10010 80
+face 10056 74 -44
+hold 3
+until gate4bottom1 10112 128 -120 4
+go 10044 104
+go 10184 128
+go 10576 -24
+go 10488 -192
+# The commander's credentials, by way of his guards.
+go 10501 -224
+go 10501 -736
+go 10597 -800
+go 10949 -992
+go 10985 -1024
+go 11045 -1760
+go 11109 -1856
+go 11397 -1888
+go 12645 -1920
+go 12901 -1920
+go 12928 -2075
+face 12928 -2116 84
+use
+wait 1.5
+go 12976 -2080
+go 12976 -2220
+go 12960 -2900
+go 12936 -3005
+face 12934 -3062 64
+hold 3
+report 30
+save m10f
+wait 25
+report 9
+wait 24
+go 12960 -2900
+go 12976 -2220
+go 12976 -2165
+wait 1.5
+report 25
+face 13024 -2156 84
+use
+wait 1.5
+go 12976 -2080
+go 12912 -1824
+go 13064 -1768
+go 13448 -1536
+go 13608 -1456
+go 13664 -1368
+go 13520 -1248
+go 13480 -992
+go 13540 -992
+use
+wait 3
+go 13640 -992
+go 13800 -930
+go 13905 -920
+face 13948 -920 348
+hold 6
+report 6
+save m10g
+# The code for the door to sector T is at the security station; the tricorder works the keypad.
+go 13800 -960
+go 13640 -992
+wait 1
+go 13500 -992
+wait 1
+go 13520 -1248
+go 13664 -1368
+go 13608 -1456
+go 13328 -1536
+go 13424 -1664
+go 13760 -2048
+go 14144 -2304
+go 14560 -2425
+report 20
+save m10h
+face 14576 -2480 -40
+hold 5
+report 10
+wait 7
+go 14720 -2432
+go 15000 -2432
+go 15300 -2600
+go 15420 -2800 scene
+wait 3
+skip
+free 240
+report 30
+save m10j
+wait 4
+report 6
+go 15608 -2500
+go 15928 -2400
+go 16472 -2432
+go 16600 -2240
+go 16752 -2136
+go 16928 -2150
+go 17112 -2090
+go 17392 -1980
+go 17440 -1856
+go 17496 -1640
+go 17450 -1344
+go 17400 -960
+go 17312 -792
+go 17104 -792
+go 16896 -896
+go 16512 -1032
+go 16168 -1000
+go 15976 -1000
+go 15744 -1080
+go 15530 -945
+face 15536 -892 324
+use
+wait 1.5
+go 15488 -920
+go 15488 -800
+report 40
+save m10k
+# Shoot the three pieces of equipment: the alarm turns every guard hostile.
+go 15500 -312
+face 15682 -128 392
+fire 1.5 blind
+face 15295 -130 392
+fire 1.5 blind
+face 15488 306 520
+fire 2 blind
+report 12
+save m10l
+wait 3
+report 30
+go 15400 -500
+go 15488 -790
+go 15474 -828
+face 15440 -852 324
+use
+wait 1.5
+go 15488 -830
+go 15488 -940
+go 15744 -1080
+go 15930 -1000
+go 16512 -1032
+go 16896 -1000
+go 17400 -1088
+go 17728 -1312
+go 17960 -1500
+go 17985 -1528
+face 18018 -1528 100
+use
+wait 5.5
+go 17985 -1472
+go 18150 -1472
+go 18155 -1528
+face 18194 -1528 100
+use
+wait 2
+level m10l2a-romulan_installation

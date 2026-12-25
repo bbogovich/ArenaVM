@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck7a`](ent-deck7a.md) on the last Enterprise visit (`maps/igm8/ent-deck7a-mission8.scr` spawns a `trigger_changelevel` to this map) |
 | Leads to | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), through a `trigger_changelevel` the script spawns at the end of the closing scene |
 | Script | `maps/m11l1a-drull_ruins3.scr`, with `maps/m11/m11l1a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | The opening runs; the staged check stops before it ends. Not played through, by hand or by check. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -70,17 +70,19 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 
 ## ArenaVM status
 
-- `--arena-visit-check m11l1a-drull_ruins3` (a staged check that moves the player trigger to
-  trigger, not a play-through): walks into `ActivateGroup100` and `collapseTower`, shows
-  `FindEntrance` at 2.8 s, then stops at 48 s with 42 triggers left. The player is frozen for the
-  whole opening, and the check gives up after 45 s without progress, before the opening ends.
-  The 8 waiting threads are the tower-marker loops (`displayTargettingIndicator`), which never end.
-- The script-check trace shows the opening does end: the `.cin` starts at about 20 s, runs its
-  41 s, and Korban is shown at about 65 s.
-- The rest of the level (tower collapses, the quadruped, the commander fight and the closing
-  scenes) has not been reached by any check. The level ends only on the commander's death, and
-  the staged check doesn't fight.
-- Tricorder puzzles are held-use stand-ins (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
+- `scripts/drives/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 3 of 3 plays with a
+  player who can't die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
+  hall, the cave door shot open, both waves of the last arena, the commander, and on to `m11l2a`.
+- **The way.** Two platforms over the lava sink under the player (`func_sinkobject`); jump onto the first from the
+  ledge to its north. The cave door, once shot open, keeps one of its two leaves: the way through is on the left (its
+  script removes only `caveDoors`, not `caveDoors0`).
+- **The last arena.** The second wave ends only when the grenadier in tower 6 at (5892, -1860, 528) is dead; they can be hit
+  from (6000, -1200). The commander has 2,500 health. Three large Idryll crates at the arena's north end fill the
+  Attrexian rifle, which does it. A player who can die, standing still, lasted 14 seconds against the commander.
+- The closing scenes play out whole, or can be skipped. Allied Romulans and rebels fight round the place where the
+  player stands, who can't be hurt while a stand-in plays their part.
+- The Federation ammunition beams in and can be picked up.
+- Not looked at: the towers' collapse, the tricorder puzzles and the secrets.
 
 ## Sources
 

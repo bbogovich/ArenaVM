@@ -182,6 +182,18 @@ fire 2.5
 go -2150 -300
 fire 2.5
 go -2150 -650
+go -2150 -300
+fire 4
+go -2150 -650
+fire 4
+go -2150 -300
+fire 4
+go -2150 -650
+fire 4
+go -2150 -300
+fire 4
+go -2150 -650
+fire 4
 # The son, and his scene, which leads to ent-deck1_bridge.
 go -2150 -400
 go -1896 -400

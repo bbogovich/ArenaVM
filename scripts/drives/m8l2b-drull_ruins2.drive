@@ -91,6 +91,8 @@ wait 14
 go -5400 1450
 go -5400 2100
 go -5752 2200
+# Krindo goes in first: too close behind and one ends up on their head.
+wait 8
 go -5752 1960
 go -5752 1838 scene
 wait 14

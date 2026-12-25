@@ -6,7 +6,7 @@
 | Reached from | [`m10l1-romulan_installation`](m10l1-romulan_installation.md), through its second exit door |
 | Leads to | [`m10l2b-romulan_installation`](m10l2b-romulan_installation.md), when the exit lift is used (`ExitEvents`) |
 | Script | `maps/m10l2a-romulan_installation.scr`, with `maps/m10/m10_doors.scr`, `m10l2_tripwires.scr`, `m10l2a_dialog.scr`, `m10_common.scr` and global scripts (tripwires, tricorder keypad, archetypes) |
-| ArenaVM status | Works from start to exit in a staged run. Not played through. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -62,14 +62,13 @@ near (2299, 255, -120). The informant's death fails the mission (`fail`).
 
 ## ArenaVM status
 
-- `--arena-visit-check m10l2a-romulan_installation` (staged: the player is moved from trigger to
-  trigger; not a play-through): the briefing ran and its three objectives were shown at 35.9 s;
-  alarms, the secret weapon, both conversations and the dancer triggers ran. At 76.9 s it used
-  `ExitEvents` (out of story order, before the data download). No level change followed: the
-  check stopped at 129 s with 48 triggers left. That was the check, not the lift: on the real game
-  loop using it leads to `m10l2b` (below).
-- December 2026, staged on the real game loop (the player placed at each step in story order): the
-  briefing, the storage keypad, the data download, the informant's return and the exit lift all work.
+- `scripts/drives/m10l2a-romulan_installation.drive` plays the whole level through the real game loop, 2 of 2 plays
+  with a player who can't die: the briefing, the ladder console, the security panel (5 s with the tricorder),
+  the storage keypad, the pit and the ducts under the hall, the data download, the computer room door, the
+  informant and the exit lift. The light beams of the first room set off the alarm on the way in, and one who
+  can die fell soon after (1 of 1). The console at (608, 1040, -328) switches those beams off; no play used it.
+- The double door at (2272, 496) stays locked (`lock` 1 in the map). The way to the informant is the
+  door at (3104, 752), at the east end of the hall.
 - Keypad puzzles use `tri_keypad`, which does not run in ArenaVM; holding the use key solves them
   (see [ARENAVM.md](../../../../ARENAVM.md#known-gaps)).
 - `--arena-script-check` with `ARENAVM_TRACE`: 19 characters and props, 9 with state machines. Not
