@@ -520,3 +520,11 @@ Each level note has its own status section with what its staged check showed.
 - Open: in m6-deck8's hallway, an Idryll of the second pair killed within 0.05 s of beaming in isn't counted, as the
   script gives it its `killthread` only then. Tuvok never opens the door and the level can't go on. Whether the
   original protects someone who is still beaming in isn't known.
+- Fixed (December 2026): m7l1a couldn't go on after its first three aliens: one starts under a duct's roof, too low
+  for the person-sized box every character moved in, and hung there. Characters now have the height their
+  definition gives them, up to a person's. The duct the player then takes was impassable too: the crouched body was
+  54 tall (a guess) and is 49 in the original, which just clears its ramp.
+- Open: the original's player is 22 wide to each side (gamex86.dll `0x10189600`), ArenaVM's 15, so gaps the original
+  doesn't let the player through are open here. Not changed yet: every recorded route needs replaying with it.
+- Fixed (December 2026): Use did nothing to a thing a script had hidden, so the player's half of m7l1a's two-person
+  power switch never worked. Hidden things that are still solid now answer it, as they do shots.

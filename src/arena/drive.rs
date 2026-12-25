@@ -21,7 +21,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1 |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round (at most 60 s) |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
@@ -247,6 +247,7 @@ impl Drive {
             Step::Face(at) => {
                 let to = *at - seen.eye;
                 out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                out.holds_view = true;
                 true
             }
             Step::Aim(name) => {
@@ -269,11 +270,14 @@ impl Drive {
             Step::Use => {
                 out.use_pressed = true;
                 out.use_held = true;
+                // What is used is what the player faces, not the enemy auto-aim would turn to.
+                out.holds_view = true;
                 true
             }
             Step::Hold(s) => {
                 out.use_pressed = self.elapsed <= dt;
                 out.use_held = true;
+                out.holds_view = true;
                 self.elapsed >= *s
             }
             Step::Crouch(s) => {
@@ -381,7 +385,7 @@ impl Drive {
             Step::Until(name, at, r) => {
                 let mut named = seen.world.ents.iter().filter(|e| !e.removed && e.name == *name).peekable();
                 let missing = named.peek().is_none();
-                let there = named.any(|e| e.origin.distance(*at) <= *r);
+                let there = named.any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 self.was_on |= !there;
                 let over = self.elapsed > 60.;
                 if missing || over {

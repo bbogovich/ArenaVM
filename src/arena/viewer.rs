@@ -601,7 +601,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 player.landings != landings,
             );
             // The view comes down with the body, over a moment rather than a jump.
-            let wanted = if crouched { profile.body - profile.crouched_body } else { 0. };
+            let wanted = if crouched { profile.eye - profile.crouched_eye } else { 0. };
             eye_drop += (wanted - eye_drop) * (dt * 12.).min(1.);
             camera.position = player.feet + Vec3::Z * (profile.eye - eye_drop);
         }

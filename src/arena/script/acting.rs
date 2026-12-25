@@ -15,6 +15,16 @@ use std::rc::Rc;
 /// Where a skinned character is checked against the floor.
 const BODY_CENTER: Vec3 = vec3(0., 0., 40.);
 const BODY_HALF: Vec3 = vec3(14., 14., 38.);
+/// The box a character moves about in: its middle and half its size. One its definition makes lower
+/// than a person (`setsize`, a lurker's 48) is that low, or it would be stuck under a ceiling it has
+/// room below; the width, and the height of taller ones, stay a person's.
+fn body_box(actor: &Actor) -> (Vec3, Vec3) {
+    let gap = BODY_CENTER.z - BODY_HALF.z;
+    let top = BODY_CENTER.z + BODY_HALF.z;
+    let top = actor.height.map_or(top, |height| height.clamp(gap + 8., top));
+    let half = 0.5 * (top - gap);
+    (Vec3::Z * (gap + half), BODY_HALF.with_z(half))
+}
 /// How fast a character left in the air falls, units a second (assumed).
 const FALL_SPEED: f32 = 600.;
 /// Beyond this a character is not worth skinning.
@@ -1430,14 +1440,15 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
             continue;
         }
         let origin = e.origin;
+        let (center, half) = body_box(actor);
         let thrown = actor.thrown;
         let velocity = match thrown {
             Some(v) => v,
-            None => match world.push_at(origin, BODY_CENTER.z * 2., super::world::CHARACTERS) {
+            None => match world.push_at(origin, center.z * 2., super::world::CHARACTERS) {
                 Some(super::world::Push::Throw(v)) => v,
                 Some(super::world::Push::Blow(v)) => {
                     let to = origin + (v.truncate() * dt).extend(0.);
-                    let trace = solid.sweep(origin + BODY_CENTER, to + BODY_CENTER, BODY_HALF);
+                    let trace = solid.sweep(origin + center, to + center, half);
                     if !trace.start_solid {
                         world.ents[id].origin = origin.lerp(to, trace.fraction);
                     }
@@ -1448,7 +1459,7 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
         };
         let velocity = velocity - Vec3::Z * crate::movement::GRAVITY * dt;
         let to = origin + velocity * dt;
-        let trace = solid.sweep(origin + BODY_CENTER, to + BODY_CENTER, BODY_HALF);
+        let trace = solid.sweep(origin + center, to + center, half);
         let mut next = Some(velocity);
         if trace.start_solid {
             next = None;
@@ -1492,6 +1503,7 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
             continue;
         }
         let origin = e.origin;
+        let (center, half) = body_box(actor);
         let ahead = push.normalize_or_zero();
         let side = vec2(-ahead.y, ahead.x) * if ahead.perp_dot(away) >= 0. { 1. } else { -1. };
         // Out of the player's way first, to its own side; straight on only when that is blocked.
@@ -1499,7 +1511,7 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
         // way along it, the player held up behind.)
         for dir in [side, (side + ahead).normalize(), ahead, -side] {
             let moved = origin + (dir * step).extend(0.);
-            let clear = solid.is_none_or(|s| s.sweep(origin + BODY_CENTER, moved + BODY_CENTER, BODY_HALF).fraction >= 1.);
+            let clear = solid.is_none_or(|s| s.sweep(origin + center, moved + center, half).fraction >= 1.);
             if clear {
                 world.ents[id].origin = moved;
                 break;
@@ -1620,6 +1632,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         events.retain(|e| said_to_itself(&e.command));
     }
     let origin = world.ents[id].origin;
+    let (body_middle, body_half) = body_box(actor);
     let mut arrived = false;
     let speed = actor.body.as_ref().map_or(0., |t| actors::rig::travel_speed(&t.animation));
     if let Some(walk) = &mut actor.walk {
@@ -1668,7 +1681,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                     }
                 }
                 // Scripted walks are trusted to be clear; they only follow the floor.
-                match solid.and_then(|s| s.actor_footing(moved, BODY_CENTER, BODY_HALF, 32.)) {
+                match solid.and_then(|s| s.actor_footing(moved, body_middle, body_half, 32.)) {
                     Some(feet) => moved = feet,
                     None => moved.z += (next.z - moved.z).clamp(-step, step),
                 }
@@ -1693,7 +1706,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         let blocked = solid.is_some_and(|s| s.sweep(origin + middle, to + middle, half).fraction < 1.) || crowds(origin, to, world.ents[world.player].origin);
         if !blocked {
             // Not off an edge: only where there is floor within a step.
-            let feet = solid.map_or(Some(to), |s| s.actor_footing(to, BODY_CENTER, BODY_HALF, 32.));
+            let feet = solid.map_or(Some(to), |s| s.actor_footing(to, body_middle, body_half, 32.));
             if let Some(feet) = feet {
                 world.ents[id].origin = feet;
             }
@@ -1719,10 +1732,10 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         if let Some(solid) = solid {
             let drop = FALL_SPEED * dt;
             // Only towards a floor: with none below (a void, a test's open space) it stays.
-            let floor = solid.sweep(origin + BODY_CENTER, origin + BODY_CENTER - Vec3::Z * 4096., BODY_HALF).fraction < 1.;
-            if floor && solid.actor_footing(origin, BODY_CENTER, BODY_HALF, 2.).is_none() {
+            let floor = solid.sweep(origin + body_middle, origin + body_middle - Vec3::Z * 4096., body_half).fraction < 1.;
+            if floor && solid.actor_footing(origin, body_middle, body_half, 2.).is_none() {
                 let below = origin - Vec3::Z * drop;
-                let trace = solid.sweep(origin + BODY_CENTER, below + BODY_CENTER, BODY_HALF);
+                let trace = solid.sweep(origin + body_middle, below + body_middle, body_half);
                 if !trace.start_solid {
                     world.ents[id].origin = origin.lerp(below, trace.fraction);
                 }
@@ -2726,6 +2739,21 @@ mod tests {
         w.ents[id].origin = vec3(0., 0., 300.);
         run(&mut w, &mut assets, Some(&floor), 1.);
         assert!(w.ents[id].origin.z.abs() < 1., "{:?}", w.ents[id].origin);
+    }
+
+    #[test]
+    fn a_low_character_falls_where_a_person_would_not_fit() {
+        // m7l1a's duct: a lurker starts 80 above its floor with 57 of headroom.
+        let duct = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.)), (vec3(-500., -500., 137.), vec3(500., 500., 200.))]);
+        for (height, lands) in [(Some(48.), true), (None, false)] {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+            w.ents[id].origin = vec3(0., 0., 80.);
+            w.ents[id].actor.as_mut().unwrap().height = height;
+            run(&mut w, &mut assets, Some(&duct), 1.);
+            // Characters stand up to 2 into the floor: their box starts that far above their feet.
+            assert_eq!(w.ents[id].origin.z.abs() <= 2., lands, "{height:?}: {:?}", w.ents[id].origin);
+        }
     }
 
     #[test]

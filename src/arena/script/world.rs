@@ -610,6 +610,12 @@ impl Ent {
     fn answers_use(&self) -> bool {
         !self.on_use.is_empty() || (self.actor.as_ref().is_some_and(|a| a.health > 0.) && self.lines.as_ref().is_some_and(|l| l.answers()))
     }
+    /// Hidden, and out of the player's reach with it. `hide` only stops a thing being drawn (gamex86.dll
+    /// `0x101f1d00`), so one still solid is used all the same: m7l1a's power switch is hidden till it has
+    /// been used, with a dead twin showing in its place. Scripts add `notsolid` to put a panel out of use.
+    fn hidden_from_use(&self) -> bool {
+        self.hidden && !(self.solid && self.actor.is_none())
+    }
     /// A brush that breaks apart when fired (`func_explodeobject`, `func_explodingwall`), as
     /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
     pub fn breaks_when_fired(&self) -> bool {
@@ -1490,7 +1496,7 @@ impl World {
                 (id, (min + max) * 0.5 + shift, e.thread.clone())
             })
             // Things a script hooked a use thread to, such as doors and consoles; not characters.
-            .chain(self.ents.iter().enumerate().filter(|(_, e)| !e.on_use.is_empty() && !e.removed && !e.hidden && e.volume.is_none() && e.actor.is_none()).map(|(id, e)| (id, e.origin, e.on_use.clone())))
+            .chain(self.ents.iter().enumerate().filter(|(_, e)| !e.on_use.is_empty() && !e.removed && !e.hidden_from_use() && e.volume.is_none() && e.actor.is_none()).map(|(id, e)| (id, e.origin, e.on_use.clone())))
             // Puzzles waiting to be solved, which a player holds Use or the tricorder to.
             .chain((0..self.ents.len()).filter(|&id| self.puzzle_open(id)).map(|id| {
                 let e = &self.ents[id];
@@ -1892,7 +1898,7 @@ impl World {
             let facing = self.arsenal.forward.normalize_or_zero();
             let mut best: Option<(f32, usize)> = None;
             for (id, e) in self.ents.iter().enumerate() {
-                if !e.answers_use() || e.removed || e.hidden || e.volume.is_some() || e.origin.distance(body) >= 128. {
+                if !e.answers_use() || e.removed || e.hidden_from_use() || e.volume.is_some() || e.origin.distance(body) >= 128. {
                     continue;
                 }
                 // `setactorflag cannotuse 1`: a script has said this character can't be used now.
@@ -4044,6 +4050,17 @@ mod tests {
         w.ents[id].triggerable = true;
         w.tick(0.1, Vec3::ZERO, true);
         assert_eq!(w.take_threads().len(), 1);
+    }
+    #[test]
+    fn a_hidden_switch_works_while_it_is_solid() {
+        let mut w = world();
+        let id = w.add_named(Ent { name: "switch".into(), class: "script_object".into(), on_use: "press".into(), hidden: true, ..Default::default() });
+        w.ents[id].origin = vec3(40., 0., 80.);
+        for (solid, pressed) in [(true, 1), (false, 0)] {
+            w.ents[id].solid = solid;
+            w.tick(0.1, Vec3::ZERO, true);
+            assert_eq!(w.take_threads().len(), pressed, "solid {solid}");
+        }
     }
     #[test]
     fn of_two_switches_in_reach_only_the_one_faced_is_pressed() {

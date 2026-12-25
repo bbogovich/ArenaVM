@@ -143,7 +143,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # after the last step, or as soon as the player dies (see src/arena/drive.rs). With
                                                     # ARENAVM_AIM, `fire` pulls the trigger only while something
                                                     # is in its sights, so ammunition isn't wasted; `fire <s> blind`
-                                                    # pulls it anyway (at a weak door). An @file
+                                                    # pulls it anyway (at a weak door). `face`, `use` and `hold` keep
+                                                    # the view from turning to an enemy. An @file
                                                     # path is read from where the command is given
     ARENAVM_TRACE_HURT=1 arenavm --data <discs> --map <map> --frames N   # each harm to the player, and from whom; each hit on shield armour; `=all`: harm to everyone
     ARENAVM_TRACE_TALK=1 arenavm --data <discs> --map <map> --frames N   # each answer to Use, and each remark characters make on their own
@@ -279,9 +280,10 @@ and stops.
 - Characters standing on something solid that a script moves (a lift, a train) are carried with
   it, by the same test of its real shape as the player; a `moveto` given again while a move is
   under way goes from where that move ends, so a lift told twice stops where it should.
-- The eye is 85 over the feet (gamex86.dll's `sv_defaultviewheight` default, `0x10539a14`).
-  Standing and crouched body heights (92, 54) are assumed: the player model
-  stands about 98 units tall, and the tutorial's duck pipes leave a 66 unit gap. Speeds and jump come from `game.cfg`. Ladder
+- The eye is 85 over the feet, 43 crouched (gamex86.dll's `sv_defaultviewheight` default, `0x10539a14`).
+  The player's body is 96 tall and 49 crouched, as in the original (gamex86.dll `0x10189600`, and the same in
+  cgamex86.dll); there it also reaches 22 to each side and 32 up when dead, where ArenaVM has 15 and no
+  change. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
 - The use key opens a door only if it has neither spawnflag 64 nor 128; it closes such a door again when
   it stands open and the player faces it. A 128 door is opened by something else (a panel, a script), and
@@ -400,7 +402,9 @@ and stops.
   jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
   blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
   `speed` it is 1000 (assumed). Thrown characters fly under gravity
-  until they land (m4l1a's cubby lurkers). `suicide` kills the character it is aimed at;
+  until they land (m4l1a's cubby lurkers). A character lower than a person (`setsize` in its
+  definition) falls, flies and walks with its own height: m7l1a's first lurker starts under a duct's
+  roof with 57 units of room. `suicide` kills the character it is aimed at;
   `hurt <amount>` and `kill` hurt or kill whatever they are aimed at, the player included
   (m4l1a's air supply).
 - Breakable brushes (`func_explodeobject`, `func_explodingwall`) break when fired, or when shot

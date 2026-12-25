@@ -307,6 +307,8 @@ pub struct Actor {
     pub modifiers: Vec<DamageModifier>,
     /// `armor "ShieldArmor"`.
     pub guard: Option<Guard>,
+    /// How tall its definition makes the box it moves about in (`setsize`), if it says.
+    pub height: Option<f32>,
     pub statemap: String,
     pub tendencies: BTreeMap<String, f32>,
     pub weapons: Vec<String>,
@@ -443,6 +445,12 @@ impl Attached {
     }
 }
 
+/// The top of the box a definition gives its character: `setsize "-18 -18 0" "18 18 48"`.
+fn height(server: &[(String, Vec<String>)]) -> Option<f32> {
+    let (_, args) = server.iter().rev().find(|(command, _)| command == "setsize")?;
+    crate::interaction::vector(args.get(1)?).map(|top| top.z).filter(|z| *z > 0.)
+}
+
 impl Actor {
     /// A command that sets or clears named flags, or changes the models attached to it. False if
     /// `name` isn't one.
@@ -563,6 +571,7 @@ impl Actor {
             cone_distance: CONE_DISTANCE,
             modifiers: Vec::new(),
             guard: Guard::read(&rig.server),
+            height: height(&rig.server),
             statemap: String::new(),
             tendencies: BTreeMap::new(),
             weapons: Vec::new(),
