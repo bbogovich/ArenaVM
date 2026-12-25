@@ -144,7 +144,7 @@ go -2950 -250
 fire 2
 go -3450 -650
 # The bridge, and the second one, out of the wall across it. Sometimes that one falls into the
-# trench below, where this route doesn't look for it.
+# trench below.
 go -2900 -376
 face -2866 -376 -2494
 use
@@ -195,6 +195,12 @@ fire 4
 go -2150 -650
 fire 4
 # The son, and his scene, which leads to ent-deck1_bridge.
+# Until it is dead; if it fell into the trench, from the edge on either side of the bridge.
+fell basher2 20
+go -2185 -650
+fell basher2 30
+go -2185 -300
+fell basher2 30
 go -2150 -400
 go -1896 -400
 go -1896 60

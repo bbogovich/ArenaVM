@@ -712,6 +712,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // A drive aiming with ARENAVM_AIM pulls the trigger only with something in its sights, as
         // a player saving ammunition would.
         let driven_fire = driven.fire.filter(|_| !auto_aim || driven.fire_blind || in_sights.is_some());
+        // It lets go of a charged shot as soon as it is drawn, as a tap would, or it would never leave.
+        let driven_fire = driven_fire.filter(|_| level.world.arsenal.charging.is_none());
         // In scenes too, where a battle may go on round the player.
         if god && level.world.player_health > 0. {
             level.world.player_health = 100.;

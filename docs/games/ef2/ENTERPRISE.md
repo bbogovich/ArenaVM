@@ -73,9 +73,8 @@ recorded routes in `scripts/drives/` (visits 1 and 2 in November, the others on 
 `ent-deck1-visit4-telsia`, `ent-deck8-visit6`, `ent-deck1-visit7` and `ent-deck8-visit8`. From visit 3
 on they start on the developers' map [`ent-deck`](levels/ent-deck.md), where shooting a visit's sign
 loads that visit. Visits 3 and 8 were played with either answer to their choice. Visit 6 was only
-played through Telsia's scene, and visit 7 only with the answers that get Omag to talk. In the
-lessons of visits 4, 6 and 7 the routes' player can't die; one who could fell to the grenade lesson,
-two tries of two.
+played through Telsia's scene, and visit 7 only with the answers that get Omag to talk. The
+player can die in all of them, and hasn't since grenades work as they should.
 
 Decks are kept as they were left until the visit ends (see
 [ARENAVM.md](../../../ARENAVM.md#known-gaps)). Each deck has

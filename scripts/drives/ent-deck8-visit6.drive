@@ -1,4 +1,4 @@
-# Enterprise visit 6 (between missions 8 and 9) played through: run with --map ent-deck ARENAVM_GOD=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit6.drive
+# Enterprise visit 6 (between missions 8 and 9) played through: run with --map ent-deck ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck8-visit6.drive
 # Meets Telsia in the lounge.
 # Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
 wait 1

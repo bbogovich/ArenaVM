@@ -304,6 +304,14 @@ and stops.
 - Projectiles that take damage (`takedamage` and `health` in their definition) can be shot down by the
   player's instant shots, unless marked `proj_NotShootable`: they go off where they are, as the shooter's
   doing (gamex86.dll `0x1035aef8`). Characters' shots and projectiles don't hit projectiles.
+- How long a shot is charged (up to `maxchargetime`) sets its speed between `minspeed` and `speed`
+  (`chargespeed`), or picks one of `chargedModels` projectiles (gamex86.dll `0x10347384`, `0x10352f6e`,
+  `0x103408e4`). A projectile starts with its `addvelocity` and the player's own speed forwards as well (the
+  original adds any shooter's), and goes off after its `life`, 5 s if it gives none. One with `bouncetouch`
+  bounces off what can't be hurt, keeping half of what went into the surface and `bouncefactor` of
+  the whole; slower than 10 units a second on level ground it lies still, goes off as its `onground` clip
+  says, and goes off on whoever touches it (`0x10210a0d`, `0x10355e0c`). `triggerProjectile` fire sets off the
+  player's `triggerdetonate` projectiles. `stickontouch` and `controlProjectile` aren't done.
 - A brush entity's `notsolid` and `hide` keys in the map start it that way, as the commands would.
 - `$player.useentity($thing)` puts the player in a stationary vehicle (a model whose definition
   has `classname StationaryVehicle`, such as m6-exterior's turret): the player looks out from its
@@ -486,7 +494,7 @@ and stops.
   never came back. `regentime` in `gameplay.gdb` isn't read.
 - A character standing inside the player's body (one a script walks to where the player is)
   doesn't hold the player: the player can walk away from it, not further into it.
-- Weapon details not done: how long a charge was held doesn't change the shot, spread patterns on
+- Weapon details not done: spread patterns on
   multi-shot weapons, knockback, the rare idle clips (`changeidle`). Pool sizes are one provisional figure,
   and the small ammo-type figures on the weapon panel aren't filled in.
 - Falling damage uses Quake 3's thresholds (10 above 775 units a second, 5 above 633); Elite Force

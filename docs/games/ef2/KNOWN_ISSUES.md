@@ -18,7 +18,6 @@ treat "blocks" as "the scripts suggest it blocks". The engine-wide list is in
 | Every surface layer in view is a draw call | Busy views of secret1 (over a thousand calls) run near 40 fps at Retina resolution; training3 runs near 90 |
 | Tricorder minigames | They run on their own screens (December 2026). One of each kind was solved in the real loop by a drive pressing its buttons: `m1l2b`'s first generator, `m3l1a`'s cargo bay door, Munro's locker in `ent-deck7a`. The others, the time limits and playing them with a controller haven't been tried. Saving waits until the puzzle is over. The scan shows a thing's archetype descriptions; radar and the screen skins do nothing |
 | Adaptive armour (`armor "AdaptiveArmor"`) | Since December 2026 the Borg learn up to three of the player's weapons (300 damage each; never the I-Mod), and carry `phaser`, `vaporize`, `comp_rifle` and `vaporize_comp` to the next level. Teammates with a line for it remark on each weapon learnt (`enemyadapted`; unit tested, not heard in play yet). Not modelled: the shield is a flat patch, not its model. The m1l3 boss's `disable`/`cripple` states weren't reached before this and haven't been checked since. See [DLL_TASKS.md](DLL_TASKS.md) |
-| Charged weapons | The grenade launcher and disruptor play their charge clips while held and fire when let go, but the charge time doesn't change the shot |
 | Weapon effects | Beams, muzzle flashes, impacts, projectile trails, explosions and marks are drawn from the weapon, projectile and explosion definitions. Dynamic lights and swipes aren't; model temporary effects are drawn as sprites; grenades and torpedoes show only their trails |
 | Skies | Sky rooms, their models and the script's sky camera are drawn, with `$world.farplane` fog. `skyalpha` and other render effects aren't run; maps that hide the sky behind `textures/common/sky` with no sky camera (m5l1a's opening) show black there |
 | Transporter effect | Times, shader, sparkle and sound come from the gameplay database (December 2026). The character can still move while it beams |
@@ -107,6 +106,12 @@ What a drive could not do as a player:
   lesson, and started again if the game was saved and loaded between two lift rides: the bridge was
   set up afresh where the scripts expect it as it was left. Levels are now kept until
   `noIntermission` (fixed 25 December 2026).
+- The grenade launcher threw every grenade at full speed, whatever the charge; grenades went off on the
+  first thing they met, and the second fire did nothing. The charge, bounces, fuses and second
+  fire now work as gamex86.dll has them, for every projectile that asks for them (the tetryon gatling
+  gun's too); the Romulan disruptor's charge picks its projectile. The recorded routes had also held the
+  trigger down without letting go, so a charged weapon hardly ever fired: with taps, a player who can die gets
+  through visit 4's grenade lesson, 10 of 10 (fixed 25 December 2026).
 - Mission 4: `m4l1a` is driven from its start to its exit into `m4l1b`
   (`scripts/drives/m4l1a-attrexian_station.drive`): the shuttle bay (lurkers, the crate stack,
   the fallen brace, the catwalk and its falling grates), the hallways, the cart puzzle and ride,

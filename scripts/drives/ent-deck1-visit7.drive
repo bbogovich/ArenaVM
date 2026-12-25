@@ -1,4 +1,4 @@
-# Enterprise visit 7 (between missions 9 and 10) played through: run with --map ent-deck ARENAVM_GOD=1 ARENAVM_CHOICE=2,1,1,2,2,2 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit7.drive
+# Enterprise visit 7 (between missions 9 and 10) played through: run with --map ent-deck ARENAVM_CHOICE=2,1,1,2,2,2 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit7.drive
 # The choices are the answers that get Omag to talk.
 # Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
 wait 1

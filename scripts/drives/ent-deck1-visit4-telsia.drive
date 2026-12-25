@@ -1,4 +1,4 @@
-# Enterprise visit 4 (between missions 5 and 6) played through: run with --map ent-deck ARENAVM_GOD=1 ARENAVM_CHOICE=1,2,1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit4-telsia.drive
+# Enterprise visit 4 (between missions 5 and 6) played through: run with --map ent-deck ARENAVM_CHOICE=1,2,1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit4-telsia.drive
 # Turns Kleeya down and goes to Telsia.
 # Starts on the developers' map ent-deck, where shooting a visit's sign loads it.
 wait 1
@@ -84,7 +84,7 @@ use
 wait 12
 go -12400 -876
 go -12465 -730
-# The holodeck, and the grenade lesson. For a player who can't die: one who can fell here, two tries of two
+# The holodeck, and the grenade lesson
 face -12422 -696 62
 use
 wait 2
@@ -99,22 +99,24 @@ fell enemy1 enemy2 8
 go 3632 -176
 fell enemy1 enemy2 8
 go 3552 160
-fell enemy1 enemy2 8
+fell enemy1 enemy2 enemy6 12
 go 3328 544
-fell enemy1 enemy2 40
-go 3248 640
-go 3328 1056
+fell enemy1 enemy2 enemy6 30
+go 3328 800
+go 3328 1040
 fell enemy3 6
 go 3640 1408
 fell enemy3 enemy4 45
 go 3720 1472
-fell enemy3 enemy4 30
+fell enemy3 enemy4 enemy5 20
+go 3890 1300
+fell enemy3 enemy4 enemy5 12
 go 4032 1152
-fell enemy3 enemy4 15
+fell enemy3 enemy4 enemy5 15
 fell enemy5 enemy6 5
 go 4288 1088
 go 4448 1008
-fell enemy5 enemy6 30
+fell enemy5 enemy6 12
 fell enemy1 enemy2 enemy3 enemy4 enemy5 enemy6 40
 level ent-deck1_bridge
 wait 4

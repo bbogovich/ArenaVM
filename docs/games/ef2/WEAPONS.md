@@ -108,7 +108,8 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | Feature | Status |
 |---|---|
 | Weapons, viewmodels, clips, pools, hits, projectiles | Done (0.8.0). Fire, alternate fire and reload (`reload_normal`) work. |
-| Charge-up (grenade launcher, Attrexian rifle, disruptor) | Not done. |
+| Charge-up (grenade launcher, disruptor) | Done: the charge sets the grenade's speed and picks the disruptor's projectile. The Attrexian rifle's projectile doesn't depend on it. |
+| Bouncing and timed projectiles, setting off grenades | Done (`bouncetouch`, `life`, `triggerProjectile`). Steering the photon burst's torpedo isn't. |
 | Spread patterns on multi-shot weapons | Not done. |
 | Zoom (sniper rifle) | Not done. |
 | Tricorder view modes | Done: alternate fire steps through the available modes; each tints the screen with its `hud/` shader. |

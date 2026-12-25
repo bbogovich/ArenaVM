@@ -33,7 +33,22 @@ pub struct Mode {
     pub loopfire: bool,
     /// Held to charge, let go to fire: the longest charge, in seconds.
     pub max_charge: f32,
+    /// The charge picks one of so many projectiles, named by number (`chargedModels`).
+    pub charged_models: u32,
+    /// Fires nothing of its own: it sets off the shots already out (`firetype triggerProjectile`).
+    pub trigger: bool,
     pub kick: super::quake::Kick,
+}
+
+impl Mode {
+    /// What it fires charged so far, 0 to 1: the disruptor's `..._scaled.tik` is `..._scaled1.tik`
+    /// to `..._scaled4.tik` (gamex86.dll `0x103408e4`).
+    fn projectile(&self, charge: f32) -> String {
+        match self.projectile_path.strip_suffix(".tik").filter(|_| self.charged_models > 0) {
+            Some(stem) => format!("{stem}{}.tik", ((charge * self.charged_models as f32) as u32 + 1).min(self.charged_models)),
+            None => self.projectile_path.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -104,6 +119,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                         let kind = value.to_ascii_lowercase();
                         m.bullet = kind == "bullet";
                         m.melee = kind == "melee";
+                        m.trigger = kind == "triggerprojectile";
                     }
                     "projectile" => m.projectile_path = value.replace('\\', "/").to_ascii_lowercase(),
                     "ammotype" => m.ammo = value.to_ascii_lowercase(),
@@ -122,6 +138,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
                     "meansofdeath" => m.means = value.to_ascii_lowercase(),
                     "loopfire" => m.loopfire = true,
                     "maxchargetime" => m.max_charge = number,
+                    "chargedmodels" => m.charged_models = number.max(0.) as u32,
                     "viewshake" => m.kick = super::quake::Kick::plain(number),
                     "advancedviewshake" => m.kick = super::quake::Kick::read(rest),
                     _ => {}
@@ -154,6 +171,53 @@ pub struct Round {
     /// (`setsize`).
     pub health: f32,
     pub size: (Vec3, Vec3),
+    /// The speed of one fired with no charge (`minspeed`), when the charge sets it (`chargespeed`).
+    pub uncharged: Option<f32>,
+    /// Speed added whichever way it is fired (`addvelocity`).
+    pub lift: Vec3,
+    /// It doesn't take on the speed of whoever fires it (`addownervelocity 0`).
+    pub own_speed: bool,
+    /// It goes off by itself after so many seconds (`life`), 5 unless its definition says.
+    pub life: Option<f32>,
+    pub bounces: Bounces,
+    /// What is left of its speed after each bounce (`bouncefactor`), 0 for all of it.
+    pub bounce: f32,
+    pub bounce_sound: String,
+    /// The player's second fire sets it off (`triggerdetonate`).
+    pub triggered: bool,
+    /// How long it lies still before it counts as on the ground (`minOnGroundTime`), and what it
+    /// goes off as from then on: the explosion its `onground` clip names, its blast and radius.
+    pub settles: f32,
+    pub on_ground: Option<(String, f32, f32)>,
+}
+
+/// What a projectile bounces off (`bouncetouch`, `bouncetouch all`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Bounces {
+    #[default]
+    Never,
+    /// What can't be hurt; it goes off on the rest.
+    Walls,
+    Everything,
+}
+
+/// How long a projectile lasts whose definition doesn't say (gamex86.dll `0x10355a0c`).
+const LIFE: f32 = 5.;
+
+/// The blast and radius an explosion's definition gives.
+fn blast_of(assets: &mut Assets, file: &str) -> (f32, f32) {
+    let (mut splash, mut radius) = (0., 0.);
+    if let Ok(text) = crate::arena::models::expand(assets, file) {
+        for (command, args) in &sections(&text).server {
+            let number = args.first().and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
+            match command.as_str() {
+                "explosiondamage" | "radiusdamage" | "damage" => splash = number,
+                "radius" => radius = number,
+                _ => {}
+            }
+        }
+    }
+    (splash, radius)
 }
 
 pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
@@ -163,6 +227,7 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
     let mut round = Round { speed: 1000., ..Round::default() };
     let mut explosion = None;
     let (mut hurts, mut spared) = (false, false);
+    let (mut charged, mut least) = (false, 0.);
     for (command, args) in &found.server {
         let number = args.first().and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
         match command.as_str() {
@@ -174,6 +239,16 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
                 round.size = (corner(0), corner(1));
             }
             "speed" => round.speed = number,
+            "chargespeed" => charged = true,
+            "minspeed" => least = number,
+            "addvelocity" => round.lift = Vec3::from_array([0, 1, 2].map(|i| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(0.))),
+            "addownervelocity" => round.own_speed = number == 0.,
+            "life" => round.life = Some(number),
+            "bouncetouch" => round.bounces = if args.first().is_some_and(|a| a.eq_ignore_ascii_case("all")) { Bounces::Everything } else { Bounces::Walls },
+            "bouncefactor" => round.bounce = number,
+            "bouncesound" => round.bounce_sound = args.first().map(|s| super::world::sound_path(s)).unwrap_or_default(),
+            "triggerdetonate" => round.triggered = true,
+            "minongroundtime" => round.settles = number,
             "hitdamage" => round.direct = number,
             "gravity" => round.gravity = number,
             "meansofdeath" => round.means = args.first().cloned().unwrap_or_default().to_ascii_lowercase(),
@@ -187,19 +262,16 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
     if !hurts || spared {
         round.health = 0.;
     }
+    round.uncharged = charged.then_some(least);
     if let Some(file) = explosion {
-        let file = super::fx::model_path(&file);
-        round.explosion = file.clone();
-        if let Some(text) = crate::arena::models::expand(assets, &file).ok() {
-            for (command, args) in &sections(&text).server {
-                let number = args.first().and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
-                match command.as_str() {
-                    "explosiondamage" | "radiusdamage" | "damage" => round.splash = number,
-                    "radius" => round.radius = number,
-                    _ => {}
-                }
-            }
-        }
+        round.explosion = super::fx::model_path(&file);
+        (round.splash, round.radius) = blast_of(assets, &round.explosion);
+    }
+    let lying = found.clips.get("onground").and_then(|c| c.events.iter().find(|e| e.command == "explosionmodel"));
+    if let Some(file) = lying.and_then(|e| e.args.first()) {
+        let file = super::fx::model_path(file);
+        let (splash, radius) = blast_of(assets, &file);
+        round.on_ground = Some((file, splash, radius));
     }
     Some(round)
 }
@@ -222,6 +294,8 @@ pub struct Flying {
     told: bool,
     /// What it takes yet to shoot it down.
     health: f32,
+    /// Since when it has lain still.
+    rests: Option<f32>,
 }
 
 #[derive(Default)]
@@ -253,6 +327,8 @@ pub struct Arsenal {
     pub firing: Option<usize>,
     /// The mode being charged, and since when.
     pub charging: Option<(usize, f32)>,
+    /// How far the shot being fired was charged, 0 to 1.
+    pub charge: f32,
     /// The hands are being put away before the next weapon comes up.
     pub lowering: bool,
     /// A held mode ran out of ammunition part way.
@@ -692,7 +768,7 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
         return;
     }
     let spec = &weapon.modes[mode];
-    let fires = spec.bullet || spec.melee || !spec.projectile_path.is_empty();
+    let fires = spec.bullet || spec.melee || spec.trigger || !spec.projectile_path.is_empty();
     if !fires && !spec.loopfire {
         return;
     }
@@ -772,7 +848,7 @@ pub fn work_puzzle(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
 }
 
 /// A charged mode was let go: fire it, with the clip that goes with it.
-fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, _held_for: f32) {
+fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, held_for: f32) {
     let Some(weapon) = world.arsenal.weapon().cloned() else { return };
     let view = world.arsenal.view_ent;
     let names: &[&str] = if mode == 0 { &["fire1", "fire"] } else { &["alternatefire", "fire2"] };
@@ -782,6 +858,8 @@ fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, _held_for
         world.arsenal.swing_until = world.arsenal.ready_at;
     }
     world.arsenal.mode = mode;
+    // gamex86.dll `0x10347384`.
+    world.arsenal.charge = (held_for / weapon.modes[mode].max_charge.max(0.001)).clamp(0., 1.);
     world.arsenal.pay(&weapon.modes[mode]);
     world.arsenal.shots += 1;
     if !view_shoots(world) {
@@ -1004,6 +1082,13 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         }
         world.arsenal.pay(&mode);
     }
+    if mode.trigger {
+        let (player, now) = (world.player, world.time);
+        for shot in world.flying.iter_mut().filter(|s| s.owner == player && s.round.triggered) {
+            shot.goes_off = Some(now);
+        }
+        return;
+    }
     if !mode.bullet && !mode.melee && mode.projectile_path.is_empty() {
         return;
     }
@@ -1011,7 +1096,8 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
     let (eye, forward) = (world.arsenal.eye, world.arsenal.forward);
     let player = world.player;
     if !mode.projectile_path.is_empty() {
-        launch(world, assets, &mode.projectile_path, eye + forward * 24., forward, player);
+        let charge = if mode.max_charge > 0. { world.arsenal.charge } else { 1. };
+        send(world, assets, &mode.projectile(charge), eye + forward * 24., forward, player, None, charge);
         return;
     }
     let range = if mode.swing.z > 0. { mode.swing.z } else if mode.melee { mode.range.max(96.) } else if mode.range > 0. { mode.range } else { 4096. };
@@ -1097,6 +1183,20 @@ pub fn launch(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, di
 
 /// Send a projectile on its way, at `speed` when the shooter gives it one.
 pub fn launch_at(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize, speed: Option<f32>) {
+    send(world, assets, path, from, direction, owner, speed, 1.);
+}
+
+/// How fast a projectile leaves, charged from 0 to 1: the speed its definition or the shooter
+/// gives, and as fast as the shooter is going that way (gamex86.dll `0x10352f6e`).
+fn parting(round: &Round, direction: Vec3, speed: Option<f32>, charge: f32, going: Vec3) -> Vec3 {
+    let own = round.uncharged.map_or(round.speed, |least| least + (round.speed - least) * charge);
+    let speed = speed.filter(|s| *s > 0.).unwrap_or(own).max(1.);
+    let with = if round.own_speed { 0. } else { going.dot(direction).max(0.) };
+    direction * (speed + with) + round.lift
+}
+
+#[allow(clippy::too_many_arguments)]
+fn send(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize, speed: Option<f32>, charge: f32) {
     let key = path.to_ascii_lowercase();
     let round = match world.rounds.get(&key) {
         Some(round) => round.clone(),
@@ -1111,18 +1211,22 @@ pub fn launch_at(world: &mut World, assets: &mut Assets, path: &str, from: Vec3,
     world.fx.next_flying += 1;
     let id = world.fx.next_flying;
     let shown = super::fx::launch(world, assets, path, id, from, direction);
+    // Only the player's own speed is passed on; the original adds any shooter's.
+    let going = if owner == world.player { world.player_velocity } else { Vec3::ZERO };
+    let life = round.life.unwrap_or(LIFE);
     world.flying.push(Flying {
         id,
         shown,
         at: from,
-        velocity: direction * speed.filter(|s| *s > 0.).unwrap_or(round.speed).max(1.),
+        velocity: parting(&round, direction, speed, charge, going),
         damage: round.direct,
         health: round.health,
         round,
         owner,
-        dies: time + 10.,
-        goes_off: None,
+        dies: time + life.max(0.) + 10.,
+        goes_off: Some(time + life),
         told: false,
+        rests: None,
     });
 }
 
@@ -1263,6 +1367,17 @@ fn keep_behind_walls(world: &mut World, solid: Option<&Solid>) {
     world.flying = flying;
 }
 
+/// Ground this level lets a bouncing thing come to rest, once it is this slow (gamex86.dll
+/// `0x10210a0d`).
+const FLAT: f32 = 0.7;
+const STILL: f32 = 10.;
+
+/// The speed of something that bounces off a surface facing `face`: half of what went into the
+/// surface comes back, and `factor` of the whole is kept (gamex86.dll `0x10210e0d`, `0x10356004`).
+fn bounced(velocity: Vec3, face: Vec3, factor: f32) -> Vec3 {
+    (velocity - face * 1.5 * velocity.dot(face)) * if factor > 0. { factor } else { 1. }
+}
+
 /// Move what's in the air, and let it go off when it hits something.
 pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f32) {
     let now = world.time;
@@ -1270,10 +1385,25 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
     warn(world, solid);
     let mut flying = std::mem::take(&mut world.flying);
     let mut blasts = Vec::new();
+    let mut knocks = Vec::new();
     let pull = falling(world);
     flying.retain_mut(|shot| {
         if shot.round.health > 0. && shot.health <= 0. {
             blasts.push((shot.at, None, shot.damage, shot.round.clone(), shot.owner, None, shot.velocity.normalize_or_zero()));
+            return false;
+        }
+        if let Some(since) = shot.rests {
+            if now - since >= shot.round.settles {
+                if let Some((explosion, splash, radius)) = shot.round.on_ground.take() {
+                    (shot.round.explosion, shot.round.splash, shot.round.radius) = (explosion, splash, radius);
+                }
+            }
+            // Someone walks into it.
+            let who = trace(world, None, shot.at, Vec3::Z, 1., shot.owner).1.or_else(|| reaches_player(world, shot.owner, shot.at, Vec3::Z).filter(|t| *t <= 1.).map(|_| world.player));
+            if who.is_none() && shot.goes_off.is_none_or(|t| t > now) {
+                return now < shot.dies;
+            }
+            blasts.push((shot.at, who, shot.damage, shot.round.clone(), shot.owner, None, -Vec3::Z));
             return false;
         }
         let falls = shot.round.gravity * pull * dt;
@@ -1289,7 +1419,24 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         if reach < length || who.is_some() {
             // The face it hit, for the explosion's and the mark's orientation.
             let wall = if who.is_none() { solid.map(|s| s.shot_sweep(shot.at, shot.at + direction * (reach + 2.), Vec3::ZERO)).filter(|t| t.fraction < 1.).map(|t| t.normal) } else { None };
-            blasts.push((shot.at + direction * reach, who, shot.damage, shot.round.clone(), shot.owner, wall, direction));
+            let bounces = shot.round.bounces == Bounces::Everything || (shot.round.bounces == Bounces::Walls && who.is_none());
+            // One that starts in what it touches has no face to give: back the way it came.
+            if let Some(face) = wall.or(Some(-direction)).filter(|_| bounces) {
+                shot.at += direction * reach + face * 0.03;
+                shot.velocity = bounced(shot.velocity, face, shot.round.bounce);
+                if !shot.round.bounce_sound.is_empty() {
+                    knocks.push((shot.round.bounce_sound.clone(), shot.at));
+                }
+                // What it fell this frame doesn't count, or no slow frame rate would let it rest.
+                if face.z > FLAT && shot.velocity.length() < STILL + falls {
+                    shot.velocity = Vec3::ZERO;
+                    shot.rests = Some(now);
+                }
+                if shot.goes_off.is_none_or(|t| t > now) {
+                    return now < shot.dies;
+                }
+            }
+            blasts.push((shot.at + direction * if bounces { 0. } else { reach }, who, shot.damage, shot.round.clone(), shot.owner, wall, direction));
             return false;
         }
         shot.at += step;
@@ -1300,6 +1447,7 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         now < shot.dies
     });
     world.flying = flying;
+    world.events.extend(knocks.into_iter().map(|(sound, at)| Event::Sound(sound, at)));
     for (at, who, damage, round, owner, wall, direction) in blasts {
         let normal = wall.unwrap_or(-direction);
         if let Some(face) = wall.filter(|_| !round.mark.0.is_empty() && round.mark.1 > 0.) {
@@ -1530,6 +1678,71 @@ mod tests {
         assert_eq!(w.arsenal.ammo["plasma"], MAX_AMMO);
         assert_eq!(w.player_health, 50., "an energy terminal doesn't heal");
         assert!(!w.ents[1].dispenser.as_ref().unwrap().running);
+    }
+
+    fn round(extra: Round) -> World {
+        let mut w = World::default();
+        w.rounds.insert("models/shot.tik".into(), Some(Round { speed: 1000., ..extra }));
+        w.ents.push(Ent::default());
+        w
+    }
+
+    #[test]
+    fn a_charge_sets_the_speed_of_a_shot() {
+        let r = Round { speed: 3000., uncharged: Some(1400.), lift: vec3(0., 0., 175.), ..Default::default() };
+        assert_eq!(parting(&r, Vec3::X, None, 0., Vec3::ZERO), vec3(1400., 0., 175.));
+        assert_eq!(parting(&r, Vec3::X, None, 0.5, Vec3::ZERO).x, 2200.);
+        assert_eq!(parting(&r, Vec3::X, None, 1., vec3(100., 50., 0.)).x, 3100., "with the shooter's own speed");
+        assert_eq!(parting(&r, Vec3::X, None, 1., vec3(-100., 0., 0.)).x, 3000., "but not backwards");
+        let plain = Round { speed: 700., own_speed: true, ..Default::default() };
+        assert_eq!(parting(&plain, Vec3::Y, None, 0., vec3(0., 90., 0.)).y, 700.);
+    }
+
+    #[test]
+    fn a_charge_picks_the_projectile() {
+        let mode = Mode { projectile_path: "models/bolt_scaled.tik".into(), charged_models: 4, ..Default::default() };
+        assert_eq!([0., 0.3, 0.99, 1.].map(|c| mode.projectile(c)), ["1", "2", "4", "4"].map(|n| format!("models/bolt_scaled{n}.tik")));
+        assert_eq!(Mode { charged_models: 0, ..mode }.projectile(1.), "models/bolt_scaled.tik");
+    }
+
+    #[test]
+    fn a_grenade_bounces_comes_to_rest_and_goes_off_in_its_time() {
+        let floor = Solid::fixture(&[(vec3(-500., -500., -20.), vec3(500., 500., 0.)), (vec3(300., -500., 0.), vec3(320., 500., 400.))]);
+        let on_ground = Some(("models/lying.tik".to_owned(), 70., 200.));
+        let mut w = round(Round { gravity: 1.75, bounces: Bounces::Walls, bounce: 0.7, life: Some(6.), triggered: true, settles: 0.15, on_ground, ..Default::default() });
+        let mut assets = Assets::fixture();
+        let run = |w: &mut World, assets: &mut Assets, seconds: f32| {
+            for _ in 0..(seconds * 60.) as u32 {
+                w.time += 1. / 60.;
+                tick_flying(w, assets, Some(&floor), 1. / 60.);
+            }
+        };
+        let player = w.player;
+        launch(&mut w, &mut assets, "models/shot.tik", vec3(0., 0., 60.), Vec3::X, player);
+        run(&mut w, &mut assets, 0.4);
+        assert!(w.flying[0].velocity.x < 0. && w.flying[0].at.x < 300., "back off the wall");
+        run(&mut w, &mut assets, 4.);
+        let lying = &w.flying[0];
+        assert!(lying.rests.is_some() && lying.at.z.abs() < 2., "at rest at {}", lying.at);
+        assert_eq!((lying.round.splash, lying.round.radius), (70., 200.), "goes off as one on the ground");
+        run(&mut w, &mut assets, 2.);
+        assert!(w.flying.is_empty(), "its time is up");
+    }
+
+    #[test]
+    fn the_second_fire_sets_off_what_is_out() {
+        let mut w = round(Round { triggered: true, life: Some(9.), ..Default::default() });
+        let mut assets = Assets::fixture();
+        let modes = [Mode::default(), Mode { trigger: true, ..Default::default() }, Mode::default()];
+        w.arsenal.weapons = vec![Rc::new(PlayerWeapon { name: "launcher".into(), modes, ..Default::default() })];
+        w.arsenal.current = Some(0);
+        let player = w.player;
+        launch(&mut w, &mut assets, "models/shot.tik", Vec3::ZERO, Vec3::X, player);
+        launch(&mut w, &mut assets, "models/shot.tik", vec3(0., 500., 0.), Vec3::X, player + 7);
+        shoot(&mut w, &mut assets, None, Some("MODE2"));
+        w.time += 0.1;
+        tick_flying(&mut w, &mut assets, None, 0.1);
+        assert_eq!(w.flying.iter().map(|s| s.owner).collect::<Vec<_>>(), [player + 7], "only the player's");
     }
 
     #[test]
