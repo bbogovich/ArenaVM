@@ -1,0 +1,255 @@
+# m7l1a-attrexian_colony, to m7l1b-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# From the landing pad: shoot the crack that holds the city gate's bridge, then the tower's two panels.
+wait 1
+go -1440 10600
+go -1440 9000
+go -1440 8420
+face -1440 8080 317
+weapon 3
+wait 1.5
+shoot cityEntrance_StressFracture 10
+wait 40
+go -1440 9000
+go -1440 10600
+go -1180 10780
+go -1050 10880
+face -1000 10864 332
+use
+wait 2
+go -950 10930
+go -850 10930
+go -720 10930
+face -664 10928 324
+use
+wait 8
+# Under the bridge, up the ladder and into the man trap
+go -950 10930
+go -1050 10880
+go -1180 10780
+go -1440 10600
+go -1440 9700
+go -1440 9000
+go -1690 8900
+go -1700 8800
+climb -1760 8800 264
+go -1700 8720
+go -1440 8640
+go -1440 8420
+fire 5
+go -1440 8200
+fire 3
+go -1440 7950
+fire 3
+go -1440 7600
+go -1440 7450
+fire 15
+wait 45
+# The way out is through the vent above the crates; a lurker waits in the duct
+weapon 4
+go -1300 7456
+face -1212 7456 416
+use
+wait 1.5
+# Up the crates beside it
+go -1360 7280
+go -1310 7300 jump
+go -1310 7350 jump
+go -1310 7390 jump
+go -1285 7410 jump
+go -1270 7450 jump
+go -1190 7456 385 crouch
+go -1100 7456 crouch
+go -1000 7450 crouch
+go -992 7300 crouch
+fire 6 crouch
+wait 1
+go -990 7120 crouch
+go -990 6900 crouch
+go -990 6790 crouch
+go -1120 6786 crouch
+go -1250 6786 crouch
+face -1308 6784 384
+use
+wait 1.5
+go -1420 6784
+go -1440 6600
+fire 3
+go -1440 6300
+fire 4
+go -1440 5700
+fire 6
+go -1440 5400
+fire 8
+# Over the bridge and round by the terrace
+fire 6
+go -1440 5050
+go -1000 5040
+fire 3
+go -600 5030
+go -600 4870
+fire 6
+go -690 4780
+go -700 4540
+fire 4
+go -840 4540
+go -840 4790
+go -860 4890
+# The west street to the engineer. The two that come for them are killed with the burst rifle; if the engineer dies the mission fails
+weapon 3
+go -1440 4890
+fire 3
+go -2150 4900
+go -2160 4780
+go -2160 4540
+fire 4
+go -2050 4300
+fire 4
+go -2050 3700
+fire 4
+go -2060 3400
+go -1950 3330
+fire 4
+# No shots here: one at the door to the north lets the aliens in to the trapped colonists
+go -1440 3330
+go -800 3330
+fire 4
+go -768 3056
+fire 6
+go -508 2892
+fire 10
+free
+wait 14
+weapon 6
+go -740 3030
+go -768 3140
+go -740 3000
+fell cityEngineer_attackAlien3 cityEngineer_attackAlien4 25
+wait 1
+# The door north opens from this side only
+go -760 3400
+go -760 3620
+wait 0.4
+face -786 3664 510
+use
+wait 1.2
+go -864 3660
+go -864 3800
+go -760 3900
+fire 3
+go -720 4500
+fire 4
+go -840 4540
+go -840 4790
+go -860 4890
+go -1440 4890
+fire 3
+go -1440 5060
+go -1440 5172
+# The engineer counts to three and works one half of the switch; the player's follows between 2.5 s and a few after
+until attrex_power_router_switch -1768 5280 768
+wait 0.8
+face -1440 5216 688
+use
+wait 5
+# Back down to the door the colonists are trapped behind, and through it with a shot
+fire 4
+go -1440 4890
+go -860 4890
+go -840 4790
+go -840 4540
+go -720 4500
+go -760 3900
+go -864 3800
+go -864 3660
+go -745 3600
+go -760 3400
+fire 2
+fire 2
+go -1360 3400
+weapon 3
+go -1440 3400
+shoot viewmodeDoorAttrexianRescue1 8
+go -1440 3560
+go -1440 3830
+wait 12
+skip
+wait 2
+free
+wait 6
+# One of them leads the way, and waits when the player isn't near
+go -1440 3830
+go -1440 3560
+go -1440 3400
+wait 3
+go -1600 3376
+wait 4
+go -1800 3400
+wait 4
+go -1960 3400
+wait 5
+go -2060 3560
+wait 5
+go -2300 3648
+wait 12
+go -2560 3648
+go -2730 3600
+go -2730 3100
+wait 4
+go -2730 2500
+wait 6
+go -2740 2176
+wait 3
+skip
+wait 3
+free
+wait 1
+# The panel in the niche brings the quad down. The launcher charges while held and fires when let go
+weapon 3
+go -1000 1900
+go -800 1905
+go -765 1905
+wait 0.5
+face -744 1864 552
+use
+skip
+wait 2
+free
+weapon 5
+go -980 1890
+go -1100 1880
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+fell citySewer_QuadAlienReal 1.6
+wait 0.3
+# The pipe swings over the crack in the street: shot down, it opens the sewer
+wait 7
+weapon 2
+shoot cityQuadPipe_PipeFracture 6
+wait 5
+go -1304 1488
+level m7l1b-attrexian_colony
+wait 2

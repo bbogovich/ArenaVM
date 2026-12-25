@@ -126,7 +126,8 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # each loop as it starts (`loop`) and ends (`loop end`)
     ARENAVM_DRIVE="free; go 1700 1750; go 1960 1100 jump; face 64 -2199 -40; use; climb 3720 -40 440" arenavm --data <discs> --map <map> --frames 200000
                                                     # play the real loop through these steps as a player would:
-                                                    # go (walk, crouching or jumping past what holds it up,
+                                                    # go (walk, crouching or jumping past what holds it up or,
+                                                    # with ARENAVM_AIM, shooting an enemy who does,
                                                     # or with `scene` until a scene takes over), face,
                                                     # aim <targetname> (the middle of what a shot hits on it, kept in view until a step turns it),
                                                     # use, hold, crouch, jump, climb, fire [crouch], weapon, wait,
@@ -312,8 +313,9 @@ and stops.
 - A character left in the air with its AI on (a flying creature landing where its flight ended,
   m4l1a's swarm) falls to the floor below at 600 units a second (assumed); one with no floor
   below, bound, walking or moved by a script stays where it is.
-- A door's leaves (func_doors sharing a name) open together when one is fired, unless it has
-  spawnflag 4 (assumed, after Quake's "don't link").
+- A door's leaves (func_doors that share a name, or whose closed shapes touch) open together
+  when one is fired, unless it has spawnflag 4 (inferred: Quake's "don't link", which the maps
+  set on touching doors that must move apart).
 - A character the player walks into steps off the player's line at the player's speed (straight
   on only when that is blocked), if it is `pushable` (the default) and not an enemy, until the
   two bodies' boxes no longer meet across that line (inferred; how far and how fast is assumed).

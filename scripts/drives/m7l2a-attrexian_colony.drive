@@ -1,0 +1,98 @@
+# m7l2a-attrexian_colony, to m7l2b-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+wait 3
+free 60
+weapon 3
+fire 3
+go -1064 360
+go -744 280
+fire 4
+go -688 352
+fire 5
+go -552 104
+fire 3
+go -175 -130
+wait 0.3
+face -136 -164 104
+use
+wait 1.5
+go -160 -104
+go -40 -104
+go 72 -40
+fire 3
+go 376 192
+fire 2
+go 390 262
+wait 0.3
+face 424 288 104
+use
+wait 0.6
+fire 5
+go 390 262
+wait 0.3
+face 424 288 104
+use
+wait 0.6
+go 368 320
+go 368 430
+fire 3
+go 664 552
+go 832 780
+fire 6
+go 1240 488
+fire 3
+go 1592 232
+go 2100 224
+fire 6
+go 1592 200
+go 1592 -152
+fire 3
+go 1440 -544
+fire 3
+go 1600 -900
+weapon 6
+fire 12
+weapon 6
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+go 1312 -1056
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+go 1056 -1184
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+go 800 -1400
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+go 416 -1568
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+fell junkyardAlienSpawn10spawned 1.6
+wait 0.3
+go 304 -1712
+fire 3
+go 160 -2208
+fire 3
+go -112 -2592
+fire 2
+go -170 -2830
+go -270 -2820
+wait 0.3
+face -296 -2855 131
+use
+wait 4
+go -160 -2850
+go -160 -3080
+go -208 -3280
+fire 3
+go -270 -3480
+wait 0.3
+face -312 -3528 132
+use
+wait 1
+go -240 -3520
+level m7l2b-attrexian_colony
+wait 2

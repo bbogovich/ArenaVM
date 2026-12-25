@@ -5,7 +5,7 @@
 | Maps | 5, played in a fixed order with no branches |
 | Reached from | [`m6-exterior`](m6-exterior.md), the end of [Mission 6](mission-06.md) |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md) |
-| ArenaVM status | Not played through. `m7l2a` and `m7l2b` reached their exits in `--arena-visit-check`. `m7l1a`'s last part works in staged runs, through to `m7l1b`. In `m7l1b` the rescue, the team's return, the gate it unlocks and the exit work in staged runs, and in `m7l2c` the crash site and the ending do, through to `m8l1a`. |
+| ArenaVM status | The first three levels play through from start to exit by routes, with a player who can't die (25 December 2026). `m7l2b` plays through leg by leg. In `m7l2c` the crash site and the ending work in staged runs, through to `m8l1a`. |
 
 ## Maps in order
 

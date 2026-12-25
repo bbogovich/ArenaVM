@@ -6,7 +6,7 @@
 | Reached from | [`m6-exterior`](m6-exterior.md), at the end of mission 6 |
 | Leads to | [`m7l1b-attrexian_colony`](m7l1b-attrexian_colony.md), by a `trigger_changelevel` in the sewer under the street |
 | Script | `maps/m7l1a-attrexian_colony.scr`, with `maps/m7/m7l1a_dialog.scr` and the global scripts |
-| ArenaVM status | Its last part works in staged runs, from the quad's arrival to the next level. Not played through from the start. |
+| ArenaVM status | Plays from the landing pad to the next level on the real game loop, by the recorded route `scripts/drives/m7l1a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
 
 ## What happens
 
@@ -74,6 +74,11 @@ quad (`alien-type3-quad.tik`). Many fly in from `func_spawn` launchers via `glob
   and the exit couldn't be reached.
 - At the time of that check `followcombatrange`, `setbloodmodel`, `endpath`, `key`, `openportal`,
   `playerviewangles`, `watch` and `weather` were counted as not implemented (`weather` has been since).
+- December 2026: played through on the real game loop by the recorded route, three times out of three with a
+  player who can't die (hurt 385 to 510). All three who could die fell to the aliens in the street before
+  the bridge; one who started at the quad fight reached the sewer. The two-person door switch works when the
+  player's half follows the engineer's by about 2.5 s; a shot at the trapped colonists' door before the
+  engineer is met lets the aliens in to them, which fails the mission.
 - Not tested by hand.
 - December 2026, staged (the attack trigger switched on in a save): the two flying chewers reach the
   bridge and `bridgeExplode_Blow` runs, with its blasts and earthquake. Before, nothing blew it up.

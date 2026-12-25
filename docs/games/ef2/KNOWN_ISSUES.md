@@ -528,3 +528,7 @@ Each level note has its own status section with what its staged check showed.
   doesn't let the player through are open here. Not changed yet: every recorded route needs replaying with it.
 - Fixed (December 2026): Use did nothing to a thing a script had hidden, so the player's half of m7l1a's two-person
   power switch never worked. Hidden things that are still solid now answer it, as they do shots.
+- Fixed (December 2026): a doorway whose second leaf has no name opened by half (m7l2a's junkyard, m10l1, m10l2a,
+  m11l3a). Doors that touch now open together, unless one has `spawnflags` 4 (inferred from the maps).
+- Fixed (December 2026): aliens launched by `globalFlyin_SpawnLaunch` fell where they were launched, from 23 to
+  25 December: their flying likeness had become a live character.

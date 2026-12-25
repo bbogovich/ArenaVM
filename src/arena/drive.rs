@@ -5,7 +5,7 @@
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up, and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
 //! | `face x y z` | Turn to look at the point |
 //! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
@@ -220,6 +220,10 @@ impl Drive {
                         if !seen.frozen && *gait == Gait::Walk {
                             let before = self.attempt;
                             self.unstick(dt, feet, seen.grounded, &mut out);
+                            // An enemy may be what holds them up. Auto-aim lets go a shot only at one.
+                            if self.trying > 0. && std::env::var_os("ARENAVM_AIM").is_some() {
+                                out.fire = Some(0);
+                            }
                             if self.attempt != before && std::env::var_os("ARENAVM_TRACE_FEET").is_some() {
                                 let ahead = feet + (to.normalize_or_zero() * 28.).extend(0.);
                                 let names = seen.world.solid_at(&(8..80).step_by(8).map(|z| ahead + Vec3::Z * z as f32).collect::<Vec<_>>());

@@ -1,0 +1,238 @@
+# m7l1b-attrexian_colony, to m7l2a-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+skip
+free 60
+wait 1
+go -1408 400
+go -1408 60
+go -900 60
+go -600 160
+go -450 160
+go -340 80
+go -180 -80
+go -100 -160
+go 288 -192
+fire 2
+go 672 -192
+go 928 -192
+fire 2
+go 960 192
+fire 2
+go 1344 192
+go 1472 192
+fire 2
+go 1664 384
+fire 3
+go 1612 824
+fire 3
+go 1612 952
+go 1612 1464
+fire 4
+go 1650 1500
+go 1920 1792
+go 1920 1880
+fire 3
+go 2168 1876
+go 2345 1870
+fire 2
+go 2350 1745
+go 2370 1690
+go 2370 1600
+go 2450 1420
+go 2520 1385
+weapon 1
+wait 1
+face 2556 1360 184
+hold 8
+wait 2
+weapon 3
+go 2450 1420
+go 2230 1420
+go 2230 1536
+go 2150 1550
+face 2120 1580 192
+use
+wait 1.5
+go 1972 1500
+fire 3
+go 1972 1344
+go 1972 832
+fire 3
+go 1972 704
+go 1965 330
+go 2016 256
+fire 3
+go 2208 -152
+go 2368 192
+face 2412 216 192
+use
+wait 1.5
+go 2368 320
+go 2368 720
+fire 3
+go 2430 900
+go 2470 960
+face 2494 984 296
+use
+wait 1
+use
+wait 12
+weapon 5
+go 2430 900
+go 2368 720
+go 2368 300
+face 2324 264 192
+use
+wait 1.5
+fire 5
+go 2368 300
+face 2324 264 192
+use
+wait 1.2
+go 2368 190
+go 2208 -152
+go 2016 256
+fire 3
+go 1965 330
+go 1972 704
+go 1972 1344
+go 1920 1792
+fire 3
+go 2168 1876
+go 2552 1876
+fire 3
+go 2752 1868
+go 2772 1608
+fire 3
+go 3124 1136
+go 3225 1020
+fire 3
+go 3225 690
+go 3392 640
+fire 3
+go 3725 640
+go 3725 1030
+fire 3
+go 3960 1045
+fire 4
+go 4160 1040
+go 4360 1000
+fire 3
+go 4544 944
+fire 3
+go 4928 848
+fire 4
+go 5440 848
+fire 5
+go 5824 704
+fire 3
+go 5824 320
+fire 3
+go 5824 0
+go 5790 -110
+wait 0.4
+face 5780 -184 208
+use
+wait 1.2
+go 5824 -150
+go 5824 -416
+fire 3
+weapon 5
+go 5824 -544
+go 5700 -780
+go 5548 -780
+wait 2
+fell pitBasher 45
+weapon 6
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+fell pitBasher 1.6
+wait 0.3
+weapon 1
+go 5560 -960
+wait 0.5
+face 5560 -1016 -256
+hold 8
+wait 4
+go 5416 -1000
+climb 5416 -1048 128
+go 5330 -1040
+go 5300 -800
+wait 5
+weapon 5
+go 5288 -736
+go 5236 -608
+go 5140 -590
+wait 0.3
+face 5128 -564 192
+use
+wait 1.2
+go 5048 -608
+go 4950 -500
+go 4925 -450
+wait 0.3
+face 4940 -424 192
+use
+wait 1.2
+go 4896 -440
+go 4896 -64
+fire 3
+go 5152 -64
+go 5336 64
+go 5336 192
+fire 3
+go 5088 288
+fire 4
+go 4870 320
+fire 6
+go 4664 320
+fire 4
+go 4544 320
+fire 4
+go 4032 264
+fire 4
+go 3736 160
+fire 2
+go 3712 -40
+weapon 3
+go 3735 20
+wait 1.5
+shoot sewer_attrexians_crate 8
+wait 3
+go 3712 -40
+go 3712 -216
+go 3712 -256
+wait 40
+weapon 1
+go 3650 -210
+wait 0.5
+face 3616 -232 176
+hold 8
+wait 5
+go 3712 -216
+go 3712 -40
+go 3720 150
+go 3720 240
+climb 3720 276 885
+go 3720 380
+go 3720 610
+go 4180 620
+wait 0.5
+face 4216 572 944
+use
+level m7l2a-attrexian_colony
