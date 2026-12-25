@@ -1,8 +1,8 @@
 # ArenaVM status
 
-ArenaVM is a fork of [Looking Glass](README.md), extended into an engine for several games of
-the Quake 3 family. The plan and ground rules are in
-[../docs/IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md). The player supplies the game;
+ArenaVM is a fork of [Looking Glass](https://github.com/looking-glass-project/LookingGlass), the
+engine it is built on ([its README](docs/LOOKING_GLASS.md)), extended into an engine for several
+games of the Quake 3 family. The player supplies the game;
 nothing from any game belongs in this repository.
 
 ## Build an app

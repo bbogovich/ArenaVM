@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   build:
+    # Looking Glass's own website: never published from a fork such as ArenaVM.
+    if: github.repository == 'looking-glass-project/LookingGlass'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
