@@ -408,6 +408,8 @@ pub(crate) fn attached_lights(assets: &mut Assets, name: &str) -> Result<Vec<(St
     }).collect())
 }
 mod light_style;
+// Checks against Alice's data. They need this module's private parts, so they belong to it.
+#[path = "games/alice/checks/ambient_check.rs"]
 mod check;
 pub(crate) use check::ambient_render;
 

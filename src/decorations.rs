@@ -343,18 +343,7 @@ fn parent_supported(map: &str, e: &Entity) -> bool {
     matches!(
         e.get("classname").map(String::as_str),
         Some("func_door" | "func_rotatingdoor")
-    ) || match map {
-        "skool1" => {
-            crate::games::alice::school::supported_inline(e) || crate::games::alice::interaction::school_platform(e).is_some()
-        }
-        "skool2" => crate::games::alice::school2::supported(e) || crate::games::alice::gym::supported(e),
-        "fortress1" => crate::games::alice::fortress::supported(e),
-        "fortress2" => crate::games::alice::beyond::supported(e),
-        "gvillage" => crate::games::alice::village::supported(e),
-        "pandemonium" => crate::games::alice::pandemonium::supported(e),
-        "potears1" => crate::games::alice::pool::supported(e),
-        _ => crate::games::alice::levels::owns_submodel(map, e),
-    }
+    ) || crate::games::alice::moves_submodel(map, e)
 }
 
 fn material_key(name: &str) -> String {

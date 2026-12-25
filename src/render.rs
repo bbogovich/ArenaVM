@@ -13,10 +13,14 @@ use std::{
     rc::{Rc, Weak},
 };
 
+// Checks against Alice's data. They need this module's private parts, so they belong to it.
+#[path = "games/alice/checks/billboard_check.rs"]
 mod billboard_check;
 mod sky_box;
+#[path = "games/alice/checks/sky_face_check.rs"]
 mod sky_face_check;
 pub use sky_face_check::check_school_floor;
+#[path = "games/alice/checks/water_check.rs"]
 mod water_check;
 pub use water_check::check as check_water;
 mod camera_portal;
@@ -1466,18 +1470,7 @@ impl Scene {
         for e in &map.entities {
             if e.get("classname")
                 .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door" || c == "func_rope")
-                || (name == "skool1"
-                    && (crate::games::alice::interaction::school_platform(e).is_some()
-                        || crate::games::alice::school::supported_inline(e)
-                        || crate::games::alice::school::theatre_picture(e)))
-                || (name == "skool2" && (crate::games::alice::gym::supported(e) || crate::games::alice::school2::supported(e)))
-                || (name == "gvillage" && crate::games::alice::village::supported(e))
-                || (name == "fortress1" && crate::games::alice::fortress::supported(e))
-                || (name == "fortress2" && crate::games::alice::beyond::supported(e))
-                || (name == "potears1" && crate::games::alice::pool::supported(e))
-                || (name == "pandemonium" && crate::games::alice::pandemonium::supported(e))
-                || (name == "potears3" && crate::games::alice::duchess::supported(e))
-                || crate::games::alice::levels::owns_submodel(name, e)
+                || crate::games::alice::draws_submodel(name, e)
             {
                 if let Some(i) = e
                     .get("model")

@@ -1,9 +1,11 @@
 //! Audio from the user's archives. No original DLL, executable, or script execution.
 mod acoustics;
 pub mod events;
-mod reaction;
+// Checks against Alice's data. They need this module's private parts, so they belong to it.
+#[path = "games/alice/checks/audio_check.rs"]
 pub mod regression;
 pub mod world;
+use crate::games::alice::{reaction, sounds::{EFFECTS, EXTRA_EFFECTS, WORLD_EFFECTS}};
 use crate::{assets::Assets, bsp::Bsp, collision::World};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::{vec3, Vec3};
@@ -19,111 +21,6 @@ use std::{
     time::Duration,
 };
 
-const EFFECTS: [&str; 22] = [
-    "sound/character/alice/footstep1.wav",
-    "sound/character/alice/footstep2.wav",
-    "sound/character/alice/jump.wav",
-    "sound/character/alice/small_land.wav",
-    "sound/character/alice/weapon_switch.wav",
-    "sound/weapon/knife/knife_swing1.wav",
-    "sound/weapon/knife/knife_swing2.wav",
-    "sound/weapon/knife/knife_swing3.wav",
-    "sound/weapon/knife/knife_throw.wav",
-    "sound/weapon/knife/knife_hit_world1.wav",
-    "sound/weapon/cards/cards_toss1.wav",
-    "sound/weapon/cards/cards_hit_world1.wav",
-    "sound/weapon/mallet/mallet_swing1.wav",
-    "sound/weapon/mallet/mallet_swing2.wav",
-    "sound/weapon/mallet/mallet_ball_swing.wav",
-    "sound/weapon/jackbomb/jackbomb_toss.wav",
-    "sound/weapon/mallet/mallet_hit_world1.wav",
-    "sound/weapon/mallet/mallet_ball_bounce.wav",
-    "sound/character/alice/splash1.wav",
-    "sound/character/alice/leavewater.wav",
-    "sound/character/alice/swim1.wav",
-    "sound/character/alice/swim2.wav",
-];
-const WORLD_EFFECTS: &[&str] = &[
-    "sound/character/alice/drink.wav",
-    "sound/world/machine/globe_open.wav",
-    "sound/ambience/special/observatory_lift.wav",
-    "sound/world/door/door wood open 01.wav",
-    "sound/weapon/jackbomb/jackbomb_music.wav",
-    "sound/weapon/jackbomb/jackbomb_pop.wav",
-    "sound/weapon/jackbomb/jackbomb_breath.wav",
-    "sound/weapon/jackbomb/jackbomb_explode.wav",
-    "sound/item/ragebox/ragebox_power.wav",
-    "sound/item/ragebox/ragebox_pickup.wav",
-    "sound/item/tea/powerup.wav",
-    "sound/item/glass/powerup.wav",
-    "sound/item/watch/use_watch.wav",
-    "sound/item/essence/small/mtespu.wav",
-    "sound/character/alice/choke1.wav",
-    "sound/character/cheshire_cat/appear.wav",
-    "sound/character/cheshire_cat/disappear.wav",
-    "sound/world/machine/lever1.wav",
-    "sound/world/mover/bleacher.wav",
-    "sound/character/boojum/attack.wav",
-    "sound/character/boojum/pain01.wav",
-    "sound/character/boojum/death.wav",
-    "sound/character/cardguard/club/alert1.wav",
-    "sound/character/cardguard/club/attack1.wav",
-    "sound/character/cardguard/club/pain1.wav",
-    "sound/character/cardguard/club/death1.wav",
-    "sound/character/cardguard/diamond/alert1.wav",
-    "sound/character/cardguard/diamond/stand_attack.wav",
-    "sound/character/cardguard/diamond/pain1.wav",
-    "sound/character/cardguard/diamond/death1.wav",
-    "sound/character/cardguard/diamond/prj_hit_flesh1.wav",
-    "sound/ambience/special/slow scrape.wav",
-    "sound/character/gnome/elder/vanish.wav",
-    "sound/character/gnome/elder/mixing.wav",
-    "sound/ambience/special/lollipop_grow.wav",
-    "sound/world/machine/condenser.wav",
-    "sound/ambience/special/door_flip.wav",
-    "sound/item/pickup.wav",
-    "sound/weapon/knife/knife_hit_flesh1.wav",
-    "sound/world/door/door wood open 02.wav",
-];
-const EXTRA_EFFECTS: &[&str] = &[
-    "sound/character/cardguard/club/death_3a.wav",
-    "sound/character/cardguard/club/death_3b.wav",
-    "sound/character/cardguard/club/death_3c.wav",
-    "sound/world/machine/mine_lift1.wav",
-    "sound/world/machine/mine_lift2.wav",
-    "sound/world/machine/mine_lift3.wav",
-    "sound/ambience/special/splash_1.wav",
-    "sound/ambience/special/lift_1.wav",
-    "sound/world/mover/bookcase_fall_1.wav",
-    "sound/world/mover/bookcase_fall_2.wav",
-    "sound/world/mover/roll_1.wav",
-    "sound/world/mover/roll_2.wav",
-    "sound/weapon/cards/cards_loop1.wav",
-    "sound/weapon/mallet/mallet_ball_loop.wav",
-    "sound/ambience/special/roomsplit.wav",
-    "sound/weapon/mallet/mallet_hit_flesh1.wav",
-    "sound/weapon/mallet/mallet_ball_flesh1.wav",
-    "sound/weapon/cards/cards_hit_flesh1.wav",
-    "sound/character/alice/pain1.wav",
-    "sound/character/alice/pain_strong1.wav",
-    "sound/character/alice/pain_water1.wav",
-    "sound/character/alice/submerge.wav",
-    "sound/character/alice/gasp1.wav",
-    "sound/character/alice/swimloop.wav",
-    "sound/character/duchess/attack_1.wav",
-    "sound/character/duchess/attack_2.wav",
-    "sound/character/duchess/attack_3.wav",
-    "sound/character/duchess/attack_4.wav",
-    "sound/character/duchess/pain1.wav",
-    "sound/character/duchess/death.wav",
-    "sound/character/duchess/pig_explode.wav",
-    "sound/character/duchess/sneeze1.wav",
-    "sound/character/duchess/sneeze2.wav",
-    "sound/character/duchess/sneeze3.wav",
-    "sound/character/duchess/sneeze4.wav",
-    "sound/character/duchess/deathfall1.wav",
-    "sound/character/duchess/deathfall2.wav",
-];
 fn settings_path() -> PathBuf {
     crate::preferences::path("audio-settings.txt")
 }

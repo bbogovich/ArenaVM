@@ -1,5 +1,7 @@
 //! Reviewed BSP movement volumes and ropes. No original scripts are executed.
 pub mod current;
+// Checks against Alice's data. They need this module's private parts, so they belong to it.
+#[path = "games/alice/checks/water_rope_check.rs"]
 mod water_rope_check;
 use crate::{bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, entity::Id, movement::{Player, GRAVITY}};
 use crate::bsp::vector;

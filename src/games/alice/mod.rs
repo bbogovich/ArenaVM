@@ -66,6 +66,7 @@ pub mod powerups;
 pub mod pickup_effects;
 pub mod progression_check;
 pub mod progression_render;
+pub mod reaction;
 pub mod recovery;
 pub mod registry_check;
 pub mod route;
@@ -83,6 +84,7 @@ pub mod school_route;
 pub mod sky_performance_check;
 pub mod sky_sequence;
 pub mod snark;
+pub mod sounds;
 pub mod story;
 pub mod targeting;
 pub mod ui;
@@ -103,6 +105,28 @@ use std::path::PathBuf;
 
 /// What the engine has to know about Alice.
 pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[] };
+
+/// Whether one of the level's controllers moves this brush model.
+pub fn moves_submodel(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {
+    match map {
+        "skool1" => school::supported_inline(e) || interaction::school_platform(e).is_some(),
+        "skool2" => school2::supported(e) || gym::supported(e),
+        "fortress1" => fortress::supported(e),
+        "fortress2" => beyond::supported(e),
+        "gvillage" => village::supported(e),
+        "pandemonium" => pandemonium::supported(e),
+        "potears1" => pool::supported(e),
+        _ => levels::owns_submodel(map, e),
+    }
+}
+
+/// Whether a controller draws this brush model: those it moves, and two sets of pictures.
+pub fn draws_submodel(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {
+    moves_submodel(map, e)
+        || (map == "skool1" && school::theatre_picture(e))
+        || (map == "potears3" && duchess::supported(e))
+        || levels::owns_submodel(map, e)
+}
 
 pub struct Options {
     pub difficulty: powerups::Difficulty,

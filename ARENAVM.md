@@ -204,9 +204,10 @@ and stops.
 | `docs/games/<game>/` | Each game's documents |
 | `docs/looking-glass/` | Documents of the Looking Glass project itself |
 
-A few shared files still contain Alice cases, because Looking Glass was written for one game: `render.rs`, `audio.rs`,
-`decorations.rs`, `movement.rs`, `traversal.rs`, `render_fx.rs`, `collision.rs` and `bsp.rs` import from `games::alice`.
-Every such place shows up in a search for `games::alice` outside its folder.
+Some shared files still contain Alice cases, because Looking Glass was written for one game: mainly `render.rs`,
+`render/camera_portal.rs`, `particles.rs`, `audio.rs` and `sky.rs`. Every such place shows up in a search for
+`games::alice` outside its folder. The checks in `src/games/alice/checks/` are attached to the shared module they
+test (`#[path]`), because they need its private parts.
 
 ## Where the differences between games live
 
