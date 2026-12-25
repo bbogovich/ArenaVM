@@ -28,9 +28,8 @@ The team is back together. `FindScientists` is shown; `DestroyTurrets`, `SealGas
 4. **Bashers.** Entering the boss room (`sequenceBossFight`) locks the door behind; `basher1` charges
    through a door, and `basher2` bursts out of a wall (`basherWallExplode`). When two kills are
    counted (`checkBossKilled`) the door unlocks. A console (`bossBridgeMove`) lowers a bridge.
-   The wall `basher2` comes out of has no floor for a second, until the rubble is solid. When it
-   spits first instead of charging it drops into the trench below (z -2912), where it can be
-   followed by the ladder in the first half of the room. Whether the original's does isn't known.
+   The wall `basher2` comes out of has no floor for a second, until the rubble is solid: two push
+   triggers blow it over the trench below. (It used to drop in when it spat first instead of charging.)
 5. **The son.** `cinematicDrullSon`: Munro finds Krindo and `FindIdryllSon` completes. During the
    scene the final room's platform and walkways break up in explosions (`endExplode`). The scene's
    end changes level to `ent-deck1_bridge` and sets the mission number to 4.

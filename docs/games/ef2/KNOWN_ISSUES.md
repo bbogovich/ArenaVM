@@ -535,6 +535,9 @@ Each level note has its own status section with what its staged check showed.
   something it had no way to. Nodes found to have no way between them are now remembered.
 - Fixed (December 2026): push triggers only felt the middle of a body, so bugs dropped onto m5l1b's
   ledges stayed there.
+- Fixed (25 December 2026): a character blown off the ground by a push trigger stopped in the air where the
+  trigger ended, so m5l2c's second basher fell into the trench in about one entrance of three and its
+  locked exit stayed shut. Thrown characters also fell too fast, by two rules at once.
 - Fixed (December 2026): the gas vents of m5l2a, m5l2b and m7l2b could not be welded, so mission 5 stopped
   there. Shots passed through everything hidden; hiding only stops a thing being drawn, and what is solid and
   waits to be harmed is now hit. Hidden characters are still left out.

@@ -143,8 +143,7 @@ fire 2
 go -2950 -250
 fire 2
 go -3450 -650
-# The bridge, and the second one, out of the wall across it. Sometimes that one falls into the
-# trench below.
+# The bridge, and the second one, out of the wall across it
 go -2900 -376
 face -2866 -376 -2494
 use

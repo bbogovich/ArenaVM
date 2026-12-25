@@ -422,8 +422,9 @@ and stops.
   with a `target` and no `speed` throws them in an arc that tops out at the target, as Quake 3's
   jump pads do; with a `speed`, or a target no higher, straight at it. One without a target
   blows them the way its `angles` face at its `speed`, added to how the player walks. Without a
-  `speed` it is 1000 (assumed). Thrown characters fly under gravity
-  until they land (m4l1a's cubby lurkers). A character lower than a person (`setsize` in its
+  `speed` it is 1000 (assumed). Thrown characters, and those blown off the ground, fly on under gravity
+  until they land (m4l1a's cubby lurkers, m5l2c's second basher): the trigger sets their velocity
+  (gamex86.dll `0x10318a39`). A character lower than a person (`setsize` in its
   definition) falls, flies and walks with its own height: m7l1a's first lurker starts under a duct's
   roof with 57 units of room. `suicide` kills the character it is aimed at;
   `hurt <amount>` and `kill` hurt or kill whatever they are aimed at, the player included

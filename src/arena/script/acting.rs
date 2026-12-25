@@ -1447,7 +1447,8 @@ fn measure_beams(world: &mut World, solid: Option<&Solid>) {
 }
 
 /// Characters in a push trigger go where it sends them (`World::push_at`): thrown, they fly
-/// under the usual gravity until they land; blown, they slide along with it. m4l1a's lurkers
+/// under the usual gravity until they land; blown, they slide along with it, and in the air keep
+/// the speed it gave them (it sets their velocity: gamex86.dll `0x10318a39`). m4l1a's lurkers
 /// wait in cubbies whose floors are pushers that throw them out into the bay.
 fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let Some(solid) = solid else { return };
@@ -1463,9 +1464,11 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
         let origin = e.origin;
         let (center, half) = body_box(actor);
         let thrown = actor.thrown;
-        let velocity = match thrown {
-            Some(v) => v,
-            None => match world.push_at(origin, center.z * 2., super::world::CHARACTERS) {
+        let push = world.push_at(origin, center.z * 2., super::world::CHARACTERS);
+        let velocity = match (thrown, push) {
+            (_, Some(super::world::Push::Blow(v))) if solid.actor_footing(origin, center, half, 2.).is_none() => v,
+            (Some(v), _) => v,
+            (None, push) => match push {
                 Some(super::world::Push::Throw(v)) => v,
                 Some(super::world::Push::Blow(v)) => {
                     let to = origin + (v.truncate() * dt).extend(0.);
@@ -1749,7 +1752,7 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     // flight ended (m4l1a's swarm), falls to the floor at FALL_SPEED (assumed); one a script
     // holds (bound, moving, walking) or with its AI off stays where it is put, and so does one that can `fly` (m11l3b's serpent).
     let e = &world.ents[id];
-    if actor.ai && !actor.flag("fly") && actor.brain.is_some() && actor.walk.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
+    if actor.ai && !actor.flag("fly") && actor.brain.is_some() && actor.walk.is_none() && actor.thrown.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
         if let Some(solid) = solid {
             let drop = FALL_SPEED * dt;
             // Only towards a floor: with none below (a void, a test's open space) it stays.
@@ -2779,6 +2782,27 @@ mod tests {
         w.ents[id].origin = vec3(0., 0., 300.);
         run(&mut w, &mut assets, Some(&floor), 1.);
         assert!(w.ents[id].origin.z.abs() < 1., "{:?}", w.ents[id].origin);
+    }
+
+    #[test]
+    fn a_character_blown_off_a_ledge_flies_on() {
+        // m5l2c's second basher, blown out of its hole in the wall, lands past the edge of a trench.
+        let solid = Solid::fixture(&[(vec3(-100., -500., -100.), vec3(500., 500., 0.)), (vec3(-5000., -500., -900.), vec3(500., 500., -800.))]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+        let keys = [("angles", "0 180 0"), ("speed", "750"), ("spawnflags", "20")].map(|(k, v)| (k.to_string(), v.to_string()));
+        let push = w.add_named(Ent { class: "trigger_pushany".into(), volume: Some((vec3(-160., -100., 0.), vec3(100., 100., 100.))), keys: keys.into_iter().collect(), triggerable: true, ..Default::default() });
+        run(&mut w, &mut assets, Some(&solid), 2.);
+        // Clear of the push 175 out, it falls 800 in 1.41 s and goes 1,060 on meanwhile.
+        let at = w.ents[id].origin;
+        assert!((at.z + 800.).abs() < 3. && (-1400. ..-1100.).contains(&at.x), "{at:?}");
+        assert!(w.ents[id].actor.as_ref().unwrap().thrown.is_none());
+        // On the floor it only slides while it is pushed.
+        w.ents[push].volume = Some((vec3(200., -100., 0.), vec3(300., 100., 100.)));
+        w.ents[id].origin = vec3(250., 0., 0.);
+        run(&mut w, &mut assets, Some(&solid), 2.);
+        let at = w.ents[id].origin;
+        assert!((150. ..200.).contains(&at.x) && at.z.abs() < 3., "{at:?}");
     }
 
     #[test]
