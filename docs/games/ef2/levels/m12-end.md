@@ -6,7 +6,7 @@
 | Reached from | [`m11l3b-drull_ruins3_boss`](m11l3b-drull_ruins3_boss.md), after the final boss |
 | Leads to | [`credits`](credits.md), through the console command `map credits` sent by the script (`stuffcmd`), not a `trigger_changelevel` |
 | Script | `maps/m12-end.scr`, with `global_common.scr`, `global_math.scr`, `global_acceleratedMovement.scr` |
-| ArenaVM status | The first scene plays; the staged check stops part way through it. Viewscreens showing another camera stay black. Not watched through by hand. |
+| ArenaVM status | Runs through its scenes to the credits (one play, 25 December 2026). Viewscreens showing another camera stay black. Not watched through by hand. |
 
 ## What happens
 
@@ -65,9 +65,8 @@ No secrets.
   looked into.
 - Viewscreens that show another camera stay black (see
   [ARENAVM.md](../../../../ARENAVM.md#known-gaps)), so the viewscreen here won't show its view.
-- The visit check doesn't act on `stuffcmd`, so it can't show the move to `credits`. The game
-  window does: it runs `map <name>` from a script's `stuffcmd` (read from ArenaVM's source,
-  `src/arena/viewer.rs`); not watched through.
+- Left to itself in the game window, the level runs through all its scenes and goes on to `credits` (one play,
+  25 December 2026, drawn but not watched). The visit check can't show that, as it doesn't act on `stuffcmd`.
 - Branching dialogue now runs, so the relationship scores can be added to; which closing scene
   plays after a full campaign hasn't been checked.
 

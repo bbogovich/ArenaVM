@@ -91,8 +91,9 @@ names exist; the terminals above are separate terminal entities.
   ignored; `globalstate` blocks, which hold its jumps to stages 3 and 4, were dropped; and
   `havething`/`HAS_THING` weren't known. It now shoots, sweeps, blasts (80 damage) and punches,
   the scene between stages plays, in stage 3 it jumps between `teleport1` to `teleport4`, and it
-  jumps beside the player to begin stage 4. The route fires in bursts and keeps moving: six of
-  six seeds won, losing 0 to 95 health. Standing still to shoot, the player died in
+  jumps beside the player to begin stage 4. The route fires in bursts and keeps moving: five of
+  six seeds won (25 December 2026), losing 25 to 65 health. It stays on the middle walkway, x -90 to 200, as
+  the pools either side of it hurt (`trigger_hurt`, 2 damage five times a second). Standing still to shoot, the player died in
   most tries. No drones come in stage 3, for want of their models (above). Which side of the player
   it appears on is assumed. The disabled and crippled states haven't been played.
 - December 2026: in the scenes between stages the camera filmed the empty arena, and the boss was

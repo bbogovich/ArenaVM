@@ -11,8 +11,8 @@ Two maps with no play in them: the closing scenes, then the credits.
 
 ## ArenaVM status
 
-- The `m12-end` scenes play; neither the staged check nor the script check runs long enough to
-  see the whole chain (the first scene alone is 96 s).
+- The `m12-end` scenes play through and the game goes on to `credits` (one play in the game window, 25 December
+  2026, not watched). The staged check and the script check don't run long enough to see the whole chain.
 - `m12-end`'s viewscreen shows the Romulan general (fixed December 2026).
 - Branching dialogue now runs, so the choices that add to the scores that pick the closing scene
   are made; this hasn't been followed through to the end.

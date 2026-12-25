@@ -952,8 +952,18 @@ pub fn make_player_stand_in(world: &mut World, assets: &mut Assets) -> Option<us
     Some(id)
 }
 
-/// `removefakeplayer` (gamex86.dll event `0x104c3b40`).
-pub fn remove_player_stand_in(world: &mut World) {
+/// `removefakeplayer` (gamex86.dll event `0x104c3b40`, `0x1029a1c4`): the player takes the
+/// stand-in's place, facing as it did. m11l3b puts it past the bridge that is about to fall.
+pub fn end_player_stand_in(world: &mut World) {
+    if let Some(&id) = world.all_named("fakeplayer").first() {
+        let e = &world.ents[id];
+        let yaw = e.actor.as_ref().map_or(0., |a| a.facing);
+        (world.player_warp, world.player_turn) = (Some(e.origin), Some((0., yaw)));
+    }
+    remove_player_stand_in(world);
+}
+
+fn remove_player_stand_in(world: &mut World) {
     for id in world.all_named("fakeplayer") {
         world.ents[id].removed = true;
         world.ents[id].solid = false;
@@ -2990,9 +3000,25 @@ mod tests {
         assert_eq!(w.player_health, 100.);
         w.hurt_at(player, 10., None, "crush", None);
         assert_eq!(w.player_health, 90., "what the level itself does still counts");
-        remove_player_stand_in(&mut w);
+        end_player_stand_in(&mut w);
         w.hurt_at(player, 10., Some(foe), "bullet", None);
         assert_eq!(w.player_health, 80.);
+    }
+
+    #[test]
+    fn the_player_takes_the_place_of_the_stand_in_as_it_goes() {
+        let (mut w, mut assets) = world();
+        w.rigs.insert(PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        let id = make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
+        assert_eq!(w.player_warp, None, "making one moves nobody");
+        w.ents[id].origin = vec3(-232., 4712., -1016.);
+        w.ents[id].actor.as_mut().unwrap().facing = -90.;
+        end_player_stand_in(&mut w);
+        assert_eq!(w.player_warp.take(), Some(vec3(-232., 4712., -1016.)));
+        let (pitch, yaw) = w.player_turn.take().unwrap();
+        assert_eq!((pitch, yaw), (0., -90.));
+        end_player_stand_in(&mut w);
+        assert_eq!(w.player_warp, None, "none there: nobody moves");
     }
 
     #[test]

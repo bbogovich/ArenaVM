@@ -23,6 +23,5 @@ for it exist.
 
 ## ArenaVM status
 
-Levels 1 and 2 play through from start to exit by recorded routes, with a player who can't die (25 December 2026).
-Levels 3 and 4 haven't been played through: the staged visit check stops at their boss fights, which it can't
-fight. Details are on each level's page.
+All four levels play through from start to exit by recorded routes, with a player who can't die, and the last goes
+on to the ending (25 December 2026). Details are on each level's page.

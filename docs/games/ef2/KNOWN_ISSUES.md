@@ -348,6 +348,11 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): the player could be killed during m11l1a's closing scenes, by the battle round the place
   they stand. A stand-in (`fakeplayer`) plays their part there, and meanwhile the original makes the real player
   hidden, held still and not solid (gamex86.dll `0x10299db4`), so nothing aimed or thrown finds them.
+- Fixed (December 2026): when a stand-in's scene ended the player was left where they had been. The original puts
+  them where the stand-in stands, facing as it does (`removefakeplayer`, gamex86.dll `0x1029a1c4`). m11l3b's opening
+  moves it past a bridge that then falls; the player went down with the bridge into the lava.
+- Fixed (December 2026): a group's death thread (`groupdeaththread`) was kept by each member. It is the group's
+  (gamex86.dll `0x100bb4a0`, `0x1023d4ec`): m11l3a's steam vents never went out, as its quadrupeds had changed group.
 - Fixed (December 2026): mission 11's Federation ammunition never beamed in. Its spawners have a sparkle for a
   `model`, and an entity with an effect's model was made an effect, so firing them did nothing. A spawner now stays
   one, isn't drawn, and makes its `model` when no `modelname` is given (assumed). Their script also makes the

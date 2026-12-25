@@ -6,7 +6,7 @@
 | Reached from | [`m11l3a-drull_ruins3_boss`](m11l3a-drull_ruins3_boss.md), through its `trigger_changelevel` |
 | Leads to | [`m12-end`](m12-end.md), through a `trigger_changelevel` the script spawns in `finalBoss_end` |
 | Script | `maps/m11l3b-drull_ruins3_boss.scr`, with `maps/m11/m11l3b_dialog.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Opening scene runs; the staged check stops at the first boss fight. Both boss fights run (December 2026); not played through. |
+| ArenaVM status | Plays through from start to the ending by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -53,6 +53,13 @@ The game's last fight, in two parts, in a lava chamber.
 
 ## ArenaVM status
 
+- `scripts/drives/m11l3b-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
+  who can't die, on to `m12-end` (25 December 2026). The Romulan leader falls in about half a minute to the
+  Idryll rifle from the near end of his bridge, (0, 2700); the serpent takes about two minutes and nearly all the
+  ammunition there is: `beamInFedAmmo` at (430, 2834) and the two Idryll packs either side of the console by it.
+- The opening scene leaves the player at `fakeplayerEntranceNode` (-232, 4712), past the bridge that then falls.
+  Until 25 December 2026 they were left on the bridge, and fell into the lava with it.
+- A player who can die hasn't been tried.
 - `--arena-visit-check m11l3b-drull_ruins3_boss` (a staged check that moves the player trigger to
   trigger, not a play-through): walks into `introCinematic` at 1 s, the opening scene plays, and
   the check stops at 57 s with 1 trigger left and 7 threads waiting. Those are the Romulan leader
@@ -70,7 +77,6 @@ The game's last fight, in two parts, in a lava chamber.
   into its second stage (surfacing, rockets, going under, crabs, the scene between stages). The
   player couldn't die in these tests, and stood where they were put. The serpent has been
   beaten twice (about 90 seconds each, aim help on), and its death and the change to `m12-end` follow.
-  The level hasn't been played through.
 - What had stopped the fight: hidden characters didn't think, so the serpent, which its script
   hides, never surfaced; its `WatchEntity` moves never ended; it sank to the floor of the lava
   though its definition says it can `fly`; and `removeActorsNamed` did nothing, so crabs bit the

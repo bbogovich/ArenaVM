@@ -2400,7 +2400,7 @@ impl Host for Binding<'_> {
                 done
             }
             "removefakeplayer" => {
-                super::acting::remove_player_stand_in(world);
+                super::acting::end_player_stand_in(world);
                 done
             }
             "spawn" => {

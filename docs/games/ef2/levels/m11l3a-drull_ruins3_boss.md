@@ -6,7 +6,7 @@
 | Reached from | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), by the final lift |
 | Leads to | [`m11l3b-drull_ruins3_boss`](m11l3b-drull_ruins3_boss.md), through a `trigger_changelevel` at (1152, 8608, -128) behind `finalDoor` |
 | Script | `maps/m11l3a-drull_ruins3_boss.scr`, with `maps/m11/m11l3a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Every trigger visited in the staged check; the exit needs the alien commander killed, which the check doesn't do. Not played by hand. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -51,14 +51,18 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
 
 ## ArenaVM status
 
-- `--arena-visit-check m11l3a-drull_ruins3_boss` (a staged check that moves the player trigger to
-  trigger, not a play-through): walks 13 triggers in turn, shows `StopCommander`, and stops at
-  58 s with no triggers left. The level did not end, as expected: `finalDoor` only becomes
-  triggerable when the commander dies, and the check doesn't fight. The two waiting threads are
-  the `earthquakes` loop and the platform's movement.
-- How the commander fight plays (spawned turrets, the bosses' AI) has not been checked. See
-  [ARENAVM.md](../../../../ARENAVM.md#known-gaps) on bosses and AI.
+- `scripts/drives/m11l3a-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
+  who can't die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. Three
+  plays of three reached `m11l3b` (25 December 2026).
+- **The way over the lava.** The first predator's death raises `rockPlat1`. Take a run-up on to it, and leap off it
+  to the west, about (-1275, 16310): the shore's near edge is too steep to walk.
+- **The steam vents** at y 12600 (`quadHurtTrigger`, up to 100 damage a hit) go only when both quadrupeds are dead.
+  They stayed until December 2026: the quadrupeds change group at the start of the fight, and ArenaVM ran the
+  old group's death thread.
+- The commander has 2,500 health. All the Idryll ammunition the route picks up takes about half of it; the route
+  finishes with the phaser. The two turrets come back in pairs for as long as the commander lives.
 - Tricorder puzzles are held-use stand-ins.
+- A player who can die hasn't been tried.
 
 ## Sources
 
