@@ -6,7 +6,7 @@
 | Reached from | [`m11l1a-drull_ruins3`](m11l1a-drull_ruins3.md), by script |
 | Leads to | [`m11l3a-drull_ruins3_boss`](m11l3a-drull_ruins3_boss.md), through `trigger_changelevel` `triggerChangeLevel` at the bottom of the final lift |
 | Script | `maps/m11l2a-drull_ruins3.scr`, with `maps/m11/m11l2a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Runs to the final lift in the staged check; the lift was not set off (see below). Not played by hand. |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
 
 ## What happens
 
@@ -52,17 +52,15 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
 
 ## ArenaVM status
 
-- `--arena-visit-check m11l2a-drull_ruins3` (a staged check that moves the player trigger to
-  trigger, not a play-through): walks every trigger in order, shows `StopCommander`, reaches the
-  final lift's use trigger at 26 s, then stops at 72 s with 5 repeatable triggers left. The one
-  waiting thread is the `earthquakes` loop. The level did not end.
-- Why the lift didn't run is not confirmed. The check presses use every two seconds but stays one
-  second at each trigger, and at the lift panel no press fell inside that second. Separately,
-  ArenaVM runs a `trigger_EntryAndExit`'s plain `thread` key while the player is inside and
-  doesn't read `entrythread`/`exitthread`; here both name `activateFinalLift`, so the lift should
-  arm, but the check doesn't visit that class of trigger.
-- Script-check trace (no triggers visited): one command aimed at an absent entity; no unimplemented
-  commands listed for this level.
+- `scripts/drives/m11l2a-drull_ruins3.drive` plays the whole level through the real game loop, with a player who
+  can't die: the lift, the big door, the floating rocks, the ambush and its two doors, the lava hall, the two
+  corridors, and the final lift down to `m11l3a`. Four plays of four finished (25 December 2026).
+- **The way.** From the third rock, jump due east at y -1440 to the low ledge. In the lava hall the way on is a
+  jump from the platform's north-west corner (6320, 500) down to the ledge at (6140, 730). A fallen block stands
+  on the bridge at (4448, -2635); pass it on the west.
+- The final lift works: its `trigger_EntryAndExit` arms it, and the panel at (4926, -5075, 57) sends it down.
+- The floating rocks don't tip under weight (`func_fulcrum` isn't done).
+- A player who can die hasn't been tried.
 
 ## Sources
 

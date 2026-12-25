@@ -23,7 +23,6 @@ for it exist.
 
 ## ArenaVM status
 
-No level of this mission has been played through, by hand or by the staged visit check. The check
-stops in the opening scene of level 1, at the final lift of level 2 (it never pressed use there),
-and at the boss fights of levels 3 and 4, which it can't fight. Creature waves in level 4 don't
-appear because `spawnnow` is not implemented. Details are on each level's page.
+Levels 1 and 2 play through from start to exit by recorded routes, with a player who can't die (25 December 2026).
+Levels 3 and 4 haven't been played through: the staged visit check stops at their boss fights, which it can't
+fight. Details are on each level's page.

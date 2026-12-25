@@ -1,0 +1,141 @@
+# m11l2a-drull_ruins3 whole, from the lift down to the final lift: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m11l2a-drull_ruins3
+wait 2
+skip
+free 60
+wait 8
+go 0 -300
+go 0 -900
+# The big door opens in steps
+go 0 -1180
+wait 14
+go 0 -1330
+# Three floating rocks over the lava
+go 11 -1648 jump
+weapon 5
+go 404 -1656 jump
+wait 1
+go 480 -1656
+wait 2
+go 905 -1490 jump
+wait 0.5
+go 905 -1440
+wait 0.4
+go 860 -1440
+wait 0.4
+# A run-up: the ledge is as high as a jump goes
+go 980 -1440
+go 1190 -1440 jump
+go 1300 -1440
+go 1584 -1554
+go 2032 -1476 jump
+fire 8
+go 2700 -1490
+fire 6
+go 2992 -1490
+weapon 5
+go 3056 -1320
+wait 1.5
+go 3072 -1160
+fire 4
+go 3024 -1000
+go 3036 -820
+fire 5
+go 3192 -672
+go 3488 -592
+go 3700 -552
+wait 1.5
+go 3860 -576
+fire 6
+go 4048 -560
+fire 5
+go 4504 -572
+go 4960 -590
+wait 1.5
+go 5268 -576
+wait 2.5
+go 5290 -560
+# The ambush: the door behind locks, and the one ahead opens once the group is dead
+go 5584 -552
+fell group400Target 90
+wait 4
+go 5950 -552
+wait 2
+go 6200 -552
+weapon 5
+go 6184 -608
+go 6512 -664
+go 6696 -472
+go 6696 -376
+fire 5
+go 6680 40
+fire 6
+go 6664 256
+go 6400 450
+fire 5
+go 6320 500
+# Down over the lava to the ledge below
+go 6140 730 jump
+go 6152 880
+go 6064 896
+wait 2
+fire 5
+go 5950 896
+go 5824 992
+fire 6
+go 5456 944
+go 5032 896
+fire 4
+go 4664 864
+go 4664 1280
+go 4288 1272
+wait 2.5
+go 4304 1144
+go 4432 1112
+fire 4
+go 4384 768
+fire 5
+go 4432 312
+wait 1
+go 4432 160
+wait 2
+go 4400 -40
+weapon 6
+go 4328 -808
+go 4432 -992
+fire 5
+go 4432 -1140
+wait 2
+go 4432 -1300
+fire 4
+go 4368 -1456
+fire 5
+go 4368 -1984
+fire 6
+go 4432 -2384
+go 4432 -2500
+fire 5
+# Round a fallen block on the bridge
+go 4368 -2580
+go 4368 -2720
+go 4400 -3100
+fire 5
+go 4432 -3264
+go 4496 -3648
+fire 5
+go 4432 -4100
+go 4432 -4272
+wait 2.5
+fire 4
+go 4432 -4448
+fire 4
+go 4144 -4736
+fire 5
+go 4128 -5168
+go 4464 -5120
+go 4708 -4976
+go 4860 -5110
+# The final lift
+go 4910 -5085
+face 4926 -5075 57
+use
+level m11l3a-drull_ruins3_boss
