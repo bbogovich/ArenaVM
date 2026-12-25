@@ -678,7 +678,7 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool {
 /// Everything the map places that lives by its skeleton gets a body before the scripts start.
 pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp) {
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
-    let mut sizes = BTreeMap::<String, Option<(Vec3, Vec3)>>::new();
+    let mut meshes = BTreeMap::<String, Option<Vec<[Vec3; 3]>>>::new();
     let mut dispensers = BTreeMap::<String, Option<super::arsenal::Dispenser>>::new();
     let mut pickups = BTreeMap::<String, Option<(super::arsenal::Pickup, String)>>::new();
     let mut ghosts = BTreeMap::<String, bool>::new();
@@ -713,27 +713,20 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
         if crate::arena::models::is_item_class(e) || pickup.as_ref().is_some_and(|p| matches!(p.0, super::arsenal::Pickup::Secret)) {
             world.ents[id].pickup = pickup;
         } else if !crate::arena::models::baked_into_map(e) && !e.contains_key("notsolid") && !*ghosts.entry(path.clone()).or_insert_with(|| ghost_model(assets, &path)) {
-            // A prop stops the player by what it looks like. The definitions' own `setsize` boxes
-            // don't match their meshes, or the heights the map's triggers expect.
-            let size = sizes.entry(path.clone()).or_insert_with(|| crate::arena::models::vertex_bounds(assets, &path));
-            if let Some((min, max)) = *size {
+            // A prop stops people as the box around what it looks like. The definitions' own `setsize`
+            // boxes don't all match their meshes, or the heights the map's triggers expect. Shots, and what sees
+            // along them, meet only what is drawn: they test the mesh unless a definition says `usebbox`, and none
+            // does (gamex86.dll's own help). One wrecked hall section of m6-deck8 has an enemy standing in it.
+            let mesh = meshes.entry(path.clone()).or_insert_with(|| crate::arena::models::vertex_mesh(assets, &path));
+            if let Some(mesh) = mesh {
                 let scale = e.get("scale").and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.).unwrap_or(1.);
                 let turn = crate::decorations::rotation(e);
                 let origin = world.ents[id].origin;
-                let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
-                for corner in 0..8 {
-                    let p = vec3(
-                        if corner & 1 == 0 { min.x } else { max.x },
-                        if corner & 2 == 0 { min.y } else { max.y },
-                        if corner & 4 == 0 { min.z } else { max.z },
-                    );
-                    let p = origin + turn * (p * scale);
-                    lo = lo.min(p);
-                    hi = hi.max(p);
-                }
-                // Too thin or too tall to be something a person would be stopped by as a box.
+                let mesh = mesh.iter().map(|t| t.map(|p| origin + turn * (p * scale))).collect::<Vec<_>>();
+                let Some((lo, hi)) = crate::arena::models::bounds_of(&mesh) else { continue };
+                // Too thin or too tall to be something a person would be stopped by.
                 if (hi - lo).min_element() >= 4. && (hi - lo).max_element() <= 512. {
-                    world.ents[id].collider = Some(crate::collision::Collider::box_bounds(lo, hi));
+                    world.ents[id].collider = Some(crate::collision::Collider::boxed_mesh(&mesh, lo, hi));
                     world.ents[id].solid = true;
                     if std::env::var_os("ARENAVM_PROPS").is_some() {
                         println!("prop {id} {} {path}: {lo:.0} to {hi:.0}", world.ents[id].name);

@@ -512,3 +512,6 @@ Each level note has its own status section with what its staged check showed.
   saboteurs, which are never quite dead, stopped every shot as they drifted away. They now go through; the
   scripts count on it elsewhere (m11l3b's serpent is solid only while it is up). Blasts still reach
   such characters, as nothing read so far says they shouldn't.
+- Fixed (December 2026): shots and sight stopped at the box around a prop, even where nothing is drawn. An
+  Idryll of m6-deck8's hallway stands inside a wrecked hall section and couldn't be hit, so Tuvok never opened
+  the way on. They now meet the prop's mesh; people still meet its box (m5l2b's pods are ridden on it).

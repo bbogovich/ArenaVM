@@ -232,8 +232,8 @@ and stops.
   read, and did not itself clear, has changed since, as the mission number does between visits.
   Flags one level's setup clears for the next (`game.globalTurboliftRide`) don't count. Saves
   keep the kept levels; any other change of map (the menu, a developer key) drops them.
-- Vertex-animated props are solid as a box around their resting mesh, so awkward shapes block more
-  than they appear to. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
+- Vertex-animated props stop people as a box around their resting mesh, so awkward shapes block more
+  than they appear to; shots and sight meet only the mesh. Skeletal props aren't solid. A prop whose definition makes it `ghost` or
   `notsolid` on spawning (effect emitters) isn't solid; otherwise its `setsize` isn't used, as it
   doesn't match its mesh.
 - Lip-sync: a `.lip` row's mouth shape is held at full weight until the next one, each shape

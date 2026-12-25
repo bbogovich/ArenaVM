@@ -345,6 +345,12 @@ impl Collider {
                 .collect(),
         )
     }
+    /// A model that people meet as the box around it, and shots only where it is drawn.
+    pub fn boxed_mesh(mesh: &[[Vec3; 3]], min: Vec3, max: Vec3) -> Self {
+        let around = Self::box_bounds(min, max).hulls.iter().map(|h| Hull { shots_pass: true, ..h.clone() }).collect::<Vec<_>>();
+        let drawn = mesh.iter().filter_map(|t| triangle_hull(t[0], t[1], t[2]));
+        Self::from_hulls(around.into_iter().chain(drawn).collect())
+    }
     /// The same solid turned by `rotation` about `pivot` and moved so that `pivot` lands on
     /// `origin`: an inline model that a script has moved and turned.
     pub fn placed(&self, pivot: Vec3, origin: Vec3, rotation: Quat) -> Self {
@@ -1245,6 +1251,17 @@ mod tests {
             assert!((world.sweep(a, b, Vec3::ZERO).fraction - 0.5).abs() < 0.03, "a body stops at the clip");
             assert!((world.shot_sweep(a, b, Vec3::ZERO).fraction - 0.75).abs() < 0.03, "a shot at the solid part");
         }
+    }
+    #[test]
+    fn a_boxed_mesh_stops_people_at_its_box_and_shots_where_it_is_drawn() {
+        // Two walls of a wrecked hall, 100 apart, and somebody standing between them.
+        let wall = |x: f32| [[vec3(x, -50., 0.), vec3(x, 50., 0.), vec3(x, 50., 100.)], [vec3(x, -50., 0.), vec3(x, 50., 100.), vec3(x, -50., 100.)]];
+        let hall = Collider::boxed_mesh(&[wall(-50.), wall(50.)].concat(), vec3(-50., -50., 0.), vec3(50., 50., 100.)).translated(vec3(1000., 0., 0.));
+        let (outside, inside) = (vec3(1000., -200., 50.), vec3(1000., 0., 50.));
+        assert!(hall.shot_trace(outside, inside, Vec3::ZERO).fraction >= 1., "a shot goes in at the open end");
+        assert!(hall.trace(outside, inside, vec3(16., 16., 40.)).fraction < 1., "a person doesn't");
+        // Off the seam between a wall's two triangles, which a line without width can slip along.
+        assert!(hall.shot_trace(vec3(800., 10., 50.), vec3(1000., 10., 50.), Vec3::ZERO).fraction < 1., "a wall stops a shot");
     }
     #[test]
     fn a_player_clip_model_stops_the_player_and_lets_characters_through() {
