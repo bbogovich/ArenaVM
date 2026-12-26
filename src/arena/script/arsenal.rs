@@ -986,8 +986,8 @@ pub fn trace(world: &World, solid: Option<&Solid>, from: Vec3, direction: Vec3, 
 }
 
 /// Whether a swing from `from` meets this box: a box `width` and `height` either way, carried
-/// `length` along (gamex86.dll `0x103508a8`; that the sizes are half the box's is assumed). How far
-/// along it does.
+/// `length` along (gamex86.dll `0x103508a8`). Only the middle line stops at a wall (`0x10350a90`), so
+/// a wide swing takes in whoever stands just behind a thin one, as in the game. How far along it does.
 pub fn swing_meets(from: Vec3, direction: Vec3, length: f32, width: f32, height: f32, bounds: (Vec3, Vec3)) -> Option<f32> {
     let half = vec3(width, width, height);
     ray_box(from, direction, bounds.0 - half, bounds.1 + half).filter(|t| *t <= length)

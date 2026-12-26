@@ -1,4 +1,5 @@
 # m5l2b-drull_ruins1 from the start to its exit. Needs ARENAVM_AIM=1.
+# With a player who can die: 3 of 3 (26 December 2026).
 # The opening scene, the button that ends the tripwires and traps the team, and the two lurkers.
 wait 2
 go 7088 -1344

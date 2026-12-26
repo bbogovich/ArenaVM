@@ -455,6 +455,18 @@ impl Collider {
         let t = self.trace(start, end, half);
         t.start_solid || t.fraction < 1.
     }
+    /// Whether a body that tall at `feet` overlaps a curve that has just moved `by` towards its own
+    /// front: the domed top of a rising pod takes up whoever stands on it (m5l2b), while the ring
+    /// round a lift slides past whoever is walking out through it (m8l2b).
+    pub fn curve_moved_into(&self, feet: Vec3, height: f32, by: Vec3) -> bool {
+        let half = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, height * 0.5);
+        let middle = feet + Vec3::Z * half.z - self.offset;
+        self.hulls().iter().filter(|h| h.one_sided).any(|h| {
+            // A curve's first plane is its back.
+            h.planes[0].normal.dot(by) < -0.01 * by.length()
+                && h.planes.iter().all(|p| p.normal.dot(middle) - p.distance - p.normal.abs().dot(half) < 0.)
+        })
+    }
     /// Small contact correction for opt-in rotating pushers. Their passenger's
     /// axis-aligned box does not rotate with the model, so carrying its centre
     /// alone may leave a corner inside a neighbouring face. World obstruction
@@ -1564,6 +1576,18 @@ mod tests {
         }
         world.set_dynamic(vec![Collider::box_bounds(vec3(-40., -40., 20.), vec3(0., 0., 40.))]);
         assert!(world.held_at(feet, 72.), "a door that closed on the player");
+    }
+    #[test]
+    fn a_curve_moves_only_whoever_it_comes_at_face_first() {
+        // Its front is up: the top of a pod.
+        let hull = [curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.)), curve_hull(vec3(-100., -100., 0.), vec3(100., -100., 0.), vec3(-100., 100., 0.))];
+        let top = hull.into_iter().flatten().find(|h| h.planes[0].normal.z < 0.).unwrap();
+        let pod = Collider::from_hulls(vec![top]);
+        let sunk = vec3(-20., -20., -0.5);
+        assert!(pod.curve_moved_into(sunk, 72., vec3(0., -0.3, 1.)), "rising under their feet");
+        assert!(!pod.curve_moved_into(sunk, 72., -Vec3::Z), "going down away from them");
+        assert!(!pod.curve_moved_into(sunk, 72., Vec3::X), "sliding along");
+        assert!(!pod.curve_moved_into(sunk + Vec3::Z * 2., 72., Vec3::Z), "clear of it");
     }
     #[test]
     fn a_curve_stops_only_what_comes_at_its_front() {

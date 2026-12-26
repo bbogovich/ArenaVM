@@ -252,6 +252,9 @@ Each level note has its own status section with what its staged check showed.
   clip that is walked into through its back. The correction for tiny overlaps took a step that ended within a unit of
   the ring's face for one and set the player back, on every tick from then on: 412 of 1,025 starting points stuck,
   none since. Any one-sided curve could do it.
+- Fixed (26 December 2026): since that fix, whoever rode a thing with a curved top sank into it as it rose: on
+  m5l2b's pods, 55 units, too low for the leap at the end (missed in 5 plays of 5). A curve that itself moves face
+  first into the player pushes them again; one they are walking out through still doesn't.
 - Fixed (December 2026): m11l1a's tower snipers dropped through their towers, whose brushes aren't solid, as the level
   began, and shot the player from the ground. A character that hasn't moved keeps the footing it started with, as in
   the original, which looks for ground only under a character without any (gamex86.dll `0x10211130`).

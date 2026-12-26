@@ -6,7 +6,7 @@
 | Reached from | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), first visit, east exit (arrives at `m5l2a-to-m5l2b`) |
 | Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md), by script (`levelTransition`), spawn spot `m5l2b-to-m5l2a` |
 | Script | `maps/m5l2b-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | Can be finished: `scripts/drives/ef2/m5l2b-drull_ruins1.drive` (December 2026), but for the blinking bridge, which that route steps over and a separate run crossed. |
+| ArenaVM status | Can be finished: `scripts/drives/ef2/m5l2b-drull_ruins1.drive` (3 of 3 plays with a player who can die, 26 December 2026), but for the blinking bridge, which that route steps over and a separate run crossed. |
 
 ## What happens
 

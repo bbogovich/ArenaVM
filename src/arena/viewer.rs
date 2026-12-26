@@ -790,8 +790,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 apply_collision(&mut level);
                 let body = if crouched { crate::games::active().crouched_body } else { crate::games::active().body };
                 let solid = &level.scene.world;
-                if let Some(player) = level.player.as_mut().filter(|p| !flying && solid.held_at(p.feet, body)) {
-                    if let Some(to) = level.world.pushed_out(player.feet, |at| !solid.held_at(at, body)) {
+                let caught = |at: Vec3| solid.held_at(at, body) || level.world.curve_moved_into(&places, at, body);
+                if let Some(player) = level.player.as_mut().filter(|p| !flying && caught(p.feet)) {
+                    if let Some(to) = level.world.pushed_out(player.feet, |at| !caught(at)) {
                         if trace_feet {
                             println!("feet {:.2} pushed out from {:.1} to {to:.1}", level.world.time, player.feet);
                         }

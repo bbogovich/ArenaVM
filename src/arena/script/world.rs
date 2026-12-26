@@ -1160,6 +1160,15 @@ impl World {
         }
         Vec3::ZERO
     }
+    /// Whether a curve of something that moved since `before` has come face first into a body at
+    /// `feet`. Other curves let it walk out of them (`collision::World::held_at`).
+    pub fn curve_moved_into(&self, before: &[(usize, Vec3)], feet: Vec3, height: f32) -> bool {
+        before.iter().any(|&(id, was)| {
+            let Some(e) = self.ents.get(id).filter(|e| !e.removed && e.solid) else { return false };
+            let moved = e.origin - was;
+            moved.length_squared() > 1e-6 && e.collider.as_ref().is_some_and(|c| e.placed(c, e.origin).curve_moved_into(feet, height, moved))
+        })
+    }
     /// Where a body at `feet` that something solid has moved into, or turned solid around, is pushed
     /// to: out of it the shortest way there is `room`. Without this it would be stuck there for good.
     pub fn pushed_out(&self, feet: Vec3, room: impl Fn(Vec3) -> bool) -> Option<Vec3> {
