@@ -1,7 +1,18 @@
-# How the last mission's third level is played: run with ARENAVM_GOD=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m11l3a-drull_ruins3_boss.drive
-# A player who can't die; ends as m11l3b begins.
-wait 13
+# m11l3a-drull_ruins3_boss whole, from the lift down to the final door, to m11l3b-drull_ruins3_boss. Needs ARENAVM_AIM=1.
+# With a player who can die: 4 of 4 (26 December 2026).
+dodge 80
+wary
+weapon 3
+wait 11
+# The turret in the wall fires as the lift comes down: fire back
+fire 5
 go -900 18524
+wary 0
+go -961 18300
+go -961 18262
+face -961 18216 -62
+hold 6
+wary
 go -1300 18524
 go -1576 18528
 wait 1.5
@@ -11,9 +22,15 @@ weapon 7
 go -1208 18456
 go -1400 18152
 fire 5
+# Steady: a step aside here, and the ledge is in the way
+go -1400 18152
+wary 0
 go -1216 17920
+wary
 fell firstPredator 40
+wary 0
 go -1100 17278
+wary
 fire 6
 go -1068 16680
 fire 4
@@ -31,9 +48,14 @@ go -1700 16208
 fire 4
 go -1984 16208
 fire 4
+wary 0
 go -1975 15960
 face -1975 15915 -110
 hold 6
+go -2031 15960
+face -2031 15911 -110
+hold 6
+wary
 go -2240 15936
 go -2432 15552
 fire 5
@@ -41,7 +63,9 @@ go -2708 15392
 wait 2.5
 go -2708 15308
 go -2400 15290
-# Rock to rock over the second gap
+# Rock to rock over the second gap; no shot at the quadruped beyond from here, or it charges
+wary 0
+weapon 6
 go -2380 15180
 go -2400 15040 jump
 go -2400 14900 jump
@@ -49,10 +73,11 @@ go -2350 14760 jump
 go -2270 14600 jump
 go -2368 14450
 # Both quadrupeds; the steam vents to the south go when they are dead
+wary
 weapon 6
-go -2368 14300
-go -2100 14000
+# From here: their blows reach over 300 units
 fell quad quad0 100
+go -2368 14300
 weapon 3
 fire 1
 go -2368 13152
@@ -61,6 +86,16 @@ go -2330 12312
 go -2368 11888
 wait 3
 go -2368 11712
+wary 0
+go -2560 11476
+go -2584 11514
+face -2625 11514 -150
+hold 6
+go -2584 11438
+face -2625 11438 -150
+hold 6
+go -2368 11440
+wary
 go -2304 11232
 # A predator, then the first door's puzzle; the same again at the second
 weapon 6

@@ -1,9 +1,11 @@
 # m4l1a-attrexian_station played through the real game loop, from the start of the shuttle-bay
 # fight (the end of scripts/drives/ef2/ent-deck1-visit2.drive) to the lift into m4l1b. Use with
-# ARENAVM_AIM=1. This player dies more often than not: give ARENAVM_GOD=1 to reach m4l1b. Pieced together from runs between saves; see the level note.
+# ARENAVM_AIM=1. With a player who can die: 4 of 4 (26 December 2026). See the level note.
 # The bay fight and the crate stack up to the fallen brace, the catwalk and its falling grates.
 # The rifle's grenades (its second fire) keep the aliens off; its bullets leave about 30 health.
 # At the crates bullets do better: thrown lurkers land beside the player, too close for grenades.
+dodge 80
+wary
 dodge 60
 fire 4 2
 fire 4 2
@@ -212,12 +214,15 @@ use
 wait 1
 go -1024 8400
 go -1024 8700
+# The window is broken and the air rushes out: straight to the panel, whoever comes, or be carried off
+wary 0
 go -1030 8950
 go -960 9150
 go -930 9220
 go -932 9280
 face -856 9312 116
 use
+wary
 # A chewer comes through the blown door as the panel is pressed: the burst rifle, at once.
 weapon 4
 fire 5

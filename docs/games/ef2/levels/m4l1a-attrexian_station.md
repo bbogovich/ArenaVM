@@ -142,6 +142,9 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   `m4l1b`; the other two died to the six aliens of `warehouseSpawnWaveTwo` on the way back from
   the locker. The weapon dude's scene waits for every alien at the barricade: one can be left
   attacking the Attrexian there, who can't die, out of sight round the corner.
+- 26 December 2026: four whole plays of four reached `m4l1b` with a player who can die. Once the window breaks, the rush
+  of air carries the player out to `kill_player` unless the panel at (-856, 9312) is pressed in time: go straight to it,
+  and leave the chewer that comes in through the door until afterwards. Stopping to shoot it cost two plays of two.
 - `--arena-visit-check m4l1a-attrexian_station` (staged, not a play-through) stopped at 45 s with
   48 triggers left. The player was still frozen: `cinematic_intro` was waiting for a line of
   dialogue to finish. The Enterprise scene plus this intro hold over 24 s of fixed waits and five

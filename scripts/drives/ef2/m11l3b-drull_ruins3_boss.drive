@@ -1,5 +1,7 @@
-# How the game's last level is played: run with ARENAVM_GOD=1 ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m11l3b-drull_ruins3_boss.drive
-# A player who can't die; ends as m12-end begins.
+# m11l3b-drull_ruins3_boss, the game's last level, to its ending, m12-end. Needs ARENAVM_AIM=1.
+# With a player who can die: 3 of 4 (26 December 2026); the fourth fell to the serpent.
+dodge 80
+wary
 wait 1
 # Ammunition from the console first
 go 400 6625
@@ -20,29 +22,250 @@ go 370 3500
 go 300 3300
 go 150 3150
 go 0 2700
-# The Romulan leader, whenever a shield panel is up
+# Unhurt first, at the console in the arena; then the Romulan leader, whenever a shield panel is up
+wary 0
+go 231 2372
+face 231 2321 -980
+hold 6
+go 0 2700
+wary
 weapon 4
 shoot renegade_romulan 40
-# His end, and the serpent rises: 3500 health, through every weapon there is
+# His end, and the serpent rises, 3500 health: a long scene, which leaves the player back over the lava
 free 120
-weapon 4
 fell finalboss 25
-# More ammunition: a trigger that beams it in, then two Idryll packs
-go 430 2834
-wait 2.5
-go 312 2380
-go 312 2335
-go 312 2460
-go 71 2460
-go 71 2345
-go 0 2694
-fell finalboss 30
-weapon 7
-fell finalboss 25
-fell finalboss 25
+free 60
+dodge 0
+wary 0
+# Not straight to the bridge: the ledge ends there. Then the tetryon gun from the health console,
+# four seconds' fire and three at the console, and the energy console beside it every third time
+go -150 4660
+go 0 4640
+go 420 4300
+go 420 3750
+go 370 3500
+go 300 3300
+go 150 3150
+go 0 2700
+go 231 2372
+face 231 2321 -980
+hold 3
 weapon 6
-fell finalboss 25
-weapon 2
-fell finalboss 60
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+fell finalboss 4
+go 231 2372
+face 231 2321 -980
+hold 3
+go 161 2372
+face 161 2322 -980
+hold 2
+go 231 2372
+face 231 2321 -980
+hold 1
 # It dies in a scene, and the game moves on to its ending
 level m12-end

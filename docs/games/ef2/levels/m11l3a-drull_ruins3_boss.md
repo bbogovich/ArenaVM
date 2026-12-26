@@ -6,7 +6,7 @@
 | Reached from | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), by the final lift |
 | Leads to | [`m11l3b-drull_ruins3_boss`](m11l3b-drull_ruins3_boss.md), through a `trigger_changelevel` at (1152, 8608, -128) behind `finalDoor` |
 | Script | `maps/m11l3a-drull_ruins3_boss.scr`, with `maps/m11/m11l3a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (4 of 4 plays, 26 December 2026). |
 
 ## What happens
 
@@ -52,8 +52,8 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
 ## ArenaVM status
 
 - `scripts/drives/ef2/m11l3a-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
-  who can't die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. Three
-  plays of three reached `m11l3b` (25 December 2026).
+  who can die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. Four
+  plays of four reached `m11l3b` (26 December 2026).
 - **The way over the lava.** The first predator's death raises `rockPlat1`. Take a run-up on to it, and leap off it
   to the west, about (-1275, 16310): the shore's near edge is too steep to walk.
 - **The steam vents** at y 12600 (`quadHurtTrigger`, up to 100 damage a hit) go only when both quadrupeds are dead.
@@ -63,8 +63,8 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
   finishes with the phaser. The two turrets come back in pairs for as long as the commander lives, where
   the player can't see them come. Until 26 December 2026 up to six came at once: ArenaVM set off a whole chain of spawners.
 - Tricorder puzzles are held-use stand-ins.
-- A player who can die got from the first door to the exit 2 times of 2, starting unhurt, but no whole play of three
-  (26 December 2026): the quadrupeds and the commander stop them.
+- **Staying alive.** Heal at the consoles near the start, (-961, 18216), and before the commander, (-897, 9850). Fight
+  the quadrupeds from the end of the rocks at (-2368, 14450): their blows reach over 300 units.
 
 ## Sources
 
