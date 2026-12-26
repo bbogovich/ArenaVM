@@ -5,7 +5,7 @@
 | Maps | 3, played in a fixed order with no branches |
 | Reached from | [`ent-deck7b`](ent-deck7b.md) in the sixth Enterprise visit (`maps/igm6/ent-deck7b-mission6.scr`) |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), the seventh Enterprise visit (`game.globalMissionEnterprise` 7) |
-| ArenaVM status | All three play through from start to exit by recorded routes (25 December 2026). A player who can die survives `m9l1b`, `m9l2` in 2 of 4 plays and `m9l1a` in 2 of 5. |
+| ArenaVM status | All three play through from start to exit by recorded routes (25 December 2026). A player who can die survives `m9l1b`, `m9l2` in 2 of 4 plays and `m9l1a` in 7 of 10 (26 December 2026). |
 
 ## Maps in order
 

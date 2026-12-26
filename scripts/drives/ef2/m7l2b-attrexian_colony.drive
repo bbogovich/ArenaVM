@@ -1,5 +1,5 @@
 # m7l2b-attrexian_colony, to m7l2c-attrexian_colony. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 3 (26 December 2026); the third backed into the lift's shaft, where the route no longer dodges.
+# With a player who can die: 4 of 4 (26 December 2026).
 wait 3
 weapon 3
 # The door ahead shuts soon after the start: through it before any caution
@@ -79,7 +79,10 @@ go -384 -5660
 fire 4
 go -330 -5500
 fire 8
+# Stepping aside here ends behind the wall to the east
+dodge 0
 go -330 -5300
+dodge 80
 fire 5
 go -300 -4860
 fire 5

@@ -1,5 +1,5 @@
 # m7l1b-attrexian_colony, to m7l2a-attrexian_colony. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 4 (25 December 2026).
+# With a player who can die: 4 of 4 (26 December 2026).
 dodge 80
 wary
 skip
@@ -213,8 +213,11 @@ go 3736 160
 fire 2
 go 3712 -40
 weapon 3
+# The crate's blast hurts: from further back if it shows, else from the corner
+go 3736 130
+wait 1
+shoot sewer_attrexians_crate 5
 go 3735 20
-wait 1.5
 shoot sewer_attrexians_crate 8
 wait 3
 go 3712 -40

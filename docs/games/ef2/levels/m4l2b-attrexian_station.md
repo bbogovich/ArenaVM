@@ -90,8 +90,12 @@ planned as more than one map and cut down to `m4l2b`.
   (2434, -3104), and change guns when one runs dry. That won 8 tries of 8 with a player who can't die; without
   changing guns it won 7 of 12 (25 December 2026). Stopping at the health console beside it as
   well, (2434, -3040), leaves the engineer alone too long (lost 3 of 3).
-- A player who can die who dodged and stopped to fight on the way reached that fight, and
-  fell there within ten seconds in 4 tries of 4. Changing guns hasn't been tried with one.
+- **With a player who can die** that fight was won 4 times in 42, from a save made just before it with the engineer
+  nearly unhurt (195 of 200 health; 26 December 2026), and never in a whole play. What did best: the plasma shotgun
+  (over twice the harm a second of any other gun), dodging, short bursts, moving between (2700, -3250) and
+  (2640, -3060). The engineer usually falls first, nearly all of it to the chewers' shots at 15 each; they are aimed
+  there on purpose (`sethatemodifier( 20 )`), and ArenaVM picks targets by the game's own rule. On the way, use bullets
+  in the lift's ambush: the shotgun hits the engineer too.
 - `--arena-visit-check m4l2b-attrexian_station` (staged, not a play-through) showed
   `RescueChiefEngineer` and stopped at 45 s with 8 triggers left. `cinematic_intro` was waiting on
   an entity (a stand-in's walk or a tram move); the tram scene alone holds about 40 s of waits.

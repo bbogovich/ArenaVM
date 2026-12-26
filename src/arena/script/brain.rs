@@ -619,8 +619,8 @@ impl Context<'_> {
         self.brain.enemy = self.most_hated();
     }
     /// The enemy in sight it would rather fight: the nearest, its distance divided by its
-    /// `sethatemodifier`; one of 0 is never chosen (gamex86.dll `0x1010e128`; the game also weighs
-    /// the harm each has done, which this doesn't).
+    /// `sethatemodifier`; one of 0 is never chosen (gamex86.dll `0x1010e128`). The game's sum of the
+    /// harm each has done is thrown away (`0x1010f985`), so it doesn't count.
     fn most_hated(&mut self) -> Option<usize> {
         self.brain.weighed = self.world.hate_changes;
         let mut best: Option<(f32, usize)> = None;

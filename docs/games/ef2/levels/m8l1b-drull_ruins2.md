@@ -6,7 +6,7 @@
 | Reached from | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), through that map's `trigger_changelevel` |
 | Leads to | [`m8l2a-drull_ruins2`](m8l2a-drull_ruins2.md), after Munro is captured (`levelTransition`). The script also names [`ent-deck8`](ent-deck8.md), but that path cannot be reached in the shipped data (see Branches) |
 | Script | `maps/m8l1b-drull_ruins2.scr`, with global scripts for loadout, tricorder puzzles, maths and accelerated movement |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m8l1b-drull_ruins2.drive`, with a player who can die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m8l1b-drull_ruins2.drive`, with a player who can die (4 of 4 plays, 26 December 2026). Not played by hand. |
 
 ## What happens
 

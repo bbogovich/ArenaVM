@@ -1,5 +1,5 @@
 # m8l1b-drull_ruins2, to m8l2a-drull_ruins2. Needs ARENAVM_AIM=1.
-# With a player who can die: 4 of 4 (25 December 2026).
+# With a player who can die: 4 of 4 (26 December 2026).
 # The regulator that powers the bridge, and the bridge. The weapons aren't all handed out at first:
 # number 3 is the tricorder then.
 dodge 80
@@ -48,8 +48,13 @@ go -408 -2520
 fire 4
 go -408 -1680
 fire 5
+# Past the pit at (88, -1568): no stepping aside here
+wary 0
+dodge 0
 go -88 -1600
 go -8 -1000
+dodge 80
+wary
 fire 4
 go -8 -300
 fire 4

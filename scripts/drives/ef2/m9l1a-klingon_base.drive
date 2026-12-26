@@ -1,5 +1,5 @@
 # m9l1a-klingon_base, to m9l1b-klingon_base. Needs ARENAVM_AIM=1 and ARENAVM_CHOICE=2,1 (what Omag wants to hear).
-# With a player who can die: 2 of 5 (25 December 2026); the bat'leth fighter at the warehouse's door is what kills.
+# With a player who can die: 7 of 10 (26 December 2026).
 # The doors open for the player at their panels only; used while open, a panel shuts them
 dodge 80
 wary
@@ -164,8 +164,21 @@ face 634 1498 44
 use
 go 544 1450
 wait 0.7
+# A bat'leth meets whoever comes through: fight on this side. The door shuts meanwhile, so open it again
+weapon 3
+fell hallway_seq05_batleth1 20
 wary
+# Until it has shut: pressed sooner, the panel does nothing
+wait 5
+wary 0
+go 634 1450
+wait 0.3
+face 634 1498 44
+use
+go 544 1450
+wait 0.7
 go 544 1620
+wary
 wait 1
 go 600 1750
 go 700 1850

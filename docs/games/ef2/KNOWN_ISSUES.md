@@ -403,8 +403,9 @@ Each level note has its own status section with what its staged check showed.
   The m9l2 rig's shots still white out the view for a moment when they burst on the player; not compared with the
   original running.
 - Fixed (December 2026): characters now prefer whom a script tells them to (`sethatemodifier`: m4l1a, m4l1b, m4l2b,
-  m5l1b), choosing by distance divided by that figure. The game also weighs the harm each enemy has done; this
-  doesn't yet. Tested on fixtures, not watched in those levels.
+  m5l1b), choosing by distance divided by that figure, as the game does. The game's code to add the harm each
+  enemy has done throws its sum away (gamex86.dll `0x1010f985`), so harm doesn't count there either. Not done: characters
+  flagged `updatehatebasedonattackers` spread out over their enemies instead (`0x10110a94`). Tested on fixtures, not watched in those levels.
 - Fixed (December 2026): the Klingon boss in m9l2 never folded up at his dock to scan, nor fired his missiles after
   a charge: scripts tell him to with `setbehaviorpackage`, which did nothing (gamex86.dll `0x100bb838`). Checked
   with the level's own `testScan` and `testBoost`; the whole fight hasn't been played.
