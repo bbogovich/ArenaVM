@@ -465,8 +465,15 @@ impl Arsenal {
     }
     /// The slot of the next weapon after this one that can fire, one that refills itself last.
     pub fn next_gun(&self) -> Option<usize> {
+        self.next_that(|_| true)
+    }
+    /// The same, of those whose shots don't burst: for a foe too close to use the others on.
+    pub fn next_bullets(&self) -> Option<usize> {
+        self.next_that(|w| w.modes[0].bullet)
+    }
+    fn next_that(&self, suits: impl Fn(&PlayerWeapon) -> bool) -> Option<usize> {
         let at = self.current?;
-        let fires = |w: &PlayerWeapon| w.modes[0].required > 0 && !w.modes[0].ammo.is_empty() && self.has_shot(w);
+        let fires = |w: &PlayerWeapon| w.modes[0].required > 0 && !w.modes[0].ammo.is_empty() && self.has_shot(w) && suits(w);
         let others = || (1..self.weapons.len()).map(|by| (at + by) % self.weapons.len()).filter(|&s| fires(&self.weapons[s]));
         others().find(|&s| self.weapons[s].modes[0].regen <= 0.).or_else(|| others().next())
     }
@@ -1214,6 +1221,12 @@ fn parting(round: &Round, direction: Vec3, speed: Option<f32>, charge: f32, goin
     direction * (speed + with) + round.lift
 }
 
+/// How far the player's gun in hand bursts round what it hits, once a shot of it has been seen.
+pub fn burst(world: &World) -> f32 {
+    let path = |w: &PlayerWeapon| w.modes[0].projectile(1.).to_ascii_lowercase();
+    world.arsenal.weapon().and_then(|w| world.rounds.get(&path(w))?.as_ref()).filter(|r| r.splash > 0.).map_or(0., |r| r.radius)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn send(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, direction: Vec3, owner: usize, speed: Option<f32>, charge: f32) {
     let key = path.to_ascii_lowercase();
@@ -1703,6 +1716,12 @@ mod tests {
         a.current = Some(4);
         a.ammo.insert("rifle".into(), 5);
         assert_eq!((a.spare(), a.next_gun()), (None, Some(3)));
+        // Against a foe too close for a burst, only a gun with bullets will do.
+        assert_eq!(a.next_bullets(), None);
+        let mut rifle = PlayerWeapon { name: "rifle".into(), ..Default::default() };
+        rifle.modes[0] = Mode { ammo: "rifle".into(), required: 5, bullet: true, ..Default::default() };
+        a.weapons[3] = Rc::new(rifle);
+        assert_eq!(a.next_bullets(), Some(3));
     }
 
     #[test]

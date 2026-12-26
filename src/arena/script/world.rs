@@ -1083,6 +1083,19 @@ impl World {
             })
             .collect()
     }
+    /// Whether a character hasn't moved since the level began, and began on top of a script's brush.
+    /// The original looks for the ground under a character only when it has none, and one at rest
+    /// keeps what it has (gamex86.dll `0x10211130`), so m11l1a's snipers stay up on towers that spawn
+    /// flag 1 makes `notsolid`. That they get their footing before the towers lose their solidity is
+    /// inferred from the map.
+    pub fn held_since_the_start(&self, id: usize) -> bool {
+        let at = self.ents[id].origin;
+        at.distance_squared(self.ents[id].start_origin) < 1.
+            && self.ents.iter().filter(|e| e.class == "script_object" && !e.removed).any(|e| {
+                let (from, to) = (at + Vec3::Z * 20., at - Vec3::Z * 8.);
+                e.collider.as_ref().is_some_and(|c| c.trace(from, to, vec3(15., 15., 1.)).fraction < 1.)
+            })
+    }
     /// For drives: whether a player standing there would be in a `trigger_hurt` that is on now.
     pub fn harmful_at(&self, feet: Vec3) -> bool {
         let height = crate::games::active().body;

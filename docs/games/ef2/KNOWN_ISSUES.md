@@ -247,6 +247,9 @@ Each level note has its own status section with what its staged check showed.
 - Two recorded routes meant for a player who can die don't get through reliably: `m4l1a` (the lurkers that burst
   beside the player, then its steam vents and the chewers' explosions; two of two died on 25 December 2026) and `m1l3` (the boss). Both end the same way on builds from before
   the changes below, and m4l1a finishes with `ARENAVM_GOD=1`.
+- Fixed (December 2026): m11l1a's tower snipers dropped through their towers, whose brushes aren't solid, as the level
+  began, and shot the player from the ground. A character that hasn't moved keeps the footing it started with, as in
+  the original, which looks for ground only under a character without any (gamex86.dll `0x10211130`).
 - Fixed (December 2026): curves stopped people and shots from both sides. m8l2b's end lift stands in a ring of
   curved clip that faces inward, so nobody could step onto it. They now stop only what comes at their front, as
   Quake 3's do; that Elite Force II's own collision does the same is inferred from this map.

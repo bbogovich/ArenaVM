@@ -49,7 +49,7 @@ Enemies: lurkers (`char/alien-type1a-lurker.tik`), chewers (`char/alien-type1b-c
   landing, and reached the exit at 14 s.
 - December 2026: played through on the real game loop by the recorded route, seven times out of
   seven with a player who can't die (hurt 224 to 344 in the last three). One who can die, and who stops to fight
-  and steps back from whatever comes close, mostly loses 5 to 10 health (three of four; the quad killed the fourth). The
+  and steps back from whatever comes close, mostly loses 5 to 10 health (four of five; the quad killed the other). The
   route leaves the quad alive and runs past it.
 - Until then the level could not be played: the two junkyard doors opened by one leaf only, and every alien
   the script launches fell outside the map instead of landing in the yard.

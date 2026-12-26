@@ -239,7 +239,7 @@ impl Drive {
         }
         // An enemy in sight stops a wary player's walk or wait, and its clock with it.
         // But not between Use and the way through what it opened, which may close again.
-        let opened = self.steps[..self.at.min(self.steps.len())].iter().rev().find(|(_, s)| !matches!(s, Step::Wait(_))).is_some_and(|(_, s)| matches!(s, Step::Use | Step::Hold(_)));
+        let opened = self.steps[..self.at.min(self.steps.len())].iter().rev().find(|(_, s)| !matches!(s, Step::Wait(_) | Step::Weapon(..))).is_some_and(|(_, s)| matches!(s, Step::Use | Step::Hold(_)));
         let stops = self.wary > 0. && !opened && !seen.frozen && matches!(self.steps.get(self.at), Some((_, Step::Go(_, _, _, false) | Step::Wait(_))));
         if let (true, Some(feet)) = (stops, seen.feet) {
             if self.fights(dt, seen) {
@@ -249,6 +249,13 @@ impl Drive {
                 // Nobody fights with a tricorder: draw a gun, and take the tool out again after.
                 let arsenal = &seen.world.arsenal;
                 if let (true, Some(gun)) = (arsenal.weapon().is_some_and(|w| w.tool), arsenal.next_gun()) {
+                    self.tool = self.tool.or(arsenal.current);
+                    out.weapon = Some(gun);
+                }
+                // Nor with what bursts in their own face: bullets, while the foe is that close.
+                let burst = super::script::arsenal::burst(seen.world);
+                let close = burst > 0. && self.foe.is_some_and(|(id, ..)| seen.world.ents[id].origin.distance(feet) < burst + 40.);
+                if let (true, None, Some(gun)) = (close, out.weapon, arsenal.next_bullets()) {
                     self.tool = self.tool.or(arsenal.current);
                     out.weapon = Some(gun);
                 }
@@ -285,7 +292,8 @@ impl Drive {
         // steps to one side lead into a crate or a doorway's frame.
         if let (Step::Go(..), Some((home, left)), Some(feet), false) = (step, self.home, seen.feet, seen.frozen) {
             let back = home - feet.truncate();
-            if back.length() > 12. && left > 0. && room(seen, feet, back.normalize()) {
+            // Further off than a fight leads, a scene moved the player: that place is no longer on the way.
+            if (12. ..400.).contains(&back.length()) && left > 0. && room(seen, feet, back.normalize()) {
                 self.home = Some((home, left - dt));
                 out.wish = back.normalize();
                 self.feet_before = seen.feet;
@@ -640,7 +648,7 @@ impl Drive {
 
     /// Where the player makes a stand: here, or where they were before dodging took them off.
     fn stand_at(&mut self, feet: Vec3) -> Vec2 {
-        let home = self.home.map(|(at, _)| at);
+        let home = self.home.map(|(at, _)| at).filter(|at| at.distance(feet.truncate()) < 400.);
         *self.stand.get_or_insert(home.unwrap_or(feet.truncate()))
     }
 

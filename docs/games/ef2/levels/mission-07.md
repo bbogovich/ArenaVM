@@ -5,7 +5,7 @@
 | Maps | 5, played in a fixed order with no branches |
 | Reached from | [`m6-exterior`](m6-exterior.md), the end of [Mission 6](mission-06.md) |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md) |
-| ArenaVM status | All five levels play through from start to exit by recorded routes, one level at a time (25 December 2026). A player who can die survives `m7l2a` only so far. Not played by hand. |
+| ArenaVM status | All five levels play through from start to exit by recorded routes, one level at a time (25 December 2026). A player who can die survives `m7l1b` and `m7l2a` so far. Not played by hand. |
 
 ## Maps in order
 

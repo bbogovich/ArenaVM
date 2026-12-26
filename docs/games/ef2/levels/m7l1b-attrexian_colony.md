@@ -6,7 +6,7 @@
 | Reached from | [`m7l1a-attrexian_colony`](m7l1a-attrexian_colony.md), through the street into the sewer |
 | Leads to | [`m7l2a-attrexian_colony`](m7l2a-attrexian_colony.md), by the use trigger at the top of the exit shaft |
 | Script | `maps/m7l1b-attrexian_colony.scr`, with `global_tricorderRoute`, `global_archetype` and `maps/m7/m7l1b_dialog.scr` |
-| ArenaVM status | Played through from its start by a route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Played through from its start by a recorded route, with a player who can die (25 December 2026). |
 
 ## What happens
 
@@ -88,7 +88,8 @@ Staged runs in the real loop on 23 December 2026 (jumping to each place, player 
 - The exit leads to `m7l2a`.
 
 Played from its start to the exit by `scripts/drives/ef2/m7l1b-attrexian_colony.drive` on 25 December 2026,
-4 of 4, with auto-aim and a player who can't die (hurt 1100 to 1500, so not survivable as driven).
+4 of 4, with auto-aim and a player who can't die (hurt 1100 to 1500); one who can die, and stops to fight
+and steps out of the way of shots, comes through two times in three, with 84 to 102 lost.
 
 - The trapped colonists' door opens when the crate beside it (`sewer_attrexians_crate`) is shot. The
   scene that follows holds the player still for about 45 seconds.

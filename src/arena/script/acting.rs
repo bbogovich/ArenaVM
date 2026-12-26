@@ -1748,13 +1748,14 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
     // A character left in the air with its AI on, as a flying creature that lands where its
     // flight ended (m4l1a's swarm), falls to the floor at FALL_SPEED (assumed); one a script
     // holds (bound, moving, walking) or with its AI off stays where it is put, and so does one that can `fly` (m11l3b's serpent).
+    // One still standing where it started, on a brush that isn't solid, keeps that footing: see `held_since_the_start`.
     let e = &world.ents[id];
     if actor.ai && !actor.flag("fly") && actor.brain.is_some() && actor.walk.is_none() && actor.thrown.is_none() && e.bound.is_none() && !world.moved_by_script(id) && !e.hidden && actor.health > 0. {
         if let Some(solid) = solid {
             let drop = FALL_SPEED * dt;
             // Only towards a floor: with none below (a void, a test's open space) it stays.
             let floor = solid.sweep(origin + body_middle, origin + body_middle - Vec3::Z * 4096., body_half).fraction < 1.;
-            if floor && solid.actor_footing(origin, body_middle, body_half, 2.).is_none() {
+            if floor && solid.actor_footing(origin, body_middle, body_half, 2.).is_none() && !world.held_since_the_start(id) {
                 let below = origin - Vec3::Z * drop;
                 let trace = solid.sweep(origin + body_middle, below + body_middle, body_half);
                 if !trace.start_solid {
@@ -2787,6 +2788,22 @@ mod tests {
         w.ents[id].origin = vec3(0., 0., 300.);
         run(&mut w, &mut assets, Some(&floor), 1.);
         assert!(w.ents[id].origin.z.abs() < 1., "{:?}", w.ents[id].origin);
+    }
+
+    #[test]
+    fn a_character_keeps_the_footing_it_started_with() {
+        // m11l1a's snipers stand on towers that aren't solid by the time anybody looks.
+        let floor = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.))]);
+        let (mut w, mut assets) = world();
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(MACHINE));
+        (w.ents[id].origin, w.ents[id].start_origin) = (vec3(0., 0., 300.), vec3(0., 0., 300.));
+        let tower = crate::collision::Collider::fixture(vec3(-50., -50., 280.), vec3(50., 50., 300.));
+        w.add_named(Ent { class: "script_object".into(), collider: Some(tower), solid: false, hidden: true, ..Default::default() });
+        run(&mut w, &mut assets, Some(&floor), 1.);
+        assert_eq!(w.ents[id].origin.z, 300.);
+        w.ents[id].origin.x = 20.;
+        run(&mut w, &mut assets, Some(&floor), 1.);
+        assert!(w.ents[id].origin.z.abs() < 1., "it moved: {:?}", w.ents[id].origin);
     }
 
     #[test]

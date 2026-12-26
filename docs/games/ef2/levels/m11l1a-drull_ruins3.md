@@ -82,6 +82,8 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 - The closing scenes play out whole, or can be skipped. Allied Romulans and rebels fight round the place where the
   player stands, who can't be hurt while a stand-in plays their part.
 - The Federation ammunition beams in and can be picked up.
+- The towers' brushes aren't solid (spawn flag 1), and their snipers stand on them all the same: a character at rest
+  keeps the ground it started on.
 - Not looked at: the towers' collapse, the tricorder puzzles and the secrets.
 
 ## Sources

@@ -6,7 +6,7 @@
 | Reached from | [`m7l2c-attrexian_colony`](m7l2c-attrexian_colony.md), whose script spawns a `trigger_changelevel` to this map |
 | Leads to | [`m8l1b-drull_ruins2`](m8l1b-drull_ruins2.md), through the map's `trigger_changelevel` at (232, 3456, 10) |
 | Script | `maps/m8l1a-drull_ruins2.scr`, with global scripts for loadout, maths, cinematic effects and accelerated movement |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m8l1a-drull_ruins2.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m8l1a-drull_ruins2.drive`, with a player who can die. Not played by hand. |
 
 ## What happens
 
@@ -69,7 +69,7 @@ The crashed shuttle's doors are locked (`doorLocked` plays a refusal sound).
 
 ## ArenaVM status
 
-- **Played through** by the recorded route on 25 December 2026, with auto-aim and a player who can't die.
+- **Played through** by the recorded route on 25 December 2026, with auto-aim, also with a player who can die (two times in three; the mortars got the third).
   It skips the opening scene.
 - **The way west.** The fallen tower closes the short way, and the second bridge's pier (`bridgeDebris2`)
   the only other one. The pier goes once the first three rebels are dead and the mortar has hit

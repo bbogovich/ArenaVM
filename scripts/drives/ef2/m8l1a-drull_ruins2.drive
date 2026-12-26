@@ -1,4 +1,7 @@
-# m8l1a-drull_ruins2, to m8l1b-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m8l1a-drull_ruins2, to m8l1b-drull_ruins2. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 3 (25 December 2026).
+dodge 80
+wary
 skip
 wait 1
 free 60
@@ -22,6 +25,9 @@ wait 22
 wait 10
 go 5096 -12188
 go 5048 -12476
+# A ledge: no stepping aside on it
+dodge 0
+wary 0
 go 4880 -12788
 go 4184 -12860
 fire 2
@@ -29,6 +35,8 @@ go 3965 -12800
 go 3600 -12700
 go 3400 -12700
 go 2856 -12412
+dodge 80
+wary
 fire 3
 go 2184 -11932
 fire 4
