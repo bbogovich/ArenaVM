@@ -6,7 +6,7 @@
 | Reached from | [`m11l1a-drull_ruins3`](m11l1a-drull_ruins3.md), by script |
 | Leads to | [`m11l3a-drull_ruins3_boss`](m11l3a-drull_ruins3_boss.md), through `trigger_changelevel` `triggerChangeLevel` at the bottom of the final lift |
 | Script | `maps/m11l2a-drull_ruins3.scr`, with `maps/m11/m11l2a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, two times in four with a player who can die (25 December 2026). |
 
 ## What happens
 
@@ -52,15 +52,17 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
 
 ## ArenaVM status
 
-- `scripts/drives/ef2/m11l2a-drull_ruins3.drive` plays the whole level through the real game loop, with a player who
-  can't die: the lift, the big door, the floating rocks, the ambush and its two doors, the lava hall, the two
-  corridors, and the final lift down to `m11l3a`. Four plays of four finished (25 December 2026).
-- **The way.** From the third rock, jump due east at y -1440 to the low ledge. In the lava hall the way on is a
+- `scripts/drives/ef2/m11l2a-drull_ruins3.drive` plays the whole level through the real game loop: the lift, the big door, the floating rocks, the ambush and its two doors, the lava hall, the two
+  corridors, and the final lift down to `m11l3a`. With a player who can't die an
+  earlier version finished four of four (25 December 2026).
+- **The way.** Between the second and third rocks lies firm ground, from (590, -1575) to (848, -1480). From the
+  third rock, jump due east at y -1440 to the low ledge. In the lava hall the way on is a
   jump from the platform's north-west corner (6320, 500) down to the ledge at (6140, 730). A fallen block stands
   on the bridge at (4448, -2635); pass it on the west.
 - The final lift works: its `trigger_EntryAndExit` arms it, and the panel at (4926, -5075, 57) sends it down.
 - The floating rocks don't tip under weight (`func_fulcrum` isn't done).
-- A player who can die hasn't been tried.
+- **A player who can die** finished two of four. The other two were shot: one in the wave fight after the ambush
+  doors (`group400Target`), one further on with little ammunition left.
 
 ## Sources
 

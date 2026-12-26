@@ -1,5 +1,5 @@
 # m8l1a-drull_ruins2, to m8l1b-drull_ruins2. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 3 (25 December 2026).
+# With a player who can die: 3 of 3 (25 December 2026).
 dodge 80
 wary
 skip
@@ -36,8 +36,11 @@ go 3600 -12700
 go 3400 -12700
 go 2856 -12412
 dodge 80
+# The two mortars ahead see 2,048 units and stand a little further off: snipe them from here
+weapon 6
+shoot idryll_mortar04 idryll_mortar03 25
+weapon 4
 wary
-fire 3
 go 2184 -11932
 fire 4
 go 2416 -11904

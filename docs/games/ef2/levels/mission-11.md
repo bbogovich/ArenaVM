@@ -23,5 +23,5 @@ for it exist.
 
 ## ArenaVM status
 
-All four levels play through from start to exit by recorded routes, with a player who can't die, and the last goes
-on to the ending (25 December 2026). Details are on each level's page.
+All four levels play through from start to exit by recorded routes with a player who can't die, and the last goes
+on to the ending (25 December 2026). One who can die has only got through `m11l2a`, two times in four. Details are on each level's page.

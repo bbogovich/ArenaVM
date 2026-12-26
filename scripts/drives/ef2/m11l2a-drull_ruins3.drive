@@ -1,4 +1,7 @@
-# m11l2a-drull_ruins3 whole, from the lift down to the final lift: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m11l2a-drull_ruins3
+# m11l2a-drull_ruins3 whole, from the lift down to the final lift, to m11l3a-drull_ruins3_boss. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 4 (25 December 2026).
+dodge 80
+wary
 wait 2
 skip
 free 60
@@ -9,28 +12,39 @@ go 0 -900
 go 0 -1180
 wait 14
 go 0 -1330
-# Three floating rocks over the lava
+# Three floating rocks over the lava: no stepping aside on those
+dodge 0
+wary 0
 go 11 -1648 jump
 weapon 5
 go 404 -1656 jump
+# On to the island between the rocks without a stop: a rock tips nobody off who keeps going
+go 590 -1575 jump
+go 700 -1530
+wait 0.4
+# Firm ground: see to the rifles first
+wary
+go 780 -1486
 wait 1
-go 480 -1656
-wait 2
-go 905 -1490 jump
-wait 0.5
-go 905 -1440
+wary 0
+go 780 -1484
 wait 0.4
-go 860 -1440
-wait 0.4
+# A few steps' run first: there's little speed to gain in the air
+go 846 -1478
+# The last rock: steer down on to it, then straight off again
+leap 945 -1470
 # A run-up: the ledge is as high as a jump goes
-go 980 -1440
+go 985 -1450
 go 1190 -1440 jump
 go 1300 -1440
+dodge 80
+wary
 go 1584 -1554
 go 2032 -1476 jump
 fire 8
-go 2700 -1490
-fire 6
+# A gap with lava in it, 2656 to 2816
+go 2600 -1505
+go 2870 -1505 jump
 go 2992 -1490
 weapon 5
 go 3056 -1320

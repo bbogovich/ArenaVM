@@ -89,7 +89,7 @@ Staged runs in the real loop on 23 December 2026 (jumping to each place, player 
 
 Played from its start to the exit by `scripts/drives/ef2/m7l1b-attrexian_colony.drive` on 25 December 2026,
 4 of 4, with auto-aim and a player who can't die (hurt 1100 to 1500); one who can die, and stops to fight
-and steps out of the way of shots, comes through two times in three, with 84 to 102 lost.
+and steps out of the way of shots, comes through two times in four, with 84 to 102 lost.
 
 - The trapped colonists' door opens when the crate beside it (`sewer_attrexians_crate`) is shot. The
   scene that follows holds the player still for about 45 seconds.

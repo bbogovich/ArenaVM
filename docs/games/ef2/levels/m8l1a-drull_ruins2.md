@@ -69,7 +69,7 @@ The crashed shuttle's doors are locked (`doorLocked` plays a refusal sound).
 
 ## ArenaVM status
 
-- **Played through** by the recorded route on 25 December 2026, with auto-aim, also with a player who can die (two times in three; the mortars got the third).
+- **Played through** by the recorded route on 25 December 2026, with auto-aim, also with a player who can die (three of three, once the route snipes the two mortars at the bay from beyond their sight).
   It skips the opening scene.
 - **The way west.** The fallen tower closes the short way, and the second bridge's pier (`bridgeDebris2`)
   the only other one. The pier goes once the first three rebels are dead and the mortar has hit
