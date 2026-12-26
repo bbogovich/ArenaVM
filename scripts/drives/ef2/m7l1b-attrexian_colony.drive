@@ -1,5 +1,5 @@
 # m7l1b-attrexian_colony, to m7l2a-attrexian_colony. Needs ARENAVM_AIM=1.
-# With a player who can die: 4 of 4 (26 December 2026).
+# With a player who can die: 3 of 6 (26 December 2026); the hall with the ledge over the sewer is the worst of it.
 dodge 80
 wary
 skip
@@ -98,12 +98,15 @@ fire 3
 go 1965 330
 go 1972 704
 go 1972 1344
+# A ledge over the sewer runs along the hall.
+dodge 0
 go 1920 1792
 fire 3
 go 2168 1876
 go 2552 1876
 fire 3
 go 2752 1868
+dodge 80
 go 2772 1608
 fire 3
 go 3124 1136

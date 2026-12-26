@@ -6,7 +6,7 @@
 | Reached from | [`m6l0-attack`](m6l0-attack.md) |
 | Leads to | [`m6-deck16_engineering`](m6-deck16_engineering.md), from the Jefferies tube behind sickbay |
 | Script | `maps/m6-deck8_redalert.scr`, with `global_tricorderMod`, `global_archetype` and `maps/m6/m6-idrylldialog.scr` |
-| ArenaVM status | Plays from start to exit by a recorded route with a player who can't die. See below. |
+| ArenaVM status | Plays from start to exit by a recorded route with a player who can die (4 of 4, 26 December 2026). See below. |
 
 ## What happens
 
@@ -69,11 +69,11 @@ Enemies: Idryll boarders, `char/idryll-m6-rebel-{rifle,pistol}-{shield,noshield}
 ## ArenaVM status
 
 - `scripts/drives/ef2/m6-deck8_redalert.drive` plays the level from the transporter room to main engineering through the
-  real loop, with a player who can die (25 December 2026, 4 of 4 seeds; health never under 38). All four
+  real loop, with a player who can die (26 December 2026, 4 of 4). All four
   objectives are shown, and **AssistKorban** and **AssistJurot** completed. It hasn't been played by hand.
 - **What it takes to live.** Fight the cargo bay from the corridor before it, where neither catwalk sniper sees the
   player. Use the health and energy consoles on the catwalk, (-11053, 1920) and (-11101, 1920), and in Tuvok's
-  hallway, (-12788, 34) and (-12788, -166). The assault rifle still runs dry by the sickbay: change to another gun.
+  hallway, (-12788, 34) and (-12788, -166). The assault rifle still runs dry by the sickbay: change to another gun, but not the hand phaser. The corridor there takes about 60 health.
 - Every attacker in the sickbay hall must fall, the hall guard at (-11953, -874) too, or Jurot's door stays shut.
 - Korban opens his tube, Tuvok his door and Jurot hers once their attackers are dead. The doors then need Use.
 - **Open:** one of Tuvok's second pair killed within 0.05 s of beaming in isn't counted by the script (see

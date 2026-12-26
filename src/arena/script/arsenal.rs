@@ -38,6 +38,8 @@ pub struct Mode {
     /// Fires nothing of its own: it sets off the shots already out (`firetype triggerProjectile`).
     pub trigger: bool,
     pub kick: super::quake::Kick,
+    /// How far its shot bursts round what it hits, 0 for one that hurts only what it hits.
+    pub burst: f32,
 }
 
 impl Mode {
@@ -149,6 +151,9 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
     }
     let [first, second, _] = &weapon.modes;
     weapon.tool = !first.bullet && !first.melee && first.projectile_path.is_empty() && !second.bullet && second.projectile_path.is_empty();
+    for mode in weapon.modes.iter_mut().filter(|m| !m.projectile_path.is_empty()) {
+        mode.burst = read_round(assets, &mode.projectile(1.)).filter(|r| r.splash > 0.).map_or(0., |r| r.radius);
+    }
     (!weapon.name.is_empty()).then_some(weapon)
 }
 
@@ -452,11 +457,12 @@ impl Arsenal {
         }
     }
     /// Out of ammunition for good, clip and pool both: the slot of the next weapon that can still
-    /// fire. None while the weapon out can fire, or refills itself.
+    /// fire, one that doesn't burst for choice, as the foe may be at arm's length. None while the
+    /// weapon out can fire, or refills itself.
     pub fn spare(&self) -> Option<usize> {
         let mode = &self.weapon()?.modes[0];
         let spent = mode.required > 0 && !mode.ammo.is_empty() && mode.regen <= 0. && !self.has_shot(self.weapon()?);
-        if spent { self.next_gun() } else { None }
+        if spent { self.next_direct().or_else(|| self.next_gun()) } else { None }
     }
     /// A shot left, in the clip or in the pool.
     fn has_shot(&self, w: &PlayerWeapon) -> bool {
@@ -468,8 +474,8 @@ impl Arsenal {
         self.next_that(|_| true)
     }
     /// The same, of those whose shots don't burst: for a foe too close to use the others on.
-    pub fn next_bullets(&self) -> Option<usize> {
-        self.next_that(|w| w.modes[0].bullet)
+    pub fn next_direct(&self) -> Option<usize> {
+        self.next_that(|w| w.modes[0].burst <= 0.)
     }
     fn next_that(&self, suits: impl Fn(&PlayerWeapon) -> bool) -> Option<usize> {
         let at = self.current?;
@@ -1221,10 +1227,9 @@ fn parting(round: &Round, direction: Vec3, speed: Option<f32>, charge: f32, goin
     direction * (speed + with) + round.lift
 }
 
-/// How far the player's gun in hand bursts round what it hits, once a shot of it has been seen.
+/// How far the player's gun in hand bursts round what it hits.
 pub fn burst(world: &World) -> f32 {
-    let path = |w: &PlayerWeapon| w.modes[0].projectile(1.).to_ascii_lowercase();
-    world.arsenal.weapon().and_then(|w| world.rounds.get(&path(w))?.as_ref()).filter(|r| r.splash > 0.).map_or(0., |r| r.radius)
+    world.arsenal.weapon().map_or(0., |w| w.modes[0].burst)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1716,12 +1721,16 @@ mod tests {
         a.current = Some(4);
         a.ammo.insert("rifle".into(), 5);
         assert_eq!((a.spare(), a.next_gun()), (None, Some(3)));
-        // Against a foe too close for a burst, only a gun with bullets will do.
-        assert_eq!(a.next_bullets(), None);
-        let mut rifle = PlayerWeapon { name: "rifle".into(), ..Default::default() };
-        rifle.modes[0] = Mode { ammo: "rifle".into(), required: 5, bullet: true, ..Default::default() };
-        a.weapons[3] = Rc::new(rifle);
-        assert_eq!(a.next_bullets(), Some(3));
+        // Against a foe too close for a burst, only a gun whose shots don't will do.
+        let grenades = PlayerWeapon { name: "grenades".into(), modes: [Mode { ammo: "grenades".into(), required: 5, burst: 200., ..Default::default() }, Mode::default(), Mode::default()], ..Default::default() };
+        a.weapons.insert(2, Rc::new(grenades));
+        a.ammo.insert("grenades".into(), 5);
+        a.current = Some(1);
+        assert_eq!((a.next_gun(), a.next_direct(), a.spare()), (Some(2), Some(4), Some(4)), "the rifle before the grenades");
+        a.ammo.insert("rifle".into(), 0);
+        a.weapons.remove(0);
+        a.current = Some(0);
+        assert_eq!((a.next_direct(), a.spare()), (None, Some(1)), "grenades when there is nothing else");
     }
 
     #[test]

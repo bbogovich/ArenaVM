@@ -264,10 +264,10 @@ impl Drive {
                     self.tool = self.tool.or(arsenal.current);
                     out.weapon = Some(gun);
                 }
-                // Nor with what bursts in their own face: bullets, while the foe is that close.
+                // Nor with what bursts in their own face, while the foe is that close.
                 let burst = super::script::arsenal::burst(seen.world);
                 let close = burst > 0. && self.foe.is_some_and(|(id, ..)| seen.world.ents[id].origin.distance(feet) < burst + 40.);
-                if let (true, None, Some(gun)) = (close, out.weapon, arsenal.next_bullets()) {
+                if let (true, None, Some(gun)) = (close, out.weapon, arsenal.next_direct()) {
                     self.tool = self.tool.or(arsenal.current);
                     out.weapon = Some(gun);
                 }

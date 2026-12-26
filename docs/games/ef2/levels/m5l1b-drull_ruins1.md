@@ -6,7 +6,7 @@
 | Reached from | [`m5l1a-drull_ruins1`](m5l1a-drull_ruins1.md), by script |
 | Leads to | [`m5l2a-drull_ruins1`](m5l2a-drull_ruins1.md): the end-lift scene (`liftDown`) fires the `trigger_changelevel` `endLevelTrigger` |
 | Script | `maps/m5l1b-drull_ruins1.scr` and the shared `global_*` scripts |
-| ArenaVM status | Plays from start to exit with a player who can die, 4 of 4 (25 December 2026, `scripts/drives/ef2/m5l1b-drull_ruins1.drive`), its power puzzle solved for the player. |
+| ArenaVM status | Plays from start to exit and on to `m5l2a` with a player who can die, 1 of 2 (26 December 2026, `scripts/drives/ef2/m5l1b-drull_ruins1.drive`; the other was stuck off the route after a fight), its power puzzle solved for the player. |
 
 ## What happens
 

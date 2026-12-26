@@ -1,5 +1,5 @@
 # m10l2a-romulan_installation whole, from its start to the holding cells: ARENAVM_AIM=1 --map m10l2a-romulan_installation
-# With a player who can die: 4 of 5 (25 December 2026).
+# With a player who can die: 3 of 6 (26 December 2026); the guards the alarm brings wear them down.
 # The informant's briefing. The light beams in the next room set off the alarm, and guards beam in from then on.
 dodge 80
 wary
@@ -53,12 +53,17 @@ go 1776 1130
 go 1944 1020
 go 2024 900
 face 2076 848 60
+# The door shuts by itself: press and go through, whoever shoots.
+wary 0
+dodge 0
 go 2050 870
 face 2076 848 60
 use
 wait 1.5
 go 2060 896
 go 2140 896
+wary
+dodge 80
 go 2408 896
 wait 0.5
 face 2428 848 60
@@ -80,6 +85,8 @@ weapon 2
 go 2688 768
 go 2624 832
 go 2500 900
+wary 0
+dodge 0
 face 2468 944 60
 go 2492 925
 use
@@ -87,6 +94,8 @@ wait 1.5
 go 2480 896
 go 2400 896
 go 2328 1076
+wary
+dodge 80
 go 2328 1372
 go 1928 1372
 go 1416 1372
@@ -99,6 +108,9 @@ hold 6
 wait 2
 report 10
 save l2e
+# With the alarm on, guards come for as long as anyone stays to fight them.
+wary 0
+dodge 0
 go 1300 1984
 go 1420 1984
 go 1600 1984
@@ -112,7 +124,8 @@ go 1856 1792
 go 1856 1750 jump
 go 1760 1728
 report 3
-go 1696 1664 jump
+# Into the duct's mouth: a jump lands on its roof as often.
+go 1696 1664
 wait 0.5
 report 5
 face 1696 1624 -48
@@ -120,6 +133,8 @@ use
 wait 1.5
 go 1696 1590 crouch
 report 5
+wary
+dodge 80
 go 1696 1550 crouch
 face 1696 1532 -48
 use
