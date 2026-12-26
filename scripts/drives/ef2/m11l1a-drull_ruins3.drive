@@ -1,4 +1,7 @@
-# m11l1a-drull_ruins3 whole, from its opening to the fallen commander: ARENAVM_GOD=1 ARENAVM_AIM=1 --map m11l1a-drull_ruins3
+# m11l1a-drull_ruins3 whole, from its opening to the fallen commander. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 3 (26 December 2026); the third fell to the snipers at the start.
+dodge 80
+wary
 wait 3
 skip
 free 200
@@ -24,7 +27,13 @@ go -3840 -5400
 go -3390 -5210
 fire 8
 go -3320 -5140
+# The sniper on the second tower first: one shot of their own kind of rifle does it
+wary 0
 go -3260 -4792
+weapon 8
+shoot tower2removeactor 8
+weapon 3
+wary
 fire 8
 go -2850 -4600
 fire 8
@@ -34,7 +43,10 @@ go -2850 -3650
 fire 6
 go -2560 -3350
 face -2560 -3170 120
+# The tower's fall has opened the barricade as a rule: the phaser will do if not
+weapon 2
 fire 5 blind
+weapon 3
 go -2560 -3080 scene
 wait 4
 skip
@@ -61,14 +73,18 @@ fire 5
 go -3700 -700
 go -3900 -500
 go -3950 -260
-fire 4
+# The snipers in the tower ahead can't be hit from here: past them without a stop, to the two consoles
+wary 0
 go -3700 60
 go -3300 300
 go -3100 540
-fire 4
+go -2990 900
+wary
+go -2960 960
 go -2800 900
 go -2600 940
 weapon 7
+wary 0
 go -2300 1072
 # Ammunition beams in here, and again further on
 go -2174 1072
@@ -81,15 +97,26 @@ go -1880 590
 go -1700 470 jump
 go -1500 460
 go -1100 480
+# A sniper's tower and two grenadiers above cover this slope: no stop on it
 go -900 600
-fire 12
-weapon 7
 go -500 0
 go -100 -600
 # The cave door can be shot open; the way through is on the left, past the leaf that stays
+weapon 3
 go 130 -950
 fire 6
+go 130 -950
 go 130 -1200
+# The two consoles in the cave's west wall
+go 125 -1400
+wary
+go 102 -1489
+face 55 -1489 31
+hold 8
+go 102 -1549
+face 55 -1549 31
+hold 8
+go 125 -1400
 go 384 -1400
 go 672 -1664
 go 960 -1856
@@ -102,20 +129,19 @@ fire 5
 go 2528 -1920
 go 2816 -1856
 fire 5
-go 3040 -1408
+# The floor of the pit burns: hop over it
+go 3040 -1408 jump
 go 3296 -1184
 go 3296 -768
 fire 5
 go 3136 -320
 fire 5
-go 3136 64
-go 2696 304
-wait 2.5
-go 2660 360
-go 2700 300
-wait 0.5
-go 2960 544
-go 3232 736
+wary 0
+go 3136 40
+# Over the lava in two hops, which burns 10; by the rock with the Federation ammunition at (2696, 304), wading, 130
+go 3060 330 jump
+go 3232 736 jump
+wary
 fire 4
 go 3744 768
 go 4096 544
@@ -125,13 +151,23 @@ go 4640 288
 fire 4
 go 5024 192
 go 5408 192
+# Ammunition and health for the last arena
+go 5585 150
+face 5585 103 100
+hold 8
+go 5641 142
+face 5641 95 100
+hold 8
 # The last arena. Its three large crates of Idryll are what the commander will take
 go 5700 530
 go 5900 400
-go 6219 805
+wary 0
+go 6219 805 jump
 go 6265 800
 weapon 7
-go 6500 300
+# The hollow round the crates burns: over it in hops
+go 6500 300 jump
+wary
 wait 1.5
 go 6762 352
 go 6682 352
@@ -152,18 +188,88 @@ fire 16
 go 6528 -1850
 fire 6
 shoot tower7RemoveActor 20
-go 6100 -1500
-go 6000 -1200
+# The commander comes down from the ship once the second wave is dead: 2,500 health. Meet it at the health console,
+# without stopping on the way: a few seconds' fire, a few at the console, and again
+dodge 80
+wary 0
+weapon 3
+go 6528 -1500
+go 7073 -1500
+go 7073 -1735
 shoot tower6RemoveActor 20
-# The commander comes down from the ship once the second wave is dead: 2,500 health
-skip
-free 60
-wait 1.5
-weapon 4
-wait 6
-fell commander 60
-weapon 2
-fell commander 40
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+fell commander 6
+go 7073 -1740
+face 7073 -1787 62
+hold 3
+wait 1
 skip
 wait 1
 skip

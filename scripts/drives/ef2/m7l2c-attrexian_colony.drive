@@ -1,4 +1,7 @@
-# m7l2c-attrexian_colony, to m8l1a-drull_ruins2. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m7l2c-attrexian_colony, to m8l1a-drull_ruins2. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 3 (26 December 2026); the third fell to the last four aliens.
+dodge 80
+wary
 wait 3
 go -1728 3860
 go -1728 3560
@@ -24,8 +27,7 @@ go -1300 3250
 go -960 3300
 wait 0.3
 face -960 3360 900
-use
-hold 6
+hold 8
 go -975 3215
 go -100 3215
 go 0 3500
@@ -41,6 +43,7 @@ wait 0.3
 face 127 3709 913
 use
 wait 15
+weapon 3
 go 0 3560
 go 0 3420
 go 168 3190
@@ -48,8 +51,12 @@ fire 3
 go 240 3310
 wait 0.3
 face 288 3312 104
-use
-hold 6
+hold 8
+# And the health console beside it
+go 240 3360
+wait 0.3
+face 288 3360 104
+hold 8
 go -160 3360
 go -416 3104
 fire 3
@@ -63,13 +70,48 @@ wait 0.3
 face -1056 2034 114
 use
 wait 9
+weapon 3
+go -960 2070
+go -672 2080
+# Wake the ones round the corner, and shoot them from back here as they come
+go -660 1960
+fire 3
+go -672 2080
+fire 8
+go -660 1900
+go -408 1664
 weapon 5
+fire 3
+# Back to the two consoles while it is quiet: what waits at the end takes a full 100
+wary 0
+go -660 1900
+go -672 2080
+go -960 2070
+go -1040 2150
+go -928 2336
+go -832 2592
+go -544 2976
+go -416 3104
+go -160 3360
+go 240 3360
+wait 0.3
+face 288 3360 104
+hold 8
+go 240 3310
+wait 0.3
+face 288 3312 104
+hold 6
+go -160 3360
+go -416 3104
+go -544 2976
+go -832 2592
+go -928 2336
+go -1040 2150
 go -960 2070
 go -672 2080
 go -660 1900
-fire 4
 go -408 1664
-fire 3
+wary
 go -152 1536
 go 104 1408
 fire 3
@@ -97,19 +139,11 @@ face 670 -320 144
 use
 wait 3.3
 go 800 -330
+weapon 4
 go 800 -560
 fire 4
-weapon 6
 go 800 -800
-wait 2
-fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
-wait 0.3
-fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
-wait 0.3
-fell endAlien1 endAlien2 endAlien3 endAlien4 1.6
-wait 0.3
-weapon 5
-fell endAlien1 endAlien2 endAlien3 endAlien4 20
+fell endAlien1 endAlien2 endAlien3 endAlien4 40
 weapon 2
 fell endAlien1 endAlien2 endAlien3 endAlien4 15
 go 864 -960

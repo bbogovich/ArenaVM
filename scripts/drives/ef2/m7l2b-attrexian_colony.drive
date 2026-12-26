@@ -1,9 +1,13 @@
-# m7l2b-attrexian_colony, to m7l2c-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m7l2b-attrexian_colony, to m7l2c-attrexian_colony. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 3 (26 December 2026); the third backed into the lift's shaft, where the route no longer dodges.
 wait 3
 weapon 3
+# The door ahead shuts soon after the start: through it before any caution
 go -160 -3740
 fire 4
 go -160 -4000
+dodge 80
+wary
 fire 4
 go 220 -4300
 fire 10
@@ -47,7 +51,10 @@ fire 5
 go 180 -5900
 go 200 -5760
 fire 15
-go 40 -5670
+# Round the arm that hangs over the belt: it is in the way unless it swings
+go 180 -5860
+go 60 -5810
+go -20 -5760
 fire 5
 go -120 -5670
 fire 3
@@ -55,6 +62,16 @@ go -420 -5625
 fire 5
 go -500 -5625
 fire 2
+# Over the hole first, to the two consoles on its far side
+go -550 -5620
+leap -750 -5610
+go -850 -5576
+face -896 -5576 170
+hold 8
+go -850 -5632
+face -896 -5632 170
+hold 8
+go -760 -5616
 go -624 -5616
 wait 2
 fire 5
@@ -112,9 +129,12 @@ use
 wait 3
 go -860 -3925 620
 go -760 -3930
+# The lift's shaft is behind: no stepping back here
+dodge 0
 go -760 -4060
 fire 5
 fire 3
+dodge 80
 go -736 -4300
 go -736 -4540
 go -440 -4552
@@ -136,14 +156,17 @@ go 1320 -3890
 go 1360 -3925
 # Three pistons, crossed under while they are up. Their seven moves come round every 21 s, and only
 # one of the first one's three rises has the second and third after it in turn. Whichever it is at,
-# two waits of 13 s from its top end on the same one, and the right one is due 10.5 s after that.
+# two waits of 13 s from its top end on the same one, and the right one is due 10.5 s after that, run-up included.
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
 wait 13
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
 wait 13
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
-wait 10.5
-leap 1360 -4070
+wait 10.1
+# With a run-up: from a stand the jump comes down on the ledge's lip
+go 1356 -3895
+go 1360 -3940
+leap 1360 -4090
 go 1360 -4205
 leap 1360 -4320
 go 1360 -4400
@@ -157,12 +180,22 @@ go 1366 -4800
 leap 1290 -4905
 weapon 3
 fire 4
+# The two consoles by the platform, for both, then its door, which shuts again by itself
+go 1280 -4985
+go 1364 -4980
+face 1408 -4980 580
+hold 8
+go 1364 -4924
+face 1408 -4924 580
+hold 8
+go 1280 -4985
 go 1240 -4985
 wait 0.3
 face 1204 -5016 584
 use
 wait 2
 go 1272 -5010
+fire 4
 go 1272 -5104
 fire 4
 go 920 -5192
@@ -215,12 +248,30 @@ go -384 -4700
 fire 6
 go -800 -4640
 fire 6
+# Steady at the switch: a step aside from who waits in the lift, and the press would miss
+weapon 3
+wary 0
+go -1000 -4580
+wait 0.3
+face -988 -4552 1544
+use
+# Back, out of reach of their claws
+go -800 -4640
+go -400 -4700
+wary
+fell factory_elevator_alien1spawned 20
+fire 4
+go -800 -4640
+# Its door shuts again by itself
+wait 4
+wary 0
 go -1000 -4580
 wait 0.3
 face -988 -4552 1544
 use
 wait 2.5
 go -1056 -4560
+wary
 go -1056 -4464
 fire 4
 go -1060 -4280
@@ -228,6 +279,14 @@ go -896 -4192
 fire 6
 go -640 -4192
 fire 3
+go -128 -4192
+# To the two consoles from the start of the level, before the leaking gas
+go 284 -4176
+face 288 -4224 1556
+hold 8
+go 350 -4176
+face 352 -4224 1556
+hold 8
 go -128 -4192
 go 0 -4290
 fire 5
@@ -244,6 +303,9 @@ wait 2
 go 48 -4736
 go 150 -4736
 fire 5
+# The room is full of leaking gas until the panel is welded: no dodging out of it
+dodge 0
+wary 0
 go 304 -4736
 fire 4
 go 384 -4660
@@ -315,6 +377,8 @@ aim gaspanel1_weld13
 fire 0.5 blind
 wait 2
 weapon 5
+dodge 80
+wary
 go 740 -4590
 go 832 -4688
 go 736 -4992

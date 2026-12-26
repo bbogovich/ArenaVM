@@ -657,6 +657,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         level.world.set_skill(ui.settings.number("skill"));
         level.world.plays_puzzles = play_puzzles.unwrap_or_else(|| ui.settings.on("arenavm_puzzles"));
         level.world.player_grounded = !flying && level.player.as_ref().is_some_and(|p| p.grounded);
+        level.world.player_look = camera.forward();
         // The tricorder's scan: what it is on solves puzzles held long enough, and shows captions.
         level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&level.world, Some(&level.scene.world)) };
         let scanned = level.world.scanned;

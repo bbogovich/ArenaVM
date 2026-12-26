@@ -6,7 +6,7 @@
 | Reached from | [`m7l2b-attrexian_colony`](m7l2b-attrexian_colony.md), out of the factory |
 | Leads to | [`m8l1a-drull_ruins2`](m8l1a-drull_ruins2.md), after the closing cinematic |
 | Script | `maps/m7l2c-attrexian_colony.scr`, with `global_flyin`, `global_transporter` and `global_archetype` |
-| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m7l2c-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from start to finish on the real game loop, by the recorded route `scripts/drives/ef2/m7l2c-attrexian_colony.drive`, with a player who can die (2 of 3 plays, 26 December 2026). Not played by hand. |
 
 ## What happens
 
@@ -63,8 +63,9 @@ four crash-site aliens enabled `crashSiteTrigger`; touching it completed **FindE
 
 
 Played from its start to `m8l1a` by the recorded route on 25 December 2026, 4 of 4, with auto-aim and a
-player who can't die: the shuttle, the quad fight, both lifts, the garage, the city doors, the four
-crash-site aliens and the closing scene.
+player who couldn't die: the shuttle, the quad fight, both lifts, the garage, the city doors, the four
+crash-site aliens and the closing scene. Since 26 December the route is for one who can die: it goes back to the
+consoles at (288, 3360) after the street fight, as the last four aliens take about 40 to 70 health.
 
 - The shuttle's trigger (`platformShuttle_takeoff`) is under the platform lift, so the scene starts once
   the lift goes down. The quad lands on the ledge below.

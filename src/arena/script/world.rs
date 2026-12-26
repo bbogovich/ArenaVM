@@ -424,6 +424,8 @@ pub struct World {
     pub skill: f32,
     /// The player stands on something (`isplayeronground`); the game loop keeps it.
     pub player_grounded: bool,
+    /// The way the player looks; the game loop keeps it.
+    pub player_look: Vec3,
     /// What the tricorder's scan is on this frame.
     pub scanned: Option<usize>,
     /// The model the script gave the player, whose definition names their sounds.
@@ -1339,7 +1341,11 @@ impl World {
         if once {
             self.ents[id].removed = true;
         }
-        if !target.is_empty() {
+        // A spawner's `target` is for the one it makes (a flight path, as a rule): firing it only
+        // spawns (gamex86.dll: "activate" on these classes goes to `DoSpawn` alone, which fires
+        // nothing). m11l3a chains spawners to one another and counts on just the first going off.
+        let spawner = matches!(self.ents[id].class.as_str(), "func_spawn" | "func_spawnoutofsight");
+        if !target.is_empty() && !spawner {
             for other in self.all_named(&target) {
                 self.fire(other);
             }
@@ -3996,6 +4002,17 @@ mod tests {
         let c = leaf(&mut w, 5, "4");
         w.fire(c);
         assert_eq!(w.events.iter().filter(|e| matches!(e, Event::FireDoor(_))).count(), 1, "spawnflag 4 keeps a leaf alone");
+    }
+    #[test]
+    fn a_spawner_does_not_set_off_what_it_targets() {
+        let mut w = world();
+        let mut spawner = |name: &str, target: &str| {
+            w.add_named(Ent { name: name.into(), target: target.into(), class: "func_spawnoutofsight".into(), triggerable: true, ..Default::default() })
+        };
+        let first = spawner("first", "second");
+        spawner("second", "");
+        w.fire(first);
+        assert_eq!(w.spawn_requests, vec![first]);
     }
     #[test]
     fn map_keys_notsolid_and_hide_start_a_brush_that_way() {

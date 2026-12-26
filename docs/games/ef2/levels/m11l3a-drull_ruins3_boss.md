@@ -60,9 +60,11 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
   They stayed until December 2026: the quadrupeds change group at the start of the fight, and ArenaVM ran the
   old group's death thread.
 - The commander has 2,500 health. All the Idryll ammunition the route picks up takes about half of it; the route
-  finishes with the phaser. The two turrets come back in pairs for as long as the commander lives.
+  finishes with the phaser. The two turrets come back in pairs for as long as the commander lives, where
+  the player can't see them come. Until 26 December 2026 up to six came at once: ArenaVM set off a whole chain of spawners.
 - Tricorder puzzles are held-use stand-ins.
-- A player who can die hasn't been tried.
+- A player who can die got from the first door to the exit 2 times of 2, starting unhurt, but no whole play of three
+  (26 December 2026): the quadrupeds and the commander stop them.
 
 ## Sources
 

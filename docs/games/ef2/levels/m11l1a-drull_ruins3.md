@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck7a`](ent-deck7a.md) on the last Enterprise visit (`maps/igm8/ent-deck7a-mission8.scr` spawns a `trigger_changelevel` to this map) |
 | Leads to | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), through a `trigger_changelevel` the script spawns at the end of the closing scene |
 | Script | `maps/m11l1a-drull_ruins3.scr`, with `maps/m11/m11l1a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (2 of 3 plays, 26 December 2026). |
 
 ## What happens
 
@@ -70,15 +70,16 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 
 ## ArenaVM status
 
-- `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 3 of 3 plays with a
-  player who can't die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
+- `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 2 of 3 plays with a
+  player who can die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
   hall, the cave door shot open, both waves of the last arena, the commander, and on to `m11l2a`.
 - **The way.** Two platforms over the lava sink under the player (`func_sinkobject`); jump onto the first from the
   ledge to its north. The cave door, once shot open, keeps one of its two leaves: the way through is on the left (its
   script removes only `caveDoors`, not `caveDoors0`).
 - **The last arena.** The second wave ends only when the grenadier in tower 6 at (5892, -1860, 528) is dead; they can be hit
   from (6000, -1200). The commander has 2,500 health. Three large Idryll crates at the arena's north end fill the
-  Attrexian rifle, which does it. A player who can die, standing still, lasted 14 seconds against the commander.
+  Attrexian rifle, which does it. A player who can die, standing still, lasted 14 seconds against the commander; the
+  route fights it beside the health console at (7073, -1787), six seconds' fire and three at the console in turn.
 - The closing scenes play out whole, or can be skipped. Allied Romulans and rebels fight round the place where the
   player stands, who can't be hurt while a stand-in plays their part.
 - The Federation ammunition beams in and can be picked up.

@@ -596,3 +596,8 @@ Each level note has its own status section with what its staged check showed.
   m11l3a). Doors that touch now open together, unless one has `spawnflags` 4 (inferred from the maps).
 - Fixed (December 2026): aliens launched by `globalFlyin_SpawnLaunch` fell where they were launched, from 23 to
   25 December: their flying likeness had become a live character.
+- Fixed (December 2026): spawners set off whatever their `target` names, and `func_spawnoutofsight` made its character
+  even in plain sight. m11l3a chains three of these in a row, so up to six turrets came where its script counts two, and
+  more with every wave. Now a spawner only spawns, and an out-of-sight one does nothing while the player has a clear
+  line to its spot or, with `checkFOV`, has it in view (gamex86.dll `0x1030ae0c`; a field of view of 80 is assumed).
+  It also changes m4l1a, m4l1b and m8l1b, the other levels that use them.

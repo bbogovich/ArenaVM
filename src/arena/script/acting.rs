@@ -829,10 +829,35 @@ pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw:
 }
 
 /// Spawners a trigger has told to go.
-fn run_spawners(world: &mut World, assets: &mut Assets) {
+fn run_spawners(world: &mut World, assets: &mut Assets, solid: Option<&Solid>) {
     for spawner in std::mem::take(&mut world.spawn_requests) {
+        if world.ents[spawner].class == "func_spawnoutofsight" && watched(world, solid, spawner) {
+            continue;
+        }
         spawn_from(world, assets, spawner);
     }
+}
+
+/// Would the player see someone come out of this `func_spawnoutofsight`? Then nobody does, and
+/// nothing tries again (gamex86.dll `0x1030ae0c`): a clear line from the spot to the player's
+/// middle or, with `checkFOV`, the spot within their field of view and 5 degrees each side,
+/// whatever stands between. A dead player sees nothing.
+fn watched(world: &World, solid: Option<&Solid>, spawner: usize) -> bool {
+    /// The original's own field of view, in degrees (assumed: its usual setting).
+    const FOV: f32 = 80.;
+    if world.player_health <= 0. {
+        return false;
+    }
+    let spot = world.ents[spawner].origin;
+    let player = world.stance(world.player) + Vec3::Z * 40.;
+    if world.ents[spawner].key("checkfov").and_then(|v| v.trim().parse::<f32>().ok()).is_some_and(|v| v != 0.) {
+        let (to, look) = ((spot - player).normalize_or_zero(), world.player_look.normalize_or_zero());
+        return to.dot(look).clamp(-1., 1.).acos() < ((FOV + 10.) * 0.5).to_radians();
+    }
+    solid.is_some_and(|solid| {
+        let line = solid.shot_sweep(spot, player, Vec3::ZERO);
+        !line.start_solid && line.fraction >= 1.
+    })
 }
 
 /// A spawner (`func_spawn`) produces what it holds: the model it was given, with the name it was
@@ -1355,7 +1380,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
             super::fx::burst(world, assets, &effect, at, toward);
         }
     }
-    run_spawners(world, assets);
+    run_spawners(world, assets, solid);
     super::arsenal::tick_flying(world, assets, solid, dt);
     world.hear_noises();
     super::arsenal::tick_pickups(world, assets);
@@ -2656,6 +2681,30 @@ mod tests {
             w.tick(2., feet, false);
             assert_eq!(w.mission_failed, turned);
         }
+    }
+
+    #[test]
+    fn nobody_comes_out_of_a_spawner_kept_out_of_sight_while_it_is_seen() {
+        // A wall 40 units to the player's left, a spot behind it and one in the open.
+        let solid = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.)), (vec3(-100., 40., 0.), vec3(100., 60., 200.))]);
+        let (mut w, _) = world();
+        w.player_health = 100.;
+        w.player_look = Vec3::X;
+        let player = w.player;
+        w.ents[player].origin = Vec3::ZERO;
+        let mut spot = |at: Vec3, fov: &str| {
+            let mut e = Ent { class: "func_spawnoutofsight".into(), origin: at, ..Default::default() };
+            e.keys.insert("checkfov".into(), fov.into());
+            w.add_named(e)
+        };
+        let (hidden, open) = (spot(vec3(0., 200., 40.), "0"), spot(vec3(200., 0., 40.), "0"));
+        let (behind, ahead) = (spot(vec3(-200., 0., 40.), "1"), spot(vec3(200., 100., 40.), "1"));
+        assert!(!watched(&w, Some(&solid), hidden));
+        assert!(watched(&w, Some(&solid), open));
+        assert!(!watched(&w, Some(&solid), behind), "only the way they look counts");
+        assert!(watched(&w, Some(&solid), ahead));
+        w.player_health = 0.;
+        assert!(!watched(&w, Some(&solid), open));
     }
 
     #[test]
