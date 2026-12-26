@@ -1,12 +1,17 @@
-# m8l2b-drull_ruins2, to ent-deck8 and mission 9. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m8l2b-drull_ruins2, to ent-deck8 and mission 9. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 4 (25 December 2026); the stalker by the end lift is what kills.
 # In through the doors, the dark room and the first lift
+dodge 80
+wary
 wait 1
 weapon 2
 go -9168 2984
 go -9288 2700
+# The two bashers that drop in need the strongest gun
+weapon 5
 wait 3
-go -9296 2332
-fire 4
+go -9296 2349
+fire 25
 go -9344 2208
 fire 6
 go -9664 2000
@@ -48,6 +53,11 @@ wait 0.3
 face -8440 2216 2440
 hold 8
 go -8420 1840
+# The health console on the south wall, before the lift down
+go -8442 1525
+face -8442 1465 2425
+hold 10
+go -8420 1840
 go -8280 1840
 wait 0.5
 face -8316 1911 2424
@@ -66,6 +76,26 @@ wait 6
 go -6950 1840
 go -6688 1848
 fire 2
+# The health console on the wall behind, before the predator
+go -6640 1960
+go -6640 2200
+go -6710 2350
+go -6785 2353
+face -6832 2353 2115
+hold 10
+go -6710 2350
+go -6640 2200
+go -6640 1960
+# And the energy console opposite: the gun that does it is nearly empty
+go -6640 1700
+go -6640 1480
+go -6710 1330
+go -6785 1328
+face -6832 1328 2110
+hold 10
+go -6710 1330
+go -6640 1480
+go -6640 1700
 # Round the end lift to the stalker, which comes as the player nears Krindo
 go -6692 1816
 go -6492 1712

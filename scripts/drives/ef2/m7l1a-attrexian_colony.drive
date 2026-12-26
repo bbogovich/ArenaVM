@@ -1,5 +1,8 @@
-# m7l1a-attrexian_colony, to m7l1b-attrexian_colony. Needs ARENAVM_AIM=1 and ARENAVM_GOD=1.
+# m7l1a-attrexian_colony, to m7l1b-attrexian_colony. Needs ARENAVM_AIM=1.
+# With a player who can die: 2 of 2 (25 December 2026).
 # From the landing pad: shoot the crack that holds the city gate's bridge, then the tower's two panels.
+dodge 80
+wary
 wait 1
 go -1440 10600
 go -1440 9000
@@ -72,14 +75,38 @@ face -1308 6784 384
 use
 wait 1.5
 go -1420 6784
+# The two consoles across the room, before the bridge
+go -1500 6784
+go -1544 6760
+face -1592 6760 316
+hold 8
+go -1544 6808
+face -1592 6808 316
+hold 8
+go -1420 6784
 go -1440 6600
 fire 3
 go -1440 6300
 fire 4
 go -1440 5700
 fire 6
+# Two chewers land where the player set them off: be gone by then
 go -1440 5400
-fire 8
+go -1440 5900
+fire 12
+# Back to the consoles once more, then over
+go -1440 6600
+go -1420 6784
+go -1500 6784
+go -1544 6760
+face -1592 6760 316
+hold 8
+go -1544 6808
+face -1592 6808 316
+hold 8
+go -1420 6784
+go -1440 6600
+go -1440 5400
 # Over the bridge and round by the terrace
 fire 6
 go -1440 5050

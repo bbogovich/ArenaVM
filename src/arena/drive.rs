@@ -19,7 +19,7 @@
 //! | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
-//! | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console within 320 units and back. Not between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
+//! | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console within 320 units and back. A `hold` it stops only for one within 200 units, and begins again after. Not on a ladder or in a jump, nor between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
@@ -162,6 +162,11 @@ pub struct Drive {
     tracking: Option<String>,
 }
 
+/// How near an enemy stops a wary player's `hold`.
+const STRUCK: f32 = 200.;
+/// How near an enemy can strike: a lurker's or chewer's swing reaches 192 units, and both have width.
+const CLAW: f32 = 230.;
+
 impl Drive {
     /// The drive from `ARENAVM_DRIVE`, if set.
     pub fn from_env() -> Option<Self> {
@@ -240,9 +245,16 @@ impl Drive {
         // An enemy in sight stops a wary player's walk or wait, and its clock with it.
         // But not between Use and the way through what it opened, which may close again.
         let opened = self.steps[..self.at.min(self.steps.len())].iter().rev().find(|(_, s)| !matches!(s, Step::Wait(_) | Step::Weapon(..))).is_some_and(|(_, s)| matches!(s, Step::Use | Step::Hold(_)));
-        let stops = self.wary > 0. && !opened && !seen.frozen && matches!(self.steps.get(self.at), Some((_, Step::Go(_, _, _, false) | Step::Wait(_))));
-        if let (true, Some(feet)) = (stops, seen.feet) {
-            if self.fights(dt, seen) {
+        // Nor on a ladder or in a jump: a step back there is a fall.
+        let footed = seen.grounded || self.stand.is_some();
+        let stops = self.wary > 0. && footed && !opened && !seen.frozen && matches!(self.steps.get(self.at), Some((_, Step::Go(_, _, _, false) | Step::Wait(_))));
+        // Nor does anyone go on holding Use while they are struck from beside it.
+        let holds = self.wary > 0. && !seen.frozen && matches!(self.steps.get(self.at), Some((_, Step::Hold(_))));
+        if let (true, Some(feet)) = (stops || holds, seen.feet) {
+            if self.fights(dt, seen, if holds { STRUCK } else { self.wary }) {
+                if holds {
+                    self.elapsed = 0.;
+                }
                 let stand = self.stand_at(feet);
                 out.wish = self.evade(seen, feet, stand);
                 out.fire = Some(0);
@@ -290,7 +302,7 @@ impl Drive {
         }
         // A walk sets off from where it was planned to, not from where dodging left the player: a few
         // steps to one side lead into a crate or a doorway's frame.
-        if let (Step::Go(..), Some((home, left)), Some(feet), false) = (step, self.home, seen.feet, seen.frozen) {
+        if let (Step::Go(..) | Step::Hold(_), Some((home, left)), Some(feet), false) = (step, self.home, seen.feet, seen.frozen) {
             let back = home - feet.truncate();
             // Further off than a fight leads, a scene moved the player: that place is no longer on the way.
             if (12. ..400.).contains(&back.length()) && left > 0. && room(seen, feet, back.normalize()) {
@@ -405,6 +417,11 @@ impl Drive {
                 out.use_pressed = self.elapsed <= dt;
                 out.use_held = true;
                 out.holds_view = true;
+                // Still at what the step before faced: a fight in between turned the view.
+                if let Some((_, Step::Face(at))) = self.at.checked_sub(1).and_then(|before| self.steps.get(before)) {
+                    let to = *at - seen.eye;
+                    out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                }
                 self.elapsed >= *s
             }
             Step::Crouch(s) => {
@@ -641,8 +658,8 @@ impl Drive {
     }
 
     /// Whether an enemy in sight is worth stopping for.
-    fn fights(&mut self, dt: f32, seen: &Seen) -> bool {
-        let Some(id) = seen.world.foe_in_sight(seen.solid, seen.eye, self.wary, &self.spared) else { return false };
+    fn fights(&mut self, dt: f32, seen: &Seen, reach: f32) -> bool {
+        let Some(id) = seen.world.foe_in_sight(seen.solid, seen.eye, reach, &self.spared) else { return false };
         let health = seen.world.ents[id].actor.as_ref().map_or(0., |a| a.health);
         let still = match self.foe {
             Some((foe, was, still)) if foe == id && was == health => still + dt,
@@ -717,6 +734,11 @@ impl Drive {
 
     /// Which way to step from the shots about to hit, the soonest first; back to `stand` when none is.
     fn evade(&self, seen: &Seen, feet: Vec3, stand: Vec2) -> Vec2 {
+        // Out of fire first, by the shortest way, and of two as short the one nearer the stand.
+        if seen.world.harmful_at(feet) {
+            let out = way_out(feet.truncate(), stand, |at| seen.world.harmful_at(at.extend(feet.z)), |way| clear(seen, feet, way));
+            return out.unwrap_or(Vec2::ZERO);
+        }
         let mut shots = seen.world.flying.iter().filter(|s| s.owner != seen.world.player).filter_map(|s| threat(s.at, s.velocity, feet)).collect::<Vec<_>>();
         shots.sort_by(|a, b| a.0.total_cmp(&b.0));
         // A lobbed shell is out-walked, not side-stepped: away from where it will come down.
@@ -743,15 +765,15 @@ impl Drive {
             let foe = |e: &&super::script::world::Ent| !e.removed && !e.hidden && e.solid && e.actor.as_ref().is_some_and(|a| a.actor_type == "enemy" && a.health > 0.);
             away(from.extend(feet.z), reach, seen.world.ents.iter().filter(foe).map(|e| e.origin))
         };
-        if let (true, Some(off)) = (shots.is_empty(), near(feet.truncate(), 180.)) {
+        if let (true, Some(off)) = (shots.is_empty(), near(feet.truncate(), CLAW)) {
             let off = off.normalize_or_zero();
             let ways = [0f32, 0.8, -0.8, 1.6, -1.6].map(|turn| Vec2::from_angle(turn).rotate(off));
-            let open = |way: &Vec2| (feet.truncate() + *way * 24. - stand).length() < 240. && room(seen, feet, *way);
+            let open = |way: &Vec2| (feet.truncate() + *way * 24. - stand).length() < 290. && room(seen, feet, *way);
             return ways.into_iter().find(open).unwrap_or(Vec2::ZERO);
         }
         match shots.first() {
             Some(&(_, way)) => [way, -way].into_iter().find(|&way| free(way)).unwrap_or(Vec2::ZERO),
-            None if near(stand, 240.).is_some() => Vec2::ZERO,
+            None if near(stand, CLAW + 60.).is_some() => Vec2::ZERO,
             // Not over an edge: a stand can begin in the step off a ladder.
             None if back.length() > 16. && room(seen, feet, back.normalize()) => back.normalize(),
             None => Vec2::ZERO,
@@ -936,6 +958,19 @@ fn away(from: Vec3, reach: f32, foes: impl Iterator<Item = Vec3>) -> Option<Vec2
     off.min_by(|a, b| a.length().total_cmp(&b.length()))
 }
 
+/// The way out of what harms there: of eight, the one that ends soonest, then nearest to `stand`.
+fn way_out(feet: Vec2, stand: Vec2, harms: impl Fn(Vec2) -> bool, clear: impl Fn(Vec2) -> bool) -> Option<Vec2> {
+    let ways = (0..8).map(|i| Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4)).filter(|&way| clear(way));
+    let ends = ways.filter_map(|way| (1..=16).map(|i| i as f32 * 24.).find(|&far| !harms(feet + way * far)).map(|far| (far, (feet + way * far).distance(stand), way)));
+    ends.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|(_, _, way)| way)
+}
+
+/// Whether nothing solid is in the way of a step there.
+fn clear(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
+    let (from, half) = (feet + Vec3::Z * 57., Vec3::new(15., 15., 37.));
+    seen.solid.is_none_or(|solid| solid.sweep(from, from + (way * 24.).extend(0.), half).fraction >= 1.)
+}
+
 /// Whether there is room for the player to step that way, and floor to stand on there that does no harm.
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
     let to = feet + (way * 24.).extend(0.);
@@ -980,6 +1015,17 @@ mod tests {
         assert_eq!(away(at(0., 0.), 180., [at(150., 0.), at(-100., 0.)].into_iter()), Some(vec2(100., 0.)), "the nearer one");
         assert_eq!(away(at(0., 0.), 180., [at(200., 0.)].into_iter()), None, "out of reach");
         assert_eq!(away(at(0., 0.), 180., [at(50., 300.)].into_iter()), None, "on the floor above");
+    }
+
+    #[test]
+    fn whoever_stands_in_fire_leaves_it_by_the_shortest_way() {
+        // Fire from x -100 to 40: out to the east; with a wall there, out to the side of the stand.
+        let fire = |at: Vec2| (-100. ..40.).contains(&at.x) && at.y.abs() < 100.;
+        let east = way_out(Vec2::ZERO, vec2(0., 200.), fire, |_| true).unwrap();
+        assert!(east.distance(Vec2::X) < 1e-3);
+        let side = way_out(Vec2::ZERO, vec2(0., 200.), fire, |way| way.x < 0.5).unwrap();
+        assert!(side.y > 0.5, "{side}");
+        assert_eq!(way_out(Vec2::ZERO, Vec2::ZERO, |_| true, |_| true), None);
     }
 
     #[test]

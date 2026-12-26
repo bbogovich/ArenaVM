@@ -6,7 +6,7 @@
 | Reached from | [`m6-exterior`](m6-exterior.md), at the end of mission 6 |
 | Leads to | [`m7l1b-attrexian_colony`](m7l1b-attrexian_colony.md), by a `trigger_changelevel` in the sewer under the street |
 | Script | `maps/m7l1a-attrexian_colony.scr`, with `maps/m7/m7l1a_dialog.scr` and the global scripts |
-| ArenaVM status | Plays from the landing pad to the next level on the real game loop, by the recorded route `scripts/drives/ef2/m7l1a-attrexian_colony.drive`, with a player who can't die. Not played by hand. |
+| ArenaVM status | Plays from the landing pad to the next level on the real game loop, by the recorded route `scripts/drives/ef2/m7l1a-attrexian_colony.drive`, 2 of 2 with a player who can die (25 December 2026), by way of the consoles before the city bridge. Not played by hand. |
 
 ## What happens
 
@@ -75,8 +75,8 @@ quad (`alien-type3-quad.tik`). Many fly in from `func_spawn` launchers via `glob
 - At the time of that check `followcombatrange`, `setbloodmodel`, `endpath`, `key`, `openportal`,
   `playerviewangles`, `watch` and `weather` were counted as not implemented (`weather` has been since).
 - December 2026: played through on the real game loop by the recorded route, three times out of three with a
-  player who can't die (hurt 385 to 510). All three who could die fell to the aliens in the street before
-  the bridge; one who started at the quad fight reached the sewer. The two-person door switch works when the
+  player who can't die (hurt 385 to 510). One who can die fell to the aliens in the street
+  before the bridge until the route stopped at the consoles there; since then 2 of 2 reached the sewer. The two-person door switch works when the
   player's half follows the engineer's by about 2.5 s; a shot at the trapped colonists' door before the
   engineer is met lets the aliens in to them, which fails the mission.
 - Not tested by hand.

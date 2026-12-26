@@ -1,5 +1,8 @@
-# m9l1a-klingon_base, to m9l1b-klingon_base. Needs ARENAVM_AIM=1, ARENAVM_GOD=1 and ARENAVM_CHOICE=2,1 (what Omag wants to hear).
+# m9l1a-klingon_base, to m9l1b-klingon_base. Needs ARENAVM_AIM=1 and ARENAVM_CHOICE=2,1 (what Omag wants to hear).
+# With a player who can die: 2 of 5 (25 December 2026); the bat'leth fighter at the warehouse's door is what kills.
 # The doors open for the player at their panels only; used while open, a panel shuts them
+dodge 80
+wary
 wait 4
 skip
 free 60
@@ -46,7 +49,11 @@ use
 wait 4
 skip
 free 60
-fire 40
+# The heavy swing, 40 a blow against the quick one's 10, but a shorter reach: step in
+wary 0
+go 44 -448
+fire 40 2
+wary
 free 60
 # Omag, behind the lounge's door
 go 560 -260
@@ -81,6 +88,8 @@ wait 0.3
 face 1663 101 58
 hold 6
 weapon 3
+# Not a step aside from the switch to fight: the use would miss it
+wary 0
 go 1610 -90
 wait 0.3
 face 1656 -116 37
@@ -88,6 +97,7 @@ use
 go 1610 -32
 wait 0.7
 go 1760 -32
+wary
 fell hallway_seq01_knife1 20
 go 1840 60
 fell hallway_seq01_rifle1 15
@@ -95,6 +105,38 @@ fell hallway_seq01_rifle2 15
 fell hallway_seq01_rifle3 15
 fell hallway_seq01_knife2 15
 fell hallway_seq01_batleth1 15
+# Back to the two consoles by the ring's door: the guns are empty by now
+wary 0
+go 1840 40
+go 1752 50
+wait 0.3
+face 1704 52 37
+use
+go 1752 -32
+wait 0.7
+go 1612 -32
+wary
+wary 0
+go 1612 -150
+face 1663 -171 47
+hold 8
+go 1612 40
+go 1640 40
+wait 0.3
+face 1663 101 58
+hold 8
+go 1612 0
+go 1610 -90
+wait 3
+face 1656 -116 37
+use
+go 1610 -32
+wait 0.7
+go 1760 -32
+wary
+go 1840 40
+# The phaser for the next two fights, as it recharges: the rifle's rounds are for the warehouse's door
+weapon 2
 go 1840 352
 go 1850 700
 go 1888 984
@@ -109,15 +151,20 @@ fell hallway_seq03_rifle2 12
 go 1600 1312
 go 1376 1240
 go 1056 1240
+# The grenadier at the far end of this hallway: a hit of theirs costs 50
+weapon 3
+fell hallway_seq04_grenade1 15
 go 700 1320
 # The warehouse, up its ladder and out along the catwalk
-weapon 2
+weapon 3
+wary 0
 go 634 1450
 wait 0.3
 face 634 1498 44
 use
 go 544 1450
 wait 0.7
+wary
 go 544 1620
 wait 1
 go 600 1750

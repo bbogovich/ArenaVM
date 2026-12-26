@@ -6,7 +6,7 @@
 | Reached from | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), arriving at the `info_player_start` named `m9l1b-to-m9l2` (1152, 512, 0) |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), after the closing cinematic. Sets `game.globalMissionEnterprise` to 7 |
 | Script | `maps/m9l2-klingon_base.scr` (about 4,600 lines, mostly boss logic), with global scripts for loadout, maths, cinematic effects, accelerated movement and archetypes |
-| ArenaVM status | Plays through from the intro to the bridge (25 December 2026) by the recorded route `scripts/drives/ef2/m9l2-klingon_base.drive`, three of three, with a player who can't die. One who can, fighting and dodging on the same way, won two of six: the rig and the vent's fire took the others. |
+| ArenaVM status | Plays through from the intro to the bridge (25 December 2026) by the recorded route `scripts/drives/ef2/m9l2-klingon_base.drive`, three of three, with a player who can't die. One who can won 2 of 4, going round until the boss falls and using the one health console in the ten seconds the rig is down; at any other time the rig comes to hover over whoever stops there. |
 
 ## What happens
 

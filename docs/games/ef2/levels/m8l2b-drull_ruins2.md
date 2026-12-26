@@ -6,7 +6,7 @@
 | Reached from | [`m8l2a-drull_ruins2`](m8l2a-drull_ruins2.md), through that map's `trigger_changelevel` |
 | Leads to | [`ent-deck8`](ent-deck8.md), after the shuttle scene. Sets `game.globalMissionEnterprise` to 6. The script also names `m8l1b-drull_ruins2`, but only in commented-out lines (see Branches) |
 | Script | `maps/m8l2b-drull_ruins2.scr`, with `maps/m8/m8_drullDoors.scr`, `m8_alienCombat.scr` and global scripts |
-| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m8l2b-drull_ruins2.drive`, with a player who can't die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m8l2b-drull_ruins2.drive`, by way of its health and energy consoles. A player who can die finished 2 of 4 plays (25 December 2026). |
 
 ## What happens
 
