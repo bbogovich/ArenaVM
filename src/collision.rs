@@ -727,6 +727,24 @@ impl World {
     }
     /// Damage traces may contact a destructible obstacle itself, but must still
     /// respect every other obstacle. Movement never supplies an exception.
+    /// For traces: which kind of solid stops a body going that way first, and where that solid is
+    /// if it isn't part of the map.
+    pub fn what_stops(&self, start: Vec3, end: Vec3, half: Vec3) -> String {
+        let whole = self.sweep(start, end, half);
+        if whole.fraction >= 1. && !whole.start_solid {
+            return "nothing".into();
+        }
+        let kinds = [("thing", &self.dynamic), ("obstacle", &self.obstacles), ("character", &self.bodies)];
+        let hit = kinds.into_iter().flat_map(|(kind, list)| list.iter().map(move |c| (kind, c))).find(|(_, c)| {
+            let t = c.trace(start, end, half);
+            if whole.start_solid { t.start_solid } else { t.fraction <= whole.fraction + 1e-3 }
+        });
+        let how = if whole.start_solid { "being in " } else { "" };
+        hit.map_or_else(|| format!("{how}the map, facing {:.1}", whole.normal), |(kind, c)| {
+            let (low, high) = c.extent().unwrap_or_default();
+            format!("{how}{kind} from {low:.0} to {high:.0}")
+        })
+    }
     pub fn sweep_except(&self, start: Vec3, end: Vec3, half: Vec3, ignore: Option<usize>) -> Trace {
         let mut result = self.sweep_geometry(start, end, half);
         for (id, collider) in &self.weapon_obstacles {
@@ -805,6 +823,15 @@ impl World {
         let half = height * 0.5;
         let center = feet + Vec3::Z * half;
         !self.sweep(center, center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
+    }
+    /// Is a body there inside something that would hold it fast? Unlike `room_for`, not in a curve:
+    /// whoever comes through the back of one walks on out of it, as into the ring of clip round
+    /// m8l2b's end lift.
+    pub fn held_at(&self, feet: Vec3, height: f32) -> bool {
+        let half = height * 0.5;
+        let center = feet + Vec3::Z * half;
+        // Any move at all lets curves off.
+        self.sweep(center, center + Vec3::Z * 0.01, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
     }
     /// How far of `by` a body at `feet` can be carried by what it stands on: the level's own walls
     /// hold it back, or slide it along, while the platform goes on under it. Up and down are left
@@ -989,7 +1016,8 @@ impl World {
     /// newly encountered solid, and its endpoint must fit the full player box.
     /// Deep obstructions are left for explicit recovery, never a large teleport.
     pub fn correct_footing(&self, feet: Vec3) -> Option<Vec3> {
-        if self.body_clear(feet) {
+        let height = self.body_height.get();
+        if !self.held_at(feet, height) {
             return None;
         }
         for distance in [0.125, 0.25, 0.5, 1.] {
@@ -1003,7 +1031,7 @@ impl World {
                         }
                         let next = feet + direction * distance;
                         let trace = self.body_trace(feet, next);
-                        if !trace.all_solid && trace.fraction >= 1. && self.body_clear(next) {
+                        if !trace.all_solid && trace.fraction >= 1. && !self.held_at(next, height) {
                             return Some(next);
                         }
                     }
@@ -1516,6 +1544,26 @@ mod tests {
         // Turned a quarter about where its corner was moved to: the row now runs along y.
         let turned = moved.placed(away, Vec3::ZERO, Quat::from_rotation_z(std::f32::consts::FRAC_PI_2));
         assert!(turned.contains(vec3(-5., 1985., 6.)) && !turned.contains(vec3(1985., 5., 6.)));
+    }
+    #[test]
+    fn a_curve_a_body_is_passing_through_does_not_hold_it() {
+        let mut world = World::fixture(&[(vec3(-500., -500., -50.), vec3(500., 500., -10.))]);
+        let feet = vec3(-20., -20., 0.);
+        let curve = curve_hull(vec3(-100., -100., 30.), vec3(-100., 100., 30.), vec3(100., -100., 30.)).unwrap();
+        world.set_dynamic(vec![Collider::from_hulls(vec![curve])]);
+        assert!(!world.room_for(feet, 72.) && !world.held_at(feet, 72.), "the ring round a lift, as something else moves");
+        // Stood up, and just come through its back: a hair inside it isn't an overlap to put right, or
+        // whoever's step ended there was set back on every tick.
+        world.set_body_height(72.);
+        let up = curve_hull(vec3(-100., 0., -100.), vec3(100., 0., -100.), vec3(-100., 0., 300.)).unwrap();
+        let sides = [up.clone(), up.turned(Vec3::ZERO, Vec3::ZERO, Quat::from_rotation_z(std::f32::consts::PI))];
+        for side in sides {
+            world.set_dynamic(vec![Collider::from_hulls(vec![side])]);
+            assert!(!world.room_for(vec3(-20., 14.6, 0.), 72.));
+            assert!(world.correct_footing(vec3(-20., 14.6, 0.)).is_none());
+        }
+        world.set_dynamic(vec![Collider::box_bounds(vec3(-40., -40., 20.), vec3(0., 0., 40.))]);
+        assert!(world.held_at(feet, 72.), "a door that closed on the player");
     }
     #[test]
     fn a_curve_stops_only_what_comes_at_its_front() {

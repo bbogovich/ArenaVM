@@ -336,9 +336,19 @@ impl Drive {
                                 out.fire = Some(0);
                             }
                             if self.attempt != before && std::env::var_os("ARENAVM_TRACE_FEET").is_some() {
-                                let ahead = feet + (to.normalize_or_zero() * 28.).extend(0.);
-                                let names = seen.world.solid_at(&(8..80).step_by(8).map(|z| ahead + Vec3::Z * z as f32).collect::<Vec<_>>());
-                                println!("drive: held up at {where_}: {names:?}");
+                                // As wide and as tall as the player, and from the floor up: a low lip stops them too.
+                                let on = to.normalize_or_zero();
+                                let points = (1..92).step_by(3).flat_map(|z| {
+                                    [18., 24., 30.].into_iter().flat_map(move |far| [-15., 0., 15.].map(|side| feet + (on * far + on.perp() * side).extend(z as f32)))
+                                });
+                                let names = seen.world.solid_at(&points.collect::<Vec<_>>());
+                                // Over a step's height, and below it.
+                                let stops = [(20., 94.), (1., 18.)].map(|(low, high)| {
+                                    let middle = feet + Vec3::Z * ((low + high) / 2.);
+                                    let half = Vec3::new(15., 15., (high - low) / 2.);
+                                    seen.solid.map_or_else(String::new, |s| s.what_stops(middle, middle + (on * 20.).extend(0.), half))
+                                });
+                                println!("drive: held up at {where_}: {names:?}, stopped by {}, low down by {}", stops[0], stops[1]);
                             }
                         }
                         false

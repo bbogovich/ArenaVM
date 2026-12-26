@@ -103,7 +103,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # every character within 2000 of the player that often (0: every
                                                     # frame): place, clip, state, behaviour; to see who moves
     ARENAVM_TRACE_THINGS=searchlight arenavm --data <discs> --map <map> --frames N
-                                                    # where everything whose name starts so is, ten times a second
+                                                    # where everything whose name starts so is and faces, ten times a second
     ARENAVM_TRACE_STATES=<targetname|all> arenavm --data <discs> --map <map> --frames N
                                                     # each state a character's machine enters, with where it stands
     ARENAVM_MORPH="morph_a-i 1 morph_brows-up 0.5" ARENAVM_LOOK=tuvok ARENAVM_FOV=5 arenavm --data <discs> --map <map> --frames N --capture out.png

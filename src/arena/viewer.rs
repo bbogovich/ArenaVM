@@ -643,7 +643,8 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         if let Some(start) = trace_things.as_ref().filter(|_| level.world.time < traced_things_at || level.world.time - traced_things_at >= 0.1) {
             traced_things_at = level.world.time;
             for e in level.world.ents.iter().filter(|e| !e.removed && e.name.starts_with(start.as_str())) {
-                println!("thing {:.2} {} {:.0} {:.0} {:.0}{}", level.world.time, e.name, e.origin.x, e.origin.y, e.origin.z, if e.hidden { " hidden" } else { "" });
+                let facing = (e.rotation * Vec3::X).truncate().to_angle().to_degrees();
+                println!("thing {:.2} {} {:.0} {:.0} {:.0} facing {facing:.0}{}", level.world.time, e.name, e.origin.x, e.origin.y, e.origin.z, if e.hidden { " hidden" } else { "" });
             }
         }
         if trace_feet {
@@ -788,8 +789,11 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 apply_collision(&mut level);
                 let body = if crouched { crate::games::active().crouched_body } else { crate::games::active().body };
                 let solid = &level.scene.world;
-                if let Some(player) = level.player.as_mut().filter(|p| !flying && !solid.room_for(p.feet, body)) {
-                    if let Some(to) = level.world.pushed_out(player.feet, |at| solid.room_for(at, body)) {
+                if let Some(player) = level.player.as_mut().filter(|p| !flying && solid.held_at(p.feet, body)) {
+                    if let Some(to) = level.world.pushed_out(player.feet, |at| !solid.held_at(at, body)) {
+                        if trace_feet {
+                            println!("feet {:.2} pushed out from {:.1} to {to:.1}", level.world.time, player.feet);
+                        }
                         player.feet = to;
                     }
                 }

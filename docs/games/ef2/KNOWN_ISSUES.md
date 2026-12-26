@@ -248,6 +248,10 @@ Each level note has its own status section with what its staged check showed.
   beside the player, its steam vents, the chewers' explosions and its air running out) and `m1l3` (the boss). Both end
   the same way on builds from before the changes below. m4l1a finishes with `ARENAVM_GOD=1`; a player who can die, and
   stops to fight and dodges (`dodge 80`, `wary`), finished it once in three plays (25 December 2026).
+- Fixed (December 2026): m8l2b's end lift now and then wouldn't let the player in. It stands in a ring of one-sided
+  clip that is walked into through its back. The correction for tiny overlaps took a step that ended within a unit of
+  the ring's face for one and set the player back, on every tick from then on: 412 of 1,025 starting points stuck,
+  none since. Any one-sided curve could do it.
 - Fixed (December 2026): m11l1a's tower snipers dropped through their towers, whose brushes aren't solid, as the level
   began, and shot the player from the ground. A character that hasn't moved keeps the footing it started with, as in
   the original, which looks for ground only under a character without any (gamex86.dll `0x10211130`).
