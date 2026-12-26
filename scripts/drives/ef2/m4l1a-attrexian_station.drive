@@ -29,6 +29,9 @@ go -4090 8900
 off steamHurt1
 go -3950 8900
 go -3880 8912
+# The second vent blows across the way; the grate before it gives way, so wait short of that
+go -3850 8918
+off steamHurt2
 go -3760 8920
 go -3605 8915
 jump
@@ -49,12 +52,12 @@ go -2600 10016
 go -2300 10016
 fire 3
 go -2100 10000
+weapon 4
 face -2100 9932 -132
 use
 wait 2
 # Three lurkers feed on a body past the door, which shuts again: go through, then shoot them.
 # (With the burst rifle: they come too close for grenades, which hurt the player as well.)
-weapon 4
 go -1900 10016
 fire 4
 fire 3

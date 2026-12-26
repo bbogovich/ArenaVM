@@ -245,8 +245,9 @@ Each level note has its own status section with what its staged check showed.
   be finished.
 - `func_fulcrum` platforms (m9l1b's floating crates, m11l2a's rocks) are solid but don't tip under weight.
 - Two recorded routes meant for a player who can die don't get through reliably: `m4l1a` (the lurkers that burst
-  beside the player, then its steam vents and the chewers' explosions; two of two died on 25 December 2026) and `m1l3` (the boss). Both end the same way on builds from before
-  the changes below, and m4l1a finishes with `ARENAVM_GOD=1`.
+  beside the player, its steam vents, the chewers' explosions and its air running out) and `m1l3` (the boss). Both end
+  the same way on builds from before the changes below. m4l1a finishes with `ARENAVM_GOD=1`; a player who can die, and
+  stops to fight and dodges (`dodge 80`, `wary`), finished it once in three plays (25 December 2026).
 - Fixed (December 2026): m11l1a's tower snipers dropped through their towers, whose brushes aren't solid, as the level
   began, and shot the player from the ground. A character that hasn't moved keeps the footing it started with, as in
   the original, which looks for ground only under a character without any (gamex86.dll `0x10211130`).
