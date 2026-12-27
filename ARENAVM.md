@@ -309,7 +309,7 @@ test (`#[path]`), because they need its private parts.
   cgamex86.dll); it is round, 22 to every side, with rounded ends: the movement's traces ask
   for Quake 3's capsule (`0x10186000` on), and EF2.exe (`0x4bb868`) makes one. A square body that wide doesn't
   fit the slanting doors of the Enterprise's bridge. There it is also 32 tall when dead; ArenaVM doesn't change
-  it. Characters keep a box here; whether theirs is round too hasn't been checked. Speeds and jump come from `game.cfg`. Ladder
+  it. Characters move as boxes, as there: their moves' traces ask for no capsule (`MovementSubsystem::SimpleMove`, `0x10115bf3`, `Actor::TryMove` and the rest). Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
 - The use key presses the use trigger faced. In the original, the player looks along the view for 64 units
   from the eye, goes back half the body's width, and presses what lies within 31 units of there (gamex86.dll,
