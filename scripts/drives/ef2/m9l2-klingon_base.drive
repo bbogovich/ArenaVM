@@ -1,19 +1,22 @@
 # m9l2-klingon_base whole, from its start to the bridge: ARENAVM_AIM=1 --map m9l2-klingon_base
-# With a player who can die: 2 of 4 (25 December 2026).
+# With a player who can die: 8 of 10 (26 December 2026); the others fell into an airlock shaft in the last stage.
 # Hits take the rig's armour and health alike. With its armour gone it breaks down for ten seconds, or until it takes 20 more
 # harm, so hold fire: the lamp over the near switch lights, that switch sends the rig to the vent, the far one burns it for 500.
 # Each stage change plays a scene; the rig must be itself again before the next shot.
-# No stopping to shoot on the way (`wary`): the rig comes to hover over whoever does, and the vent's fire reaches the near switch
+# No stopping to shoot on the way (`wary`): the rig comes to hover over whoever does, and the vent's fire reaches the near switch.
+# Twenty counts spent within 400 units of the middle (1152, 1152) bring the flame burst, 10 health every half second within 392:
+# so fight and wait in the corridors, and step in only for the switches and the health console.
 dodge 80
 wait 4
 skip
 free 60
-go 1152 864
+go 1152 735
 # A blast from the vent can miss: round after round until he is beaten. On foot, he is shot from the same place
 loop
 weapon 3
 fight switchMoveBoss_IndicatorLight 1152 954 129 60
 weapon 1
+go 1152 864
 face 1152 941 64
 use
 go 1090 830
@@ -27,13 +30,15 @@ go 1090 1450
 go 1152 1438
 face 1152 1358 60
 use
-wait 5
+go 1090 1450
+go 1152 1580
+wait 3
 free 60
 go 1090 1450
 go 940 1290
 go 910 1040
 go 1090 830
-go 1152 864
+go 1152 735
 wait 2
 again DefeatKlingonBoss
 level ent-deck1_bridge

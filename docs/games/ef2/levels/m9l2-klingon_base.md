@@ -6,7 +6,7 @@
 | Reached from | [`m9l1b-klingon_base`](m9l1b-klingon_base.md), arriving at the `info_player_start` named `m9l1b-to-m9l2` (1152, 512, 0) |
 | Leads to | [`ent-deck1_bridge`](ent-deck1_bridge.md), after the closing cinematic. Sets `game.globalMissionEnterprise` to 7 |
 | Script | `maps/m9l2-klingon_base.scr` (about 4,600 lines, mostly boss logic), with global scripts for loadout, maths, cinematic effects, accelerated movement and archetypes |
-| ArenaVM status | Plays through from the intro to the bridge (25 December 2026) by the recorded route `scripts/drives/ef2/m9l2-klingon_base.drive`, three of three, with a player who can't die. One who can won 2 of 4, going round until the boss falls and using the one health console in the ten seconds the rig is down; at any other time the rig comes to hover over whoever stops there. |
+| ArenaVM status | Plays through from the intro to the bridge (25 December 2026) by the recorded route `scripts/drives/ef2/m9l2-klingon_base.drive`, three of three, with a player who can't die. One who can won 8 of 10 (26 December 2026), fighting from the south corridor, going round until the boss falls and using the one health console in the ten seconds the rig is down; at any other time the rig comes to hover over whoever stops there. |
 
 ## What happens
 
@@ -20,7 +20,8 @@ The whole level is one boss fight in a circular docking arena with four airlocks
    (`bossThink_StateEvalLoop`, `bossThink_AttackEvalLoop`).
 2. **The rig.** The rig rotates around the arena's centre (`boss_rig_mover`) and attacks with a
    scanning beam (`arenaScan_*`, damage to the player inside the beam), flame bursts from wall
-   doors (`arenaFlameburst_*`), and airlocks that open under the player (`arenaAirlock_*`). Shots take
+   doors (`arenaFlameburst_*`: 10 health every half second within 392 units of the centre, brought on by 20 counts
+   spent within 400 of it, so the corridors are the place to fight from), and airlocks that open under the player (`arenaAirlock_*`). Shots take
    its armour (250) and its health (2,400) alike. When the armour is gone it breaks down
    (`bossAI_EnterRepairState`) for ten seconds, or until it takes more than 20 further harm, and only then can
    the vent be used on it, through two switches. `switchMoveBoss_Trigger` at

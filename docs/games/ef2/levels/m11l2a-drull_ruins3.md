@@ -6,7 +6,7 @@
 | Reached from | [`m11l1a-drull_ruins3`](m11l1a-drull_ruins3.md), by script |
 | Leads to | [`m11l3a-drull_ruins3_boss`](m11l3a-drull_ruins3_boss.md), through `trigger_changelevel` `triggerChangeLevel` at the bottom of the final lift |
 | Script | `maps/m11l2a-drull_ruins3.scr`, with `maps/m11/m11l2a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, three times in five with a player who can die (25 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, 9 of 10 with a player who can die (26 December 2026). |
 
 ## What happens
 
@@ -61,8 +61,9 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
   on the bridge at (4448, -2635); pass it on the west.
 - The final lift works: its `trigger_EntryAndExit` arms it, and the panel at (4926, -5075, 57) sends it down.
 - The floating rocks don't tip under weight (`func_fulcrum` isn't done).
-- **A player who can die** finished two of four. The other two were shot: one in the wave fight after the ambush
-  doors (`group400Target`), one further on with little ammunition left.
+- **A player who can die** finished 9 of 10 (26 December 2026), most with 37 to 63 health lost; the tenth fell between the
+  floating rocks. The rifles by the lava shoot from 1,100 units off, so use the burst rifle, not grenades. The consoles
+  at (3051, -1921) and (3121, -1920) are worth the detour before the next hall.
 
 ## Sources
 

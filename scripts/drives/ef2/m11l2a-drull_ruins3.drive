@@ -1,5 +1,5 @@
 # m11l2a-drull_ruins3 whole, from the lift down to the final lift, to m11l3a-drull_ruins3_boss. Needs ARENAVM_AIM=1.
-# With a player who can die: 3 of 5 (25 December 2026).
+# With a player who can die: 9 of 10 (26 December 2026); the tenth fell between the floating rocks.
 dodge 80
 wary
 wait 2
@@ -16,7 +16,8 @@ go 0 -1330
 dodge 0
 wary 0
 go 11 -1648 jump
-weapon 5
+# Not the grenades: rifles shoot from 1100 units off here.
+weapon 3
 go 404 -1656 jump
 # On to the island between the rocks without a stop: a rock tips nobody off who keeps going
 go 590 -1575 jump
@@ -46,7 +47,17 @@ fire 8
 go 2600 -1505
 go 2870 -1505 jump
 go 2992 -1490
-weapon 5
+# The consoles across the hall, before the grenadier
+go 3040 -1640
+go 3051 -1872
+face 3051 -1921 70
+hold 6
+go 3121 -1872
+face 3121 -1920 70
+hold 6
+go 3040 -1640
+go 2992 -1490
+weapon 3
 go 3056 -1320
 wait 1.5
 go 3072 -1160
@@ -75,7 +86,7 @@ wait 4
 go 5950 -552
 wait 2
 go 6200 -552
-weapon 5
+weapon 3
 go 6184 -608
 go 6512 -664
 go 6696 -472

@@ -6,7 +6,7 @@
 | Reached from | [`ent-deck7a`](ent-deck7a.md) on the last Enterprise visit (`maps/igm8/ent-deck7a-mission8.scr` spawns a `trigger_changelevel` to this map) |
 | Leads to | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), through a `trigger_changelevel` the script spawns at the end of the closing scene |
 | Script | `maps/m11l1a-drull_ruins3.scr`, with `maps/m11/m11l1a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (2 of 3 plays, 26 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (2 of 6 plays, 26 December 2026). |
 
 ## What happens
 
@@ -70,7 +70,7 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 
 ## ArenaVM status
 
-- `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 2 of 3 plays with a
+- `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 2 of 6 plays with a
   player who can die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
   hall, the cave door shot open, both waves of the last arena, the commander, and on to `m11l2a`.
 - **The way.** Two platforms over the lava sink under the player (`func_sinkobject`); jump onto the first from the
