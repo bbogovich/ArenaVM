@@ -157,30 +157,30 @@ go 1240 -3870
 fire 5
 go 1320 -3890
 go 1360 -3925
-# Three pistons, crossed under while they are up. Their seven moves come round every 21 s, and only
-# one of the first one's three rises has the second and third after it in turn. Whichever it is at,
-# two waits of 13 s from its top end on the same one, and the right one is due 10.5 s after that, run-up included.
+# Three pistons, crossed over the plates they come down on while they are up (the pipes beside them
+# leave no room). Their seven moves come round every 21 s, and only one of the first one's three rises
+# has the second and third after it in turn. Whichever it is at, two waits of 13 s from its top end on
+# the same one, and the right one is the next but one after that.
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
 wait 13
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
 wait 13
 until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
-wait 10.1
-# With a run-up: from a stand the jump comes down on the ledge's lip
-go 1356 -3895
-go 1360 -3940
-leap 1360 -4090
-go 1360 -4205
-leap 1360 -4320
-go 1360 -4400
-wait 0.5
-go 1360 -4460
-leap 1360 -4660
-go 1360 -4640
-go 1372 -4732
-leap 1382 -4795
-go 1366 -4800
-leap 1290 -4905
+go 1290 -3945
+wait 9
+until factoryLevel2giantpistonofdoom1 1248 -4128 912 2
+# Each jump starts as the next piston has just risen far enough, at a run: from a stand it falls short.
+# The points are beyond where it lands, as a leap slows down for its point.
+until factoryLevel2giantpistonofdoom2 1248 -4384 725 6
+go 1290 -4110
+leap 1290 -4520
+go 1290 -4312
+until factoryLevel2giantpistonofdoom3 1248 -4640 750 6
+go 1290 -4385
+leap 1290 -4776
+go 1290 -4700
+leap 1290 -4960
+go 1290 -4905
 weapon 3
 fire 4
 # The two consoles by the platform, for both, then its door, which shuts again by itself

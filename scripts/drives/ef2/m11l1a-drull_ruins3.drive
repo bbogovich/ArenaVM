@@ -146,6 +146,8 @@ go 3060 330 jump
 go 3232 736 jump
 wary
 fire 4
+# Back up the bank, if dodging led down it
+go 3232 736 jump
 go 3744 768
 go 4096 544
 fire 5

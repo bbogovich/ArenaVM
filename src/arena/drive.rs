@@ -5,7 +5,7 @@
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), crouching, jumping or crouch-jumping past what holds it up, and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
 //! | `face x y z` | Turn to look at the point |
 //! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
@@ -33,6 +33,7 @@
 //! | `press name` | Work that button on the screen in front, as a click would |
 //! | `thread name` | Start that script thread, to see what a level does without playing up to it |
 //! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
+use crate::collision::player_slice;
 use macroquad::math::{vec2, Vec2, Vec3};
 use std::collections::BTreeMap;
 
@@ -137,6 +138,13 @@ pub struct Drive {
     attempt: u32,
     /// Where the present attempt began.
     tried_from: Vec3,
+    /// Held up in a `go`: since when, and where.
+    held: f32,
+    held_at: Vec2,
+    /// The way round a doorway's frame: a step aside, then on through, and how long that may take.
+    past: Option<([Vec2; 2], f32)>,
+    /// How often this step has tried one.
+    pasts: u32,
     trying: f32,
     /// Where the player was last frame, for the speed a `leap` steers against.
     feet_before: Option<Vec3>,
@@ -195,7 +203,7 @@ impl Drive {
                 None => println!("drive: can't read step '{line}'"),
             }
         }
-        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, home: None, errand: None, called: BTreeMap::new(), tool: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
+        Some(Self { steps, at: 0, elapsed: 0., free: 0., started: false, was_on: false, rounds: 0, began_in: String::new(), stuck_from: Vec3::ZERO, stuck_clock: 0., attempt: 0, tried_from: Vec3::ZERO, held: 0., held_at: Vec2::ZERO, past: None, pasts: 0, trying: 0., feet_before: None, objectives: Vec::new(), scanned: None, dodge: 0., stand: None, home: None, errand: None, called: BTreeMap::new(), tool: None, wary: 0., foe: None, spared: Vec::new(), met: BTreeMap::new(), tracking: None })
     }
 
     pub fn finished(&self) -> bool {
@@ -324,7 +332,13 @@ impl Drive {
             Step::Go(goal, height, gait, until_scene) => match seen.feet {
                 Some(feet) => {
                     let to = *goal - feet.truncate();
-                    if to.length() < 20. || (*until_scene && (seen.frozen || *seen.map != *self.began_in)) {
+                    if seen.frozen || feet.truncate().distance(self.held_at) > 6. {
+                        (self.held, self.held_at) = (0., feet.truncate());
+                    }
+                    self.held += dt;
+                    // A point too close to a wall for the body to stand on: beside it will do.
+                    let beside = self.held > 1. && to.length() < crate::games::active().half_width + 8.;
+                    if to.length() < 20. || beside || (*until_scene && (seen.frozen || *seen.map != *self.began_in)) {
                         true
                     } else if self.free > 30. {
                         println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
@@ -342,7 +356,9 @@ impl Drive {
                         out.jump = *gait == Gait::Jump && seen.grounded;
                         // Held up by something: try what a player would, in turn: crouch under it,
                         // jump onto it, jump and pull the legs up, then step round it on either side.
-                        if !seen.frozen && *gait == Gait::Walk {
+                        let (goal, walks, jumps) = (*goal, *gait == Gait::Walk, *gait == Gait::Jump);
+                        let rounds = !seen.frozen && !jumps && self.go_past(dt, feet, goal, seen, &mut out);
+                        if !seen.frozen && !rounds && walks {
                             let before = self.attempt;
                             self.unstick(dt, feet, seen, &mut out);
                             // An enemy may be what holds them up. Auto-aim lets go a shot only at one.
@@ -353,13 +369,13 @@ impl Drive {
                                 // As wide and as tall as the player, and from the floor up: a low lip stops them too.
                                 let on = to.normalize_or_zero();
                                 let points = (1..92).step_by(3).flat_map(|z| {
-                                    [18., 24., 30.].into_iter().flat_map(move |far| [-15., 0., 15.].map(|side| feet + (on * far + on.perp() * side).extend(z as f32)))
+                                    [18., 24., 30.].into_iter().flat_map(move |far| [-1., 0., 1.].map(|side| side * crate::games::active().half_width).map(|side| feet + (on * far + on.perp() * side).extend(z as f32)))
                                 });
                                 let names = seen.world.solid_at(&points.collect::<Vec<_>>());
                                 // Over a step's height, and below it.
                                 let stops = [(20., 94.), (1., 18.)].map(|(low, high)| {
                                     let middle = feet + Vec3::Z * ((low + high) / 2.);
-                                    let half = Vec3::new(15., 15., (high - low) / 2.);
+                                    let half = player_slice((high - low) / 2.);
                                     seen.solid.map_or_else(String::new, |s| s.what_stops(middle, middle + (on * 20.).extend(0.), half))
                                 });
                                 println!("drive: held up at {where_}: {names:?}, stopped by {}, low down by {}", stops[0], stops[1]);
@@ -650,6 +666,7 @@ impl Drive {
             self.free = 0.;
             self.started = false;
             self.attempt = 0;
+            (self.held, self.past, self.pasts) = (0., None, 0);
             self.trying = 0.;
             self.leave_stand();
             if self.finished() {
@@ -782,6 +799,35 @@ impl Drive {
         }
     }
 
+    /// Caught on a doorway's frame in a `go`, step aside to where the way on is clear and go through
+    /// before turning for the goal, as a player who sees the frame does. False when there is no such
+    /// way, or it has been tried in vain.
+    fn go_past(&mut self, dt: f32, feet: Vec3, goal: Vec2, seen: &Seen, out: &mut Controls) -> bool {
+        if self.past.is_none() && self.held > 0.4 && self.pasts < 4 && seen.grounded {
+            if let Some(solid) = seen.solid {
+                self.pasts += 1;
+                let clear = |from: Vec3, to: Vec3, size| {
+                    let t = solid.sweep(from, to, size);
+                    (if t.start_solid { 0. } else { t.fraction }, t.normal)
+                };
+                self.past = way_past(clear, feet, goal, out.crouch).map(|way| (way, 2.5));
+            }
+        }
+        let Some((way, left)) = &mut self.past else { return false };
+        *left -= dt;
+        let to = way[0] - feet.truncate();
+        if to.length() < 3. {
+            way[0] = way[1];
+        }
+        if *left <= 0. || way[1].distance(feet.truncate()) < 6. {
+            self.past = None;
+            return false;
+        }
+        // Slowly for the short step aside, so as not to run past it.
+        out.wish = (to / 12.).clamp_length_max(1.);
+        true
+    }
+
     /// Held up in a `go`: every half second without progress, try the next way past.
     fn unstick(&mut self, dt: f32, feet: Vec3, seen: &Seen, out: &mut Controls) {
         let grounded = seen.grounded;
@@ -841,6 +887,37 @@ impl Drive {
         }
         self.objectives = now;
     }
+}
+
+/// From `feet`, held up on the way to `goal`: the nearest place to either side from which the way
+/// on is clear, and the place beyond, both with floor under them. `sweep` says how far a slice of the
+/// body gets, and what faces it there.
+fn way_past(sweep: impl Fn(Vec3, Vec3, crate::collision::Size) -> (f32, Vec3), feet: Vec3, goal: Vec2, low: bool) -> Option<[Vec2; 2]> {
+    // Over what the player steps up on, and under what they pass beneath.
+    let (up, size) = if low { (34., player_slice(13.)) } else { (57., player_slice(37.)) };
+    let from = feet + Vec3::Z * up;
+    let wish = (goal - feet.truncate()).normalize_or_zero();
+    let floor = |at: Vec3| sweep(at, at - Vec3::Z * 60., size).0 < 1.;
+    // Straight at what holds them up: the wall they slide along, or the frame at its end.
+    let mut ways = Vec::new();
+    let mut push = wish;
+    for _ in 0..2 {
+        let (fraction, normal) = sweep(from, from + (push * 8.).extend(0.), size);
+        let into = -normal.truncate().normalize_or_zero();
+        if fraction >= 1. || into == Vec2::ZERO {
+            break;
+        }
+        ways.push(into);
+        push = (push - into * push.dot(into)).normalize_or_zero();
+    }
+    (1..=16).map(|n| n as f32 * 4.).find_map(|aside| {
+        ways.iter().rev().flat_map(|&into| [into.perp(), -into.perp()].map(|side| (into, side))).find_map(|(into, side)| {
+            let (first, then) = ((side * aside).extend(0.), (into * 48.).extend(0.));
+            let open = sweep(from, from + first, size).0 >= 1. && sweep(from + first, from + first + then, size).0 >= 1. && floor(from + first) && floor(from + first + then);
+            let past = feet.truncate() + side * aside + into * 48.;
+            (open && past.distance(goal) < feet.truncate().distance(goal)).then_some([feet.truncate() + side * aside, past])
+        })
+    })
 }
 
 /// Which way to push in the air to come to rest over a point `to` away, moving at `speed`: towards
@@ -969,7 +1046,7 @@ fn way_out(feet: Vec2, stand: Vec2, harms: impl Fn(Vec2) -> bool, clear: impl Fn
 
 /// Whether nothing solid is in the way of a step there.
 fn clear(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
-    let (from, half) = (feet + Vec3::Z * 57., Vec3::new(15., 15., 37.));
+    let (from, half) = (feet + Vec3::Z * 57., player_slice(37.));
     seen.solid.is_none_or(|solid| solid.sweep(from, from + (way * 24.).extend(0.), half).fraction >= 1.)
 }
 
@@ -980,8 +1057,8 @@ fn footing(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
 
 /// Whether there is floor under someone who steps that way and coasts (24 units from 170 a second; a
 /// little more is allowed for), or a wall stops them first.
-fn lasts(sweep: impl Fn(Vec3, Vec3, Vec3) -> f32, feet: Vec3, way: Vec2, speed: Vec2) -> bool {
-    let (from, on, half) = (feet + Vec3::Z * 57., (way * (24. + speed.dot(way).max(0.) * 0.2)).extend(0.), Vec3::new(15., 15., 37.));
+fn lasts(sweep: impl Fn(Vec3, Vec3, crate::collision::Size) -> f32, feet: Vec3, way: Vec2, speed: Vec2) -> bool {
+    let (from, on, half) = (feet + Vec3::Z * 57., (way * (24. + speed.dot(way).max(0.) * 0.2)).extend(0.), player_slice(37.));
     let end = from + on * sweep(from, from + on, half);
     sweep(end, end - Vec3::Z * 60., half) < 1.
 }
@@ -990,7 +1067,7 @@ fn lasts(sweep: impl Fn(Vec3, Vec3, Vec3) -> f32, feet: Vec3, way: Vec2, speed: 
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
     let to = feet + (way * 24.).extend(0.);
     seen.solid.is_none_or(|solid| {
-        let (middle, half) = (Vec3::Z * 57., Vec3::new(15., 15., 37.));
+        let (middle, half) = (Vec3::Z * 57., player_slice(37.));
         let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
         let drop = solid.sweep(to + middle, to + middle - Vec3::Z * 60., half).fraction;
         clear && drop < 1. && !seen.world.harmful_at(to - Vec3::Z * 60. * drop)
@@ -1002,9 +1079,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_doorway_s_frame_is_gone_round_before_turning_for_the_goal() {
+        // The lift of deck 7: an opening 64 wide in a wall across the way, and the goal beyond it
+        // out of line with it. The player is 15 to each side here.
+        let frame = [(Vec3::new(-300., 0., 0.), Vec3::new(-32., 16., 128.)), (Vec3::new(32., 0., 0.), Vec3::new(300., 16., 128.))];
+        let floor = (Vec3::new(-300., -300., -16.), Vec3::new(300., 400., 0.));
+        let (wall, hanging) = (crate::collision::World::fixture(&[frame[0], frame[1], floor]), crate::collision::World::fixture(&frame));
+        let within = |world: &crate::collision::World, from: Vec3, to: Vec3, size| {
+            let t = world.sweep(from, to, size);
+            (if t.start_solid { 0. } else { t.fraction }, t.normal)
+        };
+        let sweep = |from: Vec3, to: Vec3, size| within(&wall, from, to, size);
+        let feet = Vec3::new(-24., -15.1, 0.);
+        let [aside, past] = way_past(&sweep, feet, vec2(-60., 300.), false).expect("a way through");
+        assert!(aside.x > -17. && aside.x < -8. && (aside.y + 15.1).abs() < 0.1, "{aside}");
+        assert!(past.y > 30. && past.x == aside.x, "{past}");
+        // Not where there is no floor: held up on a bridge, they would step off it.
+        let falls = |from: Vec3, to: Vec3, size| within(&hanging, from, to, size);
+        assert_eq!(way_past(falls, feet, vec2(-60., 300.), false), None);
+        // Nothing in the way, or no way through: neither gives one.
+        assert_eq!(way_past(&sweep, Vec3::new(0., -200., 0.), vec2(0., -100.), false), None);
+        assert_eq!(way_past(&sweep, Vec3::new(-200., -15.1, 0.), vec2(-200., 300.), false), None);
+    }
+    #[test]
     fn nobody_backs_off_where_they_would_coast_over_an_edge() {
         // Floor up to y 1952, as on m7l1b's sewer ledge, and a wall at x 100.
-        let sweep = |from: Vec3, to: Vec3, half: Vec3| {
+        let sweep = |from: Vec3, to: Vec3, size: crate::collision::Size| {
+            let half = size.half;
             if to.z < from.z {
                 let falls = from.y - half.y >= 1952. || from.z - half.z - (from.z - to.z) > 0.;
                 return if falls { 1. } else { (from.z - half.z) / (from.z - to.z) };

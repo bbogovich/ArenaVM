@@ -5,7 +5,7 @@
 //! Only the player weighs anything here (assumed; the original asks only that what touches it
 //! has it for ground).
 use super::world::{turn, Ent, World};
-use crate::collision::{Collider, PLAYER_HALF};
+use crate::collision::{player_slice, Collider};
 use macroquad::prelude::*;
 use std::collections::BTreeMap;
 
@@ -135,8 +135,7 @@ impl Platform {
 
 /// Whether a body at `feet` rests on this: its whole base, as a tilted top meets it at an edge.
 pub(super) fn rests_on(shape: &Collider, feet: Vec3) -> bool {
-    let half = vec3(PLAYER_HALF.x, PLAYER_HALF.y, 1.);
-    let hit = shape.trace(feet + Vec3::Z * 3., feet, half);
+    let hit = shape.trace(feet + Vec3::Z * 3., feet, player_slice(1.));
     // Ground steeper than this is no footing (the original's slope limit).
     !hit.start_solid && hit.fraction < 1. && hit.normal.z >= 0.7
 }
@@ -144,7 +143,7 @@ pub(super) fn rests_on(shape: &Collider, feet: Vec3) -> bool {
 pub(super) fn under(shape: &Collider, feet: Vec3) -> bool {
     // A hair lower than the feet, so that what clears this clears the body.
     let at = feet + Vec3::Z * 0.98;
-    shape.trace(at, at, vec3(PLAYER_HALF.x, PLAYER_HALF.y, 1.)).start_solid
+    shape.trace(at, at, player_slice(1.)).start_solid
 }
 
 impl World {
@@ -246,7 +245,7 @@ mod tests {
             let turn = w.tipped_under(&places, feet).expect("stood on");
             assert!((turn * Vec3::X).z < 0., "a run outwards bends down");
             feet += w.carried(&places, feet);
-            let half = vec3(PLAYER_HALF.x, PLAYER_HALF.y, 28.);
+            let half = player_slice(28.);
             let body = feet + Vec3::Z * 28.;
             assert!(!w.ents[1].solid_shape().unwrap().trace(body, body, half).start_solid);
         }

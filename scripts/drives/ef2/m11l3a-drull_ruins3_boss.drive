@@ -37,9 +37,9 @@ fire 4
 # A run-up on to the platform, settle, and leap west to the flat shore: its edge is too steep to walk
 go -1070 16700
 go -1060 16595
-leap -1020 16440
-wait 0.5
-go -985 16430
+leap -1005 16340
+wait 0.6
+go -1005 16435
 wait 0.4
 go -1072 16395
 leap -1275 16310

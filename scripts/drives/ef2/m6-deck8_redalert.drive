@@ -84,7 +84,7 @@ go -11640 528 crouch
 off blinkyplasma_trigger
 off blinkyplasma_trigger
 off blinkyplasma_trigger
-go -11645 470 crouch
+go -11632 430 crouch
 wait 2
 go -11700 428 crouch
 go -12000 428 crouch
@@ -136,6 +136,8 @@ go -13440 -60
 fight tuvok_jtube_doorup -13557 -193 101 3
 wait 6
 go -13508 -150
+# The script opens it for the player; let it shut again, then open it
+wait 8
 face -13508 -300 60
 use
 wait 1.5

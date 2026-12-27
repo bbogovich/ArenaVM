@@ -14,7 +14,8 @@ go 608 672
 go 560 740
 go 560 1000
 go 700 1150
-go 740 1150
+# From far enough back to clear the crates' lower edge
+go 718 1139
 go 780 1175 jump
 go 848 1210 jump
 go 990 1180
@@ -125,8 +126,9 @@ go -2600 1400
 go -2620 1300
 go -2650 1200
 wait 2
-go -2755 1070
-climb -2755 1030 420
+# To the right of the lamp that sticks out over the ladder
+go -2698 1070
+climb -2698 1030 420
 go -2640 1060
 go -2600 1000
 # The upper deck, the shaft's level 2 door (unlocked with gravity) and the catwalk tubes.
@@ -134,7 +136,9 @@ go -2420 920
 face -2356 866 470
 use
 wait 2
-go -2300 920
+# Its door leaves 66 units, and 80 up
+go -2400 905
+go -2300 905 crouch
 go -2100 912
 go -1700 912
 go -1200 912

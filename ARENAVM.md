@@ -306,9 +306,15 @@ test (`#[path]`), because they need its private parts.
   under way goes from where that move ends, so a lift told twice stops where it should.
 - The eye is 85 over the feet, 43 crouched (gamex86.dll's `sv_defaultviewheight` default, `0x10539a14`).
   The player's body is 96 tall and 49 crouched, as in the original (gamex86.dll `0x10189600`, and the same in
-  cgamex86.dll); there it also reaches 22 to each side and 32 up when dead, where ArenaVM has 15 and no
-  change. Speeds and jump come from `game.cfg`. Ladder
+  cgamex86.dll); it is round, 22 to every side, with rounded ends: the movement's traces ask
+  for Quake 3's capsule (`0x10186000` on), and EF2.exe (`0x4bb868`) makes one. A square body that wide doesn't
+  fit the slanting doors of the Enterprise's bridge. There it is also 32 tall when dead; ArenaVM doesn't change
+  it. Characters keep a box here; whether theirs is round too hasn't been checked. Speeds and jump come from `game.cfg`. Ladder
   climbing speed is a guess.
+- The use key presses the use trigger faced. In the original, the player looks along the view for 64 units
+  from the eye, goes back half the body's width, and presses what lies within 31 units of there (gamex86.dll,
+  `Player::DoUse`, about `0x10287f80`). ArenaVM does that too, and also lets what is within 64 units of the
+  player answer whichever way they face, which the original doesn't.
 - The use key opens a door only if it has neither spawnflag 64 nor 128; it closes such a door again when
   it stands open and the player faces it. A 128 door is opened by something else (a panel, a script), and
   when faced and used while shut it only sounds locked (gamex86.dll `0x101c19a4`).
@@ -320,7 +326,8 @@ test (`#[path]`), because they need its private parts.
   brush is found where its brushes are; such doors never opened before November 2026); a door with spawnflag 32 stays open
   until a script closes it or it is fired again (gamex86.dll `0x101c0a83`, `0x101c2316`; m8l1b's stairs go
   down and up that way; 64 is inferred from how the maps use it); others close after their `wait` (3 s
-  without one).
+  without one), which starts over when they are opened again meanwhile (`0x101c11b8`).
+  `ARENAVM_TRACE_FIRES=1` prints each trigger and door as it goes off, and what set it off.
 - Projectiles that take damage (`takedamage` and `health` in their definition) can be shot down by the
   player's instant shots, unless marked `proj_NotShootable`: they go off where they are, as the shooter's
   doing (gamex86.dll `0x1035aef8`). Characters' shots and projectiles don't hit projectiles.

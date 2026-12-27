@@ -289,10 +289,17 @@ impl Movers {
         }
         found
     }
-    /// Told to open, with the doors linked to it.
+    /// Told to open, with the doors linked to it. One that stands open starts its wait over
+    /// (gamex86.dll `0x101c11b8`), so a door opened just before it would shut doesn't.
     pub fn open(&mut self, model: usize) {
         for i in self.linked(model) {
-            self.doors[i].requested = true;
+            let door = &mut self.doors[i];
+            door.requested = true;
+            if let State::Open { remaining } = &mut door.state {
+                if *remaining >= 0. {
+                    *remaining = door.wait;
+                }
+            }
         }
     }
     /// Fired by a trigger or a script's `trigger`: opens, or closes if it stands open and is one that
@@ -400,6 +407,15 @@ mod tests {
             fire(&mut m);
             assert_eq!(m.doors.iter().all(|d| d.state == State::Closing), toggles);
         }
+    }
+    #[test]
+    fn a_door_opened_again_while_open_starts_its_wait_over() {
+        let mut m = Movers { doors: vec![door(), Door { model: 2, wait: -1., ..door() }], teleports: vec![], level_exits: vec![] };
+        m.doors[0].state = State::Open { remaining: 0.1 };
+        m.doors[1].state = State::Open { remaining: -1. };
+        m.open(1);
+        m.open(2);
+        assert_eq!((m.doors[0].state, m.doors[1].state), (State::Open { remaining: m.doors[0].wait }, State::Open { remaining: -1. }));
     }
     #[test]
     fn a_door_opens_waits_closes_and_says_so() {

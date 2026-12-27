@@ -22,9 +22,11 @@ go -4340 9020 jump
 go -4430 9020 jump
 go -4430 8900 jump
 go -4370 8810 jump
-go -4300 8810 jump
-go -4225 8805 jump
-go -4160 8820 jump
+# Stand on the tilted beam, then on to the fallen brace by its hinge, past the wall's corner
+go -4300 8808 jump
+go -4262 8810
+wait 0.4
+go -4160 8830 jump
 go -4090 8900
 # Three steam vents cross the pipes: past the first as it stops, then straight on. Waiting at the
 # others spoils the jumps, as the swarm below pushes the player about; a burst costs 15 health.
@@ -217,9 +219,11 @@ go -1024 8700
 # The window is broken and the air rushes out: straight to the panel, whoever comes, or be carried off
 wary 0
 go -1030 8950
-go -960 9150
-go -930 9220
-go -932 9280
+# Round the officer, who works at the pipes by the door; the panel answers only from right beside the wall
+go -1004 9150
+go -990 9205
+go -935 9270
+go -915 9290
 face -856 9312 116
 use
 wary
@@ -229,12 +233,12 @@ fire 5
 fire 5
 # The health console inside:
 go -800 9550
-go -640 9400
+go -640 9450
 go -624 9240
 face -624 9184 130
 use
 hold 8
-go -640 9400
+go -640 9450
 # The weapons locker:
 go -250 9600
 fire 4

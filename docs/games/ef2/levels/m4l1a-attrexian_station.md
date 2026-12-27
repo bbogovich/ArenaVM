@@ -90,7 +90,7 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   comes out into the bay.
 - The way out of the bay, as driven: from the floor north of the stack (-4280, 9080) jump up
   the crates at x -4440 to -4200 (tops about -454, -422, -390, -368 west, then -342, -300, -270
-  along y 8810), then jump onto the fallen brace by its hinge (-4160, 8820, about -226). Walk
+  along y 8810), stop on the tilted beam (-4262, 8810), then jump onto the fallen brace by its hinge (-4160, 8830, about -226). Walk
   east down the brace onto the bent catwalk (-4075 to -3900, rising to -195) and along the
   catwalk at y 8912. The steam vents hurt in passing (15 a touch). Each falling grate (1 s after
   its trigger, 0.75 s to fall) is crossed with one running jump over the hole in it: from
@@ -112,10 +112,11 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   `regenammo`).
 - The escort: stand in `escort_trigger` (-1024, 8224) once the weapon dude waits by it; after
   the wall spawn and 10 s the locked door opens. North up the hallway into the decompression
-  room and straight to its stop panel (-856, 9312): from the hallway's end (-960, 9150) go by
-  (-930, 9220) to (-900, 9280), keeping east of the push triggers that blow toward the breach
+  room and straight to its stop panel (-856, 9312): at the hallway's end go
+  round the officer, whom the script puts at the pipes by the door (-954, 9161), by (-1004, 9150) and (-990, 9205)
+  to the wall beside the panel (-934, 9290), keeping east of the push triggers that blow toward the breach
   (x -1344 to -912, up to 3000 units a second; whether they push the player in the original is
-  not known), and press Use. Reached about 8 s into the 35 s. The weapon dude ran into the
+  not known), and press Use: from x -946 it doesn't reach. The weapon dude ran into the
   player's body there and held them fast (fixed), and the air supply running out did nothing,
   as `hurt` and `kill` weren't commands (fixed: it now kills the player).
 - The weapons locker and the exit: east along the upper floor to the locker trigger (336,

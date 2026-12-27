@@ -30,6 +30,9 @@ go -950 10930
 go -1050 10880
 go -1180 10780
 go -1440 10600
+# Off the broken edge slowly: at a run the head meets the far half of the bridge
+go -1440 9955
+wait 0.5
 go -1440 9700
 go -1440 9000
 go -1690 8900

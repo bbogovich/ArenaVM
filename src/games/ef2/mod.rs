@@ -7,7 +7,7 @@ use super::{GameId, Profile, QUAKE3_LANDING};
 /// gamex86.dll's step code (`0x101879d0`) tries 33 units, then 16.5, and keeps what gets farther.
 pub const STEPS: &[f32] = &[33., 16.5];
 /// What the engine has to know about it.
-pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., steps: STEPS, body: 96., crouched_body: 49., eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING };
+pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., steps: STEPS, body: 96., crouched_body: 49., half_width: 22., round_body: true, eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING };
 
 /// `door_triggered` in the game's `global0.scr`: used, but opened from elsewhere.
 pub const DOOR_SHUT_SOUND: &str = "sound/environment/switch/locked2.wav";

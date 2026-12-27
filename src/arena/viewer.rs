@@ -4,7 +4,7 @@ use super::script::vm::Vm;
 use super::script::world::{Event, Push, World};
 use super::Args;
 use crate::assets::Assets;
-use crate::collision::{PLAYER_CENTER, PLAYER_HALF};
+use crate::collision::{player_slice, PLAYER_CENTER, PLAYER_HALF};
 use crate::movement::{Controls, FixedClock, Player};
 use crate::render::Scene;
 use anyhow::{Context, Result};
@@ -844,7 +844,13 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     }
                 }
                 Event::OpenDoor(model) => level.movers.open(model),
-                Event::FireDoor(model) => level.movers.fire(model, &mut fired_doors),
+                Event::FireDoor(model) => {
+                    if std::env::var_os("ARENAVM_TRACE_FIRES").is_some() {
+                        let state = level.movers.door_mut(model).map_or(0, |d| d.state_code());
+                        println!("fires {:.2} door *{model}, {}", level.world.time, ["shut", "opening", "open", "closing"][state as usize]);
+                    }
+                    level.movers.fire(model, &mut fired_doors)
+                }
                 Event::CloseDoor(model) => level.movers.close(model),
                 Event::LockDoor(model, locked) => {
                     if let Some(door) = level.movers.door_mut(model) {
@@ -1058,7 +1064,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             let blocked = body.is_some_and(|feet| {
                 door.collider
                     .translated(door.offset())
-                    .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, PLAYER_HALF)
+                    .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, player_slice(PLAYER_HALF.z))
             });
             let was = door.position;
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {

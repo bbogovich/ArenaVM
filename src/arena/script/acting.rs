@@ -2136,7 +2136,7 @@ impl World {
             // not hold the player: they can walk out of it rather than being stuck.
             .filter(|e| {
                 let off = (e.origin - near).abs();
-                let reach = 12. + crate::collision::PLAYER_HALF.x;
+                let reach = 12. + crate::games::active().half_width;
                 !(off.x < reach && off.y < reach && off.z < 80.)
             })
             .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-12., -12., 0.), e.origin + vec3(12., 12., 80.)))
@@ -4128,7 +4128,7 @@ mod tests {
             tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
         }
         let across = w.ents[id].origin.y;
-        assert!(across >= 12. + crate::collision::PLAYER_HALF.x, "still in the player's way: {across}");
+        assert!(across >= 12. + crate::games::active().half_width, "still in the player's way: {across}");
     }
 
     const STAGED: &str = "state START\n{\n states\n {\n SECOND : STAGE ( 2 )\n }\n}\nstate SECOND\n{\n states\n {\n }\n}\n";

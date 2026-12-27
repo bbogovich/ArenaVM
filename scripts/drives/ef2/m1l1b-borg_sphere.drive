@@ -100,14 +100,18 @@ go 6334 -1340 crouch
 go 6300 -1100 crouch
 go 6310 -925 crouch
 go 6737 -925 crouch
-go 6737 -720 crouch
-go 6737 -600 crouch
+# Between the pipes: 48 units, for a body of 44
+go 6712 -850 crouch
+go 6712 -740 crouch
+go 6712 -600 crouch
 go 6680 -520 crouch
 aim powercoupling2_trigger
 fire 3
 wait 4
-go 6721 -608 jump
-go 6737 -720 crouch
+go 6712 -565
+go 6712 -608 jump
+go 6712 -740 crouch
+go 6712 -850 crouch
 go 6737 -925 crouch
 go 6310 -925 crouch
 go 6300 -1100 crouch

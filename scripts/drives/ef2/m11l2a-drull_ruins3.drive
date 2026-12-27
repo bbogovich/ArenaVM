@@ -130,6 +130,10 @@ go 4432 160
 wait 2
 go 4400 -40
 weapon 6
+go 4328 -360
+# The bridge narrows between slanting posts: straight over its middle
+go 4432 -440
+go 4432 -650
 go 4328 -808
 go 4432 -992
 fire 5

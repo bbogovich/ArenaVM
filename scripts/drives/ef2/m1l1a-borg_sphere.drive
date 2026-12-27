@@ -47,7 +47,9 @@ wait 2
 free
 go 1150 -2150
 go 1450 -2150
-go 1780 -2100
+# Between the pillars: the gap by the wall is too narrow
+go 1728 -2110
+go 1728 -1900
 go 1880 -1852
 free
 report

@@ -59,6 +59,8 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
   third rock, jump due east at y -1440 to the low ledge. In the lava hall the way on is a
   jump from the platform's north-west corner (6320, 500) down to the ledge at (6140, 730). A fallen block stands
   on the bridge at (4448, -2635); pass it on the west.
+- The walkway over the pit narrows to a bridge between slanting posts (y -600 to -500, clear from x 4388
+  to 4476): keep to its middle, x 4432.
 - The final lift works: its `trigger_EntryAndExit` arms it, and the panel at (4926, -5075, 57) sends it down.
 - The floating rocks tip towards the player, about 12 degrees a second a quarter of the way out, and right themselves
   afterwards. Whoever lingers near an edge slides off it.

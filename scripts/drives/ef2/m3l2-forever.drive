@@ -86,7 +86,7 @@ go -272 4360
 go -272 4410
 climb -272 4440 -40
 wait 2
-climb -272 4440 0
+climb -272 4440 -10
 # Round the open hatch, not back over it.
 go -200 4480
 go -200 4300

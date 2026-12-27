@@ -70,11 +70,12 @@ fly-in launchers.
   die (hurt 824 to 1073): the flame corridor, the lift power, the basement, the lift shaft, the pistons
   and catwalk, the third-floor ambush, the gas chamber and the exit. The phaser welds the three leaks and
   the doors unlock.
-- The walk past the second-floor pistons is along the narrow ledge beside them, with four jumps; the last
-  gap is over a deadly pit.
+- The second-floor pistons are crossed over the plates they come down on, while they are up, with three
+  running jumps; the gaps between are over a deadly pit. Big pipes close the way beside them for a body of
+  the original's width (the route used a ledge there while ArenaVM's player was narrower).
   Each piston rises for 3 s, holds for 2 and slams down; the seven moves come round every 21 s, and only one
-  of the first piston's three rises is followed by the second and third in turn. The route waits for that one
-  (it used to leap at any time and mostly fell between them).
+  of the first piston's three rises is followed by the second and third in turn. The route waits for that one,
+  and starts each jump by the height of the piston ahead: 4 of 4 from a save, unhurt.
 - The route leaves the basher that comes out of the lift shaft on the third floor alive.
 - Not tested by hand.
 

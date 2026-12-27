@@ -8,7 +8,10 @@ weapon 4
 go -5120 -3980
 wait 1
 go -5120 -3740
-go -4960 -3560
+# Up the steps from the sunken floor
+go -5120 -3580
+go -5120 -3440
+go -5000 -3360
 go -4800 -3420
 wait 7
 aim biofactoryTurret2
@@ -91,9 +94,17 @@ face -5313 -3746 -151
 use
 hold 3
 go -5120 -3740
-go -4960 -3560
+go -5120 -3580
+go -5120 -3440
+go -5000 -3360
 go -4800 -3420
-go -4608 -3000
+# The stairs to the walkway, and round on it to the door
+go -4670 -3512
+go -4470 -3512
+go -4408 -3470
+go -4408 -3110
+go -4470 -3000
+go -4608 -2930
 go -4608 -2600
 go -4608 -2404 scene
 wait 1

@@ -79,6 +79,9 @@ quad (`alien-type3-quad.tik`). Many fly in from `func_spawn` launchers via `glob
   before the bridge until the route stopped at the consoles there; since then 2 of 2 reached the sewer. The two-person door switch works when the
   player's half follows the engineer's by about 2.5 s; a shot at the trapped colonists' door before the
   engineer is met lets the aliens in to them, which fails the mission.
+- Once the bridge is blown, the way on is a drop from its edge (-1440, 9950, 212) on to the big pipe
+  below (top about -152, from y 9740 south). Step off slowly: at a run the head can meet the far half of
+  the bridge (y 9776, underside 192), and the player slides off the pipe's end into the pit.
 - Not tested by hand.
 - December 2026, staged (the attack trigger switched on in a save): the two flying chewers reach the
   bridge and `bridgeExplode_Blow` runs, with its blasts and earthquake. Before, nothing blew it up.

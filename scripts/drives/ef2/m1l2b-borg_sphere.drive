@@ -77,9 +77,9 @@ aim generator2fieldpower
 fire 3
 go -720 1072
 go -288 1120
-go 144 1160
-go 464 1160
-go 784 1160
+go 144 1146
+go 464 1146
+go 784 1146
 go 1296 1160
 go 1548 1388
 wait 20

@@ -254,6 +254,10 @@ pub struct View {
 
 /// How far off a use trigger answers: they sit in walls and consoles, at arm's length.
 const SWITCH_REACH: f32 = 64.;
+/// And in line with the view: the original looks as far as `SWITCH_REACH` from the eye, goes back half
+/// the body's width, and presses what lies within this of there (gamex86.dll, `Player::DoUse`). The
+/// original presses nothing else; here what is close by answers too, whichever way they face.
+const SWITCH_AROUND: f32 = 31.;
 
 /// Whom a trigger answers to: bits of its `spawnflags` (`Ent::answers_to`).
 pub const PLAYERS: u32 = 4;
@@ -841,7 +845,7 @@ impl World {
             if r.removed || r.bound.is_some() || r.motion.is_some() || !r.actor.as_ref().is_some_and(|a| a.rig.is_actor()) {
                 continue;
             }
-            let carried = self.carried(&before, r.origin);
+            let carried = self.carried_as(&before, r.origin, 12.);
             self.ents[rider].origin += carried;
         }
     }
@@ -989,7 +993,8 @@ impl World {
             let (min, max) = (min + shift, max + shift);
             // Any part of the body will do, as for other triggers: m5l1b's bugs drop onto ledges with
             // only their edge over the trigger that blows them off.
-            let side = Vec3::new(15., 15., 0.);
+            let half = if who & PLAYERS != 0 { crate::games::active().half_width } else { 15. };
+            let side = Vec3::new(half, half, 0.);
             if (at + side + Vec3::Z * height).cmplt(min).any() || (at - side).cmpgt(max).any() {
                 return None;
             }
@@ -1132,8 +1137,12 @@ impl World {
     /// whoever is on top. Standing means solid just under the feet before it moved, or solid that
     /// has risen into them since. Its real shape is tested, not its box: a lift is often a cage.
     pub fn carried(&self, before: &[(usize, Vec3, Quat)], feet: Vec3) -> Vec3 {
+        self.carried_as(before, feet, crate::games::active().half_width - 3.)
+    }
+    /// The same for a body whose base reaches `out` to each side.
+    fn carried_as(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, out: f32) -> Vec3 {
         // The centre of the feet and four points round them, as a body stands on its whole base.
-        let base = [vec2(0., 0.), vec2(12., 0.), vec2(-12., 0.), vec2(0., 12.), vec2(0., -12.)];
+        let base = [vec2(0., 0.), vec2(out, 0.), vec2(-out, 0.), vec2(0., out), vec2(0., -out)];
         for &(id, was, faced) in before {
             let Some(e) = self.ents.get(id) else { continue };
             // One that tips takes them round with it, and its slope meets them at an edge.
@@ -1287,6 +1296,7 @@ impl World {
         let sizes = crate::games::active();
         let eye = feet + Vec3::Z * sizes.eye;
         let facing = self.arsenal.forward.normalize_or_zero();
+        let ahead = eye + facing * (SWITCH_REACH - sizes.half_width);
         let aim = |(lo, hi): (Vec3, Vec3)| {
             if let Some(far) = super::arsenal::ray_box(eye, facing, lo, hi).filter(|_| facing != Vec3::ZERO) {
                 return 2. + 1. / (1. + far);
@@ -1302,7 +1312,8 @@ impl World {
             .filter_map(|e| e.volume.map(|(lo, hi)| (lo + e.origin - e.start_origin, hi + e.origin - e.start_origin)))
             .filter(|(lo, hi)| {
                 let r = vec3(SWITCH_REACH, SWITCH_REACH, 0.);
-                (feet + r + Vec3::Z * sizes.body).cmpge(*lo).all() && (feet - r).cmple(*hi).all()
+                let beside = (feet + r + Vec3::Z * sizes.body).cmpge(*lo).all() && (feet - r).cmple(*hi).all();
+                beside || facing != Vec3::ZERO && (ahead + SWITCH_AROUND).cmpge(*lo).all() && (ahead - SWITCH_AROUND).cmple(*hi).all()
             })
             .max_by(|a, b| aim(*a).total_cmp(&aim(*b)))
     }
@@ -1324,6 +1335,11 @@ impl World {
         let target = e.target.clone();
         let class = e.class.clone();
         let once = e.once;
+        // ARENAVM_TRACE_FIRES: print each trigger, door or relay as it goes off, and what set it off.
+        if std::env::var_os("ARENAVM_TRACE_FIRES").is_some() {
+            let by = self.firing.iter().rev().nth(1).map_or(String::new(), |&f| format!(" by #{f} {}", self.ents[f].class));
+            println!("fires {:.2} #{id} {class} '{}' target {target:?}{by}", self.time, e.name);
+        }
         // A level change can name where the player arrives: `map$spot`, or the `spawnspot` key.
         let spot = e.keys.get("spawnspot").filter(|s| !s.is_empty());
         let next = e.keys.get("map").filter(|m| !m.is_empty()).map(|m| match spot {
@@ -1390,11 +1406,13 @@ impl World {
     /// A ladder the body is against, if any.
     pub fn on_ladder(&self, feet: Vec3, height: f32) -> bool {
         let center = feet + Vec3::Z * height * 0.5;
+        // A little beyond the body: its rungs may stand out in front of the trigger.
+        let near = crate::games::active().half_width + 5.;
         self.ents.iter().any(|e| {
             e.class == "trigger_ladder"
                 && !e.removed
                 && e.volume.is_some_and(|(min, max)| {
-                    center.x >= min.x - 20. && center.x <= max.x + 20. && center.y >= min.y - 20. && center.y <= max.y + 20. && feet.z <= max.z && feet.z + height >= min.z
+                    center.x >= min.x - near && center.x <= max.x + near && center.y >= min.y - near && center.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
                 })
         })
     }
@@ -1881,10 +1899,11 @@ impl World {
             // The whole body counts: feet to head, shoulder to shoulder.
             let height = crate::games::active().body;
             let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
-            let reach = if uses { SWITCH_REACH } else { 15. };
+            let reach = if uses { SWITCH_REACH } else { crate::games::active().half_width };
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
             let answers = e.answers_to();
-            let player_in = answers & PLAYERS != 0 && within(feet, reach);
+            let faced = uses && pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all());
+            let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced);
             // A character's whole body counts too, as the player's does (a lurker thrown out of
             // its cubby crosses the thin trigger that breaks the cubby's grate in a frame or two).
             let touches = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_hurt");
@@ -1906,7 +1925,7 @@ impl World {
                 && ready
                 && gathered
                 && !e.triggers_on_death()
-                && if uses { pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all()) } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
+                && if uses { faced } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
             self.ents[id].inside = inside;
             if inside && !was_inside {
                 let touch = self.ents[id].on_touch.clone();
@@ -4173,6 +4192,23 @@ mod tests {
             w.tick(2., feet, true);
             assert_eq!(w.take_threads(), [("press".to_string(), Some(id))]);
         }
+    }
+    #[test]
+    fn a_switch_in_line_with_the_view_answers_from_as_far_as_the_original_lets_it() {
+        // The panel that stops the air rushing out in m4l1a, from the wall beside it: 66 units off.
+        let mut w = world();
+        let id = volume(&mut w, "trigger_useonce", "stop");
+        w.ents[id].volume = Some((vec3(-868., 9284., 104.), vec3(-844., 9340., 128.)));
+        let feet = vec3(-934., 9295., 64.);
+        let eye = feet + Vec3::Z * crate::games::active().eye;
+        w.arsenal.forward = -Vec3::X;
+        w.tick(0.1, feet, true);
+        assert!(w.take_threads().is_empty(), "facing away, only what is close by answers");
+        w.arsenal.forward = (vec3(-856., 9312., 116.) - eye).normalize();
+        w.tick(0.1, feet - Vec3::X * 20., true);
+        assert!(w.take_threads().is_empty(), "too far");
+        w.tick(0.1, feet, true);
+        assert_eq!(w.take_threads(), [("stop".to_string(), Some(id))]);
     }
     #[test]
     fn a_changelevel_names_its_spawn_spot_and_the_player_arrives_there() {

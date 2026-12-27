@@ -8,7 +8,42 @@ use macroquad::prelude::vec3;
 use macroquad::prelude::{Quat, Vec3};
 
 pub const SKIN: f32 = 0.03125;
+/// Half the player's body in Alice; `player_body` is the running game's.
 pub const PLAYER_HALF: Vec3 = Vec3::new(15., 15., 28.);
+/// What a trace moves: a box, or a body round from above with rounded ends, as Quake 3's capsule is.
+#[derive(Clone, Copy, Debug)]
+pub struct Size {
+    pub half: Vec3,
+    /// How far a round body reaches to every side; none for a box.
+    pub round: Option<f32>,
+}
+impl From<Vec3> for Size {
+    fn from(half: Vec3) -> Self {
+        Self { half, round: None }
+    }
+}
+impl Size {
+    /// How far its middle has to stay from a plane facing `normal`.
+    fn reach(self, normal: Vec3) -> f32 {
+        match self.round {
+            Some(radius) => radius + normal.z.abs() * (self.half.z - radius),
+            None => normal.abs().dot(self.half),
+        }
+    }
+}
+/// The running game's player's body, that tall. Elite Force II moves its player as a capsule: the
+/// traces of the movement in gamex86.dll (`0x10186000` on) ask for one, 22 to each side, and EF2.exe
+/// (`0x4bb868`) rounds it by the lesser of half its width and half its height. A square body as wide
+/// doesn't fit through the slanting doors of the Enterprise's bridge.
+pub fn player_body(height: f32) -> Size {
+    let slice = player_slice(height * 0.5);
+    Size { round: slice.round.map(|r| r.min(height * 0.5)), ..slice }
+}
+/// A level slice of it, that far up and down from its middle, as wide as the whole.
+pub fn player_slice(half_height: f32) -> Size {
+    let p = crate::games::active();
+    Size { half: Vec3::new(p.half_width, p.half_width, half_height), round: p.round_body.then_some(p.half_width) }
+}
 pub const PLAYER_CENTER: Vec3 = Vec3::new(0., 0., 28.);
 // Solid plus player-clip. Water, triggers, and monster-only clips are not solid.
 const PLAYER_MASK: i32 = 1 | 0x10000;
@@ -425,11 +460,12 @@ impl Collider {
         hulls.extend(brushes.hulls().iter().cloned());
         Ok(Self { player_clip_only: clip_only, ..Self::from_hulls(hulls) })
     }
-    pub fn trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
+    pub fn trace(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> Trace {
+        let size = size.into();
         let mut out = Trace::default();
-        let query = SweepBounds::new(start, end, half);
+        let query = SweepBounds::new(start, end, size.half);
         if self.bounds.is_some_and(|b| query.overlaps(b)) {
-            self.clip(start, end, half, &mut out);
+            self.clip(start, end, size, &mut out);
         }
         out
     }
@@ -447,24 +483,24 @@ impl Collider {
         }
         out
     }
-    fn clip(&self, start: Vec3, end: Vec3, half: Vec3, out: &mut Trace) {
+    fn clip(&self, start: Vec3, end: Vec3, size: Size, out: &mut Trace) {
         let (start, end) = (start - self.offset, end - self.offset);
-        self.visit(&SweepBounds::new(start, end, half), &mut |h| clip_hull(h, start, end, half, out));
+        self.visit(&SweepBounds::new(start, end, size.half), &mut |h| clip_hull(h, start, end, size, out));
     }
-    pub fn touches(&self, start: Vec3, end: Vec3, half: Vec3) -> bool {
-        let t = self.trace(start, end, half);
+    pub fn touches(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> bool {
+        let t = self.trace(start, end, size);
         t.start_solid || t.fraction < 1.
     }
     /// Whether a body that tall at `feet` overlaps a curve that has just moved `by` towards its own
     /// front: the domed top of a rising pod takes up whoever stands on it (m5l2b), while the ring
     /// round a lift slides past whoever is walking out through it (m8l2b).
     pub fn curve_moved_into(&self, feet: Vec3, height: f32, by: Vec3) -> bool {
-        let half = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, height * 0.5);
-        let middle = feet + Vec3::Z * half.z - self.offset;
+        let size = player_body(height);
+        let middle = feet + Vec3::Z * size.half.z - self.offset;
         self.hulls().iter().filter(|h| h.one_sided).any(|h| {
             // A curve's first plane is its back.
             h.planes[0].normal.dot(by) < -0.01 * by.length()
-                && h.planes.iter().all(|p| p.normal.dot(middle) - p.distance - p.normal.abs().dot(half) < 0.)
+                && h.planes.iter().all(|p| p.normal.dot(middle) - p.distance - size.reach(p.normal) < 0.)
         })
     }
     /// Small contact correction for opt-in rotating pushers. Their passenger's
@@ -473,21 +509,22 @@ impl Collider {
     /// must still be checked by the caller before committing this displacement.
     pub fn separate_body(&self, feet: Vec3, limit: f32) -> Option<Vec3> {
         let start=feet+PLAYER_CENTER;
+        let size=player_slice(PLAYER_HALF.z);
         let mut point=start;
         for _ in 0..32 {
             let local=point-self.offset;
             let correction=self.hulls().iter().find_map(|h| {
-                if local.cmplt(h.bounds.min-PLAYER_HALF).any() || local.cmpgt(h.bounds.max+PLAYER_HALF).any() {return None;}
+                if local.cmplt(h.bounds.min-size.half).any() || local.cmpgt(h.bounds.max+size.half).any() {return None;}
                 let mut nearest=(f32::INFINITY,Vec3::ZERO);
                 for p in &h.planes {
-                    let depth=p.distance+p.normal.abs().dot(PLAYER_HALF)-p.normal.dot(local);
+                    let depth=p.distance+size.reach(p.normal)-p.normal.dot(local);
                     if depth<0. {return None;}
                     if depth<nearest.0 {nearest=(depth,p.normal);}
                 }
                 nearest.0.is_finite().then_some(nearest.1*(nearest.0+SKIN))
             });
             let Some(delta)=correction else {
-                return (!self.touches(point,point,PLAYER_HALF)).then_some(point-PLAYER_CENTER);
+                return (!self.touches(point,point,size)).then_some(point-PLAYER_CENTER);
             };
             point+=delta;
             if point.distance(start)>limit {return None;}
@@ -497,14 +534,15 @@ impl Collider {
     /// A rider stays upright when a platform tilts. Rotating the feet alone can
     /// embed the bottom corner of the body in the newly tilted support.
     pub fn rider_feet(&self, carried: Vec3) -> Option<(Vec3, Vec3)> {
+        let size = player_slice(PLAYER_HALF.z);
         let above = carried + Vec3::Z * 2.;
         let below = carried - Vec3::Z * 2.;
-        let t = self.trace(above + PLAYER_CENTER, below + PLAYER_CENTER, PLAYER_HALF);
+        let t = self.trace(above + PLAYER_CENTER, below + PLAYER_CENTER, size);
         let feet = above.lerp(below, t.fraction);
         (!t.start_solid
             && t.fraction < 1.
             && t.normal.z >= 0.65
-            && !self.touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, PLAYER_HALF))
+            && !self.touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, size))
         .then_some((feet, t.normal))
     }
 }
@@ -734,21 +772,22 @@ impl World {
     }
 
     /// Trace a box centre from start to end. Zero extents give a point trace.
-    pub fn sweep(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
-        self.sweep_except(start, end, half, None)
+    pub fn sweep(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> Trace {
+        self.sweep_except(start, end, size, None)
     }
     /// Damage traces may contact a destructible obstacle itself, but must still
     /// respect every other obstacle. Movement never supplies an exception.
     /// For traces: which kind of solid stops a body going that way first, and where that solid is
     /// if it isn't part of the map.
-    pub fn what_stops(&self, start: Vec3, end: Vec3, half: Vec3) -> String {
-        let whole = self.sweep(start, end, half);
+    pub fn what_stops(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> String {
+        let size = size.into();
+        let whole = self.sweep(start, end, size);
         if whole.fraction >= 1. && !whole.start_solid {
             return "nothing".into();
         }
         let kinds = [("thing", &self.dynamic), ("obstacle", &self.obstacles), ("character", &self.bodies)];
         let hit = kinds.into_iter().flat_map(|(kind, list)| list.iter().map(move |c| (kind, c))).find(|(_, c)| {
-            let t = c.trace(start, end, half);
+            let t = c.trace(start, end, size);
             if whole.start_solid { t.start_solid } else { t.fraction <= whole.fraction + 1e-3 }
         });
         let how = if whole.start_solid { "being in " } else { "" };
@@ -757,13 +796,14 @@ impl World {
             format!("{how}{kind} from {low:.0} to {high:.0}")
         })
     }
-    pub fn sweep_except(&self, start: Vec3, end: Vec3, half: Vec3, ignore: Option<usize>) -> Trace {
-        let mut result = self.sweep_geometry(start, end, half);
+    pub fn sweep_except(&self, start: Vec3, end: Vec3, size: impl Into<Size>, ignore: Option<usize>) -> Trace {
+        let size = size.into();
+        let mut result = self.sweep_geometry(start, end, size);
         for (id, collider) in &self.weapon_obstacles {
             if Some(*id) == ignore {
                 continue;
             }
-            collider.clip(start, end, half, &mut result);
+            collider.clip(start, end, size, &mut result);
         }
         result
     }
@@ -797,14 +837,15 @@ impl World {
             })
             .collect();
     }
-    pub fn sweep_geometry(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
-        let mut result = self.ledge_trace(start, end, half);
+    pub fn sweep_geometry(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> Trace {
+        let size = size.into();
+        let mut result = self.ledge_trace(start, end, size);
         let bodies = if self.bodies_off.get() { &[][..] } else { &self.bodies[..] };
         // Player clips let characters through, in an inline model as in the world.
         let characters = self.passes.get() & PLAYER_CLIP != 0;
         let solids = self.dynamic.iter().filter(|c| !(characters && c.player_clip_only)).map(|c| (c, false));
         for (collider, body) in solids.chain(bodies.iter().map(|c| (c, true))) {
-            let t = collider.trace(start, end, half);
+            let t = collider.trace(start, end, size);
             // A person who has walked into the player (a character a script sends to where the
             // player stands) doesn't hold the player fast: the player can step away from them,
             // though not on into them.
@@ -832,32 +873,30 @@ impl World {
     }
     /// Could a body of this height stand at these feet?
     pub fn room_for(&self, feet: Vec3, height: f32) -> bool {
-        let half = height * 0.5;
-        let center = feet + Vec3::Z * half;
-        !self.sweep(center, center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
+        let center = feet + Vec3::Z * height * 0.5;
+        !self.sweep(center, center, player_body(height)).start_solid
     }
     /// Is a body there inside something that would hold it fast? Unlike `room_for`, not in a curve:
     /// whoever comes through the back of one walks on out of it, as into the ring of clip round
     /// m8l2b's end lift.
     pub fn held_at(&self, feet: Vec3, height: f32) -> bool {
-        let half = height * 0.5;
-        let center = feet + Vec3::Z * half;
+        let center = feet + Vec3::Z * height * 0.5;
         // Any move at all lets curves off.
-        self.sweep(center, center + Vec3::Z * 0.01, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
+        self.sweep(center, center + Vec3::Z * 0.01, player_body(height)).start_solid
     }
     /// How far of `by` a body at `feet` can be carried by what it stands on: the level's own walls
     /// hold it back, or slide it along, while the platform goes on under it. Rising is left alone,
     /// and so is one already inside a wall. What is lower than a step doesn't stop it sideways.
     pub fn carried_by(&self, feet: Vec3, height: f32, by: Vec3) -> Vec3 {
         let step = 18f32.min(height * 0.5);
-        let half = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, (height - step) * 0.5);
-        let mut at = feet + Vec3::Z * (step + half.z);
+        let raised = player_slice((height - step) * 0.5);
+        let mut at = feet + Vec3::Z * (step + raised.half.z);
         let (from, mut left) = (at, by.with_z(0.));
         for _ in 0..2 {
             if left.length_squared() < 1e-9 {
                 break;
             }
-            let t = self.ledge_trace(at, at + left, half);
+            let t = self.ledge_trace(at, at + left, raised);
             if t.start_solid {
                 return by;
             }
@@ -869,8 +908,8 @@ impl World {
         }
         let along = (at - from).with_z(0.);
         // Going down, rock or floor beside the platform keeps them while it sinks on without them.
-        let whole = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, height * 0.5);
-        let centre = feet + along + Vec3::Z * whole.z;
+        let whole = player_body(height);
+        let centre = feet + along + Vec3::Z * whole.half.z;
         if by.z < 0. {
             let t = self.ledge_trace(centre, centre + Vec3::Z * by.z, whole);
             if !t.start_solid && t.fraction < 1. {
@@ -910,20 +949,21 @@ impl World {
         result
     }
     /// Static support probes for hanging; moving/rotating entities are excluded.
-    pub fn ledge_trace(&self, start: Vec3, end: Vec3, half: Vec3) -> Trace {
-        let query = SweepBounds::new(start, end, half);
+    pub fn ledge_trace(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> Trace {
+        let size = size.into();
+        let query = SweepBounds::new(start, end, size.half);
         let mut result = Trace::default();
         let passes = self.passes.get();
         if let Some(tree) = &self.tree {
             tree.visit(&query, &mut |index| {
                 let hull = &self.hulls[index];
                 if self.blocks.get(index).is_none_or(|b| b & !passes != 0) && query.overlaps(hull.bounds) {
-                    clip_hull(hull, start, end, half, &mut result);
+                    clip_hull(hull, start, end, size, &mut result);
                 }
             });
         }
         for c in &self.settled_supports {
-            c.clip(start, end, half, &mut result);
+            c.clip(start, end, size, &mut result);
         }
         result
     }
@@ -991,9 +1031,9 @@ impl World {
         self.liquids.len()
     }
     pub fn body_trace(&self, feet: Vec3, end: Vec3) -> Trace {
-        let half = self.body_height.get() * 0.5;
-        let center = Vec3::Z * half;
-        self.sweep(feet + center, end + center, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half))
+        let size = player_body(self.body_height.get());
+        let center = Vec3::Z * size.half.z;
+        self.sweep(feet + center, end + center, size)
     }
     pub fn body_clear(&self, feet: Vec3) -> bool {
         !self.body_trace(feet, feet).start_solid
@@ -1138,7 +1178,8 @@ impl World {
     }
 }
 
-fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace) {
+fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, result: &mut Trace) {
+    let size = size.into();
     let mut enter = f32::NEG_INFINITY;
     let mut leave = 1.0f32;
     let mut normal = Vec3::ZERO;
@@ -1146,7 +1187,7 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, half: Vec3, result: &mut Trace
     let mut starts_out = false;
     let mut ends_out = false;
     for (side, p) in hull.planes.iter().enumerate() {
-        let expanded = p.distance + p.normal.abs().dot(half);
+        let expanded = p.distance + size.reach(p.normal);
         let a = p.normal.dot(start) - expanded;
         let b = p.normal.dot(end) - expanded;
         starts_out |= a >= 0.;
@@ -1655,6 +1696,30 @@ mod tests {
             &mut t,
         );
         assert_eq!(t.fraction, 1.);
+    }
+    /// The Enterprise's bridge has doors 53 wide that stand at a slant: a round body 44 across goes
+    /// through, a square one catches its corners.
+    #[test]
+    fn a_round_body_fits_a_slanting_gap_a_square_one_does_not() {
+        let across = vec3(0.894, -0.447, 0.).normalize();
+        let along = vec3(0.447, 0.894, 0.).normalize();
+        let post = |side: f32| {
+            let planes = [(across * side, 57.), (-across * side, -26.7), (along, 10.), (-along, 10.), (Vec3::Z, 200.), (-Vec3::Z, 0.)];
+            Hull {
+                planes: planes.map(|(normal, distance)| Plane { normal, distance }).to_vec(),
+                bounds: Bounds { min: Vec3::splat(-300.), max: Vec3::splat(300.) },
+                shots_pass: false,
+                one_sided: false,
+            }
+        };
+        let gap = Collider::from_hulls(vec![post(1.), post(-1.)]);
+        let (from, to) = (vec3(0., 0., 50.) - along * 60., vec3(0., 0., 50.) + along * 60.);
+        let half = vec3(22., 22., 48.);
+        assert!(gap.touches(from, to, half));
+        assert!(!gap.touches(from, to, Size { half, round: Some(22.) }));
+        // As wide as before against a wall that faces along an axis, and as tall.
+        let round = Size { half, round: Some(22.) };
+        assert_eq!((round.reach(Vec3::X), round.reach(Vec3::Z)), (22., 48.));
     }
 }
 
