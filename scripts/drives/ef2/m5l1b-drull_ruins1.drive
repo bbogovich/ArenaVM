@@ -1,5 +1,5 @@
 # m5l1b-drull_ruins1: the ruins, the city and its queen, to m5l2a. Needs ARENAVM_AIM=1.
-# With a player who can die, the queen included: 7 of 8 on to m5l2a (26 December 2026).
+# With a player who can die, the queen included: 4 of 4 on to m5l2a (27 December 2026, with the player's true width).
 # Down through the ruins, and through the weak wall
 dodge 80
 wary
@@ -23,7 +23,7 @@ go -1660 3930 jump
 go -1610 3930 jump
 go -1555 3930 jump
 go -1400 4000
-go -1150 4060 jump
+go -1130 4060 jump
 go -1100 4300 jump
 go -1040 4320
 go -1100 4460 jump

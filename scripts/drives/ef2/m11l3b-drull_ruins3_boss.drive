@@ -1,5 +1,5 @@
 # m11l3b-drull_ruins3_boss, the game's last level, to its ending, m12-end. Needs ARENAVM_AIM=1.
-# With a player who can die: 3 of 4 (26 December 2026); the fourth fell to the serpent.
+# With a player who can die: 3 of 4 (27 December 2026, with the player's true width); the fourth fell to the serpent.
 dodge 80
 wary
 wait 1
@@ -11,7 +11,7 @@ go 0 6500
 go 0 6100
 go 0 5700
 go 0 5300
-go -80 5180
+go -80 5180 scene
 # The opening scene, then the bridge drops into place
 wait 25
 free 40

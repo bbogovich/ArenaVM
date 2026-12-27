@@ -1,5 +1,5 @@
 # m11l1a-drull_ruins3 whole, from its opening to the fallen commander. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 4 (26 December 2026); grenadiers, snipers and the photon lances wear them down.
+# With a player who can die: 2 of 6 (27 December 2026, with the player's true width); grenadiers, snipers and the photon lances wear them down.
 dodge 80
 wary
 wait 3
@@ -105,8 +105,11 @@ go -1100 480
 # A sniper's tower and two grenadiers above cover this slope: no stop on it
 go -900 600
 go -500 0
+# The cave door can be shot open, and from here on; the way through is on the left, past the leaf that stays
+weapon 5
+shoot caveDoorTrigger 5
 go -100 -600
-# The cave door can be shot open; the way through is on the left, past the leaf that stays
+shoot caveDoorTrigger 12
 weapon 3
 go 130 -950
 go 130 -1200
