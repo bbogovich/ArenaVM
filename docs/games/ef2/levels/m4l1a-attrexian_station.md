@@ -116,7 +116,7 @@ Three`, `warehouseSpawnWaveOne`, `warehouseSpawnWaveTwo`).
   round the officer, whom the script puts at the pipes by the door (-954, 9161), by (-1004, 9150) and (-990, 9205)
   to the wall beside the panel (-934, 9290), keeping east of the push triggers that blow toward the breach
   (x -1344 to -912, up to 3000 units a second; whether they push the player in the original is
-  not known), and press Use: from x -946 it doesn't reach. The weapon dude ran into the
+  not known), and press Use: from x -946 it didn't reach before 27 December 2026, when Use got its true reach. The weapon dude ran into the
   player's body there and held them fast (fixed), and the air supply running out did nothing,
   as `hurt` and `kill` weren't commands (fixed: it now kills the player).
 - The weapons locker and the exit: east along the upper floor to the locker trigger (336,
