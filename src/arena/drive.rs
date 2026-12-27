@@ -110,6 +110,8 @@ pub struct Seen<'a> {
     pub eye: Vec3,
     pub feet: Option<Vec3>,
     pub grounded: bool,
+    /// How fast the player moves over the ground.
+    pub speed: Vec2,
     pub frozen: bool,
     pub world: &'a crate::arena::script::world::World,
     pub solid: Option<&'a crate::collision::World>,
@@ -748,11 +750,11 @@ impl Drive {
         if let Some((_, at)) = coming.min_by(|a, b| a.0.total_cmp(&b.0)) {
             let off = (feet.truncate() - at).try_normalize().unwrap_or(Vec2::X);
             let ways = [0f32, 0.8, -0.8, 1.6, -1.6].map(|turn| Vec2::from_angle(turn).rotate(off));
-            return ways.into_iter().find(|way| (feet.truncate() + *way * 24. - stand).length() < 320. && room(seen, feet, *way)).unwrap_or(Vec2::ZERO);
+            return ways.into_iter().find(|way| (feet.truncate() + *way * 24. - stand).length() < 320. && footing(seen, feet, *way)).unwrap_or(Vec2::ZERO);
         }
         let free = |way: Vec2| {
             let to = feet.truncate() + way * 24.;
-            (to - stand).length() <= if self.dodge > 0. { self.dodge } else { 64. } && room(seen, feet, way)
+            (to - stand).length() <= if self.dodge > 0. { self.dodge } else { 64. } && footing(seen, feet, way)
         };
         let back = stand - feet.truncate();
         // Out of reach of whoever is close enough to strike, straight away from them or slantwise.
@@ -768,7 +770,7 @@ impl Drive {
         if let (true, Some(off)) = (shots.is_empty(), near(feet.truncate(), CLAW)) {
             let off = off.normalize_or_zero();
             let ways = [0f32, 0.8, -0.8, 1.6, -1.6].map(|turn| Vec2::from_angle(turn).rotate(off));
-            let open = |way: &Vec2| (feet.truncate() + *way * 24. - stand).length() < 290. && room(seen, feet, *way);
+            let open = |way: &Vec2| (feet.truncate() + *way * 24. - stand).length() < 290. && footing(seen, feet, *way);
             return ways.into_iter().find(open).unwrap_or(Vec2::ZERO);
         }
         match shots.first() {
@@ -971,6 +973,19 @@ fn clear(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
     seen.solid.is_none_or(|solid| solid.sweep(from, from + (way * 24.).extend(0.), half).fraction >= 1.)
 }
 
+/// `room`, and floor as far on as the speed they have that way already carries them after letting go.
+fn footing(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
+    room(seen, feet, way) && seen.solid.is_none_or(|solid| lasts(|from, to, half| solid.sweep(from, to, half).fraction, feet, way, seen.speed))
+}
+
+/// Whether there is floor under someone who steps that way and coasts (24 units from 170 a second; a
+/// little more is allowed for), or a wall stops them first.
+fn lasts(sweep: impl Fn(Vec3, Vec3, Vec3) -> f32, feet: Vec3, way: Vec2, speed: Vec2) -> bool {
+    let (from, on, half) = (feet + Vec3::Z * 57., (way * (24. + speed.dot(way).max(0.) * 0.2)).extend(0.), Vec3::new(15., 15., 37.));
+    let end = from + on * sweep(from, from + on, half);
+    sweep(end, end - Vec3::Z * 60., half) < 1.
+}
+
 /// Whether there is room for the player to step that way, and floor to stand on there that does no harm.
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
     let to = feet + (way * 24.).extend(0.);
@@ -985,6 +1000,23 @@ fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_backs_off_where_they_would_coast_over_an_edge() {
+        // Floor up to y 1952, as on m7l1b's sewer ledge, and a wall at x 100.
+        let sweep = |from: Vec3, to: Vec3, half: Vec3| {
+            if to.z < from.z {
+                let falls = from.y - half.y >= 1952. || from.z - half.z - (from.z - to.z) > 0.;
+                return if falls { 1. } else { (from.z - half.z) / (from.z - to.z) };
+            }
+            if to.x + half.x > 100. { ((100. - half.x - from.x) / (to.x - from.x)).clamp(0., 1.) } else { 1. }
+        };
+        assert!(lasts(sweep, Vec3::new(0., 1880., 0.), Vec2::Y, Vec2::Y * 170.));
+        assert!(!lasts(sweep, Vec3::new(0., 1920., 0.), Vec2::Y, Vec2::Y * 170.), "coasts off the edge");
+        assert!(lasts(sweep, Vec3::new(0., 1920., 0.), Vec2::Y, Vec2::ZERO), "a step from standing is short");
+        assert!(lasts(sweep, Vec3::new(0., 1940., 0.), -Vec2::Y, -Vec2::Y * 170.), "away from it");
+        assert!(lasts(sweep, Vec3::new(60., 1940., 0.), Vec2::X, Vec2::X * 170.), "the wall stops them");
+    }
 
     #[test]
     fn a_shell_is_known_by_where_it_comes_down() {

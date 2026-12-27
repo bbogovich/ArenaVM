@@ -434,6 +434,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                     eye: camera.position,
                     feet: level.player.as_ref().filter(|_| !flying).map(|p| p.feet),
                     grounded: level.player.as_ref().is_some_and(|p| p.grounded),
+                    speed: level.player.as_ref().map_or(Vec2::ZERO, |p| p.velocity.truncate()),
                     frozen: level.world.frozen || level.world.arsenal.immobile || level.world.view().is_some(),
                     world: &level.world,
                     solid: Some(&level.scene.world),
