@@ -6,7 +6,7 @@
 | Reached from | [`m11l2a-drull_ruins3`](m11l2a-drull_ruins3.md), by the final lift |
 | Leads to | [`m11l3b-drull_ruins3_boss`](m11l3b-drull_ruins3_boss.md), through a `trigger_changelevel` at (1152, 8608, -128) behind `finalDoor` |
 | Script | `maps/m11l3a-drull_ruins3_boss.scr`, with `maps/m11/m11l3a_dialog.scr`, `m11_groupSpawn.scr`, `m11_beamInAmmo.scr` and the global scripts |
-| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (4 of 4 plays, 26 December 2026). |
+| ArenaVM status | Plays through from start to exit by a recorded route, with a player who can die (11 of 19 plays, 26 and 27 December 2026). |
 
 ## What happens
 
@@ -52,8 +52,8 @@ enemies here are aliens, not Romulans. Objective `StopCommander` stays shown.
 ## ArenaVM status
 
 - `scripts/drives/ef2/m11l3a-drull_ruins3_boss.drive` plays the whole level through the real game loop, with a player
-  who can die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. Four
-  plays of four reached `m11l3b` (26 December 2026).
+  who can die: both predator doors, the lava lake, the two quadrupeds, the commander and the final door. It
+  reached `m11l3b` in 11 plays of 19 (26 and 27 December 2026); most of the rest died to the commander.
 - **The way over the lava.** The first predator's death raises `rockPlat1`. Take a run-up on to it, and leap off it
   to the west, about (-1275, 16310): the shore's near edge is too steep to walk.
 - **The steam vents** at y 12600 (`quadHurtTrigger`, up to 100 damage a hit) go only when both quadrupeds are dead.

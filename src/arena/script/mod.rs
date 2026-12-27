@@ -7,6 +7,7 @@ pub mod ground;
 pub mod lights;
 pub mod noise;
 pub mod objectives;
+pub mod platforms;
 pub mod quake;
 pub mod remains;
 pub mod savestate;

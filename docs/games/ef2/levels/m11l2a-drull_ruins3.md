@@ -60,7 +60,9 @@ names threads `triggerFloatingRock1` and `triggerFloatingRock3`, which no script
   jump from the platform's north-west corner (6320, 500) down to the ledge at (6140, 730). A fallen block stands
   on the bridge at (4448, -2635); pass it on the west.
 - The final lift works: its `trigger_EntryAndExit` arms it, and the panel at (4926, -5075, 57) sends it down.
-- The floating rocks don't tip under weight (`func_fulcrum` isn't done).
+- The floating rocks tip towards the player, about 12 degrees a second a quarter of the way out, and right themselves
+  afterwards. Whoever lingers near an edge slides off it.
+  The firm ground between the second and third has a 24-unit step down at x 775; running off it goes over the end.
 - **A player who can die** finished 9 of 10 (26 December 2026), most with 37 to 63 health lost; the tenth fell between the
   floating rocks. The rifles by the lava shoot from 1,100 units off, so use the burst rifle, not grenades. The consoles
   at (3051, -1921) and (3121, -1920) are worth the detour before the next hall.

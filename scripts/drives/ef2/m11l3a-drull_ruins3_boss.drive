@@ -1,5 +1,5 @@
 # m11l3a-drull_ruins3_boss whole, from the lift down to the final door, to m11l3b-drull_ruins3_boss. Needs ARENAVM_AIM=1.
-# With a player who can die: 4 of 4 (26 December 2026).
+# With a player who can die: 11 of 19 (26 and 27 December 2026); most of the rest die to the commander.
 dodge 80
 wary
 weapon 3

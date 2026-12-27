@@ -846,8 +846,8 @@ impl World {
         self.sweep(center, center + Vec3::Z * 0.01, Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, half)).start_solid
     }
     /// How far of `by` a body at `feet` can be carried by what it stands on: the level's own walls
-    /// hold it back, or slide it along, while the platform goes on under it. Up and down are left
-    /// alone, and so is one already inside a wall. What is lower than a step doesn't stop it.
+    /// hold it back, or slide it along, while the platform goes on under it. Rising is left alone,
+    /// and so is one already inside a wall. What is lower than a step doesn't stop it sideways.
     pub fn carried_by(&self, feet: Vec3, height: f32, by: Vec3) -> Vec3 {
         let step = 18f32.min(height * 0.5);
         let half = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, (height - step) * 0.5);
@@ -867,7 +867,17 @@ impl World {
             left *= 1. - t.fraction;
             left -= t.normal.with_z(0.) * left.dot(t.normal);
         }
-        (at - from).with_z(by.z)
+        let along = (at - from).with_z(0.);
+        // Going down, rock or floor beside the platform keeps them while it sinks on without them.
+        let whole = Vec3::new(PLAYER_HALF.x, PLAYER_HALF.y, height * 0.5);
+        let centre = feet + along + Vec3::Z * whole.z;
+        if by.z < 0. {
+            let t = self.ledge_trace(centre, centre + Vec3::Z * by.z, whole);
+            if !t.start_solid && t.fraction < 1. {
+                return along.with_z((by.z * t.fraction + 0.03).min(0.));
+            }
+        }
+        along.with_z(by.z)
     }
     pub fn set_bodies(&mut self, bodies: Vec<Collider>) {
         self.bodies = bodies;
@@ -1288,6 +1298,15 @@ mod tests {
         planes.push(side(Vec3::Z, -2.));
         assert_eq!(brush_bounds(&planes), (Vec3::ZERO, Vec3::splat(6.)));
         assert_eq!(brush_bounds(&planes[..6]), (Vec3::ZERO, Vec3::splat(6.)));
+    }
+    #[test]
+    fn what_carries_the_player_down_into_rock_leaves_them_on_it() {
+        // A ledge at the side of a sinking platform, 10 units under it.
+        let w = World::fixture(&[(vec3(10., -50., -100.), vec3(80., 50., -10.))]);
+        let taken = |by: f32| w.carried_by(Vec3::ZERO, 56., vec3(0., 0., by)).z;
+        assert_eq!(taken(-5.), -5.);
+        assert!((-10.0..-9.9).contains(&taken(-30.)));
+        assert_eq!(w.carried_by(vec3(-40., 0., 0.), 56., vec3(0., 0., -30.)).z, -30., "clear of it");
     }
     #[test]
     fn what_carries_the_player_into_a_wall_leaves_them_at_it() {

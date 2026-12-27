@@ -88,6 +88,8 @@ pub struct Ent {
     pub(super) pending: Option<(Vec3, Vec3)>,
     pub(super) motion: Option<Motion>,
     pub(super) spin: Vec3,
+    /// How it answers to the player's weight, for one that tips or sinks.
+    pub(super) platform: Option<super::platforms::Platform>,
     pub(super) bound: Option<(usize, Vec3)>,
     /// The bone of what it is bound to that it hangs from, for a character's own parts
     /// (`attachactor`); `acting::hang` places it once that has moved.
@@ -781,6 +783,7 @@ impl World {
             // A hurt trigger's harm comes every 0.2 s without a `wait` (gamex86.dll `0x10313e9f`).
             delay: flag("wait").unwrap_or(if class == "trigger_hurt" { 0.2 } else { 0.5 }),
             keys: e.clone(),
+            platform: model.and_then(|i| super::platforms::Platform::of(&class, e, origin, map.models[i].max - map.models[i].min)),
             move_time: 1.,
             collider,
             fov: 75.,
@@ -828,7 +831,7 @@ impl World {
             .iter()
             .enumerate()
             .filter(|(id, e)| e.origin != previous[*id] && e.solid && !e.removed && !e.hidden && e.collider.is_some() && e.actor.is_none())
-            .map(|(id, _)| (id, previous[id]))
+            .map(|(id, e)| (id, previous[id], e.rotation))
             .collect::<Vec<_>>();
         if before.is_empty() {
             return;
@@ -1122,17 +1125,33 @@ impl World {
     }
 
     /// Where each solid moving thing is now, to see afterwards which moved under the player.
-    pub fn solid_places(&self) -> Vec<(usize, Vec3)> {
-        self.ents.iter().enumerate().filter(|(_, e)| e.solid && !e.removed && !e.hidden && e.collider.is_some()).map(|(i, e)| (i, e.origin)).collect()
+    pub fn solid_places(&self) -> Vec<(usize, Vec3, Quat)> {
+        self.ents.iter().enumerate().filter(|(_, e)| e.solid && !e.removed && !e.hidden && e.collider.is_some()).map(|(i, e)| (i, e.origin, e.rotation)).collect()
     }
     /// How far the thing the player stands on moved since `before`: lifts and platforms carry
     /// whoever is on top. Standing means solid just under the feet before it moved, or solid that
     /// has risen into them since. Its real shape is tested, not its box: a lift is often a cage.
-    pub fn carried(&self, before: &[(usize, Vec3)], feet: Vec3) -> Vec3 {
+    pub fn carried(&self, before: &[(usize, Vec3, Quat)], feet: Vec3) -> Vec3 {
         // The centre of the feet and four points round them, as a body stands on its whole base.
         let base = [vec2(0., 0.), vec2(12., 0.), vec2(-12., 0.), vec2(0., 12.), vec2(0., -12.)];
-        for &(id, was) in before {
+        for &(id, was, faced) in before {
             let Some(e) = self.ents.get(id) else { continue };
+            // One that tips takes them round with it, and its slope meets them at an edge.
+            if e.platform.is_some() && e.rotation != faced && e.solid && !e.removed {
+                let Some(shape) = e.collider.as_ref() else { continue };
+                if !super::platforms::rests_on(&shape.placed(e.start_origin, was, faced), feet) {
+                    continue;
+                }
+                let now = e.placed(shape, e.origin);
+                let mut lift = super::platforms::taken(e, (was, faced), feet);
+                for _ in 0..80 {
+                    if !super::platforms::under(&now, feet + lift) {
+                        break;
+                    }
+                    lift.z += 0.1;
+                }
+                return lift;
+            }
             let moved = e.origin - was;
             if moved.length_squared() < 1e-6 || e.removed || !e.solid {
                 continue;
@@ -1162,8 +1181,8 @@ impl World {
     }
     /// Whether a curve of something that moved since `before` has come face first into a body at
     /// `feet`. Other curves let it walk out of them (`collision::World::held_at`).
-    pub fn curve_moved_into(&self, before: &[(usize, Vec3)], feet: Vec3, height: f32) -> bool {
-        before.iter().any(|&(id, was)| {
+    pub fn curve_moved_into(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, height: f32) -> bool {
+        before.iter().any(|&(id, was, _)| {
             let Some(e) = self.ents.get(id).filter(|e| !e.removed && e.solid) else { return false };
             let moved = e.origin - was;
             moved.length_squared() > 1e-6 && e.collider.as_ref().is_some_and(|c| e.placed(c, e.origin).curve_moved_into(feet, height, moved))
@@ -1779,6 +1798,7 @@ impl World {
                     .normalize();
             }
         }
+        moved |= self.platforms_tick(dt, feet);
         // Bound entities keep their offset from what they are bound to.
         for index in 0..self.ents.len() {
             if let Some((parent, offset)) = self.ents[index].bound {

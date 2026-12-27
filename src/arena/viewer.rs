@@ -775,6 +775,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
             // A lift or platform the script moved takes whoever stands on it along.
             if let Some(player) = level.player.as_mut().filter(|_| !flying) {
                 let body = if crouched { crate::games::active().crouched_body } else { crate::games::active().body };
+                if let Some(turn) = level.world.tipped_under(&places, player.feet).filter(|_| player.grounded) {
+                    player.velocity = turn * player.velocity;
+                }
                 let carried = level.world.carried(&places, player.feet);
                 let carried = level.scene.world.carried_by(player.feet, body, carried);
                 if carried != Vec3::ZERO {

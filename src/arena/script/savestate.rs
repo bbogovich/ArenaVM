@@ -122,6 +122,8 @@ pub struct EntState {
     #[serde(default)]
     pub follow: Option<super::world::Following>,
     pub spin: Vec3,
+    #[serde(default)]
+    pub platform: Option<super::platforms::Platform>,
     pub bound: Option<(usize, Vec3)>,
     #[serde(default)]
     pub bound_turn: Option<Quat>,
@@ -293,6 +295,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 pending_speed: e.pending_speed,
                 follow: e.follow,
                 spin: e.spin,
+                platform: e.platform.clone(),
                 bound: e.bound,
                 bound_turn: Some(e.bound_turn),
                 bound_bone: e.bound_bone.clone(),
@@ -494,6 +497,10 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.pending_speed = state.pending_speed;
         e.follow = state.follow;
         e.spin = state.spin;
+        // A save from before platforms moved has it at rest, as its map gives it.
+        if state.platform.is_some() {
+            e.platform.clone_from(&state.platform);
+        }
         e.bound = state.bound;
         e.bound_turn = state.bound_turn.unwrap_or(Quat::IDENTITY);
         e.bound_bone.clone_from(&state.bound_bone);

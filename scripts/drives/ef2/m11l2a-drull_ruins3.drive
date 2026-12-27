@@ -25,9 +25,14 @@ go 700 -1530
 wait 0.4
 # Firm ground: see to the rifles first
 wary
-go 780 -1486
+go 735 -1500
 wait 1
 wary 0
+# Slowly off the step at x 775: a run off it goes over the island's end
+go 752 -1488
+wait 0.4
+go 774 -1487
+wait 0.5
 go 780 -1484
 wait 0.4
 # A few steps' run first: there's little speed to gain in the air

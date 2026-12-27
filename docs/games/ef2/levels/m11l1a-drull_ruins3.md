@@ -73,7 +73,8 @@ air-strike view modes (`globalLoadout_m11l1a_drull_ruins3`).
 - `scripts/drives/ef2/m11l1a-drull_ruins3.drive` plays the whole level through the real game loop, 2 of 4 plays with a
   player who can die: the opening, the barricade shot open, Korban's scene, the western ridge, the elite quadruped's
   hall, the cave door shot open, both waves of the last arena, the commander, and on to `m11l2a`.
-- **The way.** Two platforms over the lava sink under the player (`func_sinkobject`); jump onto the first from the
+- **The way.** Two platforms over the lava sink under the player (`func_sinkobject`), slowly at first (some 7 units in the first
+  half second, 110 in three), and stay where they are left; jump onto the first from the
   ledge to its north. The cave door, once shot open, keeps one of its two leaves: the way through is on the left (its
   script removes only `caveDoors`, not `caveDoors0`).
 - **The last arena.** The second wave ends only when the grenadier in tower 6 at (5892, -1860, 528) is dead; they can be hit

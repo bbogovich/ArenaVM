@@ -243,7 +243,11 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): a door that toggles (`spawnflags` 32), fired a second time, closes. m8l1b lowers the
   pit's stairs as it starts and raises them once the leviathans are dead; they stayed down, so the level could not
   be finished.
-- `func_fulcrum` platforms (m9l1b's floating crates, m11l2a's rocks) are solid but don't tip under weight.
+- Fixed (December 2026): `func_fulcrum` platforms (m9l1b's floating crates, m11l2a's rocks) tip towards the player
+  and right themselves, and `func_sinkobject` platforms (m11l1a) sink faster the longer the player stands on them.
+  Both stood still. How they move is read from gamex86.dll (`script/platforms.rs`). Assumed: only the player's weight
+  counts, and a sinking platform is pushed 60 times a second, as the original pushes it once per player move.
+- Fixed (December 2026): a platform going down no longer takes the player into rock beside it, where they stuck fast.
 - Two recorded routes meant for a player who can die don't get through reliably: `m4l1a` (the lurkers that burst
   beside the player, its steam vents, the chewers' explosions and its air running out) and `m1l3` (the boss). Both end
   the same way on builds from before the changes below. m4l1a finishes with `ARENAVM_GOD=1`; a player who can die, and
