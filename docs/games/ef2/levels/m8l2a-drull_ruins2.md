@@ -79,8 +79,8 @@ to `m8l2b-drull_ruins2`.
   not a play-through): one trigger was visited, then the check stopped at 45 s with 29 triggers
   left and 12 threads waiting, all of them the background alien launchers. That was before the
   branching dialogue worked.
-- Other commands not yet implemented here: `not_allowed_to_kill` (both on Krindo),
-  `putawayweapon`, `disableuseweapon`, `turntowardsentity`. The trace also reports 31 commands aimed at
+- `not_allowed_to_kill` (both on Krindo) is left out: the level's own script already fails the mission
+  when Krindo dies. Not checked again since: `putawayweapon`, `disableuseweapon`, `turntowardsentity`. The trace also reports 31 commands aimed at
   entities the map does not have; which ones was not checked.
 
 ## Sources

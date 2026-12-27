@@ -196,6 +196,8 @@ const TWITCH_WAIT: f32 = 2.5;
 
 /// The key a character's `sethatemodifier` is kept under.
 pub const HATE: &str = "arenavm_hate";
+/// And its `setTargetType`: what it may choose as an enemy.
+pub const TARGETS: &str = "arenavm_targets";
 
 #[derive(Default)]
 pub struct Brain {
@@ -599,7 +601,15 @@ impl Context<'_> {
         !e.removed && !e.hidden && e.actor.as_ref().is_none_or(|a| a.health > 0.)
     }
     fn is_enemy_of_mine(&self, other: usize) -> bool {
-        hostile(self.world, &self.actor.actor_type, other)
+        // `setTargetType`: 0 anyone, 1 the player alone, 2 characters alone, 4 nothing alive, only
+        // level interaction triggers (gamex86.dll `0x1010f054`).
+        let allowed = match self.world.ents[self.id].keys.get(TARGETS).and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(0.) as i32 {
+            0 => true,
+            1 => other == self.world.player,
+            2 => other != self.world.player,
+            _ => false,
+        };
+        allowed && hostile(self.world, &self.actor.actor_type, other)
     }
     fn look_round(&mut self) {
         if let Some(enemy) = self.brain.enemy {

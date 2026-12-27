@@ -2912,6 +2912,11 @@ impl Binding<'_> {
                 self.world.hate_changes += 1;
                 return done;
             }
+            "settargettype" => {
+                self.world.ents[id].keys.insert(super::brain::TARGETS.into(), float(a).to_string());
+                self.world.hate_changes += 1;
+                return done;
+            }
             // A blow all round it, from a script (m6's flyers as they crash).
             "doradiusdamage" => {
                 let harm = super::quake::Harm { at: self.world.ents[id].origin, by: Some(id), damage: float(a), radius: float(args.get(2)), means: text(args.get(1)).to_ascii_lowercase(), flat: false };

@@ -239,6 +239,9 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
             "sethatemodifier" if !world.restoring => {
                 world.ents[id].keys.insert(super::brain::HATE.into(), args.first().cloned().unwrap_or_default());
             }
+            "settargettype" if !world.restoring => {
+                world.ents[id].keys.insert(super::brain::TARGETS.into(), args.first().cloned().unwrap_or_default());
+            }
             other => {
                 actor.flag_command(other, args);
             }
@@ -4269,6 +4272,26 @@ mod tests {
         w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = None;
         run(&mut w, &mut assets, Some(&solid), 0.5);
         assert_eq!(enemy(&w), None);
+    }
+
+    /// m11's rebel snipers go for the player and leave the teammates alone.
+    #[test]
+    fn a_target_type_limits_whom_a_character_takes_on() {
+        for (kind, expect) in [(0., "friend"), (1., "player"), (2., "friend"), (4., "nobody")] {
+            let (mut w, mut assets) = world();
+            let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some("state START\n{\n}\n"));
+            let friend = cast(&mut w, &mut assets, &[("idle", 4)], "teammate", None);
+            let player = w.player;
+            w.ents[player].origin = vec3(300., 60., 10.);
+            w.ents[friend].origin = vec3(200., 0., 10.);
+            w.ents[friend].actor.as_mut().unwrap().health = 100.;
+            w.ents[friend].name = "friend".into();
+            Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "settargettype", &[Value::Float(kind)]);
+            run(&mut w, &mut assets, Some(&Solid::fixture(&[])), 0.5);
+            let enemy = w.ents[id].actor.as_ref().unwrap().brain.as_ref().unwrap().enemy;
+            let who = if enemy == Some(player) { "player" } else if enemy == Some(friend) { "friend" } else { "nobody" };
+            assert_eq!(who, expect, "type {kind}");
+        }
     }
 
     #[test]
