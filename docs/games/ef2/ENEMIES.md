@@ -168,12 +168,12 @@ is left out, because holding is what it means.
 | `Crus` | Cruiser turret | — | — | Nothing missing by name. |
 | `Quad` | Quadrupeds | — | — | |
 | `Pred` | Stalker, crate monster | — | — | |
-| `Cmdr` | Commander | `leaptoenemy` | — | No leaps. |
+| `Cmdr` | Commander | — | — | |
 | `Crab` | Crab | — | — | |
 | `CrbBos` | Crab boss (secret2) | — | — | |
 | `Snak` | Snake boss | — | — | Nothing missing by name; its flame attacks are clip effects, which don't run. |
 | `BugMal`, `BugFem`, `BugQen` | Bugs | — | — | |
-| `BugNrm`, `BugExp` | Small bugs | `leaptoenemy` | — | Small bugs never leap at the player. |
+| `BugNrm`, `BugExp` | Small bugs | — | — | |
 | `Levi` | Leviathan | — | — | |
 | `IdrM6` | M6 Idryll | — | `ENEMY_CAN_SEE_CURRENT_NODE` | No cover. |
 | `IdrM8` | M8 Idryll | — | — | The raised shield stops hits from the front until its armour is gone (December 2026, seen in m8l1a); the shatter isn't watched. |

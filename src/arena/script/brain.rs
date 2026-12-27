@@ -684,8 +684,11 @@ impl Context<'_> {
         }
     }
     fn enter(&mut self, master: bool, map: Rc<StateMap>, name: &str) {
-        // A machine with no START begins at its first state.
-        let Some(state) = map.find(name).or_else(|| (name == "START" && !map.states.is_empty()).then_some(0)) else {
+        // `masterstatemap` begins at START and `statemap` at IDLE (gamex86.dll `0x100c73f8`,
+        // `0x100c6b24`). Only `statemap`'s have no START: the small bugs, one of them with a first
+        // state, SCRIPTED, that has no way out, and m8's cannon.
+        let first = |map: &StateMap| map.find("IDLE").or((!map.states.is_empty()).then_some(0));
+        let Some(state) = map.find(name).or_else(|| (name == "START").then(|| first(&map)).flatten()) else {
             let path = self.actor.statemap.clone();
             *self.world.unknown.entry(format!("ai: no state {name} ({path})")).or_default() += 1;
             return;
@@ -700,6 +703,9 @@ impl Context<'_> {
             let at = self.world.ents[self.id].origin;
             println!("state {now:7.2} {} {} {name} at {:.0} {:.0} {:.0}", self.world.ents[self.id].name, if master { "master" } else { "package" }, at.x, at.y, at.z);
         }
+        // A machine with no START is a `statemap`: the character has no packages, so it runs the
+        // behaviours itself, and each new state ends the last one's.
+        let acts = !master || map.find("START").is_none();
         let layer = Layer { map, state, entered: now, limit, left: false };
         self.brain.other_died = false;
         // Kept, one stray shot would count again at every look and turn a teammate on the player
@@ -713,6 +719,8 @@ impl Context<'_> {
             self.brain.master = Some(layer);
         } else {
             self.brain.package = Some(layer);
+        }
+        if acts {
             self.brain.pain.felt();
             self.brain.attacked = false;
         }
@@ -720,7 +728,7 @@ impl Context<'_> {
         // (A walk a script gave is not careful, and goes on.)
         let mut leftover = None;
         let drift = self.actor.drift;
-        if !master {
+        if acts {
             self.brain.result = None;
             self.brain.torso_result = None;
             self.brain.behavior = None;
@@ -1210,7 +1218,25 @@ impl Context<'_> {
             "usealarm" => self.start_node_errand("alarm", &clip),
             // Its argument isn't read: it always walks (gamex86.dll `0x1017ccf8`).
             "hibernate" => self.start_node_errand("hibernate", "walk"),
-            "leaptoenemy" => {}
+            // `LeapToEnemy ( angle )`: lobbed at where its enemy stands now, going up at that many
+            // degrees; an angle that never gets there throws it nowhere (gamex86.dll: Begin
+            // `0x10145fc0`, the Jump it steers by `0x10116188`, the arc `0x10211790`). It plays
+            // `jump`, unless its state names a clip (assumed: the small bugs' bites on the way).
+            "leaptoenemy" => {
+                let from = self.world.ents[self.id].origin;
+                let named = self.brain.package.as_ref().or(self.brain.master.as_ref()).is_some_and(|l| !l.map.states[l.state].legs.is_empty());
+                match self.enemy_point() {
+                    Some(to) => {
+                        self.face(to);
+                        self.actor.walk = None;
+                        self.actor.thrown = super::arsenal::lob(from, to, number(0, 45.), super::arsenal::falling(self.world)).map(|w| w.0);
+                        if !named {
+                            self.actor.play(self.assets, "jump", false);
+                        }
+                    }
+                    None => self.brain.result = Some(false),
+                }
+            }
             other => self.counted("behavior", other),
         }
         self.brain.behavior = Some(Running { call, start: now, moving, work: None });
@@ -1609,6 +1635,22 @@ impl Context<'_> {
                                 self.actor.rest(self.assets);
                                 self.brain.result = Some(true);
                             }
+                        }
+                    }
+                    // In the air it goes over to `fall`; down again it plays `land`, and that's
+                    // the end of it (`0x103115d0`).
+                    "leaptoenemy" => {
+                        let (clip, over) = self.actor.body.as_ref().map_or((String::new(), true), |t| (t.name.clone(), t.done()));
+                        if self.actor.thrown.is_some() {
+                            if clip == "jump" && over {
+                                self.actor.play(self.assets, "fall", true);
+                            }
+                        } else if clip == "land" {
+                            if over {
+                                self.brain.result = Some(true);
+                            }
+                        } else if now > start && !(matches!(clip.as_str(), "jump" | "fall") && self.actor.play(self.assets, "land", false)) {
+                            self.brain.result = Some(true);
                         }
                     }
                     "holdposition" => self.hold_position(),

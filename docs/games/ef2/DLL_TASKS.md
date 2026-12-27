@@ -236,8 +236,10 @@ Class at `0x1003e34c`, Evaluate `0x1003e2ec` (a 9-way state table at `0x104f7570
     that way is blocked it tries 80 to 90, then 120 to 130. Side 0 turns these to its right.
   - It fails after three checks in a row within 1.5 units of one place (`0x10170368`).
   - Assumed: the trace's length (64), and that a side-stepping clip faces the target.
-- **`LeapToEnemy ( n )`** (3 uses; class at `0x1015d9b0`). Arg 1 is a float (`+0x8c`). Its use was
-  not read (*Open*).
+- **`LeapToEnemy ( angle )`** (3 uses; created at `0x10145f1c`, Begin `0x10145fc0`). *Read:* it steers by the
+  DLL's `Jump`: a lob at where the enemy stands now, up at `angle` degrees (`0x10116188`, solved by `0x10211790`;
+  no throw when that angle can't get there). `jump`, `fall` in the air and `land` play, and it ends once down
+  (`0x103115d0`). **Done (December 2026).**
 - **`GotoHelperNodeNearestEnemy ( "combat" , "walk" , 9090 )`** (3, Borg boss).
   - Finds the node of the given type nearest the enemy within arg 3 (`0x102472a8` / `0x10247c08`
     are called with `+0x90`), and walks there with the clip.
@@ -445,7 +447,6 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
 - **Behaviour details.**
   - Sidestep length in `MoveFromConeOfFire` (ArenaVM's 96 stays an assumption).
   - Teammates' 40-unit stop distance (no DLL source found).
-  - `LeapToEnemy`'s argument.
   - `AnimatedTeleportToPosition`'s position naming.
   - `WatchEntity`'s argument 5 (a clip for turning, *Derived*).
 - **`allowfall`** is read by the walk test (`0x101172dc`): a step may go down 33 units, or 1,000 with

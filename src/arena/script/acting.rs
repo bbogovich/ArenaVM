@@ -1505,6 +1505,9 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
         };
         let velocity = velocity - Vec3::Z * crate::movement::GRAVITY * dt;
         let to = origin + velocity * dt;
+        // It bumps into the player rather than coming down inside them.
+        let velocity = if crowds(origin, to, world.stance(world.player)) { velocity.with_x(0.).with_y(0.) } else { velocity };
+        let to = origin + velocity * dt;
         let trace = solid.sweep(origin + center, to + center, half);
         let mut next = Some(velocity);
         if trace.start_solid {
@@ -4201,6 +4204,40 @@ mod tests {
         assert_eq!(master_state(&w, id), "SCRIPTED");
         run(&mut w, &mut assets, Some(&solid), 1.);
         assert_eq!(master_state(&w, id), "FIGHT");
+    }
+
+    /// The small bugs of m5 stood still for good: their machine has no START, and its first state no way out.
+    #[test]
+    fn a_machine_without_a_start_begins_at_idle() {
+        let (mut w, mut assets) = world();
+        let map = "state SCRIPTED\n{\n}\nstate IDLE\n{\n states\n {\n FIGHT : default\n }\n}\nstate FIGHT\n{\n}\n";
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(map));
+        let solid = Solid::fixture(&[]);
+        run(&mut w, &mut assets, Some(&solid), 0.5);
+        assert_eq!(master_state(&w, id), "FIGHT");
+    }
+
+    /// m5's small bugs jump at the player, come down beside them, and are done once down.
+    #[test]
+    fn a_character_leaps_at_its_enemy_and_lands_short_of_the_player() {
+        let (mut w, mut assets) = world();
+        let map = "state IDLE\n{\n behavior LeapToEnemy ( 65 )\n states\n {\n DONE : BEHAVIOR_DONE\n }\n}\nstate DONE\n{\n}\n";
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(map));
+        w.ents[w.player].origin = w.ents[id].origin + vec3(120., 0., 0.);
+        let player = w.player;
+        w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = Some(player);
+        let solid = Solid::fixture(&[(vec3(-500., -500., -100.), vec3(500., 500., 0.))]);
+        let start = w.ents[id].origin;
+        let mut top = start.z;
+        for _ in 0..60 {
+            run(&mut w, &mut assets, Some(&solid), 0.051);
+            top = top.max(w.ents[id].origin.z);
+        }
+        let end = w.ents[id].origin;
+        assert!(top > start.z + 30., "never left the ground: {top}");
+        assert!(end.x > start.x + 60., "went nowhere: {end:?}");
+        assert!(end.distance(w.ents[player].origin) > 20., "came down in the player: {end:?}");
+        assert_eq!(master_state(&w, id), "DONE");
     }
 
     #[test]

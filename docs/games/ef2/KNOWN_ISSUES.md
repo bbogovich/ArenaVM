@@ -596,8 +596,12 @@ Each level note has its own status section with what its staged check showed.
   for the person-sized box every character moved in, and hung there. Characters now have the height their
   definition gives them, up to a person's. The duct the player then takes was impassable too: the crouched body was
   54 tall (a guess) and is 49 in the original, which just clears its ramp.
-- Open: the original's player is 22 wide to each side (gamex86.dll `0x10189600`), ArenaVM's 15, so gaps the original
-  doesn't let the player through are open here. Not changed yet: every recorded route needs replaying with it.
+- Fixed (December 2026): the player was 15 wide to each side and square. As in the original it is now round and 22 to
+  each side (gamex86.dll `0x10189600`), so gaps the original keeps shut are shut here too.
+- Fixed (December 2026): m5's small bugs stood still for good. Their state machine has no `START`, and they began at
+  its first state, `SCRIPTED`, which has no way out; `statemap`'s machines begin at `IDLE` (`0x100c6b24`). They, the
+  explosive ones and the commander also never leapt: `LeapToEnemy` did nothing. It now lobs them at their enemy.
+  Assumed: a leap keeps the clip its state names, so small bugs bite on the way.
 - Fixed (December 2026): Use did nothing to a thing a script had hidden, so the player's half of m7l1a's two-person
   power switch never worked. Hidden things that are still solid now answer it, as they do shots.
 - Fixed (December 2026): a doorway whose second leaf has no name opened by half (m7l2a's junkyard, m10l1, m10l2a,
