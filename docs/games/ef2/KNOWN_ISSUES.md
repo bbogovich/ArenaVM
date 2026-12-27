@@ -437,6 +437,9 @@ Each level note has its own status section with what its staged check showed.
   (`becomeModBarInSkill`). Holding the tricorder on it for 2 seconds does it there, as in the original.
 - Fixed (December 2026): `setTargetType` was ignored. The bug queen, m9's knife Nausicaans and m11's rebel grenadiers
   and snipers now take on the player alone, and m9l1a's Gonzales nobody (gamex86.dll `0x1010f054`).
+- Fixed (December 2026): characters fought from the nearest spot in a straight line, even the one they stood on
+  or one a teammate held, and took cover where the enemy could see them. In m5l1b Chell could keep choosing
+  a spot with no shot at the bug queen. They now choose as the original does (DLL_TASKS.md, "Fighting nodes").
 - Left out, as nothing shows in play: `not_allowed_to_kill` (fails the mission when the player kills Krindo, whose
   `killthread` does that already), `scriptSlave_explode` (one point of harm behind m3l1a's secret wall) and
   `setEnemyTargeted` (a targeting look, set on m11l1a's snipers 0.1 s before they die).

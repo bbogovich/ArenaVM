@@ -565,7 +565,9 @@ test (`#[path]`), because they need its private parts.
 - A character's state machine's `groupattack` gives its enemy to everyone in its group
   (`setgroupid`) who has none, and they keep it while it lives, out of sight or not. A character
   with a node id (`setnodeid`, from the map or a script) uses only helper nodes with that `nodeid`
-  or none (inferred from the maps, which give each placed character its own set of combat nodes).
+  or none, and one without an id only those with none. Of the combat or cover nodes in range it takes
+  the free one with the shortest walk, 96 units or more from the player, and never the one it holds;
+  a cover node must be hidden from its enemy (gamex86.dll `0x100f8fac`, `0x100f8ae8`).
 - Characters hear shots, cries of pain, deaths and projectile hits up to 1,500 units off, unless a
   closed door between two of the map's areas keeps the noise out (gamex86.dll `0x10218118`). A
   noise by an enemy they can see or reach makes it their enemy; `NOISE_HEARD` and the `Investigate`, `UseAlarm`

@@ -36,8 +36,18 @@ pub struct Node {
     pub exit_thread: String,
     /// What it gives cover behind (`setcovertype`): `crate`, `wall` or empty.
     pub cover: String,
+    /// How near a character must be to consider it, in place of the range asked for
+    /// (`activationrange`); 0 when unset.
+    pub activation: f32,
     /// What a custom node is for (`setcustomtype`): `alarm`, `hibernate`, `lift`, `idle`...
     pub custom: String,
+}
+
+/// What a character looks for in a node to fight from.
+pub struct Search {
+    pub kind: u32,
+    pub range: f32,
+    pub node_id: i32,
 }
 
 #[derive(Default)]
@@ -91,6 +101,7 @@ impl Nav {
                 cover: lookup("setcovertype").unwrap_or_default().to_ascii_lowercase(),
                 anim: lookup("setnodeanim").unwrap_or_default().to_ascii_lowercase(),
                 angle: lookup("angle").and_then(|v| v.parse().ok()),
+                activation: lookup("activationrange").and_then(|v| v.parse().ok()).unwrap_or(0.),
                 priority: lookup("priority").and_then(|v| v.parse().ok()).unwrap_or(0),
                 wait: lookup("wait").and_then(|v| v.parse().ok()).unwrap_or(0.),
                 wait_for_anim: lookup("waitforanim").is_some_and(|v| v.trim() != "0"),
@@ -242,20 +253,62 @@ impl Nav {
         }
         Some(path)
     }
-    /// The nearest free helper node of a kind within range. Work nodes are those with an animation.
-    /// The nearest helper node of a kind within range that no one else holds. A character given
-    /// a node id (`setnodeid`) uses only nodes with that id or none: maps give each character its
-    /// own set this way (inferred from the maps; ent-training_weap1's six each have theirs).
+    /// The nearest helper node of a kind within range that no one else holds. Work nodes are those
+    /// with an animation. A node with an id is only for characters given that id (`setnodeid`),
+    /// and one without is for anyone (gamex86.dll `0x102443b8`).
     pub fn helper(&self, p: Vec3, range: f32, kind: u32, work: bool, who: usize, node_id: i32) -> Option<usize> {
         self.nodes
             .iter()
             .enumerate()
             .filter(|(_, n)| n.helper && n.origin.distance(p) <= range)
-            .filter(|(_, n)| node_id == 0 || n.id == 0 || n.id == node_id)
+            .filter(|(_, n)| n.id == 0 || n.id == node_id)
             .filter(|(_, n)| if work { !n.anim.is_empty() } else { n.flags & kind != 0 })
             .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
             .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
             .map(|(i, _)| i)
+    }
+    /// A node to fight from (gamex86.dll `0x102443b8`, and `0x102468c4` for cover): the one with the
+    /// shortest walk to it, of those within range (or the node's own `activationrange`) that no one
+    /// holds, `who` included, and that `fits`. It is held for `who`, and the last one let go.
+    pub fn fighting_node(&mut self, solid: &Solid, from: Vec3, search: &Search, who: usize, fits: impl Fn(Vec3) -> bool) -> Option<usize> {
+        let mut near = (0..self.nodes.len())
+            .filter_map(|i| {
+                let n = &self.nodes[i];
+                let far = n.origin.distance(from);
+                let range = if n.activation > 0. { n.activation } else { search.range };
+                let free = !self.reserved.contains_key(&i);
+                (n.helper && n.flags & search.kind != 0 && (n.id == 0 || n.id == search.node_id) && far < range && free).then_some((far, i))
+            })
+            .collect::<Vec<_>>();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut best: Option<(f32, usize)> = None;
+        for (far, i) in near {
+            // No walk is shorter than the straight line.
+            if best.is_some_and(|(b, _)| far >= b) {
+                break;
+            }
+            let to = self.nodes[i].origin;
+            if !fits(to) {
+                continue;
+            }
+            let Some(way) = self.route(solid, from, to) else { continue };
+            let walk = way.iter().fold((0., from), |(sum, at), p| (sum + at.distance(*p), *p)).0;
+            if best.is_none_or(|(b, _)| walk < b) {
+                best = Some((walk, i));
+            }
+        }
+        best.map(|(_, i)| {
+            self.hold(i, who);
+            i
+        })
+    }
+    /// Keeps a node for a character, which lets go of any other.
+    pub fn hold(&mut self, node: usize, who: usize) {
+        self.release(who);
+        self.reserved.insert(node, who);
+    }
+    pub fn release(&mut self, who: usize) {
+        self.reserved.retain(|_, holder| *holder != who);
     }
     /// The nearest free helper node of a custom type (`setcustomtype`), as `helper` finds others.
     pub fn custom(&self, p: Vec3, range: f32, custom: &str, who: usize, node_id: i32) -> Option<usize> {
@@ -263,7 +316,7 @@ impl Nav {
             .iter()
             .enumerate()
             .filter(|(_, n)| n.helper && n.custom.eq_ignore_ascii_case(custom) && n.origin.distance(p) <= range)
-            .filter(|(_, n)| node_id == 0 || n.id == 0 || n.id == node_id)
+            .filter(|(_, n)| n.id == 0 || n.id == node_id)
             .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
             .min_by(|a, b| a.1.origin.distance_squared(p).total_cmp(&b.1.origin.distance_squared(p)))
             .map(|(i, _)| i)
@@ -279,8 +332,7 @@ impl Nav {
             .filter(|(i, _)| self.reserved.get(i).is_none_or(|holder| *holder == who))
             .min_by_key(|(i, n)| (self.reserved.get(i) != Some(&who), n.priority))
             .map(|(i, _)| i)?;
-        self.reserved.retain(|_, holder| *holder != who);
-        self.reserved.insert(found, who);
+        self.hold(found, who);
         Some(found)
     }
     /// Parts two named nodes, both ways, or lets them be joined again if the way between them is
@@ -348,11 +400,28 @@ mod tests {
     }
 
     #[test]
+    fn a_fighter_takes_the_shortest_walk_and_never_its_own_spot_again() {
+        let spot = |x: &str, more: &[(&str, &str)]| {
+            let origin = format!("{x} 0 0");
+            entity(&[&[("classname", "info_helpernode"), ("origin", origin.as_str()), ("spawnflags", "128")], more].concat())
+        };
+        let mut nav = Nav::from_entities(&[spot("100", &[]), spot("-150", &[]), spot("50", &[("nodeid", "3")]), spot("-60", &[("activationrange", "40")])]);
+        let solid = Solid::fixture(&[]);
+        let search = Search { kind: kind::COMBAT, range: 512., node_id: 0 };
+        assert_eq!(nav.fighting_node(&solid, Vec3::ZERO, &search, 7, |_| true), Some(0));
+        assert_eq!(nav.fighting_node(&solid, Vec3::ZERO, &search, 7, |_| true), Some(1), "somewhere new");
+        assert_eq!(nav.fighting_node(&solid, Vec3::ZERO, &search, 8, |p| p.x < 0.), None, "the other holds it");
+        assert_eq!(nav.fighting_node(&solid, Vec3::ZERO, &search, 7, |_| true), Some(0), "it let go of the first");
+        assert_eq!(nav.fighting_node(&solid, Vec3::ZERO, &Search { node_id: 3, ..search }, 9, |_| true), Some(2), "its id");
+    }
+
+    #[test]
     fn helpers_are_chosen_by_kind_range_and_who_holds_them() {
         let mut nav = sample();
         assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1, 0), Some(1));
         assert_eq!(nav.helper(Vec3::ZERO, 50., kind::PATROL, false, 1, 0), None, "out of range");
-        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 0), Some(2));
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 7), Some(2));
+        assert_eq!(nav.helper(Vec3::ZERO, 200., 0, true, 1, 0), None, "it has an id, the character none");
         nav.reserved.insert(1, 9);
         assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 1, 0), None, "held by another");
         assert_eq!(nav.helper(Vec3::ZERO, 200., kind::PATROL, false, 9, 0), Some(1), "its own");

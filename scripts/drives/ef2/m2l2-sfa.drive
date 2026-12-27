@@ -2,8 +2,11 @@
 # The lift down, the first hallway fight and the second wave, Korban's vent, the flame-jet shaft,
 # the barracks junction panel and its spawn waves, the second lift, the great hall's waves, the
 # end of the simulation and Picard's scene (skipped). No god mode.
+# With a player who can die: 6 of 8 on the original's choice of fighting spots (27 December 2026),
+# 0 of 4 without the health console, the dodging and the longer gap in the second flame jet.
 free
 wait 16
+dodge 96
 go 3488 -880
 go 3488 -800
 go 3488 -360
@@ -30,6 +33,7 @@ report 14
 go 3498 -520
 wait 12
 report 14
+dodge 0
 go 3600 -420 crouch
 go 3738 -426 crouch
 # The vent: three flame jets on cycles of their own, each crossed crouching as it dies down.
@@ -37,6 +41,9 @@ go 3920 -420 crouch
 go 3920 -290 crouch
 off triggerVentShaft1_FirePuzzle1_Hurt
 go 3920 -58 crouch
+# The second goes out twice for a second only, then for four.
+off triggerVentShaft1_FirePuzzle2_Hurt
+wait 0.5
 off triggerVentShaft1_FirePuzzle2_Hurt
 go 3920 214 crouch
 off triggerVentShaft1_FirePuzzle3_Hurt
@@ -92,6 +99,12 @@ fire 5
 report 40
 go 3068 1752
 fire 3
+# The health console on the upper floor
+go 3029 1646
+wait 0.3
+face 3029 1600 287
+hold 8
+go 3068 1752
 # The lift comes up with four Romulans once the wave is dead.
 go 3102 1796
 wait 3
@@ -105,7 +118,10 @@ fire 4
 report 40
 go 2690 1752
 go 2656 1760
+dodge 96
+wary
 wait 25
+wary 0
 report 40
 go 2400 1760
 fire 4

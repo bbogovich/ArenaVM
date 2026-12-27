@@ -12,6 +12,8 @@
 # the west corridor, into the hall far enough to set off its collapse (which blows the side door
 # open), through the side door and the quarters to the north corridor, and round to the bridge,
 # whose scene ends the level (to ent-deck1_bridge).
+# With a player who can die: 7 of 8 on the original's choice of fighting spots (27 December 2026), 0 of 4 before
+# it stopped to fight and dodge in the last halls.
 wait 2
 weapon 3
 go 70 -170
@@ -180,6 +182,8 @@ use
 wait 1
 go -1720 752
 fire 1
+wary
+dodge 96
 go -1864 800
 go -2344 816
 fire 2
@@ -214,9 +218,11 @@ go -1652 2540
 fire 3
 go -1580 2700
 go -1580 2760
+wary 0
 wait 1
 use
 go -1580 2830
+wary
 fire 2
 go -1680 2880
 fire 1

@@ -4,7 +4,7 @@ use super::acting::Weapon;
 use super::arsenal::ray_box;
 use super::world::{Event, World};
 use crate::arena::actors::fsm::{Call, Cond, Rule, StateMap};
-use crate::arena::actors::nav::{kind, Nav};
+use crate::arena::actors::nav::{kind, Nav, Search};
 use crate::arena::actors::rig::travel;
 use crate::arena::actors::{Actor, Drift, Walk};
 use crate::assets::Assets;
@@ -194,6 +194,10 @@ struct Holding {
 const HOLD_TIME: f32 = 2.5;
 const TWITCH_WAIT: f32 = 2.5;
 
+/// How far from the player a node to fight from is, at least, and how much of the line from cover
+/// to the enemy may be clear (gamex86.dll `0x10507310`, `0x10540408`).
+const FROM_PLAYER: f32 = 96.;
+const COVERED: f32 = 0.9;
 /// The key a character's `sethatemodifier` is kept under.
 pub const HATE: &str = "arenavm_hate";
 /// And its `setTargetType`: what it may choose as an enemy.
@@ -905,9 +909,10 @@ impl Context<'_> {
                     _ => None,
                 };
             }
+            "unreservecurrenthelpernode" => self.world.nav.release(self.id),
             // Bookkeeping that nothing else reads yet; they change nothing a player would see.
             "incontext" => super::talk::remark(self.world, self.assets, self.id, self.actor, a),
-            "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "unreservecurrenthelpernode" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
+            "setposturestate" | "printmessage" | "saveofflasthitbone" | "setheadwatchmaxdistance" | "archetype" | "resistance" | "removeresistance" | "noshadow" | "shadow" | "weaponanimon" => {}
             other => {
                 if !self.actor.flag_command(other, &call.args) {
                     self.counted("command", other);
@@ -1999,6 +2004,55 @@ impl Context<'_> {
         }
         found.is_some()
     }
+    /// `VALID_COMBAT_NODE_IN_RANGE ( range , from player )` (gamex86.dll `0x100f8fac`): the node its
+    /// present one points to, or else the free one with the shortest walk; it needs no view of the
+    /// enemy. With none it has no node.
+    fn combat_node(&mut self, range: f32, from_player: f32) -> bool {
+        let nav = &self.world.nav;
+        let next = self.brain.node.and_then(|n| nav.by_name(&nav.nodes[n].target));
+        if let Some(next) = next.filter(|&n| nav.nodes[n].helper && nav.nodes[n].flags & kind::COMBAT != 0) {
+            self.world.nav.hold(next, self.id);
+            self.brain.node = Some(next);
+            return true;
+        }
+        self.brain.node = self.fighting_node(kind::COMBAT, range, from_player, |_| true);
+        if self.brain.node.is_none() {
+            self.world.nav.release(self.id);
+        }
+        self.brain.node.is_some()
+    }
+    /// `VALID_COVER_NODE_IN_RANGE ( range , from enemy , from player )` (`0x100f8ae8`): one that
+    /// something hides from its enemy. With none it keeps the node it has.
+    fn cover_node(&mut self, range: f32, from_enemy: f32, from_player: f32) -> bool {
+        let (Some(enemy), Some(solid)) = (self.brain.enemy, self.solid) else { return false };
+        let foe = self.world.stance(enemy);
+        let eye = foe + if enemy == self.world.player { TARGET_TOP } else { TARGET_MIDDLE };
+        let found = self.fighting_node(kind::COVER, range, from_player, |p| {
+            let trace = solid.shot_sweep(p, eye, Vec3::ZERO);
+            foe.distance(p) >= from_enemy && (trace.start_solid || trace.fraction <= COVERED)
+        });
+        if found.is_some() {
+            self.brain.node = found;
+        }
+        found.is_some()
+    }
+    fn fighting_node(&mut self, kind: u32, range: f32, from_player: f32, fits: impl Fn(Vec3) -> bool) -> Option<usize> {
+        let solid = self.solid?;
+        // `usefollowrangefornodes`: as far as it follows, and not quite so far for cover.
+        let range = if self.actor.flag("usefollowrangefornodes") {
+            let (far, near) = self.brain.follow_combat_range;
+            let follow = if self.brain.enemy.is_some() { far } else { near };
+            if kind == kind::COVER { follow * 0.85 } else { follow }
+        } else {
+            range
+        };
+        // The dead hold nothing (`0x100d6d30`), nor do the removed (assumed).
+        let ents = &self.world.ents;
+        self.world.nav.reserved.retain(|_, &mut who| ents.get(who).is_some_and(|e| !e.removed && e.actor.as_ref().is_some_and(|a| a.health > 0.)));
+        let search = Search { kind, range, node_id: self.node_id() };
+        let (from, player) = (self.world.ents[self.id].origin, self.world.stance(self.world.player));
+        self.world.nav.fighting_node(solid, from, &search, self.id, |p| player.distance(p) >= from_player && fits(p))
+    }
     /// Whether someone is aiming at it (`DefaultStrategos`, gamex86.dll `0x102d9410`): an aimer
     /// nearer than its cone distance (128 unless set) whose aim's yaw is within 5 degrees of the
     /// line to it. The first one found counts: `Some(true)` if that is the player and nearer than
@@ -2114,8 +2168,8 @@ impl Context<'_> {
             "STAGE" => self.brain.stage == number(0, 0.) as i32,
             "VALID_WORK_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), 0, true),
             "VALID_PATROL_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::PATROL, false),
-            "VALID_COMBAT_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COMBAT, false),
-            "VALID_COVER_NODE_IN_RANGE" => self.helper_in_range(number(0, 256.), kind::COVER, false),
+            "VALID_COMBAT_NODE_IN_RANGE" => self.combat_node(number(0, 256.), number(1, FROM_PLAYER)),
+            "VALID_COVER_NODE_IN_RANGE" => self.cover_node(number(0, 256.), number(1, 0.), number(2, FROM_PLAYER)),
             "VALID_CUSTOM_NODE_IN_RANGE" => self.custom_in_range(first.trim_matches('"'), number(1, 256.)),
             "CHECK_VAR_TIME_DIFFERENCE" => {
                 now - self.brain.vars.get(&first.to_ascii_lowercase()).copied().unwrap_or(0.) > number(1, 0.)

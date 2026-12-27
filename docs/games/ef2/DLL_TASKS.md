@@ -360,8 +360,26 @@ Class at `0x1003e34c`, Evaluate `0x1003e2ec` (a 9-way state table at `0x104f7570
     `followcombatrangemin` 256. The combat pair applies while the actor has an enemy.
   - The target is the follow target, defaulting to the player. "Out of range" is d ≥ range.
 - **`VALID_WORK_NODE_IN_RANGE`** (*Read*). It searches at most every 0.5–1.5 s and returns false
-  in between. Node type masks: work 2, patrol `0x10`. The cover, combat and custom masks and their
-  arguments are *Open*.
+  in between. Node type masks: work 2, patrol `0x10`. Combat is `0x80` and cover 8 (next
+  item); the custom condition's arguments are *Open*.
+- **Fighting nodes** (*Read*). `VALID_COMBAT_NODE_IN_RANGE(range, from player = 96)` (`0x100f8e4c`,
+  `0x100f8fac`) and `VALID_COVER_NODE_IN_RANGE(range, from enemy, from player = 96)` (`0x100f8ae8`,
+  `0x102468c4`).
+  - Combat: the node the present one's `target` names, if that is a combat node; else a search
+    (`0x102443b8`). With none found the present node is dropped. The enemy needn't be in view.
+  - Cover: needs an enemy, and a trace from the node to it that is blocked (fraction 0.9 or less).
+    With none found the present node is kept.
+  - A node qualifies if it has no `nodeid` or the character's own (`setnodeid`, 0 by default), lies
+    within its `activationrange` or else the range, is at least 96 from the player and isn't
+    reserved, the character's own present node included. The shortest walk wins.
+  - The flag `usefollowrangefornodes` puts `followcombatrange` in place of the range (times 0.85 for
+    cover); only Korban in m11l1a has it.
+  - Reserved is a flag on the node (`+0x120`), with no time limit here. It is cleared when its holder
+    takes another node (unless the condition's last argument is 0; no script passes it), is
+    `killed` (`0x100d6d30`), runs `unreservecurrenthelpernode`, or in some patrol and hibernate behaviours.
+    `walkto` and `ai_off` don't clear it: m4l1a's `cartDerail_chewer`, stopped by the script on the
+    way to a near node, passes that one over and runs to the next, by the player.
+  - *Assumed* in ArenaVM: a removed character holds no node.
 
 ### Assumed values
 
@@ -442,7 +460,7 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
 - **`LEFT_CLEAR`/`RIGHT_CLEAR`/`REAR_CLEAR` direction:** the actor's facing or its move direction.
 - **Flags and sounds.** What Sentient `+0x358` means (`INCOMING_MELEE_ATTACK`); what clears
   `noiseheard`, and how far sounds carry.
-- **Node conditions:** the masks and arguments of `VALID_COVER/COMBAT/CUSTOM_NODE_IN_RANGE`.
+- **Node conditions:** the arguments of `VALID_CUSTOM_NODE_IN_RANGE`.
 - **State-flag reset:** whether it belongs to the master layer or the behaviour-package layer.
 - **Behaviour details.**
   - Sidestep length in `MoveFromConeOfFire` (ArenaVM's 96 stays an assumption).
