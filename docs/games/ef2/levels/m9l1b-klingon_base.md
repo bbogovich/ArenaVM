@@ -6,7 +6,7 @@
 | Reached from | [`m9l1a-klingon_base`](m9l1a-klingon_base.md), arriving at the `info_player_start` named `m9l1a-to-m9l1b` (2208, 1504, 272) |
 | Leads to | [`m9l2-klingon_base`](m9l2-klingon_base.md), through the map's `trigger_changelevel` at (-1744, 1504, -776) with spawn spot `m9l1b-to-m9l2` |
 | Script | `maps/m9l1b-klingon_base.scr`, with global scripts for loadout, maths and accelerated movement |
-| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m9l1b-klingon_base.drive`, with a player who can die (2 of 6 plays, 27 December 2026). |
+| ArenaVM status | Plays through from start to exit by the recorded route `scripts/drives/ef2/m9l1b-klingon_base.drive`, with a player who can die (8 of 8 plays, 27 December 2026). |
 
 ## What happens
 
@@ -55,7 +55,9 @@ No secrets or golden starships in this map.
   westward on two floating crates (`func_fulcrum`, tops level with the floor), each a full running jump away;
   they tip under the player's weight, to 60 degrees at most, so there is no stopping on them. The
   route runs in line with the middle of both: a jump that has to turn in the air falls short of the second. The
-  gunman round the corner at (2280, 3768) is shot first, from (1960, 3660). The last wave's two rocket launchers together do 100
+  gunman round the corner at (2280, 3768) is shot first, from (1960, 3660). The
+  rocket launcher at the far end of the long hallway (`hallway_seq05_rocket1`) needs a rifle: from there the phaser
+  does nothing. The last wave's two rocket launchers together do 100
   damage, so the route runs along the south wall for the lift.
 - `--arena-visit-check m9l1b-klingon_base` (staged: the player is moved from trigger to trigger;
   not a play-through): `FollowOmag` was shown and all four Omag paths, the bridge collapse and

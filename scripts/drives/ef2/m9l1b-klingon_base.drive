@@ -1,6 +1,5 @@
 # m9l1b-klingon_base, to m9l2-klingon_base. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 6 since the crates tip (27 December 2026); all six crossed them. Three died to
-# the rocket launcher in the last hallway, and one stuck by the lift.
+# With a player who can die: 8 of 8 (27 December 2026).
 dodge 80
 wary
 wait 1
@@ -46,7 +45,7 @@ fell hallway_seq03_shotgun1 10
 wary 0
 dodge 0
 go 1960 3432
-go 1767 3432
+go 1780 3432
 leap 1430 3432
 # In line with the middle of both: a jump that has to turn falls short
 go 1510 3453
@@ -67,6 +66,8 @@ go 640 3520
 fire 6
 go 496 3520
 fire 5
+# A rifle for the long hallway: the phaser does nothing to the rocket launcher at its far end
+weapon 3
 go 250 3520
 fire 5
 go 100 3480
@@ -93,6 +94,9 @@ weapon 3
 go -1232 1780
 go -1700 1760
 go -2060 1745
+# The door shuts itself: no turning back to fight until through it
+wary 0
+dodge 0
 face -2072 1703 56
 use
 go -1984 1735
