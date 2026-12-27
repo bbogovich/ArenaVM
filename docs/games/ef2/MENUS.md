@@ -11,7 +11,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Screen | File | In ArenaVM |
 |---|---|---|
 | Main menu | `menu_main.urc` | Works. Shown at start-up with no level behind it |
-| New game | `menu_newgame.urc` | Works; starts `ent-training1`. The chosen skill level is not applied |
+| New game | `menu_newgame.urc` | Works; starts `ent-training1`. The chosen skill level scales the harm the player takes |
 | Game menu during play | `menu_ingame_singleplayer.urc` | Works; Esc or Start opens it and pauses the game |
 | Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | Show, but list saves in ArenaVM's own simple way. See [SAVES.md](SAVES.md) |
 | Controls | `menu_controls.urc` | Works: every command can be rebound. See [CONTROLS.md](CONTROLS.md) |
@@ -61,6 +61,7 @@ Other commands are accepted and ignored.
   (the starfield and ship behind the menus, the player on the controls screen). Each shader layer is
   drawn in turn and added layers blend by their brightness, so glows are approximate; models aren't
   lit. `visibilityProperty` isn't read, so the ship also shows behind the screens that include it.
-- The skill level isn't used.
+- The skill level scales the harm the player takes (`SkillLevel-PlayerDamage`: Easy 0.5, Normal 1, Hard 3, Very Hard 6)
+  and scripts can read it.
 
 Source: `src/arena/ui.rs`, `src/arena/viewer.rs`.

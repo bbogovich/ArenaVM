@@ -96,6 +96,10 @@ planned as more than one map and cut down to `m4l2b`.
   (2640, -3060). The engineer usually falls first, nearly all of it to the chewers' shots at 15 each; they are aimed
   there on purpose (`sethatemodifier( 20 )`), and ArenaVM picks targets by the game's own rule. On the way, use bullets
   in the lift's ambush: the shotgun hits the engineer too.
+- **Ammunition carried in.** Started by itself, the level leaves some 30 plasma for that fight; a player who comes from
+  `m4l1b` carries about 200. With 190 written into a copy of the save, the shotgun and side-steps won 3 of 8. Played on
+  from `m4l1b`, four of six reached this level, three of them the fight, and none won it (26 December 2026). Most fall
+  with ammunition left, so that isn't all of it. The level's harm is the game's own for Normal (1).
 - `--arena-visit-check m4l2b-attrexian_station` (staged, not a play-through) showed
   `RescueChiefEngineer` and stopped at 45 s with 8 triggers left. `cinematic_intro` was waiting on
   an entity (a stand-in's walk or a tram move); the tram scene alone holds about 40 s of waits.

@@ -1,6 +1,6 @@
 # m4l1b-attrexian_station played through the real game loop to m4l2b-attrexian_station:
 # ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m4l1b-attrexian_station.drive
-# With a player who can die: 8 of 8 (26 December 2026), 14 of 27 without the stop at the health console.
+# With a player who can die: 12 of 14 (26 December 2026), 14 of 27 without the stop at the health console.
 # The opening lift, the hallways, the control room's pod launch, the upper level round to the
 # command core, its four waves and the rescue scene (skipped). No god mode.
 free

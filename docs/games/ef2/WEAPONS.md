@@ -118,7 +118,7 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (`script/arsenal.rs
 | Muzzle flashes, impact effects, knockback | Not done. |
 | Pool sizes | One provisional figure, `MAX_AMMO` 400 for every pool. |
 | Weapon panel | The small ammo-type figures aren't filled in. |
-| Skill level | Not applied. |
+| Skill level | Scales the harm the player takes (`SkillLevel-PlayerDamage`); weapons don't change with it. |
 | Inventory between levels | Carried (0.8.0); loadout scripts run. |
 
 ## Sources
