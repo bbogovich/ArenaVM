@@ -1,5 +1,5 @@
 # m5l1b-drull_ruins1: the ruins, the city and its queen, to m5l2a. Needs ARENAVM_AIM=1.
-# With a player who can die, the queen included: 1 of 2 on to m5l2a (26 December 2026); the other was stuck off the route after a fight.
+# With a player who can die, the queen included: 7 of 8 on to m5l2a (26 December 2026).
 # Down through the ruins, and through the weak wall
 dodge 80
 wary
@@ -359,6 +359,13 @@ fire 2.2
 go -1152 13800
 go -1152 14300
 go -1152 15000
+go -1152 15600
+go -1244 15825
+face -1244 15872 212
+use
+skip
+wait 30
+# Still here: one play of eight came to stand on something by the door. Down again, and once more (not needed since)
 go -1152 15600
 go -1244 15825
 face -1244 15872 212

@@ -1,5 +1,5 @@
 # m7l2c-attrexian_colony, to m8l1a-drull_ruins2. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 4 (26 December 2026); the others fell to the last four aliens.
+# With a player who can die: 6 of 8 (26 December 2026).
 dodge 80
 wary
 wait 3
@@ -43,7 +43,8 @@ wait 0.3
 face 127 3709 913
 use
 wait 15
-weapon 3
+# Save the plasma for the burst rifle: the last four aliens take some 70 hits of it
+weapon 5
 go 0 3560
 go 0 3420
 go 168 3190

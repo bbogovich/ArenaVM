@@ -1,5 +1,5 @@
 # m11l1a-drull_ruins3 whole, from its opening to the fallen commander. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 6 (26 December 2026); grenadiers, snipers and the photon lances wear them down.
+# With a player who can die: 2 of 4 (26 December 2026); grenadiers, snipers and the photon lances wear them down.
 dodge 80
 wary
 wait 3
@@ -45,7 +45,10 @@ go -2560 -3350
 face -2560 -3170 120
 # The tower's fall has opened the barricade as a rule: the phaser will do if not
 weapon 2
+# Side-steps led round the rock here, with no way back
+dodge 0
 fire 5 blind
+dodge 80
 weapon 3
 go -2560 -3080 scene
 wait 4
@@ -91,11 +94,13 @@ go -2174 1072
 wait 0.5
 go -2160 976
 # From the ledge onto the first of two platforms that sink under the player
+# A `go` with a jump ends in the air, short of the first: lava. So leap, onto each and off the second
 go -2010 960
-go -1980 700 jump
-go -1880 590
-go -1700 470 jump
-go -1500 460
+leap -1970 680
+go -1885 590
+leap -1700 470
+go -1610 462
+leap -1440 470
 go -1100 480
 # A sniper's tower and two grenadiers above cover this slope: no stop on it
 go -900 600
