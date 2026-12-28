@@ -1,4 +1,5 @@
-"""A-GEN-009 K1, K3: the gate finds its data folders; no original data required.
+"""A-GEN-009 K1, K3: the gate finds its data folders, and runs Alice's own checks in two stages (#20);
+no original data required.
 
 Each test runs a copy of `scripts/check.sh` in a small project of its own. The project's `arenavm`
 enters `ARENAVM_HOME` before it looks for `--data`, as the engine does.
@@ -7,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -16,8 +18,24 @@ fn main() {
     std::env::set_current_dir(std::env::var_os("ARENAVM_HOME").unwrap()).unwrap();
     let args: Vec<String> = std::env::args().collect();
     let data = &args[args.iter().position(|a| a == "--data").unwrap() + 1];
-    assert!(std::path::Path::new(data).join("here").is_file(), "no data in {data}");
-    println!("PASS reached its exit {data}");
+    let data = std::path::Path::new(data);
+    assert!(data.join("here").is_file(), "no data in {}", data.display());
+    assert_eq!(std::env::var("ARENAVM_BACKGROUND").as_deref(), Ok("1"));
+    // Alice's checks: a file named after a flag makes it fail, and a reader needs its writer's home.
+    let flag = args.last().unwrap();
+    if data.join(flag).is_file() {
+        println!("broke on {flag}");
+        std::process::exit(1);
+    }
+    if flag == "--registry-check" {
+        print!("{}", std::fs::read_to_string(data.join("hashes")).unwrap_or_default());
+    }
+    if flag.contains("write") {
+        std::fs::write("saved", "").unwrap();
+    } else if flag.contains("read") {
+        assert!(std::path::Path::new("saved").is_file(), "{flag} without its writer");
+    }
+    println!("PASS reached its exit {}", data.display());
 }
 """
 PASSING_TEST = "import unittest\nclass T(unittest.TestCase):\n    def test(self): pass\n"
@@ -41,6 +59,7 @@ class DataFolders(unittest.TestCase):
             "tools/check_boundaries.py": "",
             "tools/test_check_boundaries.py": PASSING_TEST,
             "tools/test_check.py": PASSING_TEST,
+            "tools/alice_checks.py": (ROOT / "tools/alice_checks.py").read_text(),
         }.items():
             path = cls.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,11 +75,11 @@ class DataFolders(unittest.TestCase):
         path.mkdir(parents=True)
         (path / "here").touch()
 
-    def gate(self, cwd=None, script="scripts/check.sh", **folders):
+    def gate(self, cwd=None, script="scripts/check.sh", *stage, **folders):
         env = {k: v for k, v in os.environ.items()
                if not k.startswith("ARENAVM_") and k != "CARGO_TARGET_DIR"}
         env.update(folders)
-        done = subprocess.run(["sh", script], cwd=cwd or self.repo, env=env, text=True,
+        done = subprocess.run(["sh", script, *stage], cwd=cwd or self.repo, env=env, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return done.returncode, done.stdout
 
@@ -95,6 +114,78 @@ class DataFolders(unittest.TestCase):
         self.assertIn("ARENAVM_EF2 names a folder that is not there: nowhere\n", out)
         self.assertIn("ARENAVM_EF1 names a folder that is not there: /no/such folder\n", out)
         self.assertNotIn("ok ", out)
+
+    def alice_logs(self):
+        return {p.stem: p.read_text() for p in (self.repo / "target/check/alice").glob("*.log")}
+
+    def stage(self, *stage, **folders):
+        shutil.rmtree(self.repo / "target/check", ignore_errors=True)
+        return self.gate(None, "scripts/check.sh", *stage, **folders)
+
+    def test_everyday_run_holds_the_quick_alice_checks(self):
+        self.data(DEFAULTS["ARENAVM_ALICE"])
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"ok alice-checks: \d+ of \d+ Alice checks passed.*sh scripts/check.sh alice")
+        logs = self.alice_logs()
+        self.assertIn("registry-check", logs)
+        self.assertIn("campaign-graph-check", logs)
+        self.assertNotIn("potears1-render-check", logs)
+
+    def test_alice_stage_runs_all_of_alices_checks_and_nothing_else(self):
+        for folder in DEFAULTS.values():
+            self.data(folder)
+        code, out = self.stage("alice")
+        self.assertEqual(code, 0, out)
+        self.assertIn("checks: passed", out)
+        self.assertNotIn("ef2-maps", out)
+        logs = self.alice_logs()
+        self.assertIn("registry-check", logs)
+        self.assertEqual(
+            [line for line in logs["potears1-render-check"].splitlines() if line.startswith("== ")],
+            ["== --potears1-render-check", "== --potears1-save-write", "== --potears1-save-read"])
+
+    def test_a_failing_alice_check_fails_each_stage_by_name(self):
+        self.data(DEFAULTS["ARENAVM_ALICE"])
+        (self.top / DEFAULTS["ARENAVM_ALICE"] / "--registry-check").touch()
+        for stage in ((), ("alice",)):
+            code, out = self.stage(*stage)
+            self.assertNotEqual(code, 0, out)
+            self.assertIn("FAILED alice registry-check: --registry-check exited 1", out)
+            self.assertIn("broke on --registry-check", out)
+            self.assertNotIn("checks: passed", out)
+
+    def test_alice_stage_needs_alice_and_a_stage_must_be_known(self):
+        code, out = self.stage("alice")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("ARENAVM_ALICE", out)
+        code, out = self.stage("alcie")
+        self.assertNotEqual(code, 0, out)
+        self.assertNotIn("checks: passed", out)
+
+    def test_hashes_are_compared_with_a_baseline(self):
+        self.data(DEFAULTS["ARENAVM_ALICE"])
+        data = self.top / DEFAULTS["ARENAVM_ALICE"]
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+
+        def hashes(mode, text):
+            (data / "hashes").write_text(text)
+            done = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "tools/alice_hashes.py"), mode,
+                 str(self.repo / "target/release/arenavm"), str(data), str(self.top / "baseline")],
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            return done.returncode, done.stdout
+
+        before = "HASH a$first sha256=1\nHASH b$first sha256=2\n"
+        self.assertEqual(hashes("record", before)[0], 0)
+        self.assertEqual(hashes("compare", before)[0], 0)
+        for after, visit in ((before.replace("=2", "=3"), "b$first"), ("HASH a$first sha256=1\n", "b$first"),
+                             (before + "HASH c$first sha256=4\n", "c$first")):
+            code, out = hashes("compare", after)
+            self.assertNotEqual(code, 0, out)
+            self.assertIn(visit, out)
+        self.assertNotEqual(hashes("record", "")[0], 0)
 
 
 if __name__ == "__main__":

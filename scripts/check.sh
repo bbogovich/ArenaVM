@@ -5,7 +5,16 @@
 # no game content is in the repository. It is looked for in ../games; ARENAVM_EF2, ARENAVM_ALICE and
 # ARENAVM_EF1 name other folders, and one that is named must be there. The checks run side by side,
 # each with its own home and its own log in target/check/.
+#
+#   sh scripts/check.sh          the everyday run: all of the above and Alice's quick checks
+#   sh scripts/check.sh alice    the second stage, before and after moving Alice's code: all of
+#                                Alice's own checks, the slow and the windowed ones included
 set -eu
+stage=${1:-}
+case $stage in
+    "" | alice) ;;
+    *) echo "no such stage: $stage (the only named one is alice)" >&2; exit 2 ;;
+esac
 # Game windows stay behind the developer's own.
 export ARENAVM_BACKGROUND=1
 unset CDPATH
@@ -31,6 +40,19 @@ cargo build --release --all-targets
 bin=target/release/arenavm
 logs="$PWD/target/check"
 mkdir -p "$logs"
+# Alice's own checks (R-GEN-003): tools/alice_checks.py holds the lists, and runs a few at a time.
+alice_checks() {
+    python3 -B tools/alice_checks.py "$bin" "$alice" "$logs/alice" "$1"
+}
+if [ "$stage" = alice ]; then
+    if [ -z "$alice" ]; then
+        echo "Alice data not found (ARENAVM_ALICE); her checks need it" >&2
+        exit 1
+    fi
+    alice_checks all
+    echo "checks: passed"
+    exit 0
+fi
 # start <name> <what its last line must hold> <arguments...>
 start() {
     name=$1 expected=$2
@@ -81,6 +103,13 @@ else
 fi
 if [ -n "$alice" ]; then
     start alice "^PASS" --data "$alice" --validate-all
+    names="$names alice-checks"
+    (
+        echo 1 > "$logs/alice-checks.rc"
+        if alice_checks quick > "$logs/alice-checks.log" 2>&1; then
+            echo 0 > "$logs/alice-checks.rc"
+        fi
+    ) &
 else
     echo "Alice data not found (ARENAVM_ALICE); Alice check skipped"
 fi
@@ -97,7 +126,8 @@ for name in $names; do
     else
         failed=1
         echo "FAILED $name, from $logs/$name.log:"
-        tail -20 "$logs/$name.log"
+        # Alice's log is already cut to what failed, check by check.
+        if [ "$name" = alice-checks ]; then cat "$logs/$name.log"; else tail -20 "$logs/$name.log"; fi
     fi
 done
 [ "$failed" = 0 ]

@@ -1461,3 +1461,206 @@ Verification: 635 unit tests, root compilation, Tower1 and retained Tower3 contr
 Limits: full-route proof is Normal difficulty only, not a full campaign chain or manual keyboard traversal. Actor post-pad decay, existing updraft/vent cadence and sub-frame presentation remain fidelity comparisons. Audio was unavailable. Inherited Mirror Image full combat-course certification remains open at its pendulums. The earlier broad opening chain's skool2 navigation issue is not claimed fixed here.
 
 Details: docs/games/alice/TOWER1.md; private/tower1-work/WORKLOG.md, release.json and release-source-manifest.json. Compiled inputs are frozen in private/tower1-work/release-source-52dd22b8. Shared uncommitted files and the Git index are preserved.
+
+
+## Alice's checks on macOS, and the gate's two stages (#20, 2026-12-28)
+
+Alice's own checks had not been part of `scripts/check.sh`. Each was run once here, on macOS (Apple silicon),
+with the game data, its own home, `--no-audio` and `ARENAVM_BACKGROUND=1` (no window was put on screen), from the
+build of commit `bcdd7c4`. `tools/alice_checks.py` holds the lists:
+
+- `sh scripts/check.sh` runs 79 quick headless checks beside the other jobs (47 s in the run that added them).
+- `sh scripts/check.sh alice` builds, then runs all 188 passing checks, the slow headless and the windowed ones
+  included, and nothing else.
+- 71 checks fail already. They are not run; every run counts them and `target/check/alice-checks.log` (or the
+  `alice` stage's output) names them. Their last lines are below. A check that is mended moves from
+  `KNOWN_FAILING` to its list.
+
+Before and after moving Alice's code (R-GEN-003), also compare the level hashes, which `--registry-baseline`
+cannot do for the visits a level controller serves:
+
+    python3 tools/alice_hashes.py record  target/release/arenavm <Alice's bin/base> <file outside git>
+    python3 tools/alice_hashes.py compare target/release/arenavm <Alice's bin/base> <file outside git>
+
+Limits: each check ran once, several at a time on a loaded machine; none was compared with the upstream build,
+so a failure here says nothing about when it began. `--save-legacy-check` passes on its own and skips the
+fixtures that `--save-check-write` (failing) would have made. `--campaign-route-check` is pinned with
+`--campaign-expect frontier=pandemonium$first`: on macOS the viewer-style chain stops at visit 2 (Alice spends
+640 ticks in slime, 460 allowed), not at the school-two frontier that [CAMPAIGN.md](CAMPAIGN.md) records, and the
+two campaign save-chain checks therefore cover only the chain's first two visits.
+
+### Failing checks: last lines
+
+```text
+--beyond-route-check
+    ArenaVM: Step 12 blocked at Vec3(5522.3647, -3745.022, 0.03125)
+--billboard-check
+    Fidelity render check failed: Fireplace is inverted or missing: queued=false, camera=Vec3(-200.0, 0.0, 0.0), time=0.025, top=Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }, bottom=Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+--burrow-render-check
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--burrow-save-read
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    thread caused non-unwinding panic. aborting.
+--burrow-save-write
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    thread caused non-unwinding panic. aborting.
+--camera-check
+    ArenaVM: Camera crossed collision in skool1, feet=Vec3(208.0, 4288.0, -260.0), yaw=0.017453292
+--campaign-legs-check
+    ArenaVM: Visit 02 pandemonium$first: Alice spent 640 ticks in slime, 460 allowed
+--centipede2-route-check
+    ArenaVM: Route died at Vec3(-3332.1218, 3946.9988, 2848.0313)
+--chess-render-check
+    Chess check failed: Missing spawned chess type
+--chess-save-read
+    Chess check failed: Missing spawned chess type
+--chess-save-write
+    Chess check failed: Missing spawned chess type
+--facade-route-check
+    ArenaVM: Updraft failed to reach Vec3(-1224.0, -2768.0, -2303.9688), stopped Vec3(-1224.0066, -2720.9688, -2351.9688)
+--facade-route-native-check
+    --facade-route-native-check failed: Route died at Vec3(330.26263, 200.88203, -1599.9688)
+--facade-skip-route-check
+    ArenaVM: Updraft failed to reach Vec3(-1224.0, -2768.0, -2303.9688), stopped Vec3(-1224.0066, -2720.9688, -2351.9688)
+--fortress-render-check
+    Fortress render failed: Portal leaked outside its aperture at Vec2(1077.0, 518.0)
+--friendly-check
+    ArenaVM: Repeat emitted quest completion
+--funhouse-route-check
+    --funhouse-route-check failed: Route died at Vec3(1920.2173, -3804.6853, -586.48956)
+--funhouse-skip-route-check
+    --funhouse-skip-route-check failed: Route died at Vec3(1920.2173, -3804.6853, -586.48956)
+--funhouse-traversal-probe
+    ArenaVM: No physics-input route to Vec3(1920.0, -3400.0, 0.0) from Vec3(1920.0, -3389.414, -188.91444) (100001 states)
+--garden1-path-check
+    ArenaVM: Movement-only diagnostic is not campaign proof
+--garden1-route-check
+    --garden1-route-check failed: Rope climb failed Vec3(-2417.6172, -604.9675, -428.00568)
+--garden1-skip-route-check
+    --garden1-skip-route-check failed: Rope climb failed Vec3(-2434.2358, -777.6473, -376.82544)
+--garden2-check
+    ArenaVM: Missed real Cat trigger at Vec3(-400.80664, -2879.4792, -1088.4496); target Vec3(-515.0, -2863.0, -968.0)
+--garden2-render-check
+    --garden2-render-check failed: Missed real Cat trigger at Vec3(-400.80664, -2879.4792, -1088.4496); target Vec3(-515.0, -2863.0, -968.0)
+--garden3-check
+    ArenaVM: Chase has no playable lead Vec3(-1721.6, 2085.4287, -380.99667)
+--garden3-render-check
+    --garden3-render-check failed: Route died at Vec3(-858.51105, 1654.9667, -751.04034)
+--garden3-route-check
+    ArenaVM: Route died at Vec3(-858.51105, 1654.9667, -751.04034)
+--garden3-skip-route-check
+    ArenaVM: Route died at Vec3(-858.51105, 1654.9667, -751.04034)
+--garden4-check
+    ArenaVM: Walking into bound portal failed at Vec3(-1426.5674, 5344.0, -4799.9688)
+--garden4-route-check
+    ArenaVM: No physics-input route to Vec3(-1704.0, -360.0, -4555.0933) from Vec3(-1720.4524, -650.41986, -4820.485) (8 states)
+--garden4-skip-route-check
+    ArenaVM: No physics-input route to Vec3(-1704.0, -360.0, -4555.0933) from Vec3(-1720.4524, -650.41986, -4820.485) (8 states)
+--grounds2-route-check
+    --grounds2-route-check failed: Route died at Vec3(-111.65441, 3303.9827, -703.96875)
+--grounds2-save-check
+    --grounds2-save-check failed: No such file or directory (os error 2)
+--gym-check
+    ArenaVM: Cannot climb bleachers: Vec3(2376.0527, -2560.0, 144.03125)
+--hatter1-route-native-check
+    --hatter1-route-native-check failed: No physics-input route to Vec3(-4512.0, 3008.0, 208.03125) from Vec3(-4512.496, 3157.8137, 132.89238) (4 states)
+--hedge1-render-check
+    --hedge1-render-check failed: Set LOOKING_GLASS_MAZE_CAPTURE to an ordinary route checkpoint: environment variable not found
+--hedge1-route-check
+    --hedge1-route-check failed: Maze leg Vec3(3800.0, 1832.0, 2157.8962) blocked at Vec3(3814.8904, 1832.0094, 2170.0098); child Some(Vec3(3952.1528, 1832.096, 2259.3926))
+--hedge1-save-read
+    --hedge1-save-read failed: No such file or directory (os error 2)
+--hedge1-save-write
+    --hedge1-save-write failed: No such file or directory (os error 2)
+--hedge2-route-check
+    --hedge2-route-check failed: Route died at Vec3(1282.2202, -65.61652, 891.7672)
+--jlair1-route-check
+    --jlair1-route-check failed: No physics-input route to Vec3(-3296.0, -268.0, 1088.0313) from Vec3(-3167.0017, -270.3617, 989.3776) (4 states)
+--keep-route-check
+    ArenaVM: Watch did not release
+--keep-skip-route-check
+    ArenaVM: Watch did not release
+--loot-render-check
+    thread 'main' panicked at vendor/macroquad/src/texture.rs:324:10:
+    called `Result::unwrap()` on an `Err` value: IoError(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--magma-save-read
+    Resident check failed: Magma activation/flight restart differs
+--npc-placement-render-check
+    Actor placement render failed: Actor did not turn toward Alice: centipede1/ant_runner1
+--potears2-store-read-check
+    --potears2-store-read-check failed: No such file or directory (os error 2)
+--potears2-store-write-check
+    --potears2-store-write-check failed: No such file or directory (os error 2)
+--qlair-route-check
+    ArenaVM: Second-arena platform traversal: No physics-input route to Vec3(960.0, 4896.0, 904.03125) from Vec3(-33.287796, 3831.8833, 912.03125) (610 states)
+--qlair-second-route-check
+    ArenaVM: Route died at Vec3(-135.45378, 3651.912, 637.5748)
+--qlair-skip-route-check
+    ArenaVM: Route died at Vec3(-140.56987, 3608.4924, 638.2615)
+--resident-render-check
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--resident-save-read
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    thread caused non-unwinding panic. aborting.
+--resident-save-write
+    thread 'main' panicked at src/games/alice/levels/centipede1/data.rs:51:35:
+    no entry found for key
+    thread caused non-unwinding panic. aborting.
+--save-check-read
+    Save check failed: No such file or directory (os error 2)
+--save-check-write
+    Save check failed: Missed real Cat trigger at Vec3(-400.80664, -2879.4792, -1088.4496); target Vec3(-515.0, -2863.0, -968.0)
+--school-return-chain-check
+    ArenaVM: No physics-input route to Vec3(2112.9243, -3088.9688, 440.03125) from Vec3(1965.0747, -3076.9263, 381.25348) (30 states)
+--school-secret-check
+    ArenaVM: School route did not exercise live combat
+--school2-route-check
+    ArenaVM: No physics-input route to Vec3(2112.9243, -3088.9688, 440.03125) from Vec3(1965.0747, -3076.9263, 381.25348) (30 states)
+--sky-performance-check
+    Fidelity render check failed: Visible regression in hedge1/0: 1.42952437214465
+--story-check
+    ArenaVM: Missed real Cat trigger at Vec3(-400.80664, -2879.4792, -1088.4496); target Vec3(-515.0, -2863.0, -968.0)
+--tower1-probe
+    ArenaVM: Route died at Vec3(1705.9813, 2237.9243, 1214.6079)
+--tower1-route-check
+    --tower1-route-check failed: Route died at Vec3(1705.9813, 2237.9243, 1214.6079)
+--tower1-skip-route-check
+    --tower1-skip-route-check failed: Route died at Vec3(1705.9813, 2237.9243, 1214.6079)
+--tower3-check
+    ArenaVM: Ride fixture blocked 48
+--tower3-route-check
+    ArenaVM: Tower traversal timeout at Vec3(1057.0396, 2312.7598, 582.67914) toward Vec3(880.0, 1880.0, 704.0)
+--tower3-skip-route-check
+    ArenaVM: Tower traversal timeout at Vec3(1057.0396, 2312.7598, 582.67914) toward Vec3(880.0, 1880.0, 704.0)
+--visibility-check
+    thread 'main' panicked at vendor/macroquad/src/texture.rs:324:10:
+    called `Result::unwrap()` on an `Err` value: IoError(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--wchess1-floor-survey
+    ArenaVM: No such file or directory (os error 2)
+--wchess2-floor-survey
+    ArenaVM: No such file or directory (os error 2)
+--world-check
+    ArenaVM: Steam floor path blocked: Vec3(-3580.0, 2637.4326, -624.0)
+```
+
+### What the messages do and do not show
+
+- `burrow-save-*`, `resident-save-*`, `resident-render-check`, `burrow-render-check`: their fixture removes the
+  map's other enemy entities, so `centipede1`'s data, which takes entity 34 by position, reads another entity and
+  panics. The playing game loads the map unchanged.
+- `wchess1-floor-survey`, `wchess2-floor-survey` write to a fixed `C:/DEV/McGee/private/` path.
+  `funhouse-traversal-probe`, `tower1-probe` and `garden1-path-check` are diagnostics more than checks.
+- `hedge1-render-check` needs `LOOKING_GLASS_MAZE_CAPTURE` set to a route checkpoint.
+- Save checks that read a route's checkpoints: the Pool pair passes after `--potears1-render-check` (chained in
+  the gate). In the same way `--potears2-route-native-check` passes, but the store pair still ends in "No such file
+  or directory" (no `private/potears2/house.json` was written), and `--hedge1-route-check` and
+  `--grounds2-route-check` fail, so their save checks have nothing to read.
