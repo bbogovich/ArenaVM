@@ -6,7 +6,8 @@ Raven's additions.
 ## Status
 
 It has its own profile and app, which opens on a list of its maps. The maps load and can be walked or
-flown through. Nothing is playable yet: that is planned for Phase 9
+flown through with the game's weapons in hand. There is no one to fight and no level script runs yet:
+a playable campaign is planned for Phase 9
 (1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
 
 | Part | State | How it was checked |
@@ -16,7 +17,9 @@ flown through. Nothing is playable yet: that is planned for Phase 9
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
 | Models | MD3 and MDR not implemented, so no characters, weapons or placed props | |
-| Scripts, game rules, menus, sound | Not started | |
+| Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `scripts/drives/ef/firing-range.drive` |
+| Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
+| Scripts, characters, menus | Not started | |
 
 ## Where a map begins
 
@@ -59,7 +62,7 @@ Three maps drop the player through something the map puts under them, and the wa
 
 Its code is in `src/games/ef1/`; its saves, settings and app are named `ef`. It is told from other
 games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/*.ibi`. It declares its
-keys, where its maps begin and what stands in them, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
+keys, where its maps begin, what stands in them, its weapons, items and display, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
 The player's figures are the single-player game's own. They were read from its program,
@@ -105,12 +108,75 @@ single-player game starts with this file is assumed.
 | X or / | Jump |
 | C | Crouch (hold) |
 | Space | Use |
+| Ctrl or left mouse button | Fire |
+| Alt | Fire the second way |
+| 1 to 9, -, =, H | The weapons, in the order below |
+| Mouse wheel | Next and previous weapon with something to fire |
 | Page Down, Delete, End | Look up, look down, centre the view |
 | F5, F9, F8 | Quick save, quick load, debug dump (ArenaVM's choice) |
-| Controller | A jump, B crouch, X use, left stick click walk (ArenaVM's choice) |
+| Controller | A jump, B crouch, X use, left stick click walk, triggers fire, shoulders change weapon (ArenaVM's choice) |
 
-The file's other commands (weapons, zoom, mission information, chat and votes) have no key here, since nothing
-acts on them yet; nor has its third key for moving forward, the right mouse button.
+The file's other commands (zoom, mission information, chat and votes) have no key here, since nothing
+acts on them yet; nor has its third key for moving forward, the right mouse button. Its `[` and `]` for the
+weapons are left out as well: ArenaVM keeps those keys for itself.
+
+## Weapons, items and stations
+
+`ext_data/weapons.dat` gives each weapon's model, icon, ammunition, and for both ways of firing the
+time between shots, the cost and the sounds. `ext_data/items.dat` gives each item's model, sound,
+size and amount. Both are read when a map opens. What a shot does isn't in the data: the figures below were
+read from the game's program, `efgamex86.dll`, without running it. Lengths are map units, speeds units
+a second.
+
+| Key | Weapon | First way | Second way |
+|---|---|---|---|
+| 1 | Phaser | 4 each tick; 1, half the time, when out of power | 10 each tick |
+| 2 | Compression rifle | 25 at once | 150 at once |
+| 3 | I-MOD | 19.2 to 28.8 at once | 48 to 72 at once |
+| 4 | Scavenger rifle | a bolt of 10 at 1500 | a lobbed grenade, 60 within 80 |
+| 5 | Stasis weapon | three bolts, 48 and two of 24 | 40 at once |
+| 6 | Grenade launcher | 100, and 90 within 128; goes off after 6 s | the same, faster, after 3 s |
+| 7 | Tetryon disruptor | three rays of 4, spread | a bouncing bolt of 40 |
+| 8 | Arc welder | 13 each tick | a bolt of 60 at 1280, for half a second |
+| 9 | Photon burst | 100, and 64 within 128 | 125, and 100 within 128, at 500 |
+
+The proton gun (20 a hit) and the two holodeck blades (25) fire as well; their damage was not found
+and is **assumed**. The keys -, = and H choose the file's next three weapons, which the player is
+never given.
+
+**Ammunition.** There are three pools, Starfleet's, the aliens' crystals and the phaser's, each with
+the most the file gives. The phaser's comes back at 5 a second up to 50 (**assumed**).
+
+**Items** are taken by touch, in the box `items.dat` gives, unless their place on the map says
+otherwise. They lie where they are drawn, on the floor. A weapon already carried adds its ammunition;
+the scavenger rifle always comes with 40, 30 or 20 by skill. One set off by the map (`target_give`) is
+given wherever the player is.
+
+**Stations** are the map's `misc_model_*` consoles. Use starts and stops them, within 96 units:
+
+| Station | Holds, by skill | Gives |
+|---|---|---|
+| Health | 100, 75, 50 | up to 3 a beat, and 1 armour; armour alone once health is full |
+| Energy | 150, 100, 100 | 2 Starfleet ammunition a beat |
+| Large ammunition | once | the most of both kinds goes up to 999, and 5 of each a beat until full |
+| Crystals | 75 | by touch, what the player has room for |
+
+A count on the map replaces what a station holds.
+
+**Assumed**, because neither the data nor the program's figures settle it:
+
+- What a map opened from the list gives: the phaser with 50, the compression rifle in hand with 100,
+  health 100 and no armour, the same on every map.
+- A beat is 1/20 s, and a station stops when the player is 128 units away.
+- Changing weapons takes 0.45 s; a weapon just found comes out; an empty one gives way to the best
+  that can fire; the wheel passes empty ones.
+- The hand's movements run at 20 frames a second, and a shot's flash shows for 0.05 s.
+- Which mark each weapon leaves on a wall, and the place and time (1.4 s) of the row of weapons
+  carried.
+- Armour takes its share of a hit as in Elite Force II.
+
+Not there yet: the photon burst's second shot doesn't seek a target, nothing zooms, and a used-up
+station looks as it did.
 
 ## Its app
 

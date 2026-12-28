@@ -15,6 +15,7 @@ use std::{
 
 mod sky_box;
 mod parts;
+pub use parts::Drawn;
 mod camera_portal;
 pub use camera_portal::ReflectionActor;
 mod drawing;
