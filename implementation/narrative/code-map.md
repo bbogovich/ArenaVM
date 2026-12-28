@@ -55,6 +55,11 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
+| `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
+| `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
+| `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
+| `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; counted until there are any |
+| `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
