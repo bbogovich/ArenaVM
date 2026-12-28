@@ -14,7 +14,9 @@ nothing from any game belongs in this repository.
 
 `ef` is the first Elite Force. The app appears in `ArenaVM/dist/`, or the folder `--out` names, as
 `ArenaVM-<game>-<version>.app`. With `--data` it contains
-your copy of the game and is for your own computer only.
+your copy of the game and is for your own computer only. With `--no-data` it holds no game and first
+opens a set-up window: every game and where to get it, and the folder of your copy (hold Option while
+opening it to see the window again).
 
 ## Use the app
 
@@ -655,7 +657,7 @@ test (`#[path]`), because they need its private parts.
 - Walk speed and eye height are provisional values, not measured from the original.
 - Exported scenes have no vertex colours yet, so terrain layers don't blend in Blender, and props
   baked into a map show at full brightness there rather than with their baked shading.
-- The app with no game inside (`--no-data`) has not been tried: its folder chooser is untested.
+- The app with no game inside (`--no-data`) opens a set-up window that has not been used by hand yet.
 - The Windows build has not been compiled or run since the fork; no Windows setup is available.
 - Multitexture stages (`nextBundle`) use the single-texture path the game's shaders provide for
   older hardware, so a few decorative scrolling layers are missing.

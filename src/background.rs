@@ -39,7 +39,10 @@ pub fn may_take_pointer() -> bool {
 
 /// Hold the pointer for mouse look, or let it go.
 pub fn grab_pointer(grab: bool) {
-    unless(wanted(), || macroquad::input::set_cursor_grab(grab));
+    unless(wanted(), || {
+        macroquad::input::set_cursor_grab(grab);
+        crate::platform::pointer_held(grab);
+    });
 }
 
 /// Show or hide the pointer.
