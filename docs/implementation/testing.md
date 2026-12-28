@@ -4,7 +4,7 @@ Every automated check, the hooks that let a check drive the game without hands, 
 runs what must pass. In the commands, `arenavm` is `target/release/arenavm` and `<discs>` is the
 folder holding the player's EF2 data.
 
-**Items.** Realizes the gate and boundary check of A-GEN-009; implements R-GEN-001 (C3, C4).
+**Items.** Realizes the gate and boundary check of A-GEN-009; implements R-GEN-001 (C3).
 
 **Known debt.** Some requirements are only checked by hand (#28). `vio health` prints the current code signals (large files, duplication, markers).
 
@@ -102,14 +102,12 @@ it is added. The one exception is the entry point: `src/main.rs` may call `games
 `src/games/mod.rs`, where the profiles and `GameId` are declared, is inside `src/games/` and not
 read.
 
-`tools/boundary_offenders.py` lists the shared files that still name a game, with a count each.
-A count above the list fails and prints the lines; a count below it fails too and says to lower
-the list, so it can only shrink. When a move is done, `python3 tools/check_boundaries.py --counts`
-prints the counts as the source now stands. Raising a number in the list is not something the
-check can refuse; it shows in the diff.
+No shared file is excused (since #4): any naming fails the gate and prints its lines. A check or
+test that needs one game's data or types belongs in that game's package, where it may use the
+shared modules freely.
 
-`tools/test_check_boundaries.py` (standard `unittest`, fixtures made on the fly) runs first in the
-same part.
+`tools/test_check_boundaries.py` (standard `unittest`, fixtures made on the fly, and the
+repository's own files) runs first in the same part.
 
 ## Running the game without its window
 

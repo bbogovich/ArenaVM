@@ -2,13 +2,14 @@
 id: A-ALICE-001
 title: Alice's package
 status: active
-version: 0.3.2
-rev: 0
+version: 0.4.5
+rev: 1
 page: HOME
 slot: architecture
 order: 110
-hash: 0f12c13c1336
+hash: 4adf41f268f1
 reverse_engineered: true
+refs: [A-GEN-001, A-GEN-002, A-GEN-003, A-GEN-004, A-GEN-005]
 ---
 
 P1: provides: Looking Glass's game: its own loop, levels, characters, weapons, menus, saves, data setup and checks

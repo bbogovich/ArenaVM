@@ -119,4 +119,4 @@ belongs on:
 | `arenavm --data <discs> --arena-check` | Runs on the arena path (EF2 detected); `85 maps, 0 failed` |
 | `arenavm --data <alice base> --validate-all` | Runs on the Alice path; last line `PASS:` |
 | `arenavm --data <discs> --arena-path-check "<map> x y z 1 0 jump 64"` | Jump height and distance from EF2's values |
-| Unit tests in `src/movement.rs` | `walking_and_running_jumps_use_normal_height_without_self_damage`, `brisk_walking_speed_and_running_are_stable` (Alice values) |
+| Unit tests in `src/movement.rs` and `src/games/alice/checks/shared_tests.rs` | `brisk_walking_speed_and_running_are_stable` and `walking_and_running_jumps_use_normal_height_without_self_damage` (Alice values) |

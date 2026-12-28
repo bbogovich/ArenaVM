@@ -43,5 +43,5 @@ profile: 10 health above 775 units a second downward, 5 above 633. Alice has non
 | Test | Expect |
 |---|---|
 | `arenavm --data <discs> --arena-path-check "<map> x y z dx dy walk"` off a ledge | "hardest landing N units a second: D damage" |
-| Unit test `landing_preserves_impact_for_damage_once_then_stops` (`src/movement.rs`) | The landing speed is reported once |
+| Unit test `landing_preserves_impact_for_damage_once_then_stops` (`src/games/alice/checks/shared_tests.rs`) | The landing speed is reported once |
 | Hand test: jump off a high place | Health drops, landing sound plays |

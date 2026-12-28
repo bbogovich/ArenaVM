@@ -2,12 +2,12 @@
 id: A-GEN-001
 title: Entry point, game profiles and rules
 status: active
-version: 0.4.2
-rev: 1
+version: 0.4.5
+rev: 2
 page: HOME
 slot: architecture
 order: 10
-hash: 2ab00fbfc57e
+hash: 89c8e4c33669
 reverse_engineered: true
 refs: [A-GEN-002, R-GEN-001]
 ---

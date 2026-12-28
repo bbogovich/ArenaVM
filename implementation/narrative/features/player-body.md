@@ -38,5 +38,5 @@ climbed, and a square body this wide wouldn't fit the slanting doors of the Ente
 
 | Test | Expect |
 |---|---|
-| Unit tests `elite_force_2_steps_up_33_units_and_no_more` (`movement.rs`), `a_round_body_fits_a_slanting_gap_a_square_one_does_not` (`collision.rs`) | Pass |
+| Unit tests `elite_force_2_steps_up_33_units_and_no_more` (`games/ef2/mod.rs`), `a_round_body_fits_a_slanting_gap_a_square_one_does_not` (`collision.rs`) | Pass |
 | Unit tests `a_switch_in_line_with_the_view_answers_from_as_far_as_the_original_lets_it`, `of_two_switches_in_reach_only_the_one_faced_is_pressed`, `a_hidden_switch_works_while_it_is_solid` (`world.rs`) | Pass |

@@ -12,7 +12,7 @@ falling damage added in [7 Game](../implementation-plan/phase-7-game.md). Files:
 
 **Items.** Realizes A-GEN-004; ledge catching is Alice's alone (R-ALICE-001 C3).
 
-**Known debt.** Shared collision and movement code still names Alice (#4); the hull builder is copied (#23).
+**Known debt.** The hull builder is copied (#23).
 
 ## Architecture Overview
 

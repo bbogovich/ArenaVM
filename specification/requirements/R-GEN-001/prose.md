@@ -9,5 +9,5 @@
 `super::games::ef2`, a member of a `use games::{…}` group), a particular `GameId::` variant, a file path
 into a package (`#[path]`, `include_str!`), or a renaming or glob import of `games` or `GameId`, which
 would hide the rest. A package is any folder or module of `src/games/` but `mod.rs`, where the game
-profiles are declared. Other calls into a game from `src/main.rs` count like any shared file's. The
-remaining namings are listed, per file, in `tools/boundary_offenders.py`.
+profiles are declared. Other calls into a game from `src/main.rs` count like any shared file's. No
+shared file is excused: any naming fails.

@@ -66,7 +66,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
 | `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS) | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; `loc/eng/` aliases | — |
-| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table | by format |
+| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
@@ -76,7 +76,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |
 | `decorations` | `src/decorations.rs` | Placed models: from entities, or the game's own `placements`; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
 | `visibility` | `src/visibility.rs` | Leaf and PVS data; unknown viewpoints fail open | — |
-| `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`) | yes (body height) |
+| `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`); boxes that stop only shots (`Target`, `set_weapon_obstacles`) | yes (body height) |
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
 | `tan` | `src/tan.rs` | TAN version 2 vertex animation | yes (detail) |
@@ -214,7 +214,7 @@ are from each module's own header comment.
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders and runs its stages ([testing](testing.md#the-gate)) |
 | `tools/alice_checks.py`, `tools/alice_hashes.py` | Alice's checks as the gate runs them, and the before-and-after comparison of the registry hashes ([testing](testing.md#alices-checks-and-the-alice-stage)) |
-| `tools/check_boundaries.py`, `tools/boundary_offenders.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, its list of exceptions and its tests ([testing](testing.md#shared-code-names-no-game)) |
+| `tools/check_boundaries.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, and its tests ([testing](testing.md#shared-code-names-no-game)) |
 | `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |

@@ -74,6 +74,7 @@ flowchart TD
 | `Bsp::spawn` | Start point: `info_player_start` with the lowest `targetname`, raised 48; else the first vertex raised 64 |
 | `Bsp::triangulate` | Triangles for faces, patches and terrain tiles |
 | `TERRAIN` | Surface kind 5 (EF2 terrain) |
+| `Difficulty` | The skill a map is loaded for; `allows` says whether an entity's spawn flags keep it in |
 | `tokens` | Lexer shared by entity and material text |
 | `MapVertex`, `Surface`, `Model`, `Fog`, `Plane`, `MapBrush`, `Shader` | Record types |
 

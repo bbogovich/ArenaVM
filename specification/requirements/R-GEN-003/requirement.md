@@ -2,12 +2,12 @@
 id: R-GEN-003
 title: Behaviour is unchanged by the separation
 status: active
-version: 0.3.2
-rev: 1
+version: 0.4.5
+rev: 2
 page: HOME
 slot: requirements
 order: 30
-hash: 25686f798b8d
+hash: bc5e1f751ff1
 source: [F-GEN-1]
 requires: [R-GEN-001]
 ---

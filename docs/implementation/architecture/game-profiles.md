@@ -8,8 +8,6 @@ player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Fil
 
 **Items.** Realizes A-GEN-001 and A-EF2-001; implements R-GEN-001 and R-GEN-002, keeping behaviour (R-GEN-003).
 
-**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#4).
-
 ## Architecture Overview
 
 The first map in the data decides the game, from its first four bytes. The profile is set once,
@@ -85,8 +83,8 @@ their readers:
 Drawing, sound and solids ask the profile's rules instead (`Rules::drawing`, `Rules::sounds`,
 `Rules::collision`; see [rendering](rendering.md#what-a-game-declares-for-drawing), [audio](audio.md) and
 [collision](collision-movement.md#what-a-game-declares-for-collision)). `collision.rs`
-and `movement.rs` read body height and speeds from the profile, and with `bsp.rs`, `ledge.rs`,
-`traversal.rs`, `water.rs` and one test fixture pair in `src/arena/` still name Alice (#4).
+and `movement.rs` read body height and speeds from the profile. No shared file names a game; the
+gate fails when one does ([testing](../testing.md#shared-code-names-no-game)).
 
 ## Key Symbols
 

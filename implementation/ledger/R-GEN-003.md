@@ -2,9 +2,9 @@
 requirement: R-GEN-003
 title: Behaviour is unchanged by the separation
 status: partial
-version: 0.3.2
+version: 0.4.5
 date: 2026-12-28
-issue: 31
+issue: 4
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 31
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #4 | Alice's collision, movement and map code and checks moved without a change of play: gate and alice stage (200 checks) passed, 39 visit hashes equal, walk check 92 of 104; the recorded Elite Force II routes are still to be replayed on this move | [Testing](../narrative/testing.md), [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.3.2 | 2026-12-28 | partial | #31 | Alice collides and draws as before the fork: four collision rules and three drawing rules, read once when a world is built; 14 checks mended, two return to their pre-fork failure; 39 registry hashes equal to the pre-fork build; later moves pending | [Collision and movement](../narrative/architecture/collision-movement.md), [Materials and rendering](../narrative/architecture/rendering.md), [Testing](../narrative/testing.md) |
 | 0.3.2 | 2026-12-28 | partial | #3 | Alice's drawing moved without a change of pictures or registry hashes: captures of Alice and Elite Force maps identical before and after, gate and alice stage passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md) |
 | 0.3.2 | 2026-12-28 | partial | #2 | Alice's start-up, set-up and sound moved without a change of play: set-up output unchanged, registry hashes equal, gate and alice stage passed; later moves pending | [Per-game profiles](../narrative/features/game-profiles.md), [Audio](../narrative/architecture/audio.md), [Platform layer](../narrative/architecture/platform.md) |

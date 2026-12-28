@@ -73,7 +73,8 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
 | Drawing | `drawing.rs` (what the shared renderer is told), `map_props.rs` (placed models from level scripts) |
 | Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/`; shared: `src/setup.rs` |
-| Checks of Alice's data against shared modules (audio, drawing, skies, particles) | `checks/` |
+| Checks of Alice's data against shared modules (audio, drawing, skies, particles, walking, swimming, ledges, pushes and ropes), and her tests of shared movement and water | `checks/` |
+| Which push volumes her maps start switched off | `initially_disabled` in `interaction.rs` |
 
 The full module list is in the [code map](../code-map.md#inherited-alice-and-looking-glass-modules).
 
