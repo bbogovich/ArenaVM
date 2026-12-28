@@ -23,7 +23,7 @@ fn world() -> (World, Assets) {
     (w.arsenal.eye, w.arsenal.forward, w.time) = (vec3(0., 0., 52.), Vec3::X, 10.);
     equip(&mut w, made_up());
     let mut assets = Assets::fixture();
-    start(&mut w, &mut assets);
+    outfit(&mut w, &mut assets);
     (w, assets)
 }
 fn place(w: &mut World, class: &str, at: Vec3, keys: &str) -> usize {
@@ -162,7 +162,7 @@ fn a_target_gives_and_a_hidden_item_waits() {
     let giver = place(&mut w, "target_give", Vec3::ZERO, "target=gun");
     let hidden = place(&mut w, "ammo_crystal", vec3(0., 0., 10.), "spawnflags=32");
     let t = tables(&w).unwrap();
-    items::prepare(&mut w, &t);
+    items::prepare(&mut w, &t, None);
     step(&mut w, &mut a, false, 0.016);
     assert!(!w.ents[gun].removed && !w.ents[hidden].removed);
     w.fire(giver);

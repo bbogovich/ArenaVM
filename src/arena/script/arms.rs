@@ -7,6 +7,7 @@ use super::arsenal::PlayerWeapon;
 use super::world::World;
 use crate::assets::Assets;
 use crate::collision::World as Solid;
+use crate::parts::Assembly;
 use macroquad::prelude::{Color, Vec3};
 use std::any::Any;
 use std::rc::Rc;
@@ -21,7 +22,7 @@ pub struct Arms {
     /// A weapon by the path `PlayerWeapon::path` gave it, for one carried into a level or a save.
     pub weapon: fn(&mut Assets, &str) -> Option<PlayerWeapon>,
     /// A level has been loaded and the player stands in it: what they carry if they bring nothing.
-    pub start: fn(&mut World, &mut Assets),
+    pub start: fn(&mut World, &mut Assets, &Solid),
     /// The trigger is held on one way of firing.
     pub fire: fn(&mut World, &mut Assets, Option<&Solid>, usize),
     /// Each frame that isn't paused, before the trigger is looked at.
@@ -29,6 +30,10 @@ pub struct Arms {
     pub command: fn(&mut World, &str),
     /// An entity is set off. True when that is all there is to it, and its targets aren't fired.
     pub fired: fn(&mut World, usize) -> bool,
+    /// What is drawn in the hand for the weapon held, asked when that changes, and how it is held
+    /// at each moment. The parts stay the same in number and order.
+    pub hand: fn(&World, &mut Assets) -> Option<Assembly>,
+    pub hold: fn(&World, &mut Assembly),
     /// The display over the view, back to front.
     pub display: fn(&World) -> Vec<Picture>,
 }
@@ -62,6 +67,8 @@ pub struct Stock {
     /// The way of firing whose trigger is held, and whether it was pulled since the last tick.
     pub pulled: Option<usize>,
     pub pulled_now: bool,
+    /// The way of firing of the last shot, and when it was.
+    pub shot: Option<(usize, f32)>,
     /// The weapon out at the last tick, and when it came out.
     pub out: Option<String>,
     pub out_at: f32,

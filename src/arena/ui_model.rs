@@ -106,7 +106,7 @@ impl Shown {
             let skin = rig.skins.get(&surface.name).or_else(|| rig.skins.get("all")).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
             let stages = stages(assets, specs, &rig.dir, &skin);
             parts.push(Part { uvs: surface.vertices.iter().map(|v| v.uv).collect(), indices: surface.indices.clone(), stages });
-            actor.live.push(Rc::new(RefCell::new(LiveSurface { positions: Vec::new(), min: Vec3::ZERO, max: Vec3::ZERO })));
+            actor.live.push(Rc::new(RefCell::new(LiveSurface { positions: Vec::new(), colors: Vec::new(), min: Vec3::ZERO, max: Vec3::ZERO })));
         }
         let clip = if view.animation.is_empty() { "idle" } else { view.animation.as_str() };
         if !actor.play(assets, clip, true) {

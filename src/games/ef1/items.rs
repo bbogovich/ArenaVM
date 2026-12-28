@@ -5,6 +5,8 @@ use crate::arena::script::arms::Moment;
 use crate::arena::script::arsenal::ray_box;
 use crate::arena::script::lang::Value;
 use crate::arena::script::world::{sound_path, Ent, World};
+use super::placed;
+use crate::collision::World as Solid;
 use macroquad::prelude::*;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -22,6 +24,8 @@ pub struct Item {
     pub class: String,
     pub model: String,
     pub count: i32,
+    pub min: Vec3,
+    pub max: Vec3,
     pub kind: Kind,
     pub sound: String,
 }
@@ -45,6 +49,8 @@ pub fn read_items(text: &str) -> Vec<Item> {
             class: class.to_ascii_lowercase(),
             model: get("worldmodel").map(sound_path).unwrap_or_default(),
             count: get("count").and_then(|c| c.trim().parse().ok()).unwrap_or(0),
+            min: get("min").and_then(crate::bsp::vector).unwrap_or(vec3(-16., -16., -2.)),
+            max: get("max").and_then(crate::bsp::vector).unwrap_or(Vec3::splat(16.)),
             kind,
             sound: get("pickupsound").map_or_else(|| PICKUP_SOUND.to_owned(), sound_path),
         });
@@ -79,11 +85,18 @@ fn item_of<'a>(tables: &'a Tables, e: &Ent) -> Option<&'a Item> {
     tables.items.iter().filter(|_| may_be).find(|i| i.class.eq_ignore_ascii_case(&e.class))
 }
 
-/// A level has begun: items that wait for something to set them off aren't there yet.
-pub fn prepare(world: &mut World, tables: &Tables) {
+/// A level has begun: items come to lie where they are drawn, and those that wait for something to
+/// set them off aren't there yet.
+pub fn prepare(world: &mut World, tables: &Tables, solid: Option<&Solid>) {
     for e in &mut world.ents {
-        if flags(e) & WAITS_UNSEEN != 0 && item_of(tables, e).is_some() {
-            e.hidden = true;
+        let Some(item) = item_of(tables, e) else { continue };
+        let flags = flags(e);
+        e.loose = true;
+        e.hidden |= flags & WAITS_UNSEEN != 0;
+        if let Some(solid) = solid.filter(|_| flags & placed::SUSPENDED == 0) {
+            let size = placed::Item { model: String::new(), min: item.min, max: item.max };
+            e.origin = placed::dropped(solid, e.origin, &size);
+            e.start_origin = e.origin;
         }
     }
 }
@@ -269,7 +282,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
         let Some(item) = item_of(tables, e) else { continue };
         let given = number(e, GIVEN).is_some();
         let flags = flags(e);
-        let reached = !e.hidden && flags & (NOT_FOR_THE_PLAYER | NOT_BY_TOUCH) == 0 && touching(feet, e.origin, Vec3::splat(-15.), Vec3::splat(15.));
+        let reached = !e.hidden && flags & (NOT_FOR_THE_PLAYER | NOT_BY_TOUCH) == 0 && touching(feet, e.origin, item.min, item.max);
         if !given && !reached {
             continue;
         }

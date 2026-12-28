@@ -293,7 +293,13 @@ pub fn give(world: &mut World, tables: &Tables, def: &Def) -> bool {
 
 /// What the player has on a map that nothing was carried into. What the campaign would have given
 /// by then isn't in the data the maps come with; this set is assumed, the same for every map.
-pub fn start(world: &mut World, assets: &mut Assets) {
+pub fn start(world: &mut World, assets: &mut Assets, solid: &Solid) {
+    outfit(world, assets);
+    if let Some(tables) = tables(world) {
+        items::prepare(world, &tables, Some(solid));
+    }
+}
+fn outfit(world: &mut World, assets: &mut Assets) {
     let tables = ready(world, assets);
     for (name, pool, amount) in [("phaser", 3, 50), ("compression_rifle", 1, 100)] {
         if let Some(def) = tables.weapons.iter().find(|d| d.name == name) {
@@ -302,11 +308,10 @@ pub fn start(world: &mut World, assets: &mut Assets) {
             world.arsenal.select(name);
         }
     }
-    items::prepare(world, &tables);
 }
 
 /// Taking another weapon out keeps the player from firing this long (assumed).
-const CHANGE: f32 = 0.45;
+pub const CHANGE: f32 = 0.45;
 const CHANGE_SOUND: &str = "sound/weapons/change.wav";
 pub const EMPTY_SOUND: &str = "sound/weapons/noammo.wav";
 /// How long a trigger pulled on nothing keeps the player from firing.
@@ -376,6 +381,7 @@ pub fn fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, mode:
         return;
     }
     world.arsenal.mode = using;
+    world.arms.shot = Some((mode, now));
     arsenal::shoot(world, assets, solid, None);
     let (ahead, player) = (world.arsenal.forward, world.player);
     if def.name == "stasis" && mode == 0 {

@@ -146,6 +146,8 @@ pub struct Ent {
     /// How it goes up when its health runs out, for a model that explodes (`classname ExplodeObject`).
     pub explosive: Option<super::quake::Explosive>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
+    /// Drawn by a transform of its own though it has no name.
+    pub loose: bool,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
     /// A terminal that hands out health or armour while used.
@@ -912,7 +914,7 @@ impl World {
         match (e.model, e.map_index) {
             (Some(model), _) => Some(model),
             (None, None) if e.prop => Some(PLACED_BASE + index),
-            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => Some(PLACED_BASE + index),
+            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() || e.loose => Some(PLACED_BASE + index),
             _ => None,
         }
     }

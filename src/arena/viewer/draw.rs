@@ -85,7 +85,11 @@ impl Game {
         clear_background(if far > 0. { Color::new(far_color.x, far_color.y, far_color.z, 1.) } else { BLACK });
         set_camera(&view);
         let movers = &self.level.movers;
-        let transforms = self.level.world.transforms(&|model| movers.slide(model));
+        let mut transforms = self.level.world.transforms(&|model| movers.slide(model));
+        let hand = if scene_view.is_none() { self.level.show_hand(&mut self.assets, &view) } else { None };
+        let in_hand = hand.is_some();
+        // In order: its number is past all others.
+        transforms.extend(hand);
         self.level.scene.fades = self.level.world.fades();
         self.level.scene.light_groups(&self.level.world.lights.levels());
         let beams = self.level.world.beams();
@@ -129,7 +133,7 @@ impl Game {
         // A view mode (night vision, or the tricorder's) covers the whole view with its `hud/`
         // shader: the longest `hud/<name>` that starts the mode's name (`hud/structural` for
         // structuralintegrity), just beyond the near plane, which the sorted queue clips to.
-        let hands = self.level.world.arsenal.view_ent.is_some() && scene_view.is_none();
+        let hands = (in_hand || self.level.world.arsenal.view_ent.is_some()) && scene_view.is_none();
         let mut over_hands = if hands { over_hands } else { Vec::new() };
         let mode = self.level.world.shown_view_mode().to_owned();
         if !mode.is_empty() && scene_view.is_none() {

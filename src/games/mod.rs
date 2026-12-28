@@ -445,7 +445,7 @@ mod tests {
     /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
     #[test]
     fn elite_force_declares_only_its_own() {
-        let ours = Rules { keys: &[], starts: None, arms: None, ..ef1::RULES };
+        let ours = Rules { keys: &[], starts: None, arms: None, drawing: Rules::NONE.drawing, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

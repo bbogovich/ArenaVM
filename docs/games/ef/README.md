@@ -59,7 +59,7 @@ Three maps drop the player through something the map puts under them, and the wa
 
 Its code is in `src/games/ef1/`; its saves, settings and app are named `ef`. It is told from other
 games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/*.ibi`. It declares its
-keys and where its maps begin, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
+keys, where its maps begin and what stands in them, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
 The player's figures are the single-player game's own. They were read from its program,
@@ -148,7 +148,7 @@ feasibility study:
 | Area | Elite Force | Elite Force II |
 |---|---|---|
 | Maps | `IBSP` v46 | `EF2!` v20 |
-| Models | MD3 (head, upper and lower parts joined at tags) | TIKI with skeletal SKL/SKAN v4 |
+| Models | MD3 for things and heads, MDR for bodies (head, upper and lower parts joined at tags) | TIKI with skeletal SKL/SKAN v4 |
 | Level scripting | ICARUS, compiled to `.ibi` | `.scr` scripts and `.st` state machines |
 | Single-player game code | Closed native DLL | Inside `EF2.exe` |
 | Multiplayer (Holomatch) | QVM bytecode modules | Native code |
