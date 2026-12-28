@@ -4,8 +4,8 @@ entries:
   - seq: 1
     issue: 1
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -13,8 +13,8 @@ entries:
   - seq: 2
     issue: 5
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -22,8 +22,8 @@ entries:
   - seq: 3
     issue: 2
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -31,8 +31,8 @@ entries:
   - seq: 4
     issue: 3
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -40,8 +40,8 @@ entries:
   - seq: 5
     issue: 4
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -49,8 +49,8 @@ entries:
   - seq: 6
     issue: 6
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -58,8 +58,8 @@ entries:
   - seq: 7
     issue: 7
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -67,8 +67,8 @@ entries:
   - seq: 8
     issue: 8
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -76,8 +76,8 @@ entries:
   - seq: 9
     issue: 9
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -85,8 +85,8 @@ entries:
   - seq: 10
     issue: 10
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -94,8 +94,8 @@ entries:
   - seq: 11
     issue: 11
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -103,8 +103,8 @@ entries:
   - seq: 12
     issue: 12
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
@@ -112,8 +112,8 @@ entries:
   - seq: 13
     issue: 13
     action: implement
-    state: planned
-    run:
+    state: waiting
+    run: vibe-20261228-002904
     queued: 2026-12-28T05:28:45Z
     queued-by: agent:claude
     started:
