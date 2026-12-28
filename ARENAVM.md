@@ -9,16 +9,19 @@ nothing from any game belongs in this repository.
 
     python3 tools/build_bundle.py --game ef2 --data "../games/Elite Force 2"
     python3 tools/build_bundle.py --game alice --data ../../LookingGlass-Mac/Alice1
+    python3 tools/build_bundle.py --game ef --data ../games/EliteForce/gog/BaseEF
     python3 tools/build_bundle.py --game ef2 --no-data
 
-The app appears in `ArenaVM/dist/` as `ArenaVM-<game>-<version>.app`. With `--data` it contains
+`ef` is the first Elite Force. The app appears in `ArenaVM/dist/`, or the folder `--out` names, as
+`ArenaVM-<game>-<version>.app`. With `--data` it contains
 your copy of the game and is for your own computer only.
 
 ## Use the app
 
-Open the app and start from the game's main menu. Passing `--map <name>` goes straight to a map.
-The keys below are the defaults; change them under Configure (the game's controls screen). Each
-command takes a primary and an alternate key and a controller button, saved in
+Open the app and start from the game's main menu. Elite Force has none yet, so its app opens on a list
+of its maps. Passing `--map <name>` goes straight to a map. The keys below are Elite Force II's defaults
+([Elite Force's](docs/games/ef/README.md#keys) are its own); change them under Configure (the game's
+controls screen). Each command takes a primary and an alternate key and a controller button, saved in
 `~/Library/Application Support/ArenaVM/ef2/bindings.cfg`. Backspace clears a key, Esc cancels.
 
 | Key | Action |
@@ -85,6 +88,9 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-path-check "map x y z dx dy walk|crouch|jump [at]" # real player physics
     arenavm --data <alice base> --validate-all      # Alice has not regressed
     arenavm --data <Elite Force BaseEF> --arena-check  # every Elite Force map loads
+    arenavm --data <Elite Force BaseEF> --arena-walk-check  # 92 of its 104 maps give the player footing
+    arenavm --data <Elite Force BaseEF> --frames 60 --capture list.png
+                                                    # a game with no main menu: its list of maps, no level loaded
     ARENAVM_SWEEP_PART=1/4 arenavm --data <data> --arena-sweep <folder>
                                                     # a picture of every map; the part shares them between runs
     ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map <map> --frames 1000
@@ -200,6 +206,7 @@ and stops.
 | `src/` (the files directly in it) | What games share: data files, maps, collision, movement, rendering, sound, input |
 | `src/games/mod.rs` | The profile of each game: what the engine has to know about it |
 | `src/games/alice/` | American McGee's Alice, from Looking Glass: levels, characters, weapons, menus, saves, command line |
+| `src/games/ef1/` | Elite Force: its profile, how its data is recognised and its default keys |
 | `src/games/ef2/` | Elite Force II: its profile, default controls, the Borg's adaptive armour and the few file names the data doesn't give |
 | `src/arena/` | The game loop for every game but Alice. It runs what the data says: Ritual's level scripts, AI, weapons and menus, which today means Elite Force II |
 | `src/platform/`, `macos/` | macOS and Windows differences |
@@ -217,7 +224,7 @@ test (`#[path]`), because they need its private parts.
 
 | What differs | Where |
 |---|---|
-| Which game the data is | `src/games/mod.rs`, from the map format |
+| Which game the data is | `src/games/mod.rs`, from the map format; for `IBSP` also `is_data` in `src/games/ef1/mod.rs` |
 | Map formats (`FAKK` v42, `EF2!` v20, `IBSP` v46) | The `Layout` table in `src/bsp.rs` |
 | Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
 | Texture formats | `src/texture.rs`, `src/dds.rs` |

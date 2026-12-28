@@ -3,10 +3,11 @@
 
     python3 tools/build_bundle.py --game ef2 --data "../games/Elite Force 2"
     python3 tools/build_bundle.py --game alice --data ../../LookingGlass-Mac/Alice1
+    python3 tools/build_bundle.py --game ef --data ../games/EliteForce/gog/BaseEF
     python3 tools/build_bundle.py --game ef2 --no-data
 
 --data is the folder you copied your discs (or install) into. Every `base` folder inside it
-is built into the app. The result is ArenaVM/dist/ArenaVM-<game>-<version>.app. It contains
+(`BaseEF` for Elite Force, `ef`) is built into the app. The result is ArenaVM/dist/ArenaVM-<game>-<version>.app. It contains
 your copy of the game, so it is for local use only: never share or upload it. ArenaVM/dist is
 outside the engine's repository for that reason.
 
@@ -25,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT.parent / "dist"
 TARGET = "aarch64-apple-darwin"
 MIN_MACOS = "26.0"
-GAMES = {"ef2", "alice", "q3"}
+GAMES = {"ef2", "ef", "alice", "q3"}
+BASE_FOLDERS = {"base", "baseef"}
 NOTICE = """This copy of ArenaVM contains game files from {game} supplied by its owner.
 It was built for that owner's personal use on their own computer.
 Do not share, upload or redistribute this app. The game's content belongs to its rights holders.
@@ -59,11 +61,11 @@ def find_cargo():
 
 
 def base_folders(source):
-    """Every folder named `base` that holds archives, in a stable order."""
+    """Every folder with a game's base name that holds archives, in a stable order."""
     found = [source] if any(source.glob("*.pk3")) else []
     if not found:
         for folder, _, files in os.walk(source):
-            if Path(folder).name.lower() == "base" and any(f.lower().endswith(".pk3") for f in files):
+            if Path(folder).name.lower() in BASE_FOLDERS and any(f.lower().endswith(".pk3") for f in files):
                 found.append(Path(folder))
     return sorted(found)
 
@@ -99,24 +101,27 @@ def main():
     parser.add_argument("--data", type=Path, help="folder holding the raw disc contents")
     parser.add_argument("--no-data", action="store_true", help="no game inside; ask on first launch")
     parser.add_argument("--skip-build", action="store_true", help="reuse the last release build")
+    parser.add_argument("--engine", type=Path, help="use this engine and build none")
+    parser.add_argument("--out", type=Path, default=DIST, help="folder to put the app in (default: ArenaVM/dist)")
     args = parser.parse_args()
     if bool(args.data) == args.no_data:
         fail("give exactly one of --data or --no-data")
     if args.data and not args.data.is_dir():
         fail(f"{args.data} is not a folder")
 
-    cargo, path = find_cargo()
-    env = {**os.environ, "PATH": path, "MACOSX_DEPLOYMENT_TARGET": MIN_MACOS}
-    if not args.skip_build:
+    if not (args.skip_build or args.engine):
+        cargo, path = find_cargo()
+        env = {**os.environ, "PATH": path, "MACOSX_DEPLOYMENT_TARGET": MIN_MACOS}
         print("Building the engine...")
         run(cargo, "build", "--release", "--target", TARGET, cwd=ROOT, env=env)
-    engine = ROOT / "target" / TARGET / "release" / "arenavm"
+    built = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target")
+    engine = args.engine or ROOT / built / TARGET / "release" / "arenavm"
 
     number = version()
-    app = DIST / f"ArenaVM-{args.game}-{number}.app"
+    app = args.out / f"ArenaVM-{args.game}-{number}.app"
     if args.no_data:
-        app = DIST / f"ArenaVM-{args.game}-{number}-nodata.app"
-    DIST.mkdir(exist_ok=True)
+        app = args.out / f"ArenaVM-{args.game}-{number}-nodata.app"
+    args.out.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(app, ignore_errors=True)
     contents = app / "Contents"
     (contents / "MacOS").mkdir(parents=True)

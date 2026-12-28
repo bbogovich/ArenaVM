@@ -7,7 +7,7 @@ enemies, weapons, items, controls, menus and saves, and that game's known gaps.
 | Folder | Game | Engine branch | Data here | Status |
 |---|---|---|---|---|
 | [alice](alice/README.md) | American McGee's Alice (2000) | Übertools (Ritual), `FAKK` v42 maps | Yes | Supported by the code inherited from Looking Glass |
-| [ef](ef/README.md) | Star Trek: Voyager – Elite Force (2000) | id Tech 3 (Raven), `IBSP` v46 maps | Yes | All 104 maps load and draw; not playable (Phase 9) |
+| [ef](ef/README.md) | Star Trek: Voyager – Elite Force (2000) | id Tech 3 (Raven), `IBSP` v46 maps | Yes | Its own profile and app; all 104 maps load and draw, not playable (Phase 9) |
 | [ef2](ef2/README.md) | Star Trek: Elite Force II (2003) | Übertools (Ritual), `EF2!` v20 maps | Yes | First new game; single player in progress (Phase 7) |
 
 More games can be added over time; see [Adding a game](#adding-a-game).
@@ -35,7 +35,8 @@ repository. The same applies to these documents:
 ## Adding a game
 
 1. Create `docs/games/<slug>/README.md`, using the game profile's `slug` from `src/games/mod.rs`
-   (`alice`, `ef2`) as the folder name. Elite Force has no profile yet; `ef` is reserved for it.
+   (`alice`, `ef`, `ef2`) as the folder name. The code folder has a name of its own where that is
+   clearer: Elite Force's is `src/games/ef1/`.
 2. Add the game to the table above.
 3. Write level notes in `docs/games/<id>/levels/<map>.md`, using
    [the Elite Force II template](ef2/levels/ent-training1.md) as the model.

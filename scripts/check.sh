@@ -91,10 +91,11 @@ start() {
         echo 0 > "$logs/game-names.rc"
     fi
 ) &
-# This script finds its data folders (A-GEN-009): tools/test_check.py.
+# This script finds its data folders, and the bundle tool a game's archives (A-GEN-009).
 (
     echo 1 > "$logs/gate.rc"
-    if python3 -B -m unittest discover -s tools -p test_check.py > "$logs/gate.log" 2>&1; then
+    if { python3 -B -m unittest discover -s tools -p test_check.py \
+        && python3 -B -m unittest discover -s tools -p test_build_bundle.py; } > "$logs/gate.log" 2>&1; then
         echo 0 > "$logs/gate.rc"
     fi
 ) &
@@ -125,8 +126,10 @@ else
 fi
 if [ -n "$ef1" ]; then
     start ef1-maps "" --data "$ef1" --arena-check
+    # At least the 92 maps that gave footing on 2026-12-28; the other 12 are #7.
+    start ef1-walk "^\(9[2-9]\|10[0-4]\) of 104 maps" --data "$ef1" --arena-walk-check
 else
-    echo "Elite Force data not found (ARENAVM_EF1); its check skipped"
+    echo "Elite Force data not found (ARENAVM_EF1); its checks skipped"
 fi
 wait
 failed=0

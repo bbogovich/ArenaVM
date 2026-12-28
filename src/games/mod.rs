@@ -2,6 +2,7 @@
 //! A profile says what a game *is*, never what happens in it. Levels, story and characters
 //! come only from the player's data.
 pub mod alice;
+pub mod ef1;
 pub mod ef2;
 use crate::arena::actors::Actor;
 use crate::arena::script::world::World;
@@ -15,6 +16,8 @@ use std::sync::OnceLock;
 pub enum GameId {
     /// Alice runs on the game code Looking Glass already has.
     Alice,
+    /// Its maps can be explored; not yet playable.
+    EliteForce,
     EliteForce2,
     /// Any other stock-format map set: viewable, not yet playable.
     Quake3Family,
@@ -307,9 +310,9 @@ pub struct Profile {
 static ACTIVE: OnceLock<Profile> = OnceLock::new();
 
 /// Quake 3 hurts a landing whose speed squared over 10,000 passes 60 or 40. Elite Force II's
-/// data has no setting for it, so it is assumed to keep these.
+/// data has no setting for it, so it is assumed to keep these; so is Elite Force.
 const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
-/// Stock-format data has no rules of its own. It is given Elite Force II's keys, the only
+/// Stock-format data of no game known here has no rules of its own. It is given Elite Force II's keys, the only
 /// defaults there are to walk with.
 const Q3_RULES: Rules = Rules { keys: ef2::controls::DEFAULTS, ..Rules::NONE };
 const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
@@ -327,6 +330,7 @@ pub fn detect(assets: &mut Assets) -> Result<Profile> {
     Ok(match bytes.get(..4) {
         Some(b"FAKK") => alice::PROFILE,
         Some(b"EF2!") => ef2::PROFILE,
+        Some(b"IBSP") if ef1::is_data(assets) => ef1::PROFILE,
         Some(b"IBSP") => Q3,
         _ => bail!("{name} is not a map format this engine knows"),
     })
@@ -377,5 +381,43 @@ mod tests {
         assert!(ent("func_explodingwall").breaks_when_fired(ef2.classes));
         assert!(ent("trigger_volume_callvolume").is_call_volume(ef2.classes));
         assert_eq!(ef2.clips.alcove, Some(["alcove_deactivate", "alcove_idle", "alcove_activate"]));
+    }
+
+    /// The profile of data made of these files.
+    fn detected(name: &str, files: &[(&str, &[u8])]) -> Profile {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("arenavm-detect-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut pack = zip::ZipWriter::new(std::fs::File::create(dir.join("pak0.pk3")).unwrap());
+        for (path, bytes) in files {
+            pack.start_file(*path, zip::write::FileOptions::default()).unwrap();
+            pack.write_all(bytes).unwrap();
+        }
+        pack.finish().unwrap();
+        let found = detect(&mut Assets::open(&dir).unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        found
+    }
+
+    /// R-EF-001 TC-1: Elite Force is told from other data with the same map format.
+    #[test]
+    fn elite_force_is_told_from_other_stock_format_data() {
+        let map: (&str, &[u8]) = ("maps/a.bsp", b"IBSP");
+        let ours = detected("ef", &[map, ("real_scripts/a/b.IBI", b"")]);
+        assert_eq!((ours.id, ours.slug), (GameId::EliteForce, "ef"));
+        for (name, other) in [("none", "scripts/a.shader"), ("text", "real_scripts/readme.txt"), ("elsewhere", "scripts/a.ibi")] {
+            assert_eq!(detected(name, &[map, (other, b"")]).slug, "q3", "{other}");
+        }
+        assert_eq!(detected("ef2", &[("maps/a.bsp", b"EF2!"), ("real_scripts/a.ibi", b"")]).slug, "ef2");
+    }
+
+    /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
+    #[test]
+    fn elite_force_declares_only_its_own() {
+        let ours = Rules { keys: &[], ..ef1::RULES };
+        assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
+        assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
+        let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];
+        assert!(slugs.iter().enumerate().all(|(i, slug)| !slugs[..i].contains(slug)));
     }
 }

@@ -1,7 +1,7 @@
 //! Start-up: the map or saved game asked for, or the main menu's choice, and its level loaded.
 use super::checks::{Checks, Presses};
 use super::level::{arrival_camera, load_level, show_loading};
-use super::menus::{main_menu, MenuChoice};
+use super::menus::{choose_map, main_menu, MenuChoice, MAIN_MENU};
 use super::saves::{load_save, restore};
 use super::{Camera, Game, Hands, Screen, Sounds, Stance, Travel};
 use crate::arena::Args;
@@ -9,6 +9,26 @@ use crate::assets::Assets;
 use crate::movement::FixedClock;
 use anyhow::{Context, Result};
 use macroquad::prelude::*;
+
+/// What a start with no map named opens on.
+#[derive(Debug, PartialEq)]
+enum Opening {
+    /// The main menu, or the list of maps where the game has none.
+    Menu,
+    /// That list, for so many frames.
+    ListFor(u64),
+    FirstMap,
+}
+
+/// A counted run has no one to use a main menu, so it goes to the first map; a game with no main menu
+/// opens on its list of maps as it would for a player.
+fn opening(frames: Option<u64>, main_menu: bool) -> Opening {
+    match frames {
+        None => Opening::Menu,
+        Some(_) if main_menu => Opening::FirstMap,
+        Some(frames) => Opening::ListFor(frames),
+    }
+}
 
 impl Game {
     /// Everything up to the first frame. `None` when the player quits at the main menu.
@@ -39,14 +59,20 @@ impl Game {
                 index
             }
             Some(index) => index,
-            None if args.frames.is_some() => 0,
-            None => match main_menu(&mut ui, &mut assets, &audio, &maps, &mut hooks, args.capture.as_deref()).await {
-                MenuChoice::Quit => return Ok(None),
-                MenuChoice::Map(index) => index,
-                MenuChoice::Load(index, save) => {
-                    start_save = Some(*save);
-                    index
-                }
+            None => match opening(args.frames, ui.menu(&mut assets, MAIN_MENU).is_some()) {
+                Opening::FirstMap => 0,
+                Opening::ListFor(frames) => match choose_map(&maps, 0, Some((frames, args.capture.as_deref()))).await {
+                    Some(index) => index,
+                    None => return Ok(None),
+                },
+                Opening::Menu => match main_menu(&mut ui, &mut assets, &audio, &maps, &mut hooks, args.capture.as_deref()).await {
+                    MenuChoice::Quit => return Ok(None),
+                    MenuChoice::Map(index) => index,
+                    MenuChoice::Load(index, save) => {
+                        start_save = Some(*save);
+                        index
+                    }
+                },
             },
         };
         show_loading(&mut ui, &mut assets, &maps[index]).await;
@@ -125,5 +151,20 @@ impl Game {
             },
             checks,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R-EF-001 TC-2: with no map named, a game with no main menu opens on its list of maps, a
+    /// counted run too; no level is loaded unasked.
+    #[test]
+    fn a_game_with_no_main_menu_opens_on_its_list_of_maps() {
+        assert_eq!(opening(None, false), Opening::Menu);
+        assert_eq!(opening(Some(60), false), Opening::ListFor(60));
+        assert_eq!(opening(None, true), Opening::Menu);
+        assert_eq!(opening(Some(60), true), Opening::FirstMap);
     }
 }

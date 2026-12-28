@@ -140,9 +140,10 @@ pub fn walk_check(assets: &mut Assets) -> Result<()> {
         good += 1;
     }
     println!("{doors_good} of {doors_tested} doors block when closed and clear when open");
-    println!("{good} of {} maps: player stands and walks", names.len());
     for problem in &problems {
         println!("  {problem}");
     }
+    // Last, for the gate to read.
+    println!("{good} of {} maps: player stands and walks", names.len());
     Ok(())
 }

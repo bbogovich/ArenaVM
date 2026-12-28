@@ -27,6 +27,11 @@ fn main() {
         println!("broke on {flag}");
         std::process::exit(1);
     }
+    if flag == "--arena-walk-check" {
+        let good = std::fs::read_to_string(data.join("good")).unwrap_or("92".into());
+        println!("{good} of 104 maps: player stands and walks");
+        return;
+    }
     if flag == "--registry-check" {
         print!("{}", std::fs::read_to_string(data.join("hashes")).unwrap_or_default());
     }
@@ -61,6 +66,7 @@ class DataFolders(unittest.TestCase):
             "tools/check_names.py": "",
             "tools/test_check_names.py": PASSING_TEST,
             "tools/test_check.py": PASSING_TEST,
+            "tools/test_build_bundle.py": PASSING_TEST,
             "tools/alice_checks.py": (ROOT / "tools/alice_checks.py").read_text(),
         }.items():
             path = cls.repo / name
@@ -94,6 +100,16 @@ class DataFolders(unittest.TestCase):
                              ("alice", "ARENAVM_ALICE"), ("ef1-maps", "ARENAVM_EF1")):
             self.assertIn(f"ok {name}: PASS reached its exit {self.top / DEFAULTS[folder]}\n", out)
         self.assertNotIn("skipped", out)
+
+    def test_fewer_elite_force_maps_with_footing_fail(self):
+        self.data(DEFAULTS["ARENAVM_EF1"])
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok ef1-walk: 92 of 104 maps", out)
+        (self.top / DEFAULTS["ARENAVM_EF1"] / "good").write_text("91")
+        code, out = self.gate()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FAILED ef1-walk", out)
 
     def test_absent_defaults_are_skipped(self):
         code, out = self.gate()

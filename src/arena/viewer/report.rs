@@ -174,7 +174,7 @@ impl Game {
             if is_key_pressed(KeyCode::GraveAccent) {
                 self.hands.look.release();
                 self.hands.captured = false;
-                self.travel.pending = Some(choose_map(&self.maps, self.index).await);
+                self.travel.pending = choose_map(&self.maps, self.index, None).await;
             }
             if is_key_pressed(KeyCode::RightBracket) {
                 self.travel.pending = Some((self.index + 1) % self.maps.len());

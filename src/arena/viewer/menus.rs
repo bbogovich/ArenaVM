@@ -44,6 +44,9 @@ pub(super) fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Inpu
     }
 }
 
+/// The screen a game opens on, where it has one.
+pub(super) const MAIN_MENU: &str = "main";
+
 pub(super) enum MenuChoice {
     Quit,
     Map(usize),
@@ -71,8 +74,8 @@ pub(super) async fn main_menu(
     crate::background::show_pointer(true);
     ui.stack.clear();
     ui.clear_focus();
-    if !ui.push(assets, "main") {
-        return MenuChoice::Map(choose_map(maps, 0).await);
+    if !ui.push(assets, MAIN_MENU) {
+        return choose_map(maps, 0, None).await.map_or(MenuChoice::Quit, MenuChoice::Map);
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
@@ -114,7 +117,7 @@ pub(super) async fn main_menu(
             }
         }
         if ui.stack.is_empty() {
-            ui.push(assets, "main");
+            ui.push(assets, MAIN_MENU);
         }
         if !grabbing && (input.escape() || input.pad_pressed("B")) && ui.stack.len() > 1 {
             ui.stack.pop();
@@ -131,8 +134,10 @@ pub(super) async fn main_menu(
     }
 }
 
-/// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name.
-pub(super) async fn choose_map(maps: &[String], start: usize) -> usize {
+/// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name. A counted run
+/// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of.
+pub(super) async fn choose_map(maps: &[String], start: usize, look: Option<(u64, Option<&std::path::Path>)>) -> Option<usize> {
+    let mut frames = 0;
     let mut selected = start;
     let mut filter = String::new();
     while get_char_pressed().is_some() {}
@@ -175,13 +180,21 @@ pub(super) async fn choose_map(maps: &[String], start: usize) -> usize {
             let y = 104. + row as f32 * 24.;
             let hit = mouse_position().1 > y - 18. && mouse_position().1 <= y + 6.;
             if hit && is_mouse_button_pressed(MouseButton::Left) {
-                return i;
+                return Some(i);
             }
             let colour = if i == selected { YELLOW } else { LIGHTGRAY };
             draw_text(&maps[i], 42., y, 22., colour);
         }
         if is_key_pressed(KeyCode::Enter) && !shown.is_empty() {
-            return selected;
+            return Some(selected);
+        }
+        frames += 1;
+        if let Some((_, capture)) = look.filter(|(limit, _)| frames >= *limit) {
+            if let Some(Err(error)) = capture.map(crate::render::save_capture) {
+                eprintln!("Capture: {error:#}");
+            }
+            println!("At the end: the list of {} maps, no level loaded", maps.len());
+            return None;
         }
         next_frame().await;
     }
