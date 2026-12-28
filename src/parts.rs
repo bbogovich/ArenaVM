@@ -146,11 +146,15 @@ impl Clip {
         Pose { from: self.first + step, to: self.first + next, blend: at - step as f32 }
     }
 }
-/// The clips a character's text file lists, by name in capitals: `NAME first count loop speed`, or
-/// the four figures with the name in the comment after them. A loop of -1 plays once. Lines about
-/// anything else are passed over.
+/// The clips a character's text file lists, by name in capitals. Lines about anything else are passed
+/// over. There are two forms:
+/// - `NAME first count loop speed`, where a loop of -1 plays once;
+/// - the four figures with the name in the comment after them, where a loop of 0 plays once. The legs'
+///   clips are numbered as if the torso's came before them, which the legs' own file doesn't have, so
+///   that many frames are taken off: in all 65 such characters the last clip then ends on the last frame.
 pub fn clips(text: &str) -> BTreeMap<String, Clip> {
     let mut out = BTreeMap::new();
+    let (mut torso, mut ahead) = (None, None);
     for line in text.lines() {
         let (values, comment) = line.split_once("//").unwrap_or((line, ""));
         let mut words = values.split_whitespace().peekable();
@@ -159,7 +163,16 @@ pub fn clips(text: &str) -> BTreeMap<String, Clip> {
         let figures = words.map_while(|w| w.parse::<f32>().ok()).collect::<Vec<_>>();
         let [first, count, looping, speed] = figures[..] else { continue };
         if first >= 0. && count >= 1. {
-            out.entry(name.to_ascii_uppercase()).or_insert(Clip { first: first as usize, count: count as usize, looping: looping >= 0., speed: speed.abs() });
+            let (name, mut start) = (name.to_ascii_uppercase(), first as usize);
+            if named.is_none() {
+                if name.starts_with("TORSO_") {
+                    torso.get_or_insert(start);
+                } else if name.starts_with("LEGS_") {
+                    start = start.saturating_sub(*ahead.get_or_insert(start.saturating_sub(torso.unwrap_or(start))));
+                }
+            }
+            let looping = if named.is_some() { looping >= 0. } else { looping > 0. };
+            out.entry(name).or_insert(Clip { first: start, count: count as usize, looping, speed: speed.abs() });
         }
     }
     out

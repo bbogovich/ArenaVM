@@ -165,9 +165,12 @@ fn a_skin_dresses_surfaces_and_passes_over_tags() {
 }
 #[test]
 fn clips_are_read_in_both_forms() {
-    let clips = clips("sex f\n// a comment\nBOTH_A 10 4 -1 20\n20\t2\t0\t10\t// TORSO_B (walk)\nfootsteps boot\n");
-    assert_eq!(clips.len(), 2);
+    let clips = clips("sex f\n// a comment\nBOTH_A 10 4 -1 20\n20\t2\t0\t10\t// TORSO_B (walk)\n22 5 0 10 //TORSO_C\n27 2 2 10 //LEGS_D\n29 3 0 10 //LEGS_E\nfootsteps boot\nNAMED 5 2 0 10\n");
+    assert_eq!(clips.len(), 6);
     assert_eq!(clips["BOTH_A"].pose(0.075), Pose { from: 11, to: 12, blend: 0.5 });
     assert_eq!(clips["BOTH_A"].pose(9.), Pose { from: 13, to: 13, blend: 0. }, "stops on its last");
-    assert_eq!(clips["TORSO_B"].pose(0.15), Pose { from: 21, to: 20, blend: 0.5 }, "goes round");
+    assert_eq!(clips["TORSO_B"].pose(9.), Pose { from: 21, to: 21, blend: 0. }, "0 stops where the name comes last");
+    assert_eq!(clips["LEGS_D"].pose(0.15), Pose { from: 21, to: 20, blend: 0.5 }, "goes round, the torso's frames taken off");
+    assert_eq!(clips["LEGS_E"].first, 22);
+    assert_eq!(clips["NAMED"].pose(0.15), Pose { from: 6, to: 5, blend: 0.5 }, "goes round");
 }
