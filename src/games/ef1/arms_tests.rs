@@ -252,7 +252,7 @@ fn the_display_shows_health_armour_and_ammunition() {
     let find = |image: &str| shown.iter().filter(|p| p.image == image).collect::<Vec<_>>();
     // 50, against the right of three places; 7 small; 100 of ammunition.
     assert_eq!(find("gfx/2d/numbers/five")[0].x, 36.);
-    assert_eq!(find("gfx/2d/numbers/s_seven")[0].x, 58.);
+    assert_eq!(find("gfx/2d/numbers/t_seven")[0].x, 58.);
     assert_eq!(find("gfx/2d/numbers/one")[0].x, 575.);
     // Half the health bar lit.
     assert!(shown.iter().any(|p| p.image.is_empty() && (p.x, p.y, p.w, p.h) == (72., 429., 37., 25.)));
