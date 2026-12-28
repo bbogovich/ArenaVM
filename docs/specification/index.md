@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.2.0
+spec_version: 0.2.1
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -13,11 +13,19 @@ implementation pages; it is added here as it is touched.
 
 ### R-GEN-001 — Shared code names no game
 
-**Requirement.** Source files outside `src/games/` MUST NOT name anything inside a game's package, except the entry point that starts a game.
+**Requirement.** Source files outside `src/games/` MUST NOT name anything inside a game's package, except that the entry point `src/main.rs` may call a game's `run`.
 
 **Rationale.** It serves F-GEN-1.
 
-**Verification.** It fails when: a search of the shared files for a game's package finds nothing but the entry point.
+**Verification.** It fails when: a search of the shared files for a game's package finds nothing but the entry point's call of `run`.
+
+**What counts as naming.** `tools/check_boundaries.py` reads every Rust file of the crate outside
+`src/games/`, leaving comments and text aside. A naming is a path into a package (`games::alice`,
+`super::games::ef2`, a member of a `use games::{…}` group), a particular `GameId::` variant, a file path
+into a package (`#[path]`, `include_str!`), or a renaming or glob import of `games` or `GameId`, which
+would hide the rest. A package is any folder or module of `src/games/` but `mod.rs`, where the game
+profiles are declared. Other calls into a game from `src/main.rs` count like any shared file's. The
+remaining namings are listed, per file, in `tools/boundary_offenders.py`.
 
 ---
 
@@ -119,6 +127,8 @@ implementation pages; it is added here as it is touched.
 
 | Version | Date | Change |
 |---|---|---|
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-GEN-001: Shared code names no game; New R-EF2-001: Weak levels are survivable |
+| 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
 | 0.1.0 | 2026-01-01 | Initialized |

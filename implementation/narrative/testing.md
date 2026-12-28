@@ -12,11 +12,13 @@ folder holding the player's EF2 data.
 flowchart TD
     B["cargo build --release --all-targets"] --> P["run side by side,<br/>each with its own home and log"]
     P --> U["cargo test --release"]
+    P --> N["tools/test_check_boundaries.py,<br/>then tools/check_boundaries.py"]
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS"]
     P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check"]
     U --> K["all ok: checks: passed"]
+    N --> K
     D --> K
     F --> K
     A --> K
@@ -32,6 +34,33 @@ sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 At `7f62fbd` there are 1,062 `#[test]` functions under `src/`, two of them ignored; 328 are in
 `src/arena` and `src/games/ef2`. This page was not checked against a gate run at `7f62fbd`.
+
+## Shared code names no game
+
+The gate's `boundaries` part (R-GEN-001, F-GEN-1) needs no game data. `tools/check_boundaries.py`
+(Python standard library only) reads every Rust file of the crate outside `src/games/`: `build.rs`,
+`src/`, and `tests/`, `examples/` or `benches/` if they appear. Comments and text do not count. A
+naming is:
+
+- a path into a game's package (`games::alice`, `super::games::ef2`), or a member of a
+  `use games::{…}` group;
+- a particular `GameId::` variant, compared, matched or imported;
+- a file path into a package (`#[path = "games/alice/…"]`, `include_str!`);
+- a renaming or glob import of `games` or `GameId`.
+
+The packages are read from the folders and modules of `src/games/`, so a new game is covered when
+it is added. The one exception is the entry point: `src/main.rs` may call `games::<game>::run(`.
+`src/games/mod.rs`, where the profiles and `GameId` are declared, is inside `src/games/` and not
+read.
+
+`tools/boundary_offenders.py` lists the shared files that still name a game, with a count each.
+A count above the list fails and prints the lines; a count below it fails too and says to lower
+the list, so it can only shrink. When a move is done, `python3 tools/check_boundaries.py --counts`
+prints the counts as the source now stands. Raising a number in the list is not something the
+check can refuse; it shows in the diff.
+
+`tools/test_check_boundaries.py` (standard `unittest`, fixtures made on the fly) runs first in the
+same part.
 
 ## Running the game without its window
 

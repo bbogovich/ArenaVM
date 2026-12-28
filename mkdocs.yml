@@ -165,6 +165,7 @@ nav:
           - "Gravity paths": implementation/features/gravity-paths.md
       - "Testing": implementation/testing.md
       - "Implementation status": implementation/implementation-status.md
+      - "Requirements status": implementation/requirements-status.md
       - "Deviations": implementation/deviations/index.md
       - "Workflows": implementation/workflows/index.md
       - "Revision history": implementation/revision-history.md
