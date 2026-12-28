@@ -7,3 +7,5 @@ the code records where it started, so citations never change.
 | Code | Slug | Title |
 |---|---|---|
 | GEN | general | General |
+| EF | ef | Star Trek: Voyager – Elite Force |
+| EF2 | ef2 | Star Trek: Elite Force II |

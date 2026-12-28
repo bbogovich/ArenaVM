@@ -8,7 +8,10 @@ page_id: HOME
 
 # ArenaVM Specification
 
-TODO: what this specification governs, and how to read it.
+What the engine must do, one requirement per item. Most of what is built is still described only by the
+implementation pages; it is added here as it is touched.
+
+<!-- slot: requirements -->
 
 ## Revision history
 

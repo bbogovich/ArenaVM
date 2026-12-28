@@ -1,0 +1,5 @@
+**Requirement.** Each campaign level's recorded route MUST finish in at least four of six plays with a player who can die.
+
+**Rationale.** It serves F-EF2-1.
+
+**Verification.** It fails when: a route's plays, on six seeds at a fair frame rate, finish fewer than four times.

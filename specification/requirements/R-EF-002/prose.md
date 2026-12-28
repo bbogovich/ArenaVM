@@ -1,0 +1,5 @@
+**Requirement.** A player who starts a map MUST stand on its floor at a start the map provides.
+
+**Rationale.** It serves F-EF-1.
+
+**Verification.** It fails when: `--arena-walk-check` lists a map for lack of room at every start, or for leaving the map.

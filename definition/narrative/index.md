@@ -8,7 +8,10 @@ page_id: HOME
 
 # ArenaVM Definition
 
-TODO: what this definition governs, and how to read it.
+What ArenaVM is for and what it does, one feature per item. Most of what is built is still described only by the
+implementation pages; it is added here as it is touched.
+
+<!-- slot: features -->
 
 ## Revision history
 
