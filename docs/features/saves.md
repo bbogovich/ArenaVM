@@ -100,7 +100,6 @@ path nodes (`ace958a`) and attached parts (`18e0295`). A loaded game reseeds its
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
 | `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`, and driven to its exit in `23839b1`) |
 | A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |
-| Unit test `a_rider_is_carried_to_where_its_moving_platform_is_going` (`src/arena/script/world.rs`, since `1863f06`) | Pass: a rider on a lift and on a cab bound to it |
 | A save made 3 s into `m4l1b`'s opening lift ride, then loaded | The player loads at the top (z 2112), not over the shaft (how `1863f06` was checked) |
 | In `m3l2-forever`, save outside the transporter room, load, and use the console | `m3l2-trans` plays to its end thread: `RescueCrew` done, `RescueChell` shown (how `9060cfa` was checked) |
 

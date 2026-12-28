@@ -184,7 +184,7 @@ Newer tests sit in the modules they test, so the table below names areas, not ev
 History up to `2fc2c6c` (864 passed then). The EF2 path (`src/arena`) had 154 of them
 (at `2fc2c6c`: `e19ae80` added
 `a_character_half_out_of_the_players_way_steps_clear_of_it`; `1863f06` added
-`a_rider_is_carried_to_where_its_moving_platform_is_going`; `eaeb098` added
+`a_rider_is_carried_to_where_its_moving_platform_is_going` (gone since `73b7b3e`, which saves moves as they are); `eaeb098` added
 `named_flags_come_from_every_command_that_sets_them` and
 `the_cone_of_fire_is_five_degrees_either_side_within_its_range`; `7a16948` added
 `volley_arguments_are_four_switches_in_order`, `pre_fire_comes_before_aiming_unless_only_aiming`
