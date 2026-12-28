@@ -72,7 +72,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `Ent::pending` (offset and pitch-yaw-roll turn, since `3e10cb3`); `turned_by`; `script_angles` (`38f7dc8`) and the `rotatexup` … `rotatezdown` and `getangles` arms in `commands/movement.rs`; `World::tick` (starting a move); `Ent::placed` (brush models turned, `38f7dc8`); `Motion::bound_from` and the bound pass of `World::tick` (`ad05f01`); test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` |
-| `src/arena/script/acting.rs` | A test lift's pending move written as `(offset, Vec3::ZERO)` |
+| `src/arena/script/acting/moving_tests.rs` | A test lift's pending move written as `(offset, Vec3::ZERO)` |
 
 ## Why
 

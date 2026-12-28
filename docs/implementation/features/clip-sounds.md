@@ -33,7 +33,7 @@ played.
 
 ## How
 
-1. **Clip loops.** `acting::apply_event` puts a clip's `loopsound` in `World::clip_loops`
+1. **Clip loops.** `acting::clip_events::apply_event` puts a clip's `loopsound` in `World::clip_loops`
    (entity → path) and notes the clip on the actor; `end_clip_loop`, from `tick_all`, removes it
    once that clip is left or has ended. In `run` (`Game::loop_sounds`, `src/arena/viewer/events.rs`) each frame turns script
    loops (voice `1000 + entity`) and clip loops (`CLIP_LOOP_IDS + entity`, from 1,000,000) into
@@ -56,7 +56,7 @@ played.
 | File | Symbols |
 |---|---|
 | `src/arena/actors/mod.rs` | `Track::repeat`; late frame events; the actor's clip loop; tests `a_frame_past_the_end_goes_off_as_the_clip_ends`, `a_clip_that_hands_on_to_itself_keeps_going_round` |
-| `src/arena/script/acting.rs` | `apply_event` (`loopsound`, a clip handing on to itself), `end_clip_loop`, `tick_all` |
+| `src/arena/script/acting/clip_events.rs`, `acting.rs` | `apply_event` (`loopsound`, a clip handing on to itself), `end_clip_loop`, `tick_all` |
 | `src/arena/script/world.rs` | `World::clip_loops` (not saved) |
 | `src/arena/script/fx.rs` | `event_sound`; one-shot loopsounds for projectiles and explosions |
 | `src/arena/script/arsenal.rs` | `Arsenal::item_slot`, `work_puzzle`, `PlayerWeapon::type_name` (`typeName`); test `a_puzzle_finds_its_item_by_kind_and_prefers_the_one_in_hand` |

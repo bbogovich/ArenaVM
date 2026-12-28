@@ -51,7 +51,7 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `Pickup`, `pickup_of`, `tick_pickups`, `Arsenal::absorb`, `MAX_AMMO` |
-| `src/arena/script/acting.rs` | `place_cast`: the per-path cache of `pickup_of` and `Ent::pickup` |
+| `src/arena/script/acting/bodies.rs` | `place_cast`: the per-path cache of `pickup_of` and `Ent::pickup` |
 | `src/arena/models.rs` | `is_item_class`, `entity_model` |
 | `src/arena/viewer/report.rs` | The `--frames` run's last line: health, armour and ammunition pools (since `ff7879c` and `e26a6f3`) |
 

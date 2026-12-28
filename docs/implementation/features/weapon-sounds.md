@@ -22,7 +22,7 @@ found nothing; and every projectile exploded with one fixed file.
 
 1. **When.** `rig::sections` reads `entry` as `When::Entry`; `Track::advance` lets it go off only
    on the clip's first frame. `first` and `start` stay `When::First`.
-2. **Which file.** `acting::apply_event` hands `sound` and `loopsound` to `fx::sound_event`, which
+2. **Which file.** `acting::clip_events::apply_event` hands `sound` and `loopsound` to `fx::sound_event`, which
    asks `fx::alias` for the file and pushes `Event::Sound` at the entity's origin. `alias` takes,
    in order: a random entry of the alias of that name; a random entry among the aliases whose
    names are that name followed only by digits; the name itself if it is a path (contains `/`);
@@ -57,7 +57,7 @@ flowchart TD
 | `src/arena/script/fx.rs` | `alias`, `sound_event`, `burst`, `model`, `model_path`, `Fx::models` |
 | `src/arena/actors/rig.rs` | `When::Entry`; `sections` |
 | `src/arena/actors/mod.rs` | `Track::advance` |
-| `src/arena/script/acting.rs` | `apply_event`: `sound`, `loopsound` |
+| `src/arena/script/acting/clip_events.rs` | `apply_event`: `sound`, `loopsound` |
 | `src/arena/script/arsenal.rs` | `Round::explosion`, `read_round`, `tick_flying` |
 | `src/arena/viewer/events.rs`, `src/arena/viewer/checks.rs` | `ARENAVM_TRACE_SOUND` in `run` |
 

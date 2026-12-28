@@ -65,7 +65,7 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `Pickup::Secret`, `pickup_of` (`secretitem`), `tick_pickups` |
-| `src/arena/script/acting.rs` | `place_cast`: a secret item is a pickup whatever its map classname |
+| `src/arena/script/acting/bodies.rs` | `place_cast`: a secret item is a pickup whatever its map classname |
 | `src/arena/script/world.rs` | `World::map_name`, `World::secrets`, `World::secret_areas`; `trigger_secret` once and counted in `World::fire` |
 | `src/arena/script/mod.rs` | `start_level` sets `World::map_name` |
 | `src/arena/script/savestate.rs` | `Save::secrets`, `Save::secret_areas` (`#[serde(default)]`, so older saves load) |

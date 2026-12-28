@@ -57,7 +57,7 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 
 ## How
 
-1. **Personal space.** `crowds(from, to, player)` (`src/arena/script/acting.rs`) says whether a
+1. **Personal space.** `crowds(from, to, player)` (`src/arena/script/acting/pushing.rs`) says whether a
    step closes in to within `PERSONAL_SPACE` (40) of the player; only steps that close in count,
    so one already too near can step away. In `think`, a character's own walk that would crowd the
    player ends there, arriving when the goal was the player's spot.
@@ -82,7 +82,7 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs` | `PERSONAL_SPACE` (40, assumed), `crowds`; the walk in `think`; `push_aside`; `carry_weapon`; tests `a_follower_stops_at_the_player_rather_than_walking_into_them`, `a_walker_held_up_stands_instead_of_walking_on_the_spot`, `a_character_the_player_walks_into_steps_off_the_players_line`, `a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node`, `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
+| `src/arena/script/acting.rs`, `acting/pushing.rs`, `acting/carrying.rs`, `acting/moving_tests.rs` | `PERSONAL_SPACE` (40, assumed), `crowds`; the walk in `think`; `push_aside`; `carry_weapon`; tests `a_follower_stops_at_the_player_rather_than_walking_into_them`, `a_walker_held_up_stands_instead_of_walking_on_the_spot`, `a_character_the_player_walks_into_steps_off_the_players_line`, `a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node`, `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
 | `src/arena/script/brain.rs` | `NodeWork` (`ClipEnd`, `Until`, `Forever`; `WORK_TIME` removed in `aa96a4e`); `Context::work_at_node`, `Context::extend_patrol`; a state change ending the machine's walk; `Brain::behavior_name` (for traces) |
 | `src/arena/actors/nav.rs` | `Node::wait`; `Node::wait_for_anim`, `entry_thread`, `exit_thread` (the node keys `waitforanim`, `setnodeentrythread`, `setnodeexitthread`, since `aa96a4e`) |
 | `src/collision.rs` | `Collider::player_clip_only` ([character clips and bodies](character-clips.md)) |
@@ -105,7 +105,7 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 
 | Test | Expect |
 |---|---|
-| The five unit tests above (`acting.rs`) | Pass |
+| The five unit tests above (`src/arena/script/acting/moving_tests.rs`, `acting/pushing.rs`, `acting/carrying.rs`) | Pass |
 | `ARENAVM_TRACE_ACTORS=0.1 ARENAVM_TRACE_STATES=all`, walking the player into and round Chang in `m1l1a` | Chang keeps more than 30 units from the player; no moving clip without motion |
 | `ARENAVM_TRACE_STATES=borg_1_11` in `m1l1a` | `working_idle` for about 5 s at a time, not WORK every 0.1 s (at `9c18211`; since `aa96a4e` a node with no `wait` is worked until the state machine moves on) |
 | The work test in `brain.rs`, extended in `aa96a4e` | A node with no wait still worked after 30 s; a `waitforanim` node done when its clip ends, its entry and exit threads run in that order |

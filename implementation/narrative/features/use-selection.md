@@ -51,7 +51,7 @@ answers ([player body and Use](player-body.md)). Since `d3a2029` using a charact
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_use_trigger_needs_the_use_key_and_nottriggerable_stops_everything`, `a_trigger_notices_the_whole_body_not_just_its_middle` (`src/arena/script/acting.rs`) | Pass |
+| Unit tests `a_use_trigger_needs_the_use_key_and_nottriggerable_stops_everything`, `a_trigger_notices_the_whole_body_not_just_its_middle` (`src/arena/script/acting/moving_tests.rs`) | Pass |
 | `arenavm --data <discs> --arena-visit-check <map>` | Presses Use every 2 s at each trigger and holds puzzles |
 | `ARENAVM_TELEPORT=… ARENAVM_USE=2 arenavm --data <discs> --map <map> --frames 600` | The facing entity's thread starts (watch the overlay or dump) |
 

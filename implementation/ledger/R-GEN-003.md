@@ -4,7 +4,7 @@ title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
 date: 2026-12-28
-issue: 16
+issue: 17
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 16
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #17 | script/acting.rs split into src/arena/script/acting/ by what characters do, without a change of behaviour: same text constants, 105 tests unchanged, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Actors](../narrative/architecture/actors.md), [Testing](../narrative/testing.md) |
 | 0.4.5 | 2026-12-28 | partial | #16 | The level-script command handling moved from world.rs into src/arena/script/commands/ without a change of behaviour: same command names and order of handlers, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Level scripts](../narrative/architecture/level-scripts.md), [Testing](../narrative/testing.md) |
 | 0.4.5 | 2026-12-28 | partial | #32 | Alice's definition, skeletal check and rope skin moved without a change of behaviour; gate and alice stage passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md), [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #18 | The game loop was broken into steps under src/arena/viewer/ without a change of behaviour: captures of three levels, three recorded routes and a save, quick load and level change as before; later moves pending | [Game loop (EF2 viewer)](../narrative/architecture/game-loop.md), [Testing](../narrative/testing.md), [Code map](../narrative/code-map.md) |

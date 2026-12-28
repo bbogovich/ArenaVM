@@ -24,7 +24,7 @@ were only counted, so those things were always drawn and no mode could be chosen
    `viewmode <mode>` on any entity but the player sets `Ent::view_mode`; `none`, `normal` or
    nothing clears it.
 3. **Stepping.** The tricorder's alternate firing clip has a `changemode` event; for the hands,
-   `acting::apply_event` calls `arsenal::change_view_mode`. Of the tricorder's modes, less
+   `acting::clip_events::apply_event` calls `arsenal::change_view_mode`. Of the tricorder's modes, less
    `normal`, it keeps those in `World::view_modes`, and moves `World::view_mode` to the one after
    the current, or to none after the last (or to the first, from none). Since `7d1539a` it also
    turns night vision off.
@@ -64,7 +64,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::view_modes`, `read_weapon` (`hasmodes`), `change_view_mode`, `tick_view` |
 | `src/arena/script/world.rs` | `World::view_modes`, `World::view_mode`, `Ent::view_mode`, `World::render_id`, `World::shown_view_mode` (since `7d1539a`); `addavailableviewmode`, `removeavailableviewmode`, `clearavailableviewmodes`, `viewmode` in `commands/level.rs` |
-| `src/arena/script/acting.rs` | `apply_event`: `changemode` for the hands |
+| `src/arena/script/acting/clip_events.rs` | `apply_event`: `changemode` for the hands |
 | `src/render.rs` | `Scene::has_shader` |
 | `src/arena/viewer/draw.rs`, `src/arena/viewer/checks.rs` | The tint in `run`; `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
 | `src/arena/script/fx.rs` | `Shape::Quad` (the tint since `7d1539a`) |

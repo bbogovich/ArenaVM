@@ -57,7 +57,7 @@ Later commits changed more of a fight: characters' fire follows these rules toge
    the clip short; with neither, once. With no fire clip at all one shot goes at once, at most one
    a second (**assumed**). After post-fire the behaviour succeeds (unless it repeats); a failed aim
    ends it even when it repeats; a new state or torso behaviour starts a fresh volley.
-3. **A shot.** The fire clip's `fire` event (`acting::apply_event`) calls `brain::fire`. It
+3. **A shot.** The fire clip's `fire` event (`acting::clip_events::apply_event`) calls `brain::fire`. It
    returns false while `World::time` is before `Actor::weapon_ready`; otherwise it sets
    `weapon_ready` to now plus `refire`, counts the shot, prints it under `ARENAVM_TRACE_WEAPON`,
    plays the weapon's sound, and aims from 56 units above the character's origin (`HEIGHT`) at the
@@ -104,7 +104,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/brain.rs` | `Hold` (`read`), `Volley` (`wait_clip` since `7a16948`), `Phase`, `Context::volley`, `between`; `VolleyArgs`, `first_phase`, `aim_check`, `Aimed` (since `7a16948`), `Context::line_clear` (since `2fc2c6c`); tests `volley_arguments_are_four_switches_in_order`, `pre_fire_comes_before_aiming_unless_only_aiming`, `aiming_ends_only_with_a_clear_shot`; `fire` (now returns whether it fired); `TARGET_BOX` (32 × 92); `Context::group_attack`, `node_id`, `look_round`; `Brain::told_enemy` |
-| `src/arena/script/acting.rs` | `Weapon` (`archetype`, `bullets`, `refire`, `hold`; `accuracy` removed), `read_weapon`, `weapon_info`; the `fire` clip event in `apply_event` |
+| `src/arena/script/acting/carrying.rs`, `acting/clip_events.rs` | `Weapon` (`archetype`, `bullets`, `refire`, `hold`; `accuracy` removed), `read_weapon`, `weapon_info`; the `fire` clip event in `apply_event` |
 | `src/arena/actors/mod.rs` | `Actor::weapon_ready`, `shots`, `spread_now` |
 | `src/arena/actors/nav.rs` | `Nav::helper`'s `node_id` argument; `Node::id` from `nodeid` |
 | `src/arena/script/world.rs` | `setnodeid` kept as a key with `setgroupid` (no longer deferred) |

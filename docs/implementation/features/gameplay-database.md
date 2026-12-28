@@ -66,7 +66,7 @@ aim and fire, and their spread ([enemy combat](enemy-combat.md)).
 | `src/arena/gameplay.rs` | `Gameplay` (`load`, `parse`, `object`), `Object` (`category`, `values`, `children`; `text`, `number`, `child`) |
 | `src/arena/script/mod.rs` | `start_level` sets `World::gameplay` |
 | `src/arena/script/world.rs` | `World::gameplay` |
-| `src/arena/script/acting.rs` | `give_body`: archetype health and `visiondistance`; `weapon_info`, which reads an actor weapon's hold (since `5940b9d`) |
+| `src/arena/script/acting/bodies.rs`, `acting/carrying.rs` | `give_body`: archetype health and `visiondistance`; `weapon_info`, which reads an actor weapon's hold (since `5940b9d`) |
 | `src/arena/script/brain.rs` | `Hold::read`: the `Hold<archetype>` object (since `5940b9d`) |
 
 ## Why

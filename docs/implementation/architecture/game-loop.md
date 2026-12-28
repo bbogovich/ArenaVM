@@ -223,7 +223,7 @@ Each frame, before the player moves, `run` hands the world's state to the player
   `1380a29` the next, previous and slot weapon keys go through `World::player_switch_weapon`,
   which ignores them in a vehicle with `disableinventory` ([turrets](../features/turrets.md)).
 - **The push** (`7eb72a5`): the walking input, at most length 1, goes to `World::player_push`,
-  which `acting::push_aside` uses to move pushable characters out of the way
+  which `acting::pushing::push_aside` uses to move pushable characters out of the way
   ([pushing characters aside](../features/pushing-characters.md)).
 - **Push triggers** (`5e4bff7`): `World::push_at(player.feet, height)`; out of a vehicle, a
   `Throw` replaces the player's velocity (`Player::knockback`), a `Blow` adds what the velocity

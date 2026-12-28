@@ -46,7 +46,7 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::skill`, `World::player_damage_scale`, `World::set_skill`; `getcvarfloat`, `getcvarint`, `getcvar` in `commands/values.rs` |
-| `src/arena/script/acting.rs` | `World::hurt_at` |
+| `src/arena/script/acting/harm.rs` | `World::hurt_at` |
 | `src/arena/script/mod.rs` | `start_level` (Normal for checks) |
 | `src/arena/ui.rs` | `SETTING_DEFAULTS` (`skill 1`), `Settings::number` |
 | `src/arena/gameplay.rs` | `Gameplay::object`, `Object::number`; `Gameplay::add` (public for the test) |
@@ -68,7 +68,7 @@ flowchart LR
 
 | Test | Expect |
 |---|---|
-| `cargo test --release the_skill_level_scales_harm_to_the_player_but_not_falls` | Passes (`src/arena/script/acting.rs`): Easy halves a hit, Hard triples it, a fall is unchanged |
+| `cargo test --release the_skill_level_scales_harm_to_the_player_but_not_falls` | Passes (`src/arena/script/acting/harm.rs`): Easy halves a hit, Hard triples it, a fall is unchanged |
 | Put `skill<TAB>3` in `<home>/ef2/settings.cfg`, then play a level with enemies | Each hit takes far more health than at Normal |
 | Choose Easy on the New Game screen, then check `settings.cfg` | `skill` is `0` |
 | `scripts/check.sh` | Passes (the checks run at Normal) |

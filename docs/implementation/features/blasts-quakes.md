@@ -31,6 +31,6 @@ Nothing shook the view before, and twelve campaign levels have crates that did n
 | Test | Expect |
 |---|---|
 | Unit tests `a_quake_grows_holds_and_dies_away`, `a_quake_weakens_with_distance`, `shots_kick_the_view_up_to_a_limit_and_it_settles`, `a_blast_hurts_by_distance_and_its_maker_half`, `a_shot_crate_goes_up_with_its_neighbour_and_whoever_stands_by` (`quake.rs`) | Pass |
-| Unit test `a_scripted_explosion_sets_a_thing_off_once_and_a_shot_every_time` (`acting.rs`) | Pass |
+| Unit test `a_scripted_explosion_sets_a_thing_off_once_and_a_shot_every_time` (`src/arena/script/acting/harm.rs`) | Pass |
 
 Breakable brushes are on [push triggers and breakable brushes](push-triggers.md).

@@ -34,4 +34,4 @@ The class and its spawnflags are all the map says; how they combine is in the DL
 | Test | Expect |
 |---|---|
 | Unit tests `a_triggers_spawnflags_say_whom_it_answers_to`, `script_objects_set_off_their_triggers_once_told_to`, `a_hurt_trigger_harms_whoever_stands_in_it`, `an_entry_and_exit_trigger_starts_one_thread_each_way` (`world.rs`) | Pass |
-| Unit tests `a_tripwire_sees_the_player_only_in_its_line_and_before_a_wall`, `a_character_sets_off_a_trigger_only_as_it_moves` (`acting.rs`) | Pass |
+| Unit tests `a_tripwire_sees_the_player_only_in_its_line_and_before_a_wall`, `a_character_sets_off_a_trigger_only_as_it_moves` (`src/arena/script/acting/minds_tests.rs`, `acting/moving_tests.rs`) | Pass |

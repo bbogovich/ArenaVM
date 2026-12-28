@@ -17,14 +17,14 @@ the player a teleport lands on is **assumed**. `childsuicide` isn't done (no dat
 
 ## How
 
-`attach_parts`, `hang` and `carry_attached` (`src/arena/script/acting.rs`) place parts; `teleport`
+`attach_parts`, `hang` and `carry_attached` (`src/arena/script/acting/bodies.rs`, `acting/carrying.rs`) place parts; `teleport`
 and `scripted_package` are in `brain.rs`; `World::boss` gives the HUD its bar.
 
 ## Where
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs` | `attach_parts`, `hang`, `ATTACHED` |
+| `src/arena/script/acting/bodies.rs`, `acting/carrying.rs` | `attach_parts`, `hang`, `ATTACHED` |
 | `src/arena/script/brain.rs` | `teleport`, `scripted_package`, `tell_part` |
 | `src/arena/script/world.rs` | `World::boss` |
 
@@ -36,5 +36,5 @@ These fights are written as data and scripts; each needed a piece of the engine 
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_part_hangs_from_its_bone_and_one_bodys_shots_pass_its_parts`, `a_stationary_fighter_aims_fires_for_its_time_and_is_done`, `a_streaming_weapon_fires_on_until_its_clip_ends`, `a_boss_starts_at_stage_one_and_a_level_moves_it_on`, `a_teleport_goes_to_a_named_place_or_beside_the_player` (`acting.rs`) | Pass |
+| Unit tests `a_part_hangs_from_its_bone_and_one_bodys_shots_pass_its_parts`, `a_stationary_fighter_aims_fires_for_its_time_and_is_done`, `a_streaming_weapon_fires_on_until_its_clip_ends`, `a_boss_starts_at_stage_one_and_a_level_moves_it_on`, `a_teleport_goes_to_a_named_place_or_beside_the_player` (`src/arena/script/acting/bodies.rs`, `acting/clip_events.rs`, `acting/commands.rs`) | Pass |
 | Unit tests `a_script_sets_a_characters_machine_aside_for_a_package`, `scripts_put_up_a_health_bar_and_wear_it_down`, `an_unseen_gauge_holds_health_and_fills_the_bar` | Pass |

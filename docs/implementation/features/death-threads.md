@@ -75,7 +75,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid` in `commands/characters.rs`; `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow` in `commands/groups.rs`; `followpath` in `commands/movement.rs`; `nouse` in `commands/triggers.rs`; `hurt` and `kill` in `commands/damage.rs` (`World::hurt_at`, a kill as 100,000 damage, since `e99c0bd`); `killtarget` in `World::fire_one`; path following in `World::tick` |
-| `src/arena/script/acting.rs` | `suicide` in the character commands (`World::hurt_at` for the character's whole health, since `ad05f01`); `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
+| `src/arena/script/acting/commands.rs`, `acting/harm.rs`, `acting/spawning.rs`, `acting.rs`, `acting/bodies.rs` | `suicide` in the character commands (`World::hurt_at` for the character's whole health, since `ad05f01`); `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
 | `src/arena/script/mod.rs` | `fight_check`; `visit_level` with `ARENAVM_VISIT_FIGHT` |
 
 ## Why
@@ -94,8 +94,8 @@ flowchart TD
 
 | Test | Expect |
 |---|---|
-| Unit test `a_script_sets_death_threads_and_the_last_of_a_group_runs_the_groups` (`src/arena/script/acting.rs`) | `killthread` once; the group's thread only when the last dies; no second death |
-| Unit test `spawnnow_gives_the_spawner_s_character_with_its_name_and_commands` (`src/arena/script/acting.rs`) | `NULL` with no model; then a named actor at the spawner with its spawn keys |
+| Unit test `a_script_sets_death_threads_and_the_last_of_a_group_runs_the_groups` (`src/arena/script/acting/commands.rs`) | `killthread` once; the group's thread only when the last dies; no second death |
+| Unit test `spawnnow_gives_the_spawner_s_character_with_its_name_and_commands` (`src/arena/script/acting/spawning.rs`) | `NULL` with no model; then a named actor at the spawner with its spawn keys |
 | Unit test `a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot` (`src/arena/script/commands/movement.rs`) | Half way at 0.5 s, at the end at 1 s; a `triggerondeath` trigger ignores touch, fires when shot and removes its `killtarget` |
 | `arenavm --data <discs> --arena-fight-check ent-training_weap1` | Ends with `level ends:` (also `_weap2` to `_weap4`) |
 | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check secret1` | `reached its exit` (also `secret3`, `m6-deck1_bridge_redalert`) |

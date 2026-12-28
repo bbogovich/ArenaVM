@@ -40,9 +40,9 @@ alone (`715578e`).
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs` | `FALL_SPEED` (600, assumed); the fall in `think`; test `a_character_left_in_the_air_falls_to_the_floor` |
+| `src/arena/script/acting.rs`, `acting/moving_tests.rs` | `FALL_SPEED` (600, assumed); the fall in `think`; test `a_character_left_in_the_air_falls_to_the_floor` |
 | `src/arena/script/world.rs` | `World::moved_by_script` (a script move pending or under way) |
-| `src/collision.rs` | `World::sweep`, `World::actor_footing` (imported as `Solid` in `acting.rs`; unchanged) |
+| `src/collision.rs` | `World::sweep`, `World::actor_footing` (imported as `Solid` in `acting.rs` and the files of `acting/`; unchanged) |
 
 ## Why
 
@@ -59,7 +59,7 @@ alone (`715578e`).
 
 | Test | Expect |
 |---|---|
-| Unit test `a_character_left_in_the_air_falls_to_the_floor` (`acting.rs`) | Pass: a character 300 units above a floor ends within 1 unit of it after 1 s |
+| Unit test `a_character_left_in_the_air_falls_to_the_floor` (`src/arena/script/acting/moving_tests.rs`) | Pass: a character 300 units above a floor ends within 1 unit of it after 1 s |
 | `m4l1a-attrexian_station` in the real loop, arriving from `scripts/drives/ef2/ent-deck1-visit2.drive`, with `ARENAVM_AIM` | The bay lurkers come down to the floor and are shot (at `38f7dc8`); since `5e4bff7` the cubby lurkers come out too |
 | `scripts/check.sh` | Passes (`38f7dc8`) |
 

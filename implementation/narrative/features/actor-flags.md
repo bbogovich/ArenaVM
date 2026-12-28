@@ -43,7 +43,7 @@ crippled stages can now be reached through its script's `disable` and `cripple`;
    (`Actor::set_flag`) or the cone distance. `FLAG_ALIASES` maps the five one-flag commands to
    their flag names.
 2. **Who calls it.** `give_body` for a definition's spawn commands and `acting::command` for a
-   level script's (`src/arena/script/acting.rs`), and a state machine's command in `brain.rs`;
+   level script's (`src/arena/script/acting/commands.rs`), and a state machine's command in `brain.rs`;
    each falls back to it for a command it doesn't know.
 3. **Conditions.** `Context::condition` reads `Actor::flag` for `TURRET_MODE`, `DISABLED`,
    `CRIPPLED`, `IN_ALCOVE` and `ACTOR_FLAG` (the name in its argument, lower case).
@@ -58,7 +58,7 @@ crippled stages can now be reached through its script's `disable` and `cripple`;
 |---|---|
 | `src/arena/actors/mod.rs` | `Actor::flags`, `type_name`, `cone_distance`; `Actor::flag_command`, `set_flag`, `flag`; `FLAG_ALIASES`, `CONE_DISTANCE`; test `named_flags_come_from_every_command_that_sets_them` |
 | `src/arena/script/brain.rs` | `Brain::other_died` (cleared on entering a state); the flag conditions; `is_enemy_of_mine` skipping `notarget`; a state machine's unknown command tried as a flag command |
-| `src/arena/script/acting.rs` | `give_body` and `command` passing flag commands on |
+| `src/arena/script/acting/bodies.rs`, `acting/commands.rs` | `give_body` and `command` passing flag commands on |
 | `src/arena/script/world.rs` | `World::tell_others_of_death`; `cannotuse` in the Use selection |
 | `src/arena/script/savestate.rs` | `ActorState::flags`, `cone_distance` (`#[serde(default)]`; older saves load with none and 128) |
 

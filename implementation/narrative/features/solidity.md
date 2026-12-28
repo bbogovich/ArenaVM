@@ -41,4 +41,4 @@ every shot, props whose hidden ribs walled off a corridor.
 | Test | Expect |
 |---|---|
 | Unit tests `a_curve_stops_only_what_comes_at_its_front`, `a_curve_a_body_is_passing_through_does_not_hold_it`, `a_curve_moves_only_whoever_it_comes_at_face_first`, `a_shot_passes_the_clips_of_a_moving_shape_and_not_its_solid_parts`, `a_boxed_mesh_stops_people_at_its_box_and_shots_where_it_is_drawn` (`collision.rs`) | Pass |
-| Unit tests `routes_go_round_what_stands_until_broken_and_through_it_with_no_other_way` (`nav.rs`), `a_walker_fits_wherever_its_route_does` (`acting.rs`), `a_terrain_tile_has_only_the_triangles_the_map_gives_it` (`bsp.rs`) | Pass |
+| Unit tests `routes_go_round_what_stands_until_broken_and_through_it_with_no_other_way` (`nav.rs`), `a_walker_fits_wherever_its_route_does` (`src/arena/script/acting/moving_tests.rs`), `a_terrain_tile_has_only_the_triangles_the_map_gives_it` (`bsp.rs`) | Pass |

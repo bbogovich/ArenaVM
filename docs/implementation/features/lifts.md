@@ -56,4 +56,4 @@ rates.
 
 `ARENAVM_USE` and `ARENAVM_TRACE_FEET` were added with this fix to reproduce such runs. No unit
 test covers the player's carry; since `3947729` `a_character_standing_on_a_lift_rides_it`
-(`src/arena/script/acting.rs`) covers `carried` through a character.
+(`src/arena/script/acting/moving_tests.rs`) covers `carried` through a character.

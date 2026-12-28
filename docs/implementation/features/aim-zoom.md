@@ -29,7 +29,7 @@ the weapon details not done.
    (`zoom_range`, the widest and narrowest a stage may reach) and `setzoomtime` (`zoom_time`).
 2. **The aim command.** Each frame the game loop sets `Arsenal::aiming` while the player can
    fight (no scene holds them) and `+aim` is held, from the bindings or from `ARENAVM_PRESS`.
-3. **Zoom stages.** `apply_event` (in `acting.rs`) passes the hands' `setzoomstage a b …` event to
+3. **Zoom stages.** `apply_event` (in `src/arena/script/acting/clip_events.rs`) passes the hands' `setzoomstage a b …` event to
    `Arsenal::step_zoom` with its numbers. A new list starts again from none; each event moves
    `zoom_stage` on by one, and past the last stage back to 0 (none). The hands' `endzoom` calls
    `Arsenal::end_zoom`, and so does `tick_view` whenever the hands change (another weapon,
@@ -72,7 +72,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::zoom_fov`, `zoom_range`, `zoom_time`; `read_weapon`; `Arsenal::aiming`, `zoom_stage`, `zoom_stages`, `Arsenal::zoom_fov`, `step_zoom`, `end_zoom`; `tick_view` (ends the zoom when the hands change, hides them while zoomed) |
-| `src/arena/script/acting.rs` | `apply_event`: the hands' `setzoomstage` and `endzoom` |
+| `src/arena/script/acting/clip_events.rs` | `apply_event`: the hands' `setzoomstage` and `endzoom` |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/draw.rs`, `src/arena/viewer/hud.rs` | `run`: `Arsenal::aiming` from `+aim`; `player_fovy` and the zoom's rate; `zoomhud` in `Ui::huds` |
 | `src/arena/ui.rs` | `Ui::draw_menu` (full-screen HUDs over the world); the image loader's filter-blend images |
 

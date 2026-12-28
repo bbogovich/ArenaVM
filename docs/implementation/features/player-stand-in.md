@@ -30,7 +30,7 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
    (`World::player_model`, else the game's `Rules::stand_in_model`; with neither, no stand-in), loads its rig, adds an `actor` entity
    named `fakeplayer` at the player's origin with the player's yaw (`arsenal.forward`), gives it
    a body (`give_body`) and turns its AI off.
-2. **Removing it.** `acting::remove_player_stand_in` marks every `fakeplayer` removed and not
+2. **Removing it.** `acting::spawning::remove_player_stand_in` marks every `fakeplayer` removed and not
    solid, and asks for collision to be rebuilt.
 3. **A new body.** `model` given to a character other than the player (`commands/characters.rs`) calls
    `acting::change_body`, which loads the rig, keeps the model as the entity's `model` key and gives
@@ -40,7 +40,7 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs` | `make_player_stand_in`, `remove_player_stand_in`, `change_body` |
+| `src/arena/script/acting/spawning.rs`, `acting/bodies.rs` | `make_player_stand_in`, `remove_player_stand_in`, `change_body` |
 | `src/games/ef2/mod.rs` | `PLAYER_STAND_IN_MODEL` (assumed) |
 | `src/arena/script/world.rs` | `fakeplayer`, `removefakeplayer` in `commands/player.rs` and `model` in `commands/characters.rs`; both commands no longer in `LATER`; `World::all_named` |
 
@@ -63,5 +63,5 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 | `scripts/check.sh` | Should pass; `2fc2c6c` records no gate run |
 
 Unit tests `nobody_can_hurt_the_player_while_a_stand_in_plays_their_part` and
-`the_player_takes_the_place_of_the_stand_in_as_it_goes` (`acting.rs`) cover the later two rules. Known gaps: only `m1l1a`'s scene is recorded as checked. See
+`the_player_takes_the_place_of_the_stand_in_as_it_goes` (`src/arena/script/acting/spawning.rs`) cover the later two rules. Known gaps: only `m1l1a`'s scene is recorded as checked. See
 [level scripts](../architecture/level-scripts.md) and [characters on lifts](characters-on-lifts.md).

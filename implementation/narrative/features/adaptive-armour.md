@@ -44,7 +44,7 @@ they couldn't be modelled. They were then read from the DLL (`gamex86.dll` `0x10
 | Test | Expect |
 |---|---|
 | Unit tests `the_borg_learn_three_kinds_of_harm_but_never_the_i_mod`, `what_they_learn_carries_to_the_next_level_three_seconds_in` (`adapt.rs`) | Pass |
-| Unit tests `a_broken_weapon_fires_nothing_until_it_is_mended` (`arsenal.rs`), `harm_is_modified_by_who_did_it_and_friends_never_turn_on_the_player` (`acting.rs`) | Pass |
+| Unit tests `a_broken_weapon_fires_nothing_until_it_is_mended` (`arsenal.rs`), `harm_is_modified_by_who_did_it_and_friends_never_turn_on_the_player` (`src/arena/script/acting/harm.rs`) | Pass |
 
 Seen in `m1l1b`: adapted drones unhurt by 8 s of phaser, the shield patch, and the I-Mod
 malfunctioning without using ammunition. The `m1l3` boss's `disable` and `cripple` states have

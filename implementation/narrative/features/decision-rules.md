@@ -41,7 +41,7 @@ distance rule, `side_clear` the body sweep and floor test, `in_the_way` the play
 |---|---|
 | `src/arena/script/brain.rs` | `Context::condition`, `within`, `side_clear`, `follow_ranges`, `in_the_way`, `look_round`, `most_hated`, `combat_node`, `cover_node`, `fighting_node` |
 | `src/arena/actors/nav.rs` | `Nav::fighting_node`, `hold`, `release` |
-| `src/arena/script/acting.rs` | `sethatemodifier`, `settargettype`; tests |
+| `src/arena/script/acting/commands.rs` | `sethatemodifier`, `settargettype`; tests |
 
 ## Why
 
@@ -52,8 +52,8 @@ logic does, so it was read rather than guessed (`DLL_TASKS.md`, "Method").
 
 | Test | Expect |
 |---|---|
-| Unit tests `ranges_are_strict_and_height_bands_go_flat`, `a_chance_rolled_once_a_state_is_false_after_its_roll`, `a_side_is_clear_with_room_and_floor_there`, `one_stray_shot_is_forgiven_and_eight_turn_a_teammate_on_the_player` (`acting.rs`) | Pass |
-| Unit tests `the_more_hated_enemy_is_chosen_though_further`, `a_target_type_limits_whom_a_character_takes_on`, `a_machine_without_a_start_begins_at_idle` (`acting.rs`) | Pass |
+| Unit tests `ranges_are_strict_and_height_bands_go_flat`, `a_chance_rolled_once_a_state_is_false_after_its_roll`, `a_side_is_clear_with_room_and_floor_there`, `one_stray_shot_is_forgiven_and_eight_turn_a_teammate_on_the_player` (`src/arena/script/acting/minds_tests.rs`, `acting/commands.rs`, `acting/harm.rs`) | Pass |
+| Unit tests `the_more_hated_enemy_is_chosen_though_further`, `a_target_type_limits_whom_a_character_takes_on`, `a_machine_without_a_start_begins_at_idle` (`src/arena/script/acting/minds_tests.rs`) | Pass |
 | Unit test `a_fighter_takes_the_shortest_walk_and_never_its_own_spot_again` (`nav.rs`) | Pass |
 
 See also [sight](sight.md) and [enemy combat](enemy-combat.md).

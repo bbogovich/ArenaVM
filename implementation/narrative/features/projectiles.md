@@ -28,7 +28,7 @@ The `42a33d3` rule replaces the older spread in radians for bullets (see
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `launch_at`, `lob`, `launch_lobbed`, `release_charge`, `bounced`, `shot_down`, `stray`, `burst` |
-| `src/arena/script/acting.rs` | The `proj` clip event and `projectileattackentity` tests |
+| `src/arena/script/acting/clip_events.rs` | The `proj` clip event and `projectileattackentity` tests |
 
 ## Why
 
@@ -40,4 +40,4 @@ from `gamex86.dll`.
 | Test | Expect |
 |---|---|
 | Unit tests `a_shot_sends_its_bullets_and_each_strays_by_its_spread_over_its_range`, `a_charge_sets_the_speed_of_a_shot`, `a_charge_picks_the_projectile`, `a_grenade_bounces_comes_to_rest_and_goes_off_in_its_time`, `the_second_fire_sets_off_what_is_out` (`arsenal.rs`) | Pass |
-| Unit tests `an_enemys_projectile_hits_the_player_and_a_teammates_passes`, `a_creature_spits_at_its_enemy_and_only_then`, `a_script_lobs_a_projectile_that_falls_and_it_goes_off_when_it_is_due`, `a_projectile_with_health_can_be_shot_down_and_one_without_cannot`, `a_mouth_through_a_shut_door_spits_at_the_door` (`acting.rs`) | Pass |
+| Unit tests `an_enemys_projectile_hits_the_player_and_a_teammates_passes`, `a_creature_spits_at_its_enemy_and_only_then`, `a_script_lobs_a_projectile_that_falls_and_it_goes_off_when_it_is_due`, `a_projectile_with_health_can_be_shot_down_and_one_without_cannot`, `a_mouth_through_a_shut_door_spits_at_the_door` (`src/arena/script/acting/clip_events.rs`) | Pass |

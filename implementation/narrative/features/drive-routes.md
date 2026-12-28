@@ -159,13 +159,13 @@ flowchart LR
 | `src/arena/viewer/player.rs`, `src/arena/viewer/step.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs`, `src/arena/viewer/report.rs` | `run`: the drive's controls merged with the keys; `drive_save` and `ARENAVM_LOAD` (since `c0ccc52`); levels kept across level changes (`kept`, `return_to`, since `c0ccc52`); `in_sights` and `driven_fire` (fire only with something in sight under `ARENAVM_AIM`, since `af83148`); `driven.skip` to `World::skip_scene`; `drive_done_at` and the 4 s end |
 | `src/arena/script/vm.rs` | `print`, `printint`, `printfloat`, `printvector` printed under `ARENAVM_TRACE_PRINT` (since `af83148`) |
 | `src/arena/script/world.rs` | `World::solid_at` (what is in the way); `World::report` (the `report` step); `World::skip_thread`, `skip_scene` (the `skip` step) |
-| `src/arena/script/acting.rs` | `World::aim_centre` (the `aim` step's point, since `3d8aa2a`) |
+| `src/arena/script/acting/harm.rs` | `World::aim_centre` (the `aim` step's point, since `3d8aa2a`) |
 | `src/arena/actors/mod.rs` | `Actor::drawn_bounds` (the box round what a model draws now, since `3d8aa2a`) |
 | `src/arena/models.rs` | `vertex_bounds`: a prop's box includes its definition's `origin` offset, as drawn (since `aa96a4e`) |
 | `src/arena/script/mod.rs` | `floor_map`; `sight_check` (since `df6b579`); `route_check` (since `463cf5b`) |
 | `src/arena/mod.rs` | `Args::floor_map`, `--arena-floor-map`; `Args::sight_check`, `--arena-sight-check` (since `df6b579`); `Args::route_check`, `--arena-route-check` (since `463cf5b`) |
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
-| `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
+| `src/arena/script/acting/bodies.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
 | `src/arena/script/ground.rs` | The search over the ground that plans a way when the path nodes don't lead |
 | `scripts/drives/ef2/` | One `.drive` file a level or Enterprise visit; each header says how to run it |

@@ -54,7 +54,7 @@ saved.
 6. **Clip events.** `rig::sections` now tells `entry` (`When::Entry`, once as the clip starts) from
    `first`/`start` (`When::First`, each cycle) and `exit` (`When::Exit`) from `last`/`end`.
    `Actor::play` keeps a replaced clip's `exit` events in `Actor::pending`, and `Actor::advance`
-   hands them back first. `acting::apply_event` runs `anim` (play the next clip), and, for the
+   hands them back first. `acting::clip_events::apply_event` runs `anim` (play the next clip), and, for the
    hands only, `ready` and `changemode` ([tricorder view modes](tricorder-view-modes.md)).
 
 ```mermaid
@@ -85,7 +85,7 @@ stateDiagram-v2
 | `src/arena/script/arsenal.rs` | `Mode::loopfire`, `Mode::max_charge`, `PlayerWeapon::modes` (three); `Arsenal::held`, `firing`, `charging`, `lowering`, `dry`; `tick_view`, `pull_trigger`, `release_charge`, `reload_view`, `shoot` (with the mode a clip names), `play_view`, `view_shoots`, `clip_hands_on` |
 | `src/arena/actors/rig.rs` | `When::Entry`, `When::Exit`; `sections` |
 | `src/arena/actors/mod.rs` | `Track::advance` (`Entry`; `Last` each cycle when looping), `Actor::pending` |
-| `src/arena/script/acting.rs` | `apply_event`: `shoot`, `ready`, `changemode`, `anim` |
+| `src/arena/script/acting/clip_events.rs` | `apply_event`: `shoot`, `ready`, `changemode`, `anim` |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/checks.rs` | `run`: the reload key calls `reload_view`; `ARENAVM_GIVE` (a list), `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
 
 ## Why

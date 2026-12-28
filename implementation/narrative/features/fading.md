@@ -62,7 +62,7 @@ flowchart LR
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_script_fade_hides_a_thing_once_it_has_gone`, `something_faded_out_stops_blocking_the_way_and_back_again` (`src/arena/script/acting.rs`) | A faded thing is hidden once gone; it stops blocking below 0.05 and blocks again when it returns |
+| Unit tests `a_script_fade_hides_a_thing_once_it_has_gone`, `something_faded_out_stops_blocking_the_way_and_back_again` (`src/arena/script/acting/commands.rs`, `acting/pushing.rs`) | A faded thing is hidden once gone; it stops blocking below 0.05 and blocks again when it returns |
 | `ARENAVM_LOOK=<targetname> ARENAVM_CAPTURE_EVERY=60 arenavm --data <discs> --map ent-training1 --frames N --capture out.png` | Captures of a character arriving: half see-through mid-fade with the room visible through them, then solid |
 | `--validate-all` (Alice) | Still passes: Alice's skins are unchanged |
 | Hand test: the first training level | The instructor fades in and out rather than popping |

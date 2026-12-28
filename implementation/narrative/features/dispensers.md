@@ -57,7 +57,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `Dispenser` (`kind`, `subtype`, `left`, `most`, `rate`, `regen`, `instant`, `sound`, `running`, `owed`), `dispenser_of`, `tick_dispensers`, `MAX_AMMO` |
-| `src/arena/script/acting.rs` | `place_cast` attaches `Ent::dispenser` |
+| `src/arena/script/acting/bodies.rs` | `place_cast` attaches `Ent::dispenser` |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/report.rs` | Calls `tick_dispensers(world, using, holding, dt)` each frame; the `--frames` run's last line lists health, armour and the ammunition pools |
 | `src/arena/script/mod.rs` | `ARENAVM_TRACE=volumes` lists dispensers |
 

@@ -85,7 +85,7 @@ flowchart LR
 |---|---|
 | `src/arena/actors/rig.rs` | `Morphs`, `Morphs::parse`; `Rig::morphs`, `Rig::surface_morphs`, `Rig::expressions` |
 | `src/arena/actors/mod.rs` | `Lip`, `parse_lip`, `is_mouth`, `LIP_RATE`, `MORPH_RATE`; `Actor::morph`, `unmorph`, `speak`, `face`, `skin`, `face_report`; since `c07ec7f` `Actor::lip_shapes`, `clear_lip_shapes`, `shape_report`, `pinned_morph` (`ARENAVM_MORPH`); test `a_spoken_expression_ends_with_its_line_or_its_morph_base` |
-| `src/arena/script/acting.rs` | `say`: the `.lip` beside a spoken line; `ARENAVM_TRACE_FACE` and `ARENAVM_TRACE_SHAPES` in `tick_all` |
+| `src/arena/script/acting/speaking.rs`, `acting.rs` | `say`: the `.lip` beside a spoken line; `ARENAVM_TRACE_FACE` and `ARENAVM_TRACE_SHAPES` in `tick_all` |
 
 ## Why
 

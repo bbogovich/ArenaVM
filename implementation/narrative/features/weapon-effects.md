@@ -29,7 +29,7 @@ flat square, and scripted and map effects run too ([script and map effects](effe
    `crandom`, `randomrange` or `crandomrange` (`Pick`). A model `name.spr` draws with the shader
    `name`; a model definition (`models/fx/*.tik`) draws as a sprite in its first surface's shader
    (`model_shader`, cached in `Fx::shaders`).
-3. **Clip events.** Commands `acting::apply_event` doesn't know go to `fx::clip_event`:
+3. **Clip events.** Commands `acting::clip_events::apply_event` doesn't know go to `fx::clip_event`:
 
     | Event | Effect |
     |---|---|
@@ -102,7 +102,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/fx.rs` | `Fx`, `Shot`, `Spawn`, `read_spawn`, `Pick`, `model_shader`, `Particle`, `Beam`, `Emitter`, `Owner`, `Shape`, `Draw`, `MAX_PARTICLES`; `clip_event`, `weapon_fire`, `launch`, `burst`, `mark`, `tick`, `draws`, `shot_end`, `tag_frame` |
 | `src/arena/actors/rig.rs` | `Block`, `ClipEvent::block`, `EmitterDef`, `Rig::emitters`; `sections` |
-| `src/arena/script/acting.rs` | `apply_event` (other events to `fx::clip_event`); `tick_all` calls `fx::tick` |
+| `src/arena/script/acting/clip_events.rs`, `acting.rs` | `apply_event` (other events to `fx::clip_event`); `tick_all` calls `fx::tick` |
 | `src/arena/script/arsenal.rs` | `shoot` (sets `Fx::shot`), `launch`, `Flying::id`, `Flying::shown`, `Round::mark`, `Round::explosion`, `tick_flying` |
 | `src/arena/script/brain.rs` | `fire` (calls `fx::weapon_fire`) |
 | `src/arena/script/world.rs` | `World::fx` |

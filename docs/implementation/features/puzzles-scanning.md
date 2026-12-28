@@ -67,7 +67,7 @@ over. Since `172a12e` a generator that puts up no puzzle on Easy (`m7l1b`,
 7. **Shots.** In `arsenal::trace`, a thing's box counts if the shot meets it within a margin past
    the world sweep's stopping point (2 units; 48 for a trigger volume), so a prop that stopped the
    sweep on its own collider is hit, and a crack 33 units behind its rock face is hit by a shot at
-   the face. `World::damage_bounds_of` (in `acting.rs`) uses a solid placed model's collider extent when
+   the face. `World::damage_bounds_of` (in `src/arena/script/acting/harm.rs`) uses a solid placed model's collider extent when
    it has no model bounds.
 
 ```mermaid
@@ -90,7 +90,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::scanner` (`hasscanner` in `read_weapon`), `SCAN_RANGE`, `scan_target`, `trace` (the hit margins) |
 | `src/arena/script/world.rs` | `World::scanned`, `tick_puzzle`, `puzzle_open`, `puzzle_shows_timer`, `puzzle_progress`, `scan_lines`, `trigger_spots` (open puzzles); `Ent::size`; `puzzleobject_*` in `commands/triggers.rs`; `setsize`, `archetype`, `getmins`/`getmaxs` in `commands/entities.rs` |
-| `src/arena/script/acting.rs` | `World::damage_bounds_of` (a solid prop's collider) |
+| `src/arena/script/acting/harm.rs` | `World::damage_bounds_of` (a solid prop's collider) |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/hud.rs` | `run`: `World::scanned` set each frame; the captions; the progress bar |
 | `src/arena/script/mod.rs` | `visit_level`: open puzzles visited |
 

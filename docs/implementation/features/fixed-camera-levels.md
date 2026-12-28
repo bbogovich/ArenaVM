@@ -56,7 +56,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::played_through_camera`, `World::view` (watch), `World::player_body`, `Ent::watch`, `Ent::activator`; `watch` in `commands/camera.rs`; `getlastactivatingentity`, `gettargetname`, `getrawtargetname` in `commands/entities.rs` |
-| `src/arena/script/acting.rs` | `tick_player_body` |
+| `src/arena/script/acting/spawning.rs` | `tick_player_body` |
 | `src/arena/script/savestate.rs` | `capture` leaves out `playerbody` |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/hud.rs`, `src/arena/viewer/player.rs` | `played`, `moving`, the `tick_player_body` call, `fighting` and `in_scene`; the `ARENAVM_WALK` hook |
 

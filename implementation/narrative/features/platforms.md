@@ -29,6 +29,6 @@ Recorded routes of `m9l1b` and `m11l2a` crossed platforms that never moved.
 | Test | Expect |
 |---|---|
 | Unit tests `a_fulcrum_tips_towards_the_player_and_rights_itself`, `one_carried_by_a_tipping_platform_is_clear_of_it_and_turns_with_it`, `a_fulcrum_stops_at_its_limit_and_flags_hold_an_axis`, `a_sinking_platform_carries_the_player_down_and_flag_four_leaves_it_there` (`platforms.rs`) | Pass |
-| Unit tests `what_carries_the_player_down_into_rock_leaves_them_on_it`, `what_carries_the_player_into_a_wall_leaves_them_at_it` (`collision.rs`), `a_character_blown_off_a_ledge_flies_on` (`acting.rs`) | Pass |
+| Unit tests `what_carries_the_player_down_into_rock_leaves_them_on_it`, `what_carries_the_player_into_a_wall_leaves_them_at_it` (`collision.rs`), `a_character_blown_off_a_ledge_flies_on` (`src/arena/script/acting/moving_tests.rs`) | Pass |
 
 Lifts are on [lifts and riders](lifts.md).

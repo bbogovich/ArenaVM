@@ -44,6 +44,6 @@ standing where it began to dodge. The rules were read from `gamex86.dll` (`DLL_T
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_dodge_goes_the_way_its_clip_does_and_fails_where_there_is_no_room`, `a_circler_goes_round_its_enemy_and_fails_when_held`, `a_projectile_warns_who_it_is_heading_for_and_who_it_passes` (`acting.rs`) | Pass |
+| Unit tests `a_dodge_goes_the_way_its_clip_does_and_fails_where_there_is_no_room`, `a_circler_goes_round_its_enemy_and_fails_when_held`, `a_projectile_warns_who_it_is_heading_for_and_who_it_passes` (`src/arena/script/acting/moving_tests.rs`, `acting/clip_events.rs`) | Pass |
 | Unit tests `a_sniper_holds_its_aim_before_the_shot_and_misses_when_told`, `a_character_leaps_at_its_enemy_and_lands_short_of_the_player`, `a_state_finds_a_numbered_clip_which_moves_the_body_until_it_says` | Pass |
 | Unit tests `a_shield_takes_hits_from_the_front_until_its_armour_runs_out` (`games/ef2/adapt.rs`), `a_swing_reaches_as_far_as_its_own_size` (`arsenal.rs`) | Pass |

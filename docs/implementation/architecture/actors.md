@@ -11,7 +11,12 @@ Characters and animated props in play: their clips, walking, faces and lip-sync,
 | `src/arena/actors/fsm.rs` | Parses `.st` state machines and their shared `.ai` parts into `StateMap` |
 | `src/arena/actors/nav.rs` | `Nav`: the map's path nodes as a graph; edges tested on first use; routes |
 | `src/arena/actors/cin.rs` | `.cin` armature cinematics and `.kfc` camera paths |
-| `src/arena/script/acting.rs` | Script commands that act on a character; per-frame running of characters and cinematics; harm |
+| `src/arena/script/acting.rs` | Per-frame running of characters (`tick`, `think`: noticing, walking, lifts, falls) |
+| `src/arena/script/acting/bodies.rs`, `acting/spawning.rs` | Rigs, bodies and their parts, the map's cast, a body changed in play; spawners and the player's stand-in |
+| `src/arena/script/acting/commands.rs`, `acting/speaking.rs` | Script commands that act on a character; spoken lines and the mouth |
+| `src/arena/script/acting/clip_events.rs`, `acting/carrying.rs` | What a clip's events do; carried weapons and attached models |
+| `src/arena/script/acting/harm.rs`, `acting/pushing.rs` | Harm and what a shot finds; bodies in each other's way |
+| `src/arena/script/acting/cinematics.rs` | Armature cinematics |
 | `src/arena/script/brain.rs` | Runs the state machines: states, conditions, behaviours; characters' fire volleys and shots (`Hold`, since `5940b9d`) |
 | `src/arena/gameplay.rs` | The gameplay databases (`global/*.gdb`) a definition's `archetype` names its figures from (since `2c54ed7`) |
 
@@ -19,8 +24,6 @@ The state machines are the game's. ArenaVM implements what their words mean; no 
 written per character.
 
 **Items.** Realizes A-GEN-007.
-
-**Known debt.** `acting.rs` holds bodies, commands, harm and cinematics in one file (#17).
 
 ## Architecture Overview
 

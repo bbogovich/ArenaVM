@@ -43,5 +43,5 @@ up. Jump lets go and pushes the player back off the ladder.
 |---|---|
 | `ARENAVM_TRACE=volumes arenavm --data <discs> --arena-path-check "<map> x y z dx dy walk"` | Lists ladders, to pick a start |
 | `arenavm --data <discs> --arena-path-check "<map> x y z dx dy climb 3"` | "let go of the ladder at Z; two seconds later at Z" with the same height: held |
-| Unit test `a_ladder_is_found_only_when_the_body_is_against_it` (in `src/arena/script/acting.rs`) | Within reach yes; too far off or above the top no |
+| Unit test `a_ladder_is_found_only_when_the_body_is_against_it` (in `src/arena/script/acting/moving_tests.rs`) | Within reach yes; too far off or above the top no |
 | `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | Both ladders climbed by `climb` steps in the real loop |

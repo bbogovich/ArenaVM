@@ -39,7 +39,7 @@ the drive keeps east of them.
 2. **The player.** In `run` (`Game::move_player`, `src/arena/viewer/player.rs`), each frame, a throw replaces the player's
    velocity (through `Player::knockback`); a blow adds whatever the player's velocity lacks along
    it.
-3. **Characters.** `pushed_by_triggers` (`src/arena/script/acting.rs`), from `tick_all`, moves
+3. **Characters.** `pushed_by_triggers` (`src/arena/script/acting/pushing.rs`), from `tick_all`, moves
    each live, shown, unbound character that no script is moving: a blow slides it by a box sweep;
    a throw sets `Actor::thrown`, and the character then flies by sweeps under gravity until it
    meets a floor (normal z above 0.7) or, hitting a wall, falls from there. `thrown` isn't saved.
@@ -55,7 +55,7 @@ the drive keeps east of them.
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `Push`, `World::push_at`; `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts`; characters' 15-unit touch in `World::tick`; test `push_triggers_throw_toward_their_target_or_blow_along_their_angles` |
-| `src/arena/script/acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
+| `src/arena/script/acting/pushing.rs`, `acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
 | `src/arena/actors/mod.rs` | `Actor::thrown` (not saved) |
 | `src/arena/viewer/player.rs` | `run`: the push applied to the player, none in a vehicle |
 
