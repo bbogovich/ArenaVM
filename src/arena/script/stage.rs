@@ -31,6 +31,9 @@ impl Ent {
     pub fn only_once(&mut self) {
         self.once = true;
     }
+    pub fn goes_once(&self) -> bool {
+        self.once
+    }
 }
 
 impl World {
@@ -43,6 +46,7 @@ impl World {
         }
         named.len()
     }
+    /// Set off this one for whoever does so.
     pub fn set_off_by(&mut self, id: usize, activator: usize) {
         self.ents[id].activator = Some(activator);
         self.fire(id);

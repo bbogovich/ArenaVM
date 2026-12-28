@@ -152,10 +152,6 @@ impl Machine {
         frames.push(Frame { script: name.to_owned(), next: 0, end: script.ops.len(), block: Block::Whole, task: None, wait: None });
         true
     }
-    /// Whether an entity has commands left.
-    pub fn busy(&self, me: usize) -> bool {
-        self.runners.get(&me).is_some_and(|r| !r.frames.is_empty())
-    }
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
     }

@@ -355,7 +355,13 @@ impl Scene<'_> {
             self.start(machine, id, &script);
         }
         match class.as_str() {
-            "trigger_once" | "trigger_multiple" | USED_TRIGGER => self.pass_on(id, delay),
+            "trigger_once" | "trigger_multiple" | USED_TRIGGER => {
+                if delay > 0. && self.world.ents[id].goes_once() {
+                    // It answers nobody while its targets wait.
+                    self.world.ents[id].triggerable = false;
+                }
+                self.pass_on(id, delay);
+            }
             "target_relay" => {
                 if wait.is_some_and(|w| w < 0.) {
                     // Once only.
@@ -722,7 +728,7 @@ impl Host for Scene<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::ibi::made::{self, *};
+    use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
     use super::*;
     use crate::arena::script::savestate;
     use crate::arena::script::world::Event;
@@ -757,7 +763,7 @@ mod tests {
     }
     fn world(entities: &[&[(&str, &str)]]) -> World {
         let entities = entities.iter().map(|keys| keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()).collect();
-        let mut world = World::new(&Bsp { entities, ..Bsp::default() });
+        let mut world = World::new(&Bsp { entities, ..Bsp::two_boxes() });
         world.rules = &super::super::RULES;
         world
     }
@@ -897,7 +903,7 @@ mod tests {
         let scripts = [("a", script()), ("b", vec![say(26, &["SET_PLAYER_LOCKED", "false"])])];
         let mut play = Play::new("saved", &entities, &scripts);
         play.go(1.);
-        let kept = serde_json::to_string(&savestate::capture(&play.world, None, "m", play.feet, 0., 0., &[])).unwrap();
+        let kept = serde_json::to_string(&savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
         let save: savestate::Save = serde_json::from_str(&kept).unwrap();
         let mut back = Play::new("restored", &entities, &scripts);
         savestate::apply(&save, &mut back.world, None, &mut back.assets);
