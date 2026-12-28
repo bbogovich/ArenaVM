@@ -117,6 +117,7 @@ pub mod school_return_route;
 pub mod school_route;
 pub mod sky_performance_check;
 pub mod sky_sequence;
+pub mod skeleton;
 pub mod snark;
 pub mod sound;
 pub mod sounds;
@@ -132,7 +133,7 @@ pub mod weapon_rules;
 pub mod weapons;
 pub mod wildlife;
 
-use crate::{audio, collision, input, preferences, render, skeletal, texture};
+use crate::{audio, collision, input, preferences, render, texture};
 use anyhow::{bail, Context, Result};
 use crate::assets::Assets;
 use crate::bsp::Bsp;
@@ -776,7 +777,7 @@ pub fn run() -> Result<()> {
         return map_props::check(&mut assets);
     }
     if mode == "character" {
-        return skeletal::check(&mut assets);
+        return skeleton::check(&mut assets);
     }
     if mode == "hud" {
         return inventory::check(&mut assets);

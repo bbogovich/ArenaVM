@@ -1,4 +1,4 @@
-//! Checked readers for the observed SKL/SKAN version 2 and 3 files. See docs/games/alice/CHARACTER.md.
+//! Checked readers for the observed SKL/SKAN version 2 and 3 files.
 use crate::{assets::Assets, bsp::tokens};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
@@ -498,11 +498,6 @@ pub struct Definition {
     pub animations: BTreeMap<String, String>,
 }
 impl Definition {
-    pub fn alice(assets: &mut Assets) -> Result<Self> {
-        let def = Self::load(assets, "models/alice.tik")?;
-        ensure!(!def.model.is_empty(), "Missing Alice skeleton");
-        Ok(def)
-    }
     pub fn load(assets: &mut Assets, path: &str) -> Result<Self> {
         let data = assets.read(path)?;
         let text = std::str::from_utf8(&data)?;
@@ -510,10 +505,10 @@ impl Definition {
         let start = t
             .iter()
             .position(|s| s.eq_ignore_ascii_case("setup"))
-            .context("Missing Alice setup")?;
+            .context("Missing model setup")?;
         ensure!(
             t.get(start + 1).is_some_and(|s| s == "{"),
-            "Invalid Alice setup"
+            "Invalid model setup"
         );
         let mut result = Self {
             path: String::new(),
@@ -524,7 +519,7 @@ impl Definition {
         };
         let mut i = start + 2;
         while i < t.len() && t[i] != "}" {
-            let get = |n| t.get(i + n).context("Truncated Alice setup");
+            let get = |n| t.get(i + n).context("Truncated model setup");
             match t[i].to_ascii_lowercase().as_str() {
                 "path" => {
                     result.path = get(1)?.replace('\\', "/").trim_end_matches('/').to_owned();
@@ -552,7 +547,7 @@ impl Definition {
             !result.path.is_empty()
                 && result.scale.is_finite()
                 && (0.01..=10.).contains(&result.scale),
-            "Incomplete Alice definition"
+            "Incomplete model definition"
         );
         if let Some(start) = t.iter().position(|s| s.eq_ignore_ascii_case("animations")) {
             let mut depth = 0;
@@ -582,41 +577,6 @@ impl Definition {
         }
         Ok(result)
     }
-}
-
-pub fn check(assets: &mut Assets) -> Result<()> {
-    let def = Definition::alice(assets)?;
-    let skeleton = Skeleton::parse(&assets.read(&format!("{}/{}", def.path, def.model))?)?;
-    let names = assets
-        .names()
-        .filter(|n| n.starts_with("models/alice/") && n.ends_with(".ska"))
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    let mut total = 0;
-    let mut worst_error = 0.0f32;
-    for name in &names {
-        let anim = Animation::parse(&assets.read(name)?, skeleton.bones.len())
-            .with_context(|| name.clone())?;
-        for frame in &anim.frames {
-            let world = skeleton.global_pose(&frame.pose);
-            for surface in &skeleton.surfaces {
-                for vertex in &surface.vertices {
-                    let p = vertex.position(&world);
-                    ensure!(p.is_finite(), "Non-finite skinned position in {name}");
-                    let error = (frame.min - p).max(p - frame.max).max_element().max(0.);
-                    worst_error = worst_error.max(error);
-                    ensure!(
-                        error < 4.,
-                        "Skin exceeds stored bounds by {error} in {name}"
-                    );
-                }
-            }
-        }
-        println!("OK {name}: {} frames", anim.frames.len());
-        total += anim.frames.len();
-    }
-    println!("PASS: {} bones, {} surfaces, {} clips, {total} frames; worst bounds error {worst_error:.3} units",skeleton.bones.len(),skeleton.surfaces.len(),names.len());
-    Ok(())
 }
 
 #[cfg(test)]

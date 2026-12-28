@@ -55,6 +55,8 @@ pub struct Drawing {
     pub emitter_opacity: Option<fn(&str) -> f32>,
     /// How the pieces of a map's sky move, by entity name.
     pub sky_motions: Option<fn(&mut Assets, &Bsp, &str) -> Result<BTreeMap<String, crate::sky::Motion>>>,
+    /// The skin of a rope whose brush names none, or names one that is not in the data.
+    pub rope_skin: Option<&'static str>,
 }
 impl Drawing {
     pub const NONE: Self = Self {
@@ -80,6 +82,7 @@ impl Drawing {
         placements: None,
         emitter_opacity: None,
         sky_motions: None,
+        rope_skin: None,
     };
 }
 

@@ -32,6 +32,7 @@ pub const DRAWING: Drawing = Drawing {
     placements: Some(super::map_props::load),
     emitter_opacity: Some(emitter_opacity),
     sky_motions: Some(super::sky_sequence::motions),
+    rope_skin: Some("models/vine/skin01.tga"),
 };
 
 fn mirror(map: &str, owner: Option<&Entity>, marker: Option<&Entity>) -> bool {

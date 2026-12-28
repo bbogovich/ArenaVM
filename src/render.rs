@@ -49,6 +49,11 @@ fn may_cull(moving: bool, drawing: &Drawing) -> bool {
     !(moving && drawing.moving_never_culled)
 }
 
+/// The skins to try for a rope, in turn: its brush's, then the game's own.
+fn rope_skins<'a>(brush: Option<&'a str>, drawing: &Drawing) -> impl Iterator<Item = &'a str> {
+    [brush.or(drawing.rope_skin), drawing.rope_skin].into_iter().flatten()
+}
+
 /// Where a placed model's surface is, for drawing see-through ones from far to near.
 fn placed_center(vertices: impl ExactSizeIterator<Item = Vec3>, origin: Vec3, drawing: &Drawing) -> Vec3 {
     if drawing.placed_sorted_by_origin {
@@ -1136,8 +1141,8 @@ impl Scene {
         self.sky_marker = marker;
     }
     /// The entities standing in the sky room seen from `cluster`'s sky camera: inline models,
-    /// placed models and characters, with their transform carried into the sky view. Alice's sky
-    /// rooms are drawn from the map alone.
+    /// placed models and characters, with their transform carried into the sky view. A game with
+    /// bare sky rooms draws them from the map alone.
     fn sky_entities(
         &self,
         transforms: &[(usize, Vec3, Quat)],
@@ -1538,14 +1543,9 @@ impl Scene {
             .collect();
         for (rope, shape) in world.traversal.ropes.iter().zip(&rope_shapes) {
             let m = &map.models[rope.model];
-            let skin = m
-                .surfaces
-                .clone()
-                .next()
-                .map(|i| map.shaders[map.surfaces[i].shader].name.as_str())
-                .unwrap_or("models/vine/skin01.tga");
-            let image = texture::resolve(assets, skin, &specs)
-                .or_else(|| texture::resolve(assets, "models/vine/skin01.tga", &specs))
+            let brush = m.surfaces.clone().next().map(|i| map.shaders[map.surfaces[i].shader].name.as_str());
+            let image = rope_skins(brush, drawing)
+                .find_map(|skin| texture::resolve(assets, skin, &specs))
                 .and_then(|path| texture::decode(assets, &path).ok())
                 .map(upload)
                 .unwrap_or_else(|| white.clone());
@@ -2696,6 +2696,15 @@ pub async fn check_depth() -> Result<()> {
 #[cfg(test)]
 mod billboard_tests {
     use super::*;
+
+    #[test]
+    fn a_rope_with_no_skin_takes_only_what_its_game_declares() {
+        let declaring = Drawing { rope_skin: Some("hers"), ..Drawing::NONE };
+        assert_eq!(rope_skins(Some("brush"), &declaring).collect::<Vec<_>>(), ["brush", "hers"]);
+        assert_eq!(rope_skins(None, &declaring).collect::<Vec<_>>(), ["hers", "hers"]);
+        assert_eq!(rope_skins(Some("brush"), &Drawing::NONE).collect::<Vec<_>>(), ["brush"]);
+        assert_eq!(rope_skins(None, &Drawing::NONE).count(), 0);
+    }
 
     #[test]
     fn a_surface_that_moves_its_vertices_is_culled_unless_the_game_never_does() {
