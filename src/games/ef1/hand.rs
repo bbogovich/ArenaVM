@@ -86,6 +86,6 @@ mod tests {
         assert_eq!(frame(14, 10., None), 0.);
         assert_eq!(frame(14, 10., Some(0.1)), 2.);
         assert_eq!(frame(14, 10., Some(0.5)), 0.);
-        assert_eq!(frame(1, 0., Some(0.02)), 0.4, "a hand with no such movement");
+        assert_eq!(frame(1, 0., Some(0.03125)), 0.625, "a hand with no such movement");
     }
 }
