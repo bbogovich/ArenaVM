@@ -10,9 +10,24 @@ mod save;
 mod scene;
 mod sound;
 mod tests;
-use super::{chess_visit::{self, Cast}, state, Check, Registration, Run};
-use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player}, skeletal::Transform};
-use crate::games::alice::{event::{Condition, Facts}, interaction::{Events, Interactions}, inventory::Stats, level::{LevelArt, LevelController, TriggerInfo}, story::Story};
+use super::{
+    chess_visit::{self, Cast},
+    state, Check, Registration, Run,
+};
+use crate::games::alice::{
+    event::{Condition, Facts},
+    interaction::{Events, Interactions},
+    inventory::Stats,
+    level::{LevelArt, LevelController, TriggerInfo},
+    story::Story,
+};
+use crate::{
+    assets::Assets,
+    bsp::Bsp,
+    collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF},
+    movement::{Controls, Player},
+    skeletal::Transform,
+};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 pub use save::stage;
@@ -452,12 +467,18 @@ impl LevelController for Realm {
             .into_iter()
             .collect()
     }
-    fn rules(&self, ctx: &crate::games::alice::level::RuleContext<'_>) -> Vec<crate::games::alice::event::Rule> {
+    fn rules(
+        &self,
+        ctx: &crate::games::alice::level::RuleContext<'_>,
+    ) -> Vec<crate::games::alice::event::Rule> {
         self.receivers(ctx.registry)
             .into_iter()
             .map(|id| crate::games::alice::event::Rule {
                 key: format!("wchess1/actor/{}", id.0),
-                event: crate::games::alice::event::Event::Entity(id, crate::games::alice::event::Input::Activate),
+                event: crate::games::alice::event::Event::Entity(
+                    id,
+                    crate::games::alice::event::Input::Activate,
+                ),
                 condition: Condition::Always,
                 once: true,
                 cooldown: 0.,
@@ -700,7 +721,10 @@ impl LevelController for Realm {
     fn hit(&mut self, h: crate::games::alice::combat::Hit) -> Option<&'static str> {
         self.cast_hit(h)
     }
-    fn combat(&mut self, c: &mut crate::games::alice::level::Combat<'_>) -> crate::games::alice::combat::Feedback {
+    fn combat(
+        &mut self,
+        c: &mut crate::games::alice::level::Combat<'_>,
+    ) -> crate::games::alice::combat::Feedback {
         self.fight(c)
     }
     fn loot_sources(&self) -> Vec<crate::games::alice::loot::Source> {

@@ -1,7 +1,6 @@
 //! What the two chess visits share: the placed cast and its movement and combat, the map markers and
 //! camera tracks, and the check helpers. Each level keeps its scenes, its events and what differs.
 use super::state;
-use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World}, skeletal::{Animation, Definition, Skeleton, Transform}};
 use crate::games::alice::{
     ant::Timing,
     chess::{Kind, Piece as CombatPiece},
@@ -10,6 +9,12 @@ use crate::games::alice::{
     fortress::spline::Spline,
     level::{Combat, LevelArt, LevelController},
     npc::{attack_fx, Puppet},
+};
+use crate::{
+    assets::Assets,
+    bsp::Bsp,
+    collision::{Collider, World},
+    skeletal::{Animation, Definition, Skeleton, Transform},
 };
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
@@ -90,7 +95,11 @@ impl<const BASE: usize> Actor<BASE> {
         } else {
             self.piece.clip()
         };
-        (clip, self.piece.time, self.walk.is_some() || self.piece.loops())
+        (
+            clip,
+            self.piece.time,
+            self.walk.is_some() || self.piece.loops(),
+        )
     }
 }
 pub(super) fn walk_clip(kind: Kind) -> &'static str {
@@ -120,31 +129,37 @@ pub(super) struct Pad {
     pub velocity: Vec3,
 }
 /// The map's named markers and named trigger volumes.
-pub(super) fn markers(map: &Bsp) -> Result<(BTreeMap<String, Transform>, BTreeMap<String, Collider>)> {
-        let mut points = BTreeMap::new();
-        let mut volumes = BTreeMap::new();
-        for e in &map.entities {
-            if let Some(n) = e.get("targetname") {
-                // Duplicate instructor marker: first BSP entity (#293), stable map order.
-                points.entry(n.clone()).or_insert_with(|| at(e));
-                if let Some(m) = e
-                    .get("model")
-                    .and_then(|m| m.strip_prefix('*'))
-                    .and_then(|m| m.parse().ok())
-                {
-                    if e.get("classname").is_some_and(|c| c.starts_with("trigger")) {
-                        volumes.insert(
-                            n.clone(),
-                            Collider::model(map, m, at(e).translation, Quat::IDENTITY, false)?,
-                        );
-                    }
+pub(super) fn markers(
+    map: &Bsp,
+) -> Result<(BTreeMap<String, Transform>, BTreeMap<String, Collider>)> {
+    let mut points = BTreeMap::new();
+    let mut volumes = BTreeMap::new();
+    for e in &map.entities {
+        if let Some(n) = e.get("targetname") {
+            // Duplicate instructor marker: first BSP entity (#293), stable map order.
+            points.entry(n.clone()).or_insert_with(|| at(e));
+            if let Some(m) = e
+                .get("model")
+                .and_then(|m| m.strip_prefix('*'))
+                .and_then(|m| m.parse().ok())
+            {
+                if e.get("classname").is_some_and(|c| c.starts_with("trigger")) {
+                    volumes.insert(
+                        n.clone(),
+                        Collider::model(map, m, at(e).translation, Quat::IDENTITY, false)?,
+                    );
                 }
             }
         }
+    }
     Ok((points, volumes))
 }
 /// The camera tracks `<prefix><name>`, by name.
-pub(super) fn tracks(a: &mut Assets, prefix: &str, names: &[&str]) -> Result<BTreeMap<String, Spline>> {
+pub(super) fn tracks(
+    a: &mut Assets,
+    prefix: &str,
+    names: &[&str],
+) -> Result<BTreeMap<String, Spline>> {
     let mut cameras = BTreeMap::new();
     for n in names {
         cameras.insert(
@@ -159,12 +174,7 @@ pub(super) fn tracks(a: &mut Assets, prefix: &str, names: &[&str]) -> Result<BTr
     Ok(cameras)
 }
 /// Adds a model's clips to `into`.
-pub(super) fn clips(
-    a: &mut Assets,
-    model: &str,
-    names: &[&str],
-    into: &mut Clips,
-) -> Result<()> {
+pub(super) fn clips(a: &mut Assets, model: &str, names: &[&str], into: &mut Clips) -> Result<()> {
     let d = Definition::load(a, &format!("models/{model}.tik"))?;
     let rig = Skeleton::parse(&a.read(&format!("{}/{}", d.path, d.model))?)?;
     for n in names {
@@ -461,63 +471,61 @@ pub(super) fn engage<const B: usize>(
     hits: &mut Vec<Hit>,
     out: &mut Feedback,
 ) -> Vec3 {
-        let forced = a
-            .foe
-            .as_ref()
-            .and_then(|n| roster.iter().find(|r| &r.0 == n && r.2));
-        let foe = forced.or_else(|| {
-            roster
-                .iter()
-                .filter(|r| {
-                    r.1 != a.white && r.2 && r.4 && r.3.center.distance(a.piece.feet) < 600.
-                })
-                .min_by(|x, y| {
-                    x.3.center
-                        .distance(a.piece.feet)
-                        .total_cmp(&y.3.center.distance(a.piece.feet))
-                })
-        });
-        // Explicit duels win over proximity. Otherwise red pieces may choose Alice.
-        let foe = foe.filter(|f| {
-            a.white
-                || forced.is_some()
-                || f.3.center.distance(a.piece.feet) < c.player.eye().distance(a.piece.feet)
-        });
-        a.piece.notarget = if foe.is_some() {
-            false
-        } else {
-            c.notarget || a.white
-        };
-        a.piece.opponents.summon = if foe.is_none() && !a.white {
-            c.summon
-        } else {
-            None
-        };
-        a.piece.threatened((c.threatens)(&a.piece.target(a.id())));
-        let mut f = Feedback::default();
-        a.piece.update(
-            dt,
-            c.world,
-            foe.map_or(c.player.eye(), |f| f.3.center),
-            data,
-            &mut f,
-        );
-        if let Some(v) = foe {
-            if f.damage > 0. {
-                hits.push(Hit {
-                    id: v.3.id,
-                    damage: f.damage,
-                    kind: DamageKind::Other,
-                    knockback: Vec3::ZERO,
-                });
-            }
-        } else if !a.white {
-            out.damage += f.damage;
-            out.impulse += f.impulse;
-            out.summon_hits.extend(f.summon_hits);
+    let forced = a
+        .foe
+        .as_ref()
+        .and_then(|n| roster.iter().find(|r| &r.0 == n && r.2));
+    let foe = forced.or_else(|| {
+        roster
+            .iter()
+            .filter(|r| r.1 != a.white && r.2 && r.4 && r.3.center.distance(a.piece.feet) < 600.)
+            .min_by(|x, y| {
+                x.3.center
+                    .distance(a.piece.feet)
+                    .total_cmp(&y.3.center.distance(a.piece.feet))
+            })
+    });
+    // Explicit duels win over proximity. Otherwise red pieces may choose Alice.
+    let foe = foe.filter(|f| {
+        a.white
+            || forced.is_some()
+            || f.3.center.distance(a.piece.feet) < c.player.eye().distance(a.piece.feet)
+    });
+    a.piece.notarget = if foe.is_some() {
+        false
+    } else {
+        c.notarget || a.white
+    };
+    a.piece.opponents.summon = if foe.is_none() && !a.white {
+        c.summon
+    } else {
+        None
+    };
+    a.piece.threatened((c.threatens)(&a.piece.target(a.id())));
+    let mut f = Feedback::default();
+    a.piece.update(
+        dt,
+        c.world,
+        foe.map_or(c.player.eye(), |f| f.3.center),
+        data,
+        &mut f,
+    );
+    if let Some(v) = foe {
+        if f.damage > 0. {
+            hits.push(Hit {
+                id: v.3.id,
+                damage: f.damage,
+                kind: DamageKind::Other,
+                knockback: Vec3::ZERO,
+            });
         }
-        out.sounds.extend(f.sounds);
-        out.spatial_sounds.extend(f.spatial_sounds);
+    } else if !a.white {
+        out.damage += f.damage;
+        out.impulse += f.impulse;
+        out.summon_hits.extend(f.summon_hits);
+    }
+    out.sounds.extend(f.sounds);
+    out.spatial_sounds.extend(f.spatial_sounds);
     foe.map_or(c.player.eye(), |f| f.3.center)
 }
 /// Draws the standing pieces and their beams; `pose` picks each one's clip.
@@ -620,9 +628,7 @@ pub(super) async fn capture(
         crate::render_fx::begin_view(&view, age, &scene.atmosphere, false);
         scene.draw(c.eye, age, false, false, &r.transforms());
         art.draw(r, &scene.atmosphere, c.eye, false);
-        crate::render::depth_read_only(|| {
-            scene.draw(c.eye, age, false, true, &r.transforms())
-        });
+        crate::render::depth_read_only(|| scene.draw(c.eye, age, false, true, &r.transforms()));
         art.effects(r, c.eye, &scene.atmosphere);
         crate::render_fx::finish();
         set_default_camera();

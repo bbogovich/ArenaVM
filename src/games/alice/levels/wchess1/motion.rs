@@ -372,9 +372,11 @@ impl Realm {
         // Moving the brush first embeds that player before ordinary movement gets
         // a chance to sweep. Keep the last safe lift pose until the space clears.
         let elevator = self.objects.iter().find(|o| o.name == "elevator").unwrap();
-        if elevator.collider.trace(
-            p.feet + PLAYER_CENTER, p.feet + PLAYER_CENTER, PLAYER_HALF,
-        ).start_solid {
+        if elevator
+            .collider
+            .trace(p.feet + PLAYER_CENTER, p.feet + PLAYER_CENTER, PLAYER_HALF)
+            .start_solid
+        {
             self.saved.elevator = before;
             p.feet = before_feet;
             self.rebuild(map)?;

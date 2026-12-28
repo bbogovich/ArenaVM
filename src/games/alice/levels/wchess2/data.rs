@@ -1,4 +1,7 @@
-use super::{chess_visit::{at, Pad}, *};
+use super::{
+    chess_visit::{at, Pad},
+    *,
+};
 use crate::games::alice::{ant::Timing, fortress::spline::Spline};
 use std::collections::BTreeMap;
 
@@ -24,17 +27,17 @@ impl Data {
             a,
             "wchess2_",
             &[
-            "queen_camera1",
-            "queen_camera2",
-            "king_camera1",
-            "king_camera2",
-            "king_camera3",
-            "king_camera4",
-            "grab",
-            "grab2",
-            "king_talk",
-            "alice_talk",
-        ],
+                "queen_camera1",
+                "queen_camera2",
+                "king_camera1",
+                "king_camera2",
+                "king_camera3",
+                "king_camera4",
+                "grab",
+                "grab2",
+                "king_talk",
+                "alice_talk",
+            ],
         )?;
         let mut clips = BTreeMap::new();
         chess_visit::piece_clips(a, &mut clips)?;

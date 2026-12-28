@@ -1,4 +1,7 @@
-use super::{chess_visit::Pad, *};
+use super::{
+    chess_visit::{at, Pad},
+    *,
+};
 use crate::games::alice::{ant::Timing, fortress::spline::Spline};
 use std::collections::BTreeMap;
 
@@ -60,18 +63,18 @@ impl Data {
             a,
             "wchess1_",
             &[
-            "gate_camera1",
-            "gate_camera2",
-            "bishop_camera1a",
-            "bishop_camera1b",
-            "bishop_camera1c",
-            "bishop_camera2",
-            "quad_camera1",
-            "knight_camera1",
-            "knight_camera2",
-            "water_camera1",
-            "water_camera2",
-        ],
+                "gate_camera1",
+                "gate_camera2",
+                "bishop_camera1a",
+                "bishop_camera1b",
+                "bishop_camera1c",
+                "bishop_camera2",
+                "quad_camera1",
+                "knight_camera1",
+                "knight_camera2",
+                "water_camera1",
+                "water_camera2",
+            ],
         )?;
         let mut clips = BTreeMap::new();
         chess_visit::piece_clips(a, &mut clips)?;
@@ -97,7 +100,10 @@ impl Data {
     }
     pub fn camera(&self, n: &str, t: f32) -> crate::games::alice::cinematic::Camera {
         let p = self.cameras[n].sample(t.max(0.), false);
-        crate::games::alice::cinematic::Camera::look(p.translation, p.translation + p.rotation * Vec3::X)
+        crate::games::alice::cinematic::Camera::look(
+            p.translation,
+            p.translation + p.rotation * Vec3::X,
+        )
     }
 }
 impl Timing for Data {

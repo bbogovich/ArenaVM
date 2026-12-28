@@ -7,9 +7,24 @@ mod data;
 mod motion;
 mod save;
 mod scene;
-use super::{chess_visit::{self, Cast}, state, Check, Registration, Run};
-use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player}, skeletal::Transform};
-use crate::games::alice::{event::{Condition, Facts}, interaction::{Events, Interactions}, inventory::Stats, level::{LevelArt, LevelController, TriggerInfo}, story::{BeatSpec, Story}};
+use super::{
+    chess_visit::{self, Cast},
+    state, Check, Registration, Run,
+};
+use crate::games::alice::{
+    event::{Condition, Facts},
+    interaction::{Events, Interactions},
+    inventory::Stats,
+    level::{LevelArt, LevelController, TriggerInfo},
+    story::{BeatSpec, Story},
+};
+use crate::{
+    assets::Assets,
+    bsp::Bsp,
+    collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF},
+    movement::{Controls, Player},
+    skeletal::Transform,
+};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 pub use save::stage;
@@ -26,10 +41,11 @@ const ALICE: &[&str] = &[
     "ready",
 ];
 const KING: &[&str] = &["idle", "walk", "talk1", "talk2", "talk3", "talk4"];
-const EXIT: crate::games::alice::level::spec::ExitSpec = crate::games::alice::level::spec::ExitSpec {
-    map: "rchess1",
-    entrance: "rchess1_start1",
-};
+const EXIT: crate::games::alice::level::spec::ExitSpec =
+    crate::games::alice::level::spec::ExitSpec {
+        map: "rchess1",
+        entrance: "rchess1_start1",
+    };
 #[derive(Clone, Serialize, Deserialize)]
 struct Saved {
     version: u8,
@@ -417,7 +433,10 @@ impl LevelController for Castle {
     fn hit(&mut self, h: crate::games::alice::combat::Hit) -> Option<&'static str> {
         self.cast_hit(h)
     }
-    fn combat(&mut self, c: &mut crate::games::alice::level::Combat<'_>) -> crate::games::alice::combat::Feedback {
+    fn combat(
+        &mut self,
+        c: &mut crate::games::alice::level::Combat<'_>,
+    ) -> crate::games::alice::combat::Feedback {
         self.fight(c)
     }
     fn loot_sources(&self) -> Vec<crate::games::alice::loot::Source> {

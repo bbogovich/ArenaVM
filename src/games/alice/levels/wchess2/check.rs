@@ -35,10 +35,7 @@ pub(crate) fn drive(r: &mut crate::games::alice::route::Route) -> Result<()> {
         println!("Castling route {} {:?} -> {goal:?}", k, r.player.feet);
         let result = walk_to(r, *goal);
         let checkpoint = serde_json::to_vec(&r.checkpoint())?;
-        std::fs::write(
-            format!("private/wchess2/route-{k}.json"),
-            checkpoint,
-        )?;
+        std::fs::write(format!("private/wchess2/route-{k}.json"), checkpoint)?;
         result?;
         r.wait_for_cinematic()?;
         if r.transition.is_some() {
@@ -63,7 +60,10 @@ pub(crate) fn drive(r: &mut crate::games::alice::route::Route) -> Result<()> {
 }
 fn route_inner(a: &mut Assets, skip: bool) -> Result<()> {
     let mut r = if let Some(path) = std::env::var_os("LOOKING_GLASS_WCHESS2_RESUME") {
-        crate::games::alice::route::Route::resume(a, &serde_json::from_slice(&std::fs::read(path)?)?)?
+        crate::games::alice::route::Route::resume(
+            a,
+            &serde_json::from_slice(&std::fs::read(path)?)?,
+        )?
     } else {
         crate::games::alice::route::Route::new(a, "wchess2", Some("wchess2_start1"))?
     };
@@ -456,7 +456,10 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
             &mut world,
             &mut art,
             &r,
-            crate::games::alice::cinematic::Camera::look(vec3(-1024., -500., 650.), vec3(-1024., -64., 500.)),
+            crate::games::alice::cinematic::Camera::look(
+                vec3(-1024., -500., 650.),
+                vec3(-1024., -64., 500.),
+            ),
             "portal",
         )
         .await?;

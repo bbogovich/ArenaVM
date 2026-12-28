@@ -69,7 +69,9 @@ impl LevelArt for Art {
                             (q[0]..q[1]).contains(&t) || (q[1] + 0.8..q[2]).contains(&t)
                         }
                         (scene::Kind::Bishop, "bishop_instructor1") => (q[0]..q[1]).contains(&t),
-                        (scene::Kind::Knight, "knight_instructor1") => (q[0] + 1. ..q[2]).contains(&t),
+                        (scene::Kind::Knight, "knight_instructor1") => {
+                            (q[0] + 1. ..q[2]).contains(&t)
+                        }
                         (scene::Kind::Bell, "rook_guard1") => (q[0]..q[1]).contains(&t),
                         _ => false,
                     }
@@ -77,7 +79,11 @@ impl LevelArt for Art {
                 let refusal = r.saved.refusal.filter(|t| {
                     a.name == "rook_guard1"
                         && r.saved.age - t
-                            < crate::games::alice::ant::Timing::duration(&r.data, "c_chess_red_rook", "twitchc")
+                            < crate::games::alice::ant::Timing::duration(
+                                &r.data,
+                                "c_chess_red_rook",
+                                "twitchc",
+                            )
                 });
                 if let Some(t) = refusal {
                     return ("twitchc", r.saved.age - t, false);

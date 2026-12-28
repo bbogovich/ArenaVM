@@ -28,7 +28,11 @@ pub(super) fn load(map: &Bsp) -> Result<Vec<Actor>> {
         if a.white && a.name.starts_with("battle") {
             a.piece.health = 10000.;
         }
-        a.floor = if a.name.starts_with("w_rook") { 10. } else { 0. };
+        a.floor = if a.name.starts_with("w_rook") {
+            10.
+        } else {
+            0.
+        };
     })
 }
 impl Cast<BASE> for Castle {

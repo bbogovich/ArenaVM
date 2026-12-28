@@ -1,6 +1,6 @@
 //! Stable placed/spawned actors. Faction damage is resolved by this owner, not generic NPCs.
 use super::{chess_visit::Flight, *};
-use crate::games::alice::{combat::{DamageKind, Feedback, Hit}};
+use crate::games::alice::combat::{DamageKind, Feedback, Hit};
 pub(super) type Actor = chess_visit::Actor<BASE>;
 impl Actor {
     pub fn validate(&self) -> Result<()> {
