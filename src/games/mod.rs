@@ -54,10 +54,16 @@ pub struct Rules {
     pub guard: Option<Guard>,
     /// Armour that learns what it is hit with.
     pub adaptive: Option<&'static Adaptive>,
+    /// What the mixer is told about the game's sounds.
+    pub sounds: &'static crate::audio::Sounds,
+    /// The set-up commands on the command line. True when the run was one of them.
+    pub setup_command: Option<fn() -> Result<bool>>,
+    /// Whether a configured data folder can be played; without it, any folder can.
+    pub data_ready: Option<fn(&std::path::Path) -> bool>,
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None };
 }
 
 /// The running game's, for whatever keeps them by it, as a world does.

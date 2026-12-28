@@ -1,5 +1,5 @@
-//! The sound files Alice's game code plays itself. `crate::audio` finds some of them by their place in
-//! `EFFECTS`, so its order matters.
+//! The sound files Alice's game code plays itself. `sound.rs` tells the mixer some of them by their
+//! place in `EFFECTS`, so its order matters.
 
 pub const EFFECTS: [&str; 22] = [
     "sound/character/alice/footstep1.wav",

@@ -1,4 +1,4 @@
-//! One non-overlapping voice for Alice's physical reactions. Gameplay damage
+//! One non-overlapping voice for the player character's physical reactions. Gameplay damage
 //! remains independent of presentation, including per-tick liquid damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -7,8 +7,9 @@ pub enum Kind {
     Gasp,
     Death,
 }
-pub fn kind(path: &str) -> Option<Kind> {
-    let name = path.strip_prefix("sound/character/alice/")?;
+/// The reaction a sound is, by its name, when it is in the folder of the player character's voice.
+pub fn kind(folder: &str, path: &str) -> Option<Kind> {
+    let name = path.strip_prefix(folder)?;
     if name.starts_with("pain") {
         Some(Kind::Pain)
     } else if name.starts_with("choke") {
@@ -44,6 +45,13 @@ impl Gate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_voice_folders_cries_are_reactions() {
+        assert_eq!(kind("sound/hero/", "sound/hero/pain1.wav"), Some(Kind::Pain));
+        assert_eq!(kind("sound/hero/", "sound/hero/death_fall.wav"), Some(Kind::Death));
+        assert_eq!(kind("sound/hero/", "sound/hero/swim1.wav"), None);
+        assert_eq!(kind("sound/hero/", "sound/other/pain1.wav"), None);
+    }
     #[test]
     fn continuous_hazards_do_not_restart_voices_at_any_frame_rate() {
         for hz in [30, 60, 144] {

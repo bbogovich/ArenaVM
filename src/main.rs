@@ -25,6 +25,7 @@ mod preferences;
 mod render;
 mod render_fx;
 mod rope;
+mod setup;
 mod skeletal;
 mod sky;
 mod tan;
@@ -52,8 +53,12 @@ fn run() -> Result<()> {
         }
     }
     platform::init_working_dir()?;
-    if games::alice::data_setup::command()? {
-        return Ok(()); // fork: data check/import commands for the setup helpers
+    // Data check and import commands for the setup helpers, where the game has them. They come
+    // before any data is opened, so the game is the one assumed until then.
+    if let Some(command) = games::active().rules.setup_command {
+        if command()? {
+            return Ok(());
+        }
     }
     if arena::command()? {
         return Ok(()); // a game other than Alice; Alice keeps the path below

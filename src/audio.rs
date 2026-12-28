@@ -1,11 +1,8 @@
 //! Audio from the user's archives. No original DLL, executable, or script execution.
 mod acoustics;
 pub mod events;
-// Checks against Alice's data. They need this module's private parts, so they belong to it.
-#[path = "games/alice/checks/audio_check.rs"]
-pub mod regression;
+mod reaction;
 pub mod world;
-use crate::games::alice::{reaction, sounds::{EFFECTS, EXTRA_EFFECTS, WORLD_EFFECTS}};
 use crate::{assets::Assets, bsp::Bsp, collision::World};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::{vec3, Vec3};
@@ -25,6 +22,65 @@ fn settings_path() -> PathBuf {
     crate::preferences::path("audio-settings.txt")
 }
 const MAX_PCM: usize = 8_000_000; // 32 MB per decoded effect, with a separate level cache budget.
+
+/// What a game tells the mixer about its sounds (`games::Rules::sounds`).
+#[derive(Debug)]
+pub struct Sounds {
+    /// The level script names the soundtrack.
+    pub soundtrack_in_script: bool,
+    /// A map and the other map whose soundtrack it plays.
+    pub shared_soundtracks: &'static [(&'static str, &'static str)],
+    /// A sound a map asks for that its archives hold under another name, and that name.
+    pub moved: &'static [(&'static str, &'static str)],
+    /// The game's own effects, read with each level.
+    pub preload: Option<fn(&mut Assets) -> Result<Vec<String>>>,
+    /// The player character's own effects and cries.
+    pub body: Option<&'static Body>,
+    /// Effects that play below their recorded level, and the level.
+    pub levels: &'static [(&'static str, f32)],
+    /// The same for loops.
+    pub loop_levels: &'static [(&'static str, f32)],
+}
+impl Sounds {
+    pub const NONE: Self = Self { soundtrack_in_script: true, shared_soundtracks: &[], moved: &[], preload: None, body: None, levels: &[], loop_levels: &[] };
+}
+
+/// The sounds the player character's body makes.
+#[derive(Debug)]
+pub struct Body {
+    /// The effects of the body's movement, counted in a level's log.
+    pub effects: &'static [&'static str],
+    /// The two footsteps, the jump and the landing.
+    pub left: &'static str,
+    pub right: &'static str,
+    pub jump: &'static str,
+    pub land: &'static str,
+    /// Going into water and out of it.
+    pub splash: &'static str,
+    pub leave_water: &'static str,
+    /// The head going under, and coming up.
+    pub submerge: &'static str,
+    pub surface: &'static str,
+    /// The folder of the voice: its pain, choke, gasp and death cries take turns.
+    pub voice: &'static str,
+    pub pain: &'static str,
+    pub strong_pain: &'static str,
+    pub water_pain: &'static str,
+    pub swimming: &'static str,
+}
+
+fn sounds() -> &'static Sounds {
+    crate::games::active().rules.sounds
+}
+
+/// Which of the player's reactions this is, where the game has a voice for them.
+fn reaction_kind(path: &str) -> Option<reaction::Kind> {
+    sounds().body.and_then(|body| reaction::kind(body.voice, path))
+}
+
+fn level_of(levels: &[(&str, f32)], path: &str) -> Option<f32> {
+    levels.iter().find(|(name, _)| *name == path).map(|(_, level)| *level)
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -76,16 +132,16 @@ impl Settings {
 }
 
 #[derive(Clone, Debug)]
-struct Music {
-    path: String,
+pub(crate) struct Music {
+    pub(crate) path: String,
     volume: f32,
     fade: f32,
     looping: bool,
 }
 #[derive(Clone, Debug)]
-struct Speaker {
-    path: String,
-    origin: Vec3,
+pub(crate) struct Speaker {
+    pub(crate) path: String,
+    pub(crate) origin: Vec3,
     volume: f32,
     radius: f32,
     random: bool,
@@ -93,9 +149,9 @@ struct Speaker {
     chance: f32,
 }
 #[derive(Default)]
-struct LevelAudio {
-    music: BTreeMap<String, Music>,
-    speakers: Vec<Speaker>,
+pub(crate) struct LevelAudio {
+    pub(crate) music: BTreeMap<String, Music>,
+    pub(crate) speakers: Vec<Speaker>,
 }
 
 // Small data-only lexer: quoted paths may contain spaces; // starts a comment outside quotes.
@@ -132,7 +188,7 @@ fn finite(s: &str) -> Result<f32> {
     ensure!(n.is_finite(), "Non-finite audio value");
     Ok(n)
 }
-fn music_cues(text: &str) -> Result<BTreeMap<String, Music>> {
+pub(crate) fn music_cues(text: &str) -> Result<BTreeMap<String, Music>> {
     let mut base = String::new();
     let mut cues = BTreeMap::<String, Music>::new();
     // Definitions can precede their options; resolve paths only after all rows.
@@ -244,15 +300,7 @@ fn relocate_speaker(assets: &Assets, speaker: &mut Speaker) -> bool {
     if assets.contains(&speaker.path) {
         return false;
     }
-    let relocated = match speaker.path.as_str() {
-        "sound/050800transfer/ambience/ambience_airelement.wav" => {
-            Some("sound/ambience/background/ambience_airelement.wav")
-        }
-        "sound/050800transfer/ambience/ambience_forcefield.wav" => {
-            Some("sound/ambience/background/ambience_forcefield.wav")
-        }
-        _ => None,
-    };
+    let relocated = sounds().moved.iter().find(|(old, _)| *old == speaker.path).map(|(_, new)| *new);
     if let Some(path) = relocated.filter(|path| assets.contains(path)) {
         speaker.path = path.into();
         true
@@ -273,13 +321,12 @@ fn add_map_speaker(speakers: &mut Vec<Speaker>, speaker: Speaker, relocated: boo
         speakers.push(speaker);
     }
 }
-fn level_spec(assets: &mut Assets, name: &str, map: &Bsp) -> Result<LevelAudio> {
+pub(crate) fn level_spec(assets: &mut Assets, name: &str, map: &Bsp) -> Result<LevelAudio> {
     let mut level = LevelAudio::default();
-    // tower3 explicitly reuses hedge1 in the authored map soundtrack command.
-    let soundtrack = if name == "tower3" { "hedge1" } else { name };
+    let soundtrack = sounds().shared_soundtracks.iter().find(|(map, _)| *map == name).map_or(name, |(_, other)| *other);
     let mut mus = format!("sound/music/{soundtrack}.mus");
     // Later Ritual games name the soundtrack in the level script.
-    if crate::games::active().id != crate::games::GameId::Alice {
+    if sounds().soundtrack_in_script {
         let script = format!("maps/{name}.scr");
         if assets.contains(&script) {
             let text = String::from_utf8_lossy(&assets.read(&script)?).into_owned();
@@ -417,10 +464,10 @@ impl Source for Pcm {
 
 // Monitor only our application's mixed samples, never the microphone/system loopback.
 #[derive(Default)]
-struct MonitorData {
-    samples: Mutex<Vec<f32>>,
-    count: AtomicU64,
-    peak: AtomicU32,
+pub(crate) struct MonitorData {
+    pub(crate) samples: Mutex<Vec<f32>>,
+    pub(crate) count: AtomicU64,
+    pub(crate) peak: AtomicU32,
 }
 struct Monitor<S> {
     source: S,
@@ -476,7 +523,7 @@ impl<S> Drop for Monitor<S> {
         self.flush();
     }
 }
-struct Playback {
+pub(crate) struct Playback {
     _stream: OutputStream,
     mixer: Arc<dynamic_mixer::DynamicMixerController<f32>>,
 }
@@ -501,7 +548,7 @@ impl Playback {
         sink
     }
 }
-struct Emitter {
+pub(crate) struct Emitter {
     spec: Speaker,
     clip: Clip,
     pan: Arc<Pan>,
@@ -511,7 +558,7 @@ struct Emitter {
     obstruction: f32,
 }
 
-struct Effect {
+pub(crate) struct Effect {
     sink: Sink,
     pan: Arc<Pan>,
     acoustics: Arc<acoustics::Controls>,
@@ -535,7 +582,7 @@ struct Request {
     origin: Option<Vec3>,
     volume: f32,
 }
-struct FadingMusic {
+pub(crate) struct FadingMusic {
     sink: Sink,
     volume: f32,
     elapsed: f32,
@@ -543,27 +590,27 @@ struct FadingMusic {
 }
 
 pub struct Audio {
-    playback: Option<Playback>,
+    pub(crate) playback: Option<Playback>,
     voice: Option<Sink>,
     voices_over: Vec<Sink>,
-    music: Option<(Sink, Music)>,
-    emitters: Vec<Emitter>,
-    effects: Vec<Effect>,
+    pub(crate) music: Option<(Sink, Music)>,
+    pub(crate) emitters: Vec<Emitter>,
+    pub(crate) effects: Vec<Effect>,
     pending: Vec<Request>,
-    missing: BTreeSet<String>,
+    pub(crate) missing: BTreeSet<String>,
     cache_samples: usize,
-    retiring: Vec<FadingMusic>,
-    cues: BTreeMap<String, Music>,
+    pub(crate) retiring: Vec<FadingMusic>,
+    pub(crate) cues: BTreeMap<String, Music>,
     room: f32,
     acoustic_clock: f32,
     submerged: bool,
     last_sanity: Option<f32>,
     reaction_gate: reaction::Gate,
-    reaction: Option<Effect>,
+    pub(crate) reaction: Option<Effect>,
     swim_bed: Option<Sink>,
     loops: BTreeMap<usize, Loop>,
     world_sounds: world::State,
-    resolved: u64,
+    pub(crate) resolved: u64,
     clips: Vec<Option<Clip>>,
     world_clips: BTreeMap<String, Clip>,
     pub settings: Settings,
@@ -573,11 +620,11 @@ pub struct Audio {
     foot: usize,
     swim_clock: f32,
     rng: u32,
-    monitor: Arc<MonitorData>,
+    pub(crate) monitor: Arc<MonitorData>,
     capture: Option<PathBuf>,
-    steps: u64,
-    jumps: u64,
-    landings: u64,
+    pub(crate) steps: u64,
+    pub(crate) jumps: u64,
+    pub(crate) landings: u64,
 }
 impl Audio {
     pub fn new(disabled: bool, capture: Option<PathBuf>) -> Self {
@@ -686,32 +733,13 @@ impl Audio {
         let playback = self.playback.as_ref().unwrap();
         let mut cache: BTreeMap<String, Option<Clip>> = BTreeMap::new();
         let mut cache_samples = 0;
-        let alice = crate::games::active().id == crate::games::GameId::Alice;
-        let mut alice_sounds = if alice {
-            events::Model::load(assets, "models/alice.tik")?
-        } else {
-            Default::default()
-        };
-        alice_sounds.retain(&crate::games::alice::character::CLIPS.map(crate::games::alice::character::sound_alias));
-        let own_effects: Vec<&str> = if alice {
-            EFFECTS
-                .iter()
-                .copied()
-                .chain(alice_sounds.paths())
-                .chain(EXTRA_EFFECTS.iter().copied())
-                .chain(WORLD_EFFECTS.iter().copied())
-                .chain(crate::games::alice::dice::SOUNDS.iter().copied())
-                .chain(crate::games::alice::beyond::SOUNDS.iter().copied())
-                .chain(crate::games::alice::ladybug::SOUNDS.iter().copied())
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let sounds = sounds();
+        let own_effects = sounds.preload.map(|preload| preload(assets)).transpose()?.unwrap_or_default();
         for path in spec
             .speakers
             .iter()
             .map(|s| s.path.as_str())
-            .chain(own_effects)
+            .chain(own_effects.iter().map(String::as_str))
             .chain(
                 map.entities
                     .iter()
@@ -780,7 +808,9 @@ impl Audio {
                 });
             }
         }
-        self.clips = EFFECTS
+        self.clips = sounds
+            .body
+            .map_or(&[][..], |body| body.effects)
             .iter()
             .map(|p| cache.get(*p).and_then(Clone::clone))
             .collect();
@@ -915,12 +945,12 @@ impl Audio {
     }
     pub fn movement(&mut self, distance: f32, grounded: bool, jumped: bool, landed: bool) {
         if jumped {
-            self.play_effect(2);
+            self.body_effect(|b| b.jump);
             self.jumps += 1;
             self.stride = 0.;
         }
         if landed {
-            self.play_effect(3);
+            self.body_effect(|b| b.land);
             self.landings += 1;
             self.stride = 0.;
         }
@@ -929,7 +959,7 @@ impl Audio {
             self.stride += distance;
             if self.stride >= 72. {
                 self.stride %= 72.;
-                self.play_effect(self.foot);
+                self.body_effect(if self.foot == 0 { |b| b.left } else { |b| b.right });
                 self.foot ^= 1;
                 self.steps += 1;
             }
@@ -939,16 +969,16 @@ impl Audio {
     }
     pub fn water(&mut self, _dt: f32, before: u8, now: u8, _speed: f32) {
         if before == 0 && now > 0 {
-            self.play_effect(17);
+            self.body_effect(|b| b.splash);
         }
         if before > 0 && now == 0 {
-            self.play_effect(18);
+            self.body_effect(|b| b.leave_water);
         }
         if before < 3 && now == 3 {
-            self.world_effect("sound/character/alice/submerge.wav");
+            self.body_effect(|b| b.submerge);
         }
         if before == 3 && now < 3 {
-            self.world_effect("sound/character/alice/gasp1.wav");
+            self.body_effect(|b| b.surface);
         }
     }
     pub fn weapon_effect(&mut self, path: &str) {
@@ -957,39 +987,18 @@ impl Audio {
     pub fn world_effect(&mut self, path: &str) {
         self.queue(path, None, 1.);
     }
-    pub fn feedback(&mut self, feedback: &crate::games::alice::combat::Feedback) {
-        for (path, origin) in &feedback.cue_sounds {
-            self.world_effect_at(path, *origin);
-        }
-        for path in &feedback.sounds {
-            self.world_effect(path);
-        }
-        for (path, origin) in &feedback.spatial_sounds {
-            self.world_effect_at(path, *origin);
-        }
-    }
     pub fn world_effect_at(&mut self, path: &str, origin: Vec3) {
         self.queue(path, Some(origin), 1.);
     }
     pub fn animation(&mut self, cue: events::Cue) {
-        // Health changes choose the context-appropriate cry even when Alice is
+        // Health changes choose the context-appropriate cry even when the player is
         // swimming, in first person, or attacking without a pain animation.
-        if reaction::kind(&cue.path) != Some(reaction::Kind::Pain) {
+        if reaction_kind(&cue.path) != Some(reaction::Kind::Pain) {
             self.queue(&cue.path, None, cue.volume);
         }
     }
     fn queue(&mut self, path: &str, origin: Option<Vec3>, volume: f32) {
-        let volume = volume
-            * match path {
-                "sound/weapon/jackbomb/jackbomb_music.wav" => 0.1,
-                "sound/weapon/jackbomb/jackbomb_pop.wav" => 0.2,
-                "sound/weapon/jackbomb/jackbomb_explode.wav" => 0.8,
-                "sound/weapon/jackbomb/jackbomb_toss.wav" => 0.3,
-                "sound/weapon/blunderbuss/bb_fire.wav" => 0.3,
-                "sound/weapon/staff/charge_off.wav" => 0.6,
-                "sound/weapon/staff/liftoff.wav" | "sound/weapon/staff/explode1.wav" => 0.5,
-                _ => 1.,
-            };
+        let volume = volume * level_of(sounds().levels, path).unwrap_or(1.);
         if self.playback.is_some() && self.pending.len() < 128 && !path.is_empty() {
             self.pending.push(Request {
                 path: path.replace('\\', "/").to_lowercase(),
@@ -1067,26 +1076,9 @@ impl Audio {
             e.acoustics.set(e.obstruction, submerged, self.room);
         }
     }
-    pub fn world(
-        &mut self,
-        assets: &mut Assets,
-        interactions: &crate::games::alice::interaction::Interactions,
-        mut loops: Vec<LoopCue>,
-    ) {
-        let clocks = world::collect(interactions, &mut loops);
-        if let Some(mood) = interactions.levels.iter().find_map(|s| s.ctl.music_mood()) {
-            if let Err(e) = self.mood(assets, mood) { eprintln!("Scene music unavailable: {e:#}"); }
-        }
-        for (path, origin) in self.world_sounds.update(clocks) {
-            // The village introduction declares this cry level-wide. Its camera
-            // is high above the playable landing, outside ordinary falloff.
-            if path == "sound/character/alice/death_fall.wav" {
-                self.world_effect(path);
-            } else {
-                self.world_effect_at(path, origin);
-            }
-        }
-        self.loops(assets, loops);
+    /// The one-shots that the level's mover clocks have passed since the last call.
+    pub fn clock_cues(&mut self, clocks: Vec<world::Clock>) -> Vec<(&'static str, Vec3)> {
+        self.world_sounds.update(clocks)
     }
     pub fn loops(&mut self, assets: &mut Assets, cues: Vec<LoopCue>) {
         self.loops
@@ -1095,19 +1087,8 @@ impl Audio {
             return;
         };
         for cue in cues.into_iter().take(32) {
-            let volume = if cue.path == "sound/weapon/staff/beam_loop.wav" {
-                0.8
-            } else if matches!(
-                cue.path,
-                "sound/weapon/blunderbuss/bb_loop.wav"
-                    | "sound/weapon/jackbomb/jackbomb_breath.wav"
-            ) {
-                0.5
-            } else if cue.id < 1000 {
-                0.28
-            } else {
-                0.6
-            };
+            let volume = level_of(sounds().loop_levels, cue.path)
+                .unwrap_or(if cue.id < 1000 { 0.28 } else { 0.6 });
             if let Some(l) = self.loops.get_mut(&cue.id) {
                 l.effect.volume = if cue.clock.is_some() && l.clock == cue.clock {
                     0.
@@ -1174,23 +1155,23 @@ impl Audio {
             }
             // Drowning already supplies choke events at its damage contacts.
             // Do not insert a normal pain cry between those contacts.
-            if sanity > 0. && sanity < previous && !drowning {
+            if let Some(body) = sounds().body.filter(|_| sanity > 0. && sanity < previous && !drowning) {
                 let path = if underwater {
-                    "sound/character/alice/pain_water1.wav"
+                    body.water_pain
                 } else if previous - sanity >= 20. {
-                    "sound/character/alice/pain_strong1.wav"
+                    body.strong_pain
                 } else {
-                    "sound/character/alice/pain1.wav"
+                    body.pain
                 };
                 self.queue(path, None, 0.7);
             }
         }
         self.last_sanity = Some(sanity);
-        if swimming && sanity > 0. {
+        if let Some(body) = sounds().body.filter(|_| swimming && sanity > 0.) {
             if self.swim_bed.is_none() {
                 if let Some(playback) = &self.playback {
                     if let Ok(clip) = assets
-                        .read("sound/character/alice/swimloop.wav")
+                        .read(body.swimming)
                         .and_then(decode_clip)
                     {
                         let sink = playback.sink();
@@ -1331,9 +1312,9 @@ impl Audio {
             Err(e) => eprintln!("Dialogue voice unavailable: {e:#}"),
         }
     }
-    fn play_effect(&mut self, index: usize) {
-        if let Some(path) = EFFECTS.get(index) {
-            self.world_effect(path);
+    fn body_effect(&mut self, which: fn(&Body) -> &'static str) {
+        if let Some(body) = sounds().body {
+            self.world_effect(which(body));
         }
     }
     fn play_clip(&mut self, clip: Clip, request: &Request) -> bool {
@@ -1343,7 +1324,7 @@ impl Audio {
         let reaction = request
             .origin
             .is_none()
-            .then(|| reaction::kind(&request.path))
+            .then(|| reaction_kind(&request.path))
             .flatten();
         if let Some(kind) = reaction {
             if !self
@@ -1457,300 +1438,6 @@ fn spatial(delta: Vec3, yaw: f32, radius: f32) -> (f32, f32, f32) {
         (0.5 * (1. + pan)).sqrt(),
         attenuation,
     )
-}
-
-pub fn check(assets: &mut Assets) -> Result<()> {
-    regression::check(assets)?;
-    world::check(assets)?;
-    let mut refs = BTreeSet::new();
-    let mut speakers = 0;
-    let mut tracks = 0;
-    for name in assets.maps() {
-        let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
-        let spec =
-            level_spec(assets, &name, &map).with_context(|| format!("Audio metadata in {name}"))?;
-        for m in spec.music.into_values() {
-            ensure!(assets.contains(&m.path), "Missing track {}", m.path);
-            refs.insert(m.path);
-            tracks += 1;
-        }
-        for s in spec.speakers {
-            refs.insert(s.path);
-            speakers += 1;
-        }
-    }
-    refs.extend(EFFECTS.map(String::from));
-    refs.extend(
-        events::Model::load(assets, "models/alice.tik")?
-            .paths()
-            .map(String::from),
-    );
-    refs.extend(EXTRA_EFFECTS.iter().map(|s| s.to_string()));
-    refs.extend(crate::games::alice::beyond::SOUNDS.map(String::from));
-    refs.extend(WORLD_EFFECTS.iter().map(|s| s.to_string()));
-    refs.extend(crate::games::alice::dice::SOUNDS.map(String::from));
-    refs.extend(crate::games::alice::ladybug::SOUNDS.map(String::from));
-    let mut missing = Vec::new();
-    let mut decoded = 0;
-    for path in refs {
-        if !assets.contains(&path) {
-            missing.push(path);
-            continue;
-        }
-        let d = Decoder::new(Cursor::new(assets.read(&path)?)).with_context(|| path.clone())?;
-        let rate = d.sample_rate() as usize;
-        let channels = d.channels() as usize;
-        let limit = rate * channels * 600;
-        let mut count = 0;
-        let mut peak = 0f32;
-        for sample in d.convert_samples::<f32>().take(limit + 1) {
-            ensure!(sample.is_finite(), "Invalid sample in {path}");
-            count += 1;
-            peak = peak.max(sample.abs());
-        }
-        ensure!(
-            count > 0 && count <= limit && peak > 0.,
-            "Empty, silent or oversized audio: {path}"
-        );
-        decoded += 1;
-    }
-    for path in &missing {
-        println!("Missing original sound reference: {path}");
-    }
-    println!("Audio check: {tracks} level music cues, {speakers} ambient emitters, {decoded} unique referenced files fully decoded, {} missing original references",missing.len());
-    Ok(())
-}
-
-/// Short audio-only output test: no window, microphone, or system audio capture.
-pub fn test_output(assets: &mut Assets, name: &str) -> Result<()> {
-    let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
-    let mut audio = Audio::new(false, Some(PathBuf::from("private/audio-output-check.wav")));
-    ensure!(
-        audio.playback.is_some(),
-        "This session has no usable audio output device"
-    );
-    audio.settings = Settings::default(); // Does not save/alter the user's preferences.
-    audio.load(assets, name, &map);
-    let (eye, yaw) = map.spawn();
-    let world = World::from_bsp(&map)?;
-    let model = events::Model::load(assets, "models/alice.tik")?;
-    let mut marks = Vec::<(&str, usize)>::new();
-    for tick in 0..440 {
-        let mark = match tick {
-            0 => Some("level"),
-            20 => Some("movement"),
-            56 => Some("combat"),
-            80 => Some("mute"),
-            100 => Some("resume"),
-            120 => Some("pause"),
-            140 => Some("dialogue"),
-            160 => Some("crossfade"),
-            200 => Some("underwater"),
-            240 => Some("climb-death"),
-            280 => Some("alternate-music"),
-            320 => Some("normal-music"),
-            360 => Some("loud-combat"),
-            400 => Some("release"),
-            _ => None,
-        };
-        if let Some(label) = mark {
-            let frame = audio.monitor.count.load(Ordering::Relaxed) as usize / 2;
-            marks.push((label, frame));
-            println!("Audio probe {label} at frame {frame}");
-        }
-        if tick == 60 {
-            audio.world_effect("sound/world/mover/bookcase_fall_2.wav");
-        }
-        if tick == 56 {
-            audio.world_effect("sound/world/mover/bookcase_fall_1.wav");
-            audio.world_effect("sound/world/mover/roll_1.wav");
-            for (i, path) in [
-                "sound/weapon/knife/knife_swing1.wav",
-                "sound/weapon/cards/cards_hit_flesh1.wav",
-                "sound/weapon/mallet/mallet_hit_flesh1.wav",
-                "sound/character/boojum/attack.wav",
-                "sound/character/duchess/attack_1.wav",
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                audio.world_effect_at(
-                    path,
-                    eye + vec3(0., if i % 2 == 0 { -100. } else { 100. }, 0.),
-                );
-            }
-        }
-        if tick == 100 {
-            audio.loops(
-                assets,
-                vec![LoopCue {
-                    id: 1000,
-                    clock: None,
-                    path: "sound/world/machine/mine_lift1.wav",
-                    origin: eye,
-                }],
-            );
-        }
-        if tick == 140 {
-            audio.loops(assets, Vec::new());
-            audio.speak_from(assets, "sound/character/cheshire_cat/vo/cat001.wav", 0.);
-        }
-        if tick == 200 {
-            audio.water(0.05, 0, 3, 100.);
-            audio.player_state(assets, 100., true, true, false);
-            audio.loops(
-                assets,
-                vec![LoopCue {
-                    id: 0,
-                    clock: None,
-                    path: "sound/weapon/mallet/mallet_ball_loop.wav",
-                    origin: eye + Vec3::Y * 100.,
-                }],
-            );
-        }
-        if tick == 220 {
-            audio.player_state(assets, 80., true, true, false);
-        }
-        if tick == 240 {
-            audio.water(0.05, 3, 0, 0.);
-            audio.player_state(assets, 80., false, false, false);
-            audio.loops(assets, Vec::new());
-            for cue in model.between(
-                "climb_48",
-                events::Span {
-                    start: 0.,
-                    end: 2.,
-                    duration: 2.,
-                    frame_time: 0.05,
-                    looping: false,
-                    entered: true,
-                },
-            ) {
-                audio.animation(cue);
-            }
-        }
-        if tick == 260 {
-            for cue in model.between(
-                "death_faint",
-                events::Span {
-                    start: 0.,
-                    end: 0.1,
-                    duration: 2.,
-                    frame_time: 0.05,
-                    looping: false,
-                    entered: true,
-                },
-            ) {
-                audio.animation(cue);
-            }
-        }
-        if tick == 280 {
-            audio.cues = music_cues(std::str::from_utf8(
-                &assets.read("sound/music/funhouse.mus")?,
-            )?)?;
-            audio.mood(assets, "suspense")?;
-            ensure!(
-                !audio.retiring.is_empty(),
-                "No outgoing track during crossfade"
-            );
-        }
-        if tick == 320 {
-            audio.mood(assets, "normal")?;
-        }
-        if (360..380).contains(&tick) && tick % 4 == 0 {
-            for _ in 0..12 {
-                audio.world_effect("sound/weapon/mallet/mallet_hit_world1.wav");
-            }
-        }
-
-        if (20..40).contains(&tick) {
-            audio.movement(8., true, false, false);
-        }
-        if tick == 40 {
-            audio.movement(0., false, true, false);
-        }
-        if tick == 52 {
-            audio.movement(0., true, false, true);
-        }
-        if tick == 80 || tick == 100 {
-            audio.settings.muted = tick == 80;
-            println!(
-                "Output test mute={} at frame {}",
-                audio.settings.muted,
-                audio.monitor.count.load(Ordering::Relaxed) / 2
-            );
-        }
-        if tick == 120 || tick == 140 {
-            println!(
-                "Output test pause={} at frame {}",
-                tick == 120,
-                audio.monitor.count.load(Ordering::Relaxed) / 2
-            );
-        }
-        if tick == 160 && name == "skool1" {
-            let next = Bsp::parse(&assets.read("maps/skool2.bsp")?)?;
-            audio.load(assets, "skool2", &next);
-        }
-        audio.prepare(assets, &world, eye, (200..240).contains(&tick), 0.05);
-        audio.update(0.05, eye, yaw, (120..140).contains(&tick), false);
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    marks.push((
-        "end",
-        audio.monitor.count.load(Ordering::Relaxed) as usize / 2,
-    ));
-    audio.finish()?;
-    let samples = audio.monitor.samples.lock().unwrap();
-    let mut report = Vec::new();
-    for pair in marks.windows(2) {
-        let start = (pair[0].1 + 11025).min(samples.len() / 2);
-        let end = pair[1].1.saturating_sub(2205).min(samples.len() / 2);
-        ensure!(end > start, "Empty capture interval {}", pair[0].0);
-        let slice = &samples[start * 2..end * 2];
-        let rms = (slice.iter().map(|s| s * s).sum::<f32>() / slice.len() as f32).sqrt();
-        let peak = slice.iter().fold(0f32, |p, s| p.max(s.abs()));
-        let silent = matches!(pair[0].0, "mute" | "pause");
-        ensure!(
-            if silent {
-                peak < 0.00001
-            } else {
-                rms > 0.00001
-            },
-            "Unexpected output in {}: rms={rms} peak={peak}",
-            pair[0].0
-        );
-        ensure!(peak < 0.99, "Clipped mix in {}", pair[0].0);
-        report.push(serde_json::json!({"phase": pair[0].0, "start_frame": start, "end_frame": end, "rms": rms, "peak": peak}));
-    }
-    std::fs::write(
-        "private/gameplay-audio-mixing.json",
-        serde_json::to_string_pretty(&report)?,
-    )?;
-    ensure!(
-        audio.missing.is_empty(),
-        "Some gameplay requests were silent: {:?}",
-        audio.missing
-    );
-    ensure!(
-        audio.resolved >= 70,
-        "Too few combat/animation events resolved: {}",
-        audio.resolved
-    );
-    println!(
-        "Gameplay audio: {} sound requests resolved; {} measured playback intervals passed",
-        audio.resolved,
-        report.len()
-    );
-    ensure!(
-        audio.steps == 2 && audio.jumps == 1 && audio.landings == 1,
-        "Movement sound events did not fire"
-    );
-    ensure!(
-        audio.monitor.count.load(Ordering::Relaxed) > 88200
-            && audio.monitor.peak.load(Ordering::Relaxed) > 0,
-        "No audible samples consumed by output device"
-    );
-    Ok(())
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@
 pub mod acting;
 pub mod ambient_animation;
 pub mod ant;
+#[path = "checks/audio_check.rs"]
+pub mod audio_check;
 pub mod beyond;
 pub mod beyond_check;
 pub mod beyond_render;
@@ -54,6 +56,7 @@ pub mod loot;
 pub mod loot_art;
 pub mod magma;
 pub mod menu;
+pub mod movies;
 pub mod npc;
 pub mod pandemonium;
 pub mod pandemonium_render;
@@ -66,7 +69,6 @@ pub mod powerups;
 pub mod pickup_effects;
 pub mod progression_check;
 pub mod progression_render;
-pub mod reaction;
 pub mod recovery;
 pub mod registry_check;
 pub mod route;
@@ -84,6 +86,7 @@ pub mod school_route;
 pub mod sky_performance_check;
 pub mod sky_sequence;
 pub mod snark;
+pub mod sound;
 pub mod sounds;
 pub mod story;
 pub mod targeting;
@@ -97,14 +100,14 @@ pub mod weapon_rules;
 pub mod weapons;
 pub mod wildlife;
 
-use crate::{audio, collision, decorations, input, ledge, movement, movie, preferences, render, render_fx, skeletal, sky, texture, traversal, water};
+use crate::{audio, collision, decorations, input, ledge, movement, preferences, render, render_fx, skeletal, sky, texture, traversal, water};
 use anyhow::{bail, Context, Result};
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use std::path::PathBuf;
 
 /// What the engine has to know about Alice.
-pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, ..super::Rules::NONE } };
+pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, sounds: &sound::SOUNDS, setup_command: Some(data_setup::command), data_ready: Some(data_setup::data_ready), ..super::Rules::NONE } };
 
 /// Whether one of the level's controllers moves this brush model.
 pub fn moves_submodel(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {
@@ -554,7 +557,7 @@ pub fn run() -> Result<()> {
         return fortress::check::check(&mut assets);
     }
     if mode == "movie" {
-        return movie::check(&mut assets);
+        return movies::check(&mut assets);
     }
     if mode == "village-machinery" {
         return village::check(&mut assets);
@@ -700,7 +703,7 @@ pub fn run() -> Result<()> {
         bail!("--audio-capture requires --frames and enabled audio");
     }
     if mode == "audio" {
-        return audio::check(&mut assets);
+        return audio_check::all(&mut assets);
     }
     if mode == "presentation" {
         power_pose::check(&mut assets)?;
@@ -907,10 +910,10 @@ pub fn run() -> Result<()> {
         return weapons::check(&mut assets);
     }
     if mode == "audio-test" {
-        return audio::test_output(&mut assets, &o.map);
+        return audio_check::test_output(&mut assets, &o.map);
     }
     if mode == "audio-regression-test" {
-        return audio::regression::output(&mut assets);
+        return audio_check::output(&mut assets);
     }
     if mode == "world" {
         return interaction::check(&mut assets);
@@ -1140,7 +1143,7 @@ pub fn run() -> Result<()> {
                 let mut audio = audio::Audio::new(o.no_audio, o.audio_capture.clone());
                 let mut input = input::Input::default();
                 let preferences = preferences::Preferences::load();
-                movie::play(
+                movies::play(
                     &mut assets,
                     &mut audio,
                     &ui,

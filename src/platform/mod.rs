@@ -58,10 +58,10 @@ pub fn init_working_dir() -> anyhow::Result<()> {
         // is configured, or when Option is held. Command-line runs are never redirected.
         if in_bundle && std::env::args().len() == 1 {
             let root = std::env::current_dir()?;
-            if macos::option_held() || !crate::games::alice::data_setup::configured_ok(&root) {
+            if macos::option_held() || !crate::setup::configured_ok(&root) {
                 run_setup_helper()?;
                 anyhow::ensure!(
-                    crate::games::alice::data_setup::configured_ok(&root),
+                    crate::setup::configured_ok(&root),
                     "Game data is not set up yet. Open Looking Glass again to choose it."
                 );
             }
@@ -93,10 +93,10 @@ fn arena_bundle() -> anyhow::Result<bool> {
     let config = Path::new("private/data-path.txt");
     let bundled = contents.join("Resources/game-data/base");
     if bundled.is_dir() {
-        crate::games::alice::data_setup::save_text(config, &format!("{}\n", bundled.display()))?;
+        crate::setup::save_text(config, &format!("{}\n", bundled.display()))?;
     } else if std::env::args().len() == 1 && !configured_folder_exists(config) {
         let folder = choose_game_folder()?;
-        crate::games::alice::data_setup::save_text(config, &format!("{folder}\n"))?;
+        crate::setup::save_text(config, &format!("{folder}\n"))?;
     }
     Ok(true)
 }
@@ -138,8 +138,8 @@ fn use_bundled_data() -> anyhow::Result<()> {
     let current = current.trim();
     let other_bundle =
         current.contains(".app/Contents/Resources/game-data/") && Path::new(current) != bundled;
-    if other_bundle || !crate::games::alice::data_setup::configured_ok(&root) {
-        crate::games::alice::data_setup::save_text(&config, &format!("{}\n", bundled.display()))?;
+    if other_bundle || !crate::setup::configured_ok(&root) {
+        crate::setup::save_text(&config, &format!("{}\n", bundled.display()))?;
     }
     Ok(())
 }

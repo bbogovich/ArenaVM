@@ -15,6 +15,7 @@
 //!
 //! `--extractor <bsdtar or 7zz>` and `--cancel-file <path>` apply to the last two. Cancelling
 //! (creating the cancel file) leaves the previous configuration and saves untouched.
+use crate::setup::{configured_base, save_text, unique};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Serialize;
 use std::fs::{self, File};
@@ -515,41 +516,9 @@ fn check_configured(root: &Path) -> Report {
     }
 }
 
-fn configured_base(root: &Path) -> Option<PathBuf> {
-    let text = fs::read_to_string(root.join("private/data-path.txt")).ok()?;
-    let path = PathBuf::from(text.trim());
-    (!text.trim().is_empty()).then(|| {
-        if path.is_absolute() {
-            path
-        } else {
-            root.join(path)
-        }
-    })
-}
-
-/// True when `ok` data is configured: what the macOS launcher checks before playing.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn configured_ok(root: &Path) -> bool {
-    configured_base(root)
-        .is_some_and(|base| has_core_packs(&base) && active_language(&base, false).is_some())
-}
-
-fn unique(dir: &Path, prefix: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    dir.join(format!("{prefix}{:x}{:x}", nanos, std::process::id()))
-}
-
-/// Write `text` to `path` through a temporary file and rename, so readers never see half a file.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn save_text(path: &Path, text: &str) -> Result<()> {
-    let temp = unique(path.parent().context("no parent folder")?, ".tmp-");
-    fs::write(&temp, text)?;
-    fs::rename(&temp, path).inspect_err(|_| {
-        let _ = fs::remove_file(&temp);
-    })?;
-    Ok(())
+/// Whether a configured folder can be played: the core archives and a language.
+pub fn data_ready(base: &Path) -> bool {
+    has_core_packs(base) && active_language(base, false).is_some()
 }
 
 fn sha256_file(path: &Path, opts: &Options) -> Result<String> {
@@ -1103,7 +1072,7 @@ mod tests {
 
         let report = setup(&root, &data, &Options::default()).unwrap();
         assert!(report.ok && report.managed, "{report:?}");
-        assert!(configured_ok(&root));
+        assert!(crate::setup::configured_ok(&root));
         let base = configured_base(&root).unwrap();
         assert!(find_file(&base, "pak2.pk3").is_some());
         assert!(root

@@ -780,7 +780,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
         && opening_requested
         && options.frames.is_none()
     {
-        match crate::movie::play(
+        match super::movies::play(
             &mut assets,
             &mut audio,
             &ui,
@@ -980,7 +980,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             true
         } else { false };
         if let Some(difficulty) = new_game_requested.take() {
-            match crate::movie::play(
+            match super::movies::play(
                 &mut assets,
                 &mut audio,
                 &ui,
@@ -2093,7 +2093,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             for event in events.story {
                 story.trigger(&event);
             }
-            audio.feedback(&feedback);
+            super::sound::feedback(&mut audio, &feedback);
             if let Some(sound) = events.sound {
                 audio.world_effect(&sound);
             }
@@ -2125,7 +2125,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             }
             stats.damage(f.damage);
             player.knockback(f.impulse);
-            audio.feedback(&f);
+            super::sound::feedback(&mut audio, &f);
             if before_stage == crate::games::alice::duchess::Stage::Waiting && d.cinematic() {
                 recovery.clear();
             }
@@ -2153,7 +2153,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             if saves_enabled { if let Err(e) = store.mark_complete() { eprintln!("Completion marker failed: {e:#}"); } }
             mouse_look.release();
             input.suppress();
-            match crate::movie::play(&mut assets, &mut audio, &ui, &mut input, &preferences, "ending").await {
+            match super::movies::play(&mut assets, &mut audio, &ui, &mut input, &preferences, "ending").await {
                 Ok(false) => break,
                 Err(e) => eprintln!("Ending film failed: {e:#}"),
                 Ok(true) => (),
@@ -2369,7 +2369,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             }
             stats.damage(f.damage);
             player.knockback(f.impulse);
-            audio.feedback(&f);
+            super::sound::feedback(&mut audio, &f);
         }
         if interactions.has_level_combat() {
             // Pool's scene-owned ants and registered controllers share the route's combat hook.
@@ -2400,7 +2400,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             }
             stats.damage(f.damage);
             player.knockback(f.impulse);
-            audio.feedback(&f);
+            super::sound::feedback(&mut audio, &f);
         }
         npcs.summon(alice.ally_target());
         npcs.activate_levels(&interactions.levels);
@@ -2448,7 +2448,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             );
             hud.announce("Card guard struck you");
         }
-        audio.feedback(&feedback);
+        super::sound::feedback(&mut audio, &feedback);
         if player.script_motion > 0 || player.ledge.is_some() || interactions.level_blocks_weapons() {
             weapon_click = None;
             weapon_buttons.block();
@@ -2636,7 +2636,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
         for (path, origin) in alice.take_world_audio() {
             audio.world_effect_at(path, origin);
         }
-        audio.world(&mut assets, &interactions, alice.audio_loops());
+        super::sound::world(&mut audio, &mut assets, &interactions, alice.audio_loops());
         for cue in alice.take_audio() {
             audio.animation(cue);
         }
