@@ -125,9 +125,9 @@ weapons are left out as well: ArenaVM keeps those keys for itself.
 `ext_data/weapons.dat` gives each weapon's model, icon, ammunition, and for both ways of firing the
 time between shots, the cost and the sounds. `ext_data/items.dat` gives each item's model, sound,
 size and amount. Both are read when a map opens. What a shot does isn't in the data: the figures below
-were read from the game's program, `efgamex86.dll`, without running it. The tables name four files the data
-lacks: the models of two kinds of crystal ammunition no map places, and two leftovers. Lengths are map units, speeds units
-a second.
+were read from the game's program, `efgamex86.dll`, without running it. Lengths are map
+units, speeds units a second. The tables name four files the data lacks: the models of two kinds of
+crystal ammunition no map places, and two leftovers.
 
 | Key | Weapon | First way | Second way |
 |---|---|---|---|
