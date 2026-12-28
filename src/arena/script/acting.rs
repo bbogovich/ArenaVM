@@ -222,6 +222,47 @@ fn measure_beams(world: &mut World, solid: Option<&Solid>) {
     world.beams = beams;
 }
 
+/// A character the player kept off a node goes the rest of the way once they are out of it: when
+/// it is at rest where it stopped, and nothing else has it move. Then it stands as it stood.
+fn go_on(world: &World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor) {
+    let Some(mut short) = actor.short.take() else { return };
+    let e = &world.ents[id];
+    if let Some(walk) = &actor.walk {
+        // Its own way there, or another it has since been sent, which ends this one.
+        if short.facing.is_none() || walk.path.back() != Some(&short.end) {
+            return;
+        }
+        if !walk.failed {
+            actor.short = Some(actors::Short { at: e.origin, ..short });
+            return;
+        }
+        actor.walk = None;
+        actor.rest(assets);
+        actor.turn = short.facing;
+        return;
+    }
+    if let Some(facing) = short.facing.take() {
+        actor.turn = actor.turn.or(Some(facing));
+    }
+    let left = (short.end - e.origin).truncate();
+    if actor.health <= 0. || left.length() <= 4. || e.origin.truncate().distance(short.at.truncate()) > 1. {
+        return;
+    }
+    let rest = actor.hold.clone().or_else(|| actor.rest_clip()).map(|clip| clip.to_ascii_lowercase());
+    let resting = !actor.held() && actor.body.as_ref().is_some_and(|t| t.looping && Some(&t.name) == rest.as_ref());
+    let sent = actor.brain.as_ref().is_some_and(|b| b.on_its_way());
+    let held = e.hidden || e.bound.is_some() || world.moved_by_script(id) || actor.thrown.is_some() || actor.drift.is_some() || actor.turn.is_some();
+    // Where the way there comes nearest the player.
+    let player = world.ents[world.player].origin;
+    let along = (player - e.origin).truncate().dot(left) / left.length_squared();
+    let nearest = e.origin + (left * along.clamp(0., 1.)).extend(0.);
+    if resting && !sent && !held && !crowds(e.origin, nearest, player) && solid.is_none_or(|s| actors::nav::Nav::clear(s, e.origin, short.end)) {
+        short.facing = Some(actor.facing);
+        actor.walk = Some(actors::Walk { path: [short.end].into(), clip: short.clip.clone(), after: None, careful: true, faces_enemy: false, stalled: 0., failed: false });
+    }
+    actor.short = Some(short);
+}
+
 fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor, dt: f32) -> Vec<ClipEvent> {
     // A hidden character's clips run on, or a machine waiting for one to end would wait for ever.
     // Of its events only those that say what becomes of it count, as a lurker blown apart hides at
@@ -263,6 +304,11 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                     let crowding = crowds(origin, moved, player);
                     if crowding && walk.path.back().is_some_and(|end| end.truncate().distance(player.truncate()) < PERSONAL_SPACE * 2.) {
                         arrived = true;
+                        // Short of a node, it goes the rest of the way once the player lets it:
+                        // m6-deck8's Tuvok stood for good in the doorway he was to stand beside.
+                        let end = walk.path.back().copied().filter(|end| world.nav.nodes.iter().any(|n| n.origin == *end));
+                        let facing = actor.short.as_ref().and_then(|s| s.facing);
+                        actor.short = end.map(|end| actors::Short { end, clip: walk.clip.clone(), at: origin, facing });
                         moved = origin;
                     } else if blocked || crowding {
                         // ARENAVM_TRACE_WALK: print what holds a walker up, once it has for a second.
@@ -287,13 +333,20 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                 }
                 world.ents[id].origin = moved;
             }
-            None => arrived = true,
+            None => {
+                arrived = true;
+                // The rest of the way to a node it was kept off is behind it: it stands as it did.
+                if let Some(facing) = actor.short.take().and_then(|s| s.facing) {
+                    actor.turn = Some(facing);
+                }
+            }
         }
     }
     if arrived {
         actor.walk = None;
         actor.rest(assets);
     }
+    go_on(world, assets, solid, id, actor);
     let held = world.ents[id].bound.is_some() || world.moved_by_script(id);
     if let (Some(drift), None, Some(track), false) = (actor.drift, &actor.walk, &actor.body, held) {
         let way = match drift {

@@ -236,7 +236,7 @@ pub struct Brain {
     pub stage: i32,
     pub hurt_bone: String,
     pub hurt_means: String,
-    node: Option<usize>,
+    pub(super) node: Option<usize>,
     pub vision: f32,
     pub fov: f32,
     pub follow_range: (f32, f32),
@@ -314,6 +314,10 @@ impl Brain {
     pub fn ordered_against(&mut self, enemy: usize) {
         self.enemy = Some(enemy);
         self.told_enemy = true;
+    }
+    /// Its behaviour is walking it somewhere, and has not said how that ended.
+    pub fn on_its_way(&self) -> bool {
+        self.result.is_none() && self.behavior.as_ref().is_some_and(|r| r.moving)
     }
     pub fn new() -> Self {
         Self { vision: VISION, fov: FOV, stage: 1, follow_range: (384., 256.), follow_combat_range: (512., 256.), ..Self::default() }

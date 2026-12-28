@@ -609,9 +609,11 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): in m6-deck8's hallway, an Idryll of the second pair killed within 0.05 s of beaming in wasn't
   counted, as the script gives it its `killthread` only then, so Tuvok never opened the door. A character who died with
   no death thread now runs the one named afterwards, once. Assumed: how the original treats this isn't known.
-- Open: in m6-deck8's hallway, the recorded route can't get through Tuvok's door after he unlocks it: the walk stops in
-  the doorway, though Tuvok has done his part. Seen in December 2026 on every run with a round player stopped at curves
-  only where they touch, and now and then before that. The cause isn't known.
+- Fixed (December 2026): in m6-deck8's hallway, nobody could pass Tuvok's door if the player stood near the panel
+  beside it while he walked there. His walk stopped 40 units off the player, which counted as arriving, and he then
+  stood 16 to 24 units short of his node for good, before the doorway; he can't be pushed. A character kept off a node
+  by the player now walks the rest of the way once they have moved. Assumed: how the original treats this isn't known.
+  The doorway is 72 high, so a player has to crouch through it; the recorded route now does.
 - Fixed (December 2026): m7l1a couldn't go on after its first three aliens: one starts under a duct's roof, too low
   for the person-sized box every character moved in, and hung there. Characters now have the height their
   definition gives them, up to a person's. The duct the player then takes was impassable too: the crouched body was

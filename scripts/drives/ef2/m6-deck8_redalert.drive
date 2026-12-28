@@ -134,12 +134,14 @@ go -13440 -60
 # Tuvok opens the panel, then the door
 fight tuvok_jtube_doorup -13557 -193 101 3
 wait 6
-go -13508 -150
-# The script opens it for the player; let it shut again, then open it
+go -13504 -150
+# The script opens it for the player; let it shut again, then open it. The opening is 72 high, so the player goes
+# through crouched, and in at once: the door shuts again in 3 s.
 wait 8
 face -13508 -300 60
 use
-wait 1.5
+wait 0.5
+go -13504 -240 crouch
 go -13508 -400
 go -13508 -780
 # The armoury, and the hall to sickbay

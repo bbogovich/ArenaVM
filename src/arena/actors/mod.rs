@@ -213,6 +213,19 @@ pub struct Walk {
     pub failed: bool,
 }
 
+/// A node the player kept a character off: it stopped short of it, and goes the rest of the way
+/// once it can (`acting::go_on`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Short {
+    /// The node, and the clip it was walking there in.
+    pub end: Vec3,
+    pub clip: String,
+    /// Where it stands; moved from there by anything else, it stays where that put it.
+    pub at: Vec3,
+    /// While it goes the rest of the way, how it stood before, to stand so again.
+    pub facing: Option<f32>,
+}
+
 /// `damagemodifier ( kind , value , multiplier [, chance , minpain , maxpain] )`: harm that matches
 /// is multiplied; past the chance (1 unless given) it does none (gamex86.dll event `0x104d8a40`,
 /// the kinds' own functions `0x101bbb58` to `0x101bc0c8`). The two for pain are not used here.
@@ -254,6 +267,7 @@ pub struct Actor {
     fading: Option<(Track, f32, f32)>,
     pub torso: Option<Track>,
     pub walk: Option<Walk>,
+    pub short: Option<Short>,
     /// Moved by its clip with no route to walk, as a dodge is.
     pub drift: Option<Drift>,
     pub turn: Option<f32>,
@@ -529,6 +543,7 @@ impl Actor {
             fading: None,
             torso: None,
             walk: None,
+            short: None,
             drift: None,
             turn: None,
             turn_speed: None,

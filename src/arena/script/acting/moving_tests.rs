@@ -163,6 +163,89 @@ fn a_follower_stops_at_the_player_rather_than_walking_into_them() {
     assert_eq!(body_clip(&w, id), "idle", "and it stands there");
 }
 
+/// A character sent to a node at 200, with the player standing 31 past it (m6-deck8's Tuvok, at the
+/// panel by his door): it stops short of the node, and its machine goes on.
+fn stopped_short_of_its_node(open: &Solid) -> (World, Assets, usize) {
+    let node = [("classname", "info_helpernode"), ("origin", "200 0 0"), ("spawnflags", "16")];
+    let node = node.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+    let machine = "state START\n{\n Behavior GotoCurrentHelperNode ( \"walk\" )\n states\n {\n DONE : BEHAVIOR_SUCCESS\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+    let (mut w, mut assets) = world();
+    w.nav = crate::arena::actors::nav::Nav::from_entities(&[node]);
+    w.ents[0].origin = vec3(231., 0., 0.);
+    let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10), ("wave", 10)], "teammate", Some(machine));
+    w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().node = Some(0);
+    run(&mut w, &mut assets, Some(open), 4.);
+    let x = w.ents[id].origin.x;
+    assert!((180. ..192.).contains(&x), "the player keeps it off the node: {x}");
+    assert_eq!(master_state(&w, id), "DONE", "which counts as arriving");
+    (w, assets, id)
+}
+
+#[test]
+fn a_character_the_player_kept_off_its_node_goes_there_once_they_have_moved() {
+    let open = Solid::fixture(&[]);
+    // Out of its way: far off, or beside it with the node further from them than it is.
+    for player in [vec3(-1000., 0., 0.), vec3(165., 8., 0.)] {
+        // With its machine running, and with a script in charge of it.
+        for ai in [true, false] {
+            let (mut w, mut assets, id) = stopped_short_of_its_node(&open);
+            w.ents[id].actor.as_mut().unwrap().ai = ai;
+            run(&mut w, &mut assets, Some(&open), 2.);
+            assert!(w.ents[id].origin.x < 192., "not while they stand there");
+            assert_eq!(body_clip(&w, id), "idle", "nor on the spot");
+            // A script has turned it meanwhile.
+            w.ents[id].actor.as_mut().unwrap().turn = Some(90.);
+            run(&mut w, &mut assets, Some(&open), 2.);
+            w.ents[0].origin = player;
+            run(&mut w, &mut assets, Some(&open), 2.);
+            let at = w.ents[id].origin;
+            assert!(at.distance(vec3(200., 0., 0.)) <= 5., "player at {player}, ai {ai}: {at}");
+            assert_eq!(body_clip(&w, id), "idle");
+            let actor = w.ents[id].actor.as_ref().unwrap();
+            assert!(actor.walk.is_none() && (actor.facing - 90.).abs() < 1., "as it was turned: {}", actor.facing);
+        }
+    }
+}
+
+#[test]
+fn a_character_kept_off_its_node_does_not_leave_a_scripts_clip_or_a_place_it_was_put() {
+    let open = Solid::fixture(&[]);
+    let away = vec3(-1000., 0., 0.);
+    // It finishes what a script has it do before it goes.
+    let (mut w, mut assets, id) = stopped_short_of_its_node(&open);
+    let x = w.ents[id].origin.x;
+    w.ents[id].actor.as_mut().unwrap().play(&mut assets, "wave", true);
+    w.ents[0].origin = away;
+    run(&mut w, &mut assets, Some(&open), 2.);
+    assert_eq!((body_clip(&w, id).as_str(), w.ents[id].origin.x), ("wave", x));
+    // Put somewhere else, it stays there.
+    let (mut w, mut assets, id) = stopped_short_of_its_node(&open);
+    w.ents[id].origin = vec3(0., 300., 0.);
+    w.ents[0].origin = away;
+    run(&mut w, &mut assets, Some(&open), 2.);
+    assert_eq!(w.ents[id].origin, vec3(0., 300., 0.));
+    // Dead, it stays too.
+    let (mut w, mut assets, id) = stopped_short_of_its_node(&open);
+    w.ents[id].actor.as_mut().unwrap().health = 0.;
+    w.ents[0].origin = away;
+    run(&mut w, &mut assets, Some(&open), 2.);
+    assert!(w.ents[id].origin.x < 192.);
+}
+
+#[test]
+fn a_follower_does_not_go_on_to_where_the_player_stood() {
+    let open = Solid::fixture(&[]);
+    let machine = "state START\n{\n Behavior CloseInOnPlayer ( \"walk\" , 0 )\n states\n {\n THERE : BEHAVIOR_SUCCESS\n }\n}\nstate THERE\n{\n states\n {\n }\n}\n";
+    let (mut w, mut assets) = world();
+    let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", Some(machine));
+    w.ents[0].origin = vec3(200., 0., 0.);
+    run(&mut w, &mut assets, Some(&open), 4.);
+    let at = w.ents[id].origin;
+    w.ents[0].origin = vec3(-1000., 0., 0.);
+    run(&mut w, &mut assets, Some(&open), 2.);
+    assert_eq!(w.ents[id].origin, at);
+}
+
 #[test]
 fn a_walker_held_up_stands_instead_of_walking_on_the_spot() {
     let wall = Solid::fixture(&[(vec3(40., -200., -10.), vec3(60., 200., 200.))]);

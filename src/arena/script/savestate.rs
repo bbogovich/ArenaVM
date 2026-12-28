@@ -64,6 +64,9 @@ pub struct ActorState {
     /// That walk is turned to its enemy.
     #[serde(default)]
     pub walk_faces_enemy: bool,
+    /// A node the player kept it off, that it is still to go to.
+    #[serde(default)]
+    pub short: Option<crate::arena::actors::Short>,
     pub enemy: Option<usize>,
     pub stage: i32,
     pub vars: BTreeMap<String, f32>,
@@ -407,6 +410,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     weapon: a.weapon.clone(),
                     attached: Some(a.attached.clone()),
                     head_target: a.head_target,
+                    short: a.short.clone(),
                     walk_faces_enemy: a.walk.as_ref().is_some_and(|w| w.faces_enemy),
                     walk: a.walk.as_ref().map(|w| (w.path.iter().copied().collect(), w.clip.clone(), w.careful)),
                     enemy: a.brain.as_ref().and_then(|b| b.enemy),
@@ -688,6 +692,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
                 actor.hold_still();
             }
         }
+        actor.short.clone_from(&saved.short);
         actor.walk = saved.walk.as_ref().map(|(path, clip, careful)| crate::arena::actors::Walk {
             path: VecDeque::from(path.clone()),
             clip: clip.clone(),
@@ -1044,10 +1049,13 @@ mod tests {
             actor.scale *= 1.5;
             actor.turn = Some(90.);
             actor.scripted_until = 7.;
+            // Kept off its node by the player, it still goes there after a load.
+            actor.short = Some(crate::arena::actors::Short { end: Vec3::X * 20., clip: "walk".into(), at: Vec3::ZERO, facing: None });
         }
         apply(&through_a_file(&world), &mut fresh, None, &mut assets);
         let (was, now) = (world.ents[1].actor.as_ref().unwrap(), fresh.ents[1].actor.as_ref().unwrap());
         assert_eq!((now.scale, now.turn, now.scripted_until), (was.scale, was.turn, was.scripted_until));
+        assert_eq!(now.short, was.short);
         assert!(fresh.ai_held, "characters held by `level_ai` stay held");
     }
 
