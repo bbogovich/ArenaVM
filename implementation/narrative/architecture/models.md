@@ -47,7 +47,8 @@ with texture coordinates, a box for each frame, and named tags. A tag is a place
   matrices.
 - A **skin** (`.skin`) says which material each surface wears. Without one a surface wears the material the file names.
 - A **clip** is a run of frames. `clips` reads the two forms of `animation.cfg` in the data: the name first, or in the
-  comment after four figures.
+  comment after four figures. In the second form a loop of 0 plays once, and leg clips are numbered after the torso's,
+  whose frames the legs' own file lacks; `clips` takes them off.
 - An **assembly** is a list of parts, each fixed to a tag of an earlier one, with a turn of its own about the tag (a head
   that looks round). `places` walks it from the first part.
 
