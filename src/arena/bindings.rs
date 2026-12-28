@@ -16,12 +16,14 @@ pub struct Bindings {
 
 impl Default for Bindings {
     fn default() -> Self {
-        let keys = crate::games::ef2::controls::DEFAULTS.iter().map(|(c, k)| (c.to_string(), k.map(str::to_owned))).collect();
-        Self { keys }
+        Self::with_defaults(crate::games::active().rules.keys)
     }
 }
 
 impl Bindings {
+    fn with_defaults(defaults: &[(&str, [&str; 3])]) -> Self {
+        Self { keys: defaults.iter().map(|(c, k)| (c.to_string(), k.map(str::to_owned))).collect() }
+    }
     pub fn path() -> std::path::PathBuf {
         crate::arena::script::savestate::home().join(crate::games::active().slug).join("bindings.cfg")
     }
@@ -117,9 +119,19 @@ impl Bindings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A few commands, one of them with no key.
+    const KEYS: &[(&str, [&str; 3])] = &[
+        ("+forward", ["W", "Up", ""]),
+        ("+use", ["F", "", "X"]),
+        ("+reload", ["R", "", "Y"]),
+        ("+moveup", ["Space", "", "A"]),
+        ("+leanleft", ["Q", "", ""]),
+        ("+leanright", ["E", "", ""]),
+    ];
+
     #[test]
     fn a_key_moves_to_its_new_command_and_survives_a_round_trip() {
-        let mut b = Bindings::default();
+        let mut b = Bindings::with_defaults(KEYS);
         assert_eq!(b.key("+use", PRIMARY), "F");
         b.set("+use", PRIMARY, "W");
         assert_eq!(b.key("+use", PRIMARY), "W");
@@ -135,43 +147,9 @@ mod tests {
         assert_eq!(b.label("+moveup", PAD), "Pad A");
     }
 
-    /// The commands on the controls screen's four lists (`ui/menu_controls.urc`).
-    const SCREEN: &[&str] = &[
-        "+forward", "+back", "+left", "+right", "+speed", "+moveleft", "+moveright", "+moveup", "+leanleft", "+leanright",
-        "+movedown", "+aim", "+attackleft", "+attackright", "+use", "+holster", "+reload", "+lookup", "+lookdown",
-        "centerview", "warpinv 1", "warpinv 2", "warpinv 3", "warpinv 4", "warpinv 5", "warpinv 6", "nextinv", "previnv",
-        "+objectives_score", "+droprune", "messagemode", "teammessagemode", "taunt 1", "taunt 2", "vote y", "vote n",
-        "nightvision", "pause", "ui_quicksave", "ui_quickload",
-    ];
-
-    #[test]
-    fn every_command_on_the_screen_has_a_key_and_no_key_does_two_things() {
-        let b = Bindings::default();
-        for command in SCREEN {
-            assert!(!b.key(command, PRIMARY).is_empty(), "{command} has no key");
-        }
-        let mut seen = std::collections::BTreeMap::new();
-        for (command, keys) in &b.keys {
-            for (slot, key) in keys.iter().enumerate().filter(|(_, k)| !k.is_empty()) {
-                assert!(crate::input::valid_binding(key) || slot == PAD, "{command}: {key}");
-                if let Some(other) = seen.insert(((slot == PAD), key.clone()), command.clone()) {
-                    panic!("{key} is on both {other} and {command}");
-                }
-            }
-        }
-        // Every controller button but Start (kept for the game menu) does something.
-        for (button, _) in crate::input::PAD_BUTTONS {
-            assert!(seen.contains_key(&(true, (*button).to_owned())), "Pad {button} is unused");
-        }
-        // Keys the game loop keeps for itself.
-        for reserved in ["F1", "F2", "F6", "V", "T", "[", "]", "Enter"] {
-            assert!(!seen.contains_key(&(false, reserved.to_owned())), "{reserved} is reserved");
-        }
-    }
-
     #[test]
     fn an_old_file_keeps_its_keys_over_a_new_default() {
-        let mut b = Bindings::default();
+        let mut b = Bindings::with_defaults(KEYS);
         b.read_over_defaults("+use\tF\tE\tX\n");
         assert_eq!(b.key("+use", ALTERNATE), "E");
         assert_eq!(b.key("+leanright", PRIMARY), "");

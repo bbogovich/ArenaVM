@@ -15,7 +15,7 @@ pub mod ui_model;
 pub mod viewer;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
-use crate::games::{self, GameId};
+use crate::games;
 use anyhow::{Context, Result};
 use std::path::PathBuf;
 
@@ -128,7 +128,7 @@ pub fn command() -> Result<bool> {
     let Some(data) = args.data.clone().or_else(configured_data) else { return Ok(false) };
     let Ok(mut assets) = Assets::open(&data) else { return Ok(false) };
     let profile = games::detect(&mut assets)?;
-    if profile.id == GameId::Alice && args.extract.is_none() {
+    if profile.rules.plays_elsewhere && args.extract.is_none() {
         return Ok(false);
     }
     games::activate(profile);
@@ -169,7 +169,8 @@ pub fn command() -> Result<bool> {
         return script::visit_check(&mut assets, map).map(|_| true);
     }
     if let Some(map) = &args.fight_check {
-        return script::fight_check(&mut assets, map, games::ef2::CHECK_WEAPON).map(|_| true);
+        let weapon = profile.rules.check_weapon.context("this game names no weapon for the fight check")?;
+        return script::fight_check(&mut assets, map, weapon).map(|_| true);
     }
     if args.script_check {
         return script::check(&mut assets).map(|_| true);

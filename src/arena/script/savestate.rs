@@ -274,7 +274,7 @@ pub struct Save {
     pub group_threads: BTreeMap<String, String>,
     /// What the Borg have learnt of the player's weapons on this level.
     #[serde(default)]
-    pub adaption: crate::games::ef2::adapt::Adaption,
+    pub adaption: super::adaption::Adaption,
     /// Weapons that don't work on this level.
     #[serde(default)]
     pub broken: std::collections::BTreeSet<String>,

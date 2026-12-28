@@ -255,8 +255,8 @@ pub fn give_body(world: &mut World, assets: &mut Assets, id: usize, rig: Rc<Rig>
         actor.health = health;
         actor.max_health = health;
     }
-    if crate::games::ef2::adapt::adapts(&actor) {
-        world.adaptive_appeared();
+    if let Some(armour) = world.rules.adaptive.filter(|a| (a.wears)(&actor)) {
+        (armour.appeared)(world);
     }
     let rest = clip.map(str::to_owned).filter(|c| rig.clips.contains_key(&c.to_ascii_lowercase()));
     let rest = rest.or_else(|| actor.rest_clip());
@@ -797,7 +797,10 @@ pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw:
     let moving = velocity.truncate().length() > 20.;
     let forced = world.ents[world.player].key(super::world::MOVE_TYPE).map(str::to_owned);
     let yaw = if moving && forced.as_deref() == Some("3rdperson") { velocity.y.atan2(velocity.x) } else { yaw };
-    let model = if world.player_model.is_empty() && forced.is_some() { crate::games::ef2::PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
+    let model = match world.rules.stand_in_model {
+        Some(model) if world.player_model.is_empty() && forced.is_some() => model.to_owned(),
+        _ => world.player_model.clone(),
+    };
     if world.player_body.as_ref().is_some_and(|(_, m)| *m != model) {
         if let Some((old, _)) = world.player_body.take() {
             world.ents[old].removed = true;
@@ -955,8 +958,9 @@ pub const SPAWN_KEY: &str = "spawnkey:";
 /// Gives the stand-in, or nothing when no model can be loaded.
 pub fn make_player_stand_in(world: &mut World, assets: &mut Assets) -> Option<usize> {
     remove_player_stand_in(world);
-    let model = if world.player_model.is_empty() { crate::games::ef2::PLAYER_STAND_IN_MODEL.to_owned() } else { world.player_model.clone() };
-    let rig = rig_for(world, assets, &model).or_else(|| rig_for(world, assets, crate::games::ef2::PLAYER_STAND_IN_MODEL))?;
+    let fallback = world.rules.stand_in_model;
+    let model = if world.player_model.is_empty() { fallback?.to_owned() } else { world.player_model.clone() };
+    let rig = rig_for(world, assets, &model).or_else(|| rig_for(world, assets, fallback?))?;
     let origin = world.ents[world.player].origin;
     let ahead = world.arsenal.forward;
     let id = world.add_named(Ent {
@@ -1879,22 +1883,15 @@ impl World {
     /// shot, and the middle of the body for a blast, are assumed, as is leaving out the splashes
     /// on walls.
     fn bleed(&mut self, target: usize, amount: f32, health: f32, from: Option<usize>, means: &str, point: Option<Vec3>) {
-        const NEVER: &[&str] = &["drown", "lava", "slime", "falling", "gas", "gas_blockable", "sling", "fire", "fire_blockable", "lifedrain", "flashbang", "on_fire", "radiation", "deathquad"];
-        const AT_TIMES: &[&str] = &["crush_every_frame", "electricwater", "plasmabeam", "sting", "sting2", "bullet", "vortex", "chainsword", "circleofprotection", "poison", "eat", "plasmashotgun"];
+        let Some(rule) = self.rules.bleeding else { return };
         let Some(effect) = self.ents[target].key("bloodmodel").filter(|m| !m.is_empty()).map(str::to_owned) else { return };
         let is = |list: &[&str]| list.iter().any(|m| m.eq_ignore_ascii_case(means));
-        // Of a spread of pellets, one in ten gets through the wait.
-        let lucky = means.eq_ignore_ascii_case("plasmashotgun") && macroquad::rand::gen_range(0f32, 1.) <= 0.1;
-        if amount <= 0. || is(NEVER) || (is(AT_TIMES) && !lucky && self.time < self.ents[target].bleeds_after) {
+        let lucky = rule.lucky.is_some_and(|(kind, chance)| means.eq_ignore_ascii_case(kind) && macroquad::rand::gen_range(0f32, 1.) <= chance);
+        if amount <= 0. || is(rule.never) || (is(rule.at_times) && !lucky && self.time < self.ents[target].bleeds_after) {
             return;
         }
-        self.ents[target].bleeds_after = self.time + 0.5;
-        let size = match health {
-            h if h < 50. => 0.5,
-            h if h < 200. => 0.5 + (h - 50.) / 300.,
-            h if h <= 300. => h * 0.005,
-            _ => 1.5,
-        };
+        self.ents[target].bleeds_after = self.time + rule.wait;
+        let size = (rule.size)(health);
         let middle = self.ents[target].origin + if self.ents[target].is_script_object() { Vec3::ZERO } else { BODY_CENTER };
         let at = point.unwrap_or(middle);
         let toward = from.and_then(|f| self.ents.get(f)).map_or(Vec3::Z, |f| (f.origin + BODY_CENTER - at).normalize_or_zero());
@@ -1995,10 +1992,12 @@ impl World {
         let was_alive = actor.health > 0.;
         let asked = amount;
         let mut amount = self.modified(&actor, amount, from, means);
-        if crate::games::ef2::adapt::adapts(&actor) {
-            amount = self.through_adaptive(&actor, target, amount, from, means, point);
+        if let Some(armour) = self.rules.adaptive.filter(|a| (a.wears)(&actor)) {
+            amount = (armour.through)(self, &actor, target, amount, from, means, point);
         }
-        amount = self.through_guard(&mut actor, target, amount, from, means, point);
+        if let Some(guard) = self.rules.guard {
+            amount = guard(self, &mut actor, target, amount, from, means, point);
+        }
         self.bleed(target, amount, actor.max_health, from, means, point);
         if !actor.invulnerable {
             actor.health -= amount;
@@ -3098,10 +3097,25 @@ mod tests {
         assert_eq!(size(&w), Some(0.5), "a size set replaces the last");
     }
 
+    const STAND_IN: &str = "models/stand-in.tik";
+    const WITH_STAND_IN: crate::games::Rules = crate::games::Rules { stand_in_model: Some(STAND_IN), ..crate::games::Rules::NONE };
+
+    #[test]
+    fn a_game_with_no_stand_in_of_its_own_makes_none() {
+        let (mut w, mut assets) = world();
+        w.rules = &crate::games::Rules::NONE;
+        assert_eq!(make_player_stand_in(&mut w, &mut assets), None);
+        // The model the script gave the player is stood in for all the same.
+        w.rigs.insert(STAND_IN.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.player_model = STAND_IN.into();
+        assert!(make_player_stand_in(&mut w, &mut assets).is_some());
+    }
+
     #[test]
     fn nobody_can_hurt_the_player_while_a_stand_in_plays_their_part() {
         let (mut w, mut assets) = world();
-        w.rigs.insert(crate::games::ef2::PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.rules = &WITH_STAND_IN;
+        w.rigs.insert(STAND_IN.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
         w.player_health = 100.;
         let (player, foe) = (w.player, w.add_named(Ent { name: "foe".into(), ..Default::default() }));
         make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
@@ -3117,7 +3131,8 @@ mod tests {
     #[test]
     fn the_player_takes_the_place_of_the_stand_in_as_it_goes() {
         let (mut w, mut assets) = world();
-        w.rigs.insert(crate::games::ef2::PLAYER_STAND_IN_MODEL.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
+        w.rules = &WITH_STAND_IN;
+        w.rigs.insert(STAND_IN.into(), Some(Rc::new(Rig::fixture(&[("idle", 4)]))));
         let id = make_player_stand_in(&mut w, &mut assets).expect("a stand-in");
         assert_eq!(w.player_warp, None, "making one moves nobody");
         w.ents[id].origin = vec3(-232., 4712., -1016.);
@@ -3819,9 +3834,13 @@ mod tests {
         assert_eq!(layer.map.states[layer.state].name, "DONE");
     }
 
+    /// Falling draws none, bullets one in half a second.
+    const BLEEDS: crate::games::Bleeding = crate::games::Bleeding { never: &["falling"], at_times: &["bullet"], lucky: None, wait: 0.5, size: |_| 1. };
+
     #[test]
     fn a_hit_draws_a_spurt_as_its_kind_allows() {
         let (mut w, mut assets) = world();
+        w.rules = &crate::games::Rules { bleeding: Some(&BLEEDS), ..crate::games::Rules::NONE };
         let id = cast(&mut w, &mut assets, &[("idle", 10)], "", None);
         (w.ents[id].actor.as_mut().unwrap().health, w.ents[id].actor.as_mut().unwrap().max_health) = (200., 200.);
         w.hurt_at(id, 1., Some(0), "phaser", Some(Vec3::ONE));
@@ -3835,6 +3854,9 @@ mod tests {
         w.time += 0.6;
         w.hurt_at(id, 1., Some(0), "bullet", None);
         assert_eq!(w.spurts.len(), 4);
+        w.rules = &crate::games::Rules::NONE;
+        w.hurt_at(id, 1., Some(0), "phaser", None);
+        assert_eq!(w.spurts.len(), 4, "a game with no rule for blood draws none");
     }
 
     #[test]
@@ -4130,9 +4152,9 @@ mod tests {
 
     #[test]
     fn a_character_that_stops_the_player_is_near_enough_to_push() {
-        for player in [crate::games::alice::PROFILE, crate::games::ef2::PROFILE] {
+        for half_width in [15., 16., 22.] {
             // Where the two bodies meet, and the hair's breadth collision leaves between them.
-            assert!(push_reach(player.half_width) > player.half_width + BODY + 1., "{}", player.slug);
+            assert!(push_reach(half_width) > half_width + BODY + 1., "{half_width}");
         }
     }
 

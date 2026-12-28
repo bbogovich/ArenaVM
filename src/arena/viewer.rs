@@ -1054,7 +1054,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
                 let reach = listener + camera.forward() * 96.;
                 let faced = door.collider.translated(door.offset()).touches(listener, reach, Vec3::ZERO);
                 if door.used(faced) == super::movers::Used::Shut && door.noise.is_none() {
-                    audio.world_effect_at(crate::games::ef2::DOOR_SHUT_SOUND, center);
+                    if let Some(sound) = crate::games::active().rules.door_shut_sound {
+                        audio.world_effect_at(sound, center);
+                    }
                 }
             }
             let wanted = door.requested || (door.auto && !door.locked && close);
@@ -1234,7 +1236,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         // The level's distance fog; beyond it, its colour.
         let (far, far_color) = level.world.farplane;
         // Alice's comes with the map, so a distance of 0 there only means no script has set one.
-        if far > 0. || crate::games::active().id != crate::games::GameId::Alice {
+        if far > 0. || !crate::games::active().rules.fog_in_map {
             level.scene.atmosphere.distance = far_color.extend(far);
         }
         clear_background(if far > 0. { Color::new(far_color.x, far_color.y, far_color.z, 1.) } else { BLACK });

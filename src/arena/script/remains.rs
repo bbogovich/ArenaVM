@@ -23,7 +23,7 @@ impl World {
     pub(super) fn slain(&mut self, id: usize, means: &str) {
         let e = &mut self.ents[id];
         let spared = e.actor.as_ref().is_none_or(|a| !a.rig.is_actor() || a.flag("cannotdisintegrate"));
-        if let Some(effect) = crate::games::ef2::dissolving(means).filter(|_| !spared) {
+        if let Some(effect) = self.rules.dissolving.and_then(|effect| effect(means)).filter(|_| !spared) {
             e.keys.insert(DISSOLVE.into(), effect.into());
         }
     }
@@ -100,10 +100,22 @@ mod tests {
         (world, Assets::fixture(), id)
     }
 
+    /// Kinds beginning "vaporize" dissolve.
+    const DISSOLVES: crate::games::Rules = crate::games::Rules { dissolving: Some(|means| means.starts_with("vaporize").then_some("FadeOutPhaser")), ..crate::games::Rules::NONE };
+
+    #[test]
+    fn a_game_with_no_rule_for_it_dissolves_nobody() {
+        let (mut w, _, id) = body(&[], &[]);
+        w.rules = &crate::games::Rules::NONE;
+        w.hurt_at(id, 50., Some(0), "vaporize", None);
+        assert!(w.ents[id].key(DISSOLVE).is_none());
+    }
+
     #[test]
     fn a_vaporizing_shot_dissolves_whom_it_kills() {
         for (means, flags, goes) in [("vaporize_comp", &[][..], true), ("phaser", &[][..], false), ("vaporize", &["cannotdisintegrate"][..], false)] {
             let (mut w, mut assets, id) = body(flags, &[]);
+            w.rules = &DISSOLVES;
             w.hurt_at(id, 5., Some(0), means, None);
             assert!(w.ents[id].key(DISSOLVE).is_none(), "it only hurt");
             w.hurt_at(id, 50., Some(0), means, None);

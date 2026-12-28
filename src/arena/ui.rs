@@ -124,6 +124,11 @@ pub struct Menu {
     pub fill: Option<[f32; 4]>,
 }
 
+/// The game's own letters, the usual and the small; where it has none, the plain ones are drawn.
+fn fonts() -> (&'static str, &'static str) {
+    crate::games::active().rules.fonts.unwrap_or_default()
+}
+
 fn number(words: &[String], at: usize) -> f32 {
     words.get(at).and_then(|w| w.parse().ok()).unwrap_or(0.)
 }
@@ -601,10 +606,8 @@ impl Ui {
             let text = game_text(&bytes);
             let mut read = |p: &str| assets.read(p).ok().map(|b| game_text(&b));
             let mut menu = parse(&text, &mut read);
-            match menu.name.as_str() {
-                "controls" => add_to_controls(&mut menu),
-                "gameoptions" => add_to_game_options(&mut menu),
-                _ => {}
+            if let Some(add) = crate::games::active().rules.add_to_menu {
+                add(&mut menu);
             }
             Rc::new(menu)
         });
@@ -830,7 +833,7 @@ impl Ui {
     }
     fn draw_text_at(&mut self, assets: &mut Assets, font: &str, text: &str, x: f32, y: f32, colour: Color) -> (f32, f32) {
         let (sx, sy) = self.page();
-        let name = if font.is_empty() { "serpentinemedium-10" } else { font };
+        let name = if font.is_empty() { fonts().0 } else { font };
         let Some(font) = self.font(assets, name) else {
             draw_text(text, x, y + 16., 18., colour);
             return (text.len() as f32 * 8., 16.);
@@ -859,7 +862,7 @@ impl Ui {
     }
     fn measure(&mut self, assets: &mut Assets, font: &str, text: &str) -> f32 {
         let (sx, _) = self.page();
-        let name = if font.is_empty() { "serpentinemedium-10" } else { font };
+        let name = if font.is_empty() { fonts().0 } else { font };
         let Some(font) = self.font(assets, name) else { return text.len() as f32 * 8. };
         text.bytes()
             .map(|b| {
@@ -870,7 +873,7 @@ impl Ui {
     }
     pub fn draw_line(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
         let (sx, sy) = self.page();
-        self.draw_text_at(assets, "serpentinemedium-10", text, x * sx, y * sy, colour);
+        self.draw_text_at(assets, fonts().0, text, x * sx, y * sy, colour);
     }
     /// Where the page puts a menu smaller than itself.
     fn origin(menu: &Menu) -> (f32, f32) {
@@ -1163,13 +1166,13 @@ impl Ui {
     /// A widget's words, broken at `\n` and wrapped to its width, placed as it asks.
     fn draw_block(&mut self, assets: &mut Assets, w: &Widget, text: &str, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
         let (_, sy) = self.page();
-        let mut font = if w.font.is_empty() { "serpentinemedium-10" } else { w.font.as_str() };
+        let mut font = if w.font.is_empty() { fonts().0 } else { w.font.as_str() };
         let mut line = self.font(assets, font).map_or(16., |f| f.height) * sy;
         // Words with no font of their own, too long for a box one line high (the health bar's
         // name), stay on their line in smaller letters.
         let one_line = w.font.is_empty() && height > 0. && height < line * 2. && self.measure(assets, font, text) > width;
         if one_line {
-            font = "serpentinemedium-8";
+            font = fonts().1;
             line = self.font(assets, font).map_or(12., |f| f.height) * sy;
         }
         let mut lines = Vec::new();
@@ -1223,7 +1226,7 @@ impl Ui {
         let column = |c: usize| if c == 0 { x } else { x + first + (width - first) / 3. * (c - 1) as f32 };
         let colour = Color::new(w.fg[0], w.fg[1], w.fg[2], w.fg[3].max(0.6));
         // The cells take the column templates' small font; the table itself names none.
-        let font = if w.font.is_empty() { "serpentinemedium-8".to_owned() } else { w.font.clone() };
+        let font = if w.font.is_empty() { fonts().1.to_owned() } else { w.font.clone() };
         let headers = [self.say("$$Command$$"), self.say("$$Primary$$"), self.say("$$Alternate$$"), "Controller".to_owned()];
         for (c, text) in headers.iter().enumerate() {
             let room = if c == 3 { x + width } else { column(c + 1) } - column(c) - 6.;
@@ -1259,7 +1262,7 @@ impl Ui {
         if let (true, Some((r, c))) = (click, pointed) {
             self.capturing = Some((w.rows[r].1.clone(), c - 1));
             self.disabled.remove("presskey");
-            self.sounds.push("sound/misc/menu/click.wav".into());
+            self.sounds.extend(crate::games::active().rules.click_sound.map(str::to_owned));
         }
     }
     /// Text cut short, with a dot, to fit a width in pixels.
@@ -1466,58 +1469,6 @@ fn moved(w: &Widget, start: (f32, f32), since: f32) -> (f32, f32) {
         return (x + (tx - x) * f, y + (ty - y) * f);
     }
     (x, y)
-}
-
-/// ArenaVM's own addition to the controls screen: invert looking up and down, for the mouse and
-/// the right stick, on the Attack/Look tab. It sets the game's own `m_invert_pitch`, which the
-/// Game Options screen's Invert Mouse box also sets.
-fn add_to_controls(menu: &mut Menu) {
-    // And a key for the debug dump, on the Gameplay tab, so it can move if it's in the way.
-    if let Some(table) = menu.widgets.iter_mut().find(|w| w.name == "gameplaybindlist") {
-        table.rows.push(("Debug Dump".into(), "arenavm_dump".into()));
-    }
-    menu.widgets.push(Widget {
-        kind: "checkbox".into(),
-        name: "arenavm_invertlook".into(),
-        rect: [46., 382., 200., 16.],
-        title: "Invert Look".into(),
-        font: "serpentinemedium-8".into(),
-        fg: [1., 1., 1., 1.],
-        hover_fg: Some([0.953, 0.667, 0.271, 1.]),
-        cvar: "m_invert_pitch".into(),
-        shown_with: "attacklookbindlist".into(),
-        click_sound: "sound/misc/menu/click.wav".into(),
-        checked_shader: "textures/menu/checkbox_checked".into(),
-        unchecked_shader: "textures/menu/checkbox_unchecked".into(),
-        ..Widget::default()
-    });
-}
-
-/// ArenaVM's own addition to Game Options: whether Caps Lock shows the developer overlay.
-fn add_to_game_options(menu: &mut Menu) {
-    menu.widgets.push(Widget {
-        kind: "checkbox".into(),
-        name: "arenavm_overlay".into(),
-        rect: [38., 360., 312., 16.],
-        title: "Developer overlay while Caps Lock is on".into(),
-        font: "serpentinemedium-10".into(),
-        fg: [1., 1., 1., 1.],
-        hover_fg: Some([0.953, 0.667, 0.271, 1.]),
-        cvar: "arenavm_overlay".into(),
-        click_sound: "sound/misc/menu/click.wav".into(),
-        checked_shader: "textures/menu/checkbox_checked".into(),
-        unchecked_shader: "textures/menu/checkbox_unchecked".into(),
-        ..Widget::default()
-    });
-    // Off, holding Use works a tricorder puzzle, with no screen to play.
-    let overlay = menu.widgets.last().cloned().unwrap_or_default();
-    menu.widgets.push(Widget {
-        name: "arenavm_puzzles".into(),
-        rect: [38., 378., 312., 16.],
-        title: "Play the tricorder's puzzles (off: hold Use)".into(),
-        cvar: "arenavm_puzzles".into(),
-        ..overlay
-    });
 }
 
 /// The menu's buttons and tables as (widget, centre), with the chosen one's centre if there is one.

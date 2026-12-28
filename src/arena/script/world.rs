@@ -303,6 +303,8 @@ pub enum Event {
 
 #[derive(Default)]
 pub struct World {
+    /// What the running game does that its data doesn't say.
+    pub rules: &'static crate::games::Rules,
     pub ents: Vec<Ent>,
     /// The entity whose position the sky is seen from (`rendereffects +skyorigin`).
     pub sky_origin: Option<usize>,
@@ -387,8 +389,8 @@ pub struct World {
     /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
     pub(super) bursts: Vec<(String, Vec3)>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
-    pub adaption: crate::games::ef2::adapt::Adaption,
-    pub(crate) shields: Vec<crate::games::ef2::adapt::Shield>,
+    pub adaption: super::adaption::Adaption,
+    pub(crate) shields: Vec<super::adaption::Shield>,
     /// Hits shield armour stopped since the last frame: their means, where, and facing which way.
     pub(crate) reflections: Vec<(String, Vec3, Vec3)>,
     /// Weapons that don't work on this level (`$world.addbroken`), as the I-Mod while it is jammed.

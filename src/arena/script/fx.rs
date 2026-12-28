@@ -174,7 +174,10 @@ pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &
     let name = format!("{what}{kind}").replace(['-', ' '], "").to_ascii_lowercase();
     let Some(what) = ["transportin", "transportout", "fadein", "fadeout"].into_iter().find(|w| name.starts_with(w)) else { return };
     let coming = what.ends_with("in");
-    let name = if name == what { format!("{what}federation") } else { name };
+    let name = match world.rules.effect_kind {
+        Some(kind) if name == what => format!("{what}{kind}"),
+        _ => name,
+    };
     let Some(def) = world.gameplay.object(&name).cloned() else { return };
     let (now, number) = (world.time, |key: &str| def.number(key).unwrap_or(0.).max(0.));
     let (from, to) = if coming { (0., 1.) } else { (world.ents[id].alpha.unwrap_or(1.), 0.) };
@@ -939,10 +942,11 @@ fn mark_colored(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: 
 /// The patch of shield that stops a hit on adaptive armour, facing where it came from. Drawn flat
 /// with the shader of one of the three `fx-borg-sheild` models, at about their size (assumed); the
 /// fade is assumed too.
-pub fn shield(world: &mut World, shield: crate::games::ef2::adapt::Shield) {
+pub fn shield(world: &mut World, shield: super::adaption::Shield) {
+    let Some(armour) = world.rules.adaptive else { return };
     let now = world.time;
     world.fx.particles.push(Particle {
-        shader: crate::games::ef2::shield_patch(macroquad::rand::gen_range(1, 4)),
+        shader: (armour.shield_shader)(),
         at: shield.at,
         velocity: Vec3::ZERO,
         accel: Vec3::ZERO,

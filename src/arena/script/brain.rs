@@ -897,7 +897,11 @@ impl Context<'_> {
                     self.enter(true, map, a);
                 }
             }
-            "cleararmoradaptions" => self.world.clear_adaption(),
+            "cleararmoradaptions" => {
+                if let Some(armour) = self.world.rules.adaptive {
+                    (armour.forget)(self.world);
+                }
+            }
             "setdamagethreshold" => self.brain.threshold = Threshold::new(Self::number(&call.args, 0, 0.), Self::number(&call.args, 1, -1.)),
             "cleardamagethreshold" => self.brain.threshold.restart(self.world.time),
             "useactorweapon" => self.actor.weapon = a.to_ascii_lowercase(),

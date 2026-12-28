@@ -3,7 +3,11 @@
 //! come only from the player's data.
 pub mod alice;
 pub mod ef2;
+use crate::arena::actors::Actor;
+use crate::arena::script::world::World;
+use crate::arena::ui::Menu;
 use crate::assets::Assets;
+use macroquad::prelude::Vec3;
 use anyhow::{bail, Result};
 use std::sync::OnceLock;
 
@@ -14,6 +18,86 @@ pub enum GameId {
     EliteForce2,
     /// Any other stock-format map set: viewable, not yet playable.
     Quake3Family,
+}
+
+/// What a game does that neither its data nor the shared code says: plain data and functions, each
+/// left out by a game that doesn't do it. Shared code asks `active().rules` and names no game.
+#[derive(Clone, Copy, Debug)]
+pub struct Rules {
+    /// The game is run by code of its own, not by `src/arena/`, which only extracts from it.
+    pub plays_elsewhere: bool,
+    /// The map carries the level's fog, so a far plane of 0 only means that no script has set one.
+    pub fog_in_map: bool,
+    /// Keys and controller buttons before the player sets their own: each command with its primary
+    /// key, alternate key and button.
+    pub keys: &'static [(&'static str, [&'static str; 3])],
+    /// The sound of a door that is used and stays shut, where the map gives it none.
+    pub door_shut_sound: Option<&'static str>,
+    /// The model of a stand-in for the player whom no script has given one.
+    pub stand_in_model: Option<&'static str>,
+    /// What `--arena-fight-check` fires at a level's enemies.
+    pub check_weapon: Option<&'static str>,
+    /// The kind of `displayeffect` meant when none is named.
+    pub effect_kind: Option<&'static str>,
+    /// The small and the large splash of a raindrop.
+    pub rain_splashes: Option<[&'static str; 2]>,
+    /// The menus' letters where a widget names none: the usual ones and the small ones.
+    pub fonts: Option<(&'static str, &'static str)>,
+    /// The sound of a click on a list of keys.
+    pub click_sound: Option<&'static str>,
+    /// What ArenaVM adds to one of the game's screens, where that screen has room for it.
+    pub add_to_menu: Option<fn(&mut Menu)>,
+    /// The effect that dissolves whoever a harm of this kind kills.
+    pub dissolving: Option<fn(&str) -> Option<&'static str>>,
+    pub bleeding: Option<&'static Bleeding>,
+    /// What is left of a hit on one behind armour of the game's own.
+    pub guard: Option<Guard>,
+    /// Armour that learns what it is hit with.
+    pub adaptive: Option<&'static Adaptive>,
+}
+
+impl Rules {
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None };
+}
+
+/// The running game's, for whatever keeps them by it, as a world does.
+impl Default for &'static Rules {
+    fn default() -> Self {
+        active().rules
+    }
+}
+
+/// When a hit draws blood from a character, and how much.
+#[derive(Debug)]
+pub struct Bleeding {
+    /// Harm that draws none.
+    pub never: &'static [&'static str],
+    /// Harm that draws it only once the wait since the last is over.
+    pub at_times: &'static [&'static str],
+    /// A harm that gets through the wait by chance, and the chance.
+    pub lucky: Option<(&'static str, f32)>,
+    /// How long after blood the harm of `at_times` draws none, in seconds.
+    pub wait: f32,
+    /// How large the spurt is, from the health left before the hit.
+    pub size: fn(f32) -> f32,
+}
+
+/// (world, the one hit, its id, the harm, who struck, its means, where) to what gets through.
+pub type Guard = fn(&mut World, &mut Actor, usize, f32, Option<usize>, &str, Option<Vec3>) -> f32;
+
+/// Armour that learns. What it learns and the patches it shows are kept by the world
+/// (`src/arena/script/adaption.rs`).
+#[derive(Debug)]
+pub struct Adaptive {
+    pub wears: fn(&Actor) -> bool,
+    /// One wearing it has appeared.
+    pub appeared: fn(&mut World),
+    /// (world, the wearer, its id, the harm, who struck, its means, where) to what gets through.
+    pub through: fn(&mut World, &Actor, usize, f32, Option<usize>, &str, Option<Vec3>) -> f32,
+    /// `cleararmoradaptions`.
+    pub forget: fn(&mut World),
+    /// The shader of a patch of shield about to show.
+    pub shield_shader: fn() -> String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +134,7 @@ pub struct Profile {
     pub one_sided: bool,
     /// Falling damage: landing speeds and what each costs, hardest first. Empty means none here.
     pub hard_landing: &'static [(f32, f32)],
+    pub rules: &'static Rules,
 }
 
 static ACTIVE: OnceLock<Profile> = OnceLock::new();
@@ -57,7 +142,10 @@ static ACTIVE: OnceLock<Profile> = OnceLock::new();
 /// Quake 3 hurts a landing whose speed squared over 10,000 passes 60 or 40. Elite Force II's
 /// data has no setting for it, so it is assumed to keep these.
 const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING };
+/// Stock-format data has no rules of its own. It is given Elite Force II's keys, the only
+/// defaults there are to walk with.
+const Q3_RULES: Rules = Rules { keys: ef2::controls::DEFAULTS, ..Rules::NONE };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {

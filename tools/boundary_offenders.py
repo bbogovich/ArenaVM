@@ -1,13 +1,6 @@
 """Shared files that still name a game, and how often (R-GEN-001). Only ever lower or remove an entry."""
 OFFENDERS = {
-    "src/arena/bindings.rs": 1,
-    "src/arena/mod.rs": 2,
-    "src/arena/script/acting.rs": 9,
-    "src/arena/script/fx.rs": 2,
-    "src/arena/script/remains.rs": 1,
-    "src/arena/script/savestate.rs": 1,
-    "src/arena/script/world.rs": 4,
-    "src/arena/viewer.rs": 2,
+    "src/arena/script/world.rs": 2,
     "src/audio/world.rs": 7,
     "src/audio.rs": 14,
     "src/bsp.rs": 1,

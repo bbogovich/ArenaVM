@@ -1,11 +1,12 @@
 //! Elite Force II's adaptive armour (`armor "AdaptiveArmor"`): the Borg learn the player's weapons.
 //! The rules are in the game DLL, not its data (gamex86.dll `0x1012457c`, `0x10124eb8`,
 //! `0x10124d40`, `0x10124a10`; docs/games/ef2/DLL_TASKS.md, "Adaptive armour").
+use crate::arena::actors::Actor;
+use crate::arena::script::adaption::Shield;
 use crate::arena::script::lang::Value;
 use crate::arena::script::world::World;
-use crate::arena::actors::Actor;
+use crate::games::Adaptive;
 use macroquad::prelude::Vec3;
-use serde::{Deserialize, Serialize};
 
 /// `g_armoradaptionlimit`: past this much harm of one kind, that kind does nothing.
 const LIMIT: f32 = 300.;
@@ -20,22 +21,10 @@ const CARRIED: [&str; 4] = ["phaser", "vaporize", "comp_rifle", "vaporize_comp"]
 /// These show the shield for the longer of its two times (means 10 and 55).
 const LONG: [&str; 2] = ["explosion", "vaporize_comp"];
 
-/// What they have learnt on this level, shared by all of them.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Adaption {
-    /// Harm taken from the player so far, by its means.
-    pub kinds: Vec<(String, f32)>,
-    /// When to load what earlier levels taught; none once done, or before one appears.
-    pub load_at: Option<f32>,
-    pub loaded: bool,
-}
+pub const ADAPTIVE: Adaptive = Adaptive { wears: adapts, appeared, through, forget, shield_shader };
 
-/// A shield patch to show: which of the three, where, facing which way, for how long.
-#[derive(Clone, Debug)]
-pub struct Shield {
-    pub at: Vec3,
-    pub toward: Vec3,
-    pub life: f32,
+fn shield_shader() -> String {
+    super::shield_patch(macroquad::rand::gen_range(1, 4))
 }
 
 pub fn adapts(actor: &Actor) -> bool {
@@ -53,104 +42,100 @@ fn shield_life(actor: &Actor, means: &str) -> f32 {
     }
 }
 
-impl World {
-    /// One with adaptive armour has appeared.
-    pub fn adaptive_appeared(&mut self) {
-        if !self.adaption.loaded && self.adaption.load_at.is_none() {
-            self.adaption.load_at = Some(self.time + LOAD_AFTER);
-        }
-    }
-
-    fn load_adaption(&mut self) {
-        if self.adaption.load_at.is_none_or(|at| self.time < at) {
-            return;
-        }
-        self.adaption.load_at = None;
-        self.adaption.loaded = true;
-        for kind in CARRIED {
-            if let Some(total) = self.game_vars.get(kind).map(|v| crate::arena::script::vm::float(Some(v))) {
-                self.learn(kind, total);
-            }
-        }
-    }
-
-    /// A kind of harm not met before, if there is room for one.
-    fn learn(&mut self, means: &str, amount: f32) {
-        if self.adaption.kinds.len() < KINDS && !self.adaption.kinds.iter().any(|(k, _)| k == means) {
-            self.adaption.kinds.push((means.to_owned(), amount + 0.1));
-            self.game_vars.entry(means.to_owned()).or_insert(Value::Float(amount + 0.1));
-        }
-    }
-
-    /// `cleararmoradaptions`: they forget, on this level; the game variables stay.
-    pub fn clear_adaption(&mut self) {
-        self.load_adaption();
-        self.adaption.kinds.clear();
-    }
-
-    /// What is left of a hit on one with adaptive armour. Only the player's hits teach them, but
-    /// what they have learnt stops anyone's.
-    pub fn through_adaptive(&mut self, actor: &Actor, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) -> f32 {
-        let means = means.to_ascii_lowercase();
-        if amount <= 0. || NEVER.contains(&means.as_str()) {
-            return amount;
-        }
-        self.load_adaption();
-        let learnt = |w: &Self| w.adaption.kinds.iter().find(|(k, _)| *k == means).map_or(0., |(_, t)| *t);
-        let before = learnt(self);
-        if from == Some(self.player) {
-            if let Some((_, total)) = self.adaption.kinds.iter_mut().find(|(k, _)| *k == means) {
-                *total += amount;
-                let total = *total;
-                // The running total is added, not the hit, so what the next level reads is larger
-                // than the harm done: as the original does it.
-                let kept = self.game_vars.get(&means).map_or(0., |v| crate::arena::script::vm::float(Some(v)));
-                self.game_vars.insert(means.clone(), Value::Float(kept + total));
-            } else {
-                self.learn(&means, amount);
-            }
-        }
-        let total = learnt(self);
-        if total.trunc() <= LIMIT {
-            return amount;
-        }
-        // The player's team remarks on it, once for each weapon.
-        if before.trunc() <= LIMIT {
-            self.remark_for_all = Some("enemyadapted");
-        }
-        // The shield shows about 15 units out from where the hit landed, towards whoever fired.
-        let body = self.ents[target].origin + Vec3::Z * 48.;
-        let at = point.unwrap_or(body);
-        let eye = from.and_then(|f| self.ents.get(f)).map_or(body, |e| e.origin + Vec3::Z * 48.);
-        let toward = (eye - at).normalize_or(Vec3::Z);
-        self.shields.push(Shield { at: at + toward * 15., toward, life: shield_life(actor, &means) });
-        0.
+/// One with adaptive armour has appeared.
+fn appeared(w: &mut World) {
+    if !w.adaption.loaded && w.adaption.load_at.is_none() {
+        w.adaption.load_at = Some(w.time + LOAD_AFTER);
     }
 }
 
-impl World {
-    /// What is left of a hit on one behind shield armour; where it was stopped, the weapon's
-    /// `ReflectionModel` shows. The hit comes from where whoever struck stands.
-    pub fn through_guard(&mut self, actor: &mut Actor, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) -> f32 {
-        let Some(guard) = &mut actor.guard else { return amount };
-        let here = self.ents[target].origin;
-        let source = from.and_then(|f| self.ents.get(f)).map(|e| e.origin).or(point);
-        let bearing = source.map_or(0., |s| {
-            let d = s - here;
-            (d.y.atan2(d.x).to_degrees() - actor.facing + 180.).rem_euclid(360.) - 180.
-        });
-        let (left, stopped) = guard.take(amount, means, bearing);
-        // ARENAVM_TRACE_HURT: hits on shield armour too.
-        if std::env::var_os("ARENAVM_TRACE_HURT").is_some() {
-            println!("shield {:.2} #{target} {} {amount:.1} by {means:?} from {bearing:.0} degrees: {left:.1} through, {:.0} left", self.time, self.ents[target].name, guard.amount);
-        }
-        if stopped {
-            let body = here + Vec3::Z * 48.;
-            let toward = source.map_or(Vec3::Z, |s| (s - here).normalize_or(Vec3::Z));
-            self.reflections.push((means.to_ascii_lowercase(), point.unwrap_or(body + toward * 24.), toward));
-        }
-        left
+fn load(w: &mut World) {
+    if w.adaption.load_at.is_none_or(|at| w.time < at) {
+        return;
     }
+    w.adaption.load_at = None;
+    w.adaption.loaded = true;
+    for kind in CARRIED {
+        if let Some(total) = w.game_vars.get(kind).map(|v| crate::arena::script::vm::float(Some(v))) {
+            learn(w, kind, total);
+        }
+    }
+}
+
+/// A kind of harm not met before, if there is room for one.
+fn learn(w: &mut World, means: &str, amount: f32) {
+    if w.adaption.kinds.len() < KINDS && !w.adaption.kinds.iter().any(|(k, _)| k == means) {
+        w.adaption.kinds.push((means.to_owned(), amount + 0.1));
+        w.game_vars.entry(means.to_owned()).or_insert(Value::Float(amount + 0.1));
+    }
+}
+
+/// `cleararmoradaptions`: they forget, on this level; the game variables stay.
+fn forget(w: &mut World) {
+    load(w);
+    w.adaption.kinds.clear();
+}
+
+/// What is left of a hit on one with adaptive armour. Only the player's hits teach them, but
+/// what they have learnt stops anyone's.
+fn through(w: &mut World, actor: &Actor, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) -> f32 {
+    let means = means.to_ascii_lowercase();
+    if amount <= 0. || NEVER.contains(&means.as_str()) {
+        return amount;
+    }
+    load(w);
+    let learnt = |w: &World| w.adaption.kinds.iter().find(|(k, _)| *k == means).map_or(0., |(_, t)| *t);
+    let before = learnt(w);
+    if from == Some(w.player) {
+        if let Some((_, total)) = w.adaption.kinds.iter_mut().find(|(k, _)| *k == means) {
+            *total += amount;
+            let total = *total;
+            // The running total is added, not the hit, so what the next level reads is larger
+            // than the harm done: as the original does it.
+            let kept = w.game_vars.get(&means).map_or(0., |v| crate::arena::script::vm::float(Some(v)));
+            w.game_vars.insert(means.clone(), Value::Float(kept + total));
+        } else {
+            learn(w, &means, amount);
+        }
+    }
+    let total = learnt(w);
+    if total.trunc() <= LIMIT {
+        return amount;
+    }
+    // The player's team remarks on it, once for each weapon.
+    if before.trunc() <= LIMIT {
+        w.remark_for_all = Some("enemyadapted");
+    }
+    // The shield shows about 15 units out from where the hit landed, towards whoever fired.
+    let body = w.ents[target].origin + Vec3::Z * 48.;
+    let at = point.unwrap_or(body);
+    let eye = from.and_then(|f| w.ents.get(f)).map_or(body, |e| e.origin + Vec3::Z * 48.);
+    let toward = (eye - at).normalize_or(Vec3::Z);
+    w.shields.push(Shield { at: at + toward * 15., toward, life: shield_life(actor, &means) });
+    0.
+}
+
+/// What is left of a hit on one behind shield armour; where it was stopped, the weapon's
+/// `ReflectionModel` shows. The hit comes from where whoever struck stands.
+pub fn through_guard(w: &mut World, actor: &mut Actor, target: usize, amount: f32, from: Option<usize>, means: &str, point: Option<Vec3>) -> f32 {
+    let Some(guard) = &mut actor.guard else { return amount };
+    let here = w.ents[target].origin;
+    let source = from.and_then(|f| w.ents.get(f)).map(|e| e.origin).or(point);
+    let bearing = source.map_or(0., |s| {
+        let d = s - here;
+        (d.y.atan2(d.x).to_degrees() - actor.facing + 180.).rem_euclid(360.) - 180.
+    });
+    let (left, stopped) = guard.take(amount, means, bearing);
+    // ARENAVM_TRACE_HURT: hits on shield armour too.
+    if std::env::var_os("ARENAVM_TRACE_HURT").is_some() {
+        println!("shield {:.2} #{target} {} {amount:.1} by {means:?} from {bearing:.0} degrees: {left:.1} through, {:.0} left", w.time, w.ents[target].name, guard.amount);
+    }
+    if stopped {
+        let body = here + Vec3::Z * 48.;
+        let toward = source.map_or(Vec3::Z, |s| (s - here).normalize_or(Vec3::Z));
+        w.reflections.push((means.to_ascii_lowercase(), point.unwrap_or(body + toward * 24.), toward));
+    }
+    left
 }
 
 #[cfg(test)]
@@ -178,7 +163,7 @@ mod tests {
         let (mut w, rig) = world();
         let drone = Actor::new(rig, 1.);
         assert!(adapts(&drone));
-        let hit = |w: &mut World, from: usize, means: &str, amount: f32| w.through_adaptive(&drone, 2, amount, Some(from), means, None);
+        let hit = |w: &mut World, from: usize, means: &str, amount: f32| through(w, &drone, 2, amount, Some(from), means, None);
         for _ in 0..20 {
             assert_eq!(hit(&mut w, 1, "phaser", 100.), 100., "only the player's hits teach them");
         }
@@ -198,7 +183,7 @@ mod tests {
         assert_eq!(w.shields[2].life, 2.);
         assert_eq!(hit(&mut w, 0, "comp_rifle", 10.), 10.);
         assert_eq!(hit(&mut w, 0, "vaporize_comp", 900.), 900., "a fourth is never learnt");
-        w.clear_adaption();
+        forget(&mut w);
         assert_eq!(hit(&mut w, 0, "phaser", 90.), 90.);
     }
 
@@ -206,16 +191,16 @@ mod tests {
     fn what_they_learn_carries_to_the_next_level_three_seconds_in() {
         let (mut w, rig) = world();
         let drone = Actor::new(rig, 1.);
-        w.through_adaptive(&drone, 2, 110., Some(0), "phaser", None);
-        w.through_adaptive(&drone, 2, 100., Some(0), "phaser", None);
+        through(&mut w, &drone, 2, 110., Some(0), "phaser", None);
+        through(&mut w, &drone, 2, 100., Some(0), "phaser", None);
         assert!((crate::arena::script::vm::float(w.game_vars.get("phaser")) - 320.2).abs() < 0.01, "110.1 and then 210.1 more");
         let (mut next, _) = world();
         next.game_vars = w.game_vars.clone();
-        next.adaptive_appeared();
-        assert_eq!(next.through_adaptive(&drone, 2, 5., Some(1), "phaser", None), 5.);
+        appeared(&mut next);
+        assert_eq!(through(&mut next, &drone, 2, 5., Some(1), "phaser", None), 5.);
         next.time = 3.5;
-        assert_eq!(next.through_adaptive(&drone, 2, 5., Some(1), "phaser", None), 0.);
-        assert_eq!(next.through_adaptive(&drone, 2, 5., Some(1), "vaporize", None), 5.);
+        assert_eq!(through(&mut next, &drone, 2, 5., Some(1), "phaser", None), 0.);
+        assert_eq!(through(&mut next, &drone, 2, 5., Some(1), "vaporize", None), 5.);
     }
 
     #[test]
@@ -229,7 +214,7 @@ mod tests {
         let mut actor = Actor::new(Rc::new(rig), 1.);
         w.ents[2].origin = Vec3::ZERO;
         w.ents[0].origin = Vec3::X * 100.;
-        let mut hit = |actor: &mut Actor, amount: f32, means: &str| w.through_guard(actor, 2, amount, Some(0), means, None);
+        let mut hit = |actor: &mut Actor, amount: f32, means: &str| through_guard(&mut w, actor, 2, amount, Some(0), means, None);
         assert_eq!(hit(&mut actor, 20., "phaser"), 20., "no armour yet");
         actor.flag_command("addtomyarmor", &words("50"));
         assert_eq!(hit(&mut actor, 20., "phaser"), 0.);

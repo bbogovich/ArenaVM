@@ -2,12 +2,51 @@
 //! (scripts, characters, weapons, menus) is run by `src/arena/`, which names no level or character.
 pub mod adapt;
 pub mod controls;
-use super::{GameId, Profile, QUAKE3_LANDING};
+mod menus;
+use super::{Bleeding, GameId, Profile, Rules, QUAKE3_LANDING};
 
 /// gamex86.dll's step code (`0x101879d0`) tries 33 units, then 16.5, and keeps what gets farther.
 pub const STEPS: &[f32] = &[33., 16.5];
 /// What the engine has to know about it.
-pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., steps: STEPS, body: 96., crouched_body: 49., half_width: 22., round_body: true, eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING };
+pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., jump_speed: 325., crouch_jump: 45., steps: STEPS, body: 96., crouched_body: 49., half_width: 22., round_body: true, eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING, rules: &RULES };
+
+/// Its rules, and the names and numbers that are its own, for the shared code to use.
+pub const RULES: Rules = Rules {
+    plays_elsewhere: false,
+    fog_in_map: false,
+    keys: controls::DEFAULTS,
+    door_shut_sound: Some(DOOR_SHUT_SOUND),
+    stand_in_model: Some(PLAYER_STAND_IN_MODEL),
+    check_weapon: Some(CHECK_WEAPON),
+    effect_kind: Some("federation"),
+    rain_splashes: Some(["fx_rainsplash.tik", "fx_largerainsplash.tik"]),
+    fonts: Some((menus::FONT, menus::SMALL_FONT)),
+    click_sound: Some(menus::CLICK_SOUND),
+    add_to_menu: Some(menus::add),
+    dissolving: Some(dissolving),
+    bleeding: Some(&BLEEDING),
+    guard: Some(adapt::through_guard),
+    adaptive: Some(&adapt::ADAPTIVE),
+};
+
+/// Which harm draws blood, how often and how much (gamex86.dll `0x102f29a4` and `0x102f2134`).
+pub const BLEEDING: Bleeding = Bleeding {
+    never: &["drown", "lava", "slime", "falling", "gas", "gas_blockable", "sling", "fire", "fire_blockable", "lifedrain", "flashbang", "on_fire", "radiation", "deathquad"],
+    at_times: &["crush_every_frame", "electricwater", "plasmabeam", "sting", "sting2", "bullet", "vortex", "chainsword", "circleofprotection", "poison", "eat", "plasmashotgun"],
+    // Of a spread of pellets, one in ten gets through the wait.
+    lucky: Some(("plasmashotgun", 0.1)),
+    wait: 0.5,
+    size: spurt_size,
+};
+
+fn spurt_size(health: f32) -> f32 {
+    match health {
+        h if h < 50. => 0.5,
+        h if h < 200. => 0.5 + (h - 50.) / 300.,
+        h if h <= 300. => h * 0.005,
+        _ => 1.5,
+    }
+}
 
 /// `door_triggered` in the game's `global0.scr`: used, but opened from elsewhere.
 pub const DOOR_SHUT_SOUND: &str = "sound/environment/switch/locked2.wav";
@@ -33,4 +72,20 @@ pub fn dissolving(means: &str) -> Option<&'static str> {
 /// spelling is the game's.
 pub fn shield_patch(which: u32) -> String {
     format!("textures/borg/sheild-0{which}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn its_kinds_of_harm_dissolve_and_draw_blood_as_the_original_has_them() {
+        let dissolves = RULES.dissolving.expect("a rule");
+        assert_eq!(["vaporize", "Vaporize_Comp", "vaporize_disruptor", "vaporize_photon", "sniper"].map(dissolves), ["FadeOutPhaser", "FadeOutPhaser", "FadeOutDisruptor", "FadeOutPhoton", "FadeOutSniper"].map(Some));
+        assert_eq!(dissolves("phaser"), None);
+        let blood = RULES.bleeding.expect("a rule");
+        assert_eq!([10., 100., 200., 300., 400.].map(blood.size), [0.5, 0.5 + 50. / 300., 1., 1.5, 1.5]);
+        assert!(blood.never.contains(&"falling") && blood.at_times.contains(&"bullet"));
+        assert_eq!((blood.lucky, blood.wait), (Some(("plasmashotgun", 0.1)), 0.5));
+    }
 }

@@ -193,10 +193,10 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, eye: 
         if weather.kind == Kind::Rain && drop.lands && drop.dies > 0. && now - drop.splashed > SPLASH_AGAIN && (eye - drop.end).truncate().length() <= SPLASH_RANGE && sky.splashes.0 >= 1. {
             drop.splashed = now;
             sky.splashes.0 -= 1.;
-            splashes.push(("fx_rainsplash.tik", drop.end, drop.normal));
+            splashes.extend(world.rules.rain_splashes.map(|[small, _]| (small, drop.end, drop.normal)));
             if sky.splashes.1 >= 1. {
                 sky.splashes.1 -= 1.;
-                splashes.push(("fx_largerainsplash.tik", drop.end, drop.normal));
+                splashes.extend(world.rules.rain_splashes.map(|[_, large]| (large, drop.end, drop.normal)));
             }
         }
         if drop.fall(solid, from, velocity, SPREAD + moved, now, &mut traces) {
