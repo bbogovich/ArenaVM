@@ -4,7 +4,7 @@ title: A game is played from the player's own copy
 status: implemented
 version: 0.3.2
 date: 2026-12-28
-issue: 15
+issue: 30
 ---
 
 # R-GEN-005 — A game is played from the player's own copy
@@ -13,4 +13,5 @@ issue: 15
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.3.2 | 2026-12-28 | implemented | #30 | An app without a game folder opens the set-up window instead of a bare folder chooser, and Option opens it again | [Platform layer](../narrative/architecture/platform.md), [Packaging](../narrative/build/packaging.md) |
 | 0.3.2 | 2026-12-28 | implemented | #15 | Recorded at audit: built before VibeItOut; .pk3 data folder, game chosen from the first map, packaged apps | [Asset VFS and pk3 mounting](../narrative/architecture/assets.md), [Game profiles](../narrative/architecture/game-profiles.md), [Packaging](../narrative/build/packaging.md) |
