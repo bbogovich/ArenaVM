@@ -90,9 +90,12 @@ Since issue #34 her level, model and weapon values are declared from `src/games/
 control list (`controls::BINDINGS`, `Rules::commands`), her emitter rules (`emitters.rs`), the
 pickup burst (`pickup_burst.rs`), the sky rules of her maps (`skies.rs`), the croquet ball's lights
 (`weapons.rs`), the clip that keeps a placed model still, and the classnames of her ropes and push
-boosters. Shared code keeps the mechanisms and takes the values as data. Elite Force II's entity,
-file and screen names are still in shared code; issue #35 moves them, and the gate lists each one
-until then ([testing](../testing.md#no-name-of-one-games-data)).
+boosters. Shared code keeps the mechanisms and takes the values as data. Since issue #35 Elite Force
+II's data file, screen, entity class and animation names are declared the same way
+(`Rules::files`, `screens`, `classes`, `clips`, in `src/games/ef2/names.rs`), so another game on the
+shared loop declares its own or none. `Assets::localise` adds the language folder's files under
+their plain names once a game is activated. The gate fails on any name of one game's data
+([testing](../testing.md#no-name-of-one-games-data)).
 
 ## Key Symbols
 
@@ -103,6 +106,7 @@ until then ([testing](../testing.md#no-name-of-one-games-data)).
 | `alice::PROFILE`, `ef2::PROFILE`, `Q3` | The three profiles (constants) |
 | `Rules`, `Rules::NONE` | What a game declares beyond numbers; nothing |
 | `ef2::RULES` | Elite Force II's rules |
+| `Files`, `Screens`, `Classes`, `Clips` | The names a game declares; `ef2::names` holds Elite Force II's |
 | `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
 | `detect` | Profile from the map magic |
 | `activate`, `active` | Set once; read anywhere |

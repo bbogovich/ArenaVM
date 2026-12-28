@@ -123,11 +123,11 @@ because ordinary words turn up everywhere in game data.
 
 - `ALLOWED` holds the few names that are not the game's (a linker option, the script entry function
   `main`), each with its reason.
-- `OPEN` holds Elite Force II's names still in shared code, for issue #35. The check prints how many.
-- An entry of either list that no longer matches anything fails the check.
+- An entry that no longer matches anything fails the check. There is no list of names still to
+  move (since #35): any new find fails at once.
 
 The part needs all three games' data. With any of them missing the comparison is skipped and says
-so; the lists are still checked against the code. Plain words that name an animation or a value are
+so; the list is still checked against the code. Plain words that name an animation or a value are
 not found, so a review still has to look for those.
 `tools/test_check_names.py` runs first in the same part, on made-up data.
 

@@ -19,7 +19,8 @@ the profile's `Rules` ([below](#what-a-game-declares)). The profile also gained
 
 `games::detect` reads the first `maps/*.bsp` in the data and picks a profile from its magic:
 `FAKK` → Alice, `EF2!` → Elite Force II, `IBSP` → Quake 3 family. `games::activate` stores it once
-for the run; `games::active()` reads it anywhere and returns Alice's profile if none was set.
+for the run; `games::active()` reads it anywhere and returns Alice's profile if none was set (in unit tests, with Elite Force II's names, which the
+shared tests' data is written with).
 Shared modules read the profile instead of constants: `movement.rs` (speeds, crouch jump),
 `collision.rs` (body height), the arena game loop (eye height, crouch, falling damage). See the
 table of values on [game profiles](../architecture/game-profiles.md#the-profiles).
@@ -46,6 +47,10 @@ the Quake 3 family declares nothing but Elite Force II's default keys, which it 
 | `rain_splashes` | The two splash effects of rain | No splashes |
 | `fonts`, `click_sound` | The menus' fonts and click | The first fonts found, silence |
 | `add_to_menu` | ArenaVM's own widgets on this game's screens (`games/ef2/menus.rs`) | Nothing added |
+| `files` | Data files and folders read by convention: the language folder, font pictures, behaviour packages, lens flare, view modes, objectives, cinematics, and the gameplay database's object names | Each is not read; no file answers to a name without its language folder |
+| `screens` | Menus and HUD screens the engine shows itself: health, weapon, zoom, boss and pause displays, level exit, pause menu, failure, choice, loading and save screens | Not shown |
+| `classes` | Map entity and item classes beyond the family's common ones: use and secret triggers, call volumes, ladders, breakables, puzzles, armour | No entity or item of those kinds acts as one |
+| `clips` | Animation, tag and morph names: weapon clips, alcove, pain, landing, mouth and blink shapes, transporter effects, and the night-vision mode | No clip is chosen by name; no night vision |
 | `dissolving` | The kinds of harm that dissolve a body | Nobody dissolves |
 | `bleeding` | Which harm draws blood, how often and how big | No blood |
 | `guard` | Shield armour taking hits from the front (`adapt::through_guard`) | Harm goes through |
@@ -62,6 +67,22 @@ The random numbers are drawn at the same points as before (the plasma shotgun's 
 the choice of shield patch).
 
 ### Where the line was drawn
+
+Moved to `src/games/ef2/`: rules, and names and values that only Elite Force II's content gives a
+meaning to (the table above; the names are in `names.rs`, since #35). Left in `src/arena/`: what the
+script language, the shared model, menu and choice file formats define (command names such as
+`cleararmoradaptions`, `branchdialog`, `becomemodbarinskill`, `puzzleobject_*`, `setturretmode`, the
+`inalcove` flag, morph keywords), the entity classes and clip names other games' data has too
+(`idle`, `walk`, `trigger_once`), the field names of the gameplay database's records
+(`CombatGunIdle` and the like, which give the clip), and the harm the loop deals itself (`crush`,
+`suicide`, `explosion`). `src/arena/extract.rs` never exports a `code/` folder, whatever the game.
+
+Not settled: numbers and behaviour read from Elite Force II's game DLL (a switch's reach, a hurt
+trigger's interval, the actors' behaviour) still run in the shared loop. Which of them another game
+shares shows when a second game plays its levels. The Quake 3 family borrows Elite Force II's
+default keys.
+
+## Where the line was drawn
 
 Moved to `src/games/ef2/`: rules, and names and values that only Elite Force II's content gives a
 meaning to (the list above). Left in `src/arena/`: what the script language or the shared model
@@ -94,6 +115,8 @@ belongs on:
 | `src/games/mod.rs` | `Rules`, `Rules::NONE`, `Bleeding`, `Guard`, `Adaptive` |
 | `src/games/ef2/mod.rs` | `PROFILE`, `RULES`, `BLEEDING` |
 | `src/games/ef2/menus.rs` | `add`, `FONT`, `SMALL_FONT`, `CLICK_SOUND` |
+| `src/games/ef2/names.rs` | `FILES`, `SCREENS`, `CLASSES`, `CLIPS` |
+| `src/games/mod.rs` | `Files`, `Screens`, `Classes`, `Clips`, each with `NONE` |
 | `src/arena/script/adaption.rs` | `Adaption`, `Shield` |
 | `src/arena/mod.rs` | `command` calls `detect`, then `activate` unless the game plays elsewhere |
 | `src/movement.rs` | `Player::tick` reads `run_speed`, `walk_speed`, `jump_speed`, `crouch_jump` |

@@ -15,8 +15,9 @@ EF2's `Disk 1/Setup/Data/base` and `Disk 2/Setup/Data/base` both count without u
 
 Archives are sorted by file name, case-insensitively, and read in that order. Each file inside is
 entered under a normalised name (backslashes to slashes, lower case); a later archive replaces an
-earlier one's entry. Then every file under `loc/eng/` also answers to its plain name, unless a
-plain file of that name already exists.
+earlier one's entry. A game that declares a language folder (`Files::language`; Elite Force II's
+is `loc/eng/`) has every file under it also answer to its plain name, unless a plain file of that
+name already exists: `Assets::localise`, called once the game is activated (since #35).
 
 ### Data flow
 
@@ -28,7 +29,7 @@ flowchart LR
     P --> S["sort by file name (lower case)"]
     S --> Z["ZipArchive per pack"]
     Z --> E["entries: BTreeMap<br/>normalised name → (pack, index)<br/>later pack wins"]
-    E --> LC["localise: loc/eng/x → x<br/>(only if x is absent)"]
+    E --> LC["localise, if the game declares a language folder:<br/>loc/eng/x → x (only if x is absent)"]
     LC --> R["Assets::read(name) → bytes<br/>≤ 128 MiB"]
 ```
 
@@ -58,7 +59,7 @@ flowchart TD
 | `Assets::fingerprint` | SHA-256 of names, sizes and CRCs: the identity of the mounted data |
 | `Assets::save_fingerprints` | Alice saves: data identity independent of language packs |
 | `discovered_packs` | The bounded walk for raw disc layouts |
-| `localise` | `loc/eng/` aliases (English only for now) |
+| `Assets::localise` | The declared language folder's aliases (English only for now) |
 | `normalize` | Path normalisation |
 
 ## API Reference

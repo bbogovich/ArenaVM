@@ -36,7 +36,7 @@ flowchart LR
     A["Assets"] --> K{"kind"}
     K -->|map| M["export_map: world surfaces grouped by<br/>material; inline models as separate<br/>named nodes; placed props share one mesh;<br/>entities as empty nodes with extras"]
     K -->|model| D["export_model: TIKI → skinned mesh with<br/>joints and named animation clips (SKL/SKAN),<br/>or morph targets (TAN)"]
-    K -->|files| F["export_files: images → PNG;<br/>WAV, MP3, OGG copied; skips code/ and<br/>non-English loc/"]
+    K -->|files| F["export_files: images → PNG;<br/>WAV, MP3, OGG copied; skips code/ and the declared<br/>language folder's other languages"]
     M & D --> MAT["materials: base (diffuse) stage<br/>→ PBR; images once each"]
     M --> LM["lightmap atlas (overbright ×2)<br/>→ TEXCOORD_1, or lights with --lighting relight<br/>(KHR_lights_punctual)"]
     MAT & LM --> G["Glb::finish(roots, asset extras)"]

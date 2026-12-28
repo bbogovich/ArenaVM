@@ -53,6 +53,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
+| `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
 | `arena::script::adaption` | `src/arena/script/adaption.rs` | Learnt adaptive armour and the shield effect, as data a game's rules fill |
 | `games::ef2::controls` | `src/games/ef2/controls.rs` | EF2's commands and the keys they start with (keys assumed) |
@@ -66,7 +67,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 |---|---|---|---|
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
 | `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS) | — |
-| `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; `loc/eng/` aliases | — |
+| `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; a declared language folder's aliases | — |
 | `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |

@@ -2,18 +2,18 @@
 id: A-GEN-009
 title: Packaging and check tools
 status: active
-version: 0.4.8
-rev: 4
+version: 0.4.9
+rev: 5
 page: HOME
 slot: architecture
 order: 90
-hash: 9ff3d96a26bc
+hash: 46a58e1b99e0
 reverse_engineered: true
 ---
 
 P1: provides: the project's gate, `scripts/check.sh`: unit tests, the boundary and name checks and, where each game's data
   is found, its game checks; `scripts/check.sh alice`: every Alice check not listed as known to fail
-P2: provides: the boundary check, which fails on any shared file naming a game (`tools/check_boundaries.py`), and the name check, which fails on a new name of one game's data in shared code and
+P2: provides: the boundary check, which fails on any shared file naming a game (`tools/check_boundaries.py`), and the name check, which fails on any name of one game's data in shared code and
   compares only where all three games' data is found (`tools/check_names.py`)
 P3: provides: the macOS app builder (`tools/build_bundle.py`)
 P4: provides: the audit of what may be committed and the source packager (`tools/check_source.py`,
