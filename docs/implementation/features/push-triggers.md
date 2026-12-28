@@ -36,7 +36,7 @@ the drive keeps east of them.
    feet at `at` and that height, and returns a `Push`: `Throw(velocity)` toward the target, or
    `Blow(velocity)` along its angles. The arc's time is `sqrt(rise / (0.5 g))`, using the level's
    gravity when it has one.
-2. **The player.** In `run` (`src/arena/viewer.rs`), each frame, a throw replaces the player's
+2. **The player.** In `run` (`Game::move_player`, `src/arena/viewer/player.rs`), each frame, a throw replaces the player's
    velocity (through `Player::knockback`); a blow adds whatever the player's velocity lacks along
    it.
 3. **Characters.** `pushed_by_triggers` (`src/arena/script/acting.rs`), from `tick_all`, moves
@@ -57,7 +57,7 @@ the drive keeps east of them.
 | `src/arena/script/world.rs` | `Push`, `World::push_at`; `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts`; characters' 15-unit touch in `World::tick`; test `push_triggers_throw_toward_their_target_or_blow_along_their_angles` |
 | `src/arena/script/acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
 | `src/arena/actors/mod.rs` | `Actor::thrown` (not saved) |
-| `src/arena/viewer.rs` | `run`: the push applied to the player, none in a vehicle |
+| `src/arena/viewer/player.rs` | `run`: the push applied to the player, none in a vehicle |
 
 ## Why
 

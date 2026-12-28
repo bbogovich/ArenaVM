@@ -86,7 +86,7 @@ stateDiagram-v2
 | `src/arena/actors/rig.rs` | `When::Entry`, `When::Exit`; `sections` |
 | `src/arena/actors/mod.rs` | `Track::advance` (`Entry`; `Last` each cycle when looping), `Actor::pending` |
 | `src/arena/script/acting.rs` | `apply_event`: `shoot`, `ready`, `changemode`, `anim` |
-| `src/arena/viewer.rs` | `run`: the reload key calls `reload_view`; `ARENAVM_GIVE` (a list), `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/checks.rs` | `run`: the reload key calls `reload_view`; `ARENAVM_GIVE` (a list), `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
 
 ## Why
 

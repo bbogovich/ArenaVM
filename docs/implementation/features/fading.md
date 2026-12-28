@@ -42,7 +42,7 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME`; `World::fades`, `World::render_id`, `World::transforms`; `alpha`, `fadein`, `fadeout`, `fade`, `displayeffect` in `Binding::method`; fades in `World::tick` |
-| `src/arena/viewer.rs` | `level.scene.fades = level.world.fades()` before drawing |
+| `src/arena/viewer/draw.rs` | `level.scene.fades = level.world.fades()` before drawing |
 | `src/render.rs` | `Scene::fades`, `DrawContext::fade`; the fading branch in `draw_batch`; the opaque/transparent split in `Scene::draw` |
 | `src/render_fx.rs` | `filter_fade` (shared with Alice's skins) |
 

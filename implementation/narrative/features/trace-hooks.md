@@ -23,12 +23,12 @@ random numbers for a check.
 
 ## How
 
-1. **Actors.** `run` (`src/arena/viewer.rs`) reads `ARENAVM_TRACE_ACTORS` as seconds and, when
+1. **Actors.** `Checks` (`src/arena/viewer/checks.rs`) reads `ARENAVM_TRACE_ACTORS` as seconds and, when
    that long has passed since the last print, prints `acting::report(world, feet)`, whose lines
    since `37f91fa` include `Brain::behavior_name` (the behaviour and its arguments, `-` for none).
 2. **States.** `Context` (`src/arena/script/brain.rs`), as it enters a state, prints a `state`
    line when `ARENAVM_TRACE_STATES` is `all` or the character's targetname (any case).
-3. **Loops.** `run` keeps last frame's loop cues and compares them with this frame's; a cue that
+3. **Loops.** `Game::loop_sounds` keeps last frame's loop cues and compares them with this frame's; a cue that
    is new prints `loop`, one gone prints `loop end`.
 4. **Feet and held-up drives.** The `feet` line reads `World::frozen` and the arsenal's
    `immobile`; `Drive::tick` prints what `World::solid_at` finds 28 units ahead, from 8 to 80
@@ -40,7 +40,8 @@ random numbers for a check.
 
 | File | Symbols |
 |---|---|
-| `src/arena/viewer.rs` | `run`: `ARENAVM_TRACE_ACTORS`, the `loop` / `loop end` lines, the `frozen` / `immobile` feet suffix |
+| `src/arena/viewer/checks.rs` | `Checks::trace`: `ARENAVM_TRACE_ACTORS`, the feet line and its `frozen` / `immobile` suffix |
+| `src/arena/viewer/events.rs` | `Game::loop_sounds`: the `loop` / `loop end` lines |
 | `src/arena/script/acting.rs` | `report` (with the behaviour) |
 | `src/arena/script/brain.rs` | `Brain::behavior_name`; the `ARENAVM_TRACE_STATES` line |
 | `src/arena/drive.rs` | `Drive::tick`: the held-up line under `ARENAVM_TRACE_FEET`, the end on the player's death |

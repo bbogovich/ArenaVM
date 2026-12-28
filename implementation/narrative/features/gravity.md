@@ -18,7 +18,7 @@ Gravity paths, which pull the player, are a separate thing ([gravity paths](grav
 1. **The command.** `physicsvar` in `Binding::command` (`src/arena/script/world.rs`) checks its
    first argument without regard to case; for `gravity` it stores the second in
    `World::gravity`. Any other variable name is accepted and does nothing.
-2. **The player.** Each frame the game loop (`run`, `src/arena/viewer.rs`) copies
+2. **The player.** Each frame the game loop (`Game::move_player`, `src/arena/viewer/player.rs`) copies
    `World::gravity` to `Player::gravity` before the player moves. `Player` (`src/movement.rs`)
    falls by `gravity.unwrap_or(GRAVITY)`, so with none set nothing changes. The field is not
    serialised with the player (`#[serde(skip)]`); it comes from the world every frame.
@@ -32,7 +32,7 @@ Gravity paths, which pull the player, are a separate thing ([gravity paths](grav
 |---|---|
 | `src/arena/script/world.rs` | `World::gravity`; `physicsvar` in `Binding::command`; the dump line; `physicsvar` also in `LATER` (commands scripts expect to succeed) |
 | `src/movement.rs` | `Player::gravity` (`#[serde(skip)]`); the fall uses it over `GRAVITY` |
-| `src/arena/viewer.rs` | `run`: `player.gravity = level.world.gravity` each frame |
+| `src/arena/viewer/player.rs` | `run`: `player.gravity = level.world.gravity` each frame |
 | `src/arena/script/savestate.rs` | `Save::gravity`; `capture`, `apply` |
 
 ## Why

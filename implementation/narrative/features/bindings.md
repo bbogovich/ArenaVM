@@ -39,7 +39,7 @@ movement and look sticks are fixed to the left and right stick.
 |---|---|
 | `src/arena/bindings.rs` | `Bindings`, `PRIMARY`, `ALTERNATE`, `PAD`, `load`, `read_over_defaults` (since `e85bff1`), `read`, `write`, `save`, `set`, `held`, `pressed`, `axis`, `label` |
 | `src/arena/ui.rs` | `Ui::capture`, the controls-screen tables |
-| `src/arena/viewer.rs` | Uses bindings for movement, weapons, use, quick save and load, dump |
+| `src/arena/viewer/input.rs`, `src/arena/viewer/player.rs`, `src/arena/viewer/step.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/report.rs` | Uses bindings for movement, weapons, use, quick save and load, dump |
 | `src/input.rs`, `src/platform/mod.rs`, `macos/shim/lg_platform.m` | Input state and controllers |
 
 ## Why

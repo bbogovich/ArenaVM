@@ -63,7 +63,7 @@ flowchart TD
 | `src/arena/script/arsenal.rs` | `change_view_mode` turns night vision off |
 | `src/arena/script/savestate.rs` | `Save::night_vision` |
 | `src/arena/script/fx.rs` | `Shape::Quad` |
-| `src/arena/viewer.rs` | The key and `ARENAVM_NIGHTVISION` in `run`; full bright; the screen quad |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/draw.rs` | The key and `ARENAVM_NIGHTVISION` in `run`; full bright; the screen quad |
 | `src/render.rs` | `Scene::draw_effects` draws `Shape::Quad` |
 | `src/games/ef2/controls.rs` | `nightvision` in `DEFAULTS` (N, D Up) |
 

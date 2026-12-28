@@ -30,7 +30,7 @@ which visit to a hub level this is, or which branch of a mission was done.
 |---|---|
 | `src/arena/script/world.rs` | `World::vars`, `World::level_vars`, `World::game_vars`; the variable commands in `Binding::command`; `World::report` |
 | `src/arena/script/savestate.rs` | `Save::game_vars` (`#[serde(default)]`), `capture`, `apply` |
-| `src/arena/viewer.rs` | `Carry::from`, `Carry::apply` |
+| `src/arena/viewer/level.rs` | `Carry::from`, `Carry::apply` |
 | `src/arena/script/mod.rs` | `visit_check` carries `game_vars` between levels with `ARENAVM_VISIT_LEVELS` |
 
 ## Why

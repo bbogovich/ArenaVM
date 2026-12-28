@@ -55,7 +55,7 @@ too.
 | `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `draw_model`, `loading_screen`, `draw_screen`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `game_text` |
 | `src/games/ef2/menus.rs` | `add_to_controls`, `add_to_game_options`, fonts and click sound, declared as `Rules::add_to_menu`, `fonts`, `click_sound` |
 | `src/arena/ui_model.rs` | `View`, `Shown`: models in `RenderModel` widgets |
-| `src/arena/viewer.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`, `show_loading`; the words handed back, in `run` |
+| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`, `show_loading`; the words handed back, in `run` |
 
 ## Why
 

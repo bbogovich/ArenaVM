@@ -220,7 +220,7 @@ Since `5e4bff7` (driving `m4l1a`'s shuttle bay) push triggers and breakable brus
 
 | Entity | What happens | Where |
 |---|---|---|
-| `trigger_push`, `trigger_pushany` | `World::push_at(feet, height)` gives a `Push`: `Throw` toward the `target` (an arc topping out there with no `speed`, as Quake 3's jump pads; else straight at it), or `Blow` along the `angles`; speed 1000 without one (**assumed**); spawnflags not read. The game loop applies it to the player (`run`), `acting::pushed_by_triggers` to characters (`Actor::thrown`, not saved) | `world.rs`, `acting.rs`, `viewer.rs` |
+| `trigger_push`, `trigger_pushany` | `World::push_at(feet, height)` gives a `Push`: `Throw` toward the `target` (an arc topping out there with no `speed`, as Quake 3's jump pads; else straight at it), or `Blow` along the `angles`; speed 1000 without one (**assumed**); spawnflags not read. The game loop applies it to the player (`run`), `acting::pushed_by_triggers` to characters (`Actor::thrown`, not saved) | `world.rs`, `acting.rs`, `viewer/player.rs` |
 | `func_explodeobject`, `func_explodingwall` | Fired, or shot past their health: `World::break_apart` removes the brush, rebuilds collision and queues its `doexplosion` in `World::bursts`, played by `tick_all`. Debris, `dmg` and earthquake not done | `world.rs`, `acting.rs` |
 | Touch triggers flagged for characters (8) | A character sets one off with its whole body, 15 units round its origin (the player uses 22) | `World::tick` |
 

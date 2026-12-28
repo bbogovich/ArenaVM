@@ -36,7 +36,7 @@ answers ([player body and Use](player-body.md)). Since `d3a2029` using a charact
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::tick` (trigger volumes and use selection), `World::tick_puzzle`, `World::puzzle_progress` |
-| `src/arena/viewer.rs` | `using` / `holding` from the `+use` binding, `ARENAVM_USE` or `ARENAVM_DRIVE`; doors |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/player.rs` | `using` / `holding` from the `+use` binding, `ARENAVM_USE` or `ARENAVM_DRIVE`; doors |
 
 ## Why
 

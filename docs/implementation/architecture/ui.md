@@ -9,7 +9,7 @@ fonts, the string table, the HUD, the settings the menus change, and rebindable 
 | `src/arena/ui.rs` | `.urc` parsing (`Menu`, `Widget`), screen stack, drawing, widget commands, settings (`Settings`), string table, `.ritualfont` fonts, Windows-1252 text (`game_text`) |
 | `src/arena/ui_model.rs` | TIKI models in `RenderModel` widgets (`View`, `Shown`), since `07060d2` |
 | `src/arena/bindings.rs` | `Bindings`: each command's primary key, alternate key and controller button, saved per game |
-| `src/arena/viewer.rs` | The main menu loop (`main_menu`), controller navigation (`menu_pad`), menu sounds, save rows, and the console words the interface hands back |
+| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs` | The main menu loop (`main_menu`), controller navigation (`menu_pad`), menu sounds, save rows, and the console words the interface hands back |
 | `src/input.rs` (inherited) | Keyboard, mouse and controller state (`Input`) |
 
 Alice's menus are a separate, inherited system (`src/games/alice/menu.rs`, `src/games/alice/ui.rs`).
@@ -214,7 +214,7 @@ have. Used for every script, menu and string file.
 | `Bindings::held`, `pressed`, `axis`, `label`, `set`, `save`, `load` | `bindings.rs` | Queries and persistence |
 | `Bindings::read_over_defaults` | `bindings.rs` | A saved file laid over the defaults; new defaults give up keys the file uses (since `e85bff1`) |
 | `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
-| `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice` | `viewer.rs` | Menu loop outside a level |
+| `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice` | `viewer/menus.rs`, `viewer/saves.rs` | Menu loop outside a level |
 | `Ui::placed`, `moved`, `Ui::scripted` | `ui.rs` | `mwc_setposition` places and the moves from them (since `5fd1a84`); screens a script opened, over which captions aren't drawn |
 
 ## API Reference

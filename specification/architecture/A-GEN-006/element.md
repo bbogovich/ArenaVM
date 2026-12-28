@@ -2,17 +2,18 @@
 id: A-GEN-006
 title: Shared game loop of the Quake III family
 status: active
-version: 0.3.2
-rev: 0
+version: 0.4.6
+rev: 1
 page: HOME
 slot: architecture
 order: 60
-hash: 73b192ac86b1
+hash: 7d10ea65d343
 reverse_engineered: true
+refs: [A-GEN-001, A-GEN-003, A-GEN-004, A-GEN-005, A-GEN-007]
 ---
 
 P1: provides: the path for every game that isn't Alice: its commands and headless checks (`src/arena/mod.rs`) and the
-  game loop `viewer::run` (`src/arena/viewer.rs`)
+  game loop `viewer::run` (`src/arena/viewer.rs`, with the steps of a frame in `src/arena/viewer/`)
 P2: provides: the game's own menu and HUD files (`src/arena/ui.rs`, `src/arena/ui_model.rs`), key and controller
   bindings (`src/arena/bindings.rs`)
 P3: provides: drive routes that play a level through the real loop (`src/arena/drive.rs`) and crash reports

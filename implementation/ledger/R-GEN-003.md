@@ -4,7 +4,7 @@ title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
 date: 2026-12-28
-issue: 4
+issue: 18
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 4
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #18 | The game loop was broken into steps under src/arena/viewer/ without a change of behaviour: captures of three levels, three recorded routes and a save, quick load and level change as before; later moves pending | [Game loop (EF2 viewer)](../narrative/architecture/game-loop.md), [Testing](../narrative/testing.md), [Code map](../narrative/code-map.md) |
 | 0.4.5 | 2026-12-28 | partial | #4 | Alice's collision, movement and map code and checks moved without a change of play: gate and alice stage (200 checks) passed, 39 visit hashes equal, walk check 92 of 104; the recorded Elite Force II routes are still to be replayed on this move | [Testing](../narrative/testing.md), [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.3.2 | 2026-12-28 | partial | #31 | Alice collides and draws as before the fork: four collision rules and three drawing rules, read once when a world is built; 14 checks mended, two return to their pre-fork failure; 39 registry hashes equal to the pre-fork build; later moves pending | [Collision and movement](../narrative/architecture/collision-movement.md), [Materials and rendering](../narrative/architecture/rendering.md), [Testing](../narrative/testing.md) |
 | 0.3.2 | 2026-12-28 | partial | #3 | Alice's drawing moved without a change of pictures or registry hashes: captures of Alice and Elite Force maps identical before and after, gate and alice stage passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md) |

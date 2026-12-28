@@ -73,7 +73,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::zoom_fov`, `zoom_range`, `zoom_time`; `read_weapon`; `Arsenal::aiming`, `zoom_stage`, `zoom_stages`, `Arsenal::zoom_fov`, `step_zoom`, `end_zoom`; `tick_view` (ends the zoom when the hands change, hides them while zoomed) |
 | `src/arena/script/acting.rs` | `apply_event`: the hands' `setzoomstage` and `endzoom` |
-| `src/arena/viewer.rs` | `run`: `Arsenal::aiming` from `+aim`; `player_fovy` and the zoom's rate; `zoomhud` in `Ui::huds` |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/draw.rs`, `src/arena/viewer/hud.rs` | `run`: `Arsenal::aiming` from `+aim`; `player_fovy` and the zoom's rate; `zoomhud` in `Ui::huds` |
 | `src/arena/ui.rs` | `Ui::draw_menu` (full-screen HUDs over the world); the image loader's filter-blend images |
 
 ## Why

@@ -309,7 +309,7 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `Scene::draw_effects`, `effect_layers` | `render.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
 | `Scene::has_shader` | `render.rs` | Whether the game's shaders define a name (the view-mode tint) |
 | `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite, beam or (since `7d1539a`) `Quad` by its four corners, colour |
-| `player_fovy`, `lean_offset`, `lean_roll` (in `run`) | `arena/viewer.rs` | The player's vertical fov eased to a weapon's zoom; the leaned eye and the roll of the camera's up (since `cda5733`) |
+| `player_fovy`, `lean_offset`, `lean_roll` (`Game`) | `arena/viewer/` (`draw.rs`, `player.rs`, `step.rs`) | The player's vertical fov eased to a weapon's zoom; the leaned eye and the roll of the camera's up (since `cda5733`) |
 | `World::shown_view_mode`, `World::full_bright` | `arena/script/world.rs` | The view mode showing; whether it draws the world unlit at full brightness (since `7d1539a`) |
 | `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
 | `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |

@@ -68,7 +68,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/viewer.rs` | `run`: `lean`, `lean_offset`, `lean_roll`, `game_paused`, `pausehud`, `+holster`; `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2); `Presses` (`from_env`, `advance`, `pressed`, `held`) |
+| `src/arena/viewer/player.rs`, `src/arena/viewer/input.rs`, `src/arena/viewer/step.rs`, `src/arena/viewer/checks.rs` | `run`: `lean`, `lean_offset`, `lean_roll`, `game_paused`, `pausehud`, `+holster`; `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2); `Presses` (`from_env`, `advance`, `pressed`, `held`) |
 | `src/arena/script/arsenal.rs` | `Arsenal::holstered`, `Arsenal::choose`; `holster` in `player_command`; `tick_view`; `pull_trigger` |
 | `src/collision.rs` | `World::shot_sweep`, which cuts the lean short at walls |
 

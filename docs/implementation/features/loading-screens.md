@@ -19,7 +19,7 @@ change and when a save is loaded. Before, levels loaded behind a black screen an
     - plain `loading`.
 
     The first that `Ui::menu` finds wins.
-2. **Showing it.** `show_loading` in `viewer.rs` clears to black, draws that screen alone
+2. **Showing it.** `show_loading` in `viewer/level.rs` clears to black, draws that screen alone
    (`Ui::draw_screen`) and ends the frame, so it is on screen while `load_level` runs. It is
    called before each of the four `load_level` calls in `run`: the first level, a save loaded
    during play (a load screen or quick load), a save chosen on the main menu after leaving a
@@ -41,7 +41,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/ui.rs` | `Ui::loading_screen`, `Ui::draw_screen` |
-| `src/arena/viewer.rs` | `show_loading`; its four calls in `run` |
+| `src/arena/viewer/level.rs`, `src/arena/viewer/startup.rs`, `src/arena/viewer/saves.rs` | `show_loading`; its four calls in `run` |
 
 ## Why
 

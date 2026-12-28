@@ -107,7 +107,7 @@ flowchart TD
 | `src/arena/script/brain.rs` | `fire` (calls `fx::weapon_fire`) |
 | `src/arena/script/world.rs` | `World::fx` |
 | `src/render.rs` | `Scene::draw_effects`, `Scene::effect_layers`, `Scene::has_shader` |
-| `src/arena/viewer.rs` | `run`: effects drawn in the world and over the hands; lines and balls only for what nothing shows |
+| `src/arena/viewer/draw.rs` | `run`: effects drawn in the world and over the hands; lines and balls only for what nothing shows |
 
 ## Why
 

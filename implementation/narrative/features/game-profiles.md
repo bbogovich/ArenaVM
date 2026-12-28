@@ -97,7 +97,7 @@ belongs on:
 | `src/arena/mod.rs` | `command` calls `detect`, then `activate` unless the game plays elsewhere |
 | `src/movement.rs` | `Player::tick` reads `run_speed`, `walk_speed`, `jump_speed`, `crouch_jump` |
 | `src/collision.rs` | `World::from_bsp` starts `body_height` at `profile.body`; `crouched` |
-| `src/arena/viewer.rs` | Crouch, eye, `hard_landing` |
+| `src/arena/viewer/player.rs` | Crouch, eye, `hard_landing` |
 
 ## Why
 

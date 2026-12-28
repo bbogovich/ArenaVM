@@ -35,7 +35,7 @@ played.
 
 1. **Clip loops.** `acting::apply_event` puts a clip's `loopsound` in `World::clip_loops`
    (entity → path) and notes the clip on the actor; `end_clip_loop`, from `tick_all`, removes it
-   once that clip is left or has ended. In `run` (`src/arena/viewer.rs`) each frame turns script
+   once that clip is left or has ended. In `run` (`Game::loop_sounds`, `src/arena/viewer/events.rs`) each frame turns script
    loops (voice `1000 + entity`) and clip loops (`CLIP_LOOP_IDS + entity`, from 1,000,000) into
    `LoopCue`s, so one entity can have both. `fx::event_sound` resolves the event's file through
    the model's aliases; a projectile or explosion has nothing to keep a loop going and plays it
@@ -60,7 +60,7 @@ played.
 | `src/arena/script/world.rs` | `World::clip_loops` (not saved) |
 | `src/arena/script/fx.rs` | `event_sound`; one-shot loopsounds for projectiles and explosions |
 | `src/arena/script/arsenal.rs` | `Arsenal::item_slot`, `work_puzzle`, `PlayerWeapon::type_name` (`typeName`); test `a_puzzle_finds_its_item_by_kind_and_prefers_the_one_in_hand` |
-| `src/arena/viewer.rs` | `run`: `work_puzzle`; clip loops as `LoopCue`s (`CLIP_LOOP_IDS`); the `loop` / `loop end` trace |
+| `src/arena/viewer/events.rs`, `src/arena/viewer/step.rs` | `run`: `work_puzzle`; clip loops as `LoopCue`s (`CLIP_LOOP_IDS`); the `loop` / `loop end` trace |
 
 ## Why
 

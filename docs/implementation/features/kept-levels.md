@@ -64,7 +64,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/viewer.rs` | `run`: `kept`, `keep_left`; `return_to`; `capture`; `write_save` (writes `kept`) |
+| `src/arena/viewer/level.rs`, `src/arena/viewer/saves.rs` | `run`: `kept`, `keep_left`; `return_to`; `capture`; `write_save` (writes `kept`) |
 | `src/arena/script/world.rs` | `World::no_intermission` (the `nointermission` command); the `map` command in `Binding::command` |
 | `src/arena/script/savestate.rs` | `Save::kept`, `no_intermission`, `start_threads`; `capture`, `apply` |
 

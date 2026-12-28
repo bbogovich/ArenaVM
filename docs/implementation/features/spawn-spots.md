@@ -44,7 +44,7 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::arrive`, `World::fire`/`fire_one` (`spawnspot`, `map$spot`), the `spawnspot` command in `Binding::method`, `World::start_threads` |
-| `src/arena/viewer.rs` | `Level::arrival`, `load_level`, `start`, `arrive_at`; `--map name$spot` |
+| `src/arena/viewer/level.rs`, `src/arena/viewer/startup.rs`, `src/arena/viewer/events.rs` | `Level::arrival`, `load_level`, `start`, `arrive_at`; `--map name$spot` |
 | `src/arena/script/savestate.rs` | `apply` clears queued start threads |
 | `src/arena/script/mod.rs` | `check`, `save_check`, `visit_check`/`visit_level` arrive through `World::arrive` |
 

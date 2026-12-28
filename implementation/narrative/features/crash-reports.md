@@ -16,7 +16,7 @@ test in `m2l2` at 99.8 s ended with "min > max" in an `f32` clamp and nothing el
 
 ## How
 
-1. **The hook.** `run` (`src/arena/viewer.rs`) calls `crash::install` before the first level
+1. **The hook.** `run` (`Game::start`, `src/arena/viewer/startup.rs`) calls `crash::install` before the first level
    loads; the headless checks and `--arena-sweep` return before it, so only the real loop has
    it. The hook takes the default panic hook and sets its own, which:
     - captures a backtrace (`Backtrace::force_capture`, whatever `RUST_BACKTRACE` says);
@@ -61,7 +61,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/crash.rs` | `install`, `keep`, `write`; the kept state (`STATE`) |
-| `src/arena/viewer.rs` | `run`: `crash::install`, `ARENAVM_CRASH_AT` (`crash_at`), the state kept each second (`kept_at`), the frame time clamped (`real_dt`, `raw_ms`) |
+| `src/arena/viewer/startup.rs`, `src/arena/viewer/report.rs`, `src/arena/viewer/input.rs` | `run`: `crash::install`, `ARENAVM_CRASH_AT` (`crash_at`), the state kept each second (`kept_at`), the frame time clamped (`real_dt`, `raw_ms`) |
 | `src/arena/actors/mod.rs` | `turn_towards` (no negative or NaN step) |
 | `src/arena/script/savestate.rs` | `home` (where the report goes) |
 

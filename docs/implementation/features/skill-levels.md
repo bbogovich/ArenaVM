@@ -50,7 +50,7 @@ flowchart LR
 | `src/arena/script/mod.rs` | `start_level` (Normal for checks) |
 | `src/arena/ui.rs` | `SETTING_DEFAULTS` (`skill 1`), `Settings::number` |
 | `src/arena/gameplay.rs` | `Gameplay::object`, `Object::number`; `Gameplay::add` (public for the test) |
-| `src/arena/viewer.rs` | `run`: `set_skill` each frame |
+| `src/arena/viewer/step.rs` | `run`: `set_skill` each frame |
 
 ## Why
 

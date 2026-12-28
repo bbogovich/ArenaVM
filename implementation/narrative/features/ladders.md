@@ -25,7 +25,7 @@ up. Jump lets go and pushes the player back off the ladder.
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::on_ladder` |
-| `src/arena/viewer.rs` | Ladder handling in `run`, `LADDER_SPEED`, `ladder_release` |
+| `src/arena/viewer/player.rs` | Ladder handling in `run`, `LADDER_SPEED`, `ladder_release` |
 | `src/movement.rs` | `Player::ladder`, ladder branches in `Player::tick` |
 | `src/arena/script/mod.rs` | `path_check` `climb` mode |
 

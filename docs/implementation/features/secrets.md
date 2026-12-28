@@ -70,7 +70,7 @@ flowchart LR
 | `src/arena/script/mod.rs` | `start_level` sets `World::map_name` |
 | `src/arena/script/savestate.rs` | `Save::secrets`, `Save::secret_areas` (`#[serde(default)]`, so older saves load) |
 | `src/arena/ui.rs` | `Condition` (`read`, `holds`), `Widget::shown_if`, `disabled_if`, `disabled_fg`; `Settings::add_secrets`, `SECRETS_TAKEN`; the setting-linked label; `buttons` skips hidden and greyed widgets; `Stats::secrets_found`, `secrets_total` |
-| `src/arena/viewer.rs` | `Carry::secrets`; `ui.settings.add_secrets` and the secret stats each frame |
+| `src/arena/viewer/level.rs`, `src/arena/viewer/hud.rs` | `Carry::secrets`; `ui.settings.add_secrets` and the secret stats each frame |
 
 ## Why
 

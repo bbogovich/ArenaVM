@@ -111,7 +111,7 @@ flowchart TD
 | `src/arena/bindings.rs` | `Bindings::default`, `load`, `read_over_defaults`, `read`; test `an_old_file_keeps_its_keys_over_a_new_default` |
 | `src/arena/ui.rs` | `exec defaultcontrols` in `Ui::run` |
 | `src/input.rs` | `PAD_BUTTONS`, `valid_binding` |
-| `src/arena/viewer.rs` | `menu_pad`; the commands play reads |
+| `src/arena/viewer/menus.rs` | `menu_pad`; the commands play reads |
 
 Player-facing description: `docs/games/ef2/CONTROLS.md` and the controls table in `ARENAVM.md`
 on the `arenavm` branch.

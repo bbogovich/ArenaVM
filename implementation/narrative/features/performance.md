@@ -96,7 +96,7 @@ flowchart TD
 |---|---|
 | `src/render.rs` | `DrawStats::draws`, `DrawStats::cluster`; the widened bounds (`widen`) and `can_cull` in `draw_batch`; stats summed in `Scene::draw` |
 | `src/materials.rs` | `Deform::reach` |
-| `src/arena/viewer.rs` | `frame_ms`, `trace_frame` and the `frame …` line in `run`; `Facts::frame_ms`; the header line of `state_report` |
+| `src/arena/viewer/report.rs`, `src/arena/viewer/draw.rs` | `frame_ms`, `trace_frame` and the `frame …` line in `run`; `Facts::frame_ms`; the header line of `state_report` |
 | `vendor/macroquad/src/quad_gl.rs` | `FlushBuffers`, `QuadGl::flush_buffers`, `frame_flushes`, `flush_indices`; `QuadGl::draw` |
 | `vendor/macroquad/src/lib.rs` | `frame_flushes` reset in `end_frame` |
 | `vendor/macroquad/Cargo.toml` | Header comment recording the change |

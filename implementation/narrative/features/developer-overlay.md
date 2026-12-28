@@ -39,7 +39,7 @@ with the frame time split into simulation, world and interface; see
 
 | File | Symbols |
 |---|---|
-| `src/arena/viewer.rs` | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`); `ARENAVM_TRACE_FRAME`; the F1, F2, F6, T, backquote and bracket keys in `run` |
+| `src/arena/viewer/report.rs` | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`); `ARENAVM_TRACE_FRAME`; the F1, F2, F6, T, backquote and bracket keys in `run` |
 | `src/arena/script/world.rs` | `World::report` |
 | `src/render.rs` | `DrawStats` (`draws`, `cluster` since `c5d0a79`) |
 | `src/arena/script/vm.rs` | `Vm::describe` |

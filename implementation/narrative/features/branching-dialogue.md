@@ -57,7 +57,7 @@ sequenceDiagram
 |---|---|
 | `src/arena/script/world.rs` | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose`, `World::run_thread`; `branchdialog` in `Binding::method` |
 | `src/arena/ui.rs` | `Ui::push_choice`; `Widget::server_thread` |
-| `src/arena/viewer.rs` | Showing the screen or answering with `ARENAVM_CHOICE`; `serverthreadtorun` |
+| `src/arena/viewer/events.rs`, `src/arena/viewer/menus.rs` | Showing the screen or answering with `ARENAVM_CHOICE`; `serverthreadtorun` |
 | `src/arena/script/mod.rs` | `visit_level` answers choices |
 
 ## Why

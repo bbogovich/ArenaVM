@@ -34,7 +34,7 @@ decide.
 
 ## How
 
-1. **The player's push.** Each frame the game loop (`run`, `src/arena/viewer.rs`) stores the
+1. **The player's push.** Each frame the game loop (`Game::move_player`, `src/arena/viewer/player.rs`) stores the
    player's walking input, at most length 1, in `World::player_push` (zero in a
    [turret](turrets.md)).
 2. **Who gives way.** After the characters' own frame, `push_aside`
@@ -58,7 +58,7 @@ decide.
 | `src/arena/script/acting.rs` | `push_aside` (called from `tick_all`); `pushable` in the character commands |
 | `src/arena/actors/mod.rs` | `Actor::pushable` (true by default) |
 | `src/arena/script/world.rs` | `World::player_push` |
-| `src/arena/viewer.rs` | `run`: `player_push` from the walking input |
+| `src/arena/viewer/player.rs` | `run`: `player_push` from the walking input |
 | `src/arena/script/savestate.rs` | `ActorState::pushable` (`#[serde(default = "pushable")]`) |
 
 ## Why

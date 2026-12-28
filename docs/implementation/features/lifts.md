@@ -33,7 +33,7 @@ rates.
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::solid_places`, `World::carried`; `World::carry_riders` for characters (since `3947729`) |
-| `src/arena/viewer.rs` | The carry step in `run` |
+| `src/arena/viewer/step.rs` | The carry step in `run` |
 | `src/collision.rs` | `Collider::translated`, `Collider::contains` |
 
 ## Why

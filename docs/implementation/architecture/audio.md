@@ -136,7 +136,7 @@ scan](../features/clip-sounds.md).
 | `fx::sound_event`, `fx::alias`, `fx::burst` | `arena/script/fx.rs` | Clip sounds; alias with numbered variants; an explosion's sounds |
 | `Audio::loops`, `LoopCue` | `audio.rs` | Looping, positioned voices, given the full list each frame (inherited; used for script loops since `360c147`) |
 | `World::loops` | `arena/script/world.rs` | Sounds entities loop until stopped |
-| `World::clip_loops`, `CLIP_LOOP_IDS` | `arena/script/world.rs`, `arena/viewer.rs` | Clips' own loops, for as long as the clip plays (since `6eead51`) |
+| `World::clip_loops`, `CLIP_LOOP_IDS` | `arena/script/world.rs`, `arena/viewer/events.rs` | Clips' own loops, for as long as the clip plays (since `6eead51`) |
 | `fx::event_sound`, `acting::end_clip_loop` | `arena/script/fx.rs`, `arena/script/acting.rs` | A `sound`/`loopsound` event's file; a clip loop ended with its clip (since `6eead51`) |
 
 ## API Reference

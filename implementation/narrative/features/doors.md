@@ -59,7 +59,7 @@ car.
 |---|---|
 | `src/arena/movers.rs` | `Door`, `DOOR_AUTO_OPEN` (64), `DOOR_TOGGLE` (32, since `4fb4bb2`), `door_wait`, `Movers::load` (bounds from the collider since `ad05f01`), `near`, `travel`, `direction` |
 | `src/arena/script/world.rs` | `World::new` (`notsolid` and `hide` keys); `World::fire` (linked leaves); `Event::OpenDoor` |
-| `src/arena/viewer.rs` | `run`: doors wanted by Use, a script or approach; blocked doors stop |
+| `src/arena/viewer/step.rs` | `run`: doors wanted by Use, a script or approach; blocked doors stop |
 
 ## Why
 

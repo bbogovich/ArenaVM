@@ -52,7 +52,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `beam_shader`, `Ent::beam`, `World::beams`, `TRANSPORT_TIME`; `displayeffect` in `Binding::method` |
-| `src/arena/viewer.rs` | `prepare_beam` and `scene.beams` in `run` |
+| `src/arena/viewer/draw.rs` | `prepare_beam` and `scene.beams` in `run` |
 | `src/arena/script/acting.rs` | `carry_weapon` (the holder's opacity, since `082c2ca`); `tick_all` (the weapon removed with its holder); test `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
 | `src/render.rs` | `Scene::beams`, `Scene::beam_layers`, `Scene::prepare_beam`, `Layer::share`; the beam drawing in `Scene::draw` |
 

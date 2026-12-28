@@ -59,7 +59,7 @@ flowchart TD
 | `src/arena/actors/mod.rs` | `Track::advance` |
 | `src/arena/script/acting.rs` | `apply_event`: `sound`, `loopsound` |
 | `src/arena/script/arsenal.rs` | `Round::explosion`, `read_round`, `tick_flying` |
-| `src/arena/viewer.rs` | `ARENAVM_TRACE_SOUND` in `run` |
+| `src/arena/viewer/events.rs`, `src/arena/viewer/checks.rs` | `ARENAVM_TRACE_SOUND` in `run` |
 
 ## Why
 

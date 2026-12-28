@@ -66,7 +66,7 @@ flowchart TD
 | `src/arena/script/world.rs` | `World::view_modes`, `World::view_mode`, `Ent::view_mode`, `World::render_id`, `World::shown_view_mode` (since `7d1539a`); `addavailableviewmode`, `removeavailableviewmode`, `clearavailableviewmodes`, `viewmode` in `Binding::method` |
 | `src/arena/script/acting.rs` | `apply_event`: `changemode` for the hands |
 | `src/render.rs` | `Scene::has_shader` |
-| `src/arena/viewer.rs` | The tint in `run`; `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
+| `src/arena/viewer/draw.rs`, `src/arena/viewer/checks.rs` | The tint in `run`; `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |
 | `src/arena/script/fx.rs` | `Shape::Quad` (the tint since `7d1539a`) |
 
 ## Why

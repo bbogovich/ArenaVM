@@ -39,7 +39,7 @@ Before, `useentity` was an unknown command: `m6-exterior`'s stage 2 starts with
 2. **Getting in.** The weapon held is noted (`held_before`); the `setweapon` weapon is given as a
    pickup would give it and selected, and its name noted (`given`). `World::vehicle` holds the
    result.
-3. **Each frame.** The game loop (`run`, `src/arena/viewer.rs`) zeroes the walking input while in
+3. **Each frame.** The game loop (`Game::move_player`, `src/arena/viewer/player.rs`) zeroes the walking input while in
    a vehicle, puts the player's feet one eye height below the vehicle's origin (so the eye is at
    the origin) with no velocity, and after the camera turns clamps it with
    `Vehicle::clamp_view`: yaw kept within the limit either side of the vehicle's `angle`,
@@ -76,7 +76,7 @@ flowchart TD
 | `src/arena/script/vehicle.rs` (new in `7f46d71`) | `Vehicle` (`ent`, `yaw`, `yaw_limit`, `pitch_limit`, `weapon`, `locked`, `held_before`, `given`, `no_inventory` since `1380a29`); `Vehicle::from_tiki`, `clamp_view`, `turned` (`1380a29`) |
 | `src/arena/script/arsenal.rs` | `useentity` in `player_command` |
 | `src/arena/script/world.rs` | `World::vehicle`, `World::leave_vehicle`, `World::player_switch_weapon` (`1380a29`); `lock` and `unlock` on the vehicle in `Binding::command`; the dump line |
-| `src/arena/viewer.rs` | `run`: no walking in a vehicle, Use to get out, the eye at the origin, the view clamped and the vehicle's rotation set from it; the weapon keys through `player_switch_weapon` |
+| `src/arena/viewer/player.rs`, `src/arena/viewer/step.rs` | `run`: no walking in a vehicle, Use to get out, the eye at the origin, the view clamped and the vehicle's rotation set from it; the weapon keys through `player_switch_weapon` |
 | `src/arena/script/savestate.rs` | `Save::vehicle`; `capture`, `apply` |
 
 ## Why

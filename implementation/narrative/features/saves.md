@@ -77,7 +77,7 @@ back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
 | `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars` |
 | `src/arena/script/acting.rs` | `World::create_cinematic`, `World::read_cinematic` (since `9060cfa`) |
-| `src/arena/viewer.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
+| `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
 | `src/arena/drive.rs` | `Step::Save`, `Controls::save` |
 
 ## Why

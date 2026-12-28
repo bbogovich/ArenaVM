@@ -28,7 +28,7 @@ The prologue's skip button was not checked.
    `since` counted from the later of the place's time and the menu's opening; others move from
    their own rectangle since the menu opened. Each `mwc_moveto` takes the widget from where the
    last left it over its time; a move of no time jumps.
-3. **Captions.** `run` (`src/arena/viewer.rs`) draws the subtitles only when no menu on the stack
+3. **Captions.** `run` (`Game::draw_interface`, `src/arena/viewer/hud.rs`) draws the subtitles only when no menu on the stack
    is one a level script opened (`Ui::scripted`).
 
 ## Where
@@ -36,7 +36,7 @@ The prologue's skip button was not checked.
 | File | Symbols |
 |---|---|
 | `src/arena/ui.rs` | `Ui::placed`, `mwc_setposition` in `Ui::run`, `moved(w, start, since)`, `Ui::scripted`; test `a_widget_set_somewhere_moves_on_from_there` |
-| `src/arena/viewer.rs` | `run`: `subtitles.draw` skipped while a script-opened screen is up |
+| `src/arena/viewer/hud.rs` | `run`: `subtitles.draw` skipped while a script-opened screen is up |
 
 ## Why
 

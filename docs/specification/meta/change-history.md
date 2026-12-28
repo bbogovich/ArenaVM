@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.4.6 | 2026-12-28 | `HOME` | as built (#18): the game loop split into src/arena/viewer/ |
 | 0.4.5 | 2026-12-28 | `HOME` | as built (#4): no shared file names a game, so the boundary check holds no list |
 | 0.4.4 | 2026-12-28 | `HOME` | A-GEN-004 names the collision rules a game declares (as built, #31) |
 | 0.4.3 | 2026-12-28 | `HOME` | Rendering architecture as built: each game declares how its world is drawn (#3) |

@@ -91,7 +91,7 @@ flowchart TD
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::scanner` (`hasscanner` in `read_weapon`), `SCAN_RANGE`, `scan_target`, `trace` (the hit margins) |
 | `src/arena/script/world.rs` | `World::scanned`, `tick_puzzle`, `puzzle_open`, `puzzle_shows_timer`, `puzzle_progress`, `scan_lines`, `trigger_spots` (open puzzles); `Ent::size`; `puzzleobject_*`, `setsize`, `archetype`, `getmins`/`getmaxs` in `Binding::method` |
 | `src/arena/script/acting.rs` | `World::damage_bounds_of` (a solid prop's collider) |
-| `src/arena/viewer.rs` | `run`: `World::scanned` set each frame; the captions; the progress bar |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/hud.rs` | `run`: `World::scanned` set each frame; the captions; the progress bar |
 | `src/arena/script/mod.rs` | `visit_level`: open puzzles visited |
 
 ## Why

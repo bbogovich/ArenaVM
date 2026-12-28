@@ -50,7 +50,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/world.rs` | `View`, `Fade`, `CameraRig`, `World::view`, `World::fade`, `World::letterbox`, `World::active_camera`, `parse_camera_path`, `chain_nodes`; `cuecamera`, `cueplayer`, `letterbox`, `clearletterbox`, `cam_fadeout`, `cam_fadein` in `Binding::command`; `$cam.load`, `follow`, `cut`, `fov`, `interpolatefov` in `Binding::method` |
 | `src/arena/actors/cin.rs` | `.kfc` camera paths for cinematics |
-| `src/arena/viewer.rs` | The fov conversion, `ARENAVM_TRACE_VIEW`, letterbox and fade drawing in `run` |
+| `src/arena/viewer/draw.rs` | The fov conversion, `ARENAVM_TRACE_VIEW`, letterbox and fade drawing in `run` |
 
 ## Why
 

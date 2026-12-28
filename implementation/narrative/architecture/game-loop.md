@@ -8,7 +8,20 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 
 | File | Role |
 |---|---|
-| `src/arena/viewer.rs` | `run` (the loop), `load_level`, `show_loading`, the main menu, saves glue, overlay and dump, frame counters, `sweep` and `walk_check` |
+| `src/arena/viewer.rs` | `run` (the loop: one call per step of a frame), `config`, and what the steps share: `Game`, `Hands`, `Stance`, `Travel`, `Sounds`, `Screen`, `Frame`, `Camera` |
+| `src/arena/viewer/startup.rs` | `Game::start`: arguments, settings, menus, the first level or a save |
+| `src/arena/viewer/level.rs` | `Level`, `load_level`, `show_loading`, `Carry`, the level change |
+| `src/arena/viewer/input.rs` | Frame time, pause, Esc, the view turned by mouse, stick and keys |
+| `src/arena/viewer/player.rs` | The drive's step, the player's movement and lean, landing and pain sounds |
+| `src/arena/viewer/step.rs` | Use and traces, aim, weapons, the script world's tick, doors, teleporters |
+| `src/arena/viewer/events.rs` | World events (sound, dialogue, music, doors), conversation choices, death, sound loops |
+| `src/arena/viewer/menus.rs` | Main menu, controller navigation, menu sounds, the words the interface hands back |
+| `src/arena/viewer/saves.rs` | Writing, loading and restoring saves and kept levels |
+| `src/arena/viewer/draw.rs` | The camera for the frame and the drawing of the world |
+| `src/arena/viewer/hud.rs` | The interface, `Subtitles` |
+| `src/arena/viewer/report.rs` | Developer keys, overlay and dump, the end of a frame |
+| `src/arena/viewer/checks.rs` | `Checks`: every `ARENAVM_*` hook the loop reads, and `Presses` |
+| `src/arena/viewer/sweep.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `src/arena/movers.rs` | Doors and other brush entities from the map's keys; teleporters and level exits |
 | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the loop (since `425d449`) |
 | `src/arena/crash.rs` | The panic hook: crash reports from the loop (since `22fdee4`) |
@@ -18,7 +31,13 @@ Alice does not use this loop; it keeps Looking Glass's (`src/games/alice/viewer.
 
 **Items.** Realizes A-GEN-006; implements R-EF2-003 (C2, C6, C7, C9).
 
-**Known debt.** The loop is one very long function (#18).
+**A frame.** `run` calls these in order, each a method of `Game`; where this page says that
+`run` does something, it is one of these steps: `begin_frame`, `menu_keys`, `turn_view`,
+`drive_step`, `move_player`, `lean`, `use_and_traces`, `use_held`, `aim_view`, `work_weapons`,
+`tick_world`, `handle_events`, `follow_scripts`, `interface_words`, `save_and_load`,
+`leave_to_menu`, `work_doors`, `loop_sounds`, `touch_triggers`, `developer_keys`, `change_level`,
+then `shot`, `draw_world`, `draw_interface`, `end_frame`. The order is part of the behaviour:
+recorded drive routes depend on it, and on the order of random-number draws.
 
 ## Architecture Overview
 
@@ -268,42 +287,44 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 |---|---|---|
 | `run` | `viewer.rs` | The loop (async; macroquad) |
 | `config` | `viewer.rs` | Window configuration (title `ArenaVM <version>`) |
-| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival; `apply_collision` also runs before `acting::tick` when anything moved (since `c8c725d`); `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
-| `night_vision_at` | `viewer.rs` (in `run`) | `ARENAVM_NIGHTVISION`: the time of play at which night vision is switched on, once (since `7d1539a`) |
+| `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer/level.rs` | Per-map state; where the player arrived; the camera at arrival; `apply_collision` also runs before `acting::tick` when anything moved (since `c8c725d`); `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
+| `night_vision_at` | `viewer/checks.rs`, `viewer/step.rs` | `ARENAVM_NIGHTVISION`: the time of play at which night vision is switched on, once (since `7d1539a`) |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
 | `crate::render::save_capture` | `src/render.rs` | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
-| `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
-| `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
-| `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
-| `kept`, `keep_left`, `return_to` | `viewer.rs` (in `run`) | Levels left by a script level change, kept by map; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
-| `drive_save`, `ARENAVM_LOAD` | `viewer.rs` (in `run`) | A drive's `save` step, taken where saves are made; a save to start from (since `c0ccc52`) |
-| `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
-| `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer.rs` | Overlay and dump, with the frame counters |
-| `show_loading` | `viewer.rs` | A level's loading screen for one frame before it loads |
-| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer.rs` | Menus outside a level; developer map list |
-| `sweep`, `walk_check` | `viewer.rs` | `--arena-sweep`, `--arena-walk-check` |
-| `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer.rs` | Climb speed (a guess); stick turn rates in radians a second |
-| `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |
-| `game_paused`, `lean`, `lean_offset`, `lean_roll`, `player_fovy` | `viewer.rs` (in `run`) | The pause command's state; the lean and what it does to the view; the player's vertical fov, eased to the weapon's zoom (since `cda5733`) |
-| `Presses` (`from_env`, `advance`, `pressed`, `held`) | `viewer.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`) |
+| `Carry` | `viewer/level.rs` | What travels between levels; `secrets` since `1bedc2a` |
+| `Subtitles`, `PlayerVoice` | `viewer/hud.rs`, `viewer/player.rs` | Spoken lines as text; the player's own pain and landing sounds |
+| `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer/saves.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
+| `kept`, `keep_left`, `return_to` | `viewer/saves.rs`, `viewer/level.rs` | Levels left by a script level change, kept by map; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
+| `drive_save`, `ARENAVM_LOAD` | `viewer/player.rs`, `viewer/saves.rs`, `viewer/checks.rs` | A drive's `save` step, taken where saves are made; a save to start from (since `c0ccc52`) |
+| `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer/startup.rs`, `viewer/report.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
+| `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer/report.rs` | Overlay and dump, with the frame counters |
+| `show_loading` | `viewer/level.rs` | A level's loading screen for one frame before it loads |
+| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menus outside a level; developer map list |
+| `sweep`, `walk_check` | `viewer/sweep.rs` | `--arena-sweep`, `--arena-walk-check` |
+| `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer/player.rs`, `viewer/input.rs` | Climb speed (a guess); stick turn rates in radians a second |
+| `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer/player.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |
+| `game_paused`, `lean`, `lean_offset`, `lean_roll`, `player_fovy` | `viewer.rs` (`Game`, `Stance`) | The pause command's state; the lean and what it does to the view; the player's vertical fov, eased to the weapon's zoom (since `cda5733`) |
+| `Presses` (`from_env`, `advance`, `pressed`, `held`) | `viewer/checks.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`) |
 | `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`); the `aim <targetname>` step (`World::aim_centre`, since `3d8aa2a`) and the view kept on its target (`Drive::tracking`, since `aa96a4e`) |
-| `drive_done_at` | `viewer.rs` (in `run`) | When the drive finished; with `--frames`, the run ends 4 s later |
+| `drive_done_at` | `viewer/checks.rs`, `viewer/player.rs` | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
 | `DOOR_TOGGLE` (32), `door_wait` | `movers.rs` | Doors that wait for a script to close them (inferred); a door's open time (since `4fb4bb2`) |
-| `player.gravity`, `World::vehicle`, `World::player_push` | `viewer.rs` (in `run`) | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`), its model turned with the view and the weapon keys through `World::player_switch_weapon` (since `1380a29`); the walking input for pushing characters (since `7eb72a5`) |
-| `World::push_at`, `Push` | `viewer.rs` (in `run`), `script/world.rs` | Push triggers on the player (since `5e4bff7`) |
-| `CLIP_LOOP_IDS`; `ARENAVM_TRACE_ACTORS` in `run` | `viewer.rs` | Clips' loop voices (since `6eead51`); characters traced near the player (since `37f91fa`) |
+| `player.gravity`, `World::vehicle`, `World::player_push` | `viewer/player.rs`, `viewer/step.rs` | The level's gravity handed to the player (since `ee84af6`); the vehicle the player is in, its view limits and getting out (since `7f46d71`), its model turned with the view and the weapon keys through `World::player_switch_weapon` (since `1380a29`); the walking input for pushing characters (since `7eb72a5`) |
+| `World::push_at`, `Push` | `viewer/player.rs`, `script/world.rs` | Push triggers on the player (since `5e4bff7`) |
+| `CLIP_LOOP_IDS`; `ARENAVM_TRACE_ACTORS` in `run` | `viewer/events.rs`, `viewer/report.rs` | Clips' loop voices (since `6eead51`); characters traced near the player (since `37f91fa`) |
 
 ## API Reference
 
 ```rust
-// viewer.rs
+// viewer.rs (walk_check is re-exported from viewer/sweep.rs)
 pub fn config() -> macroquad::conf::Conf;
 pub async fn run(assets: Assets, args: Args) -> Result<()>;
 pub fn walk_check(assets: &mut Assets) -> Result<()>;
+// viewer/player.rs
 const LEAN_DISTANCE: f32 = 24.;   // units; assumed (cda5733)
 const LEAN_ANGLE: f32 = 12.;      // degrees; assumed
 const LEAN_TIME: f32 = 0.2;       // seconds to full lean; assumed
+// viewer/checks.rs
 struct Presses { clock: f32, list: Vec<(f32, String, f32)>, pressed: Vec<String> }   // ARENAVM_PRESS
 impl Presses {
     fn from_env() -> Self;                  // "seconds command [hold], …"
@@ -314,7 +335,7 @@ impl Presses {
 // crash.rs (since 22fdee4)
 pub fn install();              // panic hook: <home>/<game>/crash-<time>.txt, exit 101 on main
 pub fn keep(text: String);     // the state report kept for a crash report
-// viewer.rs (since c0ccc52)
+// viewer/saves.rs (since c0ccc52)
 fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -> savestate::Save;
 fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool,
               kept: &BTreeMap<String, savestate::Save>, flags: &BTreeSet<String>, name: &str) -> Result<()>;

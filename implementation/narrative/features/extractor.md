@@ -41,7 +41,7 @@ F6 while playing exports the current map to `~/Documents/ArenaVM Exports/<game>`
 | `src/arena/extract.rs` | `run`, `Options`, `Lighting`, `export_map`, `export_model`, `export_files`, `stamp`, `bind_pose`, `align`, `skinning_error`, `lightmap_atlas`, `base_stage` |
 | `src/arena/gltf.rs` | `Glb`, `Space` |
 | `src/arena/mod.rs` | `--extract`, `--out`, `--lighting`, `--anims`, `--unit-scale` |
-| `src/arena/viewer.rs` | F6, `export_folder` |
+| `src/arena/viewer/report.rs` | F6, `export_folder` |
 | `tools/blender/arenavm_tools.py` | `ARENAVM_OT_apply_lightmaps` |
 | `tools/build_bundle.py` | Copies the add-on into each app's `Resources` |
 

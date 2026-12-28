@@ -9,7 +9,7 @@ A-GEN-002 | architecture | active | 0.3.2 r0 | HOME | Game data and format reade
 A-GEN-003 | architecture | active | 0.4.3 r1 | HOME | Rendering
 A-GEN-004 | architecture | active | 0.4.4 r1 | HOME | Collision and movement
 A-GEN-005 | architecture | active | 0.4.2 r1 | HOME | Audio
-A-GEN-006 | architecture | active | 0.3.2 r0 | HOME | Shared game loop of the Quake III family
+A-GEN-006 | architecture | active | 0.4.6 r1 | HOME | Shared game loop of the Quake III family
 A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
 A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor
 A-GEN-009 | architecture | active | 0.4.5 r3 | HOME | Packaging and check tools

@@ -3,7 +3,7 @@
 Saved games for the arena path: the whole state of play as data. The level's own data rebuilds
 everything else on load, so a save holds no game content beyond names, and is only as good as the
 player's own discs. Plan phase: [7 Game](../implementation-plan/phase-7-game.md). File:
-`src/arena/script/savestate.rs`, with glue in `src/arena/viewer.rs`. Feature page:
+`src/arena/script/savestate.rs`, with glue in `src/arena/viewer/saves.rs`. Feature page:
 [saves](../features/saves.md).
 
 Alice's saves are Looking Glass's own, separate system (`src/games/alice/save.rs`, `src/games/alice/save_check.rs`).
@@ -155,7 +155,7 @@ made during a scene.
 | `home`, `folder` | `~/Library/Application Support/ArenaVM` (or `ARENAVM_HOME`); `<home>/saves/<game>` |
 | `write`, `read`, `list` | Files |
 | `Vm::snapshot`, `Vm::restore`, `VmState` | Script threads (in `vm.rs`) |
-| `write_save`, `capture`, `load_save`, `restore`, `return_to` | Glue in `viewer.rs`; `write_save` takes the kept levels and flags, `capture` makes a `Save` without writing it, `return_to` restores a kept level (since `c0ccc52`) |
+| `write_save`, `capture`, `load_save`, `restore`, `return_to` | Glue in `viewer/saves.rs`; `write_save` takes the kept levels and flags, `capture` makes a `Save` without writing it, `return_to` restores a kept level (since `c0ccc52`) |
 
 ## API Reference
 

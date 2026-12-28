@@ -46,7 +46,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::skip_thread`, `World::skip_scene`; `skipthread` in `Binding::command` (no longer in `LATER`) |
-| `src/arena/viewer.rs` | `run`: Esc or Start tries `skip_scene` before the menu; `driven.skip` |
+| `src/arena/viewer/input.rs`, `src/arena/viewer/player.rs` | `run`: Esc or Start tries `skip_scene` before the menu; `driven.skip` |
 | `src/arena/drive.rs` | `Step::Skip`, `Controls::skip`, `parse` (`skip`) |
 
 ## Why

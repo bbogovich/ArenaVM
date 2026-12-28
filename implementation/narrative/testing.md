@@ -364,7 +364,7 @@ thread, and every dispenser, to choose a starting point.
 
 ## Hooks for hands-free runs
 
-Environment variables read by the game loop (`run` in `src/arena/viewer.rs`). They let a check
+Environment variables read by the game loop (`Checks`, `src/arena/viewer/checks.rs`). They let a check
 put the player somewhere and act without anyone at the keys. Combine them with `--map` and
 `--frames`.
 

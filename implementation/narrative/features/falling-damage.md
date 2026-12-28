@@ -22,7 +22,7 @@ profile: 10 health above 775 units a second downward, 5 above 633. Alice has non
 |---|---|
 | `src/games/mod.rs` | `QUAKE3_LANDING`, `Profile::hard_landing` |
 | `src/movement.rs` | `Player::landings`, `Player::landing_speed` |
-| `src/arena/viewer.rs` | Landing check in `run`, `PlayerVoice` |
+| `src/arena/viewer/player.rs` | Landing check in `run`, `PlayerVoice` |
 | `src/arena/script/acting.rs` | `World::hurt_at` |
 | `src/arena/script/mod.rs` | `path_check` prints the hardest landing and its cost |
 

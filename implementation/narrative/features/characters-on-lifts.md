@@ -88,7 +88,7 @@ flowchart TD
 | `src/arena/script/world.rs` | `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for`, `World::carry_riders`, `World::carried`, `RIDE_GAP` (8, assumed, since `aa96a4e`); the call-volume test in `World::tick`; `requiredentity` and `moveto` in `Binding::method`; the dump's `needs` and character position lines in `World::report` |
 | `src/arena/actors/nav.rs` | `Node::priority`, `Nav::lift_node` |
 | `src/arena/script/brain.rs` | `PLAYER_IN_CALL_VOLUME`, `IN_THE_WAY`, `Context::in_the_way`; `gotoliftposition`, `movefromconeoffire` behaviours |
-| `src/arena/viewer.rs` | `apply_collision` before `acting::tick` in `run` |
+| `src/arena/viewer/step.rs`, `src/arena/viewer/level.rs` | `apply_collision` before `acting::tick` in `run` |
 
 ## Why
 
