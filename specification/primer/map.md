@@ -23,6 +23,11 @@ R-EF-001 | requirements | active | 0.2.0 r0 | HOME | An Elite Force app opens on
 R-EF-002 | requirements | active | 0.3.2 r1 | HOME | Every Elite Force map gives the player footing
 R-EF-003 | requirements | active | 0.2.0 r0 | HOME | Elite Force's models draw
 R-EF-004 | requirements | active | 0.2.0 r0 | HOME | Elite Force's level scripts run
+R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
+R-EF-006 | requirements | active | 0.10.0 r0 | HOME | Elite Force's characters stand where the maps put them
+R-EF-007 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player is equipped
+R-EF-008 | requirements | active | 0.10.0 r0 | HOME | Elite Force's enemies fight
+R-EF-009 | requirements | active | 0.10.0 r0 | HOME | Elite Force's campaign is played through
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable
 R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II gaps are closed
 R-EF2-003 | requirements | active | 0.4.10 r2 | HOME | Elite Force II's menus, controls and settings
@@ -37,3 +42,4 @@ R-GEN-005 | requirements | active | 0.3.2 r0 | HOME | A game is played from the 
 R-GEN-006 | requirements | active | 0.3.2 r0 | HOME | Maps and models are exported
 R-GEN-007 | requirements | active | 0.4.0 r0 | HOME | Setup covers every game
 R-GEN-008 | requirements | active | 0.5.0 r0 | HOME | A background run leaves the screen and the pointer alone
+R-GEN-009 | requirements | active | 0.10.0 r0 | HOME | Full screen belongs to the game

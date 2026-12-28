@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.9.0
+spec_version: 0.10.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -151,6 +151,18 @@ show goes through it.
 
 ---
 
+### R-GEN-009 — Full screen belongs to the game
+
+**Requires:** R-GEN-008
+
+**Requirement.** The Dock and the menu bar stay away in full screen.
+
+**Rationale.** The user saw the Dock appear in Elite Force II on moving the mouse down.
+
+**Verification.** It fails when either slides in while the player looks around.
+
+---
+
 ### R-EF-002 — Every Elite Force map gives the player footing
 
 **Requires:** R-EF-001
@@ -245,6 +257,18 @@ shown and change nothing. No default bindings come with the game's data, so the 
 
 ---
 
+### R-EF-005 — Elite Force's player moves as the game sets it
+
+**Requires:** R-EF-001
+
+**Requirement.** The player runs at 250, as the game's own settings say.
+
+**Rationale.** The first test by hand (SRC-5) found the player far too fast: ArenaVM used Quake 3's 320, and flew at 500, or 1,600 with Shift.
+
+**Verification.** It fails when a stock figure stands where the game has its own.
+
+---
+
 ### R-EF2-001 — Weak levels are survivable
 
 **Requires:** R-GEN-003
@@ -254,6 +278,18 @@ shown and change nothing. No default bindings come with the game's data, so the 
 **Rationale.** It serves F-EF2-1.
 
 **Verification.** It fails when: a route's plays, on six seeds at a fair frame rate, finish fewer than four times and nothing written says what stops it.
+
+---
+
+### R-EF-006 — Elite Force's characters stand where the maps put them
+
+**Requires:** R-EF-003
+
+**Requirement.** The people and creatures a map places are there.
+
+**Rationale.** The user's test needs maps with enemies on them (SRC-5). The maps place more than 60 kinds of characters, and the game's data describes them.
+
+**Verification.** It fails when a placed character is missing or broken.
 
 ---
 
@@ -315,6 +351,42 @@ is assumed; a walk to a node there is a walk to the node.
 
 **Verification.** Unit tests keep a character off a node and then move the player. The recorded route of m6-deck8 passes
 the door with the player where they kept Tuvok off his panel.
+
+---
+
+### R-EF-007 — Elite Force's player is equipped
+
+**Requires:** R-EF-003, R-EF-005
+
+**Requirement.** The player has the game's weapons and can restock.
+
+**Rationale.** The user's test needs equipment for the player (SRC-5). `weapons.dat` and `items.dat` describe it.
+
+**Verification.** It fails when a weapon can't be fired or restocked.
+
+---
+
+### R-EF-008 — Elite Force's enemies fight
+
+**Requires:** R-EF-006, R-EF-007
+
+**Requirement.** Enemies see, move, fight and die.
+
+**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by.
+
+**Verification.** It fails when an enemy in plain sight does nothing.
+
+---
+
+### R-EF-009 — Elite Force's campaign is played through
+
+**Requires:** R-EF-004, R-EF-008
+
+**Requirement.** The campaign runs from its first level to its last.
+
+**Rationale.** The user would like the campaign enabled (SRC-5). It is built level by level, first the opening mission, then the rest in order.
+
+**Verification.** It fails when a level can't be finished.
 
 ## Architecture
 
@@ -616,6 +688,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it; New R-GEN-009: Full screen belongs to the game |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -638,6 +711,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |

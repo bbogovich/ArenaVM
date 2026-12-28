@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Definition
-def_version: 0.5.0
+def_version: 0.6.1
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -67,8 +67,8 @@ weapons, scripts, menus or game rules yet. Today the maps run under the general 
 
 **Problem.** The game's rules shipped as a closed Windows program, and no open engine runs its campaign.
 
-**Change.** Built in stages: models (#8), then level scripts (#9), then the rules. Only the first two are queued, and
-none of it is built yet.
+**Change.** Built in stages. First what makes the maps worth testing by hand: the player's own speed, models,
+characters, weapons, and enemies who fight. Then the level scripts and the campaign, mission by mission.
 
 ### F-EF2-2 — Elite Force II has its own menus, controls and settings
 
@@ -118,9 +118,13 @@ disconnects the real mouse from its pointer for the whole Mac.
 
 | Version | Date | Change |
 |---|---|---|
+| 0.6.1 | 2026-12-28 | The order of the stages (#8) |
+| 0.6.0 | 2026-12-28 | Enemies, equipment and the campaign, as asked in SRC-5 (#8) |
 | 0.5.0 | 2026-12-28 | New F-GEN-6: A test run leaves the developer's Mac alone |
 | 0.4.0 | 2026-12-28 | New F-GEN-5: Setup says where to get every game |
 | 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.5.0 | 2026-12-28 | New F-GEN-6: A test run leaves the developer's Mac alone |
+| 0.4.0 | 2026-12-28 | New F-GEN-5: Setup says where to get every game |
 | 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |
 | 0.1.0 | 2026-01-01 | Initialized |

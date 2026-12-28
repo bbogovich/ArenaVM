@@ -1,4 +1,4 @@
 **Problem.** The game's rules shipped as a closed Windows program, and no open engine runs its campaign.
 
-**Change.** Built in stages: models (#8), then level scripts (#9), then the rules. Only the first two are queued, and
-none of it is built yet.
+**Change.** Built in stages. First what makes the maps worth testing by hand: the player's own speed, models,
+characters, weapons, and enemies who fight. Then the level scripts and the campaign, mission by mission.

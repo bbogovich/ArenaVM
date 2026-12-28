@@ -12,6 +12,8 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.6.1 | 2026-12-28 | `HOME` | Order of Elite Force's stages |
+| 0.6.0 | 2026-12-28 | `HOME` | Elite Force is to be played: enemies, equipment, campaign |
 | 0.5.0 | 2026-12-28 | `HOME` | A background run leaves the pointer alone (#36) |
 | 0.4.0 | 2026-12-28 | `HOME` | Setup covers every game and says where to get it |
 | 0.3.1 | 2026-12-28 | `HOME` | Definition audit: what is built described, criteria made measurable (#15) |
