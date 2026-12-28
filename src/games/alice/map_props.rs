@@ -16,6 +16,7 @@ pub fn load(assets: &mut Assets, map: &Bsp, name: &str) -> Result<Catalog> {
     let mut models = BTreeMap::<(String, String), Rc<Model>>::new();
     let mut result = Catalog {
         placements: vec![],
+        parts: vec![],
         baked: 0,
         deferred: vec![],
     };

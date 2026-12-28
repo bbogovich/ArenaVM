@@ -14,6 +14,7 @@ use std::{
 };
 
 mod sky_box;
+mod parts;
 mod camera_portal;
 pub use camera_portal::ReflectionActor;
 mod drawing;
@@ -816,6 +817,11 @@ fn draw_batch(
         }
         batch.normals.iter_mut().for_each(|n| *n = n.normalize_or_zero());
     }
+    if let Some(surface) = posed.as_ref().filter(|s| !s.colors.is_empty()) {
+        for (base, color) in batch.base.iter_mut().zip(&surface.colors) {
+            base.color = *color;
+        }
+    }
     for (j, (v, base)) in batch.mesh.vertices.iter_mut().zip(&batch.base).enumerate() {
         // Billboards use source UV corners to build geometry. Animated layer
         // UVs from the previous frame must not move or rotate those corners.
@@ -1603,6 +1609,9 @@ impl Scene {
                 }
             }
         }
+        for placed in &decorations.parts {
+            batches.extend(parts::placed_batches(assets, placed, map.light_grid.as_ref(), &specs, &mut cache, &fallback, &white, &mut missing)?);
+        }
         for batch in &mut batches {
             batch.full_indices = batch.mesh.indices.clone();
             if batch.animation.is_none() {
@@ -1973,6 +1982,7 @@ impl Scene {
             let surface = &rig.skeleton.surfaces[index];
             let handle = Rc::new(std::cell::RefCell::new(crate::arena::actors::LiveSurface {
                 positions: Vec::new(),
+                colors: Vec::new(),
                 min: Vec3::ZERO,
                 max: Vec3::ZERO,
             }));

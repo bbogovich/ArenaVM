@@ -572,6 +572,8 @@ pub fn census(assets: &mut Assets) -> Result<()> {
     for (kind, list) in problems.iter().take(12) {
         println!("  {:>4} {kind}  e.g. {}", list.len(), list[0]);
     }
+    let failed = crate::parts::census(assets)?;
+    anyhow::ensure!(failed == 0, "{failed} models of rigid parts failed to load");
     Ok(())
 }
 

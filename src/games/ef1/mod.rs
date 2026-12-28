@@ -1,19 +1,21 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
-//! explored; its models, level scripts and rules are not run yet, so it declares only its keys
-//! and where its maps begin.
+//! explored; its level scripts and rules are not run yet, so it declares only its keys, where its
+//! maps begin and which models stand in them.
 pub mod controls;
+pub mod placed;
 pub mod start;
 use super::{GameId, Profile, Rules, QUAKE3_LANDING};
-use crate::assets::Assets;
+use crate::{assets::Assets, render::Drawing};
 
 /// What the engine has to know about it. The figures are the single-player game's own, read from
 /// its program without running it (`docs/games/ef/README.md` says where each is), except falling
 /// damage, which is assumed to be the stock format's.
 pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label: "EF data", walk_speed: 126., run_speed: 250., crouch_speed: 125., jump_speed: 225., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 40., half_width: 12., round_body: false, eye: 52., crouched_eye: 36., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &RULES };
 
-/// Its keys, and where a map opened from the list begins: what the shared code does without a rule
+/// Its keys, where a map opened from the list begins and its placed models: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), drawing: &DRAWING, ..Rules::NONE };
+const DRAWING: Drawing = Drawing { placements: Some(placed::load), ..Drawing::NONE };
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {

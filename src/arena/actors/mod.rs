@@ -14,6 +14,8 @@ use std::rc::Rc;
 /// Where the renderer finds a surface's vertices, in the character's own space.
 pub struct LiveSurface {
     pub positions: Vec<Vec3>,
+    /// The light on each vertex; empty for one lit evenly.
+    pub colors: Vec<[u8; 4]>,
     pub min: Vec3,
     pub max: Vec3,
 }
