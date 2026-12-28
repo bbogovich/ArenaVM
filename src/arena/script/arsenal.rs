@@ -1507,7 +1507,7 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
 }
 
 /// An item on the map.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Pickup {
     Ammo(String, i32),
     Health(f32),

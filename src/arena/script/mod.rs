@@ -210,7 +210,7 @@ pub fn check(assets: &mut Assets) -> Result<()> {
 }
 
 /// With no window: save and restore every level part way through its script, and carry on. A
-/// restored level should neither fail nor lose what it had.
+/// restored level should neither fail nor lose what it had; an error when one does.
 pub fn save_check(assets: &mut Assets) -> Result<()> {
     let maps = super::maps(assets);
     let (mut good, mut bad, mut bytes) = (0, 0, 0usize);
@@ -243,18 +243,22 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
         let (mut fresh, fresh_vm) = start_level(assets, &map, name);
         let Some(mut fresh_vm) = fresh_vm else { continue };
         savestate::apply(&back, &mut fresh, Some(&mut fresh_vm), assets);
-        let same = fresh_vm.threads.len() == vm.threads.len()
-            && fresh.ents.len() >= world.ents.iter().filter(|e| !e.removed).count()
-            && fresh.ents.iter().zip(&world.ents).filter(|(a, b)| !b.removed && !a.removed && a.origin != b.destination_of()).count() == 0;
-        if same {
+        let mut lost = savestate::differences((&world, Some(&vm)), (&fresh, Some(&fresh_vm)))?;
+        run(&mut fresh_vm, &mut fresh, assets, 1);
+        lost.extend(savestate::empty_hands(&world, &fresh));
+        if lost.is_empty() {
             good += 1;
         } else {
             bad += 1;
-            println!("  {name}: differs after restoring");
+            println!("  {name}: {} differences after restoring", lost.len());
+            for line in lost.iter().take(20) {
+                println!("    {line}");
+            }
         }
-        run(&mut fresh_vm, &mut fresh, assets, 200);
+        run(&mut fresh_vm, &mut fresh, assets, 199);
     }
     println!("{good} levels saved and restored; {bad} differ; largest save {} KB", bytes / 1024);
+    anyhow::ensure!(bad == 0, "{bad} levels are not restored as they were saved");
     Ok(())
 }
 

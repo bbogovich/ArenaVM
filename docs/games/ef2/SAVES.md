@@ -19,10 +19,14 @@ the player's own discs.
 
 The map; the player's position, view, health, armour, weapons, ammunition and clips; objectives;
 the level's and the game's script variables and every running script thread; each entity's position, visibility,
-solidity and state; each character's body, clip, health, weapons and AI state; and each door's
-position and lock.
+solidity and state, with any move, path or fade under way; each character's body, size, clip, health,
+weapons and AI state; each door's position and lock; and the view's fade and letterbox.
 
-`--arena-save-check` saves and restores every level part way through and compares the two.
+`--arena-save-check` saves every level part way through, restores each save into a freshly loaded copy and
+compares the two. It names what differs, and fails (exit code 1) when any level does. On 28 December 2026
+it reported 84 levels and 0 differences. Until then it reported 11 of them as differing, because it still
+expected moving things to be restored where they were going, and it didn't look at the sizes, fades and
+boxes that a load did lose (see below).
 
 ## What carries from level to level
 
@@ -34,7 +38,12 @@ empty on each one. Starting a new game from the menu clears them all.
 ## Limits
 
 - A character's AI restarts from the start of its state machine on load.
-- Moving platforms and script-driven motion in progress finish at once on load.
+- Moving platforms and scripted moves go on from where they were (since December 2026; before, they finished
+  at once).
+- Small things start afresh: a character's upper-body clip and the blend between two clips, its drift, and how
+  far a weapon's spread had grown.
+- Saves made before 28 December 2026 don't hold characters' sizes, scripted collision boxes, pickups dropped
+  in play, transporter beams, trigger states or fades in progress, so those are still missing after loading one.
 - The save and load screens list saves in ArenaVM's own simple way, not with the game's
   thumbnails.
 

@@ -73,7 +73,7 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
     arenavm --data <discs> --arena-walk-check       # a player stands and walks on every map
     arenavm --data <discs> --arena-script-check     # run every level script; lists what's missing
     ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check   # what one level's characters do
-    arenavm --data <discs> --arena-save-check       # save and restore every level part way through
+    arenavm --data <discs> --arena-save-check       # save and restore every level part way through; fails if any differs
     arenavm --data <discs> --arena-fight-check <map> # fire a real weapon at a level's enemies
     arenavm --data <discs> --arena-visit-check <map> # visit a level's triggers in turn; shows stalls
     ARENAVM_VISIT_LEVELS=5 arenavm --data <discs> --arena-visit-check <map>

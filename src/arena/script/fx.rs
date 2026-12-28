@@ -140,7 +140,7 @@ pub fn burst_sized(world: &mut World, assets: &mut Assets, path: &str, at: Vec3,
 }
 
 /// A transporter's beam on a character: its shader, drawn over the body.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TransportBeam {
     pub shader: String,
     begun: f32,

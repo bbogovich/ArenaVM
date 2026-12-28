@@ -16,7 +16,7 @@ pub const PLACED_BASE: usize = 1_000_000;
 /// standing gap, assumed; scripts place characters 2 units over the floor).
 const RIDE_GAP: f32 = 8.;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct PathNode {
     pub origin: Vec3,
     pub angles: Vec3,
@@ -227,13 +227,17 @@ impl CameraRig {
             self.at += sample(nodes, self.at, round).2 * pace * dt / steps;
         }
     }
+    /// The path is a ring of its own, which no entities lay out.
+    pub(super) fn circles(&self) -> bool {
+        self.about.is_some()
+    }
     /// How many nodes it has come to: one on starting, and another for each whole step.
     fn reached(&self) -> usize {
         (self.at - PATH_START + 0.001).max(0.) as usize + 1
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Fade {
     pub from: f32,
     pub to: f32,
@@ -319,8 +323,8 @@ pub struct World {
     /// The thread a script gave to run if the player skips the scene (`skipthread`).
     pub skip_thread: String,
     active_camera: Option<usize>,
-    letterbox: (f32, f32, f32, f32),
-    fade: Option<Fade>,
+    pub(super) letterbox: (f32, f32, f32, f32),
+    pub(super) fade: Option<Fade>,
     pub events: Vec<Event>,
     pub next_level: Option<String>,
     pub player_warp: Option<Vec3>,
@@ -690,9 +694,6 @@ impl Ent {
     pub fn clear_alpha(&mut self) {
         self.alpha = None;
         self.alpha_fade = None;
-    }
-    pub fn destination_of(&self) -> Vec3 {
-        self.destination()
     }
     /// Where it stands once any motion under way has finished.
     pub(super) fn destination(&self) -> Vec3 {
@@ -2594,12 +2595,16 @@ impl World {
     /// A path built in the map editor: entities linked one to the next by `target`.
     /// Lay out again the paths that things follow, which a save doesn't hold.
     pub(super) fn relay_paths(&mut self) {
+        let count = self.ents.len();
         for id in 0..self.ents.len() {
-            let Some(path) = self.ents[id].follow.map(|f| f.rig.path) else { continue };
-            if path >= self.ents.len() {
-                self.ents[id].follow = None;
-            } else if self.ents[path].path.is_empty() {
-                self.ents[path].path = self.chain_nodes(path);
+            let e = &mut self.ents[id];
+            e.follow = e.follow.filter(|f| f.rig.path < count);
+            e.camera = e.camera.filter(|rig| rig.path < count);
+            let laid_out = [e.follow.map(|f| f.rig.path), e.camera.filter(|rig| !rig.circles()).map(|rig| rig.path)];
+            for path in laid_out.into_iter().flatten() {
+                if self.ents[path].path.is_empty() {
+                    self.ents[path].path = self.chain_nodes(path);
+                }
             }
         }
     }

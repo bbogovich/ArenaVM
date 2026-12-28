@@ -77,6 +77,11 @@ pub struct ActorState {
     /// Its machine has run, so it doesn't begin again after a load.
     #[serde(default)]
     pub begun: bool,
+    /// The way a script told it to turn, and until when it plays a clip a script gave it.
+    #[serde(default)]
+    pub turn: Option<f32>,
+    #[serde(default)]
+    pub scripted_until: f32,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -138,6 +143,42 @@ pub struct EntState {
     /// What it has to say and what it has said; saves before it have what the model gives.
     #[serde(default)]
     pub lines: Option<super::talk::Lines>,
+    // What play gave it. Saves from before these have none, and it starts afresh.
+    #[serde(default)]
+    pub size: Option<(Vec3, Vec3)>,
+    #[serde(default)]
+    pub pickup: Option<(super::arsenal::Pickup, String)>,
+    #[serde(default)]
+    pub alpha_fade: Option<(f32, f32, f32, f32)>,
+    #[serde(default)]
+    pub beam: Option<super::fx::TransportBeam>,
+    #[serde(default)]
+    pub over_at: Option<f32>,
+    #[serde(default)]
+    pub next_fire: f32,
+    #[serde(default)]
+    pub inside: bool,
+    #[serde(default)]
+    pub activator: Option<usize>,
+    #[serde(default)]
+    pub speaking_until: f32,
+    #[serde(default)]
+    pub remark_until: f32,
+    #[serde(default)]
+    pub camera: Option<super::world::CameraRig>,
+    #[serde(default)]
+    pub camera_speed: Option<f32>,
+    #[serde(default)]
+    pub orbit_height: Option<f32>,
+    #[serde(default)]
+    pub watch: Option<usize>,
+    #[serde(default)]
+    pub fov_blend: Option<(f32, f32, f32, f32)>,
+    #[serde(default)]
+    pub fov: Option<f32>,
+    /// The ring a circling camera is on; other paths are laid out again from their nodes.
+    #[serde(default)]
+    pub ring: Vec<super::world::PathNode>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -240,6 +281,21 @@ pub struct Save {
     /// When a character's `failmission` is due.
     #[serde(default)]
     pub fails_at: Option<f32>,
+    /// Characters are held (`level_ai 0`).
+    #[serde(default)]
+    pub ai_held: bool,
+    /// The threads to run when the player dies, and when a scene is skipped.
+    #[serde(default)]
+    pub death_thread: String,
+    #[serde(default)]
+    pub skip_thread: String,
+    /// The screen's fade, its letterbox bars and the message on it.
+    #[serde(default)]
+    pub fade: Option<super::world::Fade>,
+    #[serde(default)]
+    pub letterbox: (f32, f32, f32, f32),
+    #[serde(default)]
+    pub centerprint: Option<(String, f32)>,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -300,7 +356,24 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 bound_turn: Some(e.bound_turn),
                 bound_bone: e.bound_bone.clone(),
                 durability: e.durability,
-                alpha: e.alpha_fade.map_or(e.alpha, |f| Some(f.1)),
+                alpha: e.alpha,
+                size: e.size,
+                pickup: e.pickup.clone(),
+                alpha_fade: e.alpha_fade,
+                beam: e.beam.clone(),
+                over_at: e.over_at,
+                next_fire: e.next_fire,
+                inside: e.inside,
+                activator: e.activator,
+                speaking_until: e.speaking_until,
+                remark_until: e.remark_until,
+                camera: e.camera,
+                camera_speed: e.camera_speed,
+                orbit_height: e.orbit_height,
+                watch: e.watch,
+                fov_blend: e.fov_blend,
+                fov: Some(e.fov),
+                ring: if e.camera.is_some_and(|rig| rig.circles()) { e.path.clone() } else { Vec::new() },
                 picked: e.pickup.is_some() && e.removed,
                 carried: held.contains(&id),
                 lines: e.lines.as_deref().cloned(),
@@ -341,6 +414,8 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     noise_at: a.brain.as_ref().and_then(|b| b.noise_at),
                     thinks: a.brain.is_some(),
                     begun: a.brain.as_ref().is_some_and(|b| b.begun),
+                    turn: a.turn,
+                    scripted_until: a.scripted_until,
                 }),
             }
         })
@@ -381,6 +456,12 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         weather: world.weather,
         gravity: world.gravity,
         fails_at: world.fails_at,
+        ai_held: world.ai_held,
+        death_thread: world.death_thread.clone(),
+        skip_thread: world.skip_thread.clone(),
+        fade: world.fade,
+        letterbox: world.letterbox,
+        centerprint: world.centerprint.clone(),
         vehicle: world.vehicle.clone(),
         branch: world.branch.clone(),
         view_modes: world.view_modes.clone(),
@@ -411,6 +492,12 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.frozen = save.frozen;
     world.vehicle.clone_from(&save.vehicle);
     world.fails_at = save.fails_at;
+    world.ai_held = save.ai_held;
+    world.death_thread.clone_from(&save.death_thread);
+    world.skip_thread.clone_from(&save.skip_thread);
+    world.fade = save.fade;
+    world.letterbox = save.letterbox;
+    world.centerprint.clone_from(&save.centerprint);
     if save.gravity.is_some() {
         world.gravity = save.gravity;
     }
@@ -507,6 +594,27 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         // A save from before a thing could break doesn't say; it has what its map gives it.
         e.durability = state.durability.or(e.durability);
         e.alpha = state.alpha;
+        e.size = state.size;
+        e.alpha_fade = state.alpha_fade;
+        e.beam.clone_from(&state.beam);
+        e.next_fire = state.next_fire;
+        e.inside = state.inside;
+        e.activator = state.activator;
+        e.speaking_until = state.speaking_until;
+        e.remark_until = state.remark_until;
+        e.camera = state.camera;
+        e.camera_speed = state.camera_speed;
+        e.orbit_height = state.orbit_height;
+        e.watch = state.watch;
+        e.fov_blend = state.fov_blend;
+        e.fov = state.fov.unwrap_or(e.fov);
+        if !state.ring.is_empty() {
+            e.path.clone_from(&state.ring);
+        }
+        // Saves from before these were kept: an item or effect has what its model gives it.
+        if state.pickup.is_some() {
+            e.pickup.clone_from(&state.pickup);
+        }
         if state.carried {
             e.actor = None;
         }
@@ -535,7 +643,11 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             }
         }
         let Some(actor) = world.ents[id].actor.as_mut() else { continue };
+        // The level's own body for it may be another size than a script has since made it.
+        actor.scale = actor.rig.scale * saved.scale;
         actor.facing = saved.facing;
+        actor.turn = saved.turn;
+        actor.scripted_until = saved.scripted_until;
         actor.ai = saved.ai;
         actor.health = saved.health;
         actor.max_health = saved.max_health;
@@ -586,7 +698,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         } else if let Some(brain) = &mut actor.brain {
             brain.enemy = saved.enemy;
             // Saves from before stages began at 1 hold 0.
-                brain.stage = saved.stage.max(1);
+            brain.stage = saved.stage.max(1);
             brain.vars.clone_from(&saved.vars);
             brain.words.clone_from(&saved.words);
             brain.noise_at = saved.noise_at;
@@ -594,10 +706,76 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
             brain.begun = saved.begun;
         }
     }
+    // Giving a body times an effect afresh, so this comes after.
+    for (e, state) in world.ents.iter_mut().zip(&save.ents) {
+        e.over_at = state.over_at.or(e.over_at);
+    }
     world.relay_paths();
     world.collision_dirty = true;
     if let (Some(vm), Some(state)) = (vm, &save.vm) {
         vm.restore(state.clone());
+    }
+}
+
+/// What a save lost or changed between `before` and the level it was loaded into, a line for each.
+/// Everything a save holds counts, and what is drawn and stands in the way. A held weapon and the
+/// models fixed to a character do not: they are made again in its hand and at its bones.
+pub fn differences(before: (&World, Option<&Vm>), after: (&World, Option<&Vm>)) -> anyhow::Result<Vec<String>> {
+    let state = |(world, vm): (&World, Option<&Vm>)| serde_json::to_value(capture(world, vm, "", Vec3::ZERO, 0., 0., Vec::new()));
+    let (mut was, mut now) = (state(before)?, state(after)?);
+    let (was_ents, now_ents) = (was["ents"].take(), now["ents"].take());
+    let mut found = Vec::new();
+    compare("the level", &was, &now, &mut found);
+    let none = Vec::new();
+    let (was_ents, now_ents) = (was_ents.as_array().unwrap_or(&none), now_ents.as_array().unwrap_or(&none));
+    if was_ents.len() != now_ents.len() {
+        found.push(format!("{} entities, now {}", was_ents.len(), now_ents.len()));
+    }
+    for (id, (a, b)) in was_ents.iter().zip(now_ents).enumerate() {
+        if a["carried"] == true || (a["removed"] == true && b["removed"] == true) {
+            continue;
+        }
+        let (e, f) = (&before.0.ents[id], &after.0.ents[id]);
+        let what = format!("entity {id} {} {}", e.class, e.name);
+        compare(&what, a, b, &mut found);
+        let seen = |w: &World| w.render_id(id).is_some();
+        if seen(before.0) != seen(after.0) {
+            found.push(format!("{what}: drawn {}, now {}", seen(before.0), seen(after.0)));
+        }
+        if e.collider.is_some() != f.collider.is_some() {
+            found.push(format!("{what}: has a shape {}, now {}", e.collider.is_some(), f.collider.is_some()));
+        }
+    }
+    Ok(found)
+}
+
+/// What characters held or had fixed to them in `before` and have not got back in `after`, which has
+/// played on for a moment since its load.
+pub fn empty_hands(before: &World, after: &World) -> Vec<String> {
+    let there = |w: &World, id: Option<usize>| id.is_some_and(|id| !w.ents[id].removed);
+    let held = |w: &World, id: usize| {
+        let actor = w.ents[id].actor.as_ref()?;
+        Some((actor.weapon.clone(), there(w, actor.carried), actor.attached.iter().filter(|a| there(w, a.ent)).count()))
+    };
+    let all = 0..before.ents.len().min(after.ents.len());
+    all.filter(|&id| !before.ents[id].removed && !after.ents[id].removed)
+        .filter_map(|id| {
+            let (was, now) = (held(before, id)?, held(after, id)?);
+            let lost = was.0 == now.0 && was.1 && !now.1 || now.2 < was.2;
+            lost.then(|| format!("entity {id} {}: held {was:?}, now {now:?}", before.ents[id].name))
+        })
+        .collect()
+}
+
+fn compare(what: &str, was: &serde_json::Value, now: &serde_json::Value, found: &mut Vec<String>) {
+    if let (Some(a), Some(b)) = (was.as_object(), now.as_object()) {
+        let none = serde_json::Value::Null;
+        for key in a.keys().chain(b.keys().filter(|k| !a.contains_key(*k))) {
+            compare(&format!("{what}: {key}"), a.get(key).unwrap_or(&none), b.get(key).unwrap_or(&none), found);
+        }
+    } else if was != now {
+        let short = |v: &serde_json::Value| v.to_string().chars().take(100).collect::<String>();
+        found.push(format!("{what} {}, now {}", short(was), short(now)));
     }
 }
 
@@ -731,6 +909,159 @@ mod tests {
         }
         assert!((fresh.ents[1].origin.z - 100.).abs() < 0.01, "the lift gets where it was going");
         assert!(fresh.ents[2].origin.distance(back.ents[2].origin) > 0.1, "the cart goes on");
+    }
+
+    /// R-GEN-004 TC-1: a character's size, turn and scripted clip.
+    #[test]
+    fn a_character_the_level_already_has_keeps_its_size_and_what_it_was_told() {
+        let mut assets = Assets::fixture();
+        let rig = std::rc::Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4)]));
+        let fill = |assets: &mut Assets| {
+            let mut w = World::default();
+            w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+            let id = w.add_named(Ent { name: "commander".into(), class: "actor".into(), ..Default::default() });
+            acting::give_body(&mut w, assets, id, rig.clone(), 1., None);
+            w
+        };
+        let (mut world, mut fresh) = (fill(&mut assets), fill(&mut assets));
+        world.ai_held = true;
+        {
+            let actor = world.ents[1].actor.as_mut().unwrap();
+            actor.scale *= 1.5;
+            actor.turn = Some(90.);
+            actor.scripted_until = 7.;
+        }
+        apply(&through_a_file(&world), &mut fresh, None, &mut assets);
+        let (was, now) = (world.ents[1].actor.as_ref().unwrap(), fresh.ents[1].actor.as_ref().unwrap());
+        assert_eq!((now.scale, now.turn, now.scripted_until), (was.scale, was.turn, was.scripted_until));
+        assert!(fresh.ai_held, "characters held by `level_ai` stay held");
+    }
+
+    /// R-GEN-004 TC-1: things, triggers and effects.
+    #[test]
+    fn a_thing_keeps_what_play_gave_it() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        world.time = 4.;
+        world.add_named(Ent {
+            class: "item".into(),
+            size: Some((Vec3::splat(-8.), Vec3::splat(8.))),
+            pickup: Some((super::super::arsenal::Pickup::Health(25.), "health".into())),
+            alpha: Some(0.75),
+            alpha_fade: Some((1., 0., 3., 4.)),
+            next_fire: 9.,
+            inside: true,
+            activator: Some(0),
+            speaking_until: 6.,
+            over_at: Some(8.),
+            fov: 40.,
+            watch: Some(0),
+            ..Default::default()
+        });
+        let mut fresh = World::default();
+        fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        apply(&through_a_file(&world), &mut fresh, None, &mut Assets::fixture());
+        let (was, now) = (&world.ents[1], &fresh.ents[1]);
+        assert_eq!(now.size, was.size);
+        assert_eq!(format!("{:?}", now.pickup), format!("{:?}", was.pickup), "an item can still be taken");
+        assert_eq!((now.alpha, now.alpha_fade), (was.alpha, was.alpha_fade), "a fade goes on from where it was");
+        assert_eq!((now.next_fire, now.inside, now.activator), (was.next_fire, was.inside, was.activator), "a trigger isn't set off again");
+        assert_eq!((now.speaking_until, now.over_at), (was.speaking_until, was.over_at));
+        assert_eq!((now.fov, now.watch), (was.fov, was.watch));
+    }
+
+    /// R-GEN-004 TC-2: the check sees each kind of loss, and nothing in a good load.
+    #[test]
+    fn what_a_load_loses_is_named() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        world.add_named(Ent { name: "lift".into(), class: "script_object".into(), origin: Vec3::X, ..Default::default() });
+        let mut assets = Assets::fixture();
+        let load = |assets: &mut Assets| {
+            let mut fresh = World::default();
+            apply(&through_a_file(&world), &mut fresh, None, assets);
+            fresh
+        };
+        let mut fresh = load(&mut assets);
+        assert_eq!(differences((&world, None), (&fresh, None)).unwrap(), Vec::<String>::new());
+        fresh.ents[1].origin = Vec3::Y;
+        fresh.player_health += 5.;
+        let found = differences((&world, None), (&fresh, None)).unwrap();
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].starts_with("the level: health"), "{found:?}");
+        assert!(found[1].starts_with("entity 1 script_object lift: origin"), "{found:?}");
+        fresh = load(&mut assets);
+        fresh.add_named(Ent::default());
+        assert_eq!(differences((&world, None), (&fresh, None)).unwrap(), ["2 entities, now 3"]);
+        fresh = load(&mut assets);
+        fresh.ents[1].removed = true;
+        assert!(!differences((&world, None), (&fresh, None)).unwrap().is_empty());
+    }
+
+    /// R-GEN-004 TC-1: a camera goes on round what it circles, and along its path.
+    #[test]
+    fn cameras_go_on_along_their_paths() {
+        use crate::arena::script::vm::Host;
+        let fill = |w: &mut World| {
+            w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+            for name in ["round", "along"] {
+                w.add_named(Ent { name: name.into(), class: "func_camera".into(), ..Default::default() });
+            }
+            for (name, x, next) in [("n1", 0., "n2"), ("n2", 90., "n3"), ("n3", 180., "n4"), ("n4", 270., "")] {
+                w.add_named(Ent { name: name.into(), class: "info_splinepath".into(), origin: Vec3::X * x, start_origin: Vec3::X * x, target: next.into(), ..Default::default() });
+            }
+        };
+        let (mut world, mut fresh, mut assets) = (World::default(), World::default(), Assets::fixture());
+        fill(&mut world);
+        fill(&mut fresh);
+        let mut b = super::super::world::Binding { world: &mut world, assets: &mut assets };
+        b.command(None, Some(1), "orbit", &[Value::Entity(0), Value::Entity(0)]);
+        b.command(None, Some(2), "follow", &[Value::Entity(3)]);
+        world.tick(0.05, Vec3::ZERO, false);
+        apply(&through_a_file(&world), &mut fresh, None, &mut assets);
+        for _ in 0..20 {
+            world.tick(0.05, Vec3::ZERO, false);
+            fresh.tick(0.05, Vec3::ZERO, false);
+        }
+        for id in [1, 2] {
+            assert_eq!(format!("{:?}", fresh.ents[id].camera), format!("{:?}", world.ents[id].camera));
+        }
+        assert_eq!(fresh.ents[1].path.len(), 4);
+        assert_eq!(fresh.ents[3].path.len(), world.ents[3].path.len());
+    }
+
+    /// R-GEN-004 TC-3: a save from before a kind of state was kept still loads, and that starts afresh.
+    #[test]
+    fn a_save_without_the_newer_fields_still_loads() {
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        world.add_named(Ent { name: "crate".into(), origin: Vec3::X, next_fire: 9., inside: true, fov: 40., ..Default::default() });
+        world.ai_held = true;
+        let mut old = serde_json::to_value(capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![])).unwrap();
+        let drop = |v: &mut serde_json::Value, keys: &[&str]| {
+            for key in keys {
+                assert!(v.as_object_mut().unwrap().remove(*key).is_some(), "{key} is in a save");
+            }
+        };
+        drop(&mut old, &["ai_held", "death_thread", "skip_thread", "fade", "letterbox", "centerprint"]);
+        let newer = [
+            "size", "pickup", "alpha_fade", "beam", "over_at", "next_fire", "inside", "activator", "speaking_until", "remark_until", "camera",
+            "camera_speed", "orbit_height", "watch", "fov_blend", "fov", "ring",
+        ];
+        for ent in old["ents"].as_array_mut().unwrap() {
+            drop(ent, &newer);
+        }
+        let old: Save = serde_json::from_value(old).unwrap();
+        let mut fresh = World::default();
+        apply(&old, &mut fresh, None, &mut Assets::fixture());
+        let e = &fresh.ents[1];
+        assert_eq!((e.origin, e.next_fire, e.inside, e.fov), (Vec3::X, 0., false, Ent::default().fov));
+        assert!(!fresh.ai_held);
+    }
+
+    fn through_a_file(world: &World) -> Save {
+        let save = capture(world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
+        serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap()
     }
 
     /// `noIntermission` may come well before the change of level it is for.
