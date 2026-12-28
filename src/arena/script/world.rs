@@ -92,7 +92,7 @@ pub struct Ent {
     pub(super) platform: Option<super::platforms::Platform>,
     pub(super) bound: Option<(usize, Vec3)>,
     /// The bone of what it is bound to that it hangs from, for a character's own parts
-    /// (`attachactor`); `acting::hang` places it once that has moved.
+    /// (`attachactor`); `acting::bodies::hang` places it once that has moved.
     pub(super) bound_bone: Option<String>,
     /// When it can next spurt from a kind of hit that only draws one now and then (`bleed`).
     pub(super) bleeds_after: f32,

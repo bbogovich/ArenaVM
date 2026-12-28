@@ -116,4 +116,4 @@ From [ARENAVM.md](../../../ARENAVM.md) and the engine source (read only).
 - `global/gameplay.gdb` (archetype health), `global/BehaviorPackages.txt`.
 - Entity lumps `ef2data/ents/*.ent` (regenerated set), level scripts and includes, `cin/*.cin`.
 - `loc/Eng/stringresource/globalstrings.loc` for names, ranks and loading texts (paraphrased).
-- `engine/ARENAVM.md`; `engine/src/arena/actors/mod.rs`, `script/acting.rs`, `script/brain.rs`.
+- `engine/ARENAVM.md`; `engine/src/arena/actors/mod.rs`, `script/acting.rs` and `script/acting/`, `script/brain.rs`.
