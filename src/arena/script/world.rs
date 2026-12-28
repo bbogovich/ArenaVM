@@ -440,6 +440,8 @@ pub struct World {
     pub player_look: Vec3,
     /// What the tricorder's scan is on this frame.
     pub scanned: Option<usize>,
+    /// What the player looks at, for the display.
+    pub looked: super::display::Looked,
     /// The model the script gave the player, whose definition names their sounds.
     pub player_model: String,
     /// How fast and which way the player moved over the last tick.

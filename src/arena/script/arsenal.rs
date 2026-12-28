@@ -69,6 +69,8 @@ pub struct PlayerWeapon {
     pub view_modes: Vec<String>,
     /// Its fire scans what it is aimed at (`hasscanner`): the tricorder.
     pub scanner: bool,
+    /// It has the full radar (`hasradar`).
+    pub radar: bool,
     /// The field of view while the aim command is held (`setzoomfov`), 0 for none. Horizontal
     /// across a 4:3 screen, as the games' fields of view are.
     pub zoom_fov: f32,
@@ -92,6 +94,7 @@ pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
             ("typename", [name, ..]) => weapon.type_name = name.to_ascii_lowercase(),
             ("weaponviewmodel", [view, ..]) => weapon.view = view.replace('\\', "/").to_ascii_lowercase(),
             ("hasscanner", _) => weapon.scanner = true,
+            ("hasradar", _) => weapon.radar = true,
             ("hasmodes", modes) => weapon.view_modes = modes.iter().map(|m| m.to_ascii_lowercase()).collect(),
             ("setzoomfov", [fov, ..]) => weapon.zoom_fov = fov.parse().unwrap_or(0.),
             ("setstartzoom", [fov, ..]) => weapon.zoom_range.0 = fov.parse().unwrap_or(0.),
@@ -1056,14 +1059,7 @@ pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize> {
         if !puzzle && !described {
             continue;
         }
-        let shift = e.origin - e.start_origin;
-        let bounds = match (e.size, e.model.and_then(|m| world.model_bounds.get(m))) {
-            (Some((min, max)), _) => (e.origin + min, e.origin + max),
-            (None, Some((min, max))) => (*min + shift, *max + shift),
-            (None, None) if e.key("model").is_some() => (e.origin - Vec3::splat(32.), e.origin + Vec3::splat(32.)),
-            (None, None) if puzzle => (e.origin - Vec3::splat(16.), e.origin + Vec3::splat(16.)),
-            _ => continue,
-        };
+        let Some(bounds) = scan_box(world, id) else { continue };
         // A puzzle in the sights comes before a description of what stands in front of it.
         if let Some(t) = ray_box(from, direction, bounds.0, bounds.1).filter(|t| *t <= wall + 1.) {
             let rank = (!puzzle, t);
@@ -1073,6 +1069,19 @@ pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize> {
         }
     }
     best.map(|(_, id)| id)
+}
+
+/// The box a scan finds a placed thing by.
+pub fn scan_box(world: &World, id: usize) -> Option<(Vec3, Vec3)> {
+    let e = &world.ents[id];
+    let shift = e.origin - e.start_origin;
+    Some(match (e.size, e.model.and_then(|m| world.model_bounds.get(m))) {
+        (Some((min, max)), _) => (e.origin + min, e.origin + max),
+        (None, Some((min, max))) => (*min + shift, *max + shift),
+        (None, None) if e.key("model").is_some() => (e.origin - Vec3::splat(32.), e.origin + Vec3::splat(32.)),
+        (None, None) if world.puzzle_open(id) => (e.origin - Vec3::splat(16.), e.origin + Vec3::splat(16.)),
+        _ => return None,
+    })
 }
 
 /// Distance along a ray to where it enters a box, if it does.

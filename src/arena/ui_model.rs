@@ -53,7 +53,7 @@ enum Shape {
 }
 
 /// A surface's stages with their images, from its shader or else the plain image it names.
-fn stages(assets: &mut Assets, specs: &BTreeMap<String, MaterialSpec>, dir: &str, skin: &str) -> Vec<(Texture2D, Stage)> {
+pub(super) fn stages(assets: &mut Assets, specs: &BTreeMap<String, MaterialSpec>, dir: &str, skin: &str) -> Vec<(Texture2D, Stage)> {
     match specs.get(skin).or_else(|| specs.get(&format!("{dir}/{skin}"))) {
         Some(spec) => spec
             .stages
@@ -132,7 +132,14 @@ impl Shown {
     }
 
     /// Draw into the screen rectangle (x, y, width, height), in window coordinates.
-    pub fn draw(&mut self, view: &View, now: f64, (x, y, width, height): (f32, f32, f32, f32)) {
+    pub fn draw(&mut self, view: &View, now: f64, rect: (f32, f32, f32, f32)) {
+        let [pitch, yaw, roll] = view.angles.to_array().map(f32::to_radians);
+        let turn = Quat::from_rotation_z(yaw) * Quat::from_rotation_y(pitch) * Quat::from_rotation_x(roll);
+        let fovy = if view.fov.1 > 0. { view.fov.1 } else { DEFAULT_FOV };
+        self.draw_turned(now, rect, fovy, view.offset + view.rotate_offset, Mat3::from_quat(turn));
+    }
+    /// Draw it standing at `middle` before the camera, turned (and sized) by `turn`.
+    pub fn draw_turned(&mut self, now: f64, (x, y, width, height): (f32, f32, f32, f32), fovy: f32, middle: Vec3, turn: Mat3) {
         let dt = if self.last < 0. { 0. } else { (now - self.last).clamp(0., 0.25) as f32 };
         self.last = now;
         self.time += dt;
@@ -147,7 +154,6 @@ impl Shown {
         if viewport.2 <= 0 || viewport.3 <= 0 {
             return;
         }
-        let fovy = if view.fov.1 > 0. { view.fov.1 } else { DEFAULT_FOV };
         set_camera(&Camera3D {
             position: Vec3::ZERO,
             target: Vec3::X,
@@ -160,8 +166,6 @@ impl Shown {
             ..Default::default()
         });
         crate::render::clear_view_depth();
-        let [pitch, yaw, roll] = view.angles.to_array().map(f32::to_radians);
-        let turn = Quat::from_rotation_z(yaw) * Quat::from_rotation_y(pitch) * Quat::from_rotation_x(roll);
         for (index, part) in self.parts.iter().enumerate() {
             let shape = match &self.shape {
                 Shape::Skeletal(actor) => actor.live[index].borrow().positions.clone(),
@@ -173,7 +177,7 @@ impl Shown {
             if shape.len() != part.uvs.len() || part.indices.is_empty() {
                 continue;
             }
-            let positions = shape.iter().map(|p| view.offset + view.rotate_offset + turn * *p).collect::<Vec<_>>();
+            let positions = shape.iter().map(|p| middle + turn * *p).collect::<Vec<_>>();
             for (texture, stage) in &part.stages {
                 // A colour the shader gives the stage, as a lit routing pipe's.
                 let tint = stage.constant_rgb.unwrap_or(Vec3::ONE).extend(stage.constant_alpha.unwrap_or(1.)).clamp(Vec4::ZERO, Vec4::ONE) * 255.;
@@ -183,7 +187,7 @@ impl Shown {
                     .zip(&part.uvs)
                     .map(|(p, uv)| Vertex {
                         position: *p,
-                        uv: stage.view_uv(*uv, *p, (*p - view.offset).normalize_or_zero(), Vec3::ZERO, self.time),
+                        uv: stage.view_uv(*uv, *p, (*p - middle).normalize_or_zero(), Vec3::ZERO, self.time),
                         color: colour,
                         normal: Vec4::ZERO,
                     })
