@@ -168,7 +168,7 @@ are from each module's own header comment.
 | `magma` (+ `magma/`) | Magma Man combat from supplied clip/cue data. |
 | `menu` (+ `menu/`) | Original archive menu art/layouts, with a small, explicit Rust action router. |
 | `movies` | Plays her movies and checks them (`--movie-check`); the RoQ reader is the shared `movie`. |
-| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. |
+| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. Under `npc/`: `placement` (spawns from a map's entities), `loading` (a model's definition and clips), `model` (the posed mesh and its drawing), `puppet` (script-owned actors), `actor` (one placed character), `cast`, `cast_load`, `cast_save`, `cast_draw` (the running cast and its saves), `rigs` (what each kind of enemy asks of a model), `checks`; the other files serve one kind of enemy or its check. |
 | `pandemonium` (+ `pandemonium/`) | Reviewed Pandemonium traversal. |
 | `pandemonium_render` | Staged visual checks, separate from the normal-start movement proof. |
 | `pandemonium_route` | Live normal-start input route; authored cinematic transfers are counted explicitly. |
