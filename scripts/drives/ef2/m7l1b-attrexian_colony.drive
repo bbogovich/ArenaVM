@@ -1,5 +1,5 @@
 # m7l1b-attrexian_colony, to m7l2a-attrexian_colony. Needs ARENAVM_AIM=1.
-# With a player who can die: 3 of 7 (27 December 2026, with the player's true width; two of the four stops were tight spots since mended); the hall with the ledge over the sewer is the worst of it.
+# With a player who can die: 12 of 12 (27 December 2026).
 dodge 80
 wary
 skip
@@ -81,6 +81,15 @@ use
 wait 12
 weapon 5
 go 2430 900
+# The health console and the dispenser up here, before the corner
+go 2300 864
+wait 0.3
+face 2248 864 312
+hold 8
+go 2300 799
+wait 0.3
+face 2248 799 315
+hold 4
 go 2368 720
 go 2368 300
 face 2324 264 192
@@ -98,12 +107,29 @@ fire 3
 go 1965 330
 go 1972 704
 go 1972 1344
-# A ledge over the sewer runs along the hall.
+# A ledge over the sewer runs along the hall: no dodging on the way in
 dodge 0
 go 1920 1792
 fire 3
 go 1920 1880
+# Five come round the corner at once: dodge, with
+# the quick rifle, which the energy console further on fills again
+weapon 3
+dodge 96
+go 2060 1876
+# They have seen the player: back round the corner, out of the shooters' sight, for the ones that run in
+go 1920 1860
+go 1920 1780
+fell hallway_wallexplode4_alien1 alien_corner1 alien_corner3 14
+go 1920 1860
+go 2060 1876
+fire 4
 go 2168 1876
+fire 5
+# The turret over the hall's end
+go 2300 1876
+fire 4
+weapon 5
 go 2552 1876
 fire 3
 go 2752 1868
@@ -135,6 +161,15 @@ fire 3
 go 5824 320
 fire 3
 go 5824 0
+# The health console and the energy one across from it, before the basher
+go 5700 -58
+wait 0.3
+face 5697 1 172
+hold 8
+go 5697 -68
+wait 0.3
+face 5695 -127 176
+hold 8
 go 5790 -110
 wait 0.4
 face 5780 -184 208
