@@ -69,6 +69,13 @@ the game menu; any can be given one on the controls screen.
 
 Since `4ea464e` Elite Force II's commands and default keys are in `src/games/ef2/controls.rs`.
 
+The first Elite Force has a table of its own, `src/games/ef1/controls.rs` (issue #6), declared the same way. It is
+the game's own `default.cfg` for the commands ArenaVM acts on in a map: W, S and the arrows move, A, D, comma and
+full stop strafe, Left and Right turn, Shift walks, X and `/` jump, C crouches, Space uses, Page Down and
+Delete look up and down, End centres the view. Quick save (F5), quick load (F9), the debug dump (F8) and the
+controller's A, B, X and left stick click are ArenaVM's choice. That the single-player game starts with that
+file is **assumed**. The table is in `docs/games/ef/README.md`.
+
 ## How
 
 1. **The table.** `games::ef2::controls::DEFAULTS`, which the game declares as `Rules::keys`, lists every command with its primary key, alternate key and
@@ -108,6 +115,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/games/ef2/controls.rs` | `DEFAULTS`; test `every_command_on_the_screen_has_a_key_and_no_key_does_two_things` |
+| `src/games/ef1/controls.rs` | `DEFAULTS`; test `every_key_is_real_and_none_does_two_things` |
 | `src/arena/bindings.rs` | `Bindings::default`, `load`, `read_over_defaults`, `read`; test `an_old_file_keeps_its_keys_over_a_new_default` |
 | `src/arena/ui.rs` | `exec defaultcontrols` in `Ui::run` |
 | `src/input.rs` | `PAD_BUTTONS`, `valid_binding` |

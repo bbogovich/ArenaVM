@@ -18,11 +18,11 @@ flowchart TD
     P --> U["cargo test --release"]
     P --> N["tools/test_check_boundaries.py,<br/>then tools/check_boundaries.py"]
     P --> G["tools/test_check_names.py,<br/>then tools/check_names.py<br/>(data of all three games)"]
-    P --> S["tools/test_check.py"]
+    P --> S["tools/test_check.py,<br/>tools/test_build_bundle.py"]
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
-    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check"]
+    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(at least 92 of 104 maps)"]
     U --> K["all ok: checks: passed"]
     N --> K
     G --> K
@@ -54,7 +54,9 @@ gate's `gate` part: it runs a copy of the script on a small stand-in engine and 
 Since `073fef4` the gate builds once and runs its checks side by side; before, it ran them one
 after another. Each check has its own `ARENAVM_HOME` and a log in `target/check/`; a failed one
 prints the end of its log. The Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and the first Elite
-Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). The script
+Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). Since issue #6 the
+gate also walks them and fails when fewer than 92 of the 104 give the player footing; the other 12 are
+R-EF-002's (#7). The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
@@ -453,6 +455,10 @@ With `--frames`, the last line reads `At the end: <map> at <t> s of play, <shots
 hits, health <n>, armour <n>, ammunition {<pool>: <n>, …}, player at …, objectives …` (health and
 armour since `ff7879c`, ammunition since `e26a6f3`); a run that disconnects to the menu prints
 where it ended and stops.
+
+With `--frames` and no `--map`, a game with a main menu goes to its first map. One without, such as the first Elite
+Force, shows its list of maps for that many frames, saves `--capture`'s picture, prints `At the end: the list of
+104 maps, no level loaded` and ends (since issue #6), which is how R-EF-001's TC-2 is checked unseen.
 
 Example from `ARENAVM.md`: stand somewhere, press Use at 2 s, and print the feet every frame.
 

@@ -3,9 +3,7 @@
 How an ArenaVM app is made. Apps are for the player's own computer. **An app built with game
 data inside is never distributed**: it contains the rights holders' content.
 
-**Items.** Realizes the app builder of A-GEN-009; implements R-GEN-005 (C6).
-
-**Pending.** An app named for the first Elite Force (R-EF-001, #6).
+**Items.** Realizes the app builder of A-GEN-009; implements R-GEN-005 (C6) and R-EF-001 (C2).
 
 ## The bundle tool
 
@@ -15,15 +13,18 @@ app for one game.
 ```sh
 python3 tools/build_bundle.py --game ef2 --data "../games/Elite Force 2"
 python3 tools/build_bundle.py --game alice --data ../games/Alice1
+python3 tools/build_bundle.py --game ef --data ../games/EliteForce/gog/BaseEF
 python3 tools/build_bundle.py --game ef2 --no-data
 ```
 
 | Option | Meaning |
 |---|---|
-| `--game ef2\|alice\|q3` | Which game the app is for. Written to `Resources/game-id.txt`. |
-| `--data <folder>` | The folder the discs were copied into. Every `base` folder holding `.pk3` files is copied into the app. |
+| `--game ef2\|ef\|alice\|q3` | Which game the app is for; `ef` is the first Elite Force. Written to `Resources/game-id.txt`. |
+| `--data <folder>` | The folder the discs were copied into. Every `base` or `BaseEF` folder holding `.pk3` files is copied into the app. |
 | `--no-data` | No game inside; the app asks for the folder on first launch. |
 | `--skip-build` | Reuse the last release build. |
+| `--engine <file>` | Put this engine in the app and build none (since issue #6; the test uses it). |
+| `--out <folder>` | Put the app here instead of `ArenaVM/dist` (since issue #6). |
 
 Exactly one of `--data` and `--no-data` is required.
 
@@ -51,7 +52,9 @@ flowchart TD
 | Signing | **Ad hoc** (`codesign --sign -`), after clearing extended attributes. There is no developer certificate and no notarisation: the app runs on the machine that built it. |
 | Vendored macroquad | `cargo build` uses the patched copy in `vendor/macroquad` through `[patch.crates-io]` ([setup](setup.md#the-vendored-macroquad)); the bundle tool needs no change. The `THIRD_PARTY_NOTICES.txt` copied into the app notes the modified copy (since `8c969d5`). |
 
-Output goes to `ArenaVM/dist`, outside the repository.
+Output goes to `ArenaVM/dist`, outside the repository, unless `--out` names another folder.
+`CARGO_TARGET_DIR` is honoured. `tools/test_build_bundle.py`, run by the gate, builds an `ef` app from
+made-up data with a stand-in engine and checks its parts and signature.
 
 ## How the app finds its data
 
@@ -63,6 +66,8 @@ Output goes to `ArenaVM/dist`, outside the repository.
 | Working folder | `~/Library/Application Support/ArenaVM/<game>` (or `ARENAVM_HOME`) |
 | App has `Resources/game-data/base` | That path is written to `private/data-path.txt` |
 | App has no data, plain launch, nothing configured | A folder chooser (AppleScript `choose folder`) asks for the discs |
+
+The first Elite Force has no main menu yet, so its app opens on the list of its maps.
 
 Saves and settings live per game outside the app, so every version of a game's app shares them.
 

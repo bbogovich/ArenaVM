@@ -2,12 +2,12 @@
 id: A-GEN-009
 title: Packaging and check tools
 status: active
-version: 0.4.9
-rev: 5
+version: 0.6.0
+rev: 6
 page: HOME
 slot: architecture
 order: 90
-hash: 46a58e1b99e0
+hash: 57d779f46de2
 reverse_engineered: true
 ---
 

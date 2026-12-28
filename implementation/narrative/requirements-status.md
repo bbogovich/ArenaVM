@@ -13,21 +13,21 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-28 | #17 |
 
-## Not started (5)
+## Not started (4)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-001 | An Elite Force app opens on its maps | — | 0.2.0 |  |  |
 | R-EF-002 | Every Elite Force map gives the player footing | — | 0.3.2 |  |  |
 | R-EF-003 | Elite Force's models draw | — | 0.2.0 |  |  |
 | R-EF-004 | Elite Force's level scripts run | — | 0.2.0 |  |  |
 | R-GEN-007 | Setup covers every game | — | 0.4.0 |  |  |
 
-## Implemented (7)
+## Implemented (8)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+| R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #35 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |

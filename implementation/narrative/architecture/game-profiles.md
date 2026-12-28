@@ -4,13 +4,14 @@ A profile records what a game *is*, as far as the engine has to know: body sizes
 damage. It never records what happens in a game; levels, story and characters come only from the
 player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Files:
 `src/games/mod.rs`, with each game's profile in its own folder (`src/games/alice/mod.rs`,
-`src/games/ef2/mod.rs`). Feature page: [per-game profiles](../features/game-profiles.md).
+`src/games/ef1/mod.rs`, `src/games/ef2/mod.rs`). Feature page: [per-game profiles](../features/game-profiles.md).
 
-**Items.** Realizes A-GEN-001 and A-EF2-001; implements R-GEN-001 and R-GEN-002, keeping behaviour (R-GEN-003).
+**Items.** Realizes A-GEN-001, A-EF2-001 and A-EF-001; implements R-GEN-001, R-GEN-002 and R-EF-001 (C3), keeping behaviour (R-GEN-003).
 
 ## Architecture Overview
 
-The first map in the data decides the game, from its first four bytes. The profile is set once,
+The first map in the data decides the game, from its first four bytes; the stock
+format's `IBSP` is Elite Force's when the data holds compiled level scripts (`real_scripts/*.ibi`). The profile is set once,
 in a process-wide `OnceLock`, and read with `games::active()`. Until it is set, `active()` returns
 Alice's profile, so the inherited Alice code runs exactly as before without ever calling it.
 
@@ -22,9 +23,11 @@ flowchart LR
     N --> R["read 4 bytes"]
     R -->|FAKK| AL["ALICE"]
     R -->|"EF2!"| EF["EF2"]
-    R -->|IBSP| Q3["Q3"]
+    R -->|IBSP| S{"real_scripts/*.ibi?"}
+    S -->|yes| E1["EF1"]
+    S -->|no| Q3["Q3"]
     R -->|other| X["error"]
-    AL & EF & Q3 --> ACT["activate → ACTIVE (OnceLock)"]
+    AL & EF & E1 & Q3 --> ACT["activate → ACTIVE (OnceLock)"]
     ACT --> U["games::active() in movement.rs, collision.rs,<br/>render.rs, audio.rs, tan.rs, decorations.rs,<br/>environment.rs and src/arena/"]
 ```
 
@@ -56,6 +59,9 @@ flowchart TD
 | `grabs_ledges` | yes | no | no |
 | `one_sided` | no | yes | no |
 | `hard_landing` | none | Quake 3's | Quake 3's |
+
+Elite Force's profile (`GameId::EliteForce`, slug `ef`) has the Quake 3 family's figures, all
+**assumed**: its data doesn't state them, and nothing has been measured from the original.
 
 EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`, and since `2fc2c6c` its eye
 height from the game DLL's `sv_defaultviewheight` default (`0x10539a14`). The body's size and the
@@ -101,20 +107,21 @@ their plain names once a game is activated. The gate fails on any name of one ga
 
 | Symbol | Role |
 |---|---|
-| `GameId` | `Alice`, `EliteForce2`, `Quake3Family` |
+| `GameId` | `Alice`, `EliteForce`, `EliteForce2`, `Quake3Family` |
 | `Profile` | The record above |
-| `alice::PROFILE`, `ef2::PROFILE`, `Q3` | The three profiles (constants) |
+| `alice::PROFILE`, `ef1::PROFILE`, `ef2::PROFILE`, `Q3` | The four profiles (constants) |
 | `Rules`, `Rules::NONE` | What a game declares beyond numbers; nothing |
 | `ef2::RULES` | Elite Force II's rules |
+| `ef1::RULES`, `ef1::is_data` | Elite Force's rules (its keys only); whether `IBSP` data is its |
 | `Files`, `Screens`, `Classes`, `Clips` | The names a game declares; `ef2::names` holds Elite Force II's |
 | `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
-| `detect` | Profile from the map magic |
+| `detect` | Profile from the map magic, and `ef1::is_data` for `IBSP` |
 | `activate`, `active` | Set once; read anywhere |
 
 ## API Reference
 
 ```rust
-pub enum GameId { Alice, EliteForce2, Quake3Family }
+pub enum GameId { Alice, EliteForce, EliteForce2, Quake3Family }
 pub struct Profile {
     pub id: GameId, pub slug: &'static str, pub label: &'static str,
     pub walk_speed: f32, pub run_speed: f32, pub jump_speed: f32, pub crouch_jump: f32,

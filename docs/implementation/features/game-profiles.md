@@ -9,7 +9,7 @@ them, never levels, story or characters.
 Since `bb6d158` each game's code is in its own folder: `src/games/alice/` and `src/games/ef2/`,
 with `src/games/mod.rs` choosing. Elite Force II's own rules (its profile, step heights, default
 controls, the Borg's adaptive armour and the file names its data doesn't give) are in
-`src/games/ef2/` (`4ea464e`); `src/arena/` names no level or character. Since issue #5
+`src/games/ef2/` (`4ea464e`); `src/arena/` names no level or character. The first Elite Force has `src/games/ef1/` (issue #6). Since issue #5
 `src/arena/` names no game package and no `GameId::` variant either: what differs is declared in
 the profile's `Rules` ([below](#what-a-game-declares)). The profile also gained
 `half_width`, `round_body`, `crouched_eye`, `grabs_ledges`, `one_sided` and more
@@ -18,21 +18,23 @@ the profile's `Rules` ([below](#what-a-game-declares)). The profile also gained
 ## How
 
 `games::detect` reads the first `maps/*.bsp` in the data and picks a profile from its magic:
-`FAKK` → Alice, `EF2!` → Elite Force II, `IBSP` → Quake 3 family. `games::activate` stores it once
+`FAKK` → Alice, `EF2!` → Elite Force II, `IBSP` → Elite Force when the data also holds compiled level
+scripts (`real_scripts/*.ibi`, `ef1::is_data`), else the Quake 3 family. `games::activate` stores it once
 for the run; `games::active()` reads it anywhere and returns Alice's profile if none was set (in unit tests, with Elite Force II's names, which the
 shared tests' data is written with).
 Shared modules read the profile instead of constants: `movement.rs` (speeds, crouch jump),
 `collision.rs` (body height), the arena game loop (eye height, crouch, falling damage). See the
 table of values on [game profiles](../architecture/game-profiles.md#the-profiles).
 
-Items: R-GEN-001, R-GEN-002; A-GEN-001, A-EF2-001.
+Items: R-GEN-001, R-GEN-002, R-EF-001; A-GEN-001, A-EF2-001, A-EF-001.
 
 ## What a game declares
 
 `Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
 registry. `Rules::NONE` declares nothing and the shared loop runs without the rule. Elite Force
 II declares `games::ef2::RULES`; Alice declares the two map facts, her drawing, collision, sounds and set-up;
-the Quake 3 family declares nothing but Elite Force II's default keys, which it already used.
+Elite Force declares its own keys and nothing else (`games::ef1::RULES`); the Quake 3 family declares
+nothing but Elite Force II's default keys, which it already used.
 
 | Field | What it gives | With nothing declared |
 |---|---|---|
@@ -79,7 +81,8 @@ script language, the shared model, menu and choice file formats define (command 
 
 Not settled: numbers and behaviour read from Elite Force II's game DLL (a switch's reach, a hurt
 trigger's interval, the actors' behaviour) still run in the shared loop. Which of them another game
-shares shows when a second game plays its levels. The Quake 3 family borrows Elite Force II's
+shares shows when a second game plays its levels: Elite Force has no level scripts running yet, so its maps
+don't show it. The Quake 3 family borrows Elite Force II's
 default keys.
 
 ## Where the line was drawn
@@ -117,6 +120,7 @@ belongs on:
 | `src/games/ef2/menus.rs` | `add`, `FONT`, `SMALL_FONT`, `CLICK_SOUND` |
 | `src/games/ef2/names.rs` | `FILES`, `SCREENS`, `CLASSES`, `CLIPS` |
 | `src/games/mod.rs` | `Files`, `Screens`, `Classes`, `Clips`, each with `NONE` |
+| `src/games/ef1/mod.rs`, `src/games/ef1/controls.rs` | `PROFILE`, `RULES`, `is_data`; `DEFAULTS` |
 | `src/arena/script/adaption.rs` | `Adaption`, `Shield` |
 | `src/arena/mod.rs` | `command` calls `detect`, then `activate` unless the game plays elsewhere |
 | `src/movement.rs` | `Player::tick` reads `run_speed`, `walk_speed`, `jump_speed`, `crouch_jump` |
@@ -129,18 +133,24 @@ belongs on:
   game it is. The map magic is unambiguous and cheap to read.
 - **Alice untouched.** `active()` defaults to Alice and Alice's values equal Looking Glass's old
   constants, so the inherited code behaves exactly as before without knowing profiles exist.
+- **Elite Force told by its scripts.** Its maps have the stock format's magic, so the magic alone can't
+  tell it from Quake 3. Compiled level scripts are part of its single-player game and no other game's data
+  here has the folder.
 - **Engine, not game.** The plan's ground rule: a profile holds engine differences only.
 - **Values with their source.** EF2's speeds and jump are from the game's `game.cfg`; its body
   heights (since `b143f54` 96 standing and 49 crouched, from the game; before, 92 and 54 were
   assumed) and falling damage are **assumed** and marked so in the
   code and in `ARENAVM.md`. Its eye is 85 since `2fc2c6c`: the default of the game DLL's
   `sv_defaultviewheight` (`gamex86.dll` `0x10539a14`, read statically; 88 was assumed before).
+  Elite Force's measurements are all **assumed**: the same figures as the Quake 3 family's.
 
 ## How to test
 
 | Test | Expect |
 |---|---|
 | `arenavm --data <discs> --arena-check` | Runs on the arena path (EF2 detected); `85 maps, 0 failed` |
+| `arenavm --data <BaseEF> --arena-walk-check` | Elite Force under its own profile; last line `92 of 104 maps: player stands and walks` |
+| Unit tests `elite_force_is_told_from_other_stock_format_data`, `elite_force_declares_only_its_own` (`src/games/mod.rs`) | Pass |
 | `arenavm --data <alice base> --validate-all` | Runs on the Alice path; last line `PASS:` |
 | `arenavm --data <discs> --arena-path-check "<map> x y z 1 0 jump 64"` | Jump height and distance from EF2's values |
 | Unit tests in `src/movement.rs` and `src/games/alice/checks/shared_tests.rs` | `brisk_walking_speed_and_running_are_stable` and `walking_and_running_jumps_use_normal_height_without_self_damage` (Alice values) |

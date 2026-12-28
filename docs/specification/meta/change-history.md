@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.6.0 | 2026-12-28 | `HOME` | as built (#6): the first Elite Force's own package, and its walk check and the app builder's test in the gate |
 | 0.5.0 | 2026-12-28 | `HOME` | A background run leaves the pointer alone (#36) |
 | 0.4.10 | 2026-12-28 | `HOME` | As built (#33): Enter on every menu, the save screens' own buttons, and deleting a save |
 | 0.4.9 | 2026-12-28 | `HOME` | as built (#35): Elite Force II's names declared by its package |

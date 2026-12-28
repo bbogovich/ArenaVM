@@ -15,7 +15,7 @@ Results per phase are on [implementation status](../implementation-status.md).
 | [6 Actors](phase-6-actors.md) | 0.7.0 | `.st` state machines, `.ai`, movement and combat, TIKI events, dialogue with lip-sync | First pass |
 | [7 Game](phase-7-game.md) | 0.8.0 | Weapons and damage, HUD and `.urc` menus, inventory, objectives, saves, campaign flow | First pass; at 0.9.7 (`7f62fbd`) every level of missions 1 to 11 and every Enterprise visit plays through by a recorded route ([implementation status](../implementation-status.md#levels-that-reach-their-exit-without-hands)); not played in one go |
 | [8 Modding](phase-8-modding.md) | 0.9.0 (planned; used by Phase 7, [DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)) | Mod folders and overlays; packager refusing original content; scene capture (X3) | Not started |
-| [9 More games](phase-9-more-games.md) | 1.0.0 | Stock `IBSP` v46 and MD3; multiplayer decisions; Windows verification | Not started |
+| [9 More games](phase-9-more-games.md) | 1.0.0 | Stock `IBSP` v46 and MD3; multiplayer decisions; Windows verification | Started |
 
 ## Ground rules
 

@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.5.0
+spec_version: 0.6.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -413,7 +413,11 @@ default that is not there means the player does not have that game, so its check
 there is a mistake. A relative name is taken from the folder the gate is started in. The engine enters its home folder
 before it opens the data, so it is given full paths. `tools/test_check.py` checks all of this without game data.
 
-The gate runs `tools/test_check_boundaries.py`, `tools/test_check_names.py` and `tools/test_check.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
+Elite Force's checks are its maps check and its walk check, which fails when fewer than 92 of the 104 maps give the
+player footing. The app builder makes an app for `ef2`, `ef`, `alice` or `q3`.
+
+The gate runs `tools/test_check_boundaries.py`, `tools/test_check_names.py`, `tools/test_check.py` and
+`tools/test_build_bundle.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
 `package_windows.py` and the Windows setup are inherited from Looking Glass.
 
 Alice's checks are listed in `tools/alice_checks.py`: a quick headless set in the everyday gate, the slow and windowed
@@ -448,6 +452,25 @@ Only what Elite Force II's data doesn't say is here. Its drive routes are in `sc
 | U1 | uses A-GEN-001 — the profile it declares |
 | U2 | uses A-GEN-007 — the world its rules act on |
 | K1 | A rule, name or value only Elite Force II has MUST be declared here (R-GEN-002). |
+
+---
+
+#### A-EF-001 — Elite Force package
+
+The game of 2000, slug `ef`; its saves and settings are in that folder. The keys are the ones its own `default.cfg` binds, for
+the commands ArenaVM acts on in a map; that the single-player game starts with that file is assumed, and so are the
+controller's buttons. The measurements are the figures ArenaVM uses for any Quake 3 game, because the data doesn't
+state them; nothing has been compared with the original. Its models (R-EF-003) and level scripts (R-EF-004) are not
+read yet. Its notes are in `docs/games/ef/`.
+
+| | Statement |
+|---|---|
+| P1 | provides: Elite Force's profile: its measurements, all assumed, and rules that declare its keys and nothing else<br>(`src/games/ef1/mod.rs`) |
+| P2 | provides: its default keys and controller buttons (`src/games/ef1/controls.rs`) |
+| P3 | provides: `is_data`, which tells its data from other `IBSP` data by the compiled level scripts it holds<br>(`src/games/ef1/mod.rs`) |
+| U1 | uses A-GEN-001 — the profile it declares, and the detection that asks it |
+| K1 | A rule, name or value only Elite Force has MUST be declared here (R-GEN-001). |
+| K2 | Its profile MUST NOT take a rule, name or value from another game's package (R-EF-001). |
 
 ---
 
@@ -544,6 +567,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
@@ -562,6 +586,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
 | 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |

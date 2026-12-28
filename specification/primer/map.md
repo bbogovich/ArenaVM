@@ -3,6 +3,7 @@
 id | kind | status | version r# | page | title
 ---|---|---|---|---|---
 A-ALICE-001 | architecture | active | 0.4.5 r1 | HOME | Alice's package
+A-EF-001 | architecture | active | 0.6.0 r0 | HOME | Elite Force package
 A-EF2-001 | architecture | active | 0.4.9 r1 | HOME | Elite Force II package
 A-GEN-001 | architecture | active | 0.4.5 r2 | HOME | Entry point, game profiles and rules
 A-GEN-002 | architecture | active | 0.3.2 r0 | HOME | Game data and format readers
@@ -12,7 +13,7 @@ A-GEN-005 | architecture | active | 0.4.2 r1 | HOME | Audio
 A-GEN-006 | architecture | active | 0.4.6 r1 | HOME | Shared game loop of the Quake III family
 A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
 A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor
-A-GEN-009 | architecture | active | 0.4.9 r5 | HOME | Packaging and check tools
+A-GEN-009 | architecture | active | 0.6.0 r6 | HOME | Packaging and check tools
 M-ALICE-001 | model | active | 0.3.2 r0 | HOME | Alice's saves and preferences
 M-GEN-001 | model | active | 0.3.2 r0 | HOME | Saved game of the shared loop
 M-GEN-002 | model | active | 0.3.2 r0 | HOME | Settings and key bindings

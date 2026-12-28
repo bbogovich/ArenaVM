@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-28 | `arenavm` with issue #6 | The first Elite Force's own profile, keys and app. Updated: per-game profiles, game profiles, default controls, packaging, testing (its walk check in the gate, a counted run on the list of maps), game loop, implementation status, Phase 9, code map |
 | 2026-12-28 | `arenavm` with issue #19 | One list of saves for the main menu and a level. Updated: saves (feature and architecture), interface, menus and settings, game loop, testing (`ARENAVM_PRESS`'s menu keys and `capture`), lean, holster and pause, code map |
 | 2026-12-28 | `arenavm` at `46cb5bf` | Audit (issue #15): pages brought to the VibeItOut prototype and the move of Alice's data and tools; `A-`, `R-` and `M-` items cited with each module's known debt; setup's site build needs Python 3.11 or later; stale counts replaced by the commands that print them |
 | 2026-12-28 | `arenavm` with issue #5 | Elite Force II's rules taken out of the shared game loop: `Profile::rules`, `games/ef2/menus.rs`, `script/adaption.rs`, and where the line between shared code and a game's rules was drawn. Updated: per-game profiles, game profiles, adaptive armour, remains, the player's stand-in, default controls, bindings, night vision, menus, developer overlay, interface, actors, weather, deviations, testing, code map. |

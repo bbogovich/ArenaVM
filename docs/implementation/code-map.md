@@ -53,6 +53,8 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets, sound loops, a waiting choice, view modes and night vision included); save folders; since `c0ccc52` also kept levels, flags and threads waiting to start; the level's gravity, characters' `pushable` and the vehicle (since `ee84af6`, `7eb72a5`, `7f46d71`); cinematic objects' `.cin` read again on load (since `9060cfa`); actors' named flags and cone distance (since `eaeb098`); sizes, boxes, pickups, fades and trigger states, and the save check's `differences` (since issue #14); entities' required means (since `2fc2c6c`) |
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
+| `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
+| `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
@@ -224,7 +226,7 @@ are from each module's own header comment.
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
-| `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |
+| `tools/build_bundle.py`, `tools/test_build_bundle.py` | ArenaVM app builder, and its test with a stand-in engine, run in the gate ([packaging](build/packaging.md)) |
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
 | `tools/build_macos.py`, `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
 | `tools/alice/` | Alice's inspection tools, checks, `ghidra/` scripts and level `launchers/` (moved by `bb6d158`) |
