@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.1
+spec_version: 0.10.2
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -158,6 +158,10 @@ show goes through it.
 **Requirement.** The Dock and the menu bar stay away in full screen.
 
 **Rationale.** The user saw the Dock appear in Elite Force II on moving the mouse down.
+
+**As built.** Ordinary full screen leaves the Dock and the menu bar on auto-hide, so a push at their edge brings
+them in. While a game holds the pointer they are hidden outright; in a menu, where the pointer is free, they behave as
+in any full-screen app. Cmd+Tab works in both.
 
 **Verification.** It fails when either slides in while the player looks around.
 
@@ -688,8 +692,9 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it; New R-GEN-009: Full screen belongs to the game |
+| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -712,7 +717,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it; New R-GEN-009: Full screen belongs to the game |
+| 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
+| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
