@@ -1,0 +1,130 @@
+//! Start-up: the map or saved game asked for, or the main menu's choice, and its level loaded.
+use super::checks::Checks;
+use super::level::{arrival_camera, load_level, show_loading};
+use super::menus::{main_menu, MenuChoice};
+use super::saves::{load_save, restore};
+use super::{Camera, Game, Hands, Screen, Sounds, Stance, Travel};
+use crate::arena::Args;
+use crate::assets::Assets;
+use crate::movement::FixedClock;
+use anyhow::{Context, Result};
+use macroquad::prelude::*;
+
+impl Game {
+    /// Everything up to the first frame. `None` when the player quits at the main menu.
+    pub(super) async fn start(mut assets: Assets, args: Args) -> Result<Option<Game>> {
+        crate::arena::crash::install();
+        // `ARENAVM_CRASH_AT=<seconds>` panics then, to check the crash report.
+        let crash_at = std::env::var("ARENAVM_CRASH_AT").ok().and_then(|s| s.trim().parse::<f32>().ok());
+        let maps = crate::arena::maps(&assets);
+        anyhow::ensure!(!maps.is_empty(), "No maps in the game data");
+        let chosen = args
+            .map
+            .as_ref()
+            .map(|m| m.split('$').next().unwrap_or(m))
+            .map(|m| maps.iter().position(|n| n == m).with_context(|| format!("No map named {m}")))
+            .transpose()?;
+        // `--map name$spot` arrives at a named player start, as a level change can.
+        let arrive_at = args.map.as_ref().and_then(|m| m.split_once('$')).map(|(_, s)| s.to_owned()).unwrap_or_default();
+        let mut ui = crate::arena::ui::Ui::load(&mut assets);
+        let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
+        let mut start_save = None;
+        // `ARENAVM_LOAD=<save>` starts from a saved game (`auto`, `quick`, a slot), for checks.
+        let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()));
+        let index = match chosen {
+            _ if loaded.is_some() => {
+                let (index, save) = loaded.expect("checked");
+                start_save = Some(save);
+                index
+            }
+            Some(index) => index,
+            None if args.frames.is_some() => 0,
+            None => match main_menu(&mut ui, &mut assets, &audio, &maps).await {
+                MenuChoice::Quit => return Ok(None),
+                MenuChoice::Map(index) => index,
+                MenuChoice::Load(name) => match load_save(&maps, &name) {
+                    Some((index, save)) => {
+                        start_save = Some(save);
+                        index
+                    }
+                    None => 0,
+                },
+            },
+        };
+        show_loading(&mut ui, &mut assets, &maps[index]).await;
+        let name = if arrive_at.is_empty() { maps[index].clone() } else { format!("{}${arrive_at}", maps[index]) };
+        let mut level = load_level(&mut assets, &name)?;
+        audio.load(&mut assets, &maps[index], &level.scene.map);
+        let mut camera = arrival_camera(&level);
+        let mut flying = level.player.is_none() || args.fly;
+        if let Some([x, y, z, yaw, pitch]) = args.at {
+            camera = Camera { position: vec3(x, y, z), yaw: yaw.to_radians(), pitch: pitch.to_radians() };
+            flying = true;
+        }
+        let captured = args.capture.is_none() && args.frames.is_none();
+        ui.huds.push("healthhud".into());
+        // For checks with no hands on the controls: start with a weapon, hold the trigger, open a
+        // menu. ARENAVM_GIVE takes several weapons separated by commas.
+        if let Ok(paths) = std::env::var("ARENAVM_GIVE") {
+            for path in paths.split(',') {
+                crate::arena::script::arsenal::give_weapon(&mut level.world, &mut assets, path.trim());
+            }
+            level.world.arsenal.current = Some(0);
+        }
+        let checks = Checks::from_env(crash_at);
+        let view_fov = std::env::var("ARENAVM_FOV").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(75.);
+        if let Ok(menu) = std::env::var("ARENAVM_MENU") {
+            ui.push(&mut assets, &menu);
+        }
+        let mut travel = Travel::default();
+        if let Some(save) = start_save.take() {
+            restore(&mut level, &mut assets, &save, &mut camera);
+            travel.kept.clone_from(&save.kept);
+        }
+        Ok(Some(Game {
+            assets,
+            args,
+            ui,
+            audio,
+            maps,
+            index,
+            level,
+            camera,
+            flying,
+            time: 0.,
+            frames_drawn: 0,
+            status: String::new(),
+            notice: None,
+            developer: false,
+            hands: Hands {
+                input: Default::default(),
+                prefs: Default::default(),
+                look: Default::default(),
+                captured,
+                had_pad: false,
+                was_open: false,
+                game_paused: false,
+            },
+            stance: Stance {
+                clock: FixedClock::default(),
+                crouched: false,
+                eye_drop: 0.,
+                ladder_release: 0.,
+                lean: 0.,
+                voice: Default::default(),
+            },
+            travel,
+            sounds: Sounds { last_voice: (String::new(), -1.), loop_names: Default::default(), looping: Vec::new() },
+            screen: Screen {
+                subtitles: Default::default(),
+                script_huds: Vec::new(),
+                view_fov,
+                player_fovy: view_fov.to_radians(),
+                fullbright: false,
+                frame_ms: 0.,
+                kept_at: f32::NEG_INFINITY,
+            },
+            checks,
+        }))
+    }
+}
