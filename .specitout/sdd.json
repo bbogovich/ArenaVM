@@ -1,7 +1,7 @@
 {
   "project": "ArenaVM",
   "kind": "prototype",
-  "forge": "none",
+  "forge": "github",
   "docs": {
     "branch": "docs",
     "worktree": "../engine-docs",
@@ -106,5 +106,7 @@
       "branch": "docs",
       "worktree": "../engine-docs"
     }
-  }
+  },
+  "owner": "bbogovich",
+  "repo": "ArenaVM"
 }
