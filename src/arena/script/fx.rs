@@ -172,7 +172,8 @@ const BODY_SWAP: f32 = 0.1;
 /// `Immobilize` and `HideFeatures` aren't done.
 pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &str, kind: &str) {
     let name = format!("{what}{kind}").replace(['-', ' '], "").to_ascii_lowercase();
-    let Some(what) = ["transportin", "transportout", "fadein", "fadeout"].into_iter().find(|w| name.starts_with(w)) else { return };
+    let clips = world.rules.clips;
+    let Some(what) = ["fadein", "fadeout"].into_iter().chain(clips.effects.iter().copied()).find(|w| name.starts_with(w)) else { return };
     let coming = what.ends_with("in");
     let name = match world.rules.effect_kind {
         Some(kind) if name == what => format!("{what}{kind}"),
@@ -189,7 +190,7 @@ pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &
     if fades && gathers <= 0. {
         return;
     }
-    let shader = def.text("ShaderName").unwrap_or("transport").to_ascii_lowercase();
+    let shader = def.text("ShaderName").or(clips.effect_shader).unwrap_or_default().to_ascii_lowercase();
     e.beam = Some(TransportBeam { shader, begun: now, gathers, clears });
     // The sparkle comes at the bone `EffectPosName` gives; `centroid` is the middle.
     let e = &world.ents[id];
@@ -512,7 +513,8 @@ pub fn read_spawn(world: &mut World, assets: &mut Assets, block: &[Vec<String>])
                 s.light = Some(if fourth <= 1. && fifth > 1. { (color * fourth, fifth) } else { (color, fourth) }).filter(|l| l.1 > 0.);
             }
             "lensflare" => {
-                let kinds = world.fx.flares.get_or_insert_with(|| assets.read("global/lensflare1.txt").map(|b| super::flare::parse(&String::from_utf8_lossy(&b))).unwrap_or_default());
+                let file = world.rules.files.flares;
+                let kinds = world.fx.flares.get_or_insert_with(|| file.and_then(|file| assets.read(file).ok()).map(|b| super::flare::parse(&String::from_utf8_lossy(&b))).unwrap_or_default());
                 let kind = rest.first().and_then(|n| kinds.get(&n.to_ascii_lowercase()));
                 s.flare = kind.map(|k| super::flare::Flare { kind: k.clone(), color: vec3(number(1), number(2), number(3)), scale: number(4) });
             }
@@ -721,7 +723,7 @@ pub fn weapon_fire(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
     let Some(actor) = world.ents.get_mut(weapon).and_then(|e| e.actor.take()) else { return false };
     world.fx.shot = Some(Shot { owner: weapon, from, to, hit, time: world.time });
     let mut shown = false;
-    let clip = ["fire", "fire1", "fire-mode1-1"].into_iter().find_map(|n| actor.rig.clips.get(n));
+    let clip = world.rules.clips.muzzle.iter().find_map(|&n| actor.rig.clips.get(n));
     for event in clip.map(|c| c.events.clone()).unwrap_or_default() {
         if !matches!(event.when, When::First | When::Entry | When::Frame(0) | When::Every) {
             continue;

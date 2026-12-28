@@ -60,7 +60,7 @@ impl Game {
             flying = true;
         }
         let captured = args.capture.is_none() && args.frames.is_none();
-        ui.huds.push("healthhud".into());
+        ui.huds.extend(crate::games::active().rules.screens.health.map(str::to_owned));
         // For checks with no hands on the controls: start with a weapon, hold the trigger, open a
         // menu. ARENAVM_GIVE takes several weapons separated by commas.
         if let Ok(paths) = std::env::var("ARENAVM_GIVE") {

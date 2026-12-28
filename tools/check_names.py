@@ -13,7 +13,7 @@ much the text says:
   words ("main", "start", "float"), which would hide the finds among them.
 
 Every game's data is needed to say a name belongs to one of them only, so with a folder missing the
-comparison is skipped, and says so. The lists below are checked either way.
+comparison is skipped, and says so. The list below is checked either way.
 """
 import argparse
 from pathlib import Path
@@ -29,34 +29,20 @@ SUPPORTED = ("alice", "ef2", "ef1")
 # File -> text (lower case) -> why this shared code may hold a name only one game's data has.
 ALLOWED = {
     "build.rs": {"/stack": "a linker option, not a path"},
+    "src/arena/extract.rs": {"code/": "source code some archives hold is never exported, whatever the game"},
     "src/arena/actors/rig.rs": {"emitter": "a keyword of the model file format"},
     "src/arena/crash.rs": {"main": "Rust's name for the main thread"},
     "src/arena/script/arsenal.rs": {"bullet": "a value of a weapon file's firetype key"},
     "src/arena/script/mod.rs": {"main": "the script function a map's scripts start at"},
     "src/arena/script/weather.rs": {"emitter": "a keyword of the emitter script"},
-    "src/arena/script/world.rs": {"null": "the script language's word for nothing"},
+    "src/arena/script/world.rs": {
+        "null": "the script language's word for nothing",
+        "branchdialog": "a script command, and the word that opens a block of the choice file format",
+    },
     "src/arena/ui.rs": {"null": "the menu language's word for nothing"},
     "src/arena/viewer/menus.rs": {"main": "the menu every such viewer asks for first", "quit": "a menu command word"},
 }
 
-# Elite Force II's finds, which issue 35 moves. Listed on every run, and no new one is let in.
-OPEN = {
-    "src/arena/actors/nav.rs": ["info_helpernode"],
-    "src/arena/extract.rs": ["code/", "loc/", "loc/eng/"],
-    "src/arena/script/acting.rs": ["func_spawnoutofsight", "cins/"],
-    "src/arena/script/arsenal.rs": ["fire_noammo", "alternatefire_noammo", "charge_idle", "fire_broken", "alternatefire_broken", "fire-mode1-1", "reload_normal"],
-    "src/arena/script/brain.rs": ["global/behaviorpackages.txt", "alcove_deactivate", "alcove_idle", "alcove_activate"],
-    "src/arena/script/fx.rs": ["global/lensflare1.txt", "fire-mode1-1"],
-    "src/arena/script/mod.rs": ["global/viewmodes.txt"],
-    "src/arena/script/objectives.rs": ["global/objectiveslist.txt"],
-    "src/arena/script/world.rs": ["branchdialog", "func_explodeobject", "func_explodingwall", "trigger_pushany", "trigger_volume_callvolume", "trigger_useonce", "trigger_secret", "trigger_use", "func_spawnoutofsight", "trigger_ladder", "puzzle_object", "emptyhud", "trigger_entryandexit"],
-    "src/arena/ui.rs": ["sysimg/fonts/", "loc/eng/ui/", "branchdialog"],
-    "src/arena/viewer/events.rs": ["branchdialog"],
-    "src/arena/viewer/hud.rs": ["zoomhud", "bosshud", "trigger_secret"],
-    "src/arena/viewer/input.rs": ["pausehud", "levelexit"],
-    "src/arena/viewer/startup.rs": ["healthhud"],
-    "src/assets.rs": ["loc/eng/"],
-}
 
 EXTENSIONS = "tik|tga|jpg|wav|mp3|scr|txt|urc|shader|bsp|spr|ska|skb|tan|cfg|st|map|ftx|md3"
 CANDIDATE = re.compile(r"[a-z0-9_./\-]+")
@@ -209,7 +195,7 @@ def occurrences(root):
     return found
 
 
-def main(argv=None, allowed=ALLOWED, opened=OPEN):
+def main(argv=None, allowed=ALLOWED):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=ROOT)
     parser.add_argument("--data", action="append", default=[], metavar="GAME=FOLDER")
@@ -218,7 +204,7 @@ def main(argv=None, allowed=ALLOWED, opened=OPEN):
     found = occurrences(args.root)
 
     failures = 0
-    listed = [(path, text) for lists in (allowed, opened) for path, here in lists.items() for text in here]
+    listed = [(path, text) for path, here in allowed.items() for text in here]
     for path, text in listed:
         if (path, text) not in found:
             failures += 1
@@ -234,23 +220,17 @@ def main(argv=None, allowed=ALLOWED, opened=OPEN):
         print(f"names: {error}")
         return 1
 
-    still_open = []
     for (path, token), (line, whole) in sorted(found.items(), key=lambda item: (item[0][0], item[1][0])):
         games = [game for game, index in indexes.items() if index.has(token, whole)]
         if len(games) != 1 or token in allowed.get(path, {}):
             continue
-        if token in opened.get(path, ()):
-            still_open.append(f"  {path}:{line} {token} ({games[0]})")
-            continue
         failures += 1
         print(f"{path}:{line}: {token!r} is a name only {games[0]} has; "
               f"move it to src/games/{games[0]}/ (R-GEN-001)")
-    if still_open:
-        print("names: open for issue 35:", *still_open, sep="\n")
     if failures:
         print(f"names: {failures} failure(s)")
         return 1
-    print(f"names: no other name of one game in shared code ({len(still_open)} open)")
+    print("names: no name of one game in shared code")
     return 0
 
 

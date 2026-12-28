@@ -133,6 +133,7 @@ pub fn command() -> Result<bool> {
         return Ok(false);
     }
     games::activate(profile);
+    assets.localise(profile.rules.files.language);
     if let Some((kind, name)) = &args.extract {
         let options = extract::Options {
             out: args.out.clone().context("--extract needs --out <folder>")?,

@@ -63,6 +63,14 @@ pub struct Rules {
     pub drawing: &'static crate::render::Drawing,
     /// What its solids do differently.
     pub collision: &'static crate::collision::Rules,
+    /// The data files and objects the shared code reads by name.
+    pub files: &'static Files,
+    /// The menus and HUD screens it shows by name.
+    pub screens: &'static Screens,
+    /// The entity and item classes that mean something of its own.
+    pub classes: &'static Classes,
+    /// What it calls the animations of bodies, weapons and faces, and its display effects.
+    pub clips: &'static Clips,
     /// The set-up commands on the command line. True when the run was one of them.
     pub setup_command: Option<fn() -> Result<bool>>,
     /// Whether a configured data folder can be played; without it, any folder can.
@@ -70,7 +78,139 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+}
+
+/// The data files a game has that the shared code reads, each left out by a game without it.
+#[derive(Debug)]
+pub struct Files {
+    /// The folder of localised files and, under it, the language played: each file there also
+    /// answers to its plain name.
+    pub language: Option<(&'static str, &'static str)>,
+    /// Where the pictures of the menus' letters are.
+    pub font_pictures: Option<&'static str>,
+    /// The behaviour packages characters are given.
+    pub packages: Option<&'static str>,
+    pub flares: Option<&'static str>,
+    /// The visors a tool can look through.
+    pub view_modes: Option<&'static str>,
+    pub objectives: Option<&'static str>,
+    /// The folder of the scenes' casts.
+    pub scenes: Option<&'static str>,
+    /// Objects of the gameplay database: the player's harm by skill, the start of a reflection's
+    /// name and the start of the name of how a character holds a weapon.
+    pub skill_damage: Option<&'static str>,
+    pub reflection: Option<&'static str>,
+    pub holding: Option<&'static str>,
+}
+
+impl Files {
+    pub const NONE: Self = Self { language: None, font_pictures: None, packages: None, flares: None, view_modes: None, objectives: None, scenes: None, skill_damage: None, reflection: None, holding: None };
+}
+
+/// The menus and HUD screens a game has that the engine shows of itself.
+#[derive(Debug)]
+pub struct Screens {
+    pub health: Option<&'static str>,
+    /// The start of a weapon's screen, named after its ammunition.
+    pub weapons: Option<&'static str>,
+    /// The scope over the view while a weapon zooms.
+    pub zoom: Option<&'static str>,
+    pub boss: Option<&'static str>,
+    /// The sign of a paused game.
+    pub pause: Option<&'static str>,
+    /// The screen at a level's end, under which the game goes on.
+    pub level_exit: Option<&'static str>,
+    /// The name a puzzle gives for no timer of its own.
+    pub no_timer: Option<&'static str>,
+    pub pause_menu: Option<&'static str>,
+    pub failure: Option<&'static str>,
+    /// A conversation's choice: the screen, its question and the start of each option's button.
+    pub choice: Option<[&'static str; 3]>,
+    /// The loading screen; one for part of a map's name adds `-<part>`.
+    pub loading: Option<&'static str>,
+    pub save: Option<&'static str>,
+}
+
+impl Screens {
+    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, save: None };
+}
+
+/// Classes of map entities and items that a game has beyond the family's common ones.
+#[derive(Debug)]
+pub struct Classes {
+    /// Path nodes passed through but not stopped at.
+    pub helper_nodes: &'static [&'static str],
+    /// Triggers the player works with the use key.
+    pub used: &'static [&'static str],
+    /// Triggers that mark a secret found.
+    pub secrets: &'static [&'static str],
+    /// Triggers that fire once, beside `trigger_once`.
+    pub once: &'static [&'static str],
+    /// Triggers that push whatever touches them, beside `trigger_push`.
+    pub push_any: &'static [&'static str],
+    /// Volumes that run a script while something is inside.
+    pub call_volumes: &'static [&'static str],
+    pub ladders: &'static [&'static str],
+    pub entry_and_exit: &'static [&'static str],
+    /// Things that break when fired.
+    pub breaking: &'static [&'static str],
+    /// Spawners that wait to be unseen.
+    pub spawn_unseen: &'static [&'static str],
+    /// Things an item is used on.
+    pub puzzles: &'static [&'static str],
+    /// Items that give armour, beside `armor`.
+    pub armor: &'static [&'static str],
+    /// Items that are a secret found when picked up.
+    pub secret_items: &'static [&'static str],
+    /// The armour that makes its wearer guard himself.
+    pub shield_armor: Option<&'static str>,
+}
+
+impl Classes {
+    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None };
+}
+
+/// Animation names. Where several are listed, the first a body has is played. Pairs are for a
+/// weapon's primary and alternate fire.
+#[derive(Debug)]
+pub struct Clips {
+    pub raise: &'static [&'static str],
+    pub lower: &'static [&'static str],
+    pub charge: &'static [&'static str],
+    pub charge_idle: &'static [&'static str],
+    pub reload: &'static [&'static str],
+    pub empty: [&'static [&'static str]; 2],
+    pub broken: [&'static [&'static str]; 2],
+    pub fire: [&'static [&'static str]; 2],
+    /// What a charged shot plays when let go.
+    pub release: [&'static [&'static str]; 2],
+    /// Whose events say where a shot leaves a weapon.
+    pub muzzle: &'static [&'static str],
+    /// A thing lying on the ground.
+    pub on_ground: &'static [&'static str],
+    /// Down, asleep and up again in an alcove.
+    pub alcove: Option<[&'static str; 3]>,
+    /// The sound aliases of the player's pain and landing.
+    pub pain: &'static [&'static str],
+    pub land: Option<&'static str>,
+    /// The bone a weapon is held on.
+    pub hand: Option<&'static str>,
+    /// Face shapes: those that move the lips, and the lids that blink.
+    pub mouth: &'static [&'static str],
+    pub blink: &'static [&'static str],
+    /// Display effects beyond fading in and out, the one that brings a thing in, and the shader
+    /// of an effect that names none.
+    pub effects: &'static [&'static str],
+    pub arriving: Option<&'static str>,
+    pub effect_shader: Option<&'static str>,
+    /// The view mode the player switches on for the dark: the mode's name, and the name of
+    /// the key action that switches it.
+    pub night_vision: Option<&'static str>,
+}
+
+impl Clips {
+    pub const NONE: Self = Self { raise: &[], lower: &[], charge: &[], charge_idle: &[], reload: &[], empty: [&[], &[]], broken: [&[], &[]], fire: [&[], &[]], release: [&[], &[]], muzzle: &[], on_ground: &[], alcove: None, pain: &[], land: None, hand: None, mouth: &[], blink: &[], effects: &[], arriving: None, effect_shader: None, night_vision: None };
 }
 
 /// The running game's, for whatever keeps them by it, as a world does.
@@ -184,5 +324,44 @@ pub fn activate(profile: Profile) {
 
 /// The running game. Alice unless a command said otherwise, so the Alice paths are untouched.
 pub fn active() -> Profile {
-    ACTIVE.get().copied().unwrap_or(alice::PROFILE)
+    ACTIVE.get().copied().unwrap_or(UNSET)
+}
+
+#[cfg(not(test))]
+const UNSET: Profile = alice::PROFILE;
+/// Unit tests of shared code write their data with Elite Force II's names.
+#[cfg(test)]
+const UNSET: Profile = Profile { rules: &Rules { files: &ef2::names::FILES, screens: &ef2::names::SCREENS, classes: &ef2::names::CLASSES, clips: &ef2::names::CLIPS, ..*alice::PROFILE.rules }, ..alice::PROFILE };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::script::world::Ent;
+
+    fn ent(class: &str) -> Ent {
+        let mut e = Ent::default();
+        e.class = class.into();
+        e
+    }
+
+    #[test]
+    fn a_game_that_declares_no_names_has_none_of_another_games() {
+        let none = &Rules::NONE;
+        assert!(none.files.language.is_none() && none.files.packages.is_none() && none.files.view_modes.is_none());
+        assert!(none.screens.health.is_none() && none.screens.pause_menu.is_none() && none.screens.choice.is_none());
+        assert!(!ent("func_explodingwall").breaks_when_fired(none.classes));
+        assert!(!ent("trigger_volume_callvolume").is_call_volume(none.classes));
+        assert!(none.clips.raise.is_empty() && none.clips.alcove.is_none() && none.clips.mouth.is_empty());
+    }
+
+    #[test]
+    fn elite_force_2_declares_its_own() {
+        let ef2 = &ef2::RULES;
+        assert_eq!(ef2.files.language, Some(("loc/", "eng/")));
+        assert_eq!(ef2.files.view_modes, Some("global/viewmodes.txt"));
+        assert_eq!(ef2.screens.health, Some("healthhud"));
+        assert!(ent("func_explodingwall").breaks_when_fired(ef2.classes));
+        assert!(ent("trigger_volume_callvolume").is_call_volume(ef2.classes));
+        assert_eq!(ef2.clips.alcove, Some(["alcove_deactivate", "alcove_idle", "alcove_activate"]));
+    }
 }

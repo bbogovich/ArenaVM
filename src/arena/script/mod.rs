@@ -50,7 +50,7 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     // Normal, until the game loop says what the player chose.
     world.skill = 1.;
     world.gameplay = std::rc::Rc::new(crate::arena::gameplay::Gameplay::load(assets));
-    if let Ok(bytes) = assets.read("global/viewmodes.txt") {
+    if let Some(Ok(bytes)) = world.rules.files.view_modes.map(|file| assets.read(file)) {
         world.view_mode_defs = std::rc::Rc::new(world::parse_view_modes(&crate::arena::ui::game_text(&bytes)));
     }
     acting::place_cast(&mut world, assets, map);

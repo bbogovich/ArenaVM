@@ -224,7 +224,9 @@ impl Game {
                 if let Some(&(_, damage)) = profile.hard_landing.iter().find(|(speed, _)| player.landing_speed > *speed) {
                     let me = self.level.world.player;
                     self.level.world.hurt_at(me, damage, None, "falling", None);
-                    self.stance.voice.say(&mut self.assets, &mut self.level.world, "sndland", player.feet);
+                    if let Some(land) = self.level.world.rules.clips.land {
+                        self.stance.voice.say(&mut self.assets, &mut self.level.world, land, player.feet);
+                    }
                 }
             }
             self.audio.movement(

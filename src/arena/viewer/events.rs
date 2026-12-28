@@ -110,7 +110,9 @@ impl Game {
         }
         if let Some(since) = self.travel.dead_since {
             if self.level.world.time - since > 2. && !self.ui.open() {
-                self.ui.push(&mut self.assets, "missionfailure");
+                if let Some(menu) = self.level.world.rules.screens.failure {
+                    self.ui.push(&mut self.assets, menu);
+                }
             }
         }
         // A conversation choice: ARENAVM_CHOICE makes it for checks, otherwise the player does.
@@ -119,7 +121,7 @@ impl Game {
                 if let Some(thread) = self.level.world.choose(n) {
                     println!("Choice {n} of {}: {thread}", branch.name);
                 }
-            } else if !self.ui.stack.iter().any(|m| m.name.eq_ignore_ascii_case("branchdialog")) {
+            } else if !self.ui.stack.iter().any(|m| self.level.world.rules.screens.choice.is_some_and(|[screen, ..]| m.name.eq_ignore_ascii_case(screen))) {
                 if self.ui.push_choice(&mut self.assets, &branch.question, &branch.options) {
                     self.ui.clear_focus();
                 } else {

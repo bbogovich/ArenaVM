@@ -846,13 +846,16 @@ fn export_vertex_model(
 }
 
 /// Textures as PNG, plus sound and music as they are. Never the game's programs or the source
-/// code some archives contain, which is not game content a player needs.
+/// code some archives contain, which is not game content a player needs. Of localised files, only
+/// those of the language played.
 fn export_files(assets: &mut Assets, options: &Options) -> Result<Vec<Value>> {
     let names = assets.names().map(str::to_owned).collect::<Vec<_>>();
     let mut manifest = Vec::new();
     let mut failures = 0;
+    let language = crate::games::active().rules.files.language;
     for name in names {
-        if name.starts_with("code/") || name.starts_with("loc/") && !name.starts_with("loc/eng/") {
+        let foreign = language.is_some_and(|(folder, ours)| name.strip_prefix(folder).is_some_and(|r| !r.starts_with(ours)));
+        if name.starts_with("code/") || foreign {
             continue;
         }
         let extension = name.rsplit('.').next().unwrap_or("");

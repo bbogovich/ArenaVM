@@ -7,7 +7,8 @@ import tempfile
 import unittest
 import zipfile
 
-from check_names import ALLOWED, OPEN, SUPPORTED, Index, main, shared_text
+import check_names
+from check_names import ALLOWED, SUPPORTED, Index, main, shared_text
 
 
 def bsp(*targetnames):
@@ -60,13 +61,13 @@ class Project(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def run_check(self, allowed=None, opened=None, missing=()):
+    def run_check(self, allowed=None, missing=()):
         arguments = [str(self.root)]
         for game, folder in self.data.items():
             arguments += ["--data", f"{game}={'' if game in missing else folder}"]
         out = io.StringIO()
         with redirect_stdout(out):
-            code = main(arguments, allowed or {}, opened or {})
+            code = main(arguments, allowed or {})
         return code, out.getvalue()
 
 
@@ -137,21 +138,19 @@ class Allowances(Project):
         self.assertIn("src/other.rs:1", out)
         self.assertNotIn("src/shared.rs:", out)
 
-    def test_an_allowance_or_open_find_that_no_longer_occurs_fails_with_or_without_data(self):
+    def test_an_allowance_that_no_longer_occurs_fails_with_or_without_data(self):
         self.write("src/shared.rs", "const N: u8 = 0;\n")
         for missing in ((), ("alice", "ef2", "ef1")):
-            for allowed, opened in (({"src/shared.rs": {"lantern": "gone from here"}}, {}),
-                                    ({}, {"src/gone.rs": ["viewmodes"]})):
-                code, out = self.run_check(allowed, opened, missing)
-                self.assertEqual(code, 1, out)
-                self.assertIn("no longer", out)
+            code, out = self.run_check({"src/shared.rs": {"lantern": "gone from here"}}, missing)
+            self.assertEqual(code, 1, out)
+            self.assertIn("no longer", out)
 
-    def test_open_finds_are_listed_and_do_not_fail(self):
+    def test_nothing_is_let_in_as_open(self):
+        self.assertFalse(hasattr(check_names, "OPEN"))
         self.write("src/shared.rs", 'const M: &str = "global/viewmodes.txt";\n')
-        code, out = self.run_check(opened={"src/shared.rs": ["global/viewmodes.txt"]})
-        self.assertEqual(code, 0, out)
-        self.assertIn("open", out)
-        self.assertIn("src/shared.rs:1 global/viewmodes.txt (ef2)", out)
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("open", out)
 
     def test_every_allowance_of_this_project_has_a_reason(self):
         for path, here in ALLOWED.items():
@@ -159,7 +158,6 @@ class Allowances(Project):
                 self.assertEqual(text, text.lower(), path)
                 self.assertGreater(len(reason.split()), 2, f"{path}: {text}")
         self.assertEqual(set(SUPPORTED), {"alice", "ef2", "ef1"})
-        self.assertTrue(OPEN)
 
 
 class MissingData(Project):

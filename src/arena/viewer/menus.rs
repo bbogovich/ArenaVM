@@ -18,7 +18,7 @@ pub(super) struct Asked {
 
 /// A controller on the top menu. The lists of saves take their own moves.
 pub(super) fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Input) {
-    let on_list = ui.stack.last().is_some_and(|m| m.name == "loadgame" || m.name == "savegame");
+    let on_list = ui.stack.last().is_some_and(|m| m.name == "loadgame" || crate::games::active().rules.screens.save == Some(m.name.as_str()));
     if on_list {
         return;
     }

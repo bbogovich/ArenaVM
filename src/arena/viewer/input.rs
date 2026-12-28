@@ -31,12 +31,13 @@ impl Game {
         if !self.ui.open() && (self.ui.bindings.pressed(&self.hands.input, "pause") || self.checks.hooks.pressed("pause")) {
             self.hands.game_paused = !self.hands.game_paused;
         }
-        self.ui.huds.retain(|h| h != "pausehud");
+        let screens = self.level.world.rules.screens;
+        self.ui.huds.retain(|h| screens.pause != Some(h.as_str()));
         if self.hands.game_paused {
-            self.ui.huds.push("pausehud".into());
+            self.ui.huds.extend(screens.pause.map(str::to_owned));
         }
-        let paused = self.hands.game_paused || self.ui.stack.iter().any(|m| m.name != "levelexit" && !self.ui.scripted.contains(&m.name));
-        let pointer = self.ui.stack.iter().any(|m| m.name != "levelexit");
+        let paused = self.hands.game_paused || self.ui.stack.iter().any(|m| screens.level_exit != Some(m.name.as_str()) && !self.ui.scripted.contains(&m.name));
+        let pointer = self.ui.stack.iter().any(|m| screens.level_exit != Some(m.name.as_str()));
         // Slow motion (`time_scale`) slows everything, the player too.
         let dt = if paused { 0. } else { real_dt * self.level.world.time_scale.unwrap_or(1.) };
         self.time += dt;
@@ -58,7 +59,7 @@ impl Game {
             } else if self.level.world.skip_scene() {
                 // Esc in a scene that can be skipped skips it (assumed: the original's key isn't
                 // in the data).
-            } else if !self.ui.push(&mut self.assets, "ingame_singleplayer") {
+            } else if !self.level.world.rules.screens.pause_menu.is_some_and(|menu| self.ui.push(&mut self.assets, menu)) {
                 self.hands.captured = !self.hands.captured;
             }
             self.hands.look.release();

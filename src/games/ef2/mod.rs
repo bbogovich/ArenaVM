@@ -3,6 +3,7 @@
 pub mod adapt;
 pub mod controls;
 mod menus;
+pub mod names;
 use super::{Bleeding, GameId, Profile, Rules, QUAKE3_LANDING};
 
 /// gamex86.dll's step code (`0x101879d0`) tries 33 units, then 16.5, and keeps what gets farther.
@@ -28,6 +29,10 @@ pub const RULES: Rules = Rules {
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),
     adaptive: Some(&adapt::ADAPTIVE), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
+    files: &names::FILES,
+    screens: &names::SCREENS,
+    classes: &names::CLASSES,
+    clips: &names::CLIPS,
 };
 
 /// Which harm draws blood, how often and how much (gamex86.dll `0x102f29a4` and `0x102f2134`).

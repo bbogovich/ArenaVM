@@ -272,7 +272,7 @@ pub fn read_round(assets: &mut Assets, path: &str) -> Option<Round> {
         round.explosion = super::fx::model_path(&file);
         (round.splash, round.radius) = blast_of(assets, &round.explosion);
     }
-    let lying = found.clips.get("onground").and_then(|c| c.events.iter().find(|e| e.command == "explosionmodel"));
+    let lying = crate::games::active().rules.clips.on_ground.iter().find_map(|&n| found.clips.get(n)).and_then(|c| c.events.iter().find(|e| e.command == "explosionmodel"));
     if let Some(file) = lying.and_then(|e| e.args.first()) {
         let file = super::fx::model_path(file);
         let (splash, radius) = blast_of(assets, &file);
@@ -678,10 +678,11 @@ pub fn player_command(binding: &mut Binding<'_>, id: usize, name: &str, args: &[
 pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     let wanted = world.arsenal.weapon().map(|w| w.view.clone()).unwrap_or_default();
     let wanted = if show && !world.arsenal.holstered { wanted } else { String::new() };
+    let clips = world.rules.clips;
     if wanted == world.arsenal.view_name && world.arsenal.lowering {
         // Changed back before the old weapon was away: bring it up again.
         world.arsenal.lowering = false;
-        let length = play_view(world, assets, world.arsenal.view_ent, &["raise"], false);
+        let length = play_view(world, assets, world.arsenal.view_ent, clips.raise, false);
         world.arsenal.ready_at = world.time + length;
     }
     if wanted != world.arsenal.view_name {
@@ -691,7 +692,7 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
             world.arsenal.lowering = true;
             world.arsenal.firing = None;
             world.arsenal.charging = None;
-            let length = play_view(world, assets, old, &["putaway"], false);
+            let length = play_view(world, assets, old, clips.lower, false);
             world.arsenal.ready_at = world.time + length;
         }
         if !show || !world.arsenal.lowering || world.time >= world.arsenal.ready_at {
@@ -703,10 +704,10 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
             if !wanted.is_empty() {
                 if let Some(rig) = super::acting::rig_for(world, assets, &wanted) {
                     let id = world.add_named(Ent { class: "viewmodel".into(), solid: false, ..Default::default() });
-                    super::acting::give_body(world, assets, id, rig, 1., Some("raise"));
+                    super::acting::give_body(world, assets, id, rig, 1., clips.raise.first().copied());
                     world.arsenal.view_ent = Some(id);
                     // Ready when `raise` says so with its `ready` event, or when it ends.
-                    let length = play_view(world, assets, Some(id), &["raise"], false);
+                    let length = play_view(world, assets, Some(id), clips.raise, false);
                     world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.5 };
                 }
             }
@@ -733,8 +734,7 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     if std::mem::take(&mut world.arsenal.dry) {
         // Out part way through a held mode: the phaser drops to its weak beam; others reload.
         if let Some(mode) = world.arsenal.firing.filter(|_| world.arsenal.mode < 2) {
-            let empty = if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" };
-            if play_view(world, assets, view, &[empty], true) > 0. {
+            if play_view(world, assets, view, clips.empty[usize::from(mode != 0)], true) > 0. {
                 world.arsenal.mode = 2;
             } else {
                 world.arsenal.firing = None;
@@ -772,8 +772,8 @@ pub fn tick_view(world: &mut World, assets: &mut Assets, dt: f32, show: bool) {
     e.hidden = scoped;
     if let Some(actor) = &mut e.actor {
         if actor.body.as_ref().is_none_or(|t| t.done() && !t.looping) {
-            let rest = if charging { "charge_idle" } else { "idle" };
-            if !actor.play(assets, rest, true) {
+            let charged = charging && clips.charge_idle.iter().any(|&clip| actor.play(assets, clip, true));
+            if !charged {
                 actor.play(assets, "idle", true);
             }
         }
@@ -804,36 +804,36 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
     if !fires && !spec.loopfire {
         return;
     }
+    let clips = world.rules.clips;
     world.arsenal.mode = mode;
     let view = world.arsenal.view_ent;
     // A broken weapon plays its firing clip's `_broken` twin and nothing leaves it (gamex86.dll
     // `0x10346998`).
     if world.broken.contains(&weapon.name) {
-        let clip = if mode == 0 { "fire_broken" } else { "alternatefire_broken" };
-        let length = play_view(world, assets, view, &[clip], false);
+        let length = play_view(world, assets, view, clips.broken[usize::from(mode != 0)], false);
         world.arsenal.ready_at = world.time + length.max(0.3);
         return;
     }
-    let empty = if mode == 0 { "fire_noammo" } else { "alternatefire_noammo" };
+    let empty = clips.empty[usize::from(mode != 0)];
     if !world.arsenal.can_pay(spec) {
         if reload_view(world, assets) {
             return;
         }
         // The phaser fires a weak beam with no ammunition; others click.
-        if spec.loopfire && play_view(world, assets, view, &[empty], true) > 0. {
+        if spec.loopfire && play_view(world, assets, view, empty, true) > 0. {
             world.arsenal.firing = Some(mode);
             world.arsenal.mode = 2;
         } else {
-            play_view(world, assets, view, &[empty], false);
+            play_view(world, assets, view, empty, false);
             world.arsenal.ready_at = world.time + 0.4;
         }
         return;
     }
-    if spec.max_charge > 0. && play_view(world, assets, view, &["charge"], false) > 0. {
+    if spec.max_charge > 0. && play_view(world, assets, view, clips.charge, false) > 0. {
         world.arsenal.charging = Some((mode, world.time));
         return;
     }
-    let names: &[&str] = if mode == 0 { &["fire1", "fire", "fire-mode1-1"] } else { &["alternatefire", "fire2"] };
+    let names = clips.fire[usize::from(mode != 0)];
     if spec.loopfire {
         // A clip that hands on to another when it ends (`last anim ...`) isn't looped itself.
         let hands_on = clip_hands_on(world, view, names);
@@ -883,7 +883,7 @@ pub fn work_puzzle(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
 fn release_charge(world: &mut World, assets: &mut Assets, mode: usize, held_for: f32) {
     let Some(weapon) = world.arsenal.weapon().cloned() else { return };
     let view = world.arsenal.view_ent;
-    let names: &[&str] = if mode == 0 { &["fire1", "fire"] } else { &["alternatefire", "fire2"] };
+    let names = world.rules.clips.release[usize::from(mode != 0)];
     let length = play_view(world, assets, view, names, false);
     world.arsenal.ready_at = world.time + if length > 0. { length } else { 0.3 };
     if weapon.modes[mode].melee {
@@ -912,13 +912,13 @@ pub fn change_view_mode(world: &mut World) {
     };
 }
 
-/// Reload with the hands' `reload_normal` clip. False if there was nothing to reload.
+/// Reload with the hands' reload clip. False if there was nothing to reload.
 pub fn reload_view(world: &mut World, assets: &mut Assets) -> bool {
     if world.arsenal.firing.is_some() || world.arsenal.lowering || !world.arsenal.reload() {
         return false;
     }
     let view = world.arsenal.view_ent;
-    let length = play_view(world, assets, view, &["reload_normal"], false);
+    let length = play_view(world, assets, view, world.rules.clips.reload, false);
     world.arsenal.ready_at = world.time + length.max(0.5);
     true
 }
@@ -1525,12 +1525,14 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
     let class = server("classname")?.to_ascii_lowercase();
     let amount = server("amount").and_then(|a| a.parse::<f32>().ok()).unwrap_or(0.);
     let name = server("name").unwrap_or_default();
+    let classes = crate::games::active().rules.classes;
     let pickup = match class.as_str() {
         "ammoentity" | "ammo" => Pickup::Ammo(name.to_ascii_lowercase(), amount as i32),
         "health" | "healthitem" => Pickup::Health(amount),
-        "armor" | "armorentity" | "shieldarmor" | "basicarmor" => Pickup::Armor(amount),
+        "armor" | "armorentity" => Pickup::Armor(amount),
+        other if classes.armor.contains(&other) => Pickup::Armor(amount),
         "weapon" => Pickup::Weapon(path.to_owned()),
-        "secretitem" => Pickup::Secret,
+        other if classes.secret_items.contains(&other) => Pickup::Secret,
         _ => return None,
     };
     let sound = found

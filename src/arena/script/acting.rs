@@ -837,7 +837,7 @@ pub fn tick_player_body(world: &mut World, assets: &mut Assets, show: bool, yaw:
 /// Spawners a trigger has told to go.
 fn run_spawners(world: &mut World, assets: &mut Assets, solid: Option<&Solid>) {
     for spawner in std::mem::take(&mut world.spawn_requests) {
-        if world.ents[spawner].class == "func_spawnoutofsight" && watched(world, solid, spawner) {
+        if world.rules.classes.spawn_unseen.contains(&world.ents[spawner].class.as_str()) && watched(world, solid, spawner) {
             continue;
         }
         spawn_from(world, assets, spawner);
@@ -926,7 +926,7 @@ pub fn spawn_from(world: &mut World, assets: &mut Assets, spawner: usize) -> Opt
         // What beams in is there to see and to take, though its script had it made hidden: mission
         // 11's ammunition is, and nothing in the script shows it again (assumed; gamex86.dll's
         // `hide` only stops a thing being drawn, and what draws it again wasn't found).
-        if effect.to_ascii_lowercase().starts_with("transportin") {
+        if binding.world.rules.clips.arriving.is_some_and(|arriving| effect.to_ascii_lowercase().starts_with(arriving)) {
             binding.world.ents[id].hidden = false;
         }
         let args = effect.split_whitespace().map(|w| Value::Str(w.to_owned())).collect::<Vec<_>>();
@@ -1382,7 +1382,8 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         super::fx::shield(world, shield);
     }
     for (means, at, toward) in std::mem::take(&mut world.reflections) {
-        let named = |kind: &str| world.gameplay.object(&format!("ReflectionModel-{kind}")).and_then(|o| o.text("ModelName")).map(str::to_owned);
+        let start = world.rules.files.reflection;
+        let named = |kind: &str| start.and_then(|start| world.gameplay.object(&format!("{start}{kind}"))).and_then(|o| o.text("ModelName")).map(str::to_owned);
         if let Some(effect) = named(&means).or_else(|| named("default")) {
             super::fx::burst(world, assets, &effect, at, toward);
         }
@@ -1608,7 +1609,7 @@ fn carry_weapon(world: &mut World, assets: &mut Assets, id: usize, actor: &mut A
         }
     }
     let Some(held) = actor.carried else { return };
-    let bone = actor.bone(actors::WEAPON_BONE);
+    let bone = actor.clips.hand.and_then(|hand| actor.bone(hand));
     // It fades as its holder does (a transporter beam), and is gone when the holder is.
     let alpha = world.ents[id].alpha;
     let e = &mut world.ents[held];
@@ -1977,7 +1978,7 @@ impl World {
                     if self.ents[target].triggers_on_death() {
                         // A trigger set off by being destroyed, as cracks in a wall are by shots.
                         self.fire(target);
-                    } else if self.ents[target].breaks_when_fired() || self.ents[target].explosive.is_some() {
+                    } else if self.ents[target].breaks_when_fired(self.rules.classes) || self.ents[target].explosive.is_some() {
                         self.ents[target].activator = from;
                         self.fire(target);
                     } else {
@@ -2178,7 +2179,8 @@ impl World {
     /// The `.cin` file behind a cinematic object, read again for one restored from a save (a
     /// save holds only its name).
     pub fn read_cinematic(&mut self, assets: &mut Assets, key: &str) -> Cin {
-        assets.read(&format!("cins/{key}.cin")).map(|b| cin::parse(&String::from_utf8_lossy(&b))).unwrap_or_else(|_| {
+        let file = self.rules.files.scenes.and_then(|folder| assets.read(&format!("{folder}{key}.cin")).ok());
+        file.map(|b| cin::parse(&String::from_utf8_lossy(&b))).unwrap_or_else(|| {
             *self.unknown.entry(format!("missing cinematic {key}")).or_default() += 1;
             Cin::default()
         })

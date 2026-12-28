@@ -199,14 +199,6 @@ fn pinned_morph() -> &'static Option<Vec<(String, f32)>> {
     })
 }
 
-/// A shape that moves the lips. Only one shows at a time, unlike brows and lids.
-fn is_mouth(name: &str) -> bool {
-    matches!(
-        name,
-        "morph_a-i" | "morph_m-b-p" | "morph_o" | "morph_c-t" | "morph_e" | "morph_f-v" | "morph_l-th" | "morph_q-w" | "morph_u"
-    )
-}
-
 /// Somewhere to walk to, over a list of points.
 pub struct Walk {
     pub path: VecDeque<Vec3>,
@@ -252,6 +244,8 @@ pub enum Drift {
 
 pub struct Actor {
     pub rig: Rc<Rig>,
+    /// What the running game calls the animations asked of it.
+    pub clips: &'static crate::games::Clips,
     pub scale: f32,
     pub live: Vec<LiveHandle>,
     pub body: Option<Track>,
@@ -370,9 +364,9 @@ pub struct Guard {
 }
 
 impl Guard {
-    fn read(server: &[(String, Vec<String>)]) -> Option<Self> {
+    fn read(server: &[(String, Vec<String>)], shield: Option<&str>) -> Option<Self> {
         let is = |a: Option<&String>, word: &str| a.is_some_and(|a| a.eq_ignore_ascii_case(word));
-        server.iter().find(|(c, a)| c == "armor" && is(a.first(), "ShieldArmor"))?;
+        server.iter().find(|(c, a)| c == "armor" && shield.is_some_and(|shield| is(a.first(), shield)))?;
         let mut guard = Self { amount: 0., up: true, multiplier: 0., cover: None, open_to: vec!["suicide".into()] };
         for (_, args) in server.iter().filter(|(c, _)| c == "armorcommand") {
             let number = |i: usize| args.get(i).and_then(|a| a.parse::<f32>().ok());
@@ -419,9 +413,6 @@ pub struct Attached {
     #[serde(skip)]
     pub playing: String,
 }
-
-/// The bone a character's weapon rides on.
-pub const WEAPON_BONE: &str = "tag_rhand";
 
 impl Attached {
     /// `attachmodel model bone [scale targetname detach_at_death removetime fadeintime
@@ -477,7 +468,7 @@ impl Actor {
             self.attached.retain(|a| !args.first().is_some_and(|bone| a.bone.eq_ignore_ascii_case(bone)));
             // The game takes off whatever rides that bone (gamex86.dll `0x101d7900`), so this is how
             // scenes take the gun from a hand. With a third word only that model goes.
-            if args.first().is_some_and(|bone| bone.eq_ignore_ascii_case(WEAPON_BONE)) && args.len() < 3 {
+            if args.first().is_some_and(|bone| self.clips.hand.is_some_and(|hand| bone.eq_ignore_ascii_case(hand))) && args.len() < 3 {
                 self.weapon = "none".into();
             }
         } else if name == "attachanim" {
@@ -527,7 +518,9 @@ impl Actor {
     }
     pub fn new(rig: Rc<Rig>, scale: f32) -> Self {
         let bones = rig.skeleton.bones.len();
+        let rules = crate::games::active().rules;
         Self {
+            clips: rules.clips,
             scale: rig.scale * scale,
             live: Vec::new(),
             body: None,
@@ -570,7 +563,7 @@ impl Actor {
             flags: BTreeSet::new(),
             cone_distance: CONE_DISTANCE,
             modifiers: Vec::new(),
-            guard: Guard::read(&rig.server),
+            guard: Guard::read(&rig.server, rules.classes.shield_armor),
             height: height(&rig.server),
             statemap: String::new(),
             tendencies: BTreeMap::new(),
@@ -729,7 +722,8 @@ impl Actor {
                             self.clear_mouth();
                             self.clear_lip_shapes(false);
                         }
-                        w if is_mouth(w) => {
+                        // Only one shape that moves the lips shows at a time, unlike brows and lids.
+                        w if self.clips.mouth.contains(&w) => {
                             self.clear_mouth();
                             self.targets.insert(w.to_owned(), 1.);
                             self.mouth = Some(w.to_owned());
@@ -768,7 +762,7 @@ impl Actor {
         }
         self.blink = (self.blink - dt).max(0.);
         let blinking = self.blink > 0.;
-        for key in ["morph_lid-lshut", "morph_lid-rshut"] {
+        for &key in self.clips.blink {
             let asked = self.targets.get(key).copied().unwrap_or(0.);
             let shown = self.weights.entry(key.to_owned()).or_default();
             *shown += ((if blinking { 1f32 } else { asked }) - *shown) * (dt * 30.).min(1.);

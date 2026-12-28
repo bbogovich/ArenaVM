@@ -11,6 +11,8 @@ const MAX_ENTRY: u64 = 128 * 1024 * 1024;
 
 /// Read-only PK3 mount. Later alphabetically sorted packs override earlier packs.
 pub struct Assets {
+    /// The localised files answering to plain names, once `localise` has said which.
+    language: Option<(&'static str, &'static str)>,
     packs: Vec<ZipArchive<File>>,
     paths: Vec<PathBuf>,
     entries: BTreeMap<String, (usize, usize)>,
@@ -21,7 +23,21 @@ impl Assets {
     /// No data at all, for tests of what doesn't need any.
     #[cfg(test)]
     pub fn fixture() -> Self {
-        Self { packs: Vec::new(), paths: Vec::new(), entries: BTreeMap::new(), base: PathBuf::new() }
+        Self { language: None, packs: Vec::new(), paths: Vec::new(), entries: BTreeMap::new(), base: PathBuf::new() }
+    }
+    /// Where a game keeps localised files under a folder per language (`files.language`), each
+    /// file of the language played also answers to its plain name.
+    pub fn localise(&mut self, language: Option<(&'static str, &'static str)>) {
+        self.language = language;
+        let Some((folder, ours)) = language else { return };
+        let aliases = self
+            .entries
+            .iter()
+            .filter_map(|(name, &slot)| Some((name.strip_prefix(folder)?.strip_prefix(ours)?.to_owned(), slot)))
+            .collect::<Vec<_>>();
+        for (name, slot) in aliases {
+            self.entries.entry(name).or_insert(slot);
+        }
     }
     /// Stable identity of the mounted, override-resolved corpus, independent of its folder.
     /// Central-directory CRC/size metadata avoids decoding every asset at startup.
@@ -71,8 +87,8 @@ impl Assets {
             }
             packs.push(pack);
         }
-        localise(&mut entries);
         Ok(Self {
+            language: None,
             packs,
             paths,
             entries,
@@ -90,7 +106,15 @@ impl Assets {
             .filter(|p| !is_language_pack(p))
             .cloned()
             .collect::<Vec<_>>();
-        let identity = Self::open_paths(&self.base, core.clone())?.fingerprint()?;
+        // Other sets of packs are identified the way these were mounted.
+        let language = self.language;
+        let base = self.base.clone();
+        let fingerprint_of = |paths: Vec<PathBuf>| -> Result<String> {
+            let mut mounted = Self::open_paths(&base, paths)?;
+            mounted.localise(language);
+            mounted.fingerprint()
+        };
+        let identity = fingerprint_of(core.clone())?;
         let mut legacy = vec![self.fingerprint()?];
         let mut languages = self
             .paths
@@ -116,9 +140,7 @@ impl Assets {
             let mut paths = core.clone();
             paths.push(english.clone());
             // Includes the previous save identity that kept English in the core.
-            if let Ok(fingerprint) = Self::open_paths(&self.base, paths.clone())
-                .and_then(|mut mounted| mounted.fingerprint())
-            {
+            if let Ok(fingerprint) = fingerprint_of(paths.clone()) {
                 legacy.push(fingerprint);
                 bases.push(paths);
             }
@@ -128,9 +150,7 @@ impl Assets {
                 let mut paths = base.clone();
                 paths.push(language.clone());
                 // An unreadable inactive cache must not prevent launching.
-                if let Ok(fingerprint) = Self::open_paths(&self.base, paths)
-                    .and_then(|mut mounted| mounted.fingerprint())
-                {
+                if let Ok(fingerprint) = fingerprint_of(paths) {
                     legacy.push(fingerprint);
                 }
             }
@@ -200,18 +220,6 @@ fn discovered_packs(root: &Path) -> Vec<PathBuf> {
     let mut packs = Vec::new();
     walk(root, 5, &mut packs);
     packs
-}
-
-/// Games on Ritual's later branch keep localised files under `loc/<language>/`. Each one also
-/// answers to its plain name, so `sound/x.mp3` finds `loc/eng/sound/x.mp3`. English for now.
-fn localise(entries: &mut BTreeMap<String, (usize, usize)>) {
-    let aliases = entries
-        .iter()
-        .filter_map(|(name, &slot)| Some((name.strip_prefix("loc/eng/")?.to_owned(), slot)))
-        .collect::<Vec<_>>();
-    for (name, slot) in aliases {
-        entries.entry(name).or_insert(slot);
-    }
 }
 
 fn normalize(s: &str) -> String {
@@ -293,6 +301,25 @@ mod tests {
         for name in ["pak0.pk3", "pak5.pk3"] {
             fs::remove_file(dir.join(name))?;
         }
+        fs::remove_dir(dir)?;
+        Ok(())
+    }
+    #[test]
+    fn a_language_folder_answers_to_plain_names_only_where_a_game_declares_it() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("looking-glass-loc-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let mut z = zip::ZipWriter::new(File::create(dir.join("pak0.pk3"))?);
+        z.start_file("words/en/sound/hail.wav", zip::write::FileOptions::default())?;
+        z.write_all(b"hail")?;
+        z.finish()?;
+        let mut a = Assets::open(&dir)?;
+        assert!(!a.contains("sound/hail.wav"));
+        a.localise(Some(("words/", "en/")));
+        assert_eq!(a.read("sound/hail.wav")?, b"hail");
+        let localised = a.fingerprint()?;
+        assert_eq!(a.save_fingerprints()?.0, localised, "reopened packs answer the same way");
+        drop(a);
+        fs::remove_file(dir.join("pak0.pk3"))?;
         fs::remove_dir(dir)?;
         Ok(())
     }

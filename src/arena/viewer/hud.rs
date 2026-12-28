@@ -107,15 +107,16 @@ impl Game {
                 draw_line(cx, cy - 7., cx, cy - 3., 1., WHITE);
                 draw_line(cx, cy + 3., cx, cy + 7., 1., WHITE);
             }
-            let wanted = self.level.world.arsenal.weapon().and_then(|w| {
-                let ammo = &w.modes[0].ammo;
-                (!ammo.is_empty()).then(|| format!("weaphud{ammo}"))
+            let screens = self.level.world.rules.screens;
+            let wanted = screens.weapons.and_then(|start| {
+                let ammo = &self.level.world.arsenal.weapon()?.modes[0].ammo;
+                (!ammo.is_empty()).then(|| format!("{start}{ammo}"))
             });
-            self.ui.huds.retain(|h| !h.starts_with("weaphud") && h != "zoomhud");
+            self.ui.huds.retain(|h| !screens.weapons.is_some_and(|start| h.starts_with(start)) && screens.zoom != Some(h.as_str()));
             self.ui.huds.extend(wanted);
             // The scope over the view while a weapon's zoom is on.
             if zoom > 0. {
-                self.ui.huds.push("zoomhud".into());
+                self.ui.huds.extend(screens.zoom.map(str::to_owned));
             }
         }
         let arsenal = &self.level.world.arsenal;
@@ -125,7 +126,7 @@ impl Game {
         let (played, mut wanted): (Vec<_>, Vec<_>) = self.level.world.huds.clone().into_iter().partition(|h| self.ui.needs_mouse(&mut self.assets, h));
         let playing = self.level.world.plays_puzzles && !lost;
         self.ui.play(&mut self.assets, if playing { &played } else { &[] });
-        wanted.extend(boss.is_some().then(|| "bosshud".to_owned()));
+        wanted.extend(boss.as_ref().and(self.level.world.rules.screens.boss).map(str::to_owned));
         if wanted != self.screen.script_huds {
             self.ui.huds.retain(|h| !self.screen.script_huds.contains(h));
             self.ui.huds.extend(wanted.iter().cloned());
@@ -139,7 +140,7 @@ impl Game {
             ammo,
             max_ammo: crate::arena::script::arsenal::MAX_AMMO as f32,
             secrets_found: self.level.world.secret_areas as f32,
-            secrets_total: self.level.world.ents.iter().filter(|e| e.class == "trigger_secret").count() as f32,
+            secrets_total: self.level.world.ents.iter().filter(|e| self.level.world.rules.classes.secrets.contains(&e.class.as_str())).count() as f32,
             boss: boss.as_ref().map_or(0., |b| b.1),
             boss_name: boss.as_ref().map(|b| self.ui.say(&b.0)).unwrap_or_default(),
             set: self.level.world.stats.clone(),
@@ -158,7 +159,7 @@ impl Game {
                     self.ui.commands.push(format!("ui_load \"{name}\""));
                 }
             }
-            Some("savegame") => {
+            Some(name) if Some(name) == self.level.world.rules.screens.save => {
                 if let Some(name) = save_rows(&mut self.ui, &mut self.assets, &self.hands.input, true) {
                     self.ui.commands.push(format!("ui_save \"{name}\""));
                 }

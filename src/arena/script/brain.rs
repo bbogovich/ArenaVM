@@ -353,7 +353,7 @@ pub fn state_map(world: &mut World, assets: &mut Assets, path: &str) -> Option<R
 
 fn package(world: &mut World, assets: &mut Assets, name: &str) -> Option<Rc<StateMap>> {
     if world.library.packages.is_none() {
-        let list = assets.read("global/behaviorpackages.txt").ok().map_or_else(BTreeMap::new, |b| {
+        let list = world.rules.files.packages.and_then(|file| assets.read(file).ok()).map_or_else(BTreeMap::new, |b| {
             crate::arena::actors::fsm::parse_packages(&String::from_utf8_lossy(&b))
         });
         world.library.packages = Some(list);
@@ -1532,17 +1532,20 @@ impl Context<'_> {
                 }
             }
             1 if self.turned() => {
-                self.actor.play(self.assets, "alcove_deactivate", false);
+                let [down, _, _] = self.world.rules.clips.alcove.unwrap_or_default();
+                self.actor.play(self.assets, down, false);
                 self.brain.errand.step = 2;
             }
             2 if over => {
-                self.actor.play(self.assets, "alcove_idle", true);
+                let [_, asleep, _] = self.world.rules.clips.alcove.unwrap_or_default();
+                self.actor.play(self.assets, asleep, true);
                 self.brain.errand.step = 3;
             }
             3 => {
                 let stays = self.actor.tendencies.get("hibernate").copied().unwrap_or(0.);
                 if macroquad::rand::gen_range(0f32, 1.) > stays {
-                    self.actor.play(self.assets, "alcove_activate", false);
+                    let [_, _, up] = self.world.rules.clips.alcove.unwrap_or_default();
+                    self.actor.play(self.assets, up, false);
                     self.brain.errand.step = 4;
                 }
             }
@@ -2437,7 +2440,8 @@ pub struct Hold {
 impl Hold {
     pub fn read(gameplay: &crate::arena::gameplay::Gameplay, weapon: &Weapon) -> Self {
         let plain = Self { fire: format!("{}_fire", weapon.name), ..Self::default() };
-        let Some(o) = (!weapon.archetype.is_empty()).then(|| gameplay.object(&format!("Hold{}", weapon.archetype))).flatten() else {
+        let holding = crate::games::active().rules.files.holding;
+        let Some(o) = holding.filter(|_| !weapon.archetype.is_empty()).and_then(|start| gameplay.object(&format!("{start}{}", weapon.archetype))) else {
             return plain;
         };
         let clip = |key: &str| o.text(key).filter(|v| v.parse::<f32>().is_err()).unwrap_or("").to_ascii_lowercase();

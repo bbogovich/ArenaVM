@@ -491,9 +491,6 @@ pub(super) fn view_mode_of(keys: &BTreeMap<String, String>) -> Option<String> {
     (!matches!(mode.as_str(), "" | "none" | "normal")).then_some(mode)
 }
 
-/// The view mode the `nightvision` command switches on and off.
-pub const NIGHT_VISION: &str = "nightvision";
-
 /// `global/viewmodes.txt`: `begin <mode>`, then `key value` lines, then `end`.
 pub fn parse_view_modes(text: &str) -> BTreeMap<String, ViewModeDef> {
     let mut out = BTreeMap::new();
@@ -638,8 +635,8 @@ impl Ent {
     }
     /// A brush that breaks apart when fired (`func_explodeobject`, `func_explodingwall`), as
     /// the grates of m4l1a's lurker cubbies do when a lurker reaches them.
-    pub fn breaks_when_fired(&self) -> bool {
-        matches!(self.class.as_str(), "func_explodeobject" | "func_explodingwall")
+    pub fn breaks_when_fired(&self, classes: &crate::games::Classes) -> bool {
+        classes.breaking.contains(&self.class.as_str())
     }
     /// Does it slide along a path it is told to follow, as things do? Characters walk theirs; a
     /// character's model put up as a prop (`script_model`: m4l2b's flying chewers) is a thing.
@@ -651,12 +648,13 @@ impl Ent {
     /// trigger keeps the player out and 8 lets characters in (gamex86.dll `0x1031422c`; 16,
     /// projectiles, isn't read). Bit 1 on a touch trigger leaves nothing to touch, so only
     /// scripts and damage set it off.
-    pub fn answers_to(&self) -> u32 {
+    pub fn answers_to(&self, classes: &crate::games::Classes) -> u32 {
         // Some maps write it as `2.000000`.
         let flags = self.key("spawnflags").and_then(|f| f.trim().parse::<f32>().ok()).unwrap_or(0.) as u32;
         let usual = match self.class.as_str() {
             "trigger_once" | "trigger_multiple" if flags & 1 != 0 => return 0,
-            "trigger_hurt" | "trigger_damagetargets" | "trigger_push" | "trigger_pushany" => PLAYERS | CHARACTERS,
+            "trigger_hurt" | "trigger_damagetargets" | "trigger_push" => PLAYERS | CHARACTERS,
+            other if classes.push_any.contains(&other) => PLAYERS | CHARACTERS,
             // Its bits 32 and 64 are its own.
             "trigger_teleport" => return PLAYERS,
             _ => PLAYERS,
@@ -690,8 +688,8 @@ impl Ent {
         self.keys.retain(|k, _| !k.eq_ignore_ascii_case("requiredentity"));
         self.keys.insert("requiredentity".into(), list.join(" "));
     }
-    pub fn is_call_volume(&self) -> bool {
-        self.class == "trigger_volume_callvolume"
+    pub fn is_call_volume(&self, classes: &crate::games::Classes) -> bool {
+        classes.call_volumes.contains(&self.class.as_str())
     }
     pub fn clear_alpha(&mut self) {
         self.alpha = None;
@@ -786,7 +784,7 @@ impl World {
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
             thread: e.get("thread").cloned().unwrap_or_default(),
             target: e.get("target").map(|t| t.to_ascii_lowercase()).unwrap_or_default(),
-            once: matches!(class.as_str(), "trigger_once" | "trigger_useonce" | "trigger_secret"),
+            once: class == "trigger_once" || self.rules.classes.once.contains(&class.as_str()),
             // A hurt trigger's harm comes every 0.2 s without a `wait` (gamex86.dll `0x10313e9f`).
             delay: flag("wait").unwrap_or(if class == "trigger_hurt" { 0.2 } else { 0.5 }),
             keys: e.clone(),
@@ -857,7 +855,7 @@ impl World {
     pub fn call_volume_for(&self, who: usize) -> Option<usize> {
         let name = &self.ents.get(who)?.name;
         self.ents.iter().position(|e| {
-            e.is_call_volume() && e.inside && e.triggerable && !e.removed && {
+            e.is_call_volume(self.rules.classes) && e.inside && e.triggerable && !e.removed && {
                 let required = e.required();
                 required.is_empty() || required.contains(name)
             }
@@ -909,17 +907,16 @@ impl World {
     }
     /// The view mode showing: night vision, or else the tricorder's.
     pub fn shown_view_mode(&self) -> &str {
-        if self.night_vision {
-            NIGHT_VISION
-        } else {
-            &self.view_mode
+        match self.rules.clips.night_vision {
+            Some(mode) if self.night_vision => mode,
+            _ => &self.view_mode,
         }
     }
     /// The view mode showing draws the world at full brightness.
     pub fn full_bright(&self) -> bool {
         self.view_mode_defs.get(self.shown_view_mode()).is_some_and(|d| d.full_bright)
     }
-    /// The `nightvision` command. Night vision and a tricorder mode don't show together.
+    /// The night vision action. Night vision and a tricorder mode don't show together.
     pub fn toggle_night_vision(&mut self) {
         self.night_vision = !self.night_vision;
         if self.night_vision {
@@ -988,7 +985,7 @@ impl World {
     /// (`PLAYERS` or `CHARACTERS`): some push only characters, others all but them.
     pub fn push_at(&self, at: Vec3, height: f32, who: u32) -> Option<Push> {
         self.ents.iter().find_map(|e| {
-            if e.removed || !e.triggerable || !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany") || e.answers_to() & who == 0 {
+            if e.removed || !e.triggerable || !(e.class == "trigger_push" || self.rules.classes.push_any.contains(&e.class.as_str())) || e.answers_to(self.rules.classes) & who == 0 {
                 return None;
             }
             let (min, max) = e.volume?;
@@ -1084,7 +1081,7 @@ impl World {
     }
     /// The solid things that never move by themselves, only break.
     pub fn obstacles(&self) -> Vec<Collider> {
-        self.solid_shapes(|e| matches!(e.class.as_str(), "func_explodeobject" | "func_explodingwall"))
+        self.solid_shapes(|e| e.breaks_when_fired(self.rules.classes))
     }
     fn solid_shapes(&self, wanted: impl Fn(&Ent) -> bool) -> Vec<Collider> {
         self.ents
@@ -1112,7 +1109,7 @@ impl World {
     /// For drives: whether a player standing there would be in a `trigger_hurt` that is on now.
     pub fn harmful_at(&self, feet: Vec3) -> bool {
         let height = crate::games::active().body;
-        self.ents.iter().filter(|e| e.class == "trigger_hurt" && !e.removed && e.triggerable && e.answers_to() & PLAYERS != 0).any(|e| {
+        self.ents.iter().filter(|e| e.class == "trigger_hurt" && !e.removed && e.triggerable && e.answers_to(self.rules.classes) & PLAYERS != 0).any(|e| {
             let Some((min, max)) = e.volume else { return false };
             let at = feet - (e.origin - e.start_origin);
             at.x + 15. >= min.x && at.x - 15. <= max.x && at.y + 15. >= min.y && at.y - 15. <= max.y && at.z + height >= min.z && at.z <= max.z
@@ -1311,7 +1308,7 @@ impl World {
         };
         self.ents
             .iter()
-            .filter(|e| matches!(e.class.as_str(), "trigger_use" | "trigger_useonce") && !e.removed && e.triggerable && self.time >= e.next_fire && e.answers_to() & PLAYERS != 0)
+            .filter(|e| self.rules.classes.used.contains(&e.class.as_str()) && !e.removed && e.triggerable && self.time >= e.next_fire && e.answers_to(self.rules.classes) & PLAYERS != 0)
             .filter_map(|e| e.volume.map(|(lo, hi)| (lo + e.origin - e.start_origin, hi + e.origin - e.start_origin)))
             .filter(|(lo, hi)| {
                 let r = vec3(SWITCH_REACH, SWITCH_REACH, 0.);
@@ -1353,16 +1350,16 @@ impl World {
         if class == "trigger_changelevel" {
             self.next_level = next;
         }
-        if class == "trigger_secret" {
+        if self.rules.classes.secrets.contains(&class.as_str()) {
             self.secret_areas += 1;
         }
-        if class == "func_spawn" || class == "func_spawnoutofsight" {
+        if class == "func_spawn" || self.rules.classes.spawn_unseen.contains(&class.as_str()) {
             self.spawn_requests.push(id);
         }
         if class == "func_earthquake" {
             self.fire_quake(id);
         }
-        if self.ents[id].breaks_when_fired() {
+        if self.ents[id].breaks_when_fired(self.rules.classes) {
             self.break_apart(id);
         }
         if let Some(explosive) = self.ents[id].explosive.clone() {
@@ -1391,7 +1388,7 @@ impl World {
         // A spawner's `target` is for the one it makes (a flight path, as a rule): firing it only
         // spawns (gamex86.dll: "activate" on these classes goes to `DoSpawn` alone, which fires
         // nothing). m11l3a chains spawners to one another and counts on just the first going off.
-        let spawner = matches!(self.ents[id].class.as_str(), "func_spawn" | "func_spawnoutofsight");
+        let spawner = self.ents[id].class == "func_spawn" || self.rules.classes.spawn_unseen.contains(&self.ents[id].class.as_str());
         if !target.is_empty() && !spawner {
             for other in self.all_named(&target) {
                 self.fire(other);
@@ -1412,7 +1409,7 @@ impl World {
         // A little beyond the body: its rungs may stand out in front of the trigger.
         let near = crate::games::active().half_width + 5.;
         self.ents.iter().any(|e| {
-            e.class == "trigger_ladder"
+            self.rules.classes.ladders.contains(&e.class.as_str())
                 && !e.removed
                 && e.volume.is_some_and(|(min, max)| {
                     center.x >= min.x - near && center.x <= max.x + near && center.y >= min.y - near && center.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
@@ -1527,7 +1524,7 @@ impl World {
                 if e.thread.is_empty() { "-" } else { &e.thread },
                 if e.triggerable { "armed" } else { "off" },
                 d,
-                if e.is_call_volume() && !required.is_empty() { format!(", needs {}", required.join(" ")) } else { String::new() }
+                if e.is_call_volume(self.rules.classes) && !required.is_empty() { format!(", needs {}", required.join(" ")) } else { String::new() }
             ));
         }
         let reach = if full { f32::INFINITY } else { 1500. };
@@ -1577,7 +1574,7 @@ impl World {
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.removed && e.triggerable && e.volume.is_some() && !e.triggers_on_death())
-            .filter(|(_, e)| matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_use" | "trigger_useonce"))
+            .filter(|(_, e)| matches!(e.class.as_str(), "trigger_once" | "trigger_multiple") || self.rules.classes.used.contains(&e.class.as_str()))
             .map(|(id, e)| {
                 let (min, max) = e.volume.unwrap();
                 let shift = e.origin - e.start_origin;
@@ -1664,7 +1661,7 @@ impl World {
     /// A puzzle that is there, not yet solved, and has been told what item solves it.
     pub(super) fn puzzle_open(&self, id: usize) -> bool {
         let e = &self.ents[id];
-        e.class == "puzzle_object" && !e.removed && !e.hidden && e.keys.get("puzzle_done").is_none_or(|d| d == "0")
+        self.rules.classes.puzzles.contains(&e.class.as_str()) && !e.removed && !e.hidden && e.keys.get("puzzle_done").is_none_or(|d| d == "0")
             && e.key("puzzleobject_itemtouse").is_some_and(|i| !i.trim().is_empty())
     }
     /// A puzzle is up on its own screen, waiting for the player to work it.
@@ -1687,7 +1684,7 @@ impl World {
     pub fn set_skill(&mut self, skill: f32) {
         self.skill = skill;
         let name = ["easy", "normal", "hard", "veryhard"][(skill.round().max(0.) as usize).min(3)];
-        self.player_damage_scale = self.gameplay.object("SkillLevel-PlayerDamage").and_then(|o| o.number(name));
+        self.player_damage_scale = self.rules.files.skill_damage.and_then(|object| self.gameplay.object(object)).and_then(|o| o.number(name));
     }
     /// What a scan of this thing shows: the string-table keys of its archetype's descriptions.
     pub fn scan_lines(&self, id: usize) -> Vec<String> {
@@ -1696,7 +1693,7 @@ impl World {
     }
     /// The puzzle's progress shows unless its timer screen is `emptyhud`, as scans' are.
     pub fn puzzle_shows_timer(&self) -> bool {
-        self.puzzle.is_some_and(|(id, _)| !self.ents[id].key("puzzleobject_timerhudname").is_some_and(|h| h.eq_ignore_ascii_case("emptyhud")))
+        self.puzzle.is_some_and(|(id, _)| !self.ents[id].key("puzzleobject_timerhudname").is_some_and(|h| self.rules.screens.no_timer.is_some_and(|none| h.eq_ignore_ascii_case(none))))
     }
     /// How far through the current puzzle: 0 to 1.
     pub fn puzzle_progress(&self) -> Option<f32> {
@@ -1901,10 +1898,10 @@ impl World {
             let (min, max) = (min + shift, max + shift);
             // The whole body counts: feet to head, shoulder to shoulder.
             let height = crate::games::active().body;
-            let uses = matches!(e.class.as_str(), "trigger_use" | "trigger_useonce");
+            let uses = self.rules.classes.used.contains(&e.class.as_str());
             let reach = if uses { SWITCH_REACH } else { crate::games::active().half_width };
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
-            let answers = e.answers_to();
+            let answers = e.answers_to(self.rules.classes);
             let faced = uses && pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all());
             let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced);
             // A character's whole body counts too, as the player's does (a lurker thrown out of
@@ -1919,16 +1916,16 @@ impl World {
             let walker = walker.or(object);
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
-            let in_and_out = e.class.eq_ignore_ascii_case("trigger_entryandexit");
+            let in_and_out = self.rules.classes.entry_and_exit.iter().any(|class| e.class.eq_ignore_ascii_case(class));
             let ready = now >= e.next_fire;
             // A call volume (a lift's floor) waits until everyone it names stands in it too.
-            let gathered = !e.is_call_volume()
+            let gathered = !e.is_call_volume(self.rules.classes)
                 || e.required().iter().all(|name| self.all_named(name).iter().all(|&r| within(self.ents[r].origin, 0.)));
             let fire = inside
                 && ready
                 && gathered
                 && !e.triggers_on_death()
-                && if uses { faced } else { !matches!(e.class.as_str(), "trigger_push" | "trigger_pushany" | "trigger_ladder" | "trigger_teleport") };
+                && if uses { faced } else { !(matches!(e.class.as_str(), "trigger_push" | "trigger_teleport") || self.rules.classes.push_any.contains(&e.class.as_str()) || self.rules.classes.ladders.contains(&e.class.as_str())) };
             self.ents[id].inside = inside;
             if inside && !was_inside {
                 let touch = self.ents[id].on_touch.clone();
@@ -3904,7 +3901,7 @@ mod tests {
             let mut e = ent("t");
             e.class = class.into();
             e.keys.insert("spawnflags".into(), flags.into());
-            e.answers_to()
+            e.answers_to(crate::games::active().rules.classes)
         };
         assert_eq!(who("trigger_once", "0"), PLAYERS);
         assert_eq!(who("trigger_multiple", "12"), CHARACTERS, "4 keeps the player out");

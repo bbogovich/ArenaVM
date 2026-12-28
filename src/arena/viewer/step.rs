@@ -140,7 +140,7 @@ impl Game {
         if night_vision_hook {
             self.checks.night_vision_at = None;
         }
-        if !paused && (self.ui.bindings.pressed(&self.hands.input, "nightvision") || night_vision_hook) {
+        if !paused && (self.level.world.rules.clips.night_vision.is_some_and(|action| self.ui.bindings.pressed(&self.hands.input, action)) || night_vision_hook) {
             self.level.world.toggle_night_vision();
         }
         crate::arena::script::arsenal::tick_view(&mut self.level.world, &mut self.assets, world_dt, view_position.is_none() && !self.flying);
@@ -158,8 +158,10 @@ impl Game {
             // Any harm, from a fall or a shot, gets a cry of pain, but not one on every hit.
             if let Some(player) = &self.level.player {
                 if self.level.world.player_health < self.stance.voice.last_health - 0.5 && self.level.world.player_health > 0. && self.level.world.time > self.stance.voice.quiet_until {
-                    let which = ["snd_pain1", "snd_pain2", "snd_pain3"][(self.level.world.time * 10.) as usize % 3];
-                    self.stance.voice.say(&mut self.assets, &mut self.level.world, which, player.feet);
+                    let cries = self.level.world.rules.clips.pain;
+                    if let Some(which) = cries.get((self.level.world.time * 10.) as usize % cries.len().max(1)) {
+                        self.stance.voice.say(&mut self.assets, &mut self.level.world, which, player.feet);
+                    }
                     self.stance.voice.quiet_until = self.level.world.time + 0.6;
                 }
             }

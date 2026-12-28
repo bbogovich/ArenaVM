@@ -585,7 +585,8 @@ impl Ui {
         let font = (|| {
             let bytes = assets.read(&format!("fonts/{name}.ritualfont")).ok()?;
             let (height, index, glyphs) = parse_font(&String::from_utf8_lossy(&bytes))?;
-            let image = crate::texture::decode(assets, &format!("sysimg/fonts/{name}.dds")).ok()?;
+            let folder = crate::games::active().rules.files.font_pictures?;
+            let image = crate::texture::decode(assets, &format!("{folder}{name}.dds")).ok()?;
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
             Some(Rc::new(Font { texture, height, index, glyphs }))
@@ -641,7 +642,8 @@ impl Ui {
             part = shorter;
         }
         tries.dedup();
-        tries.iter().find_map(|t| self.menu(assets, &format!("loading-{t}"))).or_else(|| self.menu(assets, "loading"))
+        let plain = crate::games::active().rules.screens.loading?;
+        tries.iter().find_map(|t| self.menu(assets, &format!("{plain}-{t}"))).or_else(|| self.menu(assets, plain))
     }
     /// Draw one screen by itself, as a loading screen is while the level loads.
     pub fn draw_screen(&mut self, assets: &mut Assets, menu: &Menu) {
@@ -650,7 +652,12 @@ impl Ui {
     /// Every screen file by the name it gives itself, which isn't always its file name.
     fn menu_files(&mut self, assets: &mut Assets) -> &BTreeMap<String, String> {
         if self.files.is_none() {
-            let names = assets.names().filter(|n| (n.starts_with("ui/") || n.starts_with("loc/eng/ui/")) && n.ends_with(".urc")).map(str::to_owned).collect::<Vec<_>>();
+            let language = crate::games::active().rules.files.language;
+            let localised = |n: &str| {
+                let (folder, ours) = language?;
+                Some(n.strip_prefix(folder)?.strip_prefix(ours)?.starts_with("ui/"))
+            };
+            let names = assets.names().filter(|n| (n.starts_with("ui/") || localised(n) == Some(true)) && n.ends_with(".urc")).map(str::to_owned).collect::<Vec<_>>();
             let mut files = BTreeMap::new();
             for path in names {
                 let Ok(bytes) = assets.read(&path) else { continue };
@@ -684,19 +691,20 @@ impl Ui {
             None => false,
         }
     }
-    /// The game's `branchdialog` screen filled with a conversation choice: the question on its
+    /// The game's screen for a conversation choice, filled with a conversation choice: the question on its
     /// label, each option on a button that runs the option's thread. Buttons past the last option
     /// are left out. The level keeps running while it shows.
     pub fn push_choice(&mut self, assets: &mut Assets, question: &str, options: &[(String, String)]) -> bool {
-        let Some(base) = self.menu(assets, "branchdialog") else { return false };
+        let Some([screen, asked, button]) = crate::games::active().rules.screens.choice else { return false };
+        let Some(base) = self.menu(assets, screen) else { return false };
         let mut menu = (*base).clone();
         menu.widgets.retain_mut(|w| {
             let name = w.name.to_ascii_lowercase();
-            if name == "branchquestion" {
+            if name == asked {
                 w.title = question.to_owned();
                 return true;
             }
-            let Some(n) = name.strip_prefix("branchoption").and_then(|n| n.parse::<usize>().ok()) else { return true };
+            let Some(n) = name.strip_prefix(button).and_then(|n| n.parse::<usize>().ok()) else { return true };
             match options.get(n.wrapping_sub(1)) {
                 Some((text, thread)) => {
                     w.title = text.clone();

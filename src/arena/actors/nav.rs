@@ -80,9 +80,10 @@ pub mod kind {
 impl Nav {
     pub fn from_entities(entities: &[BTreeMap<String, String>]) -> Self {
         let mut nav = Self::default();
+        let helpers = crate::games::active().rules.classes.helper_nodes;
         for e in entities {
             let class = e.get("classname").map(String::as_str).unwrap_or("");
-            let helper = class == "info_helpernode";
+            let helper = helpers.contains(&class);
             if !helper && class != "info_pathnode" {
                 continue;
             }
