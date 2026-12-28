@@ -2,13 +2,32 @@
 
 id | kind | status | version r# | page | title
 ---|---|---|---|---|---
+A-ALICE-001 | architecture | active | 0.3.2 r0 | HOME | Alice's package
+A-EF2-001 | architecture | active | 0.3.2 r0 | HOME | Elite Force II package
+A-GEN-001 | architecture | active | 0.3.2 r0 | HOME | Entry point, game profiles and rules
+A-GEN-002 | architecture | active | 0.3.2 r0 | HOME | Game data and format readers
+A-GEN-003 | architecture | active | 0.3.2 r0 | HOME | Rendering
+A-GEN-004 | architecture | active | 0.3.2 r0 | HOME | Collision and movement
+A-GEN-005 | architecture | active | 0.3.2 r0 | HOME | Audio
+A-GEN-006 | architecture | active | 0.3.2 r0 | HOME | Shared game loop of the Quake III family
+A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
+A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor
+A-GEN-009 | architecture | active | 0.3.2 r0 | HOME | Packaging and check tools
+M-ALICE-001 | model | active | 0.3.2 r0 | HOME | Alice's saves and preferences
+M-GEN-001 | model | active | 0.3.2 r0 | HOME | Saved game of the shared loop
+M-GEN-002 | model | active | 0.3.2 r0 | HOME | Settings and key bindings
+M-GEN-003 | model | active | 0.3.2 r0 | HOME | Remembered data folder
+R-ALICE-001 | requirements | active | 0.3.2 r0 | HOME | Alice runs on her own game code
 R-EF-001 | requirements | active | 0.2.0 r0 | HOME | An Elite Force app opens on its maps
-R-EF-002 | requirements | active | 0.2.0 r0 | HOME | Every Elite Force map gives the player footing
+R-EF-002 | requirements | active | 0.3.2 r1 | HOME | Every Elite Force map gives the player footing
 R-EF-003 | requirements | active | 0.2.0 r0 | HOME | Elite Force's models draw
 R-EF-004 | requirements | active | 0.2.0 r0 | HOME | Elite Force's level scripts run
-R-EF2-001 | requirements | active | 0.2.0 r0 | HOME | Weak levels are survivable
-R-EF2-002 | requirements | active | 0.2.0 r0 | HOME | Remaining Elite Force II gaps are closed
-R-GEN-001 | requirements | active | 0.2.1 r1 | HOME | Shared code names no game
-R-GEN-002 | requirements | active | 0.2.0 r0 | HOME | Elite Force II's rules are its own package
-R-GEN-003 | requirements | active | 0.2.0 r0 | HOME | Behaviour is unchanged by the separation
+R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable
+R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II gaps are closed
+R-EF2-003 | requirements | active | 0.3.2 r0 | HOME | Elite Force II's menus, controls and settings
+R-GEN-001 | requirements | active | 0.3.2 r2 | HOME | Shared code names no game
+R-GEN-002 | requirements | active | 0.3.2 r1 | HOME | Elite Force II's rules are its own package
+R-GEN-003 | requirements | active | 0.3.2 r1 | HOME | Behaviour is unchanged by the separation
 R-GEN-004 | requirements | active | 0.3.1 r1 | HOME | A restored level is as it was saved
+R-GEN-005 | requirements | active | 0.3.2 r0 | HOME | A game is played from the player's own copy
+R-GEN-006 | requirements | active | 0.3.2 r0 | HOME | Maps and models are exported

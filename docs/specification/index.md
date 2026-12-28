@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.3.1
+spec_version: 0.3.2
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -8,8 +8,11 @@ page_id: HOME
 
 # ArenaVM Specification
 
-What the engine must do, one requirement per item. Most of what is built is still described only by the
-implementation pages; it is added here as it is touched.
+What the engine must do, one requirement per item, and the main modules and stored data they stand on. Much of what
+is built is still described only by the implementation pages; it is added here as it is touched. Levels and game rules
+are described once, in `docs/games/` of the code branch.
+
+## Requirements
 
 ### R-GEN-001 — Shared code names no game
 
@@ -70,6 +73,48 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 
 ---
 
+### R-GEN-005 — A game is played from the player's own copy
+
+**Requirement.**
+
+- The engine MUST read a game from the `.pk3` archives of the folder that `--data` names, or else of the remembered folder (M-GEN-003), without unpacking them.
+- When the data folder holds no archive directly, the engine MUST take those of every folder named `base` up to five levels below it.
+- When two archives hold the same file, the one later by name MUST win, and file names MUST match whatever their case.
+- The engine MUST choose the game from the format of the data's first map: `FAKK` Alice, `EF2!` Elite Force II, `IBSP` the Quake III family; it MUST refuse any other.
+- When a packaged app has no game inside, is opened with no arguments and remembers no folder that exists, it MUST ask for the folder, and MUST end with "No game folder was chosen." if none is chosen.
+- `tools/build_bundle.py --game <ef2, alice or q3>` MUST make a signed macOS app: with `--data`, one holding a copy of the data without its saves and a notice that it is for local use only; with `--no-data`, one with no game.
+- The repository MUST NOT hold game data, and the engine MUST NOT run or load an original game's program.
+
+**Rationale.** It serves F-GEN-3: the engine brings the program and the player brings the game.
+
+**Verification.** It fails when:
+
+- A game has to be unpacked, or a later archive's file does not replace an earlier one.
+- A game's data starts another game's rules, or a built app holds no notice or cannot find its data.
+
+---
+
+### R-GEN-006 — Maps and models are exported
+
+**Requires:** R-GEN-005
+
+**Requirement.**
+
+- When run with `--extract map` or `--extract model`, a name or `all`, and `--out <folder>`, the engine MUST write binary glTF files of the maps, or of the models with their animations, in the folder.
+- When run with `--extract files`, the engine MUST write images as PNG and copy sounds and music.
+- Every export folder MUST hold `NOTICE.txt` and a `manifest.json` naming each file, its source and the source's SHA-256.
+- The engine MUST export at 0.0254 metres a unit unless `--scale` says otherwise, with Z up turned to glTF's Y up.
+- An export of `all` MUST report each item that fails and carry on; an export of one named item that fails MUST end in error.
+- When F6 is pressed in the shared loop, the engine MUST export the current map and show where it went or why not.
+
+**Rationale.** It serves F-GEN-4: places and characters can be used outside the game, with their origin recorded.
+
+**Verification.** It fails when:
+
+- An exported file doesn't open, is laid on its side, or has no notice or source recorded.
+
+---
+
 ### R-EF-001 — An Elite Force app opens on its maps
 
 **Requires:** R-GEN-001
@@ -86,11 +131,11 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 
 **Requires:** R-EF-001
 
-**Requirement.** A player who starts a map MUST stand on its floor at a start the map provides.
+**Requirement.** A player who starts a map MUST stand on its floor at a start the map provides, except on a map whose own cause is written down.
 
 **Rationale.** It serves F-EF-1.
 
-**Verification.** It fails when: `--arena-walk-check` lists a map for lack of room at every start, or for leaving the map.
+**Verification.** It fails when: `--arena-walk-check` lists, with no cause of its own written down, a map for lack of room at every start or for leaving the map.
 
 ---
 
@@ -118,15 +163,62 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 
 ---
 
+### R-EF2-003 — Elite Force II's menus, controls and settings
+
+**Requires:** R-GEN-005
+
+**Requirement.**
+
+- When Elite Force II is started without a map, the game MUST open on its own main menu, and a new game started there MUST open its first level at the chosen skill.
+- The game MUST scale the harm the player takes by the skill level's value in the game's gameplay database, and MUST NOT scale a fall.
+- Each command on the game's controls screen MUST take a primary key, an alternate key and a controller button, and a key given to one command MUST leave any other.
+- The game MUST keep the player's bindings and settings for the next run (M-GEN-002).
+- The menus MUST be worked with the mouse, and MUST move between buttons with the arrow keys or the controller.
+- When quick save or quick load is pressed, the game MUST save to or load `quick`, and MUST refuse to save during a scene or a puzzle and say so.
+- When a level is changed to, the game MUST save to `auto`.
+- With a level running, the load and save screens MUST list up to twelve saves, newest first, and the save screen MUST offer a new one first.
+- Two seconds after the player dies or the mission fails, the game MUST show its mission failure screen, whose load of the last save MUST load this run's latest, or else the newest.
+- The game MUST add Invert Look and a Debug Dump binding to the Controls screen, and the developer overlay and puzzle settings to Game Options.
+
+**Rationale.** It serves F-EF2-2. The menus are the game's own files; ArenaVM's additions are few. The video and audio pages are
+shown and change nothing. No default bindings come with the game's data, so the defaults are ArenaVM's choice.
+
+**Verification.** It fails when:
+
+- A menu, control or setting of the game does nothing where the controls screen or a clause says it works.
+- A binding or setting is lost on the next run, or a death leaves no way back to the last save.
+
+---
+
+### R-ALICE-001 — Alice runs on her own game code
+
+**Requires:** R-GEN-005
+
+**Requirement.**
+
+- With Alice's data, the engine MUST run Looking Glass's game loop from her package, except to extract.
+- When run with `--validate-all`, the engine MUST read every map, build its collision, read every image and material, and end with `PASS`, or fail.
+- The player's ledge catching and hanging MUST apply to Alice and to no other game.
+- Alice's saves MUST be written in format 12 and MUST be read from formats 1 to 12 (M-ALICE-001).
+
+**Rationale.** It serves F-ALICE-1: Alice stays as Looking Glass made her while the engine grows into other games.
+
+**Verification.** It fails when:
+
+- Alice's data opens in the shared loop, or `--validate-all` passes a map that can't be read.
+- Another game's player hangs from a ledge, or a save Looking Glass made no longer loads.
+
+---
+
 ### R-EF2-001 — Weak levels are survivable
 
 **Requires:** R-GEN-003
 
-**Requirement.** Each campaign level's recorded route MUST finish in at least four of six plays with a player who can die.
+**Requirement.** Each campaign level's recorded route MUST finish in at least four of six plays with a player who can die, or what stops it MUST be written down.
 
 **Rationale.** It serves F-EF2-1.
 
-**Verification.** It fails when: a route's plays, on six seeds at a fair frame rate, finish fewer than four times.
+**Verification.** It fails when: a route's plays, on six seeds at a fair frame rate, finish fewer than four times and nothing written says what stops it.
 
 ---
 
@@ -140,14 +232,275 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 
 **Verification.** It fails when: one of them is neither done nor listed.
 
+## Architecture
+
+#### A-GEN-001 — Entry point, game profiles and rules
+
+The boundary between the games. A game is a folder of `src/games/` that declares a `Profile`; shared code asks the active
+one and names no game, except for what `tools/boundary_offenders.py` still lists. A world holds its own pointer to the
+rules, so tests can run the shared loop with a game that declares nothing. Before anything is activated, `active` gives
+Alice's profile. Built description: the implementation site's Architecture and Game profiles pages.
+
+| | Statement |
+|---|---|
+| P1 | provides: start-up (`src/main.rs`), which sets the working folder and hands the run to Alice's code or to the<br>shared loop |
+| P2 | provides: `games::detect`, which names a game's profile from its data, and `games::activate` and `games::active`,<br>which hold the running game's (`src/games/mod.rs`) |
+| P3 | provides: `Profile`, a game's measurements (speeds, body, eye, steps, falls), and `Rules`, the names, values and<br>functions a game adds; each rule left out by a game that doesn't do it |
+| U1 | uses A-GEN-002 — the data a profile is detected from |
+| K1 | Shared code MUST take a game's differences from the active profile and its rules (R-GEN-001). |
+| K2 | One run of the program MUST activate at most one profile. |
+
+---
+
+#### A-GEN-002 — Game data and format readers
+
+Everything a game shows or plays comes from the player's own archives through this one view of them. Formats are read
+by the engine's own parsers. See the implementation site's assets, BSP and models pages.
+
+| | Statement |
+|---|---|
+| P1 | provides: `Assets`, the files of the `.pk3` archives of a data folder by case-insensitive name (`src/assets.rs`) |
+| P2 | provides: readers of the map formats (`src/bsp.rs`), materials and images (`src/materials.rs`, `src/texture.rs`,<br>`src/dds.rs`), skeletal and vertex models (`src/skeletal.rs`, `src/tan.rs`, `src/arena/models.rs`) and video<br>(`src/movie.rs`) |
+| K1 | The engine MUST read game data through `Assets` and MUST NOT run an original game's program or scripts natively. |
+
+---
+
+#### A-GEN-003 — Rendering
+
+One renderer serves both game paths. Alice's cases still named inside it are counted by the boundary check (#3).
+See the implementation site's rendering page.
+
+| | Statement |
+|---|---|
+| P1 | provides: `Scene`, a map's surfaces batched by material with animated layers and door models (`src/render.rs`,<br>`src/render/`) |
+| P2 | provides: skies, portal cameras, water, visibility, lighting, particles and effects (`src/sky.rs`, `src/water.rs`,<br>`src/visibility.rs`, `src/lighting.rs`, `src/particles.rs`, `src/render_fx.rs`) |
+| U1 | uses A-GEN-002 — maps, materials, images and emitters |
+| U2 | uses A-GEN-001 — what differs between games |
+| K1 | The renderer MUST draw through miniquad and macroquad, kept in `vendor/`, with no other rendering library. |
+
+---
+
+#### A-GEN-004 — Collision and movement
+
+The same collision answers the player, characters and shots. What each stops is described on the implementation site's
+collision and movement page.
+
+| | Statement |
+|---|---|
+| P1 | provides: swept box and round-body collision against a map's brushes, patches and moving shapes<br>(`src/collision.rs`, `src/collision/`) |
+| P2 | provides: the player's fixed-step movement, ledge catches, ladders, ropes and liquids (`src/movement.rs`,<br>`src/ledge.rs`, `src/traversal.rs`) |
+| P3 | provides: the doors and brush movers a map itself defines (`src/arena/movers.rs`) |
+| U1 | uses A-GEN-002 — the map's geometry |
+| U2 | uses A-GEN-001 — the body and movement of the active profile |
+| K1 | A change to collision, doors or Use MUST be checked by replaying the recorded routes in `scripts/drives/`. |
+
+---
+
+#### A-GEN-005 — Audio
+
+Audio is shared; Alice's cases still named in it are counted by the boundary check (#2). See the implementation site's
+audio page.
+
+| | Statement |
+|---|---|
+| P1 | provides: playback of sounds, music, speech and loops from the game's archives, placed in the world<br>(`src/audio.rs`, `src/audio/`) |
+| P2 | provides: the sounds named on animation clips' timelines (`src/animation_events.rs`) |
+| P3 | provides: obstruction and early reflections computed from the map |
+| U1 | uses A-GEN-002 — sound files and definitions |
+| U2 | uses A-GEN-004 — what stands between a sound and the listener |
+| K1 | A run with `--no-audio` MUST play nothing. |
+
+---
+
+#### A-GEN-006 — Shared game loop of the Quake III family
+
+Elite Force II is played by this loop, and Elite Force and other Quake III-family maps are walked in it. The headless
+checks (`--arena-check`, `--arena-save-check`, `--arena-visit-check` and the rest) use the script world without this
+loop's window: only drive routes and captured frames run `viewer::run` itself. See the implementation site's game loop
+and interface pages.
+
+| | Statement |
+|---|---|
+| P1 | provides: the path for every game that isn't Alice: its commands and headless checks (`src/arena/mod.rs`) and the<br>game loop `viewer::run` (`src/arena/viewer.rs`) |
+| P2 | provides: the game's own menu and HUD files (`src/arena/ui.rs`, `src/arena/ui_model.rs`), key and controller<br>bindings (`src/arena/bindings.rs`) |
+| P3 | provides: drive routes that play a level through the real loop (`src/arena/drive.rs`) and crash reports<br>(`src/arena/crash.rs`) |
+| P4 | provides: frame pacing, the window, controllers and the app bundle's folders (`src/platform/`) |
+| U1 | uses A-GEN-007 — the level's entities and scripts |
+| U2 | uses A-GEN-003 — drawing |
+| U3 | uses A-GEN-004 — movement and collision |
+| U4 | uses A-GEN-005 — sound |
+| U5 | uses A-GEN-001 — the active game |
+| K1 | The loop MUST NOT name a level or a character. |
+
+---
+
+#### A-GEN-007 — Script world and characters
+
+This runs a game's own data rather than code written per level. See the implementation site's level scripts, actors
+and arsenal pages; what each level does is in `docs/games/ef2/levels/` of the code branch.
+
+| | Statement |
+|---|---|
+| P1 | provides: the level script compiler and its cooperative virtual machine (`src/arena/script/lang.rs`, `vm.rs`) |
+| P2 | provides: the `World` of entities, triggers, motion, cameras and dialogue that scripts act on, and the commands on<br>it (`src/arena/script/`) |
+| P3 | provides: characters and animated props, their state machines, navigation and cinematics (`src/arena/actors/`) |
+| P4 | provides: the player's weapons and items, and the gameplay database (`src/arena/script/arsenal.rs`,<br>`src/arena/gameplay.rs`) |
+| P5 | provides: the state of play as data, for saves (`src/arena/script/savestate.rs`) |
+| U1 | uses A-GEN-002 — scripts, definitions and state machines |
+| U2 | uses A-GEN-004 — sight, footing and what stops a shot |
+| U3 | uses A-GEN-001 — the rules of the active game |
+| K1 | A command the engine doesn't know MUST be counted and the script carried on. |
+| K2 | State that play changes and a level's data can't rebuild SHOULD be held by the save and compared by the save check<br>(R-GEN-004). |
+
+---
+
+#### A-GEN-008 — Extractor
+
+See the implementation site's extractor page and R-GEN-006.
+
+| | Statement |
+|---|---|
+| P1 | provides: export of maps and models as binary glTF, and of images, sounds and music as files<br>(`src/arena/extract.rs`, `src/arena/gltf.rs`) |
+| P2 | provides: a Blender add-on that applies a map's lightmaps (`tools/blender/`) |
+| U1 | uses A-GEN-002 — the same readers the engine draws from |
+| U2 | uses A-GEN-007 — where a map's entities stand |
+| K1 | The extractor MUST need no dependency beyond those of the engine. |
+
+---
+
+#### A-GEN-009 — Packaging and check tools
+
+The data folders are `ARENAVM_EF2`, `ARENAVM_ALICE` and `ARENAVM_EF1`, with defaults beside the repository. The gate runs
+`tools/test_check_boundaries.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
+`package_windows.py` and the Windows setup are inherited from Looking Glass.
+
+| | Statement |
+|---|---|
+| P1 | provides: the project's gate, `scripts/check.sh`: unit tests, the boundary check and, where each game's data is<br>found, its game checks |
+| P2 | provides: the boundary check and its list of exceptions (`tools/check_boundaries.py`,<br>`tools/boundary_offenders.py`) |
+| P3 | provides: the macOS app builder (`tools/build_bundle.py`) |
+| P4 | provides: the audit of what may be committed and the source packager (`tools/check_source.py`,<br>`tools/package_source.py`) |
+| K1 | The gate MUST run every check of a game whose data folder is present and say which it skipped. |
+| K2 | The gate's game checks MUST each run with a home folder of their own under `target/check/`. |
+
+---
+
+#### A-EF2-001 — Elite Force II package
+
+Only what Elite Force II's data doesn't say is here. Its drive routes are in `scripts/drives/ef2/` and its notes in
+`docs/games/ef2/`.
+
+| | Statement |
+|---|---|
+| P1 | provides: Elite Force II's profile and rules: measurements, door, stand-in, blood, dissolving, fonts and menu<br>values (`src/games/ef2/mod.rs`) |
+| P2 | provides: its default keys and controller buttons (`src/games/ef2/controls.rs`) |
+| P3 | provides: ArenaVM's additions to its menus (`src/games/ef2/menus.rs`) |
+| P4 | provides: the Borg's adaptive armour and guards (`src/games/ef2/adapt.rs`) |
+| U1 | uses A-GEN-001 — the profile it declares |
+| U2 | uses A-GEN-007 — the world its rules act on |
+| K1 | A rule, name or value only Elite Force II has MUST be declared here (R-GEN-002). |
+
+---
+
+#### A-ALICE-001 — Alice's package
+
+Alice's gameplay is the Looking Glass contributors' work, moved into one package. Shared files still call into it
+(#2 to #4). Her level notes are in `docs/games/alice/`.
+
+| | Statement |
+|---|---|
+| P1 | provides: Looking Glass's game: its own loop, levels, characters, weapons, menus, saves, data setup and checks<br>(`src/games/alice/`) |
+| P2 | provides: her profile, which declares that the game plays in code of its own |
+| U1 | uses A-GEN-002 — her data |
+| U2 | uses A-GEN-003 — drawing |
+| U3 | uses A-GEN-004 — movement and collision |
+| U4 | uses A-GEN-005 — sound |
+| U5 | uses A-GEN-001 — the profile it declares |
+| K1 | A change for another game MUST NOT change how Alice plays. |
+
+## Stored data
+
+#### M-GEN-001 — Saved game of the shared loop
+
+JSON, written by `src/arena/script/savestate.rs`. `<home>` is `ARENAVM_HOME`, else
+`~/Library/Application Support/ArenaVM`; `<game>` is the profile's short name. The structure in code (`Save`,
+`EntState`, `ActorState`) is the field list; the clauses group it.
+
+| | Statement |
+|---|---|
+| F1 | name: text · key — `quick`, `auto`, or `save001` upwards; the file is `<home>/saves/<game>/<name>.json` |
+| F2 | version: integer — 1; a file of another version is refused |
+| F3 | map: text — the level the save is of |
+| F4 | player: position, view angles, health, armour, weapons, ammunition and clips |
+| F5 | entities: list — each entity's place, size, look, solidity, motion, timers, threads and, for a character, its state |
+| F6 | scripts: the running threads and the level and game variables |
+| F7 | kept: map name to saved game — the levels left earlier and kept to come back to, written as `joined` |
+| F8 | effects: objectives, collectibles, screens, lights, weather, fog, camera and other state the scripts set |
+| I1 | A save MUST hold no game content beyond names and state; the level's data rebuilds the rest. |
+| I2 | A save MUST be written to a temporary file and renamed into place. |
+| I3 | A field added later MUST have a default, so that an older save still loads (R-GEN-004). |
+
+---
+
+#### M-GEN-002 — Settings and key bindings
+
+A setting never changed takes its default: `m_invert_pitch` 0, `sensitivity` 5, `cl_run` 1, `cg_crosshair` 1,
+`m_filter` 0, `arenavm_overlay` 1, `arenavm_puzzles` 1, `skill` 1. A setting is written as soon as it changes. The
+collectibles already counted are kept here too, as `arenavm_secretstaken`. A command the file doesn't mention takes
+the game's default, which gives up any key the file has given another command. `<home>` is as for M-GEN-001.
+
+| | Statement |
+|---|---|
+| F1 | setting name: text · key — a game's `cvar` name, lower case |
+| F2 | setting value: text |
+| F3 | command: text · key — one of the game's commands, such as `+forward` |
+| F4 | primary: text · optional — a key or mouse button |
+| F5 | alternate: text · optional — a second key |
+| F6 | controller: text · optional — a controller button |
+| I1 | Settings MUST be kept as tab-separated `name value` lines in `<home>/<game>/settings.cfg`. |
+| I2 | Bindings MUST be kept as tab-separated `command primary alternate controller` lines in<br>`<home>/<game>/bindings.cfg`. |
+| I3 | A key MUST belong to one command at a time among keys, and a controller button among buttons. |
+
+---
+
+#### M-GEN-003 — Remembered data folder
+
+Where the player's copy of a game is. Run from a terminal, the working folder is the current one unless `ARENAVM_HOME`
+or `LOOKING_GLASS_HOME` names another. The file is replaced by writing beside it and renaming.
+
+| | Statement |
+|---|---|
+| F1 | data folder: path · key — one line of `private/data-path.txt` in the working folder |
+| I1 | A packaged app's working folder MUST be `ARENAVM_HOME` if set, else<br>`~/Library/Application Support/ArenaVM/<game>`. |
+| I2 | An app with a game inside MUST record the data inside it at each launch. |
+| I3 | `--data` MUST take precedence over the remembered folder. |
+
+---
+
+#### M-ALICE-001 — Alice's saves and preferences
+
+Looking Glass's own formats, unchanged. The save folder is `private/saves` in the working folder, or `--save-dir`.
+`preferences.json` is in `private/`, or `LOOKING_GLASS_SETTINGS_DIR`. See `docs/games/alice/SAVES.md`.
+
+| | Statement |
+|---|---|
+| F1 | slot: quick, auto, one, two or three · key — `<save folder>/<slot>.json`, with `<slot>.previous.json` behind it |
+| F2 | format: integer — 12 is written; 1 to 12 are read |
+| F3 | game data fingerprint: text — the data the save was made with |
+| F4 | campaign: player statistics and the levels visited |
+| F5 | preferences: resolution, display, mouse, camera, run, subtitles, bindings and controller settings, in<br>`preferences.json` |
+| I1 | A save file MUST NOT exceed 8 MiB, an array 10,000 elements or the cached visits 72. |
+
 ## Revision history
 
 | Version | Date | Change |
 |---|---|---|
+| 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; New R-GEN-005: A game is played from the player's own copy; New R-EF2-003: Elite Force II's menus, controls and settings; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-EF2-001: Elite Force II package; New A-GEN-008: Extractor; New A-GEN-001: Entry point, game profiles and rules; New A-GEN-006: Shared game loop of the Quake III family; New A-GEN-007: Script world and characters; New A-GEN-009: Packaging and check tools; New A-GEN-005: Audio; New A-GEN-002: Game data and format readers; New A-GEN-003: Rendering; New A-ALICE-001: Alice's package; New A-GEN-004: Collision and movement; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |

@@ -2,7 +2,7 @@
 
 Read this first. Then load only what the task needs; never read `docs/` for facts (it is generated).
 
-**What it governs.** TODO: one paragraph — what this specification governs. Version: `spec/VERSION`.
+**What it governs.** The ArenaVM engine as built, and the work its issues have still to do. Version: `spec/VERSION`.
 
 **Where things are**
 

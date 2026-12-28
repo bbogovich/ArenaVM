@@ -10,6 +10,7 @@ order: 40
 hash: 2b39186b15dc
 source: [F-EF-1]
 requires: [R-GEN-001]
+pins: [specification@0.3.2]
 ---
 
 C1: With Elite Force's data the app MUST open on a list of its maps and start the one chosen.
