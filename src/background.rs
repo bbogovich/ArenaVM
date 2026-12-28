@@ -3,8 +3,13 @@
 //! instead, to be looked at; over a full-screen app that still shows, as a new window joins the space in
 //! front. The window library always brings its window to the front and stops drawing one that is
 //! covered, with no setting for either, so on macOS the calls it makes are replaced before it makes
-//! them. Elsewhere, and without the variable, nothing changes.
+//! them. Elsewhere, and without the variable, the window is left as it is.
+//!
+//! A run in the background also leaves the pointer alone, on every system: holding it disconnects the
+//! real mouse from its pointer for the whole Mac, shown window or not. Every call that holds, hides or
+//! moves the pointer is made here and nowhere else; a test below finds one made elsewhere.
 
+use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
 /// A covered window is not held to the screen's refresh, so frames would run as fast as they can.
@@ -12,7 +17,34 @@ const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 120);
 
 fn wanted() -> bool {
     static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *WANTED.get_or_init(|| std::env::var_os("ARENAVM_BACKGROUND").is_some_and(|v| v != "0"))
+    *WANTED.get_or_init(|| in_background(std::env::var_os("ARENAVM_BACKGROUND").as_deref()))
+}
+
+/// What `ARENAVM_BACKGROUND` holding `value` asks for.
+fn in_background(value: Option<&OsStr>) -> bool {
+    value.is_some_and(|v| v != "0")
+}
+
+/// Make `call`, which reaches the pointer, unless the run is in the background.
+fn unless(background: bool, call: impl FnOnce()) {
+    if !background {
+        call();
+    }
+}
+
+/// Whether the mouse is the run's to hold and to look about with.
+pub fn may_take_pointer() -> bool {
+    !wanted()
+}
+
+/// Hold the pointer for mouse look, or let it go.
+pub fn grab_pointer(grab: bool) {
+    unless(wanted(), || macroquad::input::set_cursor_grab(grab));
+}
+
+/// Show or hide the pointer.
+pub fn show_pointer(show: bool) {
+    unless(wanted(), || macroquad::input::show_mouse(show));
 }
 
 /// Call once a frame: in the background, waits out what is left of the frame's time.
@@ -86,3 +118,57 @@ pub fn from_environment() {
 
 #[cfg(not(target_os = "macos"))]
 pub fn from_environment() {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{ffi::OsStr, fs, path::Path};
+
+    #[test]
+    fn a_background_run_is_any_value_but_none_and_nought() {
+        assert!(!in_background(None));
+        assert!(!in_background(Some(OsStr::new("0"))));
+        for value in ["1", "behind", ""] {
+            assert!(in_background(Some(OsStr::new(value))), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_run_in_front_reaches_the_pointer() {
+        let mut calls = 0;
+        unless(true, || calls += 1);
+        assert_eq!(calls, 0);
+        unless(false, || calls += 1);
+        assert_eq!(calls, 1);
+    }
+
+    /// The names by which the window library, or macOS itself, holds, hides or moves the pointer.
+    const POINTER_CALLS: [&str; 7] =
+        ["set_cursor_grab", "show_mouse", "CGWarp", "CGAssociate", "CGDisplay", "CGEvent", "NSCursor"];
+
+    fn pointer_calls(folder: &Path, found: &mut Vec<String>) {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pointer_calls(&path, found);
+            } else if !path.ends_with("src/background.rs") {
+                let text = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
+                for (number, line) in text.lines().enumerate() {
+                    if POINTER_CALLS.iter().any(|name| line.contains(name)) {
+                        found.push(format!("{}:{}: {}", path.display(), number + 1, line.trim()));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_other_file_reaches_the_pointer() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut found = Vec::new();
+        for folder in ["src", "macos"] {
+            pointer_calls(&root.join(folder), &mut found);
+        }
+        assert!(found.is_empty(), "go through crate::background instead:\n{}", found.join("\n"));
+    }
+}

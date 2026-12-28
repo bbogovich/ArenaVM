@@ -26,7 +26,7 @@ impl Menu {
             campaign::choice_position(&choices, current, entry),
             choices.len(),
         );
-        show_mouse(false);
+        crate::background::show_pointer(false);
         loop {
             let focused = crate::look::window_focused();
             input.update(prefs, focused);
@@ -44,7 +44,7 @@ impl Menu {
             };
             if let Some(result) = result {
                 input.suppress();
-                show_mouse(true);
+                crate::background::show_pointer(true);
                 next_frame().await;
                 return result;
             }

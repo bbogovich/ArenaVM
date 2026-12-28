@@ -1,4 +1,5 @@
 //! Relative mouse-look; movement is measured in counts, never scaled by frame time.
+use crate::background;
 use macroquad::prelude::*;
 
 const SENSITIVITY: f32 = 0.0025;
@@ -12,9 +13,11 @@ pub struct MouseLook {
 }
 impl MouseLook {
     pub fn update(&mut self, capture: bool, yaw: &mut f32, pitch: &mut f32) {
+        // In the background the mouse is the developer's: it is neither held nor looked about with.
+        let capture = capture && background::may_take_pointer();
         if self.grabbed != capture {
-            set_cursor_grab(capture);
-            show_mouse(!capture);
+            background::grab_pointer(capture);
+            background::show_pointer(!capture);
             self.grabbed = capture;
             self.previous = None;
         }
@@ -36,8 +39,8 @@ impl MouseLook {
     }
     pub fn release(&mut self) {
         if self.grabbed {
-            set_cursor_grab(false);
-            show_mouse(true);
+            background::grab_pointer(false);
+            background::show_pointer(true);
             self.grabbed = false;
         }
         self.previous = None;

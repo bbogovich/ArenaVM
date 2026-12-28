@@ -68,7 +68,7 @@ pub(super) fn menu_sounds(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, au
 pub(super) async fn main_menu(
     ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
 ) -> MenuChoice {
-    macroquad::input::show_mouse(true);
+    crate::background::show_pointer(true);
     ui.stack.clear();
     ui.clear_focus();
     if !ui.push(assets, "main") {

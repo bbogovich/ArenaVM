@@ -103,7 +103,7 @@ impl Game {
     /// Walk, or fly, from the keys, the stick and the drive.
     pub(super) fn move_player(&mut self, frame: &Frame, driven: &crate::arena::drive::Controls) {
         let Frame { dt, paused, .. } = *frame;
-        macroquad::input::show_mouse(!self.hands.captured);
+        crate::background::show_pointer(!self.hands.captured);
         let forward = self.camera.forward();
         let right = forward.cross(Vec3::Z).normalize_or_zero();
         let axis = |plus, minus| is_key_down(plus) as i32 as f32 - is_key_down(minus) as i32 as f32;

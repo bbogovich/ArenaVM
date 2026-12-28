@@ -1573,7 +1573,7 @@ impl Menu {
         yaw: f32,
         input: &mut crate::input::Input,
     ) -> Action {
-        show_mouse(false);
+        crate::background::show_pointer(false);
         self.refresh_saves(store);
         loop {
             let page = self.page.unwrap_or(Page::Main);
@@ -1817,7 +1817,7 @@ impl Menu {
             // Consume the activating click/key before handing control back to gameplay.
             if let Some(action) = action {
                 input.suppress();
-                show_mouse(true);
+                crate::background::show_pointer(true);
                 next_frame().await;
                 return action;
             }

@@ -3267,7 +3267,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
         if !notice.is_empty() {
             ui.toast(&notice, 74.);
         }
-        show_mouse(!focused);
+        crate::background::show_pointer(!focused);
         if focused && (menu || inventory_menu || paused) {
             ui.cursor();
         }
