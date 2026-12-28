@@ -16,7 +16,8 @@ Alice's menus are a separate, inherited system (`src/games/alice/menu.rs`, `src/
 
 **Items.** Realizes the menus and bindings of A-GEN-006; implements R-EF2-003 (C1, C3 to C5, C8 to C10); settings and bindings are M-GEN-002.
 
-**Known debt.** The main menu's Load Game shows no saves, and a save can't be chosen by keyboard (#19).
+**Known debt.** On the game's own menus the arrows move between buttons but Enter doesn't press one; the mouse and the
+controller's A do. The list of saves takes Enter (since issue #19).
 
 ## Architecture Overview
 
@@ -214,7 +215,8 @@ have. Used for every script, menu and string file.
 | `Bindings::held`, `pressed`, `axis`, `label`, `set`, `save`, `load` | `bindings.rs` | Queries and persistence |
 | `Bindings::read_over_defaults` | `bindings.rs` | A saved file laid over the defaults; new defaults give up keys the file uses (since `e85bff1`) |
 | `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
-| `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice` | `viewer/menus.rs`, `viewer/saves.rs` | Menu loop outside a level |
+| `main_menu`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menu loop outside a level |
+| `Rows` (`update`, `showing`, `at`, `said`), `Moves`; `Ui::rows`; `save_rows` | `rows.rs`; `ui.rs`; `viewer/saves.rs` | The list of saves: which row is current and which show, without a window; its state, begun again when a screen opens; drawing it and reading the controls, for the main menu and a level alike (since issue #19) |
 | `Ui::placed`, `moved`, `Ui::scripted` | `ui.rs` | `mwc_setposition` places and the moves from them (since `5fd1a84`); screens a script opened, over which captions aren't drawn |
 
 ## API Reference

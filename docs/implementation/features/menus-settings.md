@@ -55,7 +55,7 @@ too.
 | `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `draw_model`, `loading_screen`, `draw_screen`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `game_text` |
 | `src/games/ef2/menus.rs` | `add_to_controls`, `add_to_game_options`, fonts and click sound, declared as `Rules::add_to_menu`, `fonts`, `click_sound` |
 | `src/arena/ui_model.rs` | `View`, `Shown`: models in `RenderModel` widgets |
-| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows`, `MenuChoice`, `show_loading`; the words handed back, in `run` |
+| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows` ([the list of saves](saves.md)), `MenuChoice`, `show_loading`; the words handed back, in `run` |
 
 ## Why
 
@@ -78,7 +78,7 @@ too.
 | Unit tests in `src/arena/ui.rs` | `a_screen_has_its_header_widgets_and_included_parts`, `a_button_keeps_its_commands_with_inner_quotes`, `the_string_table_gives_words_for_keys`, `menus_stack_commands_the_interface_owns_and_hand_back_the_rest`, `windows_quotes_become_plain`, `a_controller_moves_to_the_nearest_button_that_way` |
 
 Known gaps: video and audio settings show but do nothing; models in menus are drawn unlit; the
-the save and load screens list saves in ArenaVM's own simple way; multimatch isn't
+save and load screens list saves in ArenaVM's own simple way, without the game's thumbnails; multimatch isn't
 supported. See `docs/games/ef2/MENUS.md` on the `arenavm` branch for the screens themselves.
 
 Since `33c204b` the New Game screen's skill level (the setting `skill`, default `1`) is applied:

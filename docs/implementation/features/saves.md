@@ -22,6 +22,10 @@ trigger may fire again and who set it off, a camera's rig and path, `level_ai`'s
 letterbox and message (R-GEN-004). Before, a load gave eight characters and effects in five levels their first size
 back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 1).
 
+Since issue #19 the main menu's Load Game lists the saves too, in the same list as in a level, and a save is chosen with
+Up, Down and Enter as well as the mouse and the controller (R-EF2-003 C8, C11 to C13). Before, the main menu's list was
+empty, only the first twelve saves could be reached, and a pick on the main menu that failed to load started the first level instead.
+
 ## How
 
 - **Saving** (`write_save` → `savestate::capture` → `savestate::write`): the player, the
@@ -44,6 +48,13 @@ back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 
 - **Kept levels** (since `c0ccc52`): every save holds the levels left by a script level change and
   kept to come back to (`Save::kept`, each a `Save` itself), and since `814ec67` whether
   `noIntermission` was called (`Save::no_intermission`); loading a save restores them ([levels kept across level changes](kept-levels.md)).
+- **The list** (since issue #19): `save_rows` draws the names and passes the controls to `Rows::update` (`arena/rows.rs`),
+  which keeps one current row whatever moved it last, goes round at the ends, scrolls to keep the row among the twelve
+  showing, and returns the row picked. The mouse takes the row only when it moves, so one left lying over the list
+  doesn't fight the keys. `Ui::push` starts the list again at its first row.
+- **A save that won't load** (since issue #19): `load_save` finds the map and reads the file before anything is changed. Its
+  error is a short line for the screen (`Rows::said`, or the notice when no load screen is open) and the full reason
+  goes to the log; the menu stays. The main menu returns `MenuChoice::Load` only with a save already read.
 - **For checks** (since `c0ccc52`): `ARENAVM_LOAD=<save>` (`auto`, `quick` or a slot name) starts
   the run from that save instead of `--map` or the menu; a drive's `save <name>` step saves the
   game under that name where the loop makes saves, so it is refused during a scene like any
@@ -77,7 +88,8 @@ back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
 | `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars` |
 | `src/arena/script/acting.rs` | `World::create_cinematic`, `World::read_cinematic` (since `9060cfa`) |
-| `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
+| `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`, `enter_save`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
+| `src/arena/rows.rs` | `Rows`, `Moves`, `SHOWN` (since issue #19) |
 | `src/arena/drive.rs` | `Step::Save`, `Controls::save` |
 
 ## Why
@@ -106,6 +118,8 @@ back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 
 | `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (84 levels on 2026-12-28), exit code 0. Each difference is named, and any makes it exit 1 and fail the gate ([testing](../testing.md)) |
 | Unit tests `a_character_the_level_already_has_keeps_its_size_and_what_it_was_told`, `a_thing_keeps_what_play_gave_it`, `cameras_go_on_along_their_paths`, `what_a_load_loses_is_named`, `a_save_without_the_newer_fields_still_loads` (R-GEN-004) | Pass |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
+| Unit tests in `src/arena/rows.rs` (six: moving, scrolling, the wheel, the mouse, a click, an empty list) | Pass |
+| `ARENAVM_PRESS="1 Right, 1.5 Right, 2 PadA, 3 Down, 4 capture, 5 Enter" arenavm --data <discs> --capture out.png` with saves in `ARENAVM_HOME` | `out-menu-004.0.png` shows the list with its second row yellow; that save's level then starts where it was saved |
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
 | `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`, and driven to its exit in `23839b1`) |
 | A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |

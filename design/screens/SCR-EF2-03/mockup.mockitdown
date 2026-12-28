@@ -1,13 +1,21 @@
 // Saved games on the load and save screens
-Card("The game's Load or Save screen (frame drawn from its own data)") {
-  VStack(alignment: .leading, spacing: 8) {
-    Text("New save: save003 (save screen only)").id("E2")
+VStack(alignment: .leading, spacing: 16) {
+  Card("The game's Load or Save screen, more than twelve saves (frame drawn from its own data)") {
     VStack(alignment: .leading, spacing: 8) {
-      Text("quick").bold().foregroundStyle(.yellow)
-      Text("auto")
-      Text("save002")
-      Text("save001")
+      Text("1 to 12 of 16").foregroundStyle(.secondary).id("E3")
+      Text("New save: save015 (save screen only)").id("E2")
+      VStack(alignment: .leading, spacing: 8) {
+        Text("quick")
+        Text("auto").bold().foregroundStyle(.yellow)
+        Text("save014")
+        Text("save013")
+        Text("… twelve rows in all")
+      }
+      .id("E1").ref("F-GEN-2.C1")
+      Text("Can't load auto: it can't be read").foregroundStyle(.orange).id("E4")
     }
-    .id("E1").ref("F-GEN-2.C1")
+  }
+  Card("The Load screen with no saves") {
+    Text("No saved games")
   }
 }

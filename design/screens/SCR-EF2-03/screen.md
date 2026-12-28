@@ -2,22 +2,25 @@
 id: SCR-EF2-03
 title: Saved games on the load and save screens
 status: active
-version: 0.0.1
-rev: 0
+version: 0.1.1
+rev: 1
 maturity: draft
 area: EF2
 serves: [F-GEN-2]
 reverse_engineered: true
-hash: c128d5cd6b1a
-pins: [definition@0.3.1]
+hash: 281bc2c2361e
+pins: [definition@0.4.0]
 ---
 
-E1: save list | the saves on this computer, newest first | up to twelve rows of names on the game's load or save screen; older ones are not reachable from it
+E1: save list | the saves on this computer, newest first | twelve rows of names at a time on the game's load or save screen, the same from the main menu and in a level; a longer list scrolls
 E2: new save row | the first unused `save001`, `save002`, … | on the save screen only, first in the list, as "New save: <name>"
-S1: populated: the row under the mouse, or the controller's row, is yellow
-S2: empty: the load screen shows no rows
-S3: opened from the main menu, with no level running: no rows are listed, whatever saves there are
-I1: entry: the game's Load or Save screen
-I2: a click, or the controller's A on the highlighted row → load that save, or save under that name, replacing one of the same name without asking; the menus close
-I3: the arrows or the controller move the row; the highlight shows only while a controller is in use, and Enter does not choose
+E3: place in the list | which rows show, of how many | above the list, as "5 to 16 of 16", only when there are more than twelve
+E4: message | why the save picked was not loaded | under the list, in orange, as "Can't load <name>: it can't be read" or "Can't load <name>: its level isn't in the game"; gone when the screen is opened again
+S1: populated: one row is current, and yellow, whichever of the keyboard, the mouse and the controller is in use; the first row when the screen opens
+S2: empty: the load screen says "No saved games" where the first row would be, in the menu's letters
+S3: a pick failed: E4 shows, and the list stays open on the same row
+I1: entry: the game's Load or Save screen, from the main menu or in a level
+I2: a click on a row, or Enter or the controller's A on the current row → load that save, or save under that name, replacing one of the same name without asking; the menus close
+I3: Up and Down, or the controller, move the current row, and go round from either end to the other; the mouse makes the row under it current when it moves
 I4: Esc or B → back
+I5: the list scrolls to keep the current row showing; the mouse wheel scrolls it a row at a time

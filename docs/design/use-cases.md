@@ -53,7 +53,7 @@
 
 1. F5 saves the quick save and F9 loads it.
 2. Or open Save from the game menu and pick a new save or one to replace (SCR-EF2-03).
-3. Or open Load from the game menu and pick a save (SCR-EF2-03).
+3. Or open Load from the game menu, or Load Game from the main menu, and pick a save (SCR-EF2-03).
 4. A notice says the game was saved (SCR-EF2-04).
 
 **Alternatives and exceptions.**
@@ -61,7 +61,8 @@
 - **1a** a scene is running or a tricorder puzzle is open → "Can't save during a scene or a puzzle".
 - **1b** there is no save to load → "No saved game to load".
 - **2a** writing fails → "Save failed: <reason>".
-- **3a** the load screen is opened from the main menu, with no level running → it lists no saves.
+- **3a** there are no saves → the load screen says "No saved games", and Esc or B goes back.
+- **3b** the save picked can't be read, or its level isn't in the game → the load screen says so under the list and stays open.
 
 **Postconditions and record.** The save is in `~/Library/Application Support/ArenaVM/saves/<game>/`. An automatic save is also made at every level change.
 

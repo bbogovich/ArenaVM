@@ -108,39 +108,50 @@ Card("The game's Game Options screen (drawn from its own data)") {
 
 ```mockitdown
 // Saved games on the load and save screens
-Card("The game's Load or Save screen (frame drawn from its own data)") {
-  VStack(alignment: .leading, spacing: 8) {
-    Text("New save: save003 (save screen only)").id("E2")
+VStack(alignment: .leading, spacing: 16) {
+  Card("The game's Load or Save screen, more than twelve saves (frame drawn from its own data)") {
     VStack(alignment: .leading, spacing: 8) {
-      Text("quick").bold().foregroundStyle(.yellow)
-      Text("auto")
-      Text("save002")
-      Text("save001")
+      Text("1 to 12 of 16").foregroundStyle(.secondary).id("E3")
+      Text("New save: save015 (save screen only)").id("E2")
+      VStack(alignment: .leading, spacing: 8) {
+        Text("quick")
+        Text("auto").bold().foregroundStyle(.yellow)
+        Text("save014")
+        Text("save013")
+        Text("… twelve rows in all")
+      }
+      .id("E1").ref("F-GEN-2.C1")
+      Text("Can't load auto: it can't be read").foregroundStyle(.orange).id("E4")
     }
-    .id("E1").ref("F-GEN-2.C1")
+  }
+  Card("The Load screen with no saves") {
+    Text("No saved games")
   }
 }
 ```
 
 **States.**
 
-- populated: the row under the mouse, or the controller's row, is yellow
-- empty: the load screen shows no rows
-- opened from the main menu, with no level running: no rows are listed, whatever saves there are
+- populated: one row is current, and yellow, whichever of the keyboard, the mouse and the controller is in use; the first row when the screen opens
+- empty: the load screen says "No saved games" where the first row would be, in the menu's letters
+- a pick failed: E4 shows, and the list stays open on the same row
 
 **Elements.**
 
 | Element | Content source | Behaviour |
 |---|---|---|
-| save list | the saves on this computer, newest first | up to twelve rows of names on the game's load or save screen; older ones are not reachable from it |
+| save list | the saves on this computer, newest first | twelve rows of names at a time on the game's load or save screen, the same from the main menu and in a level; a longer list scrolls |
 | new save row | the first unused `save001`, `save002`, … | on the save screen only, first in the list, as "New save: <name>" |
+| place in the list | which rows show, of how many | above the list, as "5 to 16 of 16", only when there are more than twelve |
+| message | why the save picked was not loaded | under the list, in orange, as "Can't load <name>: it can't be read" or "Can't load <name>: its level isn't in the game"; gone when the screen is opened again |
 
 **Entry and exit.**
 
-- entry: the game's Load or Save screen
-- a click, or the controller's A on the highlighted row → load that save, or save under that name, replacing one of the same name without asking; the menus close
-- the arrows or the controller move the row; the highlight shows only while a controller is in use, and Enter does not choose
+- entry: the game's Load or Save screen, from the main menu or in a level
+- a click on a row, or Enter or the controller's A on the current row → load that save, or save under that name, replacing one of the same name without asking; the menus close
+- Up and Down, or the controller, move the current row, and go round from either end to the other; the mouse makes the row under it current when it moves
 - Esc or B → back
+- the list scrolls to keep the current row showing; the mouse wheel scrolls it a row at a time
 
 ### SCR-EF2-04 ArenaVM's marks over the game in play { #scr-ef2-04 }
 

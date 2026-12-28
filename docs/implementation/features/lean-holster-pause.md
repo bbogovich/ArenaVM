@@ -45,7 +45,8 @@ Before, the keys were bound but nothing read them; the game menu was the only pa
 5. **`ARENAVM_PRESS`.** `Presses::from_env` reads `"seconds command [hold], …"`. `Presses::advance`
    runs on the frame's real time, not play time, so a pause pressed this way can be ended the
    same way. `pressed` is true in the frame a press's time is passed; `held` is true from its
-   time for its hold (a moment if none is given).
+   time for its hold (a moment if none is given). Since issue #19 it presses menu keys too, in the main menu as
+   well ([testing](../testing.md)).
 
 ```mermaid
 flowchart TD

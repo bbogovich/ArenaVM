@@ -34,15 +34,17 @@ Use case [UC-EF2-02](use-cases.md#uc-ef2-02) · screens [SCR-EF2-03](screens.md#
 ```mermaid
 flowchart TD
   N1(["playing"])
-  N2{"allowed now?"}
+  N2{"allowed now, and readable?"}
   N3["pick a save"]
   N4(["saved or loaded"]):::done
   N5(["told why"]):::done
+  N6(["main menu"])
   N1 -- "F5 or F9" --> N2
   N1 -- "game menu" --> N3
   N2 -- "yes" --> N4
   N2 -- "no" --> N5
   N3 --> N2
+  N6 --> N3
   classDef gate fill:#1d1d1f,color:#fff,stroke:#1d1d1f
   classDef agent fill:#fff3d6,stroke:#f0c46b,color:#7a4b00
   classDef done fill:#ddf3e4,stroke:#1a7f37,color:#1a7f37

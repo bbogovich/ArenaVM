@@ -10,8 +10,6 @@ Alice's saves are Looking Glass's own, separate system (`src/games/alice/save.rs
 
 **Items.** Realizes the saves of A-GEN-007 (M-GEN-001); implements R-GEN-004. Alice's saves are M-ALICE-001.
 
-**Known debt.** The load screen problems of #19.
-
 ## Architecture Overview
 
 ### What a save holds

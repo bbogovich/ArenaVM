@@ -170,7 +170,8 @@ Since `cda5733` the loop acts on four commands the controls screen had bound but
 | `+aim` | `Arsenal::aiming` while the player can fight and it is held. `Arsenal::zoom_fov` (horizontal across 4:3) is turned into a vertical fov; `player_fovy` moves towards it at a rate that covers the normal view to 10 degrees in the weapon's `setzoomtime` (0.2 s if none, **assumed**), on real time. While zoomed `zoomhud` is in `Ui::huds`. A scene camera's fov is used as before |
 
 Each command also answers `ARENAVM_PRESS`, whose `Presses` counts the run's real time, so a
-pause it presses can be ended by a later press.
+pause it presses can be ended by a later press. Since issue #19 the clock starts in the main menu, and
+the menus' keys go by name (`Input::script`), counted without the keyboard's focus.
 
 ### Frame counters
 
@@ -299,12 +300,12 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer/startup.rs`, `viewer/report.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
 | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer/report.rs` | Overlay and dump, with the frame counters |
 | `show_loading` | `viewer/level.rs` | A level's loading screen for one frame before it loads |
-| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menus outside a level; developer map list |
+| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menus outside a level, the list of saves among them (since issue #19); developer map list |
 | `sweep`, `walk_check` | `viewer/sweep.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer/player.rs`, `viewer/input.rs` | Climb speed (a guess); stick turn rates in radians a second |
 | `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer/player.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |
 | `game_paused`, `lean`, `lean_offset`, `lean_roll`, `player_fovy` | `viewer.rs` (`Game`, `Stance`) | The pause command's state; the lean and what it does to the view; the player's vertical fov, eased to the weapon's zoom (since `cda5733`) |
-| `Presses` (`from_env`, `advance`, `pressed`, `held`) | `viewer/checks.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`) |
+| `Presses` (`from_env`, `advance`, `now`, `clock`, `pressed`, `held`) | `viewer/checks.rs` | `ARENAVM_PRESS`: bound commands pressed and held at set times of the run (since `cda5733`); menu keys, in the main menu too (since issue #19) |
 | `Drive`, `drive::Controls`, `drive::Seen` | `drive.rs` | `ARENAVM_DRIVE`: a route of player actions, what it asks of the controls (a scene skip since `e212c35`), what it sees (since `425d449`); the `aim <targetname>` step (`World::aim_centre`, since `3d8aa2a`) and the view kept on its target (`Drive::tracking`, since `aa96a4e`) |
 | `drive_done_at` | `viewer/checks.rs`, `viewer/player.rs` | When the drive finished; with `--frames`, the run ends 4 s later |
 | `Movers`, `Door`, `State`, `DOOR_AUTO_OPEN`, `near`, `travel`, `direction` | `movers.rs` | Doors, teleporters, level exits |
@@ -329,6 +330,8 @@ struct Presses { clock: f32, list: Vec<(f32, String, f32)>, pressed: Vec<String>
 impl Presses {
     fn from_env() -> Self;                  // "seconds command [hold], …"
     fn advance(&mut self, dt: f32);         // real time, so a pause can be ended
+    fn now(&self) -> &[String];             // everything pressed this frame (issue #19)
+    fn clock(&self) -> f32;
     fn pressed(&self, command: &str) -> bool;
     fn held(&self, command: &str) -> bool;
 }
