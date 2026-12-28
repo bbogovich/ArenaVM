@@ -68,6 +68,8 @@ flowchart LR
 - Spawn flag 128 keeps a trigger off until something turns it on.
 - `target_change_parm` gives its values to whoever set it off.
 - A camera that follows a group turns at most its speed in degrees a second; a pan's direction counts by its sign.
+- A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
+- One script names a `set` key by asking for its value; the key itself is meant.
 
 ## How to test
 
