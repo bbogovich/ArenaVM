@@ -20,7 +20,7 @@ flowchart TD
     P --> S["tools/test_check.py"]
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
-    P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS"]
+    P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
     P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check"]
     U --> K["all ok: checks: passed"]
     N --> K
@@ -57,6 +57,26 @@ sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
 read its commit message on the code branch.
+
+### Alice's checks and the `alice` stage
+
+`tools/alice_checks.py` holds four lists of Alice checks: quick (79, headless, run with the everyday
+gate, about 47 s beside the other jobs), slow (27) and windowed (82), which only
+`sh scripts/check.sh alice` runs, and known to fail on macOS (71), which neither stage runs. Both
+stages print how many are known to fail. A word in a list is one check (a `--` flag without the
+dashes); `+` chains steps that share one home folder, as a save written and then read does. Four run
+at once, each with its own `ARENAVM_HOME` and a log in `target/check/alice/`, with a limit of 900 s.
+The `alice` stage needs Alice's data and fails without it. The campaign route check is pinned at its
+documented frontier with `--campaign-expect`. The last lines of every failing check are in
+`docs/games/alice/VALIDATION.md` on the code branch.
+
+```sh
+sh scripts/check.sh alice
+```
+
+`tools/alice_hashes.py record|compare <arenavm> <data> <file>` keeps the `HASH` lines of
+`--registry-check`, so that a move of code can be compared before and after (R-GEN-003). The file
+comes from game data: keep it outside the repository.
 
 ## Shared code names no game
 
@@ -585,4 +605,6 @@ drones, off the drive's route.
 `src/main.rs` keeps Looking Glass's many Alice checks (`--registry-check`, `--campaign-route-check`,
 `--save-check-write`/`--save-check-read`, `--physics-check`, `--audio-check` and others) and the
 PowerShell scripts in `tools/alice/test_*.ps1`. They exercise Alice only and are documented in
-Looking Glass's own `docs/games/alice/VALIDATION.md` on the code branch. Only `--validate-all` is in the gate.
+Looking Glass's own `docs/games/alice/VALIDATION.md` on the code branch. The gate runs the checks
+that pass on macOS through `tools/alice_checks.py` ([Alice's checks](#alices-checks-and-the-alice-stage));
+the PowerShell scripts are not part of it.

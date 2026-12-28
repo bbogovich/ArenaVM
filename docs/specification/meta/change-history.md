@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.4.1 | 2026-12-28 | `HOME` | as built (#20): Alice's checks in the gate and its alice stage |
 | 0.4.0 | 2026-12-28 | `HOME` | Setup covers every game and says where to get it |
 | 0.3.3 | 2026-12-28 | `HOME` | The gate's data folders: full paths, and a named one that is missing fails (#29) |
 | 0.3.2 | 2026-12-28 | `HOME` | Specification audit (#15): modules, stored data and requirements for what is built; acceptance and test cases brought in line |

@@ -5,3 +5,7 @@ before it opens the data, so it is given full paths. `tools/test_check.py` check
 
 The gate runs `tools/test_check_boundaries.py` and `tools/test_check.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
 `package_windows.py` and the Windows setup are inherited from Looking Glass.
+
+Alice's checks are listed in `tools/alice_checks.py`: a quick headless set in the everyday gate, the slow and windowed
+ones in the `alice` stage, and the ones known to fail, which are not run but counted. `tools/alice_hashes.py` records
+and compares the `HASH` lines of `--registry-check`; a baseline comes from game data and stays out of the repository.
