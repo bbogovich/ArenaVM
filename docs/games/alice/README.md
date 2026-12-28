@@ -43,7 +43,7 @@ In campaign order, following `ROUTE` in `src/games/alice/campaign.rs`. The map n
 | `centipede1`, `centipede2` | [CENTIPEDE1.md](CENTIPEDE1.md), [CENTIPEDE2.md](CENTIPEDE2.md) |
 | `wforest` (both visits) | [WFOREST.md](WFOREST.md) |
 | `wchess1`, `wchess2` | [WCHESS1.md](WCHESS1.md), [WCHESS2.md](WCHESS2.md) |
-| `rchess1` | [RCHESS1.md](../../RCHESS1.md) |
+| `rchess1` | [RCHESS1.md](RCHESS1.md) |
 | `funhouse` | [FUNHOUSE.md](FUNHOUSE.md), [MIRRORS.md](MIRRORS.md) |
 | `hatter1`, `hatter2` | [HATTER1.md](HATTER1.md), [HATTER2.md](HATTER2.md) |
 | `jlair1` | [JLAIR1.md](JLAIR1.md) |

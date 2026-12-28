@@ -2445,7 +2445,7 @@ Assert `transition == ("rchess1", Some("rchess1_start1"))` and alive. The watche
 - [ ] The beheading scene.
 - [ ] The killed scene with its once-only transition, only if Alice is alive.
 - [ ] Saves: scene ids and clocks, bridge angle, clip, boss state (hp, action, timers, projectiles, beams), essence index and timer, summons dismissed, transition latch. Cases: `rchess1-beheading`, `rchess1-king-start`, `rchess1-king-fight`, `rchess1-king-killed`.
-- [ ] Launcher `tools/alice/launchers/Launch-Checkmate-in-Red.cmd`; `docs/RCHESS1.md`.
+- [ ] Launcher `tools/alice/launchers/Launch-Checkmate-in-Red.cmd`; `docs/games/alice/RCHESS1.md`.
 
 **Route check (`--rchess1-route-check` and skip variant):**
 1. Groups along the discovered path (group 1 and group 6 are likely); the rope only if needed.
