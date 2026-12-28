@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.7.0
+spec_version: 0.8.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -282,6 +282,22 @@ down, where the level lets the player fall to the bottom.
 
 **Verification.** Unit tests hold the pipe that caught the player, a curve's corner beside a brush's, and a curve's edge; the
 walk checks and recorded routes show that nothing else moved.
+
+---
+
+### R-EF2-005 — A death thread named too late still runs, once
+
+**Requires:** R-GEN-003
+
+**Requirement.** A character killed before the script has named their death thread still has it run, once.
+
+**Rationale.** Scripts spawn a character and name the thread a moment later: m6-deck8's waits 0.05 s. A shot that lands
+in between kills someone with no thread, and a script that counts deaths then waits for good (issue #38). How the
+original game treats this is not known, so the behaviour is assumed. Keeping a new arrival from harm would also close
+the gap, but nothing known of the original supports it.
+
+**Verification.** Unit tests kill a character before and after the thread is named, and save and load one still owed a
+thread. The test player of the recorded routes holds fire for 0.3 s when somebody appears, so no route reaches the case.
 
 ## Architecture
 
@@ -583,6 +599,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
@@ -603,6 +620,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |

@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.8.0 | 2026-12-28 | `HOME` | A death thread named after the death runs once (#38) |
 | 0.7.0 | 2026-12-28 | `HOME` | R-EF2-004: a round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | `HOME` | as built (#6): the first Elite Force's own package, and its walk check and the app builder's test in the gate |
 | 0.5.0 | 2026-12-28 | `HOME` | A background run leaves the pointer alone (#36) |

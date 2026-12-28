@@ -33,7 +33,9 @@ before, `m11l3a`'s steam vents never went out. Script objects lose health only a
 3. **`World::died`** starts the character's `killthread`. If it has a group id, it looks at every
    character with the same id; if none is still alive and present, it starts the group's
    `groupdeaththread`, taken from the last member that was given one. A character already dead
-   does not die again.
+   does not die again. One who died with no `killthread` named (`Actor::unheard_death`) runs the
+   one a script names afterwards, once (**assumed**, #38): m6-deck8 names it 0.05 s after its
+   spawn, by when a shot may have killed him. Saves keep it.
 4. **Spawners.** `modelname` and `spawntargetname` set the spawner's keys. `setspawnkeyvalue key
    value`, `setspawngroupid`, `setspawngroupdeaththread` and `setspawnmasterstatemap` store
    commands under keys prefixed `spawnkey:` (`SPAWN_KEY`); the last three become `setgroupid`,
@@ -76,6 +78,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/world.rs` | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow`; `killthread`, `setgroupid` in `commands/characters.rs`; `groupdeaththread`, `modelname`, `spawntargetname`, `setspawn…`, `spawnnow` in `commands/groups.rs`; `followpath` in `commands/movement.rs`; `nouse` in `commands/triggers.rs`; `hurt` and `kill` in `commands/damage.rs` (`World::hurt_at`, a kill as 100,000 damage, since `e99c0bd`); `killtarget` in `World::fire_one`; path following in `World::tick` |
 | `src/arena/script/acting/commands.rs`, `acting/harm.rs`, `acting/spawning.rs`, `acting.rs`, `acting/bodies.rs` | `suicide` in the character commands (`World::hurt_at` for the character's whole health, since `ad05f01`); `World::hurt`, `spawn_from`, `run_spawners`, `SPAWN_KEY`, `show_prop` |
+| `src/arena/actors/mod.rs`, `src/arena/script/savestate.rs` | `Actor::unheard_death` and its saved field |
 | `src/arena/script/mod.rs` | `fight_check`; `visit_level` with `ARENAVM_VISIT_FIGHT` |
 
 ## Why
@@ -95,6 +98,7 @@ flowchart TD
 | Test | Expect |
 |---|---|
 | Unit test `a_script_sets_death_threads_and_the_last_of_a_group_runs_the_groups` (`src/arena/script/acting/commands.rs`) | `killthread` once; the group's thread only when the last dies; no second death |
+| Unit tests `a_death_thread_named_too_late_runs_once` (`acting/commands.rs`) and `a_dead_character_still_owed_its_thread_is_saved_so` (`savestate.rs`) | A thread named after the death runs once, also after a load; none after one has run |
 | Unit test `spawnnow_gives_the_spawner_s_character_with_its_name_and_commands` (`src/arena/script/acting/spawning.rs`) | `NULL` with no model; then a named actor at the spawner with its spawn keys |
 | Unit test `a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot` (`src/arena/script/commands/movement.rs`) | Half way at 0.5 s, at the end at 1 s; a `triggerondeath` trigger ignores touch, fires when shot and removes its `killtarget` |
 | `arenavm --data <discs> --arena-fight-check ent-training_weap1` | Ends with `level ends:` (also `_weap2` to `_weap4`) |
