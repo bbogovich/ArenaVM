@@ -193,6 +193,7 @@ are from each module's own header comment.
 | `sounds` | Sound aliases from Alice's global and model sound files. |
 | `sky_performance_check` | Original-data camera pairs and deterministic presentation regressions. |
 | `sky_sequence` | Reviewed presentation commands from original map scripts. |
+| `skeleton` | Her model definition and the check of her skeletal data. |
 | `snark` (+ `snark/`) | Water-bound Snarks using source clips/cues and bounded local swimming. |
 | `story` (+ `story/`) | Selected dialogue beats read from the user's archives. |
 | `targeting` | Cosmetic world-space aim marker using the supplied target emitter. |

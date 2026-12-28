@@ -86,6 +86,11 @@ Drawing, sound and solids ask the profile's rules instead (`Rules::drawing`, `Ru
 and `movement.rs` read body height and speeds from the profile. No shared file names a game; the
 gate fails when one does ([testing](../testing.md#shared-code-names-no-game)).
 
+Shared code still holds some of Alice's values without naming her, which the gate cannot see: her
+control list (`preferences::BINDINGS`), sky rules for her maps (`src/sky.rs`), the `fortress1` sky
+and `skycamera01` (`src/render.rs`), her emitter models, the lantern and the gnome's disappearance
+(`src/particles.rs`), and the croquet ball's lights (`src/lighting.rs`).
+
 ## Key Symbols
 
 | Symbol | Role |

@@ -4,7 +4,7 @@ title: Shared code names no game
 status: partial
 version: 0.4.5
 date: 2026-12-28
-issue: 4
+issue: 32
 ---
 
 # R-GEN-001 — Shared code names no game
@@ -13,6 +13,7 @@ issue: 4
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #32 | Her definition and skeletal check moved to games/alice/skeleton.rs and the rope's skin is declared by Drawing::rope_skin; src/skeletal.rs and src/render.rs name none of her paths. Still short of C2: other Alice values are in shared code (preferences::BINDINGS, map rules in src/sky.rs, fortress1 and skycamera01 in src/render.rs, emitter models and the gnome sprite in src/particles.rs, croquet lights in src/lighting.rs) | [Game profiles](../narrative/architecture/game-profiles.md), [Materials and rendering](../narrative/architecture/rendering.md), [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #4 | No shared file names a game and the gate holds no list, so any naming fails (C1, C3). Short of C2: two Alice values remain in shared drawing code (skeletal::Definition::alice with its check in src/skeletal.rs, her vine skin as the rope fallback in src/render.rs) | [Testing](../narrative/testing.md), [Game profiles](../narrative/architecture/game-profiles.md), [Code map](../narrative/code-map.md) |
 | 0.3.2 | 2026-12-28 | partial | #3 | Rendering, sky, particles, placed models, vertex animation and fog name no game: each declares Rules::drawing, and Alice's checks of them are in her package; 16 namings left in 7 shared files (#4) | [Materials and rendering](../narrative/architecture/rendering.md), [Per-game profiles](../narrative/features/game-profiles.md), [Game profiles](../narrative/architecture/game-profiles.md) |
 | 0.3.2 | 2026-12-28 | partial | #2 | Start-up, data set-up, movies and sound name no game: src/setup.rs shared, set-up commands, data test and sounds declared by Profile::rules; 82 namings left in 15 shared files (#3, #4) | [Per-game profiles](../narrative/features/game-profiles.md), [Audio](../narrative/architecture/audio.md), [Platform layer](../narrative/architecture/platform.md) |

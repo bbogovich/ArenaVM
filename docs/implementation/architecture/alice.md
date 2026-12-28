@@ -72,6 +72,7 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
 | Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
 | Drawing | `drawing.rs` (what the shared renderer is told), `map_props.rs` (placed models from level scripts) |
+| Her model | `skeleton.rs`: her definition (`Definition::alice`) and the check of her skeletal data, over the readers in `src/skeletal.rs` |
 | Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/`; shared: `src/setup.rs` |
 | Checks of Alice's data against shared modules (audio, drawing, skies, particles, walking, swimming, ledges, pushes and ropes), and her tests of shared movement and water | `checks/` |
 | Which push volumes her maps start switched off | `initially_disabled` in `interaction.rs` |

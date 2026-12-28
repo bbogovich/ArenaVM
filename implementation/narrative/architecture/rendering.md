@@ -121,6 +121,7 @@ Quake 3 family declare; Alice declares `games::alice::drawing::DRAWING`.
 | `placements` | Placed models come from the level scripts |
 | `emitter_opacity` | A model's particle emitters are turned down (the altar weapons) |
 | `sky_motions` | The pieces of a map's sky move |
+| `rope_skin` | The skin of a rope whose brush names none, or names one that is not in the data (her vine); without it the rope is white |
 
 Particles ask the game nothing about its state: `Steam::sync` takes "is this entity on" as a
 closure, and `Steam::collected` takes each collectible's entity and whether it was taken.
