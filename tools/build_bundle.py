@@ -11,8 +11,9 @@
 your copy of the game, so it is for local use only: never share or upload it. ArenaVM/dist is
 outside the engine's repository for that reason.
 
-With --no-data the app has no game inside, is safe to share, and asks for the folder when it
-first opens. Standard library only; needs Rust and the Xcode Command Line Tools.
+With --no-data the app has no game inside, is safe to share, and opens the set-up window
+(macos/SetupHelper) when it first opens. Standard library only; needs Rust and the Xcode
+Command Line Tools.
 """
 import argparse
 import os
@@ -27,6 +28,9 @@ DIST = ROOT.parent / "dist"
 TARGET = "aarch64-apple-darwin"
 MIN_MACOS = "26.0"
 GAMES = {"ef2", "ef", "alice", "q3"}
+HELPER_PACKAGE = ROOT / "macos/SetupHelper"
+HELPER_EXECUTABLE = "ArenaVMSetup"
+BUNDLE_ID = "io.github.bbogovich.arenavm"
 BASE_FOLDERS = {"base", "baseef"}
 NOTICE = """This copy of ArenaVM contains game files from {game} supplied by its owner.
 It was built for that owner's personal use on their own computer.
@@ -95,6 +99,38 @@ def copy_game(source, data):
     print(f"  {count} files")
 
 
+def build_helper(build):
+    """The set-up window's program, built unless an earlier build is to be reused."""
+    if build:
+        print("Building the set-up window...")
+        run("xcrun", "swift", "build", "-c", "release", "--package-path", HELPER_PACKAGE)
+    built = HELPER_PACKAGE / ".build/release" / HELPER_EXECUTABLE
+    if not built.is_file():
+        fail("the set-up window is not built; run again without --skip-build")
+    return built
+
+
+def add_helper(contents, executable, number):
+    """An app with no game inside carries the window that asks for one."""
+    app = contents / "Helpers" / "ArenaVM Setup.app"
+    (app / "Contents/MacOS").mkdir(parents=True)
+    shutil.copy2(executable, app / "Contents/MacOS" / HELPER_EXECUTABLE)
+    with open(app / "Contents/Info.plist", "wb") as file:
+        plistlib.dump({
+            "CFBundleDevelopmentRegion": "en",
+            "CFBundleExecutable": HELPER_EXECUTABLE,
+            "CFBundleIdentifier": f"{BUNDLE_ID}.setup",
+            "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundleName": "ArenaVM Setup",
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": number,
+            "CFBundleVersion": number,
+            "LSMinimumSystemVersion": MIN_MACOS,
+            "NSHighResolutionCapable": True,
+        }, file)
+    return app
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", required=True, choices=sorted(GAMES))
@@ -102,6 +138,7 @@ def main():
     parser.add_argument("--no-data", action="store_true", help="no game inside; ask on first launch")
     parser.add_argument("--skip-build", action="store_true", help="reuse the last release build")
     parser.add_argument("--engine", type=Path, help="use this engine and build none")
+    parser.add_argument("--helper", type=Path, help="use this set-up window program and build none")
     parser.add_argument("--out", type=Path, default=DIST, help="folder to put the app in (default: ArenaVM/dist)")
     args = parser.parse_args()
     if bool(args.data) == args.no_data:
@@ -121,6 +158,9 @@ def main():
     app = args.out / f"ArenaVM-{args.game}-{number}.app"
     if args.no_data:
         app = args.out / f"ArenaVM-{args.game}-{number}-nodata.app"
+    helper = None
+    if args.no_data:
+        helper = args.helper or build_helper(not (args.skip_build or args.engine))
     args.out.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(app, ignore_errors=True)
     contents = app / "Contents"
@@ -141,7 +181,7 @@ def main():
         plistlib.dump({
             "CFBundleDevelopmentRegion": "en",
             "CFBundleExecutable": "arenavm",
-            "CFBundleIdentifier": f"io.github.bbogovich.arenavm.{args.game}",
+            "CFBundleIdentifier": f"{BUNDLE_ID}.{args.game}",
             "CFBundleInfoDictionaryVersion": "6.0",
             "CFBundleName": f"ArenaVM {args.game}",
             "CFBundleDisplayName": f"ArenaVM {args.game} {number}",
@@ -154,10 +194,12 @@ def main():
             "NSHighResolutionCapable": True,
             "GCSupportsControllerUserInteraction": True,
         }, file)
+    nested = [add_helper(contents, helper, number)] if helper else []
     print("Signing (ad hoc)...")
     run("xattr", "-cr", app)
-    run("codesign", "--force", "--sign", "-", app)
-    run("codesign", "--verify", "--strict", app)
+    for path in (*nested, app):
+        run("codesign", "--force", "--sign", "-", path)
+    run("codesign", "--verify", "--deep", "--strict", app)
     print(f"Built {app}")
 
 
