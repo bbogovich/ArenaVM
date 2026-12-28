@@ -1,1 +1,1 @@
-The first run of an app. A build run from a terminal asks nothing; it takes its folder from the command line or from `private/data-path.txt`. An app made with no game inside has not been tried (F-GEN-3 N1).
+The first run of an app. A build run from a terminal asks nothing; it takes its folder from the command line or from `private/data-path.txt`. In an app made with no game inside, setup has not been tried by hand with a player's copy.

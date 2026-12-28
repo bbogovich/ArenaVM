@@ -4,17 +4,26 @@ VStack(alignment: .leading, spacing: 14) {
   Text("ArenaVM plays games from your own copy. It holds none itself.").foregroundStyle(.secondary).id("E2").ref("F-GEN-5.C1")
   VStack(alignment: .leading, spacing: 10) {
     HStack {
-      Text("Star Trek: Elite Force II")
+      VStack(alignment: .leading) {
+        Text("Star Trek: Elite Force II")
+        Text("single player, still experimental").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Button("Buy at GOG…").id("E4").ref("F-GEN-5.AC1")
     }
     HStack {
-      Text("Star Trek: Voyager – Elite Force (maps only so far)")
+      VStack(alignment: .leading) {
+        Text("Star Trek: Voyager – Elite Force")
+        Text("maps only so far").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Button("Buy at GOG…")
     }
     HStack {
-      Text("American McGee's Alice")
+      VStack(alignment: .leading) {
+        Text("American McGee's Alice")
+        Text("single player").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Text("Not sold on its own today").foregroundStyle(.secondary).id("E5").ref("F-GEN-5.C2")
       Button("Download…")
