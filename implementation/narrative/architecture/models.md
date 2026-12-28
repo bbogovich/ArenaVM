@@ -44,7 +44,8 @@ characters are MDR bodies, moved by bones, with an MD3 or MDR head. `parts::Mode
 with texture coordinates, a box for each frame, and named tags. A tag is a place and a turn at every frame.
 
 - A **pose** is two frames and how far between them. MD3 vertices and tags are blended in place; MDR blends its bones'
-  matrices.
+  matrices. 18 of the game's MDR files have a few normals that are no number; those vertices get only the light that
+  comes from no side.
 - A **skin** (`.skin`) says which material each surface wears. Without one a surface wears the material the file names.
 - A **clip** is a run of frames. `clips` reads the two forms of `animation.cfg` in the data: the name first, or in the
   comment after four figures. In the second form a loop of 0 plays once, and leg clips are numbered after the torso's,
