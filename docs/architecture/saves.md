@@ -6,7 +6,7 @@ player's own discs. Plan phase: [7 Game](../implementation-plan/phase-7-game.md)
 `src/arena/script/savestate.rs`, with glue in `src/arena/viewer.rs`. Feature page:
 [saves](../features/saves.md).
 
-Alice's saves are Looking Glass's own, separate system (`src/save.rs`, `src/save_check.rs`).
+Alice's saves are Looking Glass's own, separate system (`src/games/alice/save.rs`, `src/games/alice/save_check.rs`).
 
 ## Architecture Overview
 

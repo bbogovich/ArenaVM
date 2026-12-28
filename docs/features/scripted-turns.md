@@ -95,10 +95,10 @@ flowchart TD
 |---|---|
 | Unit test `a_pitch_turn_is_about_the_entitys_own_axis` (`world.rs`, `3e10cb3`) | Pass: at yaw 0, -90 and 180 a pitch of -18 lowers the point 380 units behind by 380·sin 18°, and the entity still faces the same way |
 | Unit test `scripts_read_angles_from_0_to_360` (`world.rs`, `38f7dc8`) | Pass: a roll of -5 reads 355, a yaw of -90 reads 270 |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ent-deck1-visit2.drive`, from the arrival after `m3l2` | The shuttle's ramp lowers its far end; the drive walks up it, completes `IGM2RepairShuttle` and loads `m4l1a-attrexian_station` (at `3e10cb3`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck1-visit2.drive`, from the arrival after `m3l2` | The shuttle's ramp lowers its far end; the drive walks up it, completes `IGM2RepairShuttle` and loads `m4l1a-attrexian_station` (at `3e10cb3`) |
 | `m4l1a-attrexian_station` in the real loop, the bay fight | The fallen brace's loop runs to a roll of about 348.8 (at `38f7dc8`) |
 | Unit test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` (`world.rs`, `ad05f01`) | Pass: a body tipping while its cart moves 100 units ends with the cart |
-| `scripts/drives/m4l1a-attrexian_station.drive`, the bay | The drive climbs the crate stack onto the fallen brace by its hinge and walks down it onto the catwalk (at `5e4bff7`) |
+| `scripts/drives/ef2/m4l1a-attrexian_station.drive`, the bay | The drive climbs the crate stack onto the fallen brace by its hinge and walks down it onto the catwalk (at `5e4bff7`) |
 | The same, from the cart-puzzle save | The player rides the cart to the derail (at `ad05f01`) |
 | `scripts/check.sh` | Passes (`3e10cb3`, `38f7dc8`, `ad05f01`) |
 

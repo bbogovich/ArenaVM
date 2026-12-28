@@ -67,19 +67,28 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `input` | `src/input.rs` | Keyboard, mouse and XInput-layout controller state | — |
 | `look` | `src/look.rs` | Relative mouse look in counts | — |
 | `preferences` | `src/preferences.rs` | Runtime preferences, separate from saves | — |
-| `viewer` (+ `viewer/`) | `src/viewer.rs` | Alice's loop; also `config` and `save_capture`, used by the arena path | — |
 | `platform` | `src/platform/mod.rs`, `src/platform/macos.rs` | macOS layer: working folder, app bundles, controllers, window, pacing, Caps Lock | — |
 | `frame_profile` | `src/frame_profile.rs` | Optional CPU profiling spans | — |
+| `animation_events` | `src/animation_events.rs` | Declarative TIKI animation events. | by format |
+| `entity` | `src/entity.rs` | Stable identities within one BSP/visit. | — |
+| `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
+| `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
+| `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
+| `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions. | some Alice cases |
+| `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
+| `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | some Alice cases |
+| `traversal` (+ `traversal/`) | `src/traversal.rs` | Reviewed BSP movement volumes and ropes. | — |
+| `water` | `src/water.rs` | Liquid membership and provisional swimming support, independent of original game code. | — |
 
 ## Inherited Alice and Looking Glass modules
 
-Used only on the Alice path. The one-line descriptions are from each module's own header comment.
+All in `src/games/alice/` since `bb6d158`, and used only on the Alice path. The one-line descriptions
+are from each module's own header comment.
 
 | Module | What it does |
 |---|---|
 | `acting` | Alice's original idle performances and conversation gestures, layered over gameplay. |
 | `ambient_animation` | Reviewed ambient clip bindings from the original map scripts. |
-| `animation_events` | Declarative TIKI animation events. |
 | `ant` | Shared soldier/Corporal combat. |
 | `beyond` (+ `beyond/`) | Beyond the Wall's authored machinery, with shared rendering/collision poses. |
 | `beyond_check` | Staged state/collision fixtures; traversal proof lives in beyond_route. |
@@ -89,7 +98,7 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `burrow` (+ `burrow/`) | Antlions and Centipede larvae. |
 | `camera` (+ `camera/`) | Responsive orbit with collision-safe retraction and a damped return from obstacles. |
 | `campaign` | Entry loadouts for exploration, authored from the supplied campaign sequence. |
-| `campaign_chain` (+ `campaign_chain/`) | The campaign chain (F3b, `docs/CAMPAIGN.md`): `--campaign-route-check`, headless. |
+| `campaign_chain` (+ `campaign_chain/`) | The campaign chain (F3b, `docs/games/alice/CAMPAIGN.md`): `--campaign-route-check`, headless. |
 | `campaign_playtest` | Continuous native campaign replay: earned resources, live cast and real exits. |
 | `campaign_route` | The campaign chain's legs: one driver per visit of the opening segment. |
 | `cards` (+ `cards/`) | Heart and Spade guards: authored clips/contacts with bounded local steering. |
@@ -109,7 +118,6 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `duchess_check` | The Duchess encounter check (`--duchess-check`). |
 | `electric` | Short, pose-following electrical shell using the original shock material. |
 | `encounters` | Trigger-owned campaign enemies; logic is also usable without a renderer. |
-| `entity` | Stable identities within one BSP/visit. |
 | `event` | Deterministic, bounded world events. |
 | `event_check` | Real-school verification of shared identities, gates, dispatch and legacy migration. |
 | `facial` | Original LIP envelopes and mouth/eyelid presentation. |
@@ -127,20 +135,16 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `inventory` | Player resources and a narrow, data-driven inventory/pickup layer. |
 | `jabberwock` (+ `jabberwock/`) | The two Jabberwock encounters share an actor, but never their win conditions. |
 | `ladybug` | Pool of Tears acorn bombers. |
-| `ledge` | Geometry-driven airborne catches. |
 | `level` (+ `level/`) | The level-controller contract (`LevelController`). |
 | `levels/` | One controller per Alice visit, registered in `levels/mod.rs`. |
 | `loot` | Death rewards belong to a visit and an enemy identity, never to an animation frame. |
 | `loot_art` | Meta Essence uses three authored passes: reflection, coloured filter, swirl. |
 | `magma` (+ `magma/`) | Magma Man combat from supplied clip/cue data. |
 | `menu` (+ `menu/`) | Original archive menu art/layouts, with a small, explicit Rust action router. |
-| `model_detail` | Source collapse maps, constrained by a conservative all-frame displacement bound. |
-| `movie` | Bounded RoQ video reader for the user's original movies. |
 | `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. |
 | `pandemonium` (+ `pandemonium/`) | Reviewed Pandemonium traversal. |
 | `pandemonium_render` | Staged visual checks, separate from the normal-start movement proof. |
 | `pandemonium_route` | Live normal-start input route; authored cinematic transfers are counted explicitly. |
-| `particles` (+ `particles/`) | Bounded declarative emitters from local TIKI definitions. |
 | `pickup_effects` | Item particles use authored tags and clip events, independently of item grants. |
 | `plants` (+ `plants/`) | Stationary plant enemies. |
 | `pool` (+ `pool/`) | Reviewed Pool of Tears transports. |
@@ -151,7 +155,6 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `progression_render` | Staged visual fixtures; continuous movement proof lives in the route checks. |
 | `recovery` (+ `recovery/`) | Checked local exploration recovery, also retained by the Rust save system. |
 | `registry_check` | Headless `--registry-check` (F1). |
-| `rope` | Flexible presentation for the shared and controller-owned climbing ropes. |
 | `route` (+ `route/`) | Shared live input replay for village/school progression and combat. |
 | `save` (+ `save/`) | Versioned local saves. |
 | `save_check` | Staged persistence fixtures, intentionally separate from normal traversal proof. |
@@ -164,18 +167,15 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `school_return` | The observatory return quest. |
 | `school_return_route` | Input route through the school return visit, with and without skipping scenes. |
 | `school_route` | Normal first-school input route, with live combat and progression. |
-| `sky` | Portal viewpoints are data references, not executable map scripts. |
 | `sky_performance_check` | Original-data camera pairs and deterministic presentation regressions. |
 | `sky_sequence` | Reviewed presentation commands from original map scripts. |
 | `snark` (+ `snark/`) | Water-bound Snarks using source clips/cues and bounded local swimming. |
 | `story` (+ `story/`) | Selected dialogue beats read from the user's archives. |
 | `targeting` | Cosmetic world-space aim marker using the supplied target emitter. |
-| `traversal` (+ `traversal/`) | Reviewed BSP movement volumes and ropes. |
 | `ui` | Original archive lettering and artwork shared by menus and gameplay overlays. |
 | `viewmodel` | Weapon-only camera presentation. |
 | `village` (+ `village/`) | Village brush machinery, with solid transforms shared by drawing and movement. |
 | `village_route` | Continuous village traversal using ordinary walking, jumping, combat and triggers. |
-| `water` | Liquid membership and provisional swimming support, independent of original game code. |
 | `water_art` | Alice's swimming shell and low-air warning, derived from saved player state. |
 | `weapon_rules` | Source-derived action rules, separate from projectile/AI availability. |
 | `weapons` (+ `weapons/`) | Weapon presentation with swept contacts for supported Rust combat actors. |
@@ -190,13 +190,14 @@ Used only on the Alice path. The one-line descriptions are from each module's ow
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
-| `scripts/drives/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`; no teleports since `ae0249c`), `m1l1a-borg_sphere` (since `ce059f9`) |
+| `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`; no teleports since `ae0249c`), `m1l1a-borg_sphere` (since `ce059f9`) |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
-| `tools/build_macos.py`, `package_windows.py`, `package_source.py`, `check_source.py`, `test_*.ps1`, `test_*.py`, `ghidra/`, `launchers/` | Looking Glass's build, packaging, source-boundary and test tools |
+| `tools/build_macos.py`, `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
+| `tools/alice/` | Alice's inspection tools, checks, `ghidra/` scripts and level `launchers/` (moved by `bb6d158`) |
 | `.specitout/sdd.json` | SpecItOut manifest |
 | `ARENAVM.md` | Status, checks, known gaps |
-| `docs/games/` | Per-game documents (EF2, Alice, Elite Force) |
-| `docs/*.md` | Looking Glass's Alice documents |
+| `docs/games/` | Per-game documents (`ef2/`, `alice/`, `ef/`) |
+| `docs/looking-glass/` | Looking Glass's own project documents |

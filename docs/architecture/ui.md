@@ -12,7 +12,7 @@ fonts, the string table, the HUD, the settings the menus change, and rebindable 
 | `src/arena/viewer.rs` | The main menu loop (`main_menu`), controller navigation (`menu_pad`), menu sounds, save rows, and the console words the interface hands back |
 | `src/input.rs` (inherited) | Keyboard, mouse and controller state (`Input`) |
 
-Alice's menus are a separate, inherited system (`src/menu.rs`, `src/ui.rs`).
+Alice's menus are a separate, inherited system (`src/games/alice/menu.rs`, `src/games/alice/ui.rs`).
 
 ## Architecture Overview
 

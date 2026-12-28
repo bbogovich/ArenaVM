@@ -13,7 +13,7 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 | `src/arena/drive.rs` | `ARENAVM_DRIVE`: routes of player actions played through the loop (since `425d449`) |
 | `src/arena/crash.rs` | The panic hook: crash reports from the loop (since `22fdee4`) |
 
-Alice does not use this loop; it keeps Looking Glass's (`src/viewer.rs`), see
+Alice does not use this loop; it keeps Looking Glass's (`src/games/alice/viewer.rs`), see
 [inherited Alice code](alice.md).
 
 ## Architecture Overview
@@ -269,7 +269,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer.rs` | Per-map state; where the player arrived; the camera at arrival; `apply_collision` also runs before `acting::tick` when anything moved (since `c8c725d`); `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
 | `night_vision_at` | `viewer.rs` (in `run`) | `ARENAVM_NIGHTVISION`: the time of play at which night vision is switched on, once (since `7d1539a`) |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
-| `crate::viewer::save_capture` | `src/viewer.rs` (inherited) | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
+| `crate::render::save_capture` | `src/render.rs` | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
@@ -347,7 +347,7 @@ fn door_wait(flags: u32, wait: Option<f32>) -> f32; // -1 (stay open) with DOOR_
 | Anything about the current state | Caps Lock overlay; F8 dump ([developer overlay](../features/developer-overlay.md)). |
 | Slow frames | `ARENAVM_TRACE_FRAME=1` splits each frame into `sim`, `world` and `ui` ([how to measure](../features/performance.md#how-to-measure)). |
 | A black screen while a level loads | No `loading-*` screen matched and no plain `loading`: `ARENAVM_MENU=loading-<name>` opens one to check. |
-| Play a level as a player would, without hands | `ARENAVM_DRIVE=@scripts/drives/<map>.drive` with `--map <map> --frames 200000`: the real loop driven step by step, printing steps, objectives and scans ([drive routes](../features/drive-routes.md)). |
+| Play a level as a player would, without hands | `ARENAVM_DRIVE=@scripts/drives/ef2/<map>.drive` with `--map <map> --frames 200000`: the real loop driven step by step, printing steps, objectives and scans ([drive routes](../features/drive-routes.md)). |
 | Reproduce a hand test without hands | `ARENAVM_DRIVE`, `ARENAVM_TELEPORT`, `ARENAVM_USE`, `ARENAVM_TRACE_FEET`, `ARENAVM_GIVE` (a list), `ARENAVM_FIRE` (`2`: alternate), `ARENAVM_FIRE_AT`, `ARENAVM_SWITCH`, `ARENAVM_GOD`, `ARENAVM_TRACE_WEAPON`, `ARENAVM_TRACE_SOUND` (sounds, lines spoken and loops), `ARENAVM_WALK`, `ARENAVM_AIM`, `ARENAVM_LOOK`, `ARENAVM_FOV`, `ARENAVM_CAPTURE_EVERY`, `ARENAVM_CHOICE`, `ARENAVM_TRACE_FRAME`, `ARENAVM_MENU`, `ARENAVM_NIGHTVISION`, `ARENAVM_PRESS` (bound commands at set times) with `--map` and `--frames` ([hooks](../testing.md#hooks-for-hands-free-runs)). |
 | A fixed-camera level shows no player, or no HUD | `World::played_through_camera` is false: a cinematic, freeze or letterbox is in force. `ARENAVM_WALK="2 30"` walks and turns from 2 s to try it without hands. |
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |

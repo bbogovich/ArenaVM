@@ -12,8 +12,8 @@ mixer is Looking Glass's; the arena path uses a subset of it. Plan phases:
 | `src/audio/world.rs` | Sounds that follow mover clocks (used by Alice's controllers) |
 | `src/audio/events.rs` | Sounds from the shared animation-event timeline (Alice) |
 | `src/audio/acoustics.rs` | Obstruction and early reflections |
-| `src/audio/reaction.rs` | One non-overlapping voice for Alice's physical reactions |
-| `src/audio/regression.rs` | Audio regression checks over mounted assets (Alice) |
+| `src/games/alice/reaction.rs` | One non-overlapping voice for Alice's physical reactions |
+| `src/games/alice/checks/audio_check.rs` | Audio regression checks over mounted assets (Alice; attached to `audio.rs` as `audio::regression`) |
 
 ## Architecture Overview
 

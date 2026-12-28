@@ -107,7 +107,7 @@ flowchart TD
 
 | Test | Expect |
 |---|---|
-| `ARENAVM_DRIVE=@scripts/drives/ent-training3.drive arenavm --data <discs> --map ent-training3 --frames 200000` | `scan … on …` lines for the crystal and the modulation console; their objectives done; the conduit and cracks broken by shots |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training3.drive arenavm --data <discs> --map ent-training3 --frames 200000` | `scan … on …` lines for the crystal and the modulation console; their objectives done; the conduit and cracks broken by shots |
 | In `m1l1a-borg_sphere`, in the real loop: stand by the forcefield panel, face it and hold the tricorder's fire (a drive's `go`, `face` and `fire` steps) | FindChell completes after the panel's 5 s (the level note gives the place) |
 | `ARENAVM_VISIT_FIGHT=1 ARENAVM_VISIT_LEVELS=8 arenavm --data <discs> --arena-visit-check m1l1a-borg_sphere` | Every mission 1 map reaches its exit, the generators in `m1l2c` and `m1l2b` modulated, through `m1l3` to `m2l0-sfa` and `m2l1-sfa` |
 | In `zoo1`, hold the tricorder's fire on a picture, with `--capture` | Its caption shown |

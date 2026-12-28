@@ -4,7 +4,7 @@ ArenaVM is one Rust binary, `arenavm` (crate `arenavm`, `src/main.rs`). It holds
 that share the format readers, renderer, collision and audio:
 
 - **The Alice path**: Looking Glass's own game code, unchanged in purpose: hand-written level
-  controllers, its own loop in `src/viewer.rs`.
+  controllers, its own loop in `src/games/alice/viewer.rs`.
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
@@ -133,7 +133,7 @@ Every module is listed with one line in the [code map](../code-map.md).
 | `arena::Args` | `src/arena/mod.rs` | Every option the arena path accepts |
 | `games::detect`, `games::active` | `src/games/mod.rs` | Profile from the first map's magic; the running profile |
 | `arena::viewer::run` | `src/arena/viewer.rs` | The arena game loop; installs the crash hook (`arena::crash::install`, since `22fdee4`) and keeps levels left by script level changes (since `c0ccc52`) |
-| `viewer::run` | `src/viewer.rs` | Looking Glass's Alice loop |
+| `games::alice::run` | `src/games/alice/mod.rs` | Alice's command line, then Looking Glass's loop (`src/games/alice/viewer.rs`) |
 
 ## API Reference
 

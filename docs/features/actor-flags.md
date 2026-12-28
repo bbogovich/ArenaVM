@@ -80,7 +80,7 @@ crippled stages can now be reached through its script's `disable` and `cripple`;
 |---|---|
 | Unit test `named_flags_come_from_every_command_that_sets_them` (`src/arena/actors/mod.rs`) | Pass: the kind from the definition's `name`; `setactorflag` on and off, not case-sensitive; the one-flag commands; `flags +notarget`/`-notarget`; `immortal` reaching its field; the cone distance; other commands refused |
 | `ARENAVM_TRACE_STATES=all` in `m1l1a` | Drones settle in their alcoves instead of cycling `CORE_FAILED`, as `eaeb098`'s message reports |
-| `ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive`, without `ARENAVM_AIM` | Reaches `m1l1b` as before (`eaeb098`) |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m1l1a-borg_sphere.drive`, without `ARENAVM_AIM` | Reaches `m1l1b` as before (`eaeb098`) |
 | `scripts/check.sh` | Should pass; `eaeb098` records unit tests and the drive, not a gate run |
 
 Known gaps: `OTHER_DIED` isn't shown by a recorded run; the boss's disabled stages aren't played;

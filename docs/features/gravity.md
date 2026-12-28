@@ -48,7 +48,7 @@ low-gravity jumps could not be made: the jump over the turbolift shaft is 200 un
 |---|---|
 | Unit test `physicsvar_sets_the_players_gravity` (`world.rs`) | Pass: `Gravity` 200 sets 200; `airaccelerate` leaves it alone |
 | Unit test `a_script_gravity_scales_the_jump` (`movement.rs`) | Pass: at a quarter of `GRAVITY` the jump's apex is about 400 units above the floor, and the player lands |
-| `ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive` from `m3l1a`'s arrival save (`ARENAVM_LOAD`) | The drive jumps the shaft from the south room (z 0) to the north ledge (z 192) (at `ee84af6`) |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m3l1a-forever.drive` from `m3l1a`'s arrival save (`ARENAVM_LOAD`) | The drive jumps the shaft from the south room (z 0) to the north ledge (z 192) (at `ee84af6`) |
 | F8 in `m3l1a-forever` before the gravity unit is repaired | The dump has `gravity 200 (set by the level)` |
 | `scripts/check.sh` | Passes (`ee84af6`) |
 

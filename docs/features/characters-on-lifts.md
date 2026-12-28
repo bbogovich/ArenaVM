@@ -120,7 +120,7 @@ flowchart TD
 | `cargo test --release lift_nodes_go_by_priority_one_character_each` | Passes (`src/arena/actors/nav.rs`) |
 | `cargo test --release a_character_in_the_players_way_steps_aside` | Passes (`src/arena/script/acting.rs`) |
 | `cargo test --release a_character_placed_a_little_over_a_lift_rides_it_in_small_steps` | Passes (`src/arena/script/acting.rs`, since `aa96a4e`): a rider with its AI off, 2 units over a lift coming down in short moves at uneven frame times, stays 2 units over it |
-| `ARENAVM_DRIVE=@scripts/drives/m1l1c-borg_sphere.drive arenavm --data <discs> --map m1l1c-borg_sphere --frames 200000` | Chell walks to her node and rides the start lift down (it stops at z -194); Chell and Telsia gather on the end lift's nodes (about 20 s) and step aside at the top |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m1l1c-borg_sphere.drive arenavm --data <discs> --map m1l1c-borg_sphere --frames 200000` | Chell walks to her node and rides the start lift down (it stops at z -194); Chell and Telsia gather on the end lift's nodes (about 20 s) and step aside at the top |
 | The same with `m1l2b-borg_sphere` (arriving from `m1l2a`) and `report` steps | Chell and Telsia ride the main lift from z 314 to -1540 with the player |
 | F8 dump, or the drive's `report 30` | A call volume's `, needs <names>`; each character's position and mesh height |
 

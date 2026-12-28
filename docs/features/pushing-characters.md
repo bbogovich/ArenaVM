@@ -76,7 +76,7 @@ decide.
 | Unit test `a_character_half_out_of_the_players_way_steps_clear_of_it` (`acting.rs`, since `e19ae80`) | Pass: a character diagonally ahead, half aside, steps on until it is clear of the player's box |
 | `scripts/check.sh` | Passes (`7eb72a5`, `e19ae80`); `83c54d7` records unit tests and a hand walk, not a gate run |
 | Walk into a teammate (for example Chang in `m1l1a`, with `ARENAVM_TRACE_ACTORS=0.1`) | It steps off the player's line, straight on only against a wall; an enemy does not move |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | The player leaves the turbolift and reaches Franklin's scene (at `7eb72a5`); this run doesn't show whether a teammate was pushed |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m3l2-forever.drive` from `m3l2`'s arrival | The player leaves the turbolift and reaches Franklin's scene (at `7eb72a5`); this run doesn't show whether a teammate was pushed |
 
 Known gaps: seen by hand walking, not on a drive's route; the distances are assumed. See
 [actors](../architecture/actors.md).

@@ -55,7 +55,7 @@ come out: the cubby floors are push triggers that throw them at their grates, wh
 | Test | Expect |
 |---|---|
 | Unit test `a_character_left_in_the_air_falls_to_the_floor` (`acting.rs`) | Pass: a character 300 units above a floor ends within 1 unit of it after 1 s |
-| `m4l1a-attrexian_station` in the real loop, arriving from `scripts/drives/ent-deck1-visit2.drive`, with `ARENAVM_AIM` | The bay lurkers come down to the floor and are shot (at `38f7dc8`); since `5e4bff7` the cubby lurkers come out too |
+| `m4l1a-attrexian_station` in the real loop, arriving from `scripts/drives/ef2/ent-deck1-visit2.drive`, with `ARENAVM_AIM` | The bay lurkers come down to the floor and are shot (at `38f7dc8`); since `5e4bff7` the cubby lurkers come out too |
 | `scripts/check.sh` | Passes (`38f7dc8`) |
 
 Known gaps: the fall speed is assumed; the flight before the landing isn't played. The two cubby

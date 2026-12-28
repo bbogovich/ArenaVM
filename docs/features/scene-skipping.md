@@ -67,7 +67,7 @@ flowchart TD
 
 | Test | Expect |
 |---|---|
-| `ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive arenavm --data <discs> --map m1l1a-borg_sphere --frames 200000` | The first step, `skip`, ends the opening: FindChell shows at about 6 s and the player is free (125 s before `e212c35`) |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m1l1a-borg_sphere.drive arenavm --data <discs> --map m1l1a-borg_sphere --frames 200000` | The first step, `skip`, ends the opening: FindChell shows at about 6 s and the player is free (125 s before `e212c35`) |
 | `ARENAVM_DRIVE="skip; free; report" arenavm --data <discs> --map <map> --frames N` on a level whose opening names no skip thread | `drive: no scene to skip in 60 s`, then the route goes on |
 | Hand test: `--map m1l1a-borg_sphere`, Esc during the opening | The opening ends and play starts; Esc again opens the game menu |
 | `scripts/check.sh` | Passes |

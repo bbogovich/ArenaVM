@@ -100,7 +100,7 @@ regression run from `m3l2`'s start save plays `m3l2`, visit 2 and into `m4l1a` w
 (`38f7dc8`).
 
 **Mission 4: `m4l1a` plays to its exit; mission 4 is not played through.** Since `35fee47`
-`scripts/drives/m4l1a-attrexian_station.drive` (with `ARENAVM_AIM`, no teleports) plays
+`scripts/drives/ef2/m4l1a-attrexian_station.drive` (with `ARENAVM_AIM`, no teleports) plays
 `m4l1a-attrexian_station` from the start of the shuttle-bay fight to the lift into
 `m4l1b-attrexian_station`: the bay (lurkers, the crate stack, the fallen brace, the catwalk and
 its falling grates), the hallways, the cart puzzle and ride, the barricade, the escort, the
@@ -153,7 +153,7 @@ removed the drive routes' teleports, `ce059f9` added the `m1l1a` route; `425d449
 routes and mission 1; before, unchanged since `578ec73`), from the commit messages and level notes
 on the code branch. **Real loop** says whether the level reaches its exit in the real game loop
 from player actions (a drive route or the shooting-gallery hook) rather than in a staged check;
-the drive routes are run with `ARENAVM_DRIVE=@scripts/drives/<map>.drive`, and none is in the gate.
+the drive routes are run with `ARENAVM_DRIVE=@scripts/drives/ef2/<map>.drive`, and none is in the gate.
 
 | Run | Levels | Real loop | Notes |
 |---|---|---|---|

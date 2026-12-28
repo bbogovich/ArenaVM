@@ -75,9 +75,9 @@ car.
 | Unit test `a_toggle_door_stays_open_and_others_keep_their_wait` (`movers.rs`) | Pass: flags 160 and 164 stay open; 64 waits 3 s; a map `wait` of -1 or 5 is kept |
 | Unit test `map_keys_notsolid_and_hide_start_a_brush_that_way` (`world.rs`) | Pass |
 | Unit test `firing_one_door_leaf_opens_the_others_of_its_name` (`world.rs`) | Pass: two leaves open together; a leaf with spawnflag 4 opens alone |
-| `ARENAVM_DRIVE=@scripts/drives/m3l1a-forever.drive` from `m3l1a`'s arrival save | The airlock stays open, the clip doesn't block the doorway, the team comes in and `m3l1b-forever` loads (at `23839b1`) |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m3l2-forever.drive` from `m3l2`'s arrival | Both turbolift leaves open and the player leaves the car (at `7eb72a5`) |
-| `scripts/drives/m4l1a-attrexian_station.drive` (from the cart-puzzle save) | The `jimmyjuicer` door at x -880 opens as the player comes near, into the weapon dude's scene (at `ad05f01`) |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m3l1a-forever.drive` from `m3l1a`'s arrival save | The airlock stays open, the clip doesn't block the doorway, the team comes in and `m3l1b-forever` loads (at `23839b1`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m3l2-forever.drive` from `m3l2`'s arrival | Both turbolift leaves open and the player leaves the car (at `7eb72a5`) |
+| `scripts/drives/ef2/m4l1a-attrexian_station.drive` (from the cart-puzzle save) | The `jimmyjuicer` door at x -880 opens as the player comes near, into the weapon dude's scene (at `ad05f01`) |
 | `scripts/check.sh` | Passes (`4fb4bb2`, `7eb72a5`, `ad05f01`) |
 
 Known gaps: bits 32, 64 and 4 are read from how the maps use them, not from the game's code; 63 of

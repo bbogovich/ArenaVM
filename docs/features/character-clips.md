@@ -75,7 +75,7 @@ found while driving `m4l1a-attrexian_station` and hand-testing `m1l1a-borg_spher
 | Unit tests in `src/collision.rs` (the three above) | Pass |
 | `m4l1a-attrexian_station` from the bay save | The cubby lurker comes out through the player clip; the drive crosses both falling grates without stopping dead |
 | `m4l1a` from the escort save (the decompression) | The weapon dude runs into the player and the player still reaches the stop panel (at `31d1730`) |
-| `scripts/drives/m1l1a-borg_sphere.drive` | The drive no longer climbs Chang (at `31d1730`); the route still stops at the lift, see [drive routes](drive-routes.md) |
+| `scripts/drives/ef2/m1l1a-borg_sphere.drive` | The drive no longer climbs Chang (at `31d1730`); the route still stops at the lift, see [drive routes](drive-routes.md) |
 | `m1l1a` with `ARENAVM_TRACE_ACTORS` | `borg_1_22` walks its loop through `forcefield_blue1` (to x 783) |
 | `scripts/check.sh` | Passes at `5e4bff7` and `31d1730` (recorded in their messages); `cb55b46` and `9c18211` record unit tests and real-loop checks |
 

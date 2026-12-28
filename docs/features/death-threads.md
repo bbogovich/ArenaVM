@@ -95,7 +95,7 @@ flowchart TD
 | `ARENAVM_VISIT_FIGHT=1 arenavm --data <discs> --arena-visit-check secret1` | `reached its exit` (also `secret3`, `m6-deck1_bridge_redalert`) |
 | `ARENAVM_AIM=1 ARENAVM_FIRE=1 arenavm --data <discs> --map ent-training4 --frames N` | Both waves of targets are shot and play continues to the next level |
 | `m4l1a-attrexian_station` from the escort save, waiting in the decompression hallway | The player dies once the 35 s of air run out; pressing the stop panel in time stops the countdown (at `e99c0bd`) |
-| `scripts/drives/m4l1a-attrexian_station.drive` | The barricade Attrexian dies by `suicide` and the weapon dude's scene follows (at `ad05f01`) |
+| `scripts/drives/ef2/m4l1a-attrexian_station.drive` | The barricade Attrexian dies by `suicide` and the weapon dude's scene follows (at `ad05f01`) |
 
 Introduced in `9e535cd` ("Death threads, group death threads and spawnnow work from scripts");
 `triggerondeath`, `killtarget` and `followpath` in `7e1b76e`. After 0.8.6.

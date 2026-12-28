@@ -1,10 +1,13 @@
 # Inherited Alice code
 
-Most of `src/` is Looking Glass: the engine that plays *American McGee's Alice* from its 2011
-rerelease data. ArenaVM keeps it working as it was. This page says how that code is organised
+Alice is Looking Glass: the engine that plays *American McGee's Alice* from its 2011
+rerelease data. ArenaVM is built on Looking Glass and keeps Alice working as it was. Since `bb6d158`
+Alice's own code is in `src/games/alice/`, her documents in `docs/games/alice/` and her tools and
+launchers in `tools/alice/`; code that more than one game uses stays in `src/`. The move changed no
+behaviour. This page says how that code is organised
 and where the arena path shares it. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md);
 every phase re-checks Alice. Per-game notes: `docs/games/alice/README.md` on the `arenavm` branch,
-which indexes Looking Glass's own documents in `docs/`.
+which indexes her documents. Looking Glass's own project documents are in `docs/looking-glass/`.
 
 ## Architecture Overview
 
@@ -13,8 +16,9 @@ controllers that read the original data (maps, models, animations, map scripts a
 not interpret Alice's scripts. That is the opposite of the arena path, which runs a game's own
 scripts. The two coexist in one binary:
 
-- `main.rs` tries `arena::command()` first. For Alice data it returns `false` (unless
-  `--extract` was asked for), and Looking Glass's option parser and `viewer::run` take over.
+- `src/main.rs` tries the data setup commands, then `arena::command()`. For Alice data the latter
+  returns `false` (unless `--extract` was asked for), and `games::alice::run`, Looking Glass's
+  option parser and loop, takes over.
 - `games::active()` returns the Alice profile whenever nothing activated another, so the shared
   modules take their Alice branches without the Alice code knowing about profiles.
 
@@ -33,7 +37,7 @@ flowchart TB
         INP["input.rs, look.rs, preferences.rs"]
         PLT["platform/"]
     end
-    subgraph Alice["Looking Glass's Alice game (Alice only)"]
+    subgraph Alice["src/games/alice: Looking Glass's Alice game (Alice only)"]
         VW["viewer.rs (loop)"]
         LV["level.rs + levels/ (controllers)"]
         GM["character, npc, combat, weapons,<br/>inventory, interaction, event, story, ..."]
@@ -50,17 +54,20 @@ flowchart TB
 
 ### Alice's loop and levels
 
+File names in this table are under `src/games/alice/` unless the path says otherwise.
+
 | Piece | Where |
 |---|---|
-| Option parsing and modes (`view`, `validate`, dozens of checks) | `run` in `src/main.rs` |
-| The game loop | `run` in `src/viewer.rs` (and `src/viewer/`) |
-| Level controller contract | `LevelController` in `src/level.rs`; one line per visit in `src/levels/mod.rs` |
-| Per-visit controllers | `src/levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers at the top level (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …) |
-| Player | `character.rs`, `movement.rs`, `camera.rs`, `traversal.rs`, `ledge.rs`, `rope.rs`, `water.rs` |
+| Option parsing and modes (`view`, `validate`, dozens of checks) | `run` in `src/games/alice/mod.rs` |
+| The game loop | `viewer.rs` (and `viewer/`) |
+| Level controller contract | `LevelController` in `level.rs`; one line per visit in `levels/mod.rs` |
+| Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …) |
+| Player | `character.rs`, `camera.rs`; shared: `src/movement.rs`, `src/traversal.rs`, `src/ledge.rs`, `src/rope.rs`, `src/water.rs` |
 | Combat and enemies | `combat.rs`, `weapons.rs` and `weapons/`, `npc.rs` and `npc/`, per-enemy modules (`ant.rs`, `cards.rs`, `chess.rs`, `magma.rs`, …) |
-| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `arena/script/acting.rs`), `movie.rs` |
+| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); shared: `src/movie.rs` |
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
 | Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/` |
+| Checks of Alice's data that need a shared module's private parts | `checks/`, attached to that module with `#[path]` |
 
 The full module list is in the [code map](../code-map.md#inherited-alice-and-looking-glass-modules).
 
@@ -86,10 +93,10 @@ Each is gated so Alice takes its original path:
 
 | Symbol | File | Role |
 |---|---|---|
-| `run`, `Options` | `src/main.rs` | Looking Glass's start-up and options |
-| `viewer::run`, `viewer::config` | `src/viewer.rs` | Alice's loop; the window configuration both paths use |
-| `LevelController` | `src/level.rs` | Contract for a visit's controller |
-| `games::active` | `src/games/mod.rs` | Returns `ALICE` unless another profile was activated |
+| `run`, `Options` | `src/games/alice/mod.rs` | Looking Glass's command line |
+| `viewer::run` | `src/games/alice/viewer.rs` | Alice's loop |
+| `LevelController` | `src/games/alice/level.rs` | Contract for a visit's controller |
+| `games::active` | `src/games/mod.rs` | Returns Alice's profile (`PROFILE` in `src/games/alice/mod.rs`) unless another was activated |
 
 ## API Reference
 
@@ -107,5 +114,5 @@ arenavm --data <alice base> --list
 | Symptom | Check |
 |---|---|
 | Did an arena change break Alice? | `--validate-all` (in the gate when `ARENAVM_ALICE` is set), plus one rendered capture compared by eye each phase. |
-| Deeper Alice checks | Looking Glass's own: `--registry-check`, `--campaign-route-check`, `--save-check-write`/`--save-check-read`, the `tools/test_*.ps1` scripts. Described in `docs/VALIDATION.md` on the code branch. |
+| Deeper Alice checks | Looking Glass's own: `--registry-check`, `--campaign-route-check`, `--save-check-write`/`--save-check-read`, the `tools/alice/test_*.ps1` scripts. Described in `docs/games/alice/VALIDATION.md` on the code branch. |
 | An Alice behaviour changed | Look for a `games::active()` test in the shared module that took the wrong branch. |

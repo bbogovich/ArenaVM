@@ -76,7 +76,7 @@ the drive keeps east of them.
 |---|---|
 | Unit test `push_triggers_throw_toward_their_target_or_blow_along_their_angles` (`world.rs`) | Pass: a pad with a target throws to the top of an arc over it, nothing above the pad is pushed, and one with `angles` and `speed` blows at that speed |
 | `m4l1a-attrexian_station` in the real loop from the bay save | The cubby lurker is thrown out, its grate breaks with its effect, and it lands in the bay (at `5e4bff7`) |
-| `scripts/drives/m4l1a-attrexian_station.drive` | The bay fight, the decompression (the drive keeps east of the pushers) and the rest of the level to the lift into `m4l1b` (at `35fee47`) |
+| `scripts/drives/ef2/m4l1a-attrexian_station.drive` | The bay fight, the decompression (the drive keeps east of the pushers) and the rest of the level to the lift into `m4l1b` (at `35fee47`) |
 | `scripts/check.sh` | Passes (`5e4bff7`) |
 
 Known gaps: the default speed and the ignored spawnflags are assumed; breakable brushes' debris,

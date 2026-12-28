@@ -139,8 +139,8 @@ flowchart TD
 | Unit tests `volley_arguments_are_four_switches_in_order`, `pre_fire_comes_before_aiming_unless_only_aiming`, `aiming_ends_only_with_a_clear_shot` (`brain.rs`) | Pass: each argument switches one thing; pre-fire first unless aiming only; aiming ends only once its time is up and the shot is clear, fires anyway with argument 1, fails with argument 4 |
 | Unit test `helpers_are_chosen_by_kind_range_and_who_holds_them` (`src/arena/actors/nav.rs`) | A node with the character's node id is taken; one with another's isn't |
 | `ARENAVM_GOD=1 ARENAVM_TRACE_WEAPON=1 arenavm --data <discs> --map ent-training_weap1 --frames N`, counting `npc shot` lines over 12 s | About 41 shots from the engaged mercenary, in bursts of five 0.2 s apart (243 before `5940b9d`) |
-| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/m2l2-sfa.drive` with `ARENAVM_TRACE_WEAPON=1`, at the barracks panel | About 1.2 shots a second between the wave's Romulans (about 9 before) |
-| The lesson part of `scripts/drives/ent-deck8-visit1.drive`, from `--map ent-training_weap1` with the rifle given (`ARENAVM_GIVE`), no god mode | The shotgun mercenaries come to the player; the route finds the three pistol mercenaries at their posts; all six die and the level changes to `ent-deck8` (73 s at `574e002`) |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m2l2-sfa.drive` with `ARENAVM_TRACE_WEAPON=1`, at the barracks panel | About 1.2 shots a second between the wave's Romulans (about 9 before) |
+| The lesson part of `scripts/drives/ef2/ent-deck8-visit1.drive`, from `--map ent-training_weap1` with the rifle given (`ARENAVM_GIVE`), no god mode | The shotgun mercenaries come to the player; the route finds the three pistol mercenaries at their posts; all six die and the level changes to `ent-deck8` (73 s at `574e002`) |
 | `scripts/check.sh` | Passes |
 
 `5940b9d` was checked with the shot counts above, its unit test and the gate; `574e002` with the

@@ -413,7 +413,7 @@ To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 
 ## Drive routes
 
-Since `425d449`, `scripts/drives/` holds a route for each of `ent-training1` to `3`, since
+Since `425d449`, `scripts/drives/ef2/` holds a route for each of `ent-training1` to `3`, since
 `ce059f9` one for `m1l1a-borg_sphere`, since `8a7088c` one for `m1l1b-borg_sphere`, since
 `2c72701` one for `m1l1c-borg_sphere`, since `b55f4df` ones for `m1l2a` and `m1l2b`, and since
 `a8a73cd` ones for `m1l2c`, `m1l3-borg_boss` and `m2l0-sfa`, since `9b80be6` one for `m2l1-sfa`,
@@ -432,7 +432,7 @@ an `@` path is read from the folder the command was given in, even though the pr
 to its home folder, and a path that can't be read prints `drive: can't read <path>: <error>`:
 
 ```sh
-ARENAVM_DRIVE=@scripts/drives/ent-training1.drive \
+ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive \
   arenavm --data <discs> --map ent-training1 --frames 200000
 ```
 
@@ -513,5 +513,5 @@ drones, off the drive's route.
 
 `src/main.rs` keeps Looking Glass's many Alice checks (`--registry-check`, `--campaign-route-check`,
 `--save-check-write`/`--save-check-read`, `--physics-check`, `--audio-check` and others) and the
-PowerShell scripts in `tools/test_*.ps1`. They exercise Alice only and are documented in
-Looking Glass's own `docs/VALIDATION.md` on the code branch. Only `--validate-all` is in the gate.
+PowerShell scripts in `tools/alice/test_*.ps1`. They exercise Alice only and are documented in
+Looking Glass's own `docs/games/alice/VALIDATION.md` on the code branch. Only `--validate-all` is in the gate.

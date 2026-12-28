@@ -56,7 +56,7 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 
 | Test | Expect |
 |---|---|
-| `ARENAVM_DRIVE=@scripts/drives/m1l1a-borg_sphere.drive arenavm --data <discs> --map m1l1a-borg_sphere --frames 200000`, without `ARENAVM_AIM`, with captures during the lift scene | The scene's camera follows the riders down the lift (`2fc2c6c`) |
+| `ARENAVM_DRIVE=@scripts/drives/ef2/m1l1a-borg_sphere.drive arenavm --data <discs> --map m1l1a-borg_sphere --frames 200000`, without `ARENAVM_AIM`, with captures during the lift scene | The scene's camera follows the riders down the lift (`2fc2c6c`) |
 | `--arena-script-check` | `fakeplayer` and `removefakeplayer` no longer counted as deferred |
 | `scripts/check.sh` | Should pass; `2fc2c6c` records no gate run |
 
