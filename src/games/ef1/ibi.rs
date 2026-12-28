@@ -330,7 +330,7 @@ pub fn census(assets: &mut Assets) -> Result<()> {
         list.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         list
     };
-    println!("{read} of {} level scripts read whole, {} commands", names.len(), commands.values().sum::<usize>());
+    println!("commands:");
     for (n, name) in most(&commands) {
         println!("  {n:>6}  {name}");
     }
@@ -341,6 +341,8 @@ pub fn census(assets: &mut Assets) -> Result<()> {
     for line in &failed {
         println!("  {line}");
     }
+    // Last, where the checks look for it.
+    println!("{read} of {} level scripts read whole, {} commands", names.len(), commands.values().sum::<usize>());
     ensure!(failed.is_empty() && read > 0, "{} level scripts can't be read", failed.len());
     Ok(())
 }

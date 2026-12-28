@@ -12,6 +12,7 @@ pub mod platforms;
 pub mod quake;
 pub mod remains;
 pub mod savestate;
+pub mod stage;
 pub mod talk;
 pub mod brain;
 mod commands;
@@ -78,6 +79,9 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     } else {
         None
     };
+    if let Some(scripts) = world.rules.level_scripts {
+        (scripts.start)(&mut world, assets);
+    }
     (world, vm)
 }
 

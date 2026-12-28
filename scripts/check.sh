@@ -126,6 +126,7 @@ else
 fi
 if [ -n "$ef1" ]; then
     start ef1-maps "" --data "$ef1" --arena-check
+    start ef1-scripts "^1918 of 1918 level scripts" --data "$ef1" --arena-level-script-check
     # At least 101 maps give footing where they begin; borg5, dn2 and dn8 start over a platform
     # that is not yet solid where it stands (docs/games/ef/README.md).
     start ef1-walk "^10[1-4] of 104 maps" --data "$ef1" --arena-walk-check

@@ -272,6 +272,7 @@ impl Machine {
     fn command(&mut self, host: &mut dyn Host, me: usize) -> Option<usize> {
         let frame = self.runners.get_mut(&me)?.frames.last_mut()?;
         let (name, at, task) = (frame.script.clone(), frame.next, frame.task.clone());
+        let within = task.clone();
         let Some(script) = host.script(&name).filter(|s| at < s.ops.len()) else {
             frame.next = frame.end;
             host.wrong(me, format!("{name} is not what it was"));
@@ -434,7 +435,7 @@ impl Machine {
         }
         if let Some(act) = act {
             let until = host.act(me, act);
-            if let Some(task) = task.and_then(|t| self.runners.get_mut(&me)?.tasks.get_mut(&t)) {
+            if let Some(task) = within.and_then(|t| self.runners.get_mut(&me)?.tasks.get_mut(&t)) {
                 task.until = task.until.max(until);
             }
         }

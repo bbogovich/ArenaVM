@@ -154,6 +154,9 @@ impl Game {
             if let Some(vm) = &mut self.level.vm {
                 crate::arena::script::step(vm, &mut self.level.world, &mut self.assets, world_dt);
             }
+            if let Some(scripts) = self.level.world.rules.level_scripts {
+                (scripts.tick)(&mut self.level.world, &mut self.assets, world_dt);
+            }
             self.level.world.tick(world_dt, feet, using);
             // Any harm, from a fall or a shot, gets a cry of pain, but not one on every hit.
             if let Some(player) = &self.level.player {

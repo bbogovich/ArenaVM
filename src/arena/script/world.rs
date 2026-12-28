@@ -216,6 +216,13 @@ pub struct CameraRig {
     pub(super) about: Option<usize>,
 }
 
+impl Motion {
+    /// From where an entity is to another place and turn, in some seconds.
+    pub(super) fn between(from: (Vec3, Quat), to: (Vec3, Quat), start: f32, time: f32) -> Self {
+        Self { from: from.0, to: to.0, from_rot: from.1, to_rot: to.1, start, time: time.max(0.001), bound_from: None }
+    }
+}
+
 impl CameraRig {
     pub(super) fn new(path: usize) -> CameraRig {
         CameraRig { path, at: PATH_START, passed: 0, about: None }
@@ -327,6 +334,8 @@ pub struct World {
     pub(super) active_camera: Option<usize>,
     pub(super) letterbox: (f32, f32, f32, f32),
     pub(super) fade: Option<Fade>,
+    /// What a game's own level scripts keep by the level.
+    pub stage: super::stage::Stage,
     pub events: Vec<Event>,
     pub next_level: Option<String>,
     pub player_warp: Option<Vec3>,
@@ -1299,6 +1308,14 @@ impl World {
         if e.removed || !e.triggerable || self.firing.contains(&id) {
             return;
         }
+        if self.rules.level_scripts.is_some() {
+            self.stage.fired.push(id);
+            return;
+        }
+        self.fire_now(id);
+    }
+    /// Fire it as the shared code does.
+    pub(super) fn fire_now(&mut self, id: usize) {
         self.firing.push(id);
         self.fire_one(id);
         self.firing.pop();
