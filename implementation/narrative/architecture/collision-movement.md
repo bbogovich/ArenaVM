@@ -228,6 +228,27 @@ Two more changes to the sweep, both from driving `m4l1a`:
   along or away from it; before, such a move on `m4l1a`'s slightly tilted grate was clipped at
   fraction 0 with a floor normal, and the player stopped dead.
 
+### A round body at a curve's edge
+
+A hull is its own planes plus the axis and edge planes that make a box's sweep exact (Quake 3's bevels). `Size::reach`
+moves each plane out by what the body reaches along it. For a round body (`Profile::round_body`, Elite Force II only)
+that is right at a face and too much at a corner: planes moved out 22 meet up to 31 from a square corner. Beside a pipe
+in `m1l1c` the flat end of one length and the face of the bend before it met that way, and a player who touched neither
+could go nowhere (issue #37, R-EF2-004).
+
+So when a sweep of a round body meets a piece of a curve, `clip_hull` asks `Hull::past_corner` whether the body is
+there further than its radius from the piece's outline, as seen from above. If it is, the plane that touches the outline's nearest
+point, facing the body, joins the hull's own and the sweep is made again, up to eight times. The hull lies wholly
+behind such a plane, so it never lets a body in. Up and down nothing changes: a step's top is met as before. Only
+`curve_hull` keeps a hull's `corners`, which is what asks for this. A body that starts behind a one-sided curve
+isn't tested against its edges this way, so it still comes out past them.
+
+Brushes, terrain and models keep their planes as they are. Rounding brushes too was tried and dropped: in `m7l2b` the
+body then fits 19 units further into a notch between two brushes under the broken floor, and most drops through it
+ended on a ledge at z 0 or 32 instead of the bottom at -256, with the recorded route stuck above.
+
+Box bodies (Alice, the first Elite Force, characters) take none of this.
+
 ## What a game declares for collision
 
 `Rules::collision` is a `&'static collision::Rules` (`src/collision.rs`). `Rules::NONE`, all false, is
@@ -268,6 +289,7 @@ so even the 0.001 made seven of the route checks fail. `World::from_bsp_by` take
 | `World::set_dynamic`, `set_bodies`, `set_body_height`, `crouched`, `room_for` | `collision.rs` | Per-frame layers and the body |
 | `Collider` | `collision.rs` | One movable shape: `model`, `triangles`, `box_bounds`, `translated`, `contains`, `touches`, `rider_feet` |
 | `Collider::placed`, `Hull::turned` (private) | `collision.rs` | A movable shape turned about a pivot and moved; one hull's planes and box turned (since `9b80be6`) |
+| `Hull::past_corner`, `outline`, `meet_hull`, `clip_hull` (private) | `collision.rs` | One hull against one sweep; a round body measured from a curve piece's corners (since issue #37) |
 | `Trace` | `collision.rs` | Fraction, end, normal, start/all solid |
 | `PLAYER_HALF`, `PLAYER_CENTER`, `SKIN` | `collision.rs` | Body box constants (Alice's 56-unit body; EF2 overrides the height) |
 | `Player` | `movement.rs` | Feet, velocity, grounded, `ladder: Option<f32>`, `landings`, `landing_speed`, swimming; `gravity: Option<f32>` (`#[serde(skip)]`, since `ee84af6`) |
@@ -331,6 +353,7 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server in
 |---|---|
 | A character is held at an opening the player can't pass, or walks through a monster clip | Since `5e4bff7` characters pass player clips and stop at monster clips; is `for_characters` set around the move (`acting::tick_all`)? A brush model of player clip only passes characters since `9c18211`. |
 | The player stops dead on a slightly tilted floor | Fixed in `5e4bff7` (rounding in the hull clip); `ARENAVM_TRACE_FEET` shows `vz 0` and no movement where it happens. |
+| Elite Force II's player stops beside a pipe that isn't in reach | Fixed with issue #37: see [a round body at a curve's edge](#a-round-body-at-a-curves-edge). `ARENAVM_TRACE_FEET` shows where they stand. |
 | The player is held inside a character | Since `cb55b46`/`31d1730` only moves further in are stopped; walk away from the body's middle. |
 | The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
 | Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. Use cells of about 20 units: narrow beams and walkways fall between 50-unit cells (`ent-training3`'s beam walkway shows at 20 and not at 50). |

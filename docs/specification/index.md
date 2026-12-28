@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.6.0
+spec_version: 0.7.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -266,6 +266,22 @@ shown and change nothing. No default bindings come with the game's data, so the 
 **Rationale.** It serves F-EF2-1.
 
 **Verification.** It fails when: one of them is neither done nor listed.
+
+---
+
+### R-EF2-004 — A round player is held by a curve only where they touch it
+
+**Requirement.** A round player walks past a pipe or other curve as closely as their body allows, and slides along it.
+
+**Rationale.** Hulls carry extra planes made for a box. Moved out by a round body's 22 units, those planes meet up to 31
+units from a square corner, so a player was stopped by nothing in reach. Where a curve's facets join, two such planes
+left no direction to slide in: beside the pipe at the way out of m1l1c's tunnel the player stood still for good
+(issue #37). The rounding is only as seen from above; the tops of steps and ledges are met as before.
+Brushes keep their planes: with those rounded too, most drops through m7l2b's broken floor ended on a ledge halfway
+down, where the level lets the player fall to the bottom.
+
+**Verification.** Unit tests hold the pipe that caught the player, a curve's corner beside a brush's, and a curve's edge; the
+walk checks and recorded routes show that nothing else moved.
 
 ## Architecture
 
@@ -567,6 +583,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
@@ -586,6 +603,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |

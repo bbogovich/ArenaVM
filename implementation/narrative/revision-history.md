@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-28 | `arenavm` with issue #37 | A round body meets a curve's edge where it reaches it (R-EF2-004). Updated: collision and movement, the player's body, testing, code map |
 | 2026-12-28 | `arenavm` with issue #6 | The first Elite Force's own profile, keys and app. Updated: per-game profiles, game profiles, default controls, packaging, testing (its walk check in the gate, a counted run on the list of maps), game loop, implementation status, Phase 9, code map |
 | 2026-12-28 | `arenavm` with issue #19 | One list of saves for the main menu and a level. Updated: saves (feature and architecture), interface, menus and settings, game loop, testing (`ARENAVM_PRESS`'s menu keys and `capture`), lean, holster and pause, code map |
 | 2026-12-28 | `arenavm` at `46cb5bf` | Audit (issue #15): pages brought to the VibeItOut prototype and the move of Alice's data and tools; `A-`, `R-` and `M-` items cited with each module's known debt; setup's site build needs Python 3.11 or later; stale counts replaced by the commands that print them |

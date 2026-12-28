@@ -26,6 +26,7 @@ R-EF-004 | requirements | active | 0.2.0 r0 | HOME | Elite Force's level scripts
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable
 R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II gaps are closed
 R-EF2-003 | requirements | active | 0.4.10 r2 | HOME | Elite Force II's menus, controls and settings
+R-EF2-004 | requirements | active | 0.7.0 r0 | HOME | A round player is held by a curve only where they touch it
 R-GEN-001 | requirements | active | 0.4.5 r3 | HOME | Shared code names no game
 R-GEN-002 | requirements | active | 0.3.2 r1 | HOME | Elite Force II's rules are its own package
 R-GEN-003 | requirements | active | 0.4.5 r2 | HOME | Behaviour is unchanged by the separation
