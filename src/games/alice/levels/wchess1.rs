@@ -10,7 +10,7 @@ mod save;
 mod scene;
 mod sound;
 mod tests;
-use super::{state, Check, Registration, Run};
+use super::{chess_visit::{self, Cast}, state, Check, Registration, Run};
 use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player}, skeletal::Transform};
 use crate::games::alice::{event::{Condition, Facts}, interaction::{Events, Interactions}, inventory::Stats, level::{LevelArt, LevelController, TriggerInfo}, story::Story};
 use anyhow::{ensure, Context, Result};
@@ -692,13 +692,10 @@ impl LevelController for Realm {
         self.cast_targets()
     }
     fn hostile_target(&self, id: usize) -> bool {
-        self.saved.cast.iter().any(|a| a.id() == id && !a.white)
+        self.hostile_actor(id)
     }
     fn melee_target(&self, id: usize) -> bool {
-        self.saved
-            .cast
-            .iter()
-            .any(|a| a.id() == id && a.piece.kind != crate::games::alice::chess::Kind::Bishop)
+        self.melee_actor(id)
     }
     fn hit(&mut self, h: crate::games::alice::combat::Hit) -> Option<&'static str> {
         self.cast_hit(h)
@@ -781,21 +778,7 @@ impl LevelController for Realm {
     }
     fn restore(&mut self, v: &serde_json::Value, map: &Bsp) -> Result<()> {
         let s: Saved = state::load(v, state::Visit { returning: false })?;
-        ensure!(
-            s.cast.len() == self.saved.cast.len()
-                && s.cast
-                    .iter()
-                    .zip(&self.saved.cast)
-                    .all(|(a, b)| a.entity == b.entity
-                        && a.instance == b.instance
-                        && a.model == b.model
-                        && a.name == b.name
-                        && a.white == b.white
-                        && a.floor == b.floor
-                        && a.counted == b.counted
-                        && a.piece.kind == b.piece.kind),
-            "Chess roster mismatch"
-        );
+        ensure!(self.roster_matches(&s.cast), "Chess roster mismatch");
         self.saved = s;
         self.rebuild(map)
     }

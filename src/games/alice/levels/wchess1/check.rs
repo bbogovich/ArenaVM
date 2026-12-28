@@ -526,35 +526,14 @@ const UPPER: &[[f32; 3]] = &[
     [320., 1240., 416.],
 ];
 pub(super) fn survey(a: &mut Assets) -> Result<()> {
-    use std::io::Write;
-    let map = Bsp::parse(&a.read("maps/wchess1.bsp")?)?;
-    let w = World::from_bsp(&map)?;
-    let mut file = std::io::BufWriter::new(std::fs::File::create(
+    chess_visit::survey(
+        a,
+        "maps/wchess1.bsp",
+        -2816..=4352,
+        -896..=3648,
+        -512..=1024,
         "C:/DEV/McGee/private/wchess1/floors.csv",
-    )?);
-    writeln!(file, "x,y,z")?;
-    let mut count = 0;
-    for x in (-2816..=4352).step_by(32) {
-        for y in (-896..=3648).step_by(32) {
-            let mut heights = BTreeSet::new();
-            for z in (-512..=1024).step_by(64) {
-                let p = vec3(x as f32, y as f32, z as f32 + 0.1);
-                if !w.body_clear(p) {
-                    continue;
-                }
-                let t = w.body_trace(p, p - Vec3::Z * 128.);
-                if !t.start_solid && t.fraction < 1. && t.normal.z > 0.65 {
-                    heights.insert(((p.z - 128. * t.fraction) * 32.).round() as i32);
-                }
-            }
-            for z in heights {
-                writeln!(file, "{x},{y},{}", z as f32 / 32.)?;
-                count += 1;
-            }
-        }
-    }
-    println!("Survey: {count} supported body positions");
-    Ok(())
+    )
 }
 pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
     Box::pin(async move {
@@ -593,34 +572,7 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
             let c = r
                 .scene_camera()
                 .context("Scene ended before render sample")?;
-            for frame in 0..3 {
-                clear_background(BLACK);
-                let view = Camera3D {
-                    position: c.eye,
-                    target: c.target,
-                    up: c.up,
-                    fovy: 75_f32.to_radians(),
-                    z_near: 2.,
-                    z_far: 20000.,
-                    ..Default::default()
-                };
-                set_camera(&view);
-                crate::render_fx::begin_view(&view, r.saved.age, &scene.atmosphere, false);
-                scene.draw(c.eye, r.saved.age, false, false, &r.transforms());
-                art.draw(&r, &scene.atmosphere, c.eye, false);
-                crate::render::depth_read_only(|| {
-                    scene.draw(c.eye, r.saved.age, false, true, &r.transforms())
-                });
-                art.effects(&r, c.eye, &scene.atmosphere);
-                crate::render_fx::finish();
-                set_default_camera();
-                if frame == 2 {
-                    crate::render::save_capture(std::path::Path::new(&format!(
-                        "C:/DEV/McGee/private/wchess1/{name}.png"
-                    )))?;
-                }
-                next_frame().await;
-            }
+            capture(&mut scene, &mut art, &r, c, name).await?;
         }
         for (name, piece) in [
             ("bishop-board", Piece::Bishop),
@@ -677,33 +629,6 @@ async fn capture(
     c: crate::games::alice::cinematic::Camera,
     name: &str,
 ) -> Result<()> {
-    for frame in 0..3 {
-        clear_background(BLACK);
-        let view = Camera3D {
-            position: c.eye,
-            target: c.target,
-            up: c.up,
-            fovy: 75_f32.to_radians(),
-            z_near: 2.,
-            z_far: 20000.,
-            ..Default::default()
-        };
-        set_camera(&view);
-        crate::render_fx::begin_view(&view, r.saved.age, &scene.atmosphere, false);
-        scene.draw(c.eye, r.saved.age, false, false, &r.transforms());
-        art.draw(r, &scene.atmosphere, c.eye, false);
-        crate::render::depth_read_only(|| {
-            scene.draw(c.eye, r.saved.age, false, true, &r.transforms())
-        });
-        art.effects(r, c.eye, &scene.atmosphere);
-        crate::render_fx::finish();
-        set_default_camera();
-        if frame == 2 {
-            crate::render::save_capture(std::path::Path::new(&format!(
-                "C:/DEV/McGee/private/wchess1/{name}.png"
-            )))?;
-        }
-        next_frame().await;
-    }
-    Ok(())
+    let path = format!("C:/DEV/McGee/private/wchess1/{name}.png");
+    chess_visit::capture(scene, art, r, r.saved.age, c, &path).await
 }

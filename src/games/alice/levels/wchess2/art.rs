@@ -80,40 +80,16 @@ impl LevelArt for Art {
     ) {
         let r = l.downcast_ref::<Castle>().unwrap();
         let time = r.saved.scene.as_ref().map_or(r.saved.age, |s| s.time);
-        for a in &r.saved.cast {
-            if !a.piece.active {
-                continue;
-            }
-            let scale = a.piece.visual_scale(&r.data);
-            if scale <= 0. {
-                continue;
-            }
-            let puppet = self.actors.get_mut(&a.model).unwrap();
-            puppet.atmosphere(atmo, camera);
-            let clip = if a.walk.is_some() {
-                if a.piece.kind == crate::games::alice::chess::Kind::Pawn {
-                    "walk"
-                } else {
-                    "walk_1"
-                }
-            } else {
-                a.piece.clip()
-            };
-            puppet.draw(
-                clip,
-                a.piece.time,
-                a.walk.is_some() || a.piece.loops(),
-                Transform {
-                    translation: a.piece.feet,
-                    rotation: Quat::from_rotation_z(a.piece.yaw),
-                },
-                scale,
-                bright,
-            );
-            if let Some(b) = &a.piece.beam {
-                self.beams.lightning(b.from, b.to, camera, b.age, 500., true, atmo);
-            }
-        }
+        chess_visit::draw_cast(
+            &r.saved.cast,
+            &r.data,
+            &mut self.actors,
+            &self.beams,
+            atmo,
+            camera,
+            bright,
+            |a| a.pose(),
+        );
         if !r.saved.queen {
             let time = r
                 .saved

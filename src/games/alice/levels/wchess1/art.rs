@@ -52,60 +52,44 @@ impl LevelArt for Art {
         bright: bool,
     ) {
         let r = l.downcast_ref::<Realm>().unwrap();
-        for a in &r.saved.cast {
-            if !a.piece.active {
-                continue;
-            }
-            let scale = a.piece.visual_scale(&r.data);
-            if scale <= 0. {
-                continue;
-            }
-            let puppet = self.actors.get_mut(&a.model).unwrap();
-            puppet.atmosphere(atmo, camera);
-            let scene_walk = r.saved.scene.as_ref().is_some_and(|s| {
-                let q = r.scene_times(s);
-                let t = s.clock.time;
-                match (s.kind, a.name.as_str()) {
-                    (scene::Kind::Intro, "rook_guard1") => {
-                        (q[0]..q[1]).contains(&t) || (q[1] + 0.8..q[2]).contains(&t)
+        chess_visit::draw_cast(
+            &r.saved.cast,
+            &r.data,
+            &mut self.actors,
+            &self.beams,
+            atmo,
+            camera,
+            bright,
+            |a| {
+                let scene_walk = r.saved.scene.as_ref().is_some_and(|s| {
+                    let q = r.scene_times(s);
+                    let t = s.clock.time;
+                    match (s.kind, a.name.as_str()) {
+                        (scene::Kind::Intro, "rook_guard1") => {
+                            (q[0]..q[1]).contains(&t) || (q[1] + 0.8..q[2]).contains(&t)
+                        }
+                        (scene::Kind::Bishop, "bishop_instructor1") => (q[0]..q[1]).contains(&t),
+                        (scene::Kind::Knight, "knight_instructor1") => (q[0] + 1. ..q[2]).contains(&t),
+                        (scene::Kind::Bell, "rook_guard1") => (q[0]..q[1]).contains(&t),
+                        _ => false,
                     }
-                    (scene::Kind::Bishop, "bishop_instructor1") => (q[0]..q[1]).contains(&t),
-                    (scene::Kind::Knight, "knight_instructor1") => (q[0] + 1. ..q[2]).contains(&t),
-                    (scene::Kind::Bell, "rook_guard1") => (q[0]..q[1]).contains(&t),
-                    _ => false,
+                });
+                let refusal = r.saved.refusal.filter(|t| {
+                    a.name == "rook_guard1"
+                        && r.saved.age - t
+                            < crate::games::alice::ant::Timing::duration(&r.data, "c_chess_red_rook", "twitchc")
+                });
+                if let Some(t) = refusal {
+                    return ("twitchc", r.saved.age - t, false);
                 }
-            });
-            let refusal = r.saved.refusal.filter(|t| {
-                a.name == "rook_guard1"
-                    && r.saved.age - t
-                        < crate::games::alice::ant::Timing::duration(&r.data, "c_chess_red_rook", "twitchc")
-            });
-            let clip = if refusal.is_some() {
-                "twitchc"
-            } else if a.walk.is_some() || scene_walk {
-                if a.piece.kind == crate::games::alice::chess::Kind::Pawn {
-                    "walk"
+                let (clip, time, looping) = a.pose();
+                if scene_walk {
+                    (chess_visit::walk_clip(a.piece.kind), time, looping)
                 } else {
-                    "walk_1"
+                    (clip, time, looping)
                 }
-            } else {
-                a.piece.clip()
-            };
-            puppet.draw(
-                clip,
-                refusal.map_or(a.piece.time, |t| r.saved.age - t),
-                refusal.is_none() && (a.walk.is_some() || a.piece.loops()),
-                Transform {
-                    translation: a.piece.feet,
-                    rotation: Quat::from_rotation_z(a.piece.yaw),
-                },
-                scale,
-                bright,
-            );
-            if let Some(b) = &a.piece.beam {
-                self.beams.lightning(b.from, b.to, camera, b.age, 500., true, atmo);
-            }
-        }
+            },
+        );
         if let Some((pose, scale, walk)) = r.alice_scene_pose() {
             self.alice.atmosphere(atmo, camera);
             self.alice.draw(
