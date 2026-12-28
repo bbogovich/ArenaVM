@@ -6,7 +6,7 @@
 | Reached from | [`m6l0-attack`](m6l0-attack.md) |
 | Leads to | [`m6-deck16_engineering`](m6-deck16_engineering.md), from the Jefferies tube behind sickbay |
 | Script | `maps/m6-deck8_redalert.scr`, with `global_tricorderMod`, `global_archetype` and `maps/m6/m6-idrylldialog.scr` |
-| ArenaVM status | Plays from start to exit by a recorded route with a player who can die (4 of 4, 26 December 2026). See below. |
+| ArenaVM status | Played from start to exit by a recorded route with a player who can die (4 of 4, 26 December 2026); it now stops at Tuvok's door. See below. |
 
 ## What happens
 
@@ -76,8 +76,9 @@ Enemies: Idryll boarders, `char/idryll-m6-rebel-{rifle,pistol}-{shield,noshield}
   hallway, (-12788, 34) and (-12788, -166). The assault rifle still runs dry by the sickbay: change to another gun, but not the hand phaser. The corridor there takes about 60 health.
 - Every attacker in the sickbay hall must fall, the hall guard at (-11953, -874) too, or Jurot's door stays shut.
 - Korban opens his tube, Tuvok his door and Jurot hers once their attackers are dead. The doors then need Use.
-- **Open:** one of Tuvok's second pair killed within 0.05 s of beaming in isn't counted by the script (see
-  `KNOWN_ISSUES.md`), and he never opens the door. The route holds its fire as they arrive.
+- One of Tuvok's second pair killed as he beams in, before the script has named his death thread, is counted all the
+  same (see `KNOWN_ISSUES.md`).
+- **Open:** the recorded route now stops in Tuvok's doorway after he has unlocked the door (see `KNOWN_ISSUES.md`).
 - The plasma leak in Korban's tube, at (-11644, 485), costs a player who doesn't time it about 60 health. It starts
   as the player nears it and pulses: off for 1 s, 2 s, then 4 s. (-11640, 528) is clear of it, and the 4 s gap is
   long enough to drop through.

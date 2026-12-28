@@ -606,9 +606,12 @@ Each level note has its own status section with what its staged check showed.
   the way on. They now meet the prop's mesh; people still meet its box (m5l2b's pods are ridden on it).
 - Fixed (December 2026): `script_model` props with spawn flag 1 were solid, and a prop's box took in surfaces its
   definition hides. Either blocked the first corridor of m6-deck16 with wreckage you should walk under or through.
-- Open: in m6-deck8's hallway, an Idryll of the second pair killed within 0.05 s of beaming in isn't counted, as the
-  script gives it its `killthread` only then. Tuvok never opens the door and the level can't go on. Whether the
-  original protects someone who is still beaming in isn't known.
+- Fixed (December 2026): in m6-deck8's hallway, an Idryll of the second pair killed within 0.05 s of beaming in wasn't
+  counted, as the script gives it its `killthread` only then, so Tuvok never opened the door. A character who died with
+  no death thread now runs the one named afterwards, once. Assumed: how the original treats this isn't known.
+- Open: in m6-deck8's hallway, the recorded route can't get through Tuvok's door after he unlocks it: the walk stops in
+  the doorway, though Tuvok has done his part. Seen in December 2026 on every run with a round player stopped at curves
+  only where they touch, and now and then before that. The cause isn't known.
 - Fixed (December 2026): m7l1a couldn't go on after its first three aliens: one starts under a duct's roof, too low
   for the person-sized box every character moved in, and hung there. Characters now have the height their
   definition gives them, up to a person's. The duct the player then takes was impassable too: the crouched body was

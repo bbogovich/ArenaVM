@@ -131,6 +131,13 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
         // What a character's death sets off, kept as keys as the map would give them.
         "killthread" | "setgroupid" | "setnodeid" => {
             let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
+            // A script names a new arrival's death thread a moment after it spawns, by when a shot
+            // may have killed it, and its count would then come up one short for good. So one who
+            // died with none named runs the one named now, once (assumed: the original's way isn't
+            // known).
+            if name == "killthread" && !value.is_empty() && world.ents[id].actor.as_mut().is_some_and(|a| std::mem::take(&mut a.unheard_death)) {
+                world.start_thread(&value, Some(id));
+            }
             world.ents[id].keys.insert(name.to_owned(), value);
             done
         }

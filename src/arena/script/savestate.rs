@@ -36,6 +36,8 @@ pub struct ActorState {
     #[serde(default)]
     pub invulnerable: bool,
     #[serde(default)]
+    pub unheard_death: bool,
+    #[serde(default)]
     pub things: std::collections::BTreeSet<i32>,
     /// None in saves from before these were read: the definition's own stay.
     #[serde(default)]
@@ -391,6 +393,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                     boss_health: Some(a.boss_health),
                     immortal: a.immortal,
                     invulnerable: a.invulnerable,
+                    unheard_death: a.unheard_death,
                     things: a.things.clone(),
                     modifiers: Some(a.modifiers.clone()),
                     guard: a.guard.clone(),
@@ -654,6 +657,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         actor.boss_health = saved.boss_health.unwrap_or(actor.boss_health);
         actor.immortal = saved.immortal;
         actor.invulnerable = saved.invulnerable;
+        actor.unheard_death = saved.unheard_death;
         actor.things = saved.things.clone();
         if let Some(modifiers) = &saved.modifiers {
             actor.modifiers.clone_from(modifiers);
@@ -951,6 +955,26 @@ mod tests {
         let actor = fresh.ents[who].actor.as_ref().unwrap();
         assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
         assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    /// One who died with no death thread is still owed it after a load.
+    #[test]
+    fn a_dead_character_still_owed_its_thread_is_saved_so() {
+        use crate::arena::script::vm::Host;
+        let mut world = World::default();
+        world.add_named(Ent { name: "player".into(), class: "player".into(), solid: true, ..Default::default() });
+        let mut assets = Assets::fixture();
+        let rig = std::rc::Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4)]));
+        let who = world.add_named(Ent { name: "guy".into(), class: "actor".into(), solid: true, ..Default::default() });
+        acting::give_body(&mut world, &mut assets, who, rig.clone(), 1., None);
+        world.hurt(who, 500., Some(0));
+        let back = through_a_file(&world);
+        let mut fresh = World::default();
+        fresh.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+        fresh.rigs.insert("models/fixture".into(), Some(rig));
+        apply(&back, &mut fresh, None, &mut assets);
+        super::super::world::Binding { world: &mut fresh, assets: &mut assets }.command(None, Some(who), "killthread", &[Value::Str("counted".into())]);
+        assert_eq!(fresh.take_threads(), [("counted".to_owned(), Some(who))]);
     }
 
     #[test]

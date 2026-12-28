@@ -243,6 +243,8 @@ pub enum Drift {
 }
 
 pub struct Actor {
+    /// Died with no death thread of its own, and none named since: one named now is still run.
+    pub unheard_death: bool,
     pub rig: Rc<Rig>,
     /// What the running game calls the animations asked of it.
     pub clips: &'static crate::games::Clips,
@@ -546,6 +548,7 @@ impl Actor {
             health: 100.,
             max_health: 100.,
             boss_health: 0.,
+            unheard_death: false,
             immortal: false,
             invulnerable: false,
             things: Default::default(),

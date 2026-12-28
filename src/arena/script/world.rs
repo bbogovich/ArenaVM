@@ -1201,6 +1201,9 @@ impl World {
     pub fn died(&mut self, id: usize) {
         self.tell_others_of_death(id);
         let thread = self.ents[id].key("killthread").unwrap_or_default().to_owned();
+        if let Some(actor) = self.ents[id].actor.as_mut() {
+            actor.unheard_death = thread.is_empty();
+        }
         self.start_thread(&thread, Some(id));
         let Some(group) = self.ents[id].key("setgroupid").map(str::to_owned).filter(|g| !g.is_empty()) else { return };
         let members = self.ents.iter().filter(|e| e.key("setgroupid") == Some(group.as_str()) && e.actor.is_some()).collect::<Vec<_>>();

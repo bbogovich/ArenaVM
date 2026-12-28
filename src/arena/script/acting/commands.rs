@@ -560,6 +560,34 @@ mod tests {
     }
 
     #[test]
+    fn a_death_thread_named_too_late_runs_once() {
+        use super::super::vm::Host;
+        let (mut w, mut assets) = world();
+        let early = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let heard = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let living = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", None);
+        let name = |w: &mut World, assets: &mut Assets, id: usize, thread: &str| {
+            Binding { world: w, assets }.command(None, Some(id), "killthread", &[Value::Str(thread.into())]);
+            w.take_threads()
+        };
+        // Killed before the script names its thread, as one shot on beaming in does.
+        w.hurt(early, 500., Some(0));
+        assert!(w.take_threads().is_empty());
+        assert!(name(&mut w, &mut assets, early, "").is_empty(), "naming none is nothing to run");
+        assert_eq!(name(&mut w, &mut assets, early, "counted"), [("counted".to_owned(), Some(early))]);
+        assert!(name(&mut w, &mut assets, early, "counted").is_empty(), "once");
+        assert!(name(&mut w, &mut assets, early, "another").is_empty(), "it has had its thread");
+        // One whose thread ran as it died has no second.
+        assert!(name(&mut w, &mut assets, heard, "first").is_empty(), "alive: kept for later");
+        w.hurt(heard, 500., Some(0));
+        assert_eq!(w.take_threads(), [("first".to_owned(), Some(heard))]);
+        assert!(name(&mut w, &mut assets, heard, "first").is_empty());
+        assert!(name(&mut w, &mut assets, heard, "second").is_empty());
+        // The living are only told.
+        assert!(name(&mut w, &mut assets, living, "later").is_empty());
+    }
+
+    #[test]
     fn a_group_s_thread_stays_with_the_group() {
         use super::super::vm::Host;
         let (mut w, mut assets) = world();

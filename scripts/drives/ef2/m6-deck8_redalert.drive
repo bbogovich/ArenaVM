@@ -104,8 +104,7 @@ go -12240 -186 crouch
 wait 3
 go -12420 -186 crouch
 go -12640 -186 crouch
-# Tuvok's hallway: two attackers, and one more for each 5 s after it dies. Hold fire then: one killed
-# within 0.05 s of arriving isn't counted by the script, and Tuvok waits for ever.
+# Tuvok's hallway: two attackers, and one more for each 5 s after it dies.
 go -12640 -130 crouch
 go -12640 -60
 wait 2
