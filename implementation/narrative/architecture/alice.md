@@ -87,7 +87,9 @@ Each is gated so Alice takes its original path:
 | EF2 inline models moved to their origin | `Bsp::parse` | `EF2!` magic |
 | SKL v4, SKAN v4 with named bones | `skeletal.rs` | File version |
 | DDS textures | `dds.rs`, `texture.rs` | File extension |
-| Material `if`/`endif` blocks | `materials.rs` | Only inside a material body |
+| Material `if`/`endif` blocks | `materials.rs` | `Rules::drawing` (hers draws every block) |
+| Curves solid from the front only, grazing moves let through, nonsolid flag on curves ignored | `collision.rs` | `Rules::collision` (hers says as before, since #31) |
+| Culling of surfaces that move, sorting of see-through placed models | `render.rs` | `Rules::drawing` (hers says as before, since #31) |
 | Late lightmap stages, all inline models drawn, sky rooms lit, vertex light doubled | `render.rs` | `Rules::drawing` (hers says as before) |
 | Placed models from entities | `decorations.rs` | Same |
 | More than two fog volumes | `environment.rs` | Same |

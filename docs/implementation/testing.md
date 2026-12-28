@@ -60,15 +60,21 @@ read its commit message on the code branch.
 
 ### Alice's checks and the `alice` stage
 
-`tools/alice_checks.py` holds four lists of Alice checks: quick (79, headless, run with the everyday
-gate, about 47 s beside the other jobs), slow (27) and windowed (82), which only
-`sh scripts/check.sh alice` runs, and known to fail on macOS (71), which neither stage runs. Both
+`tools/alice_checks.py` holds four lists of Alice checks: quick (83, headless, run with the everyday
+gate, 30 to 50 s beside the other jobs), slow (29) and windowed (88), which only
+`sh scripts/check.sh alice` runs, and known to fail on macOS (57), which neither stage runs. Both
 stages print how many are known to fail. A word in a list is one check (a `--` flag without the
 dashes); `+` chains steps that share one home folder, as a save written and then read does. Four run
 at once, each with its own `ARENAVM_HOME` and a log in `target/check/alice/`, with a limit of 900 s.
 The `alice` stage needs Alice's data and fails without it. The campaign route check is pinned at its
 documented frontier with `--campaign-expect`. The last lines of every failing check are in
 `docs/games/alice/VALIDATION.md` on the code branch.
+
+Until issue #31 the list of failures held 14 checks that had passed before the fork. The 57 now in
+it fail in the same way on a build of Looking Glass's last commit, which `VALIDATION.md` records. Two of
+them, `jlair1-traversal-check` and `school-return-check`, passed only while Elite Force II's 0.001
+allowance at a face reached Alice. When one of her checks starts to fail, run it on such a build
+before calling it known.
 
 ```sh
 sh scripts/check.sh alice

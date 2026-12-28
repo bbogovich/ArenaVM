@@ -82,8 +82,9 @@ their readers:
 | Game loop | Alice: Looking Glass's; others: `src/arena/` |
 | Level scripts | `src/arena/script/` |
 
-Drawing and sound ask the profile's rules instead (`Rules::drawing`, `Rules::sounds`; see
-[rendering](rendering.md#what-a-game-declares-for-drawing) and [audio](audio.md)). `collision.rs`
+Drawing, sound and solids ask the profile's rules instead (`Rules::drawing`, `Rules::sounds`,
+`Rules::collision`; see [rendering](rendering.md#what-a-game-declares-for-drawing), [audio](audio.md) and
+[collision](collision-movement.md#what-a-game-declares-for-collision)). `collision.rs`
 and `movement.rs` read body height and speeds from the profile, and with `bsp.rs`, `ledge.rs`,
 `traversal.rs`, `water.rs` and one test fixture pair in `src/arena/` still name Alice (#4).
 

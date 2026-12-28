@@ -109,6 +109,9 @@ Quake 3 family declare; Alice declares `games::alice::drawing::DRAWING`.
 | `folder_relative_skins` | A skin with a folder in its name is still under the model's folder |
 | `lightmap_in_order` | A lightmap stage stays where the material puts it |
 | `animated_never_culled`, `bare_backdrop` | Animated props are never culled; the sky backdrop is neither culled nor lit |
+| `moving_never_culled` | A batch whose shader moves its vertices is never culled, instead of by widened bounds |
+| `placed_sorted_by_origin` | A see-through placed model is sorted by its origin, not by the middle of each surface |
+| `every_material_block` | Every `if` block of a material is drawn, whatever it asks of the renderer |
 | `bare_sky_rooms`, `painted_skies` | Sky rooms come from the map alone, at full brightness |
 | `draws_submodel` | Only the brush models a controller owns are drawn, besides the world, doors and ropes |
 | `vertex_light_as_stored` | Vertex lighting is not doubled |
@@ -263,7 +266,7 @@ Nothing in `Scene` changed: both are the camera it is handed.
 `draw_batch` culls a batch by the view frustum (its bounds, then each part's) and by the BSP
 visibility of the view's cluster. Since `daac0ba`, batches whose shader moves vertices
 (`Deform::moves_vertices`) are culled too, on bounds widened by the sum of `Deform::reach` over
-their deforms; only batches with `motion` skip culling, and moving batches still skip detail
+their deforms (unless the game declares `moving_never_culled`, as Alice does); only batches with `motion` skip culling, and moving batches still skip detail
 levels. Every layer drawn adds one to `DrawStats::draws`, and every pass queued for `render_fx`
 one more; `DrawStats::cluster` is the view's cluster (since `c5d0a79`).
 

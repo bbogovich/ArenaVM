@@ -5,6 +5,7 @@
 | Piece | Rule | Since |
 |---|---|---|
 | Curves | A curve stops what its contents say (not its nonsolid surface flag, which every EF2 clip carries), and only what comes at its front. A curve pushes the player only when the thing it belongs to has just moved it face first into them | `73b7b3e`, `e51a524`, `df681c0`, `5b91676` |
+| Curves in Alice | Her curves stop a body from both sides, and one flagged nonsolid stops nothing: she [declares it](../architecture/collision-movement.md#what-a-game-declares-for-collision) | #31 |
 | Moving things | Doors and script objects are solid in their curved parts too; shots pass the clips of a moving shape as they pass the world's | `ecc82b8`, `6dda69d` |
 | Props | Shots and sight meet a prop's mesh; people meet the box round it. Surfaces a definition hides don't count; spawnflag 1 starts a `script_model` not solid | `709bad8`, `2cea820` |
 | Bodies and hidden welds | Shots also meet a character's body as it is drawn, and hidden things that are solid and wait to be harmed (gas vents that are welded shut) | `7bdbadc` |

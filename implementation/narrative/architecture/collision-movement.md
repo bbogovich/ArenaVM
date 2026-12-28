@@ -228,12 +228,29 @@ Two more changes to the sweep, both from driving `m4l1a`:
   along or away from it; before, such a move on `m4l1a`'s slightly tilted grate was clipped at
   fraction 0 with a floor normal, and the player stopped dead.
 
+## What a game declares for collision
+
+`Rules::collision` is a `&'static collision::Rules` (`src/collision.rs`). `Rules::NONE`, all false, is
+what Elite Force II and the Quake 3 family declare; Alice declares all four (`COLLISION` in
+`src/games/alice/mod.rs`), which gives her the collision she had before the fork (issue #31).
+
+| Field | When declared (Alice) | Otherwise |
+|---|---|---|
+| `curves_two_sided` | A curved patch stops a box from both sides | Only at its front (`e51a524`) |
+| `flagged_curves_open` | A curve whose material is flagged nonsolid stops nothing | Its contents alone decide |
+| `grazing_stops` | A move that turns towards a touched face at all is stopped | Under 0.001 passes along the face (`5e4bff7`) |
+| `no_monster_clips` | The world leaves out monster clips | They are kept for characters |
+
+The rules are read once, when a `World` or `Collider` is built; the allowance for grazing is kept in it as
+a number, so a trace asks the game nothing. Alice's recorded routes repeat her moves to the last bit,
+so even the 0.001 made seven of the route checks fail. `World::from_bsp_by` takes the rules as an argument, for tests.
+
 ## Added between 2fc2c6c and 7f62fbd
 
 | Change | Where it is described |
 |---|---|
 | The player's body is round, 22 units to every side, 96 tall and 49 crouched | [the player's body](../features/player-body.md) |
-| What stops whom: props, curves (front only), clips | [solidity](../features/solidity.md) |
+| What stops whom: props, curves (front only, unless the game [declares otherwise](#what-a-game-declares-for-collision)), clips | [solidity](../features/solidity.md) |
 | Platforms that tip and sink (`script/platforms.rs`) | [platforms](../features/platforms.md) |
 | Gravity paths pull the player along (`traversal/current.rs`) | [gravity paths](../features/gravity-paths.md) |
 
