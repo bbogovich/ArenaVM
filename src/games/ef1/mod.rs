@@ -2,6 +2,8 @@
 //! explored; its models, level scripts and rules are not run yet, so it declares only its keys
 //! and where its maps begin.
 pub mod controls;
+pub mod ibi;
+pub mod icarus;
 pub mod start;
 use super::{GameId, Profile, Rules, QUAKE3_LANDING};
 use crate::assets::Assets;
