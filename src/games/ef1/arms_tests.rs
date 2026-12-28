@@ -16,10 +16,16 @@ fn made_up() -> Tables {
     let (weapons, ammo_max) = read_weapons(WEAPONS);
     Tables { weapons, ammo_max, items: items::read_items(ITEMS) }
 }
+fn named(w: &mut World, name: &str, class: &str, at: Vec3) -> usize {
+    let mut e = Ent::default();
+    (e.name, e.class, e.origin) = (name.into(), class.into(), at);
+    w.add_named(e)
+}
 /// A world with the player in it, looking along x, with both starting weapons.
 fn world() -> (World, Assets) {
-    let mut w = World { rules: &RULES, player_health: 100., ..World::default() };
-    w.player = w.add_named(Ent { name: "player".into(), class: "player".into(), ..Default::default() });
+    let mut w = World::default();
+    (w.rules, w.player_health) = (&RULES, 100.);
+    w.player = named(&mut w, "player", "player", Vec3::ZERO);
     (w.arsenal.eye, w.arsenal.forward, w.time) = (vec3(0., 0., 52.), Vec3::X, 10.);
     equip(&mut w, made_up());
     let mut assets = Assets::fixture();
@@ -27,7 +33,8 @@ fn world() -> (World, Assets) {
     (w, assets)
 }
 fn place(w: &mut World, class: &str, at: Vec3, keys: &str) -> usize {
-    let id = w.add_named(Ent { class: class.into(), origin: at, triggerable: true, ..Default::default() });
+    let id = named(w, "", class, at);
+    w.ents[id].triggerable = true;
     for (k, v) in keys.split(';').filter_map(|p| p.split_once('=')) {
         w.ents[id].keys.insert(k.into(), v.into());
     }
@@ -82,7 +89,8 @@ fn a_shot_costs_and_takes_as_long_as_the_file_says() {
 fn a_hit_takes_health() {
     let (mut w, mut a) = world();
     let rig = Rc::new(crate::arena::actors::rig::Rig::fixture(&[("idle", 4)]));
-    let foe = w.add_named(Ent { name: "foe".into(), class: "actor".into(), solid: true, origin: vec3(100., 0., 0.), ..Default::default() });
+    let foe = named(&mut w, "foe", "actor", vec3(100., 0., 0.));
+    w.ents[foe].solid = true;
     crate::arena::script::acting::give_body(&mut w, &mut a, foe, rig, 1., None);
     w.ents[foe].actor.as_mut().unwrap().health = 100.;
     step(&mut w, &mut a, false, 0.016);
@@ -158,7 +166,8 @@ fn items_are_taken_by_touch_only_if_they_do_any_good() {
 #[test]
 fn a_target_gives_and_a_hidden_item_waits() {
     let (mut w, mut a) = world();
-    let gun = w.add_named(Ent { name: "gun".into(), class: "weapon_stasis".into(), origin: vec3(900., 0., 0.), triggerable: true, ..Default::default() });
+    let gun = named(&mut w, "gun", "weapon_stasis", vec3(900., 0., 0.));
+    w.ents[gun].triggerable = true;
     let giver = place(&mut w, "target_give", Vec3::ZERO, "target=gun");
     let hidden = place(&mut w, "ammo_crystal", vec3(0., 0., 10.), "spawnflags=32");
     let t = tables(&w).unwrap();
