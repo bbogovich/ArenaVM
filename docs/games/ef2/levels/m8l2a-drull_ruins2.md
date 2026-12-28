@@ -80,7 +80,9 @@ to `m8l2b-drull_ruins2`.
   left and 12 threads waiting, all of them the background alien launchers. That was before the
   branching dialogue worked.
 - `not_allowed_to_kill` (both on Krindo) is left out: the level's own script already fails the mission
-  when Krindo dies. Not checked again since: `putawayweapon`, `disableuseweapon`, `turntowardsentity`. The trace also reports 31 commands aimed at
+  when Krindo dies. `putawayweapon`, `disableuseweapon` and
+  `turntowardsentity` work as in the original (`0x102bb438`, `0x102ae968`, `0x100c49dc`; on the player the
+  last does nothing in either). The trace also reports 31 commands aimed at
   entities the map does not have; which ones was not checked.
 
 ## Sources
