@@ -42,4 +42,4 @@ R-GEN-005 | requirements | active | 0.3.2 r0 | HOME | A game is played from the 
 R-GEN-006 | requirements | active | 0.3.2 r0 | HOME | Maps and models are exported
 R-GEN-007 | requirements | active | 0.4.0 r0 | HOME | Setup covers every game
 R-GEN-008 | requirements | active | 0.5.0 r0 | HOME | A background run leaves the screen and the pointer alone
-R-GEN-009 | requirements | active | 0.10.0 r0 | HOME | Full screen belongs to the game
+R-GEN-009 | requirements | active | 0.10.2 r1 | HOME | Full screen belongs to the game

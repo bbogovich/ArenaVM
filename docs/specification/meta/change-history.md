@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.2 | 2026-12-28 | `HOME` | Full screen keeps the Dock and menu bar away while the pointer is held, as built (#40) |
 | 0.10.1 | 2026-12-28 | `HOME` | R-EF-002 as built (#7): where an Elite Force map opened from the list begins |
 | 0.10.0 | 2026-12-28 | `HOME` | Requirements for a playable Elite Force, and full screen without the Dock |
 | 0.9.0 | 2026-12-28 | `HOME` | A character the player kept off its node goes there once they move |
