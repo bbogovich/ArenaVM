@@ -334,6 +334,69 @@ entries:
     queued-by: agent:claude
     started: 2026-12-28T16:45:17Z
     finished: 2026-12-28T18:14:15Z
+  - seq: 38
+    issue: 41
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 39
+    issue: 40
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 40
+    issue: 42
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 41
+    issue: 43
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 42
+    issue: 44
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 43
+    issue: 45
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 44
+    issue: 46
+    action: implement
+    state: waiting
+    run: 2026-12-28T19:19:56Z-unowned-72565767
+    queued: 2026-12-28T19:19:56Z
+    queued-by: agent:claude
+    started:
+    finished:
 ---
 
 Written only by the issue client. See R-ISSUE-015.
