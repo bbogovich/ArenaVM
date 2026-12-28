@@ -60,6 +60,7 @@ nothing but Elite Force II's default keys, which it already used.
 | `drawing` | How the world is drawn differently ([rendering](../architecture/rendering.md#what-a-game-declares-for-drawing)) | `Drawing::NONE` |
 | `collision` | What its solids do differently ([collision](../architecture/collision-movement.md#what-a-game-declares-for-collision)) | `collision::Rules::NONE` |
 | `sounds` | What the mixer is told ([audio](../architecture/audio.md)) | `Sounds::NONE`: the script's soundtrack, no body sounds |
+| `arms` | Its own weapons, items and display ([Elite Force's weapons](elite-force-weapons.md)) | The shared arsenal's, from model definitions |
 | `setup_command` | The set-up commands a setup window drives, tried at start-up on the active game | No set-up commands |
 | `data_ready` | Whether the configured data folder is complete | Its `.pk3` files are enough |
 

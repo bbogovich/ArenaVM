@@ -6,3 +6,4 @@ Area codes used in item IDs (UC-DEF-05: area DEF). Order is reading order; perso
 |---|---|---|---|---|
 | GEN | general | General | Throughout | |
 | EF2 | elite-force-2 | Elite Force II | Playing | |
+| EF | elite-force | Elite Force | Playing | |

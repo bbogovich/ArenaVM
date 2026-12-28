@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-28 | `arenavm` with issue #43 | Elite Force's weapons, items, stations and display (R-EF-007, SCR-EF-01). Added: Elite Force's weapons. Updated: per-game profiles, arsenal, testing, code map |
 | 2026-12-28 | `arenavm` with issue #41 | Elite Force's player moves with the game's own figures and can crouch; a crouched speed in the profile; flying speed comes from the running speed (R-EF-005). Updated: per-game profiles, game profiles, testing |
 | 2026-12-28 | `arenavm` with issue #37 | A round body meets a curve's edge where it reaches it (R-EF2-004). Updated: collision and movement, the player's body, testing, code map |
 | 2026-12-28 | `arenavm` with issue #6 | The first Elite Force's own profile, keys and app. Updated: per-game profiles, game profiles, default controls, packaging, testing (its walk check in the gate, a counted run on the list of maps), game loop, implementation status, Phase 9, code map |

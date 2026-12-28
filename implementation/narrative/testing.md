@@ -63,6 +63,10 @@ sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
 read its commit message on the code branch.
 
+Elite Force's weapons have a census of the real tables, which the gate doesn't run:
+`ARENAVM_EF_DATA=<BaseEF> cargo test real_tables -- --ignored`. The drive
+`scripts/drives/ef/firing-range.drive` fires, restocks and picks up in play (R-EF-007, #43).
+
 ### Alice's checks and the `alice` stage
 
 `tools/alice_checks.py` holds four lists of Alice checks: quick (83, headless, run with the everyday

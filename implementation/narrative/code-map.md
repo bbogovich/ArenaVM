@@ -54,6 +54,9 @@ Modules are grouped by who wrote them and who uses them:
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
+| `arena::script::arms` | `src/arena/script/arms.rs` | `Arms`: the functions a game gives for its own weapons, items and display (issue #43) |
+| `arena::viewer::hand` | `src/arena/viewer/hand.rs` | The weapon in the hand, made of rigid parts (issue #43) |
+| `games::ef1::weapons`, `items`, `hand`, `display` | `src/games/ef1/` | Elite Force's weapons and items from their tables, its stations, the hand and the display ([feature](features/elite-force-weapons.md)) |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |

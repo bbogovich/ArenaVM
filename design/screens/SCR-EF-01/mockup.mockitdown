@@ -1,0 +1,15 @@
+// Elite Force's display in play; the game's own pictures stand where the bars and figures are
+VStack(spacing: 14) {
+  Text("(the view)")
+  HStack { Spacer(); Text("weapon in hand").id("E5") }
+  HStack { Spacer(); Text("[1]"); Text("[ 2 ]").foregroundStyle(.orange); Text("[4]"); Spacer() }.id("E4")
+  HStack {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack { Text("87").foregroundStyle(.orange); ProgressView(value: 0.87) }.id("E1")
+      HStack { Text("40").foregroundStyle(.purple); ProgressView(value: 0.4) }.id("E2")
+    }
+    Spacer()
+    HStack { ProgressView(value: 0.5); Text("64").foregroundStyle(.blue) }.id("E3")
+  }
+}
+.padding(16)
