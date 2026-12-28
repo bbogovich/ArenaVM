@@ -55,6 +55,22 @@ class Bundle(unittest.TestCase):
         self.assertEqual((resources / "game-id.txt").read_text(), "ef\n")
         self.assertTrue((resources / "LOCAL-USE-ONLY.txt").is_file())
         self.assertEqual(sorted(p.name for p in (resources / "game-data/base").iterdir()), ["pak0.pk3", "pak3.pk3"])
+        self.assertFalse((app / "Contents/Helpers").exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "apps are made on a Mac")
+    def test_an_app_without_a_game_carries_the_setup_window(self):
+        """R-GEN-007 C5: what such an app opens is inside it. Stand-ins: nothing is compiled."""
+        program, out = self.top / "program", self.top / "out"
+        program.write_bytes(Path("/bin/echo").read_bytes())
+        program.chmod(0o755)
+        done = self.tool("--game", "ef2", "--no-data", "--engine", program, "--helper", program, "--out", out)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        [app] = out.iterdir()
+        helper = app / "Contents/Helpers/ArenaVM Setup.app/Contents"
+        info = plistlib.loads((helper / "Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleIdentifier"], "io.github.bbogovich.arenavm.setup")
+        self.assertTrue((helper / "MacOS" / info["CFBundleExecutable"]).is_file())
+        self.assertFalse((app / "Contents/Resources/game-data").exists())
 
     def test_an_unknown_game_is_refused(self):
         self.assertNotEqual(self.tool("--game", "ef1", "--no-data").returncode, 0)
