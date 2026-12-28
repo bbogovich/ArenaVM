@@ -1,3 +1,5 @@
 site/
+.tt-check/
+.cache/
+.venv/
 .DS_Store
-__pycache__/

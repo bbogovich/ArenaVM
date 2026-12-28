@@ -163,6 +163,7 @@ or a fix release. The app is ad hoc signed and for the developer's own machine o
 | Branch | `docs`, an orphan branch, checked out as the `engine-docs` worktree. Never commit it from `engine/`. |
 | Facts | Checked against the code at a named commit; inference marked. No game content. |
 | Structure | Architecture pages have Architecture Overview, Key Symbols, API Reference, Debugging. Feature pages have What, How, Where, Why, How to test. Headings stay stable for `sio docs page <page> --section <heading>`. |
-| Build | `mkdocs build --strict` (see [setup](../build/setup.md)). |
-| Publish | Only with the developer's go-ahead, through the `publish-pages` procedure. The manifest's forge is `none`, so there is no pages target yet. |
+| Layout | Four tiers kept with VibeItOut: definition, design and specification (still to be written) and this implementation site. Edit the pages under `implementation/narrative/` and the navigation in `site.yml`; `docs/` and `mkdocs.yml` are generated. |
+| Build | `vio-docs build`, `vio-docs check`, then `zensical build --strict` (see [setup](../build/setup.md)). |
+| Publish | The branch is on GitHub since 27 December 2026. Hosting it as a website needs the developer's go-ahead; there is no pages target yet. |
 | History | Every change gets a line in [revision history](../revision-history.md). |

@@ -1,0 +1,163 @@
+site_name: ArenaVM
+site_description: The ArenaVM definition.
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: { icon: material/weather-sunny, name: Light mode }
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Definition:
+      - Home: definition/index.md
+      - Change history: definition/meta/change-history.md
+  - Design:
+      # outline: design
+  - Specification:
+      - Home: specification/index.md
+      - Change history: specification/meta/change-history.md
+  - Implementation:
+      - "Home": implementation/index.md
+      - "Getting started": implementation/getting-started.md
+      - "Build":
+          - "Development environment": implementation/build/setup.md
+          - "Packaging": implementation/build/packaging.md
+      - "Implementation plan":
+          - "Overview": implementation/implementation-plan/index.md
+          - "Phase 0 — Fork": implementation/implementation-plan/phase-0-fork.md
+          - "Phase 1 — Disc and world": implementation/implementation-plan/phase-1-disc-and-world.md
+          - "Phase 2 — Models": implementation/implementation-plan/phase-2-models.md
+          - "Phase 3 — Extractor": implementation/implementation-plan/phase-3-extractor.md
+          - "Phase 4 — Walk": implementation/implementation-plan/phase-4-walk.md
+          - "Phase 5 — Scripts": implementation/implementation-plan/phase-5-scripts.md
+          - "Phase 6 — Actors": implementation/implementation-plan/phase-6-actors.md
+          - "Phase 7 — Game": implementation/implementation-plan/phase-7-game.md
+          - "Phase 8 — Modding": implementation/implementation-plan/phase-8-modding.md
+          - "Phase 9 — More games": implementation/implementation-plan/phase-9-more-games.md
+      - "Architecture":
+          - "Overview": implementation/architecture/index.md
+          - "Asset VFS and pk3 mounting": implementation/architecture/assets.md
+          - "Game profiles": implementation/architecture/game-profiles.md
+          - "BSP formats": implementation/architecture/bsp.md
+          - "Materials and rendering": implementation/architecture/rendering.md
+          - "Collision and movement": implementation/architecture/collision-movement.md
+          - "Models": implementation/architecture/models.md
+          - "Actors": implementation/architecture/actors.md
+          - "Level scripts": implementation/architecture/level-scripts.md
+          - "Player arsenal and items": implementation/architecture/arsenal.md
+          - "Interface: menus, HUD, bindings": implementation/architecture/ui.md
+          - "Game loop (EF2 viewer)": implementation/architecture/game-loop.md
+          - "Saves": implementation/architecture/saves.md
+          - "Audio": implementation/architecture/audio.md
+          - "Extractor": implementation/architecture/extractor.md
+          - "Platform layer": implementation/architecture/platform.md
+          - "Inherited Alice code": implementation/architecture/alice.md
+      - "Code map": implementation/code-map.md
+      - "Features as built":
+          - "Overview": implementation/features/index.md
+          - "Per-game profiles": implementation/features/game-profiles.md
+          - "EF2 map loading": implementation/features/map-loading.md
+          - "Menus and settings": implementation/features/menus-settings.md
+          - "Moving menu widgets and captions": implementation/features/menu-widget-motion.md
+          - "Bindings and controls": implementation/features/bindings.md
+          - "Default controls": implementation/features/default-controls.md
+          - "Aim and zoom": implementation/features/aim-zoom.md
+          - "Lean, holster and pause": implementation/features/lean-holster-pause.md
+          - "Developer overlay and debug dump": implementation/features/developer-overlay.md
+          - "Crash reports": implementation/features/crash-reports.md
+          - "Developer trace hooks": implementation/features/trace-hooks.md
+          - "Ladders": implementation/features/ladders.md
+          - "Falling damage": implementation/features/falling-damage.md
+          - "Level gravity": implementation/features/gravity.md
+          - "Doors": implementation/features/doors.md
+          - "Push triggers and breakable brushes": implementation/features/push-triggers.md
+          - "Character clips and bodies": implementation/features/character-clips.md
+          - "Pickups": implementation/features/pickups.md
+          - "Dispensers": implementation/features/dispensers.md
+          - "Lifts and riders": implementation/features/lifts.md
+          - "Characters on lifts": implementation/features/characters-on-lifts.md
+          - "Pushing characters aside": implementation/features/pushing-characters.md
+          - "AI movement": implementation/features/ai-movement.md
+          - "Turrets": implementation/features/turrets.md
+          - "Scripted turns": implementation/features/scripted-turns.md
+          - "Characters left in the air": implementation/features/falling-characters.md
+          - "Enemy combat": implementation/features/enemy-combat.md
+          - "Sight and the cone of fire": implementation/features/sight.md
+          - "Named actor flags and OTHER_DIED": implementation/features/actor-flags.md
+          - "The player's stand-in": implementation/features/player-stand-in.md
+          - "Use selection": implementation/features/use-selection.md
+          - "Saves": implementation/features/saves.md
+          - "Levels kept across level changes": implementation/features/kept-levels.md
+          - "Game variables": implementation/features/game-variables.md
+          - "Spawn spots": implementation/features/spawn-spots.md
+          - "Death threads and spawning": implementation/features/death-threads.md
+          - "Lip-sync, expressions and face morphs": implementation/features/lip-sync.md
+          - "Fading": implementation/features/fading.md
+          - "Branching dialogue": implementation/features/branching-dialogue.md
+          - "Script cameras": implementation/features/script-cameras.md
+          - "Performance and draw batching": implementation/features/performance.md
+          - "Skies and sky cameras": implementation/features/skies.md
+          - "Menu models": implementation/features/menu-models.md
+          - "Transporter beam": implementation/features/transporter-beam.md
+          - "Loading screens": implementation/features/loading-screens.md
+          - "Weapon animations": implementation/features/weapon-animations.md
+          - "Weapon sounds": implementation/features/weapon-sounds.md
+          - "Clip sounds and the tricorder's scan": implementation/features/clip-sounds.md
+          - "Weapon effects": implementation/features/weapon-effects.md
+          - "Tricorder view modes": implementation/features/tricorder-view-modes.md
+          - "Night vision": implementation/features/night-vision.md
+          - "Puzzles and tricorder scanning": implementation/features/puzzles-scanning.md
+          - "Secrets and the Secrets menu": implementation/features/secrets.md
+          - "Gameplay database": implementation/features/gameplay-database.md
+          - "Fixed-camera levels": implementation/features/fixed-camera-levels.md
+          - "Skill levels": implementation/features/skill-levels.md
+          - "Scene skipping": implementation/features/scene-skipping.md
+          - "Drive routes": implementation/features/drive-routes.md
+          - "Extractor": implementation/features/extractor.md
+          - "Character decisions": implementation/features/decision-rules.md
+          - "Dodging and close combat": implementation/features/dodging-blocking.md
+          - "Adaptive armour and damage modifiers": implementation/features/adaptive-armour.md
+          - "Projectiles and grenades": implementation/features/projectiles.md
+          - "Hearing and alarms": implementation/features/noise-alarms.md
+          - "Talking characters": implementation/features/talk.md
+          - "Bosses and boss bars": implementation/features/bosses.md
+          - "Blasts and earthquakes": implementation/features/blasts-quakes.md
+          - "What becomes of the dead": implementation/features/remains.md
+          - "Script and map effects": implementation/features/effects.md
+          - "Switched and moving lights": implementation/features/lights.md
+          - "Rain and snow": implementation/features/weather.md
+          - "Viewscreens": implementation/features/viewscreens.md
+          - "Paths and path cameras": implementation/features/paths-and-cameras.md
+          - "Triggers and hurt volumes": implementation/features/triggers.md
+          - "Platforms that tip, sink and carry": implementation/features/platforms.md
+          - "What stops a body or a shot": implementation/features/solidity.md
+          - "EF2's player body and Use": implementation/features/player-body.md
+          - "Gravity paths": implementation/features/gravity-paths.md
+      - "Testing": implementation/testing.md
+      - "Implementation status": implementation/implementation-status.md
+      - "Deviations": implementation/deviations/index.md
+      - "Workflows": implementation/workflows/index.md
+      - "Revision history": implementation/revision-history.md

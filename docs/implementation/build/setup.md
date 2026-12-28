@@ -11,7 +11,7 @@ What a machine needs to build, test and document ArenaVM.
 | Xcode Command Line Tools | Any recent | `build.rs` compiles `macos/shim/lg_platform.m` with `xcrun clang` and links GameController, AppKit and Foundation. `codesign` signs apps. |
 | Python 3 | Standard library only | `tools/build_bundle.py` and other tools |
 | Blender | 4.2 or later (checked in 5.2) | Optional: viewing extractor output with `tools/blender/arenavm_tools.py` |
-| MkDocs | `mkdocs>=1.6,<2`, `mkdocs-material` and `pymdown-extensions` (`requirements.txt` on this branch) | Optional: building this site |
+| Zensical | `zensical`, `pymdown-extensions` and `mockitdown`, on Python 3.11 or later (`requirements.txt` on this branch) | Optional: building this site |
 
 ## Dependencies
 
@@ -69,11 +69,13 @@ The checks that need game data look for it at run time and skip without it.
 ```sh
 cd ArenaVM/engine-docs
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/mkdocs build --strict
+.venv/bin/zensical build --strict
 ```
 
-The site is never published from here. Publishing follows the `publish-pages` procedure and
-needs the developer's go-ahead.
+`docs/` and `mkdocs.yml` are generated: edit `implementation/narrative/` and `site.yml`, then run
+`vio-docs build` and `vio-docs check` (VibeItOut) before building.
+
+The branch is on GitHub. Hosting it as a website needs the developer's go-ahead.
 
 ## Windows
 

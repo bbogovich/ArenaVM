@@ -1,0 +1,476 @@
+{
+  "docs": "docs",
+  "site": "site.yml",
+  "tiers": {
+    "definition": {
+      "title": "ArenaVM Definition",
+      "source": "definition",
+      "docs_prefix": "definition/",
+      "page_version_key": "def_version",
+      "joiner": "\n\n",
+      "external_prefixes": [
+        "A-",
+        "ADR-",
+        "M-",
+        "R-",
+        "SRC-",
+        "TC-"
+      ],
+      "collections": {
+        "requirements": {
+          "dir": "features",
+          "file": "requirement.md",
+          "heading": "### {id} \u00b7 {alias} \u2014 {title}",
+          "render_files": [
+            "usecases/*.md"
+          ],
+          "template": {
+            "clauses": [
+              [
+                "G1",
+                "TODO \u2014 the problem or goal, one sentence"
+              ],
+              [
+                "C1",
+                "TODO \u2014 one capability per clause"
+              ],
+              [
+                "AC1",
+                "TODO \u2014 an acceptance criterion: what is observably true when done"
+              ]
+            ],
+            "prose": "**Problem.** TODO\n\n**Change.** TODO\n"
+          }
+        }
+      }
+    },
+    "design": {
+      "title": "ArenaVM Design",
+      "source": "design",
+      "docs_prefix": "design/",
+      "pages": "plans",
+      "page_version_key": "design_version",
+      "upstream": [
+        "definition"
+      ],
+      "id_pattern": "^(UC|FL|SCR|DLG|UXR)-[A-Z0-9]+-\\d+[a-z]?$|^JR-[A-Z0-9]+$|^(APP|PAT|ST|TOK|CMP|LIB|UXD|UXQ)-\\d+$",
+      "tracked": [
+        ".md",
+        ".html",
+        ".mmd",
+        ".mockitdown",
+        ".css",
+        ".svg"
+      ],
+      "tracked_binary": [
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp"
+      ],
+      "external_prefixes": [
+        "F-",
+        "PER-",
+        "SRC-"
+      ],
+      "labels": {
+        "all": "All personas"
+      },
+      "collections": {
+        "usecases": {
+          "dir": "usecases",
+          "file": "usecase.md",
+          "prefix": [
+            "UC"
+          ],
+          "letters": "GPTSXOKW",
+          "view": "usecase",
+          "template": {
+            "clauses": [
+              [
+                "G1",
+                "TODO \u2014 the goal, one sentence"
+              ],
+              [
+                "P1",
+                "TODO \u2014 a precondition"
+              ],
+              [
+                "T1",
+                "TODO \u2014 the trigger"
+              ],
+              [
+                "S1",
+                "TODO \u2014 step 1, naming the screen it uses"
+              ],
+              [
+                "O1",
+                "TODO \u2014 the outcome and what is recorded"
+              ]
+            ],
+            "prose": "TODO \u2014 what explains this use case (not obligations: those are clauses).\n"
+          }
+        },
+        "flows": {
+          "dir": "flows",
+          "file": "flow.md",
+          "prefix": [
+            "FL"
+          ],
+          "letters": "N",
+          "view": "flow",
+          "template": {
+            "clauses": [
+              [
+                "N1",
+                "start \"TODO\" \u2192 N2"
+              ],
+              [
+                "N2",
+                "end \"TODO\""
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "screens": {
+          "dir": "screens",
+          "file": "screen.md",
+          "prefix": [
+            "SCR",
+            "DLG"
+          ],
+          "letters": "ESIA",
+          "view": "screen",
+          "template": {
+            "clauses": [
+              [
+                "E1",
+                "TODO element | content source | behaviour"
+              ],
+              [
+                "S1",
+                "state TODO: condition \u2192 what is shown"
+              ],
+              [
+                "I1",
+                "entry: TODO"
+              ]
+            ],
+            "prose": "TODO \u2014 what this screen is for.\n"
+          }
+        },
+        "journeys": {
+          "dir": "journeys",
+          "file": "journey.md",
+          "prefix": [
+            "JR"
+          ],
+          "letters": "JHB",
+          "view": "journey",
+          "template": {
+            "clauses": [
+              [
+                "J1",
+                "sitting 1 \u00b7 UC-\u2026 \u00b7 TODO min"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "app": {
+          "dir": "structure",
+          "file": "app.md",
+          "prefix": [
+            "APP"
+          ],
+          "letters": "VNWR",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "V1",
+                "TODO \u2014 a view"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "patterns": {
+          "dir": "structure",
+          "file": "pattern.md",
+          "prefix": [
+            "PAT"
+          ],
+          "letters": "RX",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "R1",
+                "TODO \u2014 a rule"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "states": {
+          "dir": "structure",
+          "file": "states.md",
+          "prefix": [
+            "ST"
+          ],
+          "letters": "STV",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "S1",
+                "state TODO"
+              ],
+              [
+                "T1",
+                "S1 \u2192 S1 \u2014 TODO when"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "requirements": {
+          "dir": "requirements",
+          "file": "requirement.md",
+          "prefix": [
+            "UXR"
+          ],
+          "letters": "CV",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "C1",
+                "TODO \u2014 the requirement, MUST or SHOULD"
+              ],
+              [
+                "V1",
+                "TODO \u2014 how it is verified"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "tokens": {
+          "dir": "system",
+          "file": "token.md",
+          "prefix": [
+            "TOK"
+          ],
+          "letters": "KESU",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "K1",
+                "TODO \u2014 value (light) \u00b7 value (dark)"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "components": {
+          "dir": "system",
+          "file": "component.md",
+          "prefix": [
+            "CMP"
+          ],
+          "letters": "KESU",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "E1",
+                "TODO \u2014 element"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "libraries": {
+          "dir": "system",
+          "file": "library.md",
+          "prefix": [
+            "LIB"
+          ],
+          "letters": "KESU",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "U1",
+                "TODO \u2014 usage rule"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "decisions": {
+          "dir": "decisions",
+          "file": "decision.md",
+          "prefix": [
+            "UXD"
+          ],
+          "letters": "DYA",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "D1",
+                "TODO \u2014 the decision"
+              ],
+              [
+                "Y1",
+                "TODO \u2014 why"
+              ]
+            ],
+            "prose": ""
+          }
+        },
+        "questions": {
+          "dir": "questions",
+          "file": "question.md",
+          "prefix": [
+            "UXQ"
+          ],
+          "letters": "QOR",
+          "view": "item",
+          "template": {
+            "clauses": [
+              [
+                "Q1",
+                "TODO \u2014 the question"
+              ]
+            ],
+            "prose": ""
+          }
+        }
+      },
+      "mockups": {
+        "pack": "base"
+      }
+    },
+    "specification": {
+      "title": "ArenaVM Specification",
+      "source": "specification",
+      "docs_prefix": "specification/",
+      "page_version_key": "spec_version",
+      "collections": {
+        "requirements": {
+          "dir": "requirements",
+          "file": "requirement.md",
+          "heading": "### {id} \u2014 {title}"
+        },
+        "architecture": {
+          "dir": "architecture",
+          "file": "element.md",
+          "heading": "#### {id} \u2014 {title}",
+          "template": {
+            "clauses": [
+              [
+                "P1",
+                "provides: TODO \u2014 an interface this element offers"
+              ],
+              [
+                "U1",
+                "uses A-XXX-n \u2014 TODO"
+              ],
+              [
+                "K1",
+                "TODO \u2014 a constraint, RFC 2119 keyword"
+              ]
+            ],
+            "prose": "TODO \u2014 what this element is for and how it fits.\n"
+          },
+          "render": "clauses"
+        },
+        "model": {
+          "dir": "model",
+          "file": "entity.md",
+          "heading": "#### {id} \u2014 {title}",
+          "template": {
+            "clauses": [
+              [
+                "F1",
+                "name: type \u00b7 key \u2014 TODO"
+              ],
+              [
+                "R1",
+                "rel: \u2192 M-XXX-n (0..*) \u2014 TODO"
+              ],
+              [
+                "I1",
+                "TODO \u2014 an invariant, RFC 2119 keyword"
+              ]
+            ],
+            "prose": "TODO \u2014 what this entity represents.\n"
+          },
+          "render": "clauses"
+        },
+        "decisions": {
+          "dir": "decisions",
+          "file": "decision.md",
+          "heading": "#### {id} \u2014 {title}",
+          "template": {
+            "clauses": [
+              [
+                "D1",
+                "TODO \u2014 the decision, one sentence"
+              ],
+              [
+                "O1",
+                "rejected: TODO \u2014 an alternative and why not"
+              ]
+            ],
+            "prose": "**Context.** TODO\n\n**Decision.** TODO\n\n**Consequences.** TODO\n"
+          },
+          "render": "clauses"
+        }
+      },
+      "external_prefixes": [
+        "APP-",
+        "CMP-",
+        "DLG-",
+        "F-",
+        "FL-",
+        "JR-",
+        "LIB-",
+        "PAT-",
+        "SCR-",
+        "SRC-",
+        "ST-",
+        "TOK-",
+        "UC-",
+        "UX-",
+        "UXD-",
+        "UXQ-",
+        "UXR-"
+      ]
+    },
+    "implementation": {
+      "title": "ArenaVM Implementation",
+      "source": "implementation",
+      "docs_prefix": "implementation/",
+      "page_version_key": "impl_version",
+      "collections": {}
+    }
+  },
+  "ledger": {
+    "dir": "implementation/ledger",
+    "spec": ".",
+    "spec_tier": "specification",
+    "collections": [
+      "requirements"
+    ],
+    "site": "implementation/narrative",
+    "costs": "implementation/costs/costs.jsonl"
+  }
+}
