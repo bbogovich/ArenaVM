@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {
     ".gitignore", ".gitattributes", "Cargo.toml", "Cargo.lock", "README.md",
     "LEGAL.md", "LICENSE-MIT", "Setup.cmd", "CONTRIBUTING.md", "SECURITY.md",
-    "THIRD_PARTY_NOTICES.txt", "build.rs", "ARENAVM.md", ".specitout/sdd.json",
+    "THIRD_PARTY_NOTICES.txt", "build.rs", "ARENAVM.md", "CLAUDE.md", ".specitout/sdd.json",
 }
 SUFFIXES = {
     "src": {".rs", ".json"}, "docs": {".md"}, "tools": {".py", ".ps1", ".java", ".cmd", ".md"},
