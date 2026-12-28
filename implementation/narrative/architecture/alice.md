@@ -11,7 +11,7 @@ which indexes her documents. Looking Glass's own project documents are in `docs/
 
 **Items.** Realizes A-ALICE-001; implements R-ALICE-001; her saves are M-ALICE-001.
 
-**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs`, `npc.rs` and the check options are over size (#25 to #27).
+**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs` and the check options are over size (#25, #26).
 
 ## Architecture Overview
 
