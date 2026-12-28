@@ -8,7 +8,7 @@ player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Fil
 
 **Items.** Realizes A-GEN-001 and A-EF2-001; implements R-GEN-001 and R-GEN-002, keeping behaviour (R-GEN-003).
 
-**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#2 to #4).
+**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#3 and #4).
 
 ## Architecture Overview
 

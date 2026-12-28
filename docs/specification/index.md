@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.4.1
+spec_version: 0.4.2
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -255,7 +255,7 @@ Alice's profile. Built description: the implementation site's Architecture and G
 
 | | Statement |
 |---|---|
-| P1 | provides: start-up (`src/main.rs`), which sets the working folder and hands the run to Alice's code or to the<br>shared loop |
+| P1 | provides: start-up (`src/main.rs`), which sets the working folder and hands the run to Alice's code or to the<br>shared loop, after the active game's set-up commands; the configured data folder and private settings files<br>(`src/setup.rs`) |
 | P2 | provides: `games::detect`, which names a game's profile from its data, and `games::activate` and `games::active`,<br>which hold the running game's (`src/games/mod.rs`) |
 | P3 | provides: `Profile`, a game's measurements (speeds, body, eye, steps, falls), and `Rules`, the names, values and<br>functions a game adds; each rule left out by a game that doesn't do it |
 | U1 | uses A-GEN-002 — the data a profile is detected from |
@@ -310,7 +310,7 @@ collision and movement page.
 
 #### A-GEN-005 — Audio
 
-Audio is shared; Alice's cases still named in it are counted by the boundary check (#2). See the implementation site's
+Audio is shared and names no game: a game declares what differs as `Rules::sounds`. See the implementation site's
 audio page.
 
 | | Statement |
@@ -517,17 +517,19 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.4.2 | 2026-12-28 | as built (#2): start-up takes set-up commands from the active game; the data folder and settings writes are shared in src/setup.rs; as built (#2): the mixer names no game |
 | 0.4.1 | 2026-12-28 | as built (#20): Alice's everyday checks run in the gate, the slow and windowed ones in its alice stage, known failures are counted |
 | 0.4.0 | 2026-12-28 | New R-GEN-007: Setup covers every game |
 | 0.3.3 | 2026-12-28 | as built (#29): a named data folder that is missing fails the gate, and the engine gets full paths |
-| 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; New R-GEN-005: A game is played from the player's own copy; New R-EF2-003: Elite Force II's menus, controls and settings; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-EF2-001: Elite Force II package; New A-GEN-008: Extractor; New A-GEN-001: Entry point, game profiles and rules; New A-GEN-006: Shared game loop of the Quake III family; New A-GEN-007: Script world and characters; New A-GEN-005: Audio; New A-GEN-002: Game data and format readers; New A-GEN-003: Rendering; New A-ALICE-001: Alice's package; New A-GEN-004: Collision and movement; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
+| 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; New R-GEN-005: A game is played from the player's own copy; New R-EF2-003: Elite Force II's menus, controls and settings; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-EF2-001: Elite Force II package; New A-GEN-008: Extractor; New A-GEN-006: Shared game loop of the Quake III family; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New A-GEN-003: Rendering; New A-ALICE-001: Alice's package; New A-GEN-004: Collision and movement; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.4.1 | 2026-12-28 | as built (#20): Alice's everyday checks run in the gate, the slow and windowed ones in its alice stage, known failures are counted |
 | 0.4.0 | 2026-12-28 | New R-GEN-007: Setup covers every game |
 | 0.3.3 | 2026-12-28 | as built (#29): a named data folder that is missing fails the gate, and the engine gets full paths |
-| 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; New R-GEN-005: A game is played from the player's own copy; New R-EF2-003: Elite Force II's menus, controls and settings; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-EF2-001: Elite Force II package; New A-GEN-008: Extractor; New A-GEN-001: Entry point, game profiles and rules; New A-GEN-006: Shared game loop of the Quake III family; New A-GEN-007: Script world and characters; New A-GEN-005: Audio; New A-GEN-002: Game data and format readers; New A-GEN-003: Rendering; New A-ALICE-001: Alice's package; New A-GEN-004: Collision and movement; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
+| 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; New R-GEN-005: A game is played from the player's own copy; New R-EF2-003: Elite Force II's menus, controls and settings; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-EF2-001: Elite Force II package; New A-GEN-008: Extractor; New A-GEN-006: Shared game loop of the Quake III family; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New A-GEN-003: Rendering; New A-ALICE-001: Alice's package; New A-GEN-004: Collision and movement; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |

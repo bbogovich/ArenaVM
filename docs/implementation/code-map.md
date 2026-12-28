@@ -91,6 +91,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
+| `setup` | `src/setup.rs` | The configured data folder and the writing of private settings files. | — |
 | `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | some Alice cases |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
 | `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | some Alice cases |
@@ -158,6 +159,7 @@ are from each module's own header comment.
 | `loot_art` | Meta Essence uses three authored passes: reflection, coloured filter, swirl. |
 | `magma` (+ `magma/`) | Magma Man combat from supplied clip/cue data. |
 | `menu` (+ `menu/`) | Original archive menu art/layouts, with a small, explicit Rust action router. |
+| `movies` | Plays her movies and checks them (`--movie-check`); the RoQ reader is the shared `movie`. |
 | `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. |
 | `pandemonium` (+ `pandemonium/`) | Reviewed Pandemonium traversal. |
 | `pandemonium_render` | Staged visual checks, separate from the normal-start movement proof. |
@@ -170,7 +172,6 @@ are from each module's own header comment.
 | `powerups` | Reviewed gameplay rules from the locally supplied gameplay DLL and item TIKs. |
 | `progression_check` | Real-data progression gates, weapon switches and secret reward regressions. |
 | `progression_render` | Staged visual fixtures; continuous movement proof lives in the route checks. |
-| `reaction` | Rebuilt residents' reactions, from their declarations. |
 | `recovery` (+ `recovery/`) | Checked local exploration recovery, also retained by the Rust save system. |
 | `registry_check` | Headless `--registry-check` (F1). |
 | `route` (+ `route/`) | Shared live input replay for village/school progression and combat. |
@@ -185,6 +186,7 @@ are from each module's own header comment.
 | `school_return` | The observatory return quest. |
 | `school_return_route` | Input route through the school return visit, with and without skipping scenes. |
 | `school_route` | Normal first-school input route, with live combat and progression. |
+| `sound` | What the mixer is told about her sounds, and what her levels ask of it each frame. |
 | `sounds` | Sound aliases from Alice's global and model sound files. |
 | `sky_performance_check` | Original-data camera pairs and deterministic presentation regressions. |
 | `sky_sequence` | Reviewed presentation commands from original map scripts. |

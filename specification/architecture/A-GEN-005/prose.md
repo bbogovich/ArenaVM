@@ -1,2 +1,2 @@
-Audio is shared; Alice's cases still named in it are counted by the boundary check (#2). See the implementation site's
+Audio is shared and names no game: a game declares what differs as `Rules::sounds`. See the implementation site's
 audio page.

@@ -4,11 +4,11 @@ id | kind | status | version r# | page | title
 ---|---|---|---|---|---
 A-ALICE-001 | architecture | active | 0.3.2 r0 | HOME | Alice's package
 A-EF2-001 | architecture | active | 0.3.2 r0 | HOME | Elite Force II package
-A-GEN-001 | architecture | active | 0.3.2 r0 | HOME | Entry point, game profiles and rules
+A-GEN-001 | architecture | active | 0.4.2 r1 | HOME | Entry point, game profiles and rules
 A-GEN-002 | architecture | active | 0.3.2 r0 | HOME | Game data and format readers
 A-GEN-003 | architecture | active | 0.3.2 r0 | HOME | Rendering
 A-GEN-004 | architecture | active | 0.3.2 r0 | HOME | Collision and movement
-A-GEN-005 | architecture | active | 0.3.2 r0 | HOME | Audio
+A-GEN-005 | architecture | active | 0.4.2 r1 | HOME | Audio
 A-GEN-006 | architecture | active | 0.3.2 r0 | HOME | Shared game loop of the Quake III family
 A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
 A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor

@@ -9,23 +9,29 @@ mixer is Looking Glass's; the arena path uses a subset of it. Plan phases:
 | File | Role |
 |---|---|
 | `src/audio.rs` | `Audio`: playback, level loading (`load`), music cues and moods, positioned effects, speech, movement sounds, menu sounds |
-| `src/audio/world.rs` | Sounds that follow mover clocks (used by Alice's controllers) |
+| `src/audio/world.rs` | The state of sounds that follow mover clocks, filled by Alice's controllers |
 | `src/audio/events.rs` | Sounds from the shared animation-event timeline (Alice) |
 | `src/audio/acoustics.rs` | Obstruction and early reflections |
-| `src/games/alice/reaction.rs` | One non-overlapping voice for Alice's physical reactions |
-| `src/games/alice/checks/audio_check.rs` | Audio regression checks over mounted assets (Alice; attached to `audio.rs` as `audio::regression`) |
+| `src/audio/reaction.rs` | One non-overlapping voice for the player's physical reactions |
+| `src/games/alice/sound.rs` | What Alice declares to the mixer (`SOUNDS`), and what her fights and levels ask of it each frame |
+| `src/games/alice/checks/audio_check.rs` | Audio and mover-clock regression checks over mounted assets (Alice) |
 
 **Items.** Realizes A-GEN-005.
 
-**Known debt.** Shared sound code still names Alice (#2).
+Since issue #2 the mixer names no game. What differs is the game's `audio::Sounds`, declared as
+`Rules::sounds`: whether the level script names the soundtrack, maps that share a soundtrack,
+sounds its archives hold under another name, the effects read with each level, the player
+character's effects and cries (`audio::Body`), and effects and loops that play below their
+recorded level. `Sounds::NONE`, which Elite Force II and the Quake 3 family declare, reads the
+soundtrack from the script and has no body: a footstep, jump, landing or splash queues nothing.
 
 ## Architecture Overview
 
 `Audio::load(assets, map name, map)` resets the mixer for a level and reads its sound
-specification. For games other than Alice, the soundtrack is named in the level script: the
+specification. Where `soundtrack_in_script` is set, the soundtrack is named in the level script: the
 first `soundtrack "<file>"` line in `maps/<map>.scr` gives the `.mus` file whose cues map moods to
 music files. Music starts in the `normal` mood. Door sounds (`sound_move`, `sound_stop` keys) are
-cached at load. The Alice-only effect sets are skipped for other games.
+cached at load, as are the effects the game's `preload` names.
 
 ### Data flow
 

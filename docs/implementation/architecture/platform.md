@@ -8,6 +8,7 @@ only into this module. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.
 | File | Role |
 |---|---|
 | `src/platform/mod.rs` | Working folder and data path at start-up; app-bundle detection; controller state; window size and focus; frame pacing; Caps Lock |
+| `src/setup.rs` | The configured data folder (`private/data-path.txt`), whether it is complete (`Rules::data_ready`) and the replacing write of a private settings file |
 | `src/platform/macos.rs` | Rust side of the Objective-C shim (`extern "C"` declarations) |
 | `macos/shim/lg_platform.m` | Objective-C: GameController pads, display refresh rate, window size in pixels, Option and Caps Lock state, fullscreen changes, window focus |
 | `build.rs` | Compiles the shim with `xcrun clang -fobjc-arc` into `liblg_platform.a`; links GameController, AppKit, Foundation |

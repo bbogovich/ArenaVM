@@ -18,7 +18,7 @@ it realizes; the entry point and profiles are A-GEN-001.
 ```mermaid
 flowchart TD
     M["main() → run()<br/>src/main.rs<br/>(ARENAVM_BACKGROUND;<br/>@ drive path made absolute)"] --> P["platform::init_working_dir()<br/>app bundle? set working folder, data path"]
-    P --> S{"data_setup::command()<br/>setup-helper commands?"}
+    P --> S{"rules.setup_command()<br/>setup-helper commands?"}
     S -->|handled| X["exit"]
     S -->|no| A{"arena::command()<br/>src/arena/mod.rs"}
     A -->|"unknown flag, no data,<br/>or data unreadable"| L["Looking Glass option parser<br/>and loop (Alice)"]

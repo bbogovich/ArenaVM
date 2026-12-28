@@ -20,7 +20,7 @@ controllers that read the original data (maps, models, animations, map scripts a
 not interpret Alice's scripts. That is the opposite of the arena path, which runs a game's own
 scripts. The two coexist in one binary:
 
-- `src/main.rs` tries the data setup commands, then `arena::command()`. For Alice data the latter
+- `src/main.rs` tries the active game's set-up commands (`Rules::setup_command`, hers), then `arena::command()`. For Alice data the latter
   returns `false` (unless `--extract` was asked for), and `games::alice::run`, Looking Glass's
   option parser and loop, takes over.
 - `games::active()` returns the Alice profile whenever nothing activated another, so the shared
@@ -68,9 +68,10 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …) |
 | Player | `character.rs`, `camera.rs`; shared: `src/movement.rs`, `src/traversal.rs`, `src/ledge.rs`, `src/rope.rs`, `src/water.rs` |
 | Combat and enemies | `combat.rs`, `weapons.rs` and `weapons/`, `npc.rs` and `npc/`, per-enemy modules (`ant.rs`, `cards.rs`, `chess.rs`, `magma.rs`, …) |
-| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); shared: `src/movie.rs` |
+| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader) |
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
-| Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/` |
+| Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
+| Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/`; shared: `src/setup.rs` |
 | Checks of Alice's data that need a shared module's private parts | `checks/`, attached to that module with `#[path]` |
 
 The full module list is in the [code map](../code-map.md#inherited-alice-and-looking-glass-modules).
@@ -91,7 +92,7 @@ Each is gated so Alice takes its original path:
 | More than two fog volumes | `environment.rs` | Same |
 | Full model detail | `tan.rs` | Same |
 | Body height, speeds, crouch, ladders, jump | `collision.rs`, `movement.rs` | Profile values (Alice's equal its old constants; `ladder` is `None` for Alice) |
-| Soundtrack from the level script | `audio.rs` | Same |
+| Soundtrack from the level script | `audio.rs` | `Rules::sounds` (hers says no) |
 
 ## Key Symbols
 

@@ -2,13 +2,14 @@
 id: A-GEN-005
 title: Audio
 status: active
-version: 0.3.2
-rev: 0
+version: 0.4.2
+rev: 1
 page: HOME
 slot: architecture
 order: 50
-hash: dabce96c0b12
+hash: 22fcb002e25e
 reverse_engineered: true
+refs: [A-GEN-002, A-GEN-004]
 ---
 
 P1: provides: playback of sounds, music, speech and loops from the game's archives, placed in the world
