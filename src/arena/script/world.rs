@@ -80,8 +80,8 @@ pub struct Ent {
     pub(super) inside: bool,
     /// Who last set this trigger off (`getlastactivatingentity`).
     pub(super) activator: Option<usize>,
-    pub(super) vars: BTreeMap<String, Value>,
-    pub(super) keys: BTreeMap<String, String>,
+    pub(crate) vars: BTreeMap<String, Value>,
+    pub(crate) keys: BTreeMap<String, String>,
     pub(super) move_time: f32,
     /// A move asked for and not yet started: the offset, and the turn as pitch, yaw and roll
     /// in degrees added to the entity's own angles.
@@ -397,6 +397,8 @@ pub struct World {
     pub broken: std::collections::BTreeSet<String>,
     pub deaths: Vec<(usize, Option<String>)>,
     pub arsenal: super::arsenal::Arsenal,
+    /// What a game with weapons of its own kind keeps (`Rules::arms`).
+    pub arms: super::arms::Stock,
     pub objectives: super::objectives::Objectives,
     pub flying: Vec<super::arsenal::Flying>,
     /// Noises not yet heard, when each who fires may next be heard, and what keeps noise out.
@@ -790,7 +792,7 @@ impl World {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
     }
-    pub(super) fn all_named(&self, name: &str) -> Vec<usize> {
+    pub(crate) fn all_named(&self, name: &str) -> Vec<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name
             .get(&key)
@@ -1304,6 +1306,9 @@ impl World {
         self.firing.pop();
     }
     fn fire_one(&mut self, id: usize) {
+        if self.rules.arms.is_some_and(|arms| (arms.fired)(self, id)) {
+            return;
+        }
         let e = &self.ents[id];
         let thread = e.thread.clone();
         let target = e.target.clone();

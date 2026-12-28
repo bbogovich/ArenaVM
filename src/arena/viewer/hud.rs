@@ -107,6 +107,10 @@ impl Game {
                 draw_line(cx, cy - 7., cx, cy - 3., 1., WHITE);
                 draw_line(cx, cy + 3., cx, cy + 7., 1., WHITE);
             }
+            if let Some(arms) = self.level.world.rules.arms.filter(|_| !self.ui.open()) {
+                let pictures = (arms.display)(&self.level.world);
+                self.ui.draw_pictures(&mut self.assets, &pictures);
+            }
             let screens = self.level.world.rules.screens;
             let wanted = screens.weapons.and_then(|start| {
                 let ammo = &self.level.world.arsenal.weapon()?.modes[0].ammo;

@@ -102,6 +102,9 @@ pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     }
     let (eye, _) = level.arrival;
     level.player = Player::spawn(&level.scene.world, eye);
+    if let Some(arms) = level.world.rules.arms {
+        (arms.start)(&mut level.world, assets);
+    }
     seed_random(&mut level);
     dress_new_bodies(&mut level, assets);
     // Stood up for the first picture, but with no thoughts yet: the level's script says who is a
@@ -132,6 +135,11 @@ impl Carry {
     pub(super) fn apply(self, world: &mut World) {
         world.player_health = self.health.max(1.);
         world.arsenal.armor = self.armor;
+        // What a game gives one who brings nothing isn't for one who brings something.
+        if world.rules.arms.is_some() {
+            world.arsenal.weapons.clear();
+            world.arsenal.ammo.clear();
+        }
         // What the new level's script already gave stays, on top of what's carried.
         let given = std::mem::replace(&mut world.arsenal.weapons, self.weapons);
         for weapon in given {

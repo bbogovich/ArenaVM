@@ -1,9 +1,13 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
-//! explored; its models, level scripts and rules are not run yet, so it declares only its keys
-//! and where its maps begin.
+//! explored with the game's weapons in hand; its level scripts and characters are not run yet. It
+//! declares its keys, where its maps begin, and its weapons, items and display.
 pub mod controls;
+pub mod display;
+pub mod items;
 pub mod start;
+pub mod weapons;
 use super::{GameId, Profile, Rules, QUAKE3_LANDING};
+use crate::arena::script::arms::Arms;
 use crate::assets::Assets;
 
 /// What the engine has to know about it. The figures are the single-player game's own, read from
@@ -11,9 +15,22 @@ use crate::assets::Assets;
 /// damage, which is assumed to be the stock format's.
 pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label: "EF data", walk_speed: 126., run_speed: 250., crouch_speed: 125., jump_speed: 225., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 40., half_width: 12., round_body: false, eye: 52., crouched_eye: 36., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &RULES };
 
-/// Its keys, and where a map opened from the list begins: what the shared code does without a rule
+/// Its keys, where a map opened from the list begins, and its weapons: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), ..Rules::NONE };
+
+/// Its weapons, items and display.
+pub const ARMS: Arms = Arms {
+    trigger: ["+attack", "+altattack"],
+    commands: controls::WEAPONS,
+    weapon: weapons::weapon,
+    start: weapons::start,
+    fire: weapons::fire,
+    tick: weapons::tick,
+    command: weapons::command,
+    fired: items::fired,
+    display: display::pictures,
+};
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {
