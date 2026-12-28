@@ -7,6 +7,10 @@ including up through a lift that is a cage taller than its floor. Since `3947729
 carried by the same test, and since `be65fb2` a lift's call volume waits for the characters it
 names: see [characters on lifts](characters-on-lifts.md).
 
+Since `6f281c8` riders come down onto a platform as it rises or falls, and walls hold them back
+([platforms](platforms.md)). Since `0d96085` lifts built of many short moves keep time at low frame
+rates.
+
 ## How
 
 1. Before the script and world step, the game loop records where every solid, visible script

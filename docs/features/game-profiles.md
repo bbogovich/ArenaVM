@@ -6,6 +6,13 @@ The engine knows which game the player's data is and applies that game's body si
 crouch and falling damage. A profile holds only what differs between games as an engine sees
 them, never levels, story or characters.
 
+Since `bb6d158` each game's code is in its own folder: `src/games/alice/` and `src/games/ef2/`,
+with `src/games/mod.rs` choosing. Elite Force II's own rules (its profile, step heights, default
+controls, the Borg's adaptive armour and the file names its data doesn't give) are in
+`src/games/ef2/` (`4ea464e`); `src/arena/` names no level or character. The profile also gained
+`half_width`, `round_body`, `crouched_eye`, `grabs_ledges`, `one_sided` and more
+([player body](player-body.md)).
+
 ## How
 
 `games::detect` reads the first `maps/*.bsp` in the data and picks a profile from its magic:
@@ -33,7 +40,8 @@ table of values on [game profiles](../architecture/game-profiles.md#the-profiles
   constants, so the inherited code behaves exactly as before without knowing profiles exist.
 - **Engine, not game.** The plan's ground rule: a profile holds engine differences only.
 - **Values with their source.** EF2's speeds and jump are from the game's `game.cfg`; its body
-  heights (92 standing, 54 crouched) and falling damage are **assumed** and marked so in the
+  heights (since `b143f54` 96 standing and 49 crouched, from the game; before, 92 and 54 were
+  assumed) and falling damage are **assumed** and marked so in the
   code and in `ARENAVM.md`. Its eye is 85 since `2fc2c6c`: the default of the game DLL's
   `sv_defaultviewheight` (`gamex86.dll` `0x10539a14`, read statically; 88 was assumed before).
 

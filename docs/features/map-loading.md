@@ -6,6 +6,9 @@ Every one of Elite Force II's 85 maps loads and draws from the raw contents of t
 discs: geometry, curved patches, terrain, lightmaps, materials, DDS textures, inline models (doors,
 lifts, triggers) where the map puts them, and placed models.
 
+Since `8a9744c` all 104 maps of the first Elite Force (GOG release) load and draw, sky boxes
+included, and the gate checks them. They are viewable; only part of that game is played.
+
 ## How
 
 1. `Assets::open` finds every `base` folder with `.pk3` files under the given folder (both discs),

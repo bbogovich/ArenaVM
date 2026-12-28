@@ -11,6 +11,8 @@ fall, and every other physics variable is ignored.
 Before, `physicsvar` was an unknown command, so the Dallas kept full gravity (800) and its
 low-gravity jumps could not be made: the jump over the turbolift shaft is 200 units up and across.
 
+Gravity paths, which pull the player, are a separate thing ([gravity paths](gravity-paths.md)).
+
 ## How
 
 1. **The command.** `physicsvar` in `Binding::command` (`src/arena/script/world.rs`) checks its

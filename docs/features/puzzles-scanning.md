@@ -25,6 +25,14 @@ scans, with its scan clips and sounds (**inferred**, not traced in the data); be
 solved it with nothing in hand moving or heard ([clip sounds and the tricorder's
 scan](clip-sounds.md)).
 
+Since `74d477e` the tricorder's minigames (wave matching, power routing, keypads) run from the
+game's own scripts and screens, played with the mouse while the level goes on. With "Play the
+tricorder's puzzles" off in Game Options (`ARENAVM_PUZZLES=0`; the default for a drive) holding
+solves them. One of each kind has been solved in the real loop by a drive pressing its buttons;
+the others, the time limits and a controller haven't been tried. Saving waits until the puzzle is
+over. Since `172a12e` a generator that puts up no puzzle on Easy (`m7l1b`,
+`becomeModBarInSkill`) is solved by holding the tricorder on it for 2 seconds.
+
 ## How
 
 1. **Puzzle keys.** `puzzleobject_itemtouse`, `_timetouse`, `_solvedthread`, `_itemusedthread`,
@@ -48,8 +56,8 @@ scan](clip-sounds.md)).
    thread. It goes on while Use is held or the scan stays on it; letting go runs the canceled
    thread. After `puzzleobject_timetouse` (3 s if none) it is marked done and the solved thread
    runs. The progress bar shows unless the puzzle's timer screen is `emptyhud`
-   (`World::puzzle_shows_timer`). A minigame the original runs (`tri_keypad`, `tri_route`,
-   `tri_mod`) is solved by the hold all the same.
+   (`World::puzzle_shows_timer`). A minigame (`tri_keypad`, `tri_route`, `tri_mod`) has no such
+   time: see below.
 5. **A minigame's own end.** `puzzleobject_solved` marks the puzzle done and runs its solved
    thread; `puzzleobject_failed` and `puzzleobject_canceled` run theirs. Each ends the hold in
    progress.

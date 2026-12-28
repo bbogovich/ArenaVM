@@ -8,13 +8,13 @@ never run; `DLL_TASKS.md` T-03). A character sees another when all of these hold
 | Test | Rule | DLL |
 |---|---|---|
 | Range | Within 1536 units (before: 1500, assumed), or the character's `visiondistance` from its definition or its archetype in `gameplay.gdb`; no further than the level's far plane when the script sets one (`$world.farplane`) | Sensory constructor `0x10119edc` |
-| Field of view | Within 75 degrees either side of the way its body faces (150 in all), measured flat | The same constructor; view test `0x101195ac` |
+| Field of view | The character's `fov` from its data since `6423114` (most enemies see all round; Romulan guards 75 to 120 degrees), otherwise 150 in all; measured flat from the way its body faces | The same constructor; view test `0x101195ac` |
 | A clear line | From its eyes to the target's middle, or failing that to the target's top | `CanSeeEntity` `0x1011976c` traces the two in turn |
 | Rechecked | What it saw of each character holds for 0.2 to 0.3 s before it looks again | Read in the DLL's sight conditions |
 
 Before, a character saw anything within 1500 units with a clear line, whichever way it faced, and
-looked again every time it asked. Now a character no longer notices a player behind it, so
-sneaking up works as in the original.
+looked again every time it asked. A character whose data gives a narrow field no longer notices
+a player behind it, so sneaking up on it works.
 
 Sight is used to pick an enemy (every 0.5 s) and by the state-machine conditions `CAN_SEE_ENEMY`,
 `CAN_SEE_PLAYER`, `CAN_SHOOT_ENEMY`, `CAN_ATTACK_ENEMY` and `ALLOWED_TO_MELEE_ENEMY`. The shot tests
@@ -41,7 +41,8 @@ Since `eaeb098` two more parts of seeing follow the DLL ([named actor flags](act
    (`SIGHT_RECHECK`).
 3. **`in_view`.** Origin to origin: no further than `Brain::vision`, capped by `World::farplane`
    when it is set; then `in_field(facing, direction)` takes the flat direction to the target and
-   compares it with the character's facing against the cosine of `HALF_FOV` (75 degrees).
+   compares it with the character's facing against half of its field of view (`FOV` in `brain.rs`
+   is the default).
 4. **`line_clear`.** `shot_sweep` from 56 units over the character's origin (`HEIGHT`) to 40
    units over the target's origin (`TARGET_MIDDLE`), and if that is blocked to 76 units
    (`TARGET_TOP`); either clear line is enough. Clip brushes that aren't solid don't block it
@@ -57,7 +58,7 @@ flowchart TD
     L["look_round every 0.5 s,<br/>or a condition: CAN_SEE_ENEMY, CAN_SEE_PLAYER…"] --> S["Context::sees(other)"]
     S --> C{"Brain::sight holds an answer<br/>not yet 0.2–0.3 s old?"}
     C -->|yes| A["that answer"]
-    C -->|no| V["in_view: within vision<br/>(and the far plane), ±75° flat"]
+    C -->|no| V["in_view: within vision<br/>(and the far plane), within its fov, flat"]
     V -->|no| N["not seen; kept 0.2–0.3 s"]
     V -->|yes| T["line_clear: eyes to the middle,<br/>else to the top (shot_sweep)"]
     T --> K["seen or not; kept 0.2–0.3 s"]
@@ -68,16 +69,15 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/brain.rs` | `VISION` (1536), `HALF_FOV` (75), `TARGET_MIDDLE` (40), `TARGET_TOP` (76), `SIGHT_RECHECK` (0.2, 0.3), `LOOK`; `Context::sees`, `in_view`, `line_clear`, `look_round`, `is_enemy_of_mine`; `in_field`; `Brain::sight`; `CONE_YAW` (5), `PLAYER_CONE_DISTANCE` (128), `Context::cone_of_fire`, `in_cone`; the conditions in `Context::condition`; tests `the_field_of_view_is_75_degrees_either_side_flat`, `the_cone_of_fire_is_five_degrees_either_side_within_its_range`, and the sight cases in the state-machine test (behind it, 79 degrees out, too far) |
+| `src/arena/script/brain.rs` | `VISION` (1536), `FOV`, `TARGET_MIDDLE` (40), `TARGET_TOP` (76), `SIGHT_RECHECK` (0.2, 0.3), `LOOK`; `Context::sees`, `in_view`, `line_clear`, `look_round`, `is_enemy_of_mine`; `in_field`; `Brain::sight`; `CONE_YAW` (5), `PLAYER_CONE_DISTANCE` (128), `Context::cone_of_fire`, `in_cone`; the conditions in `Context::condition`; tests `the_field_of_view_is_75_degrees_either_side_flat`, `the_cone_of_fire_is_five_degrees_either_side_within_its_range`, and the sight cases in the state-machine test (behind it, 79 degrees out, too far) |
 | `src/arena/actors/mod.rs` | `Actor::cone_distance`, `CONE_DISTANCE` (128), `Actor::flag` |
 | `src/arena/script/savestate.rs` | `ActorState::cone_distance` (128 for older saves) |
 
 ## Why
 
-- **The DLL gives the figures.** EF2's data has a `fov` in `gameplay.gdb` and `visiondistance` in
-  definitions, but not how sight uses them; the sensory code in the DLL holds the 150-degree field,
-  the 1536 range, the two traces and the recheck time (`DLL_TASKS.md`, `DLL_GAP_ANALYSIS.md` on
-  the code branch). The database's own `fov` figures are still not read.
+- **The DLL gives the figures.** The sensory code in the DLL holds the 150-degree default, the
+  1536 range, the two traces and the recheck time (`DLL_TASKS.md`, `DLL_GAP_ANALYSIS.md` on the
+  code branch). Each character's own `fov` figure replaces the default since `6423114`.
 - **The body's facing, not the head's.** The DLL measures from the eye's tag; ArenaVM uses the
   body's facing, taken to be close enough (**assumed**, `DLL_TASKS.md` T-03).
 - **Where a target is looked at.** The middle and the top are 40 and 76 units over the target's
@@ -95,10 +95,9 @@ flowchart TD
 | Unit test `the_field_of_view_is_75_degrees_either_side_flat` (`brain.rs`) | Pass: 71.6 degrees off is seen, 76 isn't, nor behind |
 | Unit test `the_cone_of_fire_is_five_degrees_either_side_within_its_range` (`brain.rs`) | Pass: 4 degrees off is in, 6 isn't; past the range isn't; a longer range set by the definition works; across 0 and 360 |
 | The state-machine sight test (`brain.rs`) | An enemy behind the character, 79 degrees to its side, or 1600 units away is not noticed |
-| Walk up behind an enemy in any level (not recorded as run) | It doesn't notice the player until the player comes within its field of view |
+| Walk up behind an enemy with a narrow field of view (not recorded as run) | It doesn't notice the player until the player comes within its field of view |
 | `scripts/check.sh` | Should pass; `2fc2c6c` and `eaeb098` record unit tests and real-loop checks, not a gate run |
 
 `eaeb098` was checked by the `m1l1a` drive still reaching `m1l1b`; `2fc2c6c` names no run of sight
-in the real loop beyond `m1l1a`'s lift scene. Known gaps: noise (`NOISE_HEARD`) isn't modelled;
-the database's `fov` isn't read; the trace isn't the DLL's own mask (`0x40019`) but ArenaVM's shot
+in the real loop beyond `m1l1a`'s lift scene. Hearing is separate ([hearing and alarms](noise-alarms.md)). Known gaps: the trace isn't the DLL's own mask (`0x40019`) but ArenaVM's shot
 sweep. See [actors](../architecture/actors.md#state-machines).

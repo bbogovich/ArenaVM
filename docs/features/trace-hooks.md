@@ -15,6 +15,12 @@ to standard output; none changes the game. The full list of hooks is in
 | `ARENAVM_TRACE_FEET=1` | extended in `5e4bff7` | The `feet` line ends ` frozen` while a scene freezes the player, or ` immobile` while the arsenal holds them; with a drive, `drive: held up at <where>: <names>` (what is solid just ahead, from `World::solid_at`) when a `go` step starts trying to get unstuck |
 | `ARENAVM_DRIVE` | `2bf6b77` | When the player dies, `drive <time> <map> the player died during [<n>] <step>`, and the drive ends, so the run ends instead of waiting on the mission-failure screen |
 
+Later hooks: `ARENAVM_TRACE_HURT` (each harm to the player and who did it; `=all` for everyone),
+`ARENAVM_TRACE_WALK` (what holds up a walker), `ARENAVM_TRACE_THINGS` (where things with a name
+are and face), `ARENAVM_TRACE_FIRES`, `ARENAVM_TRACE_TALK`, `ARENAVM_TRACE_FX`,
+`ARENAVM_TRACE_NOISE`, `ARENAVM_TRACE_QUAKE` and `ARENAVM_TRACE_SWING`. `ARENAVM_SEED` fixes the
+random numbers for a check.
+
 ## How
 
 1. **Actors.** `run` (`src/arena/viewer.rs`) reads `ARENAVM_TRACE_ACTORS` as seconds and, when

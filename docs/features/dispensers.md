@@ -9,6 +9,8 @@ itself while no one is using it. Since `e26a6f3` energy terminals (`dispenser_ty
 the ammunition pool they name; before, every terminal that wasn't an armour terminal healed, so
 the game's 14 energy terminals gave health instead.
 
+Since `7820b11` a spawner given a model stays a spawner, so mission 11's ammunition beams in.
+
 ## How
 
 1. When a level's cast is placed (`acting::place_cast`), each entity's TIKI is read once by

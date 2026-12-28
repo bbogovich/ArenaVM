@@ -48,6 +48,13 @@ in `46c4db7`). None of them was on a drive's route.
 In the same walk after the fixes, Chang never came within 30 units of the player (528 of 1307
 frames before), and no sampled frame played a moving clip without moving (60 of 274 before).
 
+Since later commits walkers also: use the body width their route was found for (`a5da6de`; before,
+at a tight corner the same route was given again and again); take a way round things that stand
+until broken (`3e88eb0`); stop at patrol nodes with a `wait` or a clip and `waitforanim`, and
+look 512 for their first node (`693d296`); and `MoveRandomDirection` and `BackAwayFromEnemy` read
+their mode and repeat flags and end 16 units short of what is clear (`693d296`, `b77ff80`). See
+[character decisions](decision-rules.md) and [dodging](dodging-blocking.md).
+
 ## How
 
 1. **Personal space.** `crowds(from, to, player)` (`src/arena/script/acting.rs`) says whether a

@@ -4,11 +4,14 @@
 
 Doors (`func_door`) slide as their map keys say: direction from `angle`, travel from the size
 less `lip` (8 by default), `speed` (100 by default), sounds, and how long they stay open. They
-open when Use is pressed near them (96 units), when a script asks, or, with `spawnflags` bit 64,
-as someone comes near (**inferred**). A door blocked by the player stops. Since 0.9.3's commits:
+open when a script or a panel fires them, when Use is pressed near them if they have neither
+`spawnflags` 64 nor 128 (since `ecc82b8`; some 200 doors have a panel or script instead, and a
+128 door only sounds locked), or, with bit 64, as someone comes near (**inferred**). A door blocked by the player stops. Since 0.9.3's commits:
 
 - **Toggle doors** (`4fb4bb2`). A door with `spawnflags` bit 32 stays open until a script closes
-  it; others close after their `wait` (3 s without one). Bit 32 is **inferred**: every door a
+  it, or since `4c6e449` until it is fired again (a door with bit 32 or 1 closes when fired while
+  open, `0x101c2316`); others close after their `wait` (3 s without one), which starts over when
+  they are opened again meanwhile (`f0e9d43`, `0x101c11b8`). Bit 32 is **inferred**: every door a
   level script both opens and closes carries it (`m3l1a`'s airlock and cargo bay doors, `m3l1b`'s
   turbolift, `m6l0`'s transporter room).
 - **Brushes start as their map keys say** (`4fb4bb2`). A brush entity's `notsolid` and `hide` keys
@@ -16,7 +19,12 @@ as someone comes near (**inferred**). A door blocked by the player stops. Since 
   brushes start hidden and 6 not solid.
 - **Leaves open together** (`7eb72a5`). Firing a `func_door` opens every `func_door` with the same
   name, so a door of two leaves opens whole. A leaf with `spawnflags` bit 4 opens alone (**assumed**,
-  after Quake's "don't link").
+  after Quake's "don't link"). Since `e045c47` doors whose closed shapes touch also open and
+  close together, unless either has that bit (the bit's meaning is **inferred**).
+- **Scripts set them** (`1d6c61c`). `wait` sets how long a door stays open (-1: for good) and
+  `noise` the sound it makes when used. Kept in saves. A door a script removes or makes notsolid
+  stops blocking the way (`7820b11`).
+- **Curved parts are solid** (`ecc82b8`), so a barred gate stops the player.
 - **Doors with an origin brush open on approach** (`ad05f01`). A door whose model has an origin
   brush keeps its BSP bounds about that origin, so its "someone near" box sat at the world's
   centre and the door never opened (`m4l1a`'s `jimmyjuicer`, the door at x -880). Door bounds now

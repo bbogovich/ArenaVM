@@ -15,6 +15,12 @@ aimed at (`m4l1a`'s barricade Attrexian, whose death the next scene waits for); 
 supply hurts the player in growing steps when it runs out, then kills them). Before, none of the
 three was a command, so the barricade scene waited for good and the player lived on with no air.
 
+Since `510dc08` a group's death thread belongs to the group, not each member (`0x100bb4a0`);
+before, `m11l3a`'s steam vents never went out. Script objects lose health only after
+`handlesdamage` and are never removed at none by the engine (**assumed**, `31f90b6`); `nodamage`,
+`takedamage` and `notouch` work (`8d28cd0`). A spawner does not fire its target, and
+`func_spawnoutofsight` does nothing while the player can see its spot (`aac0f18`).
+
 ## How
 
 1. **Kept as keys.** `killthread`, `setgroupid` and `groupdeaththread` from a script are stored as

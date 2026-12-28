@@ -22,6 +22,10 @@ Before, the hands played only `raise`, one firing clip per shot and `reload_norm
 weapons changed at once, held-fire weapons restarted their clip on every shot, the tricorder never
 moved (it has no firing mode), and `exit` events went off only when a clip reached its end.
 
+Since `25bc975` scripts can put weapons away, lock the choice and hand one over
+(`putawayweapon`, `deactivateweapon`, `disableuseweapon`, `giveweapon`); put away and locked are
+saved.
+
 ## How
 
 1. **Reading the weapon.** `read_weapon` now reads `MODE3` as well as `MODE1` and `MODE2`
@@ -114,7 +118,7 @@ rifle `fire1` → `reload_normal` on an empty clip → `fire1` → `putaway` at 
 `raise` → `fire` → `fire_idle`. The clip-event tests in `src/arena/actors/mod.rs` were updated for
 `ClipEvent::block`; there is no unit test of the hands.
 
-Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): how long a charge was held doesn't change the shot;
+Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): (since `544a3a9` a charge changes the shot, [projectiles](projectiles.md);)
 no spread patterns or knockback; the rare idle clips (`changeidle`) aren't played. Since
 `cda5733` the hands' `setzoomstage` and `endzoom` events step and end the sniper rifle's zoom
 ([aim and zoom](aim-zoom.md)), and holstering plays `putaway` and later `raise`

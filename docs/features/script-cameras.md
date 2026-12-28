@@ -8,6 +8,9 @@ the script, with letterbox bars and screen fades. Since `4650e3f` a scene is fra
 the game's 4:3 screen: a wider window keeps the 4:3 height and shows more at the sides, so
 nothing is cropped top and bottom.
 
+Since `5bbe7ac` and `2f4c03d` scene cameras tilt, take each path node's field of view and target,
+and move on the game's B-spline ([paths and path cameras](paths-and-cameras.md)).
+
 ## How
 
 1. **Cueing.** `cuecamera <camera>` makes a camera entity the active view

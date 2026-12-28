@@ -24,6 +24,9 @@ found while driving `m4l1a-attrexian_station` and hand-testing `m1l1a-borg_spher
   a move now misses the face. In the drive, 8 of 8 runs passed the first falling grate after the
   fix; about 1 in 3 had stalled before.
 
+Since `636c87b` a scripted `moveclip` brush no longer counts as a player clip, so characters stand
+on it; shots and curves are on [what stops a body or a shot](solidity.md).
+
 ## How
 
 1. **Two masks.** `collision::World` keeps, for each hull, what stopped it (`blocks`: solid,

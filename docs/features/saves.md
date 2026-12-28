@@ -9,6 +9,11 @@ save also holds the levels kept to come back to ([levels kept across level
 changes](kept-levels.md)) and the threads waiting to start, and a check can start from a save
 (`ARENAVM_LOAD`) or make one from a drive (`save <name>`).
 
+Later commits save more: followed paths and unfinished scripted moves (`73b7b3e`), door `wait` and
+`noise` (`1d6c61c`), damage modifiers (`d0652fc`), what characters have said (`d3a2029`), parted
+path nodes (`ace958a`) and attached parts (`18e0295`). A loaded game reseeds its random numbers
+(`ca01284`, **assumed** to count as a start).
+
 ## How
 
 - **Saving** (`write_save` → `savestate::capture` → `savestate::write`): the player, the

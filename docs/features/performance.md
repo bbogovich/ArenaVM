@@ -41,6 +41,11 @@ own draw call, and its vertices are still rewritten on the CPU every frame. View
 thousand draw calls (parts of secret1) run near 40 fps at Retina resolution; training3 runs
 near 90.
 
+Two later fixes matter to speed: since `4f1812b` each leaf's surfaces are read the right way round
+(`m1l1b` takes about 30% less processor time), and since `7dd2e77` only multisampled render
+targets are resolved, which ends the slowdown with viewscreens in view ([viewscreens](viewscreens.md)).
+Since `7bdbadc` route searches remember node pairs with no way between them.
+
 ## How
 
 1. **Counting.** `draw_batch` adds one to `DrawStats::draws` for each layer it draws itself and

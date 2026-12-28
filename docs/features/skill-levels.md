@@ -9,6 +9,8 @@ Easy 0.5 to Very Hard 6 (Normal 1). Falls aren't scaled (**assumed**: the data d
 that read the setting (`getcvarfloat "skill"`, in two later levels) now get it; nothing else in
 the data names a skill effect.
 
+Since `172a12e` `m7l1b`'s generator can be worked on Easy, where its script puts up no puzzle.
+
 ## How
 
 1. **The setting.** `skill` is one of the menus' settings (`Settings`), with a default of `1`

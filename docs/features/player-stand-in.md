@@ -12,9 +12,10 @@ its lines weren't spoken and cameras that watch it stayed put.
 | Piece | What happens |
 |---|---|
 | `fakeplayer` | Any earlier stand-in is removed. A character is made at the player's feet, turned to the player's aim, solid, wearing the player's model, or `models/char/munro.tik` when the player has none (**assumed**; the scripts set the stand-in's model straight after). Its AI is off |
-| `removefakeplayer` | Every entity named `fakeplayer` is removed and made not solid |
+| `removefakeplayer` | The player takes its place (since `2833d03`), and every entity named `fakeplayer` is removed and made not solid |
 | `model <path>` on a character | It wears the new body where it stands, keeping its name and whether its AI is on (the scripts give the stand-in its model this way) |
-| The real player | Not hidden: ArenaVM doesn't draw the player's body in first person, so there is nothing to hide |
+| The real player | Not hidden: ArenaVM doesn't draw the player's body in first person. Since `7820b11` nobody can hurt the player while a stand-in plays their part (`0x10299db4`) |
+| Where the player ends up | Since `2833d03` `removefakeplayer` puts the player where the stand-in stands, facing as it does (`0x1029a1c4`); before, `m11l3b`'s opening left the player on a bridge that falls into the lava |
 
 The stand-in takes the usual character commands (`warpto`, `anim`, `walkto`, `turntoangle`,
 `playdialog` and the rest) and rides lifts like any character. Cutscenes in seven levels use it
@@ -39,7 +40,8 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs` | `PLAYER_STAND_IN_MODEL` (assumed), `make_player_stand_in`, `remove_player_stand_in`, `change_body` |
+| `src/arena/script/acting.rs` | `make_player_stand_in`, `remove_player_stand_in`, `change_body` |
+| `src/games/ef2/mod.rs` | `PLAYER_STAND_IN_MODEL` (assumed) |
 | `src/arena/script/world.rs` | `fakeplayer`, `removefakeplayer` in `Binding::command` and `model` in `Binding::method`; both commands no longer in `LATER`; `World::all_named` |
 
 ## Why
@@ -60,5 +62,6 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 | `--arena-script-check` | `fakeplayer` and `removefakeplayer` no longer counted as deferred |
 | `scripts/check.sh` | Should pass; `2fc2c6c` records no gate run |
 
-There is no unit test of the stand-in. Known gaps: only `m1l1a`'s scene is recorded as checked. See
+Unit tests `nobody_can_hurt_the_player_while_a_stand_in_plays_their_part` and
+`the_player_takes_the_place_of_the_stand_in_as_it_goes` (`acting.rs`) cover the later two rules. Known gaps: only `m1l1a`'s scene is recorded as checked. See
 [level scripts](../architecture/level-scripts.md) and [characters on lifts](characters-on-lifts.md).

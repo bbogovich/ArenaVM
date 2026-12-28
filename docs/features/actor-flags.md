@@ -84,5 +84,6 @@ crippled stages can now be reached through its script's `disable` and `cripple`;
 | `scripts/check.sh` | Should pass; `eaeb098` records unit tests and the drive, not a gate run |
 
 Known gaps: `OTHER_DIED` isn't shown by a recorded run; the boss's disabled stages aren't played;
-`NOISE_HEARD` (actor flag 0 in the DLL) and the other alarm and hibernation behaviours aren't done
-(DLL task T-30). See [actors](../architecture/actors.md#state-machines).
+Hearing, alarms and hibernation came later (`0bac2d0`, [hearing and alarms](noise-alarms.md)).
+`setactorflag immortal` and `pushable` reach their fields; since `84cc355` `immortal` stops health
+at 1 rather than stopping harm (`nodamage` and `god` still stop it). See [actors](../architecture/actors.md#state-machines).

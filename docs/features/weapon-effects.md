@@ -12,6 +12,9 @@ weapon clips, the emitters weapons and projectiles set up, and explosions' spawn
 A line is still drawn for a character's shot whose weapon shows nothing, and a ball for a
 projectile whose definition shows nothing in flight.
 
+Since `d43a6b2` a temporary model with a definition is drawn as its mesh and tumbles, not as a
+flat square, and scripted and map effects run too ([script and map effects](effects.md)).
+
 ## How
 
 1. **Reading the blocks.** In a definition, a `( ... )` block after an event or an emitter holds
@@ -34,7 +37,8 @@ projectile whose definition shows nothing in flight.
     | `tagtraceimpactspawn` | Sprites where the shot ended (`shot_end`), 1.5 units off the surface, facing out of it, if it hit what `hitworld`/`hitentities` allow |
     | `tagbeamspawn` | A beam from the tag to where the shot ended, for the spawn's life |
     | `emitteron`, `emitteroff` | Switches the owner's emitter of that name, setting up its emitters on first use |
-    | `tagdlight`, `origindlight`, `originbeamspawn`, `swipeon`, `swipeoff` | Accepted; nothing drawn |
+    | `tagdlight`, `originbeamspawn` | Since `c2e4fb5` a muzzle flash lights what is near ([lights](lights.md)); since `9ba4c2a` `originbeamspawn` throws beams |
+    | `origindlight`, `swipeon`, `swipeoff` | Accepted; nothing drawn |
 
     `apply_event` runs for every skeletal model's clips, so these events on a character's or
     prop's own clips reach `fx::clip_event` too, not only the hands'. `ARENAVM.md` at first

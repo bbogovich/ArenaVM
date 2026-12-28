@@ -13,6 +13,10 @@ its holder's opacity in the fades list, but an entity is hidden only when its ow
 0.05, and the weapon had none of its own. It now takes its holder's opacity each frame and is
 removed with its holder ([AI movement](ai-movement.md)).
 
+Since `9d2d7e5` the times, shader, sparkle and sound of `displayeffect` come from the gameplay
+database (`TransportIn`, `TransportOut`, `FadeIn`, `FadeOut`); before, the two fades did nothing.
+The character can still move while it beams.
+
 ## How
 
 1. **Choosing the shader.** The game's `fx.shader` has `transport`, `transport-borg`,

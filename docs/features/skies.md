@@ -14,6 +14,8 @@ the level distance fog and the colour beyond it.
     brushes. Both now show the farplane colour fading in with distance. A missing sky on these
     maps is the data, not a fault.
 
+Since `4f1812b` `$world.farplane(0)` also turns the distance fog off.
+
 ## How
 
 1. **No far boxes.** Elite Force II has no `skyParms` far boxes (its one such shader names

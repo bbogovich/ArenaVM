@@ -14,13 +14,14 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
   than the body, it throws straight at the target at that speed.
 - **Blow.** One without a target blows whoever is in it the way its `angles` (or `angle`) face, at
   its `speed`, added to how the player walks, so walking still steers.
-- **Speed.** 1000 units a second when the map gives none (**assumed**). The triggers' spawnflags
-  (4, 16 and 20 in the maps) aren't read: everything is pushed, the player and characters alike
-  (**assumed**, from `m4l1a`).
-- **Thrown characters** fly under the usual gravity until they land, or drop from a wall they hit.
+- **Speed.** 1000 units a second when the map gives none (**assumed**). Since `8f1d2c5` the
+  triggers' spawnflags say whom they push ([triggers](triggers.md)): 4 spares the player. Before,
+  everything was pushed. 16 (projectiles) isn't read.
+- **Thrown characters** fly under the usual gravity until they land, or drop from a wall they hit;
+  since `715578e` those blown off the ground keep their speed past the trigger.
+- **The whole body** of a character is what a push trigger feels, not its middle (`7bdbadc`).
 - **Breakable brushes** break when fired, or when shot past their `health`: they go, stop being
-  solid, and their `doexplosion` effect plays at their middle. Their debris models, `dmg` and
-  earthquake aren't done.
+  solid, and their `doexplosion` effect plays at their middle. Their debris models and `dmg` aren't done.
 - **Characters set off touch triggers with their whole body** (15 units round their origin, as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
@@ -46,7 +47,7 @@ the drive keeps east of them.
    `World::break_apart`: the entity is removed, collision is rebuilt, and its `doexplosion` is
    queued in `World::bursts`, which `tick_all` plays through `fx::burst`. A shot that takes a
    breakable brush's health fires it the same way.
-5. **Characters' touch.** `World::tick` tests touch triggers flagged for characters (spawnflag 8)
+5. **Characters' touch.** `World::tick` tests touch triggers that answer to characters
    against each walker's origin within 15 units, as the player's body is.
 
 ## Where
@@ -67,8 +68,8 @@ the drive keeps east of them.
   the target is their rule, and the cubbies' targets sit where the lurker should land.
 - **The whole body for characters.** A thrown character covers the thin trigger in a frame or
   two; testing only its origin let it fly through untouched.
-- **Spawnflags and speed not read from the data.** No text in the data says what the pushers'
-  spawnflags mean or what speed a pusher without one has; 1000 is ArenaVM's choice.
+- **Speed not read from the data.** No text says what speed a pusher without one has; 1000 is
+  ArenaVM's choice.
 
 ## How to test
 
@@ -79,7 +80,7 @@ the drive keeps east of them.
 | `scripts/drives/ef2/m4l1a-attrexian_station.drive` | The bay fight, the decompression (the drive keeps east of the pushers) and the rest of the level to the lift into `m4l1b` (at `35fee47`) |
 | `scripts/check.sh` | Passes (`5e4bff7`) |
 
-Known gaps: the default speed and the ignored spawnflags are assumed; breakable brushes' debris,
-`dmg` and earthquake aren't done; a character's throw isn't saved. See [character clips and
+Known gaps: the default speed is assumed; breakable brushes' debris and
+`dmg` aren't done; a character's throw isn't saved. See [character clips and
 bodies](character-clips.md), [level scripts](../architecture/level-scripts.md#push-triggers-and-breakable-brushes)
 and [deviations](../deviations/index.md).

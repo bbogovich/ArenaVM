@@ -67,6 +67,8 @@ Commands with no button (the turning and looking keys, centre view, weapons 3 to
 pause, quick save and load, the multiplayer commands) are covered by the sticks, the bumpers or
 the game menu; any can be given one on the controls screen.
 
+Since `4ea464e` Elite Force II's commands and default keys are in `src/games/ef2/controls.rs`.
+
 ## How
 
 1. **The table.** `bindings::DEFAULTS` lists every command with its primary key, alternate key and

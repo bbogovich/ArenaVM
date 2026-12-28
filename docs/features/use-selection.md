@@ -22,7 +22,13 @@ In `World::tick`, when Use is pressed:
    item-used, canceled and solved threads, from the map's keys or the script's commands alike.
    Since `425d449` the tricorder's scan solves them too
    ([puzzles and tricorder scanning](puzzles-scanning.md)).
-4. **Doors** within 96 units open on Use unless locked. **Terminals** are
+4. **Doors** within 96 units open on Use unless locked, but only those nothing else is meant to
+   open ([doors](doors.md), since `ecc82b8`).
+
+Since `f97ebcf` only the switch faced is pressed, since `f0e9d43` Use also reaches along the view
+as the original's `Player::DoUse` does, and since `b143f54` a hidden thing that is still solid
+answers ([player body and Use](player-body.md)). Since `d3a2029` using a character makes it talk
+([talking characters](talk.md)). Terminals are
    [dispensers](dispensers.md).
 
 ## Where
@@ -38,8 +44,8 @@ In `World::tick`, when Use is pressed:
   them.
 - **Only what the player faces** (0.8.5): in crew areas several characters within reach all
   started their conversations at once.
-- **Puzzles simplified.** The tricorder minigames (`tri_keypad`, `tri_route`, `tri_mod`) don't
-  run; holding Use or the scan solves a puzzle after its set time (known gap).
+- **Puzzles.** The tricorder minigames run on their own screens since `74d477e`; holding Use or
+  the scan solves the others, and all of them when that setting is off.
 
 ## How to test
 
@@ -49,4 +55,5 @@ In `World::tick`, when Use is pressed:
 | `arenavm --data <discs> --arena-visit-check <map>` | Presses Use every 2 s at each trigger and holds puzzles |
 | `ARENAVM_TELEPORT=… ARENAVM_USE=2 arenavm --data <discs> --map <map> --frames 600` | The facing entity's thread starts (watch the overlay or dump) |
 
-No unit test covers the facing choice yet.
+Unit test `of_two_switches_in_reach_only_the_one_faced_is_pressed` (`world.rs`) covers the switch
+choice.

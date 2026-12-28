@@ -11,7 +11,7 @@ statically, never run; `SetArgs` `0x10054d14`, Evaluate `0x10054ee4`, aim check 
 | Fire volleys | The torso behaviour `torsoAimAndFireWeapon` plays the volley the gameplay database's `Hold<weapon archetype>` object gives (`HoldMercPistol` for an archetype `MercPistol`): the pre-fire clip, the aim clip for a time between `AimTimeMin` and `AimTimeMax` (until the aim clip ends when neither is set) **and until there is a clear shot**, the fire clip until `ShotCount` shots are away or for a time between `FireTimeMin` and `FireTimeMax`, then the post-fire clip. Before `7a16948`: aim, then pre-fire, and the volley failed when the enemy left sight |
 | Its four arguments | On/off, in order (`7a16948`): 1 fire even without a clear shot; 2 aim only, never fire (backing-away mercenaries' `( 0 , 1 )`); 3 start the volley again when it ends; 4 fail when aiming is over and there is no clear shot (teammates' `( 0 , 0 , 0 , 1 )`). Without 4, an enemy out of sight is aimed at until it shows. Before, the arguments weren't read |
 | Fire rate | A weapon can't fire again until the clip of its own definition that carries the `shoot` event has run, so a character clip that asks for a shot every frame (`every fire`) fires at the weapon's rate |
-| Spread | Each shot or projectile leaves with a random aim error of up to the hold's `spreadx` and `spready` each way, at 0.0002 radians a unit (**assumed**); a sniper's spread starts at `InitialSpreadX` and narrows by `SpreadMultiplier` a shot down to `spreadx` |
+| Spread | A bullet strays by up to the hold's `spreadx` and `spready` in units at the end of its range (since `42a33d3`; before, a scale of 0.0002 radians a unit was assumed); enemy projectiles fly straight; a sniper's spread starts at `InitialSpreadX` and narrows by `SpreadMultiplier` a shot down to `spreadx` |
 | Hits | A bullet hits when its line meets a box 32 units wide and 92 tall standing on the target's origin (**assumed**) before a wall and within the weapon's range; a weapon's `bulletcount` pellets each go their own way |
 | Group attack | A state machine's `groupattack` gives the character's enemy to everyone in its group (`setgroupid`) who has none; they keep it while it lives, in sight or not |
 | Node sets | A character with a node id (`setnodeid`, a map key or a script command) uses only helper nodes whose `nodeid` is the same, or that have none (**inferred** from the maps) |
@@ -29,6 +29,10 @@ combat node in range.
 
 Skill doesn't change enemies: the database's only skill table is `SkillLevel-PlayerDamage`
 ([skill levels](skill-levels.md)).
+
+Later commits changed more of a fight: characters' fire follows these rules together with
+[dodging and blocking](dodging-blocking.md), [projectiles](projectiles.md), and
+[fighting spots](decision-rules.md).
 
 ## How
 
@@ -60,8 +64,8 @@ Skill doesn't change enemies: the database's only skill table is `SkillLevel-Pla
    same height on the target.
 4. **Spread.** With `InitialSpreadX` above `spreadx`, `Actor::spread_now` starts there and is
    multiplied by `SpreadMultiplier` each shot, never below `spreadx`; `spready` scales with it.
-   Each direction is the line to the target turned by a random amount within ± spread ×
-   `SPREAD_SCALE` (0.0002) across and up, each capped at 0.2 radians.
+   A bullet ends a random amount off within ± spread, in units, at the end of its range
+   (`arsenal::stray`, since `42a33d3`); a projectile flies straight.
 5. **Projectile or bullets.** A weapon with a projectile launches it along the spread direction
    (`arsenal::launch`). Otherwise each of `bullets` pellets is swept against the world
    (`shot_sweep`) to its range, and hits if `arsenal::ray_box` meets `TARGET_BOX` round the
@@ -87,7 +91,7 @@ flowchart TD
     V --> PF["PreFire (unless aim only)"] --> A["Aim: AimTime, then a clear shot<br/>(or arg 1; arg 4 fails)"] --> F["Fire: ShotCount or FireTime"] --> PO["PostFire → success<br/>(arg 3: again)"]
     F --> EV["clip event fire"]
     EV --> FI["brain::fire: weapon_ready? refire"]
-    FI --> SP["spread × SPREAD_SCALE<br/>(narrowing: spread_now)"]
+    FI --> SP["spread in units at the range<br/>(narrowing: spread_now)"]
     SP --> PR["projectile: arsenal::launch"]
     SP --> BU["each pellet: shot_sweep,<br/>ray_box vs TARGET_BOX"]
     BU --> H["World::hurt (summed damage)"]
@@ -99,7 +103,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/brain.rs` | `Hold` (`read`), `Volley` (`wait_clip` since `7a16948`), `Phase`, `Context::volley`, `between`; `VolleyArgs`, `first_phase`, `aim_check`, `Aimed` (since `7a16948`), `Context::line_clear` (since `2fc2c6c`); tests `volley_arguments_are_four_switches_in_order`, `pre_fire_comes_before_aiming_unless_only_aiming`, `aiming_ends_only_with_a_clear_shot`; `fire` (now returns whether it fired); `SPREAD_SCALE` (0.0002), `TARGET_BOX` (32 × 92); `Context::group_attack`, `node_id`, `look_round`; `Brain::told_enemy` |
+| `src/arena/script/brain.rs` | `Hold` (`read`), `Volley` (`wait_clip` since `7a16948`), `Phase`, `Context::volley`, `between`; `VolleyArgs`, `first_phase`, `aim_check`, `Aimed` (since `7a16948`), `Context::line_clear` (since `2fc2c6c`); tests `volley_arguments_are_four_switches_in_order`, `pre_fire_comes_before_aiming_unless_only_aiming`, `aiming_ends_only_with_a_clear_shot`; `fire` (now returns whether it fired); `TARGET_BOX` (32 × 92); `Context::group_attack`, `node_id`, `look_round`; `Brain::told_enemy` |
 | `src/arena/script/acting.rs` | `Weapon` (`archetype`, `bullets`, `refire`, `hold`; `accuracy` removed), `read_weapon`, `weapon_info`; the `fire` clip event in `apply_event` |
 | `src/arena/actors/mod.rs` | `Actor::weapon_ready`, `shots`, `spread_now` |
 | `src/arena/actors/nav.rs` | `Nav::helper`'s `node_id` argument; `Node::id` from `nodeid` |
@@ -115,9 +119,9 @@ flowchart TD
   left fights in the open over in seconds.
 - **The weapon's own clip as the rate.** Character clips such as `every fire` ask on every frame;
   the weapon's clip is the only thing in the data that says how long a shot takes.
-- **The spread scale is assumed.** The data gives `spreadx`/`spready` with no unit. 0.0002
-  radians a unit is the scale ArenaVM already reads the player's `bulletspread` at
-  (`arsenal.rs`), so both use one reading; marked **assumed** in the code and `ARENAVM.md`.
+- **The spread is in units.** The data gives `spreadx`/`spready` with no unit; the DLL adds them
+  in units at the end of the bullet's range, so a mercenary's shotgun strays up to 17 degrees
+  where the assumed scale gave 3 (`42a33d3`).
 - **The target box is assumed.** 92 is the player's standing height and 32 the width shots at
   characters use; a bullet that passes beside the target misses, as the spread intends.
 - **The arguments are the game's.** The state machines pass `torsoAimAndFireWeapon` numbers the

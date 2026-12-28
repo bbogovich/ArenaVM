@@ -17,6 +17,11 @@ stayed in their wait state and never came out; that was not this feature. Since 
 come out: the cubby floors are push triggers that throw them at their grates, which break
 ([push triggers and breakable brushes](push-triggers.md)).
 
+Not everyone in the air falls. A character that hasn't moved keeps the footing it started with
+(`a949bb9`; the tower snipers of `m11l1a` stand on brushes that aren't solid), characters that
+can fly don't fall (`ace958a`), and one thrown or blown by a push trigger falls by gravity
+alone (`715578e`).
+
 ## How
 
 1. **Who falls.** In `think` (`src/arena/script/acting.rs`), after the character's walk and
