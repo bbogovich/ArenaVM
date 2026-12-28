@@ -70,11 +70,11 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | Camera portals (`render/camera_portal.rs`), sky boxes (`render/sky_box.rs`); World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
+| `render` (+ `render/`) | `src/render.rs` | What a game declares for drawing (`render/drawing.rs`), camera portals (`render/camera_portal.rs`), sky boxes (`render/sky_box.rs`); World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |
-| `decorations` | `src/decorations.rs` | Placed models: from Alice's map scripts, or from entities for other games; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
+| `decorations` | `src/decorations.rs` | Placed models: from entities, or the game's own `placements`; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
 | `visibility` | `src/visibility.rs` | Leaf and PVS data; unknown viewpoints fail open | — |
 | `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`) | yes (body height) |
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
@@ -92,9 +92,9 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
 | `setup` | `src/setup.rs` | The configured data folder and the writing of private settings files. | — |
-| `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | some Alice cases |
+| `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | yes (rules) |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
-| `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | some Alice cases |
+| `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | — |
 | `traversal` (+ `traversal/`) | `src/traversal.rs` | Reviewed BSP movement volumes and ropes; gravity paths (`traversal/current.rs`). | — |
 | `water` | `src/water.rs` | Liquid membership and provisional swimming support, independent of original game code. | — |
 
@@ -107,6 +107,8 @@ are from each module's own header comment.
 |---|---|
 | `acting` | Alice's original idle performances and conversation gestures, layered over gameplay. |
 | `ambient_animation` | Reviewed ambient clip bindings from the original map scripts. |
+| `drawing` | What the shared renderer is told about her maps. |
+| `map_props` | Placed models from her level scripts. |
 | `ant` | Shared soldier/Corporal combat. |
 | `beyond` (+ `beyond/`) | Beyond the Wall's authored machinery, with shared rendering/collision poses. |
 | `beyond_check` | Staged state/collision fixtures; traversal proof lives in beyond_route. |

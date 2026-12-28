@@ -1,7 +1,9 @@
 # Materials and rendering
 
 How a map, its materials and the things in it reach the screen. The renderer is Looking Glass's
-(macroquad over OpenGL, GLSL 100 shaders), made game-aware for EF2. Since `8c969d5` macroquad
+(macroquad over OpenGL, GLSL 100 shaders), made game-aware for EF2; since issue #3 the
+renderer names no game and asks the running game what differs
+([what a game declares for drawing](#what-a-game-declares-for-drawing)). Since `8c969d5` macroquad
 is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 [1 Disc and world](../implementation-plan/phase-1-disc-and-world.md),
 [2 Models](../implementation-plan/phase-2-models.md). Files:
@@ -12,13 +14,15 @@ is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 | `src/texture.rs` | Reads every `.shader` file (`read_materials`), resolves a material to an image file (`resolve`), decodes images (`decode`), Alice's `.ftx` |
 | `src/dds.rs` | DirectDraw Surface decoding: DXT1, DXT3 and DXT5, top mip level only |
 | `src/render.rs` | `Scene`: world batches per material, lightmap atlas, inline and placed models, live characters, sky, overlays, weapon effects |
+| `src/render/drawing.rs` | `Drawing`, what a game does differently when its world is drawn; `Drawing::NONE` |
+| `src/games/alice/drawing.rs`, `map_props.rs` | Alice's `DRAWING`: her mirrors and portal figures, emitter opacity, placed models from level scripts |
 | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry, sorted and drawn once per frame |
 | `src/environment.rs` | `Atmosphere`: distance fog, fog volumes, liquid |
 | `vendor/macroquad/` | macroquad 0.4.14 with `QuadGl::draw` writing each flush's geometry once ([DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 
 **Items.** Realizes A-GEN-003.
 
-**Known debt.** `render.rs` is far over the file size limit (#24), and shared drawing code still names games (#3).
+**Known debt.** `render.rs` is far over the file size limit (#24).
 
 ## Architecture Overview
 
@@ -51,9 +55,9 @@ EF2's shader scripts name `.tga` images, but its textures are `.dds` (5,854 of t
 flowchart TD
     A["load_layers(spec)"] --> B{"a $lightmap stage?"}
     B -->|yes| C["lightmapped"]
-    A --> D{"game is Alice?"}
+    A --> D{"lightmap_in_order?"}
     D -->|no| E["late_lightmap = index of the<br/>$lightmap stage"]
-    D -->|yes| F["late_lightmap = 0"]
+    D -->|yes (Alice)| F["late_lightmap = 0"]
     A --> G["world_stages: drop $lightmap and<br/>unsupported stages; a lightmapped opaque<br/>base gets a white stage first"]
     G --> H["each stage → Layer"]
     H --> I{"lit?"}
@@ -79,7 +83,7 @@ invented; a few decorative scrolling layers that exist only on the multitexture 
 | Behaviour | Alice | EF2 and others |
 |---|---|---|
 | Inline map models drawn | Only those a level controller owns, plus doors and ropes | All of them |
-| Placed models | From level scripts (`Catalog::load` in `src/decorations.rs`) | From entities and TIKI files (`Catalog::load_placed`, called by `Catalog::load`) |
+| Placed models | From level scripts (`map_props::load`, declared as `placements`) | From entities and TIKI files (`Catalog::load_placed`, called by `Catalog::load`) |
 | Sky rooms | Painted (unlit) | Lit normally |
 | Sky camera | Found by scanning the script at load (`sky::origin`) | The script's choice each frame (`Scene::set_sky_view`); entities in the sky room drawn too (`Scene::sky_entities`) |
 | Baked vertex lighting | As stored | Doubled, like lightmaps (overbright), since 0.5.1 |
@@ -87,6 +91,36 @@ invented; a few decorative scrolling layers that exist only on the multitexture 
 | Transform lookup | Linear search | Sorted list, binary search (hundreds of scripted models) |
 
 Placed models are lit at full brightness; the map's light grid is not read yet (known gap).
+
+### What a game declares for drawing
+
+`Rules::drawing` is a `&'static Drawing` (`src/render/drawing.rs`): flags and function pointers
+that `render.rs`, `render/camera_portal.rs`, `decorations.rs`, `tan.rs`, `environment.rs` and
+`particles.rs` read through `games::active()`. `Drawing::NONE` is what Elite Force II and the
+Quake 3 family declare; Alice declares `games::alice::drawing::DRAWING`.
+
+| Field | What it gives when declared (Alice) |
+|---|---|
+| `brushes_about_origin` | A portal's brush model is stored about its entity's `origin` |
+| `portal_cameras_need_targets` | A portal camera with nothing to aim at shows nothing |
+| `portals_from_center` | A portal view turns about the aperture's centre, not its marker |
+| `mirror` | Which apertures are mirrors, by map, brush entity and marker |
+| `portal_figure` | Someone seen only through one aperture (the school's pupil, the Hatter's Cat), drawn by a returned closure |
+| `folder_relative_skins` | A skin with a folder in its name is still under the model's folder |
+| `lightmap_in_order` | A lightmap stage stays where the material puts it |
+| `animated_never_culled`, `bare_backdrop` | Animated props are never culled; the sky backdrop is neither culled nor lit |
+| `bare_sky_rooms`, `painted_skies` | Sky rooms come from the map alone, at full brightness |
+| `draws_submodel` | Only the brush models a controller owns are drawn, besides the world, doors and ropes |
+| `vertex_light_as_stored` | Vertex lighting is not doubled |
+| `unsorted_transforms` | Model transforms are searched in the order given |
+| `model_detail` | Vertex-animated models get levels of detail |
+| `fog_volumes_must_fit` | More than two fog volumes is an error |
+| `placements` | Placed models come from the level scripts |
+| `emitter_opacity` | A model's particle emitters are turned down (the altar weapons) |
+| `sky_motions` | The pieces of a map's sky move |
+
+Particles ask the game nothing about its state: `Steam::sync` takes "is this entity on" as a
+closure, and `Steam::collected` takes each collectible's entity and whether it was taken.
 
 ### Entity fades
 

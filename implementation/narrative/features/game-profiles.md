@@ -30,7 +30,7 @@ Items: R-GEN-001, R-GEN-002; A-GEN-001, A-EF2-001.
 
 `Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
 registry. `Rules::NONE` declares nothing and the shared loop runs without the rule. Elite Force
-II declares `games::ef2::RULES`; Alice declares the two map facts, her sounds and her set-up;
+II declares `games::ef2::RULES`; Alice declares the two map facts, her drawing, sounds and set-up;
 the Quake 3 family declares nothing but Elite Force II's default keys, which it already used.
 
 | Field | What it gives | With nothing declared |
@@ -49,6 +49,7 @@ the Quake 3 family declares nothing but Elite Force II's default keys, which it 
 | `bleeding` | Which harm draws blood, how often and how big | No blood |
 | `guard` | Shield armour taking hits from the front (`adapt::through_guard`) | Harm goes through |
 | `adaptive` | Adaptive armour: who wears it, learning, carrying, forgetting, its shield's shader | Nobody adapts |
+| `drawing` | How the world is drawn differently ([rendering](../architecture/rendering.md#what-a-game-declares-for-drawing)) | `Drawing::NONE` |
 | `sounds` | What the mixer is told ([audio](../architecture/audio.md)) | `Sounds::NONE`: the script's soundtrack, no body sounds |
 | `setup_command` | The set-up commands a setup window drives, tried at start-up on the active game | No set-up commands |
 | `data_ready` | Whether the configured data folder is complete | Its `.pk3` files are enough |
@@ -85,6 +86,8 @@ belongs on:
 | `src/games/mod.rs` | `GameId`, `Profile`, `Q3`, `QUAKE3_LANDING`, `detect`, `activate`, `active` |
 | `src/games/alice/mod.rs` | `PROFILE`, its `Rules` |
 | `src/games/alice/sound.rs`, `src/games/alice/data_setup.rs` | `SOUNDS`; `command`, `data_ready` |
+| `src/games/alice/drawing.rs`, `src/games/alice/map_props.rs` | `DRAWING`; `load` |
+| `src/render/drawing.rs` | `Drawing`, `Drawing::NONE` |
 | `src/games/mod.rs` | `Rules`, `Rules::NONE`, `Bleeding`, `Guard`, `Adaptive` |
 | `src/games/ef2/mod.rs` | `PROFILE`, `RULES`, `BLEEDING` |
 | `src/games/ef2/menus.rs` | `add`, `FONT`, `SMALL_FONT`, `CLICK_SOUND` |

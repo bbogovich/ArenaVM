@@ -1,2 +1,2 @@
-One renderer serves both game paths. Alice's cases still named inside it are counted by the boundary check (#3).
+One renderer serves both game paths. The renderer names no game: each one declares its differences in `Rules::drawing`.
 See the implementation site's rendering page.

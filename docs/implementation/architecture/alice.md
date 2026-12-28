@@ -71,8 +71,9 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader) |
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
 | Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
+| Drawing | `drawing.rs` (what the shared renderer is told), `map_props.rs` (placed models from level scripts) |
 | Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/`; shared: `src/setup.rs` |
-| Checks of Alice's data that need a shared module's private parts | `checks/`, attached to that module with `#[path]` |
+| Checks of Alice's data against shared modules (audio, drawing, skies, particles) | `checks/` |
 
 The full module list is in the [code map](../code-map.md#inherited-alice-and-looking-glass-modules).
 
@@ -87,7 +88,7 @@ Each is gated so Alice takes its original path:
 | SKL v4, SKAN v4 with named bones | `skeletal.rs` | File version |
 | DDS textures | `dds.rs`, `texture.rs` | File extension |
 | Material `if`/`endif` blocks | `materials.rs` | Only inside a material body |
-| Late lightmap stages, all inline models drawn, sky rooms lit, vertex light doubled | `render.rs` | `games::active().id != Alice` |
+| Late lightmap stages, all inline models drawn, sky rooms lit, vertex light doubled | `render.rs` | `Rules::drawing` (hers says as before) |
 | Placed models from entities | `decorations.rs` | Same |
 | More than two fog volumes | `environment.rs` | Same |
 | Full model detail | `tan.rs` | Same |

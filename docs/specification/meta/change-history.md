@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.4.3 | 2026-12-28 | `HOME` | Rendering architecture as built: each game declares how its world is drawn (#3) |
 | 0.4.2 | 2026-12-28 | `HOME` | As built (#2): start-up, set-up and sound name no game |
 | 0.4.1 | 2026-12-28 | `HOME` | as built (#20): Alice's checks in the gate and its alice stage |
 | 0.4.0 | 2026-12-28 | `HOME` | Setup covers every game and says where to get it |

@@ -8,7 +8,7 @@ player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Fil
 
 **Items.** Realizes A-GEN-001 and A-EF2-001; implements R-GEN-001 and R-GEN-002, keeping behaviour (R-GEN-003).
 
-**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#3 and #4).
+**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#4).
 
 ## Architecture Overview
 
@@ -82,11 +82,10 @@ their readers:
 | Game loop | Alice: Looking Glass's; others: `src/arena/` |
 | Level scripts | `src/arena/script/` |
 
-Shared modules that test `games::active().id`: `render.rs` (late lightmap stages, which map models
-draw, lighting of placed models), `audio.rs` (soundtrack named in the level script; Alice-only
-effect sets), `decorations.rs` (EF2 places models from entities via `load_placed`),
-`environment.rs` (more than two fog volumes keeps the largest two), `tan.rs` (EF2 draws full
-detail), `collision.rs` and `movement.rs` (body height and speeds).
+Drawing and sound ask the profile's rules instead (`Rules::drawing`, `Rules::sounds`; see
+[rendering](rendering.md#what-a-game-declares-for-drawing) and [audio](audio.md)). `collision.rs`
+and `movement.rs` read body height and speeds from the profile, and with `bsp.rs`, `ledge.rs`,
+`traversal.rs`, `water.rs` and one test fixture pair in `src/arena/` still name Alice (#4).
 
 ## Key Symbols
 
