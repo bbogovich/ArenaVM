@@ -1,26 +1,7 @@
-use super::*;
+use super::{chess_visit::{at, Pad}, *};
 use crate::games::alice::{ant::Timing, fortress::spline::Spline};
 use std::collections::BTreeMap;
 
-pub(super) fn at(e: &super::super::Entity) -> Transform {
-    Transform {
-        translation: e
-            .get("origin")
-            .and_then(|s| crate::bsp::vector(s))
-            .unwrap_or_default(),
-        rotation: Quat::from_rotation_z(
-            e.get("angle")
-                .and_then(|s| s.parse::<f32>().ok())
-                .unwrap_or(0.)
-                .to_radians(),
-        ),
-    }
-}
-pub(super) struct Pad {
-    pub id: usize,
-    pub volume: Collider,
-    pub velocity: Vec3,
-}
 pub(super) struct Data {
     pub pads: Vec<Pad>,
     pub portal: Spline,

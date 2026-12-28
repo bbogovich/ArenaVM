@@ -1,4 +1,4 @@
-use super::*;
+use super::{chess_visit::Pad, *};
 use crate::games::alice::{ant::Timing, fortress::spline::Spline};
 use std::collections::BTreeMap;
 

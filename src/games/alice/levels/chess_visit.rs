@@ -100,7 +100,7 @@ pub(super) fn walk_clip(kind: Kind) -> &'static str {
         "walk_1"
     }
 }
-pub(super) fn at(e: &crate::games::alice::Entity) -> Transform {
+pub(super) fn at(e: &BTreeMap<String, String>) -> Transform {
     Transform {
         translation: e
             .get("origin")

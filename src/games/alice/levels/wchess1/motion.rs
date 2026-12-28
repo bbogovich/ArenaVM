@@ -118,7 +118,7 @@ pub(super) fn load(map: &Bsp) -> Result<Vec<Object>> {
             let model = e["model"].trim_start_matches('*').parse()?;
             let base = Transform {
                 rotation: Quat::IDENTITY,
-                ..data::at(e)
+                ..chess_visit::at(e)
             };
             Ok(Object {
                 id,

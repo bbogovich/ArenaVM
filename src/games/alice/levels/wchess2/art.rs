@@ -33,7 +33,7 @@ impl Art {
             .map(|e| {
                 (
                     e["model"].trim_end_matches(".tik").to_string(),
-                    data::at(e),
+                    chess_visit::at(e),
                     match e["targetname"].as_str() {
                         "dead_rook" => 32.,
                         "dead_knight" => 24.,
