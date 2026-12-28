@@ -16,6 +16,10 @@ in `46c4db7`). None of them was on a drive's route.
   helper node or follow goal at the player's feet took it into the player's body. Now it stops 40
   units from the player (**assumed**), and arrives if the player was where it was going; anyone
   else waits for the way to clear.
+- **The rest of the way to a node** (#39, **assumed**). One the player kept off a node counted as
+  arrived and stood short of it for good. In `m6-deck8` Tuvok, sent to the panel beside his door,
+  stopped 16 to 24 units short, before the door's opening, and since he can't be pushed nobody could
+  pass. Now it walks the rest of the way once the player is out of it, and stands turned as it stood.
 - **Pushed teammates step sideways** (`83c54d7`). A teammate the player walked into was pushed
   straight on at walking speed, so in a corridor the player drove it 500 units ahead. Now it steps
   off the player's line, to its own side, at the player's speed, and straight on only when the side
@@ -61,6 +65,9 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
    step closes in to within `PERSONAL_SPACE` (40) of the player; only steps that close in count,
    so one already too near can step away. In `think`, a character's own walk that would crowd the
    player ends there, arriving when the goal was the player's spot.
+   A goal that is a node is kept in `Actor::short` (saved): `go_on` walks it there once the
+   straight way is clear of the map and of the player's space, and the character is at rest where
+   it stopped. Another walk, being moved, or dying ends it; a scripted clip only puts it off.
 2. **Standing when held.** `think` puts a walker that didn't move this frame in its resting clip
    and back into its walking clip when it moves again. In `brain.rs`, a package state change ends
    the machine's walk unless the new behaviour walks, and a character left in the old walk's clip
@@ -82,8 +89,9 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/acting.rs`, `acting/pushing.rs`, `acting/carrying.rs`, `acting/moving_tests.rs` | `PERSONAL_SPACE` (40, assumed), `crowds`; the walk in `think`; `push_aside`; `carry_weapon`; tests `a_follower_stops_at_the_player_rather_than_walking_into_them`, `a_walker_held_up_stands_instead_of_walking_on_the_spot`, `a_character_the_player_walks_into_steps_off_the_players_line`, `a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node`, `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
+| `src/arena/script/acting.rs`, `acting/pushing.rs`, `acting/carrying.rs`, `acting/moving_tests.rs` | `PERSONAL_SPACE` (40, assumed), `crowds`; the walk in `think`; `go_on`; `push_aside`; `carry_weapon`; tests `a_follower_stops_at_the_player_rather_than_walking_into_them`, `a_walker_held_up_stands_instead_of_walking_on_the_spot`, `a_character_the_player_walks_into_steps_off_the_players_line`, `a_worker_plays_its_nodes_clip_there_and_a_patroller_does_not_stop_at_each_node`, `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
 | `src/arena/script/brain.rs` | `NodeWork` (`ClipEnd`, `Until`, `Forever`; `WORK_TIME` removed in `aa96a4e`); `Context::work_at_node`, `Context::extend_patrol`; a state change ending the machine's walk; `Brain::behavior_name` (for traces) |
+| `src/arena/actors/mod.rs`, `src/arena/script/savestate.rs` | `Short`, `Actor::short` and its saved field |
 | `src/arena/actors/nav.rs` | `Node::wait`; `Node::wait_for_anim`, `entry_thread`, `exit_thread` (the node keys `waitforanim`, `setnodeentrythread`, `setnodeexitthread`, since `aa96a4e`) |
 | `src/collision.rs` | `Collider::player_clip_only` ([character clips and bodies](character-clips.md)) |
 
@@ -106,6 +114,7 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 | Test | Expect |
 |---|---|
 | The five unit tests above (`src/arena/script/acting/moving_tests.rs`, `acting/pushing.rs`, `acting/carrying.rs`) | Pass |
+| `a_character_the_player_kept_off_its_node_goes_there_once_they_have_moved`, `a_character_kept_off_its_node_does_not_leave_a_scripts_clip_or_a_place_it_was_put`, `a_follower_does_not_go_on_to_where_the_player_stood` (`acting/moving_tests.rs`) | It reaches the node after the player leaves, and only from rest where it stopped |
 | `ARENAVM_TRACE_ACTORS=0.1 ARENAVM_TRACE_STATES=all`, walking the player into and round Chang in `m1l1a` | Chang keeps more than 30 units from the player; no moving clip without motion |
 | `ARENAVM_TRACE_STATES=borg_1_11` in `m1l1a` | `working_idle` for about 5 s at a time, not WORK every 0.1 s (at `9c18211`; since `aa96a4e` a node with no `wait` is worked until the state machine moves on) |
 | The work test in `brain.rs`, extended in `aa96a4e` | A node with no wait still worked after 30 s; a `waitforanim` node done when its clip ends, its entry and exit threads run in that order |

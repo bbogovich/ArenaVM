@@ -28,6 +28,7 @@ R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II g
 R-EF2-003 | requirements | active | 0.4.10 r2 | HOME | Elite Force II's menus, controls and settings
 R-EF2-004 | requirements | active | 0.7.0 r0 | HOME | A round player is held by a curve only where they touch it
 R-EF2-005 | requirements | active | 0.8.0 r0 | HOME | A death thread named too late still runs, once
+R-EF2-006 | requirements | active | 0.9.0 r0 | HOME | A character the player kept off its place goes there once they move
 R-GEN-001 | requirements | active | 0.4.5 r3 | HOME | Shared code names no game
 R-GEN-002 | requirements | active | 0.3.2 r1 | HOME | Elite Force II's rules are its own package
 R-GEN-003 | requirements | active | 0.4.5 r2 | HOME | Behaviour is unchanged by the separation

@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.8.0
+spec_version: 0.9.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -298,6 +298,23 @@ the gap, but nothing known of the original supports it.
 
 **Verification.** Unit tests kill a character before and after the thread is named, and save and load one still owed a
 thread. The test player of the recorded routes holds fire for 0.3 s when somebody appears, so no route reaches the case.
+
+---
+
+### R-EF2-006 — A character the player kept off its place goes there once they move
+
+**Requires:** R-GEN-003
+
+**Requirement.** A character the player keeps from its place finishes the walk when the player has moved off.
+
+**Rationale.** A character's walk stops 40 units from the player, and one whose goal is where the player stands has
+arrived. For a node that left the character short of it for good. In m6-deck8 Tuvok is sent to a panel beside a door.
+With the player waiting there he stopped 16 to 24 units short, before the door's opening; he can't be pushed, and what was
+left of the opening is narrower than the player (issue #39). How the original settles this isn't known, so the behaviour
+is assumed; a walk to a node there is a walk to the node.
+
+**Verification.** Unit tests keep a character off a node and then move the player. The recorded route of m6-deck8 passes
+the door with the player where they kept Tuvok off his panel.
 
 ## Architecture
 
@@ -599,6 +616,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
@@ -620,6 +638,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
 | 0.6.0 | 2026-12-28 | as built (#6): Elite Force's own package; its walk check and the app builder's test run in the gate; New A-EF-001: Elite Force package |
 | 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
