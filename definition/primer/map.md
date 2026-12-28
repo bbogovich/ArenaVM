@@ -12,3 +12,4 @@ F-GEN-2 | requirements | active | 0.3.1 r1 | HOME | A saved game goes on as it w
 F-GEN-3 | requirements | active | 0.3.1 r0 | HOME | A game is played from the player's own copy
 F-GEN-4 | requirements | active | 0.3.1 r0 | HOME | Maps and models can be taken into Blender and Godot
 F-GEN-5 | requirements | active | 0.4.0 r0 | HOME | Setup says where to get every game
+F-GEN-6 | requirements | active | 0.5.0 r0 | HOME | A test run leaves the developer's Mac alone

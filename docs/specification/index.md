@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.4.10
+spec_version: 0.5.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -124,6 +124,18 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 **Rationale.** Setup named only Alice, so a new player of either Elite Force game had no lead at all (F-GEN-5).
 
 **Verification.** Unit tests on what the packages declare and on the folder check; the window is tried by hand.
+
+---
+
+### R-GEN-008 — A background run leaves the screen and the pointer alone
+
+**Requirement.** One place, `src/background.rs`, decides whether a run may touch the pointer, and every hold, hide or
+show goes through it.
+
+**Rationale.** A hold disconnects the mouse from its pointer for the whole Mac even when the window is not shown
+(F-GEN-6).
+
+**Verification.** Unit tests on the decision and on the source files; the window and a drive are tried by hand.
 
 ---
 
@@ -532,6 +544,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.5.0 | 2026-12-28 | New R-GEN-008: A background run leaves the screen and the pointer alone |
 | 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
 | 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |
@@ -549,6 +562,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
 | 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |
 | 0.4.7 | 2026-12-28 | as built (#19): one list of saves for the main menu and a level, worked by keyboard too, scrolling, and saying when it is empty or a save can't be read |

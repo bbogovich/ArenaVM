@@ -67,7 +67,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | Module | File | What it does | Game-aware |
 |---|---|---|---|
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
-| `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS) | — |
+| `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS); the one place that holds, hides or shows the pointer | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; a declared language folder's aliases | — |
 | `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |

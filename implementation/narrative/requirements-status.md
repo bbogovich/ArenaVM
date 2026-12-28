@@ -23,7 +23,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-004 | Elite Force's level scripts run | — | 0.2.0 |  |  |
 | R-GEN-007 | Setup covers every game | — | 0.4.0 |  |  |
 
-## Implemented (6)
+## Implemented (7)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -33,3 +33,4 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-GEN-006 | Maps and models are exported | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+| R-GEN-008 | A background run leaves the screen and the pointer alone | 0.5.0 | 0.5.0 | 2026-12-28 | #36 |

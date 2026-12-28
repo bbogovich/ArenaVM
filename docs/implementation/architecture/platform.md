@@ -52,7 +52,7 @@ flowchart LR
 
 | Change | Where it is described |
 |---|---|
-| `ARENAVM_BACKGROUND` keeps a test run's window off the screen (`src/background.rs`) | [Testing](../testing.md#running-the-game-without-its-window) |
+| `ARENAVM_BACKGROUND` keeps a test run's window off the screen and its hands off the pointer (`src/background.rs`) | [Testing](../testing.md#running-the-game-without-its-window) |
 
 ## Key Symbols
 

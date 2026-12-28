@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Definition
-def_version: 0.4.0
+def_version: 0.5.0
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -107,11 +107,20 @@ contributors' work. Shared files still hold some of her cases (F-GEN-1).
 **Change.** The engine exports them with its own readers, so an export matches what the engine draws. A Blender add-on
 applies a map's lightmaps. What is exported is still the rights holders' content.
 
+### F-GEN-6 — A test run leaves the developer's Mac alone
+
+**Problem.** A run in the background kept its window off the screen but still held the mouse in a level, which
+disconnects the real mouse from its pointer for the whole Mac.
+
+**Change.** A background run never touches the pointer (SRC-4).
+
 ## Revision history
 
 | Version | Date | Change |
 |---|---|---|
+| 0.5.0 | 2026-12-28 | New F-GEN-6: A test run leaves the developer's Mac alone |
 | 0.4.0 | 2026-12-28 | New F-GEN-5: Setup says where to get every game |
 | 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |
 | 0.1.0 | 2026-01-01 | Initialized |

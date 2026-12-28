@@ -135,7 +135,15 @@ not found, so a review still has to look for those.
 
 `ARENAVM_BACKGROUND=1` (`src/background.rs`, macOS) plays in a window that is never put on screen,
 has no Dock icon and never takes the keyboard. `ARENAVM_BACKGROUND=behind` puts it behind the
-others, to be looked at. Frames are paced to 120 a second. Use it with `--no-audio` for any
+others, to be looked at. Frames are paced to 120 a second.
+
+A background run also leaves the pointer alone, on every system (R-GEN-008, since issue #36): holding
+it disconnects the real mouse from its pointer for the whole Mac, window or no window, and a level
+entered without `--frames` used to do that. `grab_pointer` and `show_pointer` in `src/background.rs`
+are the only calls that reach the window library's pointer functions, and do nothing in the
+background; `MouseLook::update` also leaves the view where it is, so only a drive, the keys or a
+controller turn it. A unit test there fails when any other file under `src/` or `macos/` names a
+pointer function of the window library or of macOS. Use it with `--no-audio` for any
 automated or unattended run:
 
 ```sh
