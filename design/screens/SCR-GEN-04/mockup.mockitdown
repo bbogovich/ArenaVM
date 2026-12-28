@@ -1,0 +1,34 @@
+// Setup
+VStack(alignment: .leading, spacing: 14) {
+  Text("Choose your game").font(.title).id("E1")
+  Text("ArenaVM plays games from your own copy. It holds none itself.").foregroundStyle(.secondary).id("E2").ref("F-GEN-5.C1")
+  VStack(alignment: .leading, spacing: 10) {
+    HStack {
+      Text("Star Trek: Elite Force II")
+      Spacer()
+      Button("Buy at GOG…").id("E4").ref("F-GEN-5.AC1")
+    }
+    HStack {
+      Text("Star Trek: Voyager – Elite Force (maps only so far)")
+      Spacer()
+      Button("Buy at GOG…")
+    }
+    HStack {
+      Text("American McGee's Alice")
+      Spacer()
+      Text("Not sold on its own today").foregroundStyle(.secondary).id("E5").ref("F-GEN-5.C2")
+      Button("Download…")
+    }
+  }
+  .id("E3")
+  Divider()
+  Button("Choose Folder…").id("E6")
+  Text("Elite Force II found in Games/EF2").foregroundStyle(.green).id("E7")
+  HStack {
+    Spacer()
+    Button("Quit")
+    Button("Play")
+  }
+  .id("E8")
+}
+.padding(24)

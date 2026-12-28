@@ -2,7 +2,7 @@
 
 ### DLG-GEN-01 Game folder chooser { #dlg-gen-01 }
 
-**Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01) · **Status:** draft
+**Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01), [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** draft
 
 **Purpose.** The one question a first run can ask.
 
@@ -331,3 +331,75 @@ VStack(alignment: .leading) {
 
 - entry and exit: turning Caps Lock on and off
 - the Debug Dump key writes a longer report, with every thread, the HUDs, settings and bindings, to a file, and a notice names the file
+
+### SCR-GEN-04 Setup { #scr-gen-04 }
+
+**Kind:** — · **Use cases:** [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** stub
+
+**Purpose.** It replaces the bare folder chooser (DLG-GEN-01), which this window opens for its folder button.
+
+**Mockup.**
+
+```mockitdown
+// Setup
+VStack(alignment: .leading, spacing: 14) {
+  Text("Choose your game").font(.title).id("E1")
+  Text("ArenaVM plays games from your own copy. It holds none itself.").foregroundStyle(.secondary).id("E2").ref("F-GEN-5.C1")
+  VStack(alignment: .leading, spacing: 10) {
+    HStack {
+      Text("Star Trek: Elite Force II")
+      Spacer()
+      Button("Buy at GOG…").id("E4").ref("F-GEN-5.AC1")
+    }
+    HStack {
+      Text("Star Trek: Voyager – Elite Force (maps only so far)")
+      Spacer()
+      Button("Buy at GOG…")
+    }
+    HStack {
+      Text("American McGee's Alice")
+      Spacer()
+      Text("Not sold on its own today").foregroundStyle(.secondary).id("E5").ref("F-GEN-5.C2")
+      Button("Download…")
+    }
+  }
+  .id("E3")
+  Divider()
+  Button("Choose Folder…").id("E6")
+  Text("Elite Force II found in Games/EF2").foregroundStyle(.green).id("E7")
+  HStack {
+    Spacer()
+    Button("Quit")
+    Button("Play")
+  }
+  .id("E8")
+}
+.padding(24)
+```
+
+**States.**
+
+- nothing chosen: no message, Play off
+- game found: its name and folder, Play on
+- no supported game in the folder: the reason in red, nothing remembered, Play off
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| heading | fixed | "Choose your game" |
+| explanation | fixed | ArenaVM plays games from your own copy; it holds none itself |
+| game row | one for each supported game | the game's name, how much of it can be played, and where to get it |
+| shop button | the game's shop page | "Buy at GOG…", on the games that are on sale |
+| not on sale | fixed | Alice's row: she isn't sold on its own today; "Download…" opens the question about being entitled to a copy |
+| folder button | macOS's folder chooser | "Choose Folder…", for a game already on this Mac |
+| message | the last choice's result | which game was found and where, or why the folder can't be used |
+| buttons | fixed | "Quit" and "Play"; Play is off until a usable game is chosen |
+
+**Entry and exit.**
+
+- entry: opening an app with no game inside that remembers no folder that exists, or with Option held
+- E4 → the shop's page opens in the browser; the window stays
+- E6, or a folder dropped on the window → S2 or S3
+- E8 Play → the folder is remembered and the game starts
+- E8 Quit → the app ends

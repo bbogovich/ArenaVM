@@ -188,3 +188,35 @@ flowchart TD
 **Sequence.** _To draw, if the task crosses the app boundary._
 
 **Notes.** _Timing, concurrency, what happens when the app is closed mid-task._
+
+### FL-GEN-05 Setting up a first game { #fl-gen-05 }
+
+Use case [UC-GEN-05](use-cases.md#uc-gen-05) · screens [SCR-GEN-04](screens.md#scr-gen-04), [DLG-GEN-01](screens.md#dlg-gen-01)
+
+**Flow chart.**
+
+```mermaid
+flowchart TD
+  N1(["open an app with no game inside"])
+  N2["see the games"]
+  N3["buy it at the shop and install it"]
+  N4["choose its folder"]
+  N5{"a supported game in it?"}
+  N6(["Play: the game starts"]):::done
+  N7(["the app ends"]):::done
+  N1 --> N2
+  N2 -- "no copy yet" --> N3
+  N2 -- "has a copy" --> N4
+  N2 -- "quit" --> N7
+  N3 --> N4
+  N4 --> N5
+  N5 -- "yes" --> N6
+  N5 -- "no: say why" --> N2
+  classDef gate fill:#1d1d1f,color:#fff,stroke:#1d1d1f
+  classDef agent fill:#fff3d6,stroke:#f0c46b,color:#7a4b00
+  classDef done fill:#ddf3e4,stroke:#1a7f37,color:#1a7f37
+```
+
+**Sequence.** _To draw, if the task crosses the app boundary._
+
+**Notes.** The way from having no game to playing one.

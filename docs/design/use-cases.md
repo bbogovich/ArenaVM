@@ -257,3 +257,40 @@
 **Without the app.** _The equivalent `sio` command, skill or agent._
 
 **UX requirements.** _To link._ · **Sources.** _To cite._
+
+### UC-GEN-05 Get a game and set it up { #uc-gen-05 }
+
+| Primary persona | Other actors | Release | Screens | Flow |
+|---|---|---|---|---|
+| All personas | — | — | [SCR-GEN-04](screens.md#scr-gen-04), [DLG-GEN-01](screens.md#dlg-gen-01) | [FL-GEN-05](flows.md#fl-gen-05) |
+
+**Serves.** [F-GEN-5](../definition/index.md#f-gen-5-setup-says-where-to-get-every-game)
+
+**Goal.** Start playing without a game on this Mac yet.
+
+**Preconditions.**
+
+1. An app with no game inside.
+
+**Trigger.** The player opens it for the first time.
+
+**Main success scenario.**
+
+1. Setup lists the games (SCR-GEN-04).
+2. The player opens a game's shop page, buys the game and installs or unpacks it.
+3. The player chooses its folder.
+4. Setup names the game it found, and the player starts it.
+
+**Alternatives and exceptions.**
+
+- **1a** the player already has a copy → S3.
+- **3a** the folder holds no supported game → setup says so and asks again.
+- **1b** the player quits → nothing is remembered.
+
+**Postconditions and record.** The game runs, and the next start asks nothing.
+
+**Gate.** _None, or: who decides, the evidence required first, what is recorded._
+
+**Without the app.** From a terminal, `--data <folder>` starts a game without setup.
+
+**UX requirements.** _To link._ · **Sources.** _To cite._

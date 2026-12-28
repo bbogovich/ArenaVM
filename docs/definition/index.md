@@ -1,8 +1,8 @@
 ---
 title: ArenaVM Definition
-def_version: 0.1.0
+def_version: 0.4.0
 status: draft
-updated: 2026-01-01
+updated: 2026-12-28
 page_id: HOME
 ---
 
@@ -20,6 +20,15 @@ anyone made.
 **Change.** An open engine that brings the program, while the player brings the game. Alice and Elite Force II are
 played this way. The first Elite Force's maps load and draw but it can't be played yet (F-EF-1, F-EF-2). An app built
 with a game inside is never to be shared.
+
+### F-GEN-5 — Setup says where to get every game
+
+**Requires:** F-GEN-3
+
+**Problem.** Setup was made for Alice alone. Someone with no game yet is told where to find hers, and nothing about the
+others. A folder without a game in it is accepted and remembered.
+
+**Change.** One setup window for all games, with the shop's page for each game that is on sale (SRC-3).
 
 ### F-GEN-1 — Supported games are kept apart
 
@@ -102,5 +111,7 @@ applies a map's lightmaps. What is exported is still the rights holders' content
 
 | Version | Date | Change |
 |---|---|---|
-| 0.1.0 | 2026-01-01 | Initialized |
+| 0.4.0 | 2026-12-28 | New F-GEN-5: Setup says where to get every game |
 | 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |
+| 0.1.0 | 2026-01-01 | Initialized |
+| 0.1.0 | 2026-01-01 | Initialized |

@@ -11,3 +11,4 @@ F-GEN-1 | requirements | active | 0.3.1 r1 | HOME | Supported games are kept apa
 F-GEN-2 | requirements | active | 0.3.1 r1 | HOME | A saved game goes on as it was
 F-GEN-3 | requirements | active | 0.3.1 r0 | HOME | A game is played from the player's own copy
 F-GEN-4 | requirements | active | 0.3.1 r0 | HOME | Maps and models can be taken into Blender and Godot
+F-GEN-5 | requirements | active | 0.4.0 r0 | HOME | Setup says where to get every game

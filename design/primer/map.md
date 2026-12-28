@@ -10,6 +10,7 @@ FL-GEN-01 | flows | active | 0.0.1 r0 | - | Starting a packaged app
 FL-GEN-02 | flows | active | 0.0.1 r0 | - | Opening a map
 FL-GEN-03 | flows | active | 0.0.1 r0 | - | Exploring a map
 FL-GEN-04 | flows | active | 0.0.1 r0 | - | Exporting and checking
+FL-GEN-05 | flows | active | 0.1.0 r0 | - | Setting up a first game
 SCR-EF2-01 | screens | active | 0.0.1 r0 | - | Additions to the Controls screen
 SCR-EF2-02 | screens | active | 0.0.1 r0 | - | Additions to the Game Options screen
 SCR-EF2-03 | screens | active | 0.0.1 r0 | - | Saved games on the load and save screens
@@ -17,6 +18,7 @@ SCR-EF2-04 | screens | active | 0.0.1 r0 | - | ArenaVM's marks over the game in 
 SCR-GEN-01 | screens | active | 0.0.1 r0 | - | List of maps
 SCR-GEN-02 | screens | active | 0.0.1 r0 | - | Map view and developer line
 SCR-GEN-03 | screens | active | 0.0.1 r0 | - | State of play overlay
+SCR-GEN-04 | screens | active | 0.1.0 r0 | - | Setup
 UC-EF2-01 | usecases | active | 0.0.1 r0 | - | Change the settings ArenaVM adds to Elite Force II
 UC-EF2-02 | usecases | active | 0.0.1 r0 | - | Save and go on later
 UC-EF2-03 | usecases | active | 0.0.1 r0 | - | Follow what a level asks of the player
@@ -24,5 +26,6 @@ UC-GEN-01 | usecases | active | 0.0.1 r0 | - | Start a packaged app on your own 
 UC-GEN-02 | usecases | active | 0.0.1 r0 | - | Open a map from the list of maps
 UC-GEN-03 | usecases | active | 0.0.1 r0 | - | Walk or fly through a map and look into what it is doing
 UC-GEN-04 | usecases | active | 0.0.1 r0 | - | Export a game's content and check its data from the command line
+UC-GEN-05 | usecases | active | 0.1.0 r0 | - | Get a game and set it up
 UXD-1 | decisions | active | 0.0.1 r0 | - | Screens drawn from game data are not designed here
 UXQ-1 | questions | active | 0.0.1 r0 | - | Alice's interface is not designed here
