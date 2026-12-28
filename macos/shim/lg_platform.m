@@ -9,6 +9,7 @@
 
 #import <AppKit/AppKit.h>
 #import <GameController/GameController.h>
+#import <objc/runtime.h>
 #include <stdint.h>
 
 // Must match `LgPad` in src/platform/macos.rs (and the XInput XINPUT_GAMEPAD layout).
@@ -162,6 +163,65 @@ int32_t lg_take_fullscreen_change(void) {
     return change;
 }
 
+// Ordinary full screen only hides the Dock and the menu bar until the mouse is pushed at their
+// edge. While a game holds the pointer that push is the player looking around, so then they are
+// put away altogether; in a menu, where the pointer is free, they are left to macOS.
+static int32_t lg_holding_pointer = 0;
+
+// The `NSApplicationPresentationOptions` to ask for. AppKit throws on a hidden menu bar without
+// a hidden Dock, so the two always go together.
+uint64_t lg_presentation(int32_t fullscreen, int32_t held) {
+    if (!fullscreen) return NSApplicationPresentationDefault;
+    return NSApplicationPresentationFullScreen |
+           (held ? NSApplicationPresentationHideDock | NSApplicationPresentationHideMenuBar
+                 : NSApplicationPresentationAutoHideDock | NSApplicationPresentationAutoHideMenuBar);
+}
+
+// The window delegate's `window:willUseFullScreenPresentationOptions:`, asked on the way in.
+static NSApplicationPresentationOptions lg_full_screen_options(id self, SEL selector, NSWindow *window,
+                                                               NSApplicationPresentationOptions proposed) {
+    return (NSApplicationPresentationOptions)lg_presentation(1, lg_holding_pointer);
+}
+
+// Give the window library's delegate that method, which it lacks. 1 when it answers it.
+int32_t lg_hook_window_delegate(void *pointer) {
+    id delegate = (__bridge id)pointer;
+    SEL selector = @selector(window:willUseFullScreenPresentationOptions:);
+    class_addMethod(object_getClass(delegate), selector, (IMP)lg_full_screen_options, "Q@:@Q");
+    return [delegate respondsToSelector:selector] ? 1 : 0;
+}
+
+static void lg_hook_window(void) {
+    static BOOL hooked = NO;
+    if (hooked) return;
+    NSWindow *window = NSApp.windows.firstObject;
+    id<NSWindowDelegate> delegate = window.delegate;
+    if (delegate == nil) return;
+    lg_hook_window_delegate((__bridge void *)delegate);
+    // AppKit may remember what a delegate answers from when it was set.
+    window.delegate = nil;
+    window.delegate = delegate;
+    hooked = YES;
+}
+
+// Bring a full screen that is already up in line: the delegate is only asked on the way in.
+static void lg_apply_presentation(void) {
+    NSApplication *app = NSApp;
+    if (app == nil) return;
+    BOOL fullscreen = NO;
+    for (NSWindow *window in app.windows) {
+        if ((window.styleMask & NSWindowStyleMaskFullScreen) != 0) fullscreen = YES;
+    }
+    NSApplicationPresentationOptions wanted =
+        (NSApplicationPresentationOptions)lg_presentation(fullscreen, lg_holding_pointer);
+    if (app.presentationOptions == wanted) return;
+    @try {
+        app.presentationOptions = wanted;
+    } @catch (NSException *refused) {
+        NSLog(@"ArenaVM: full screen presentation refused: %@", refused.reason);
+    }
+}
+
 // Cmd+Return toggles fullscreen in every game loop. The event is consumed here, so the
 // game never sees it as Enter (which would skip a scene or press a menu button).
 static void lg_install_window_hooks(void) {
@@ -179,10 +239,29 @@ static void lg_install_window_hooks(void) {
         }];
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSWindowDidEnterFullScreenNotification object:nil queue:nil
-                        usingBlock:^(NSNotification *note) { lg_fullscreen_change = 1; }];
+                        usingBlock:^(NSNotification *note) {
+            lg_fullscreen_change = 1;
+            lg_apply_presentation();
+        }];
         [center addObserverForName:NSWindowDidExitFullScreenNotification object:nil queue:nil
-                        usingBlock:^(NSNotification *note) { lg_fullscreen_change = 0; }];
+                        usingBlock:^(NSNotification *note) {
+            lg_fullscreen_change = 0;
+            lg_apply_presentation();
+        }];
+        [center addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil
+                        usingBlock:^(NSNotification *note) { lg_apply_presentation(); }];
     });
+}
+
+// The game took or let go of the pointer (`src/background.rs`, the one place that does).
+void lg_set_pointer_held(int32_t held) {
+    @autoreleasepool {
+        lg_holding_pointer = held;
+        if (NSApp == nil) return;
+        lg_install_window_hooks();
+        lg_hook_window();
+        lg_apply_presentation();
+    }
 }
 
 // True when this application is frontmost and owns the key window. Every game loop polls
@@ -190,7 +269,10 @@ static void lg_install_window_hooks(void) {
 int32_t lg_window_focused(void) {
     @autoreleasepool {
         NSApplication *app = NSApp;
-        if (app != nil) lg_install_window_hooks();
+        if (app != nil) {
+            lg_install_window_hooks();
+            lg_hook_window();
+        }
         return (app != nil && app.isActive && app.keyWindow != nil) ? 1 : 0;
     }
 }
