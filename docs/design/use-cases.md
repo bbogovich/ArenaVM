@@ -116,7 +116,7 @@
 
 | Primary persona | Other actors | Release | Screens | Flow |
 |---|---|---|---|---|
-| All personas | — | — | [DLG-GEN-01](screens.md#dlg-gen-01) | [FL-GEN-01](flows.md#fl-gen-01) |
+| All personas | — | — | [SCR-GEN-04](screens.md#scr-gen-04), [DLG-GEN-01](screens.md#dlg-gen-01) | [FL-GEN-01](flows.md#fl-gen-01) |
 
 **Serves.** [F-GEN-3](../definition/index.md#f-gen-3-a-game-is-played-from-the-players-own-copy)
 
@@ -132,15 +132,15 @@
 
 1. The app uses its game's folder under `~/Library/Application Support/ArenaVM/`, which every version of that app shares.
 2. An app with the game inside opens on that copy and asks nothing.
-3. An app with no game inside asks for the game folder (DLG-GEN-01) and remembers the answer.
+3. An app with no game inside opens setup (SCR-GEN-04); the player chooses the folder of their copy (DLG-GEN-01) and Play, and the app remembers it.
 4. The game is chosen from the data and started.
 
 **Alternatives and exceptions.**
 
-- **3a** the remembered folder still exists → nothing is asked.
-- **3b** the player cancels the chooser → the app ends; "No game folder was chosen." goes to the error output only, so a launch from Finder shows no message.
-- **4a** the chosen folder holds no game archives → the start goes on into Alice's own start-up code; the folder stays remembered and is not asked for again while it exists.
-- **4b** the archives hold no map → the app ends with "The game data contains no maps".
+- **3a** the remembered folder still exists → setup opens only with Option held.
+- **3b** the player quits setup → the app ends; "No game folder was chosen." goes to the error output only.
+- **3c** the folder holds no supported game → setup says why, remembers nothing and stays open.
+- **4a** the archives named by `--data` or `private/data-path.txt` hold no map → the app ends with "The game data contains no maps".
 
 **Postconditions and record.** The game is running from the player's copy; only the folder's path is stored.
 

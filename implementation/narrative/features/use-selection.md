@@ -25,6 +25,13 @@ In `World::tick`, when Use is pressed:
 4. **Doors** within 96 units open on Use unless locked, but only those nothing else is meant to
    open ([doors](doors.md), since `ecc82b8`).
 
+**Keyed things** (issue #12). The script command `key` names an item, and using the thing then
+does not start its use thread: without the item the screen says "You need the ..."; holding it (a
+weapon of that name or kind) says "You need to use the ..." and takes it out, once a second at most
+(`World::use_keyed`, `src/arena/script/keys.rs`; the original's `0x102e4480`). The one use is m7l1a's
+viewmode door. Level messages (`centerprint`, and these) are drawn centred, a third of the way down
+(placement assumed); before, they were kept but never drawn.
+
 Since `f97ebcf` only the switch faced is pressed, since `f0e9d43` Use also reaches along the view
 as the original's `Player::DoUse` does, and since `b143f54` a hidden thing that is still solid
 answers ([player body and Use](player-body.md)). Since `d3a2029` using a character makes it talk

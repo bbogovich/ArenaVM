@@ -1,1 +1,1 @@
-It replaces the bare folder chooser (DLG-GEN-01), which this window opens for its folder button.
+It replaces the bare folder chooser (DLG-GEN-01), which this window opens for its folder button. Built as `macos/SetupHelper`; the rows, the download question and the verdict on a folder come from the engine.
