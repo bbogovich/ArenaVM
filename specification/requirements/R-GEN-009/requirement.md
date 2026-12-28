@@ -2,12 +2,12 @@
 id: R-GEN-009
 title: Full screen belongs to the game
 status: active
-version: 0.10.0
-rev: 0
+version: 0.10.2
+rev: 1
 page: HOME
 slot: requirements
 order: 45
-hash: 61b84281544c
+hash: 62d637f334b8
 source: [F-GEN-1]
 requires: [R-GEN-008]
 ---
