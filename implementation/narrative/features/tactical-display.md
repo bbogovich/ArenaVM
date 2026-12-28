@@ -10,7 +10,7 @@ training levels tell the player about both.
   ground, fan of view, frame, the name of the thing looked at. Otherwise the plain one, seen from above, with only the kinds
   that show there (`ShowInSimpleMode`: enemies).
 - **Blips.** Things whose kind has `ShowInRadar`, in the kind's colour, up to 1200 units away, fading with height; living
-  characters by their model's archetype. A thing a script gave the `missionobjective` command shows as an objective at any
+  characters by their model's archetype, placed things by their own or their definition's (a wall terminal's). A thing a script gave the `missionobjective` command shows as an objective at any
   distance: a gold ring, or an arrow beyond the radar.
 - **Frame.** The first thing with an archetype along the view, before a wall, within 1200 units: always for kinds with
   `AlwaysShowReticle`, for the others with a scanner in hand. With a scanner its description is typed out beside it; holding
@@ -24,9 +24,11 @@ Before, `missionobjective`, `radardescription` and `ui_radarmode` did nothing, a
    fading, the words' typing and the scan's stage on in `World::looked`.
 2. `display::blips` and `display::framed` give what to draw as plain data. `viewer/hud.rs` (`show_display`) hands the blips to
    `Ui::radar`, sets the radar's setting for this frame (`Settings::passing`, never saved) and draws the frame.
-3. The `.urc` screen draws like any other; its `RadarDialog` widget goes to `radar.rs` (`Ui::draw_radar`), which reads its
+3. A placed model gets its definition's `archetype` when the level loads (`display::name_of`, from `bodies::place_cast`); the
+   frame goes round its box, its brushes or what is drawn of it (`arsenal::scan_box`).
+4. The `.urc` screen draws like any other; its `RadarDialog` widget goes to `radar.rs` (`Ui::draw_radar`), which reads its
    models, sprites and sizes in `Dial`. The ground, fan and arrow are models (`Shown::draw_turned`); blips are pictures.
-4. How the radar turns with the view follows `ui_radarviewmode` (`tilt`): as the player looks (0, the default), tilted by the
+5. How the radar turns with the view follows `ui_radarviewmode` (`tilt`): as the player looks (0, the default), tilted by the
    view (1), from above (2), at a fixed tilt (3).
 
 ## Where
@@ -40,9 +42,10 @@ Before, `missionobjective`, `radardescription` and `ui_radarmode` did nothing, a
 
 ## Why
 
-- **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning.
-- **Assumed**: the camera's distance from the radar's middle is the file's `range`; the fan and the arrow have the ground's
-  scale; the words are white; a character's frame is a box 32 units wide and 80 high; the dead aren't on the radar.
+- **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning. The camera
+  stands twice the file's `range` from the radar's middle, a blip at the radar's reach is `groundmodelboundingsize` from it,
+  and the models are drawn at their own size.
+- **Assumed**: the words are white; a character's frame is a box 32 units wide and 80 high; the dead aren't on the radar.
 
 ## How to test
 
