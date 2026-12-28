@@ -1,6 +1,8 @@
 //! The menus: the main menu, the list of maps, a controller on a screen, and what screens ask for.
-use super::saves::load_save;
+use super::checks::Presses;
+use super::saves::{load_save, save_rows};
 use super::Game;
+use crate::arena::script::savestate::Save;
 use crate::assets::Assets;
 use anyhow::Result;
 use macroquad::prelude::*;
@@ -35,7 +37,8 @@ pub(super) fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Inpu
 pub(super) enum MenuChoice {
     Quit,
     Map(usize),
-    Load(String),
+    /// A saved game that has been read, and which map it is on.
+    Load(usize, Box<Save>),
 }
 
 /// Clicks and hovers on the game's screens. They play while the game is paused.
@@ -50,8 +53,11 @@ pub(super) fn menu_sounds(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, au
     }
 }
 
-/// The game's main menu, with no level behind it.
-pub(super) async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String]) -> MenuChoice {
+/// The game's main menu, with no level behind it. A save that can't be read is said so on the list,
+/// which stays.
+pub(super) async fn main_menu(
+    ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
+) -> MenuChoice {
     macroquad::input::show_mouse(true);
     ui.stack.clear();
     ui.clear_focus();
@@ -60,9 +66,12 @@ pub(super) async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
+    let mut paced = None;
     loop {
         clear_background(BLACK);
         input.update(&prefs, crate::platform::window_focused());
+        hooks.advance(get_frame_time().clamp(0., 0.1));
+        input.script(hooks.now());
         let grabbing = ui.capture(&input);
         if !grabbing {
             menu_pad(ui, &input);
@@ -70,7 +79,16 @@ pub(super) async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
         menu_sounds(ui, assets, audio);
         if ui.stack.last().is_some_and(|m| m.name == "loadgame") {
+            if let Some(name) = save_rows(ui, assets, &input, false) {
+                match load_save(maps, &name) {
+                    Ok((found, save)) => {
+                        ui.stack.clear();
+                        return MenuChoice::Load(found, Box::new(save));
+                    }
+                    Err(why) => ui.rows.said = Some(why),
+                }
             }
+        }
         let mut asked = Vec::new();
         for command in std::mem::take(&mut ui.commands) {
             ui.run(assets, &command, &mut asked);
@@ -90,10 +108,17 @@ pub(super) async fn main_menu(ui: &mut crate::arena::ui::Ui, assets: &mut Assets
         if ui.stack.is_empty() {
             ui.push(assets, "main");
         }
-        if !grabbing && (is_key_pressed(KeyCode::Escape) || input.pad_pressed("B")) && ui.stack.len() > 1 {
+        if !grabbing && (input.escape() || input.pad_pressed("B")) && ui.stack.len() > 1 {
             ui.stack.pop();
             ui.clear_focus();
         }
+        if let Some(path) = capture.filter(|_| hooks.pressed("capture")) {
+            let path = format!("{}-menu-{:05.1}.png", path.with_extension("").display(), hooks.clock());
+            if let Err(error) = crate::render::save_capture(path.as_ref()) {
+                eprintln!("Capture {path}: {error:#}");
+            }
+        }
+        crate::background::pace(&mut paced);
         next_frame().await;
     }
 }
@@ -218,14 +243,10 @@ impl Game {
         self.hands.look.release();
         self.audio.silence();
         self.audio.stop_over();
-        match main_menu(&mut self.ui, &mut self.assets, &self.audio, &self.maps).await {
+        match main_menu(&mut self.ui, &mut self.assets, &self.audio, &self.maps, &mut self.checks.hooks, self.args.capture.as_deref()).await {
             MenuChoice::Quit => return Ok(true),
             MenuChoice::Map(found) => self.travel.pending = Some(found),
-            MenuChoice::Load(name) => {
-                if let Some((found, save)) = load_save(&self.maps, &name) {
-                    self.enter_save(found, &save).await?;
-                }
-            }
+            MenuChoice::Load(found, save) => self.enter_save(found, &save).await?,
         }
         Ok(false)
     }

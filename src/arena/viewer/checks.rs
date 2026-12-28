@@ -70,7 +70,7 @@ fn teleports(text: &str) -> Vec<(f32, Vec3)> {
 }
 
 impl Checks {
-    pub(super) fn from_env(crash_at: Option<f32>) -> Self {
+    pub(super) fn from_env(crash_at: Option<f32>, hooks: Presses) -> Self {
         let text = |name: &str| std::env::var(name).ok();
         let set = |name: &str| std::env::var_os(name).is_some();
         let seconds = |name: &str| text(name).and_then(|s| s.trim().parse::<f32>().ok());
@@ -95,7 +95,7 @@ impl Checks {
             trace_things: text("ARENAVM_TRACE_THINGS").map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()),
             traced_things_at: f32::MIN,
             teleports: text("ARENAVM_TELEPORT").map_or_else(Vec::new, |t| teleports(&t)),
-            hooks: Presses::from_env(),
+            hooks,
             drive: Drive::from_env(),
             drive_done_at: None,
             trace_frame: set("ARENAVM_TRACE_FRAME"),
@@ -128,7 +128,10 @@ impl Checks {
 }
 
 /// Commands pressed by `ARENAVM_PRESS` at set times of the run, for checks with no hands on the
-/// keys: `"2 +aim 3, 6 pause"` holds aim from 2 s for 3 s, and presses pause at 6 s.
+/// keys: `"2 +aim 3, 6 pause"` holds aim from 2 s for 3 s, and presses pause at 6 s. The menus' keys
+/// go by name, in the main menu too, where the clock starts: `Up`, `Down`, `Left`, `Right`, `Enter`,
+/// `Escape`, and the controller's `PadA` and `PadB`. `capture` in the main menu saves a picture
+/// beside `--capture`'s, with the time in its name.
 #[derive(Default)]
 pub(super) struct Presses {
     clock: f32,
@@ -157,6 +160,13 @@ impl Presses {
         self.clock += dt;
         let now = self.clock;
         self.pressed = self.list.iter().filter(|(at, _, _)| *at > before && *at <= now).map(|(_, c, _)| c.clone()).collect();
+    }
+    /// Everything pressed this frame.
+    pub(super) fn now(&self) -> &[String] {
+        &self.pressed
+    }
+    pub(super) fn clock(&self) -> f32 {
+        self.clock
     }
     pub(super) fn pressed(&self, command: &str) -> bool {
         self.pressed.iter().any(|c| c == command)

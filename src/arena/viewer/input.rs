@@ -25,6 +25,7 @@ impl Game {
         // Screens the player opens pause the game. Ones the level's script shows, as the credits'
         // pages, don't, or the script that shows the next one would never run.
         self.checks.hooks.advance(real_dt);
+        self.hands.input.script(self.checks.hooks.now());
         // The pause command stops the game where it is until pressed again, with the HUD's pause
         // sign; it isn't taken while a menu is open.
         if !self.ui.open() && (self.ui.bindings.pressed(&self.hands.input, "pause") || self.checks.hooks.pressed("pause")) {
@@ -47,7 +48,7 @@ impl Game {
     /// Escape, the controller's menu buttons and who has the pointer.
     pub(super) fn menu_keys(&mut self, frame: &Frame) {
         let Frame { grabbing, pointer, .. } = *frame;
-        let back = !grabbing && (is_key_pressed(KeyCode::Escape) || self.hands.input.pad_pressed("Start"));
+        let back = !grabbing && (self.hands.input.escape() || self.hands.input.pad_pressed("Start"));
         if (back || (!grabbing && self.ui.open() && self.hands.input.pad_pressed("B"))) && self.args.frames.is_none() {
             if self.ui.open() {
                 if !self.ui.stack.last().is_some_and(|m| m.no_escape) {

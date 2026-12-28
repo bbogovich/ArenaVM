@@ -120,6 +120,10 @@ Object > ArenaVM: Apply Lightmaps to see a map as the game lit it.
                                                     # press bound commands at so many seconds of the run
                                                     # (not of play, so a pause can be ended), held for the
                                                     # seconds given
+    ARENAVM_PRESS="2 Right, 3 Right, 4 PadA, 5 Down, 6 capture, 7 Enter" arenavm --data <discs> --capture out.png
+                                                    # menu keys too, in the main menu as well (Up, Down, Left,
+                                                    # Right, Enter, Escape, and the controller's PadA and PadB);
+                                                    # `capture` there saves a picture as out-menu-<seconds>.png
     ARENAVM_NIGHTVISION=1 arenavm --data <discs> --map <map> --frames N --capture out.png
                                                     # switch night vision on at 1 s of play, as its key would
     ARENAVM_WALK="2 30" arenavm --data <discs> --map <map> --frames N

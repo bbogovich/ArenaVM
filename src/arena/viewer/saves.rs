@@ -1,6 +1,7 @@
 //! Saved games: writing and reading them, and putting a level back as it was.
 use super::level::{apply_collision, arrival_camera, dress_new_bodies, load_level, seed_random, show_loading, Level};
 use super::{Camera, Game};
+use crate::arena::rows::{self, Moves};
 use crate::arena::script::savestate::Save;
 use crate::assets::Assets;
 use crate::movement::FixedClock;
@@ -22,16 +23,20 @@ pub(super) fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -
     save
 }
 
-pub(super) fn load_save(maps: &[String], name: &str) -> Option<(usize, crate::arena::script::savestate::Save)> {
-    let save = match crate::arena::script::savestate::read(name) {
-        Ok(save) => save,
-        Err(error) => {
-            println!("Save {name}: {error:#}");
-            return None;
-        }
+/// Read a saved game and find its map. When that can't be done the log says why in full, and what is
+/// returned is short enough for the screen.
+pub(super) fn load_save(maps: &[String], name: &str) -> Result<(usize, Save), String> {
+    let short = |why: &str| format!("Can't load {name}: {why}");
+    let save = crate::arena::script::savestate::read(name).map_err(|error| {
+        println!("Save {name}: {error:#}");
+        let missing = error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        if missing { "No saved game to load".to_owned() } else { short("it can't be read") }
+    })?;
+    let Some(index) = maps.iter().position(|m| *m == save.map) else {
+        println!("Save {name}: no map named {}", save.map);
+        return Err(short("its level isn't in the game"));
     };
-    let index = maps.iter().position(|m| *m == save.map)?;
-    Some((index, save))
+    Ok((index, save))
 }
 
 /// Coming back to a kept level: it is as it was left, with the player at the arrival spot and
@@ -85,40 +90,44 @@ pub(super) fn restore(level: &mut Level, assets: &mut Assets, save: &crate::aren
     }
 }
 
-/// The saved games as a list on the page. Returns the one clicked; when saving, a new one is offered.
+/// The saved games as a list on the page, in a level and in the main menu alike. Returns the one
+/// picked; when saving, a new one is offered.
 pub(super) fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input, saving: bool) -> Option<String> {
-    let mut rows = crate::arena::script::savestate::list();
+    let mut names = crate::arena::script::savestate::list();
     if saving {
-        let next = (1..).map(|n| format!("save{n:03}")).find(|n| !rows.contains(n)).unwrap_or_default();
-        rows.insert(0, next);
+        let next = (1..).map(|n| format!("save{n:03}")).find(|n| !names.contains(n)).unwrap_or_default();
+        names.insert(0, next);
     }
-    let (sx, sy) = (screen_width() / 640., screen_height() / 480.);
     let (mx, my) = mouse_position();
-    let mut clicked = None;
-    let mut y = 110.;
-    let count = rows.len().min(12);
-    if count > 0 {
-        if input.ui(KeyCode::Down) {
-            ui.row = (ui.row + 1) % count;
-        }
-        if input.ui(KeyCode::Up) {
-            ui.row = (ui.row + count - 1) % count;
-        }
-        if input.pad_pressed("A") {
-            clicked = rows.get(ui.row.min(count - 1)).cloned();
-        }
+    let picked = ui.rows.update(
+        names.len(),
+        &Moves {
+            up: input.ui(KeyCode::Up),
+            down: input.ui(KeyCode::Down),
+            pick: input.ui(KeyCode::Enter),
+            wheel: mouse_wheel().1,
+            pointer: (mx * 640. / screen_width(), my * 480. / screen_height()),
+            click: is_mouse_button_pressed(MouseButton::Left),
+        },
+    );
+    if names.is_empty() {
+        ui.draw_line(assets, "No saved games", rows::LEFT, rows::TOP, WHITE);
     }
-    for (at, name) in rows.iter().take(12).enumerate() {
-        let on_mouse = mx > 60. * sx && mx < 500. * sx && my > y * sy && my < (y + 20.) * sy;
-        let inside = on_mouse || (input.using_pad && at == ui.row);
+    let showing = ui.rows.showing(names.len());
+    if showing.len() < names.len() {
+        let places = format!("{} to {} of {}", showing.start + 1, showing.end, names.len());
+        ui.draw_line(assets, &places, rows::LEFT, rows::TOP - rows::PITCH, LIGHTGRAY);
+    }
+    for (line, at) in showing.enumerate() {
+        let name = &names[at];
         let label = if saving && at == 0 { format!("New save: {name}") } else { name.clone() };
-        ui.draw_line(assets, &label, 60., y, if inside { YELLOW } else { WHITE });
-        if on_mouse && is_mouse_button_pressed(MouseButton::Left) {
-            clicked = Some(name.clone());
-        }
-        y += 22.;
+        let colour = if at == ui.rows.at() { YELLOW } else { WHITE };
+        ui.draw_line(assets, &label, rows::LEFT, rows::TOP + line as f32 * rows::PITCH, colour);
     }
-    clicked
+    if let Some(said) = ui.rows.said.clone() {
+        ui.draw_line(assets, &said, rows::LEFT, rows::TOP + rows::SHOWN as f32 * rows::PITCH + 8., ORANGE);
+    }
+    picked.map(|at| names[at].clone())
 }
 
 impl Game {
@@ -145,13 +154,15 @@ impl Game {
         }
         if let Some(name) = load_named {
             let name = if name.is_empty() { crate::arena::script::savestate::list().first().cloned().unwrap_or_default() } else { name };
-            if let Some((found, save)) = load_save(&self.maps, &name) {
-                self.ui.stack.clear();
-                self.enter_save(found, &save).await?;
-                self.stance.clock = FixedClock::default();
-                self.travel.pending = None;
-            } else {
-                self.notice = Some(("No saved game to load".to_owned(), self.level.world.time + 3.));
+            match load_save(&self.maps, &name) {
+                Ok((found, save)) => {
+                    self.ui.stack.clear();
+                    self.enter_save(found, &save).await?;
+                    self.stance.clock = FixedClock::default();
+                    self.travel.pending = None;
+                }
+                Err(why) if self.ui.stack.last().is_some_and(|m| m.name == "loadgame") => self.ui.rows.said = Some(why),
+                Err(why) => self.notice = Some((why, self.level.world.time + 3.)),
             }
         }
         Ok(())

@@ -422,8 +422,8 @@ pub struct Ui {
     focus: Option<usize>,
     press: bool,
     last_mouse: (f32, f32),
-    /// The row a controller is on in a list of saves.
-    pub row: usize,
+    /// The list of saves, on the screens that have one.
+    pub rows: super::rows::Rows,
     /// Widgets switched off by name, as the controls screen does with its four tables.
     disabled: std::collections::BTreeSet<String>,
     /// The table cell chosen, by row and slot, and one waiting for a key.
@@ -677,6 +677,7 @@ impl Ui {
                     }
                 }
                 self.commands.extend(menu.on_show.iter().cloned());
+                self.rows = Default::default();
                 self.stack.push(menu);
                 true
             }
@@ -749,7 +750,7 @@ impl Ui {
     pub fn clear_focus(&mut self) {
         self.focus = None;
         self.press = false;
-        self.row = 0;
+        self.rows = Default::default();
     }
     pub fn open(&self) -> bool {
         !self.stack.is_empty()

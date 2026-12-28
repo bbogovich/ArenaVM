@@ -1,5 +1,5 @@
 //! Start-up: the map or saved game asked for, or the main menu's choice, and its level loaded.
-use super::checks::Checks;
+use super::checks::{Checks, Presses};
 use super::level::{arrival_camera, load_level, show_loading};
 use super::menus::{main_menu, MenuChoice};
 use super::saves::{load_save, restore};
@@ -30,7 +30,8 @@ impl Game {
         let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
         let mut start_save = None;
         // `ARENAVM_LOAD=<save>` starts from a saved game (`auto`, `quick`, a slot), for checks.
-        let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()));
+        let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()).ok());
+        let mut hooks = Presses::from_env();
         let index = match chosen {
             _ if loaded.is_some() => {
                 let (index, save) = loaded.expect("checked");
@@ -39,16 +40,13 @@ impl Game {
             }
             Some(index) => index,
             None if args.frames.is_some() => 0,
-            None => match main_menu(&mut ui, &mut assets, &audio, &maps).await {
+            None => match main_menu(&mut ui, &mut assets, &audio, &maps, &mut hooks, args.capture.as_deref()).await {
                 MenuChoice::Quit => return Ok(None),
                 MenuChoice::Map(index) => index,
-                MenuChoice::Load(name) => match load_save(&maps, &name) {
-                    Some((index, save)) => {
-                        start_save = Some(save);
-                        index
-                    }
-                    None => 0,
-                },
+                MenuChoice::Load(index, save) => {
+                    start_save = Some(*save);
+                    index
+                }
             },
         };
         show_loading(&mut ui, &mut assets, &maps[index]).await;
@@ -71,7 +69,7 @@ impl Game {
             }
             level.world.arsenal.current = Some(0);
         }
-        let checks = Checks::from_env(crash_at);
+        let checks = Checks::from_env(crash_at, hooks);
         let view_fov = std::env::var("ARENAVM_FOV").ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(75.);
         if let Ok(menu) = std::env::var("ARENAVM_MENU") {
             ui.push(&mut assets, &menu);

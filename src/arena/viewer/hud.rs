@@ -155,12 +155,12 @@ impl Game {
         match self.ui.stack.last().map(|m| m.name.clone()).as_deref() {
             Some("loadgame") => {
                 if let Some(name) = save_rows(&mut self.ui, &mut self.assets, &self.hands.input, false) {
-                    self.ui.commands.push(format!("ui_load {name}"));
+                    self.ui.commands.push(format!("ui_load \"{name}\""));
                 }
             }
             Some("savegame") => {
                 if let Some(name) = save_rows(&mut self.ui, &mut self.assets, &self.hands.input, true) {
-                    self.ui.commands.push(format!("ui_save {name}"));
+                    self.ui.commands.push(format!("ui_save \"{name}\""));
                 }
             }
             _ => {}

@@ -7,7 +7,12 @@
 | Save screen (game menu → Save) | Saves under the name chosen |
 | F5 / F9 | Quick save, quick load (rebindable: `ui_quicksave`, `ui_quickload`) |
 | A script asks (`ui_savegame`, `ui_autosavegame`) | Saves as `auto` |
-| Load screen, or Load Last Save after dying | Loads |
+| Load screen (main menu → Load Game, or game menu → Load), or Load Last Save after dying | Loads |
+
+Both screens show the same list, newest first. Up, Down and Enter choose a save, as do the mouse and the
+controller; the current row is yellow. Twelve show at a time, and the list scrolls to the rest with the
+keys or the mouse wheel. If a save can't be read, or its level isn't in the game, the screen says so and
+stays open.
 
 Saves are refused during a scene ("Can't save during a scene").
 
@@ -47,4 +52,4 @@ empty on each one. Starting a new game from the menu clears them all.
 - The save and load screens list saves in ArenaVM's own simple way, not with the game's
   thumbnails.
 
-Source: `src/arena/script/savestate.rs`, `src/arena/viewer.rs`.
+Source: `src/arena/script/savestate.rs`, `src/arena/viewer/saves.rs`, `src/arena/rows.rs`.

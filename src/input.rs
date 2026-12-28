@@ -313,6 +313,8 @@ pub struct Input {
     pub using_pad: bool,
     pub disconnected: bool,
     focused: bool,
+    /// Menu keys a check presses this frame, by name (`Up`, `Enter`), and `PadA` and `PadB`.
+    scripted: Vec<String>,
 }
 impl Input {
     pub fn update(&mut self, prefs: &Preferences, focused: bool) {
@@ -354,6 +356,18 @@ impl Input {
         }
         self.focused = focused;
     }
+    /// Press menu keys for a check, this frame only. They count without the keyboard's focus, which a
+    /// window that is never shown doesn't get.
+    pub fn script(&mut self, names: &[String]) {
+        self.scripted = names.to_vec();
+    }
+    fn scripted(&self, name: &str) -> bool {
+        self.scripted.iter().any(|s| s == name)
+    }
+    /// Escape itself, without the controller's buttons for it.
+    pub fn escape(&self) -> bool {
+        self.scripted("Escape") || is_key_pressed(KeyCode::Escape)
+    }
     /// On menus/load/focus boundaries, held inputs must be released before reuse.
     pub fn suppress(&mut self) {
         self.pad.suppress();
@@ -383,6 +397,7 @@ impl Input {
     }
     pub fn pad_pressed(&self, name: &str) -> bool {
         self.focused && self.pad.pressed & pad_mask(name) != 0
+            || self.scripted.iter().any(|s| s.strip_prefix("Pad") == Some(name))
     }
     pub fn pad_held(&self, name: &str) -> bool {
         self.focused && self.pad.down & pad_mask(name) != 0
@@ -395,6 +410,9 @@ impl Input {
             KeyCode::Right => 8,
             _ => 0,
         };
+        if key_name(key).is_some_and(|name| self.scripted(name)) || key == KeyCode::Escape && self.scripted("Escape") {
+            return true;
+        }
         self.focused
             && (is_key_pressed(key)
                 || self.pad.nav_pressed & mask != 0
@@ -464,6 +482,15 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_checks_keys_count_without_focus_for_one_frame() {
+        let mut input = Input::default();
+        input.script(&["Enter".into(), "Escape".into(), "PadB".into()]);
+        assert!(input.ui(KeyCode::Enter) && input.ui(KeyCode::Escape) && input.escape());
+        assert!(input.pad_pressed("B") && !input.pad_pressed("A"));
+        input.script(&[]);
+        assert!(!input.pad_pressed("B"));
+    }
     #[test]
     fn radial_sticks_are_quiet_at_centre_and_preserve_analog_speed() {
         assert_eq!(stick(3000, -4000, 0.24), Vec2::ZERO);
