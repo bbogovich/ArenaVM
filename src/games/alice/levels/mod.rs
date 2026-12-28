@@ -12,8 +12,8 @@
 //! The Keep arrival is registered. Contract helpers for later full controllers
 //! remain available even when this partial visit does not use them.
 #![allow(dead_code)]
-use crate::games::alice::level::{LevelArt, LevelController};
 use crate::{assets::Assets, bsp::Bsp};
+use crate::games::alice::level::{LevelArt, LevelController};
 use anyhow::Result;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -94,28 +94,49 @@ pub static LEVELS: &[&Registration] = &[
     &utemple::REGISTRATION,
     &garden1::REGISTRATION,
     &garden2::REGISTRATION,
+
     &garden3::REGISTRATION,
+
     &garden4::REGISTRATION,
+
     &centipede1::REGISTRATION,
+
     &centipede2::REGISTRATION,
+
     &wforest::REGISTRATION,
+
     &wchess1::REGISTRATION,
+
     &wchess2::REGISTRATION,
+
     &rchess1::REGISTRATION,
+
     &funhouse::REGISTRATION,
+
     &hatter1::REGISTRATION,
+
     &hatter2::REGISTRATION,
+
     &jlair1::REGISTRATION,
+
     &jlair2::REGISTRATION,
+
     &wforest::RETURN_REGISTRATION,
+
     &hedge1::REGISTRATION,
+
     &tower1::REGISTRATION,
+
     &hedge2::REGISTRATION,
     &tower2::REGISTRATION,
     &hedge3::REGISTRATION,
+
     &tower3::REGISTRATION,
+
     &grounds1::REGISTRATION,
+
     &grounds2::REGISTRATION,
+
     &facade::REGISTRATION,
     &keep::REGISTRATION,
     &qlair::REGISTRATION,
@@ -224,8 +245,7 @@ pub fn for_map_in<'a>(
 ) -> impl Iterator<Item = &'static Registration> + 'a {
     list.iter().copied().filter(move |r| {
         (r.applies)(map, None)
-            || crate::games::alice::campaign::return_entry(map)
-                .is_some_and(|e| (r.applies)(map, Some(e)))
+            || crate::games::alice::campaign::return_entry(map).is_some_and(|e| (r.applies)(map, Some(e)))
     })
 }
 /// The registrations that serve the exact visit.
