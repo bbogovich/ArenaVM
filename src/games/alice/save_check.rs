@@ -800,7 +800,7 @@ pub async fn check(assets: &mut Assets, write: bool) -> Result<()> {
                 use crate::games::alice::powerups::Kind;
                 match case {
                     c if c.starts_with("movement-ledge") => {
-                        let (feet, forward) = crate::ledge::probe(&scene.map, &scene.world)
+                        let (feet, forward) = crate::games::alice::ledge_check::probe(&scene.map, &scene.world)
                             .context("No saved ledge fixture")?;
                         player = Player::new(feet);
                         player.velocity = -Vec3::Z * 80.;
@@ -935,7 +935,7 @@ pub async fn check(assets: &mut Assets, write: bool) -> Result<()> {
                     }
                     "movement-breath" => {
                         player = Player::new(
-                            crate::traversal::water_probe(&scene.world, player.feet)
+                            crate::games::alice::traversal_check::water_probe(&scene.world, player.feet)
                                 .context("No quiet submerged fixture")?,
                         );
                         game_stats.turtle_air = true;

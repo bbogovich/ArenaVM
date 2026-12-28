@@ -3,7 +3,6 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from boundary_offenders import OFFENDERS
 from check_boundaries import ROOT, check, findings, packages, scan
 
 GAMES = ("alice", "ef2")
@@ -76,7 +75,7 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(count("crate::games::alice::run()", "src/arena/main.rs"), 1)
 
 
-class Ratchet(unittest.TestCase):
+class Failing(unittest.TestCase):
     def fixture(self, temp):
         root = Path(temp)
         for name, text in {
@@ -98,20 +97,16 @@ class Ratchet(unittest.TestCase):
             self.assertEqual(packages(root), ("alice", "later"))
             self.assertEqual({k: len(v) for k, v in scan(root).items()}, {"src/shared.rs": 2})
 
-    def test_a_fixture_file_that_names_one_is_reported(self):
+    def test_any_naming_fails_and_is_reported_with_its_line(self):
         with tempfile.TemporaryDirectory() as temp:
-            errors = check(scan(self.fixture(temp)), {})
-            self.assertEqual(len(errors), 1)
-            self.assertIn("src/shared.rs", errors[0])
-            self.assertIn("line 1: games::later", errors[0])
+            errors = check(scan(self.fixture(temp)))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("src/shared.rs", errors[0])
+        self.assertIn("line 1: games::later", errors[0])
+        self.assertIn("line 2: games::alice", errors[0])
 
-    def test_above_and_below_the_list_both_fail(self):
-        with tempfile.TemporaryDirectory() as temp:
-            found = scan(self.fixture(temp))
-        self.assertEqual(check(found, {"src/shared.rs": 2}), [])
-        self.assertIn("above", check(found, {"src/shared.rs": 1})[0])
-        self.assertIn("lower", check(found, {"src/shared.rs": 3})[0])
-        self.assertIn("lower", check(found, {"src/shared.rs": 2, "src/gone.rs": 1})[0])
+    def test_nothing_named_passes(self):
+        self.assertEqual(check({}), [])
 
     def test_a_missing_games_folder_fails_rather_than_passing(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -120,8 +115,8 @@ class Ratchet(unittest.TestCase):
 
 
 class Repository(unittest.TestCase):
-    def test_the_committed_list_is_what_the_source_holds(self):
-        self.assertEqual(check(scan(ROOT), OFFENDERS), [])
+    def test_no_shared_file_names_a_game(self):
+        self.assertEqual(check(scan(ROOT)), [])
 
 
 if __name__ == "__main__":

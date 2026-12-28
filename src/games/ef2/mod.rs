@@ -77,6 +77,26 @@ pub fn shield_patch(which: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{collision::World, movement::step_up};
+    use macroquad::prelude::vec3;
+
+    #[test]
+    fn elite_force_2_steps_up_33_units_and_no_more() {
+        let climbs = |height: f32| {
+            let world = World::fixture(&[
+                (vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.)),
+                (vec3(50., -100., 0.), vec3(500., 100., height)),
+            ]);
+            let against = world.body_trace(vec3(0., 0., 0.1), vec3(100., 0., 0.1));
+            let start = vec3(100. * against.fraction, 0., 0.1);
+            STEPS.iter().any(|&step| {
+                step_up(&world, start, vec3(300., 0., 0.), step)
+                    .is_some_and(|(end, _)| end.x > start.x + 1. && (end.z - height).abs() < 0.2)
+            })
+        };
+        assert!(climbs(16.) && climbs(20.) && climbs(32.));
+        assert!(!climbs(35.));
+    }
 
     #[test]
     fn its_kinds_of_harm_dissolve_and_draw_blood_as_the_original_has_them() {

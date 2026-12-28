@@ -1,7 +1,7 @@
 //! Authored rope endpoints and explicit grabs from the real water surface.
-use super::*;
-use crate::movement::{Controls, FLOAT_DEPTH};
-use anyhow::ensure;
+use crate::{movement::{Controls, Player, FLOAT_DEPTH}};
+use anyhow::{ensure, Result};
+use macroquad::prelude::*;
 
 pub(super) fn check(assets: &mut crate::assets::Assets) -> Result<()> {
     let mut rows = Vec::new();

@@ -3,12 +3,7 @@ use crate::collision::World;
 use macroquad::prelude::*;
 pub(crate) mod navigation;
 
-#[derive(Clone, Copy, Debug)]
-pub struct Target {
-    pub id: usize,
-    pub center: Vec3,
-    pub half: Vec3,
-}
+pub use crate::collision::Target;
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
     pub id: usize,

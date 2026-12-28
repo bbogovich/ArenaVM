@@ -40,7 +40,7 @@ struct Climb {
 
 /// Where a tick's move ends when it starts from up to `height` higher and settles back down, if
 /// that is on ground to walk on.
-fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -> Option<(Vec3, Vec3)> {
+pub(crate) fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -> Option<(Vec3, Vec3)> {
     let up = world.body_trace(start, start + Vec3::Z * height);
     if up.start_solid || up.all_solid || up.fraction <= 0. {
         return None;
@@ -846,74 +846,6 @@ impl FixedClock {
     }
 }
 
-/// A deterministic real-data route, intended for skool1. It checks invariants rather
-/// than asserting parity with the original game. Other start scripts may need gameplay.
-pub fn check_map(map: &crate::bsp::Bsp) -> anyhow::Result<()> {
-    use anyhow::{ensure, Context};
-    let world = World::from_bsp(map)?;
-    let (eye, yaw) = map.spawn();
-    let mut player = Player::spawn(&world, eye).context("No clear player body at map spawn")?;
-    let forward = Vec2::new(yaw.cos(), yaw.sin());
-    let right = Vec2::new(yaw.sin(), -yaw.cos());
-    let origin = player.feet;
-    let mut maximum_z = f32::NEG_INFINITY;
-    let phases = [
-        ("settle", 120, Vec2::ZERO, false),
-        ("walk", 360, forward, false),
-        ("wall", 180, right, false),
-        ("jump", 120, Vec2::ZERO, true),
-        ("rest", 120, Vec2::ZERO, false),
-    ];
-    for (name, count, wish, jump) in phases {
-        let before = player.feet;
-        for tick in 0..count {
-            player.tick(
-                &world,
-                Controls {
-                    wish,
-                    jump: jump && tick == 0,
-                    run: false,
-                    ..Default::default()
-                },
-            );
-            ensure!(
-                player.feet.is_finite() && player.velocity.is_finite(),
-                "Non-finite state in {name}"
-            );
-            ensure!(
-                world.body_clear(player.feet),
-                "Body penetrated collision during {name} tick {tick}: {:?}",
-                player.feet
-            );
-            ensure!(
-                player.feet.z > world.min.z - 128.,
-                "Fell out of world during {name}"
-            );
-            if jump {
-                maximum_z = maximum_z.max(player.feet.z);
-            }
-        }
-        println!(
-            "{name}: feet={:?}, moved={:.2}, grounded={}, jumps={}, landings={}",
-            player.feet,
-            player.feet.distance(before),
-            player.grounded,
-            player.jumps,
-            player.landings
-        );
-    }
-    ensure!(
-        (player.feet - origin).truncate().length() > 50.,
-        "Player could not make meaningful progress"
-    );
-    ensure!(
-        player.grounded && player.jumps == 1 && player.landings >= 2,
-        "Jump/landing route incomplete"
-    );
-    println!("PASS: 900 fixed ticks, no solid overlap, jump apex {maximum_z:.2}, {} brush hulls + {} patch facets.",world.brush_count,world.patch_count);
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -934,35 +866,6 @@ mod tests {
         let (stood, ran) = (after_a_second(Vec2::ZERO), after_a_second(Vec2::X));
         assert!(stood < -120., "dragged to {stood}");
         assert!((60. ..250.).contains(&ran), "slowly away, to {ran}");
-    }
-    #[test]
-    fn walking_and_running_jumps_use_normal_height_without_self_damage() {
-        let world = World::fixture(&[(vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.))]);
-        for (run, height) in [(false, 100.), (true, 100.)] {
-            let mut p = Player::new(Vec3::Z * 0.04);
-            p.tick(&world, Controls::default());
-            let floor = p.feet.z;
-            let mut apex = floor;
-            let mut stats = crate::games::alice::inventory::Stats::default();
-            for tick in 0..240 {
-                let landings = p.landings;
-                p.tick(
-                    &world,
-                    Controls {
-                        jump: tick == 0,
-                        run,
-                        ..Default::default()
-                    },
-                );
-                apex = apex.max(p.feet.z);
-                if p.landings > landings {
-                    stats.fall(p.landing_speed);
-                }
-            }
-            assert!((apex - floor - height).abs() < 2.);
-            assert_eq!(stats.sanity(), 100.);
-            assert!(p.grounded && p.jumps == 1);
-        }
     }
     #[test]
     fn a_script_gravity_scales_the_jump() {
@@ -1049,29 +952,6 @@ mod tests {
         assert_eq!(p.landings, 2);
     }
     #[test]
-    fn landing_preserves_impact_for_damage_once_then_stops() {
-        let world = floor();
-        for (height, damaging) in [(45., false), (500., true)] {
-            let mut p = Player::new(vec3(0., 0., height));
-            let mut stats = crate::games::alice::inventory::Stats::default();
-            for _ in 0..360 {
-                let before = p.landings;
-                p.tick(&world, Controls::default());
-                if p.landings > before {
-                    stats.fall(p.landing_speed);
-                }
-            }
-            assert!(p.grounded);
-            assert_eq!(p.landings, 1);
-            assert_eq!(p.velocity.z, 0.);
-            assert_eq!(stats.sanity() < 100., damaging);
-            if damaging {
-                assert!((880.0..910.0).contains(&p.landing_speed));
-                assert!((45.0..55.0).contains(&stats.sanity()));
-            }
-        }
-    }
-    #[test]
     fn slides_along_wall_without_penetrating() {
         let world = World::fixture(&[
             (vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.)),
@@ -1119,23 +999,6 @@ mod tests {
                 assert!(p.feet.z < 0.1);
             }
         }
-    }
-    #[test]
-    fn elite_force_2_steps_up_33_units_and_no_more() {
-        let climbs = |height: f32| {
-            let world = World::fixture(&[
-                (vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.)),
-                (vec3(50., -100., 0.), vec3(500., 100., height)),
-            ]);
-            let against = world.body_trace(vec3(0., 0., 0.1), vec3(100., 0., 0.1));
-            let start = vec3(100. * against.fraction, 0., 0.1);
-            crate::games::ef2::STEPS.iter().any(|&step| {
-                step_up(&world, start, vec3(300., 0., 0.), step)
-                    .is_some_and(|(end, _)| end.x > start.x + 1. && (end.z - height).abs() < 0.2)
-            })
-        };
-        assert!(climbs(16.) && climbs(20.) && climbs(32.));
-        assert!(!climbs(35.));
     }
     #[test]
     fn ceiling_stops_jump_and_player_returns_to_floor() {

@@ -2,14 +2,8 @@
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Difficulty {
-    Easy,
-    #[default]
-    Normal,
-    Hard,
-    Nightmare,
-}
+pub use crate::bsp::Difficulty;
+/// What each skill means to Alice.
 impl Difficulty {
     pub const ALL: [Self; 4] = [Self::Easy, Self::Normal, Self::Hard, Self::Nightmare];
     pub fn parse(s: &str) -> Result<Self> {
@@ -37,10 +31,6 @@ impl Difficulty {
     }
     pub fn duration(self, seconds: f32) -> f32 {
         (seconds * [1., 1., 0.8, 0.6][self as usize]).floor()
-    }
-    /// Original inhibit bits; Hard and Nightmare share the hard spawn set.
-    pub fn allows(self, flags: u32) -> bool {
-        flags & (1 << [8, 9, 10, 10][self as usize]) == 0
     }
     pub fn regen(self) -> (f32, f32) {
         // Original fgamex86 recovery: +0.3/+0.1 at whole-second time checks.

@@ -4076,7 +4076,7 @@ mod tests {
     }
     #[test]
     fn map_keys_notsolid_and_hide_start_a_brush_that_way() {
-        let mut map = crate::games::alice::interaction::tests::fixture();
+        let mut map = Bsp::two_boxes();
         let brush = |name: &str, key: Option<&str>| {
             let mut e = BTreeMap::from([
                 ("classname".to_owned(), "script_object".to_owned()),
@@ -4097,7 +4097,7 @@ mod tests {
     }
     #[test]
     fn spawn_flag_1_starts_script_objects_and_models_not_solid() {
-        let mut map = crate::games::alice::interaction::tests::fixture();
+        let mut map = Bsp::two_boxes();
         let thing = |class: &str, flags: &str| {
             [("classname", class), ("targetname", "it"), ("spawnflags", flags)].map(|(k, v)| (k.to_owned(), v.to_owned())).into()
         };

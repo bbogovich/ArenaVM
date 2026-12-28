@@ -257,7 +257,7 @@ impl Interactions {
 
     fn init_traversal(&mut self, map: &Bsp) -> Result<()> {
         for (index, e) in map.entities.iter().enumerate() {
-            if crate::traversal::initially_disabled(&self.map_name, e) {
+            if initially_disabled(&self.map_name, e) {
                 self.event_world.set_enabled(Id(index), false)?;
             }
         }
@@ -969,7 +969,7 @@ impl Interactions {
         world.set_settled_supports(self.levels.iter().flat_map(|s| s.ctl.settled_supports()).collect());
         world
             .traversal
-            .sync(&self.event_world, self.pandemonium.is_some());
+            .sync(|id| self.event_world.enabled(id), self.pandemonium.is_some());
         for slot in &self.levels {
             slot.ctl.traversal(&mut world.traversal);
         }
@@ -2555,77 +2555,27 @@ fn check_school_door(map: &Bsp) -> Result<()> {
     }
     Ok(())
 }
+/// These volumes are enabled by later map-specific puzzles/attacks. Until their
+/// owning sequence is restored, preserve its authored initial OFF state.
+fn initially_disabled(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {
+    let name = e.get("targetname").map(String::as_str).unwrap_or("");
+    matches!(
+        (map, name),
+        ("potears2", "suck_push") | ("grounds1", "gate_push") | ("centipede2", "ant_trigger1")
+    ) || (map == "tower1" && name.starts_with("face") && name.ends_with("_push"))
+        || (map == "hedge3" && ["bellow1push", "bellow2push"].contains(&name))
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     pub(crate) fn fixture() -> Bsp {
-        use crate::bsp::{MapBrush, Model, Plane, Shader};
-        let boxes = [
-            (vec3(-500., -500., -20.), vec3(500., 500., 0.)),
-            (vec3(0., -3., 0.), vec3(64., 3., 96.)),
-        ];
-        let mut planes = Vec::new();
-        for (min, max) in boxes {
-            for axis in 0..3 {
-                let mut n = Vec3::ZERO;
-                n[axis] = 1.;
-                planes.push(Plane {
-                    normal: n,
-                    distance: max[axis],
-                });
-                planes.push(Plane {
-                    normal: -n,
-                    distance: -min[axis],
-                });
-            }
-        }
         let door = Entity::from([
             ("classname".into(), "func_rotatingdoor".into()),
             ("model".into(), "*1".into()),
             ("origin".into(), "0 100 0".into()),
         ]);
-        Bsp {
-            visibility: Default::default(),
-            difficulty: Default::default(),
-            models: boxes
-                .into_iter()
-                .enumerate()
-                .map(|(i, (min, max))| Model {
-                    min,
-                    max,
-                    surfaces: 0..0,
-                    brushes: i..i + 1,
-                })
-                .collect(),
-            fogs: Vec::new(),
-            shaders: vec![Shader {
-                name: String::new(),
-                flags: 0,
-                contents: 1,
-            }],
-            vertices: Vec::new(),
-            indices: Vec::new(),
-            surfaces: Vec::new(),
-            lightmaps: Vec::new(),
-            light_groups: Default::default(),
-            entities: vec![door],
-            world_surfaces: 0..0,
-            planes,
-            side_planes: (0..12).collect(),
-            brushes: vec![
-                MapBrush {
-                    sides: 0..6,
-                    shader: 0,
-                },
-                MapBrush {
-                    sides: 6..12,
-                    shader: 0,
-                },
-            ],
-            world_brushes: 0..1,
-            world_min: boxes[0].0,
-            world_max: boxes[0].1,
-        }
+        Bsp { entities: vec![door], ..Bsp::two_boxes() }
     }
     #[test]
     fn doors_require_reach_visibility_and_pause_and_do_not_crush() {

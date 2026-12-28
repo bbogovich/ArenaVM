@@ -7,12 +7,8 @@ module of src/games/ but mod.rs. A file names one by a path into it (`games::ali
 rest. Comments and other text do not count.
 
 The one exception is the entry point: src/main.rs may call `games::<game>::run(`.
-
-What names a game today is listed in boundary_offenders.py with a count per file. More than the
-list fails, and so does fewer, until the list is lowered: it can only shrink.
 """
 from pathlib import Path
-import argparse
 import re
 import sys
 
@@ -137,39 +133,19 @@ def scan(root):
     return result
 
 
-def check(found, listed):
-    errors = []
-    for path in sorted(set(found) | set(listed)):
-        here, allowed = found.get(path, []), listed.get(path, 0)
-        if len(here) > allowed:
-            lines = "".join(f"\n    line {line}: {what}" for line, what in here)
-            errors.append(f"{path} names a game {len(here)} times, above the {allowed} listed. "
-                          f"Shared code takes a game's differences from the active game.{lines}")
-        elif len(here) < allowed:
-            errors.append(f"{path} names a game {len(here)} times, below the {allowed} listed: "
-                          "lower the list in tools/boundary_offenders.py"
-                          + (" (remove the file)." if not here else "."))
-    return errors
+def check(found):
+    """One message for each shared file that names a game."""
+    return [f"{path} names a game. Shared code takes a game's differences from the active game."
+            + "".join(f"\n    line {line}: {what}" for line, what in here)
+            for path, here in sorted(found.items())]
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--counts", action="store_true", help="print the list as the source now stands")
-    args = parser.parse_args()
-    sys.dont_write_bytecode = True
-    from boundary_offenders import OFFENDERS
-
-    found = scan(ROOT)
-    if args.counts:
-        for path, here in found.items():
-            print(f'    "{path}": {len(here)},')
-        return 0
-    errors = check(found, OFFENDERS)
+    errors = check(scan(ROOT))
     if errors:
         print("Boundary check failed:\n" + "\n".join(errors))
         return 1
-    print(f"Boundary check passed: {sum(map(len, found.values()))} namings left in "
-          f"{len(found)} shared files, as listed.")
+    print("Boundary check passed: no shared file names a game.")
     return 0
 
 

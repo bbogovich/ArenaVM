@@ -9,6 +9,18 @@ pub mod ambient_check;
 pub mod billboard_check;
 #[path = "checks/decoration_check.rs"]
 pub mod decoration_check;
+#[path = "checks/ledge_check.rs"]
+pub mod ledge_check;
+#[path = "checks/movement_check.rs"]
+mod movement_check;
+#[path = "checks/swim_check.rs"]
+mod swim_check;
+/// Alice's tests of the shared movement and water, which use what only she has.
+#[cfg(test)]
+#[path = "checks/shared_tests.rs"]
+mod shared_tests;
+#[path = "checks/traversal_check.rs"]
+pub mod traversal_check;
 #[path = "checks/fortress_check.rs"]
 pub mod fortress_check;
 #[path = "checks/portal_check.rs"]
@@ -120,7 +132,7 @@ pub mod weapon_rules;
 pub mod weapons;
 pub mod wildlife;
 
-use crate::{audio, collision, input, ledge, movement, preferences, render, skeletal, texture, traversal, water};
+use crate::{audio, collision, input, preferences, render, skeletal, texture};
 use anyhow::{bail, Context, Result};
 use crate::assets::Assets;
 use crate::bsp::Bsp;
@@ -623,10 +635,10 @@ pub fn run() -> Result<()> {
         return powerups::check(&mut assets);
     }
     if mode == "traversal" {
-        return traversal::check(&mut assets);
+        return traversal_check::check(&mut assets);
     }
     if mode == "ledge" {
-        return ledge::check(&mut assets);
+        return ledge_check::check(&mut assets);
     }
     if mode == "targeting-render" {
         macroquad::Window::from_config(crate::platform::config(), async move {
@@ -639,7 +651,7 @@ pub fn run() -> Result<()> {
     }
     if mode == "ledge-render" {
         macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = ledge::render_check(&mut assets).await {
+            if let Err(e) = ledge_check::render_check(&mut assets).await {
                 eprintln!("Ledge render failed: {e:#}");
                 std::process::exit(1);
             }
@@ -946,7 +958,7 @@ pub fn run() -> Result<()> {
         return sky_check::check(&mut assets);
     }
     if mode == "swim" {
-        return water::check(&mut assets);
+        return swim_check::check(&mut assets);
     }
     let maps = assets.maps();
     if mode == "save-preview" {
@@ -1366,7 +1378,7 @@ pub fn run() -> Result<()> {
     }
     if mode == "physics" {
         let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", o.map))?)?;
-        return movement::check_map(&map);
+        return movement_check::check_map(&map);
     }
     if mode == "inspect" {
         let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", o.map))?)?;

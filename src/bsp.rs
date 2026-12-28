@@ -1,5 +1,6 @@
 use anyhow::{bail, ensure, Context, Result};
 use macroquad::prelude::{vec2, vec3, Vec2, Vec3};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
@@ -144,10 +145,26 @@ impl LightGroups {
         Ok(())
     }
 }
+/// The skill a map is loaded for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+    Nightmare,
+}
+impl Difficulty {
+    /// Whether an entity with these spawn flags is in the map at this skill: the original inhibit
+    /// bits, of which Hard and Nightmare share the hard set.
+    pub fn allows(self, flags: u32) -> bool {
+        flags & (1 << [8, 9, 10, 10][self as usize]) == 0
+    }
+}
 #[derive(Debug)]
 pub struct Bsp {
     pub visibility: crate::visibility::Visibility,
-    pub difficulty: crate::games::alice::powerups::Difficulty,
+    pub difficulty: Difficulty,
     pub models: Vec<Model>,
     pub fogs: Vec<Fog>,
     pub shaders: Vec<Shader>,
@@ -728,6 +745,70 @@ mod placing_tests {
     use super::*;
 
     impl Bsp {
+            /// A floor and, as its one inline model, a thin upright slab; no entities.
+            pub(crate) fn two_boxes() -> Self {
+            let boxes = [
+                (vec3(-500., -500., -20.), vec3(500., 500., 0.)),
+                (vec3(0., -3., 0.), vec3(64., 3., 96.)),
+            ];
+            let mut planes = Vec::new();
+            for (min, max) in boxes {
+                for axis in 0..3 {
+                    let mut n = Vec3::ZERO;
+                    n[axis] = 1.;
+                    planes.push(Plane {
+                        normal: n,
+                        distance: max[axis],
+                    });
+                    planes.push(Plane {
+                        normal: -n,
+                        distance: -min[axis],
+                    });
+                }
+            }
+            Self {
+                visibility: Default::default(),
+                difficulty: Default::default(),
+                models: boxes
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (min, max))| Model {
+                        min,
+                        max,
+                        surfaces: 0..0,
+                        brushes: i..i + 1,
+                    })
+                    .collect(),
+                fogs: Vec::new(),
+                shaders: vec![Shader {
+                    name: String::new(),
+                    flags: 0,
+                    contents: 1,
+                }],
+                vertices: Vec::new(),
+                indices: Vec::new(),
+                surfaces: Vec::new(),
+                lightmaps: Vec::new(),
+                light_groups: Default::default(),
+                entities: vec![],
+                world_surfaces: 0..0,
+                planes,
+                side_planes: (0..12).collect(),
+                brushes: vec![
+                    MapBrush {
+                        sides: 0..6,
+                        shader: 0,
+                    },
+                    MapBrush {
+                        sides: 6..12,
+                        shader: 0,
+                    },
+                ],
+                world_brushes: 0..1,
+                world_min: boxes[0].0,
+                world_max: boxes[0].1,
+            }
+        }
         pub(crate) fn parse_for_test() -> Self {
             let vertex = |p: Vec3| MapVertex { position: p, normal: Vec3::Z, uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4] };
             let surface = |first: usize| Surface {

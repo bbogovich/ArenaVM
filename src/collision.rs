@@ -87,6 +87,14 @@ fn rules() -> &'static Rules {
     crate::games::active().rules.collision
 }
 
+/// A box that stops shots and nothing else, under the id a trace leaves it out by.
+#[derive(Clone, Copy, Debug)]
+pub struct Target {
+    pub id: usize,
+    pub center: Vec3,
+    pub half: Vec3,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Bounds {
     min: Vec3,
@@ -870,7 +878,7 @@ impl World {
         }
         result
     }
-    pub fn set_weapon_obstacles(&mut self, obstacles: Vec<crate::games::alice::combat::Target>) {
+    pub fn set_weapon_obstacles(&mut self, obstacles: Vec<Target>) {
         self.weapon_obstacles = obstacles
             .into_iter()
             .map(|t| {
