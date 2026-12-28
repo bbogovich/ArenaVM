@@ -15,13 +15,35 @@ Hover and click sounds play, on the main menu as well as during play.
 | Game menu during play | `menu_ingame_singleplayer.urc` | Works; Esc or Start opens it and pauses the game |
 | Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | The first two and the question about deleting work, but list saves in ArenaVM's own simple way; saving over a save doesn't ask. See [SAVES.md](SAVES.md) |
 | Controls | `menu_controls.urc` | Works: every command can be rebound. See [CONTROLS.md](CONTROLS.md) |
-| Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The pull-down choices (dialog text, radar, crosshair, data rate) aren't drawn |
+| Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The pull-down choices (dialog text, the radar's way of turning, crosshair, data rate) aren't drawn |
 | Video, advanced video, audio | `menu_video.urc`, `menu_advancedvideo.urc`, `menu_audio.urc` | Show, but their settings do nothing |
 | Mission failure | `menu_missionfailure.urc` | Shown two seconds after death or a scripted mission failure; offers reload |
 | Credits | The `credits` level, whose script shows `credits-*.urc` pages one after another | The pages run while the level plays (screens a script opens don't pause the game). The Main Menu button runs the level's own `exitRoutine` (`ServerThreadToRun`). Not hand-tested yet |
 | Secrets, training | `menu_secrets.urc`, `menu_training.urc` | The main menu shows Secrets once `g_secretCount` is at least 1; each secret map's button is greyed out below its count (10, 20, 35, 45, 60, 70), all from the files' `cvarvisibility` and `cvarcheckdisable`. In order the buttons load `secret1`, `secret2`, `ef2_minigame2`, `zoo1`, `secret3` and `testmorph`. Training not checked |
 | Loading screens | `menu_loading-*.urc`, one per mission | Shown while a level loads. The screen is chosen by the map's name cut ever shorter (`loading-m5` for `m5l1a-drull_ruins1`), then `loading`; the game code holds the real choice, so the training levels get `loading-ent` and `m6-exterior` gets `loading-m6` rather than `loading-M6ext` |
 | Multiplayer (Multimatch, Solomatch, servers, bots) | `menu_multimatch.urc` and others | Not supported |
+
+## Screens over the view during play
+
+| Screen | File in `ui/` | In ArenaVM |
+|---|---|---|
+| Health, weapon energy | `healthhud.urc`, `weaphud*.urc` | Shown, bottom left and bottom right |
+| Radar | `radarhud.urc` | Shown top right: the full radar with the tricorder in hand, else the plain one with enemies only |
+| Tricorder view modes, scope, boss | `a_*.urc`, `zoomhud.urc`, `bosshud.urc` | Shown |
+| Timers and warnings scripts open | `m*.urc`, `codehud_*.urc`, `tri_*.urc` | Shown |
+| Item picked up | `itemText.urc` | Never shown; the original's program opens it by name |
+| Power-up in use, inventory | `powerup.urc`, `inventoryhud.urc` | Never shown; the same |
+| A speaker's face | `headhud.urc`, `headtexthud.urc` | Never shown; the same. ArenaVM draws captions itself |
+| Name of who is aimed at | `targetNameHud.urc` | Never shown; the same (multiplayer, assumed) |
+| Turret | `ent-turrethud.urc` | Never shown; nothing found that opens it |
+| "Targeted" | `targeted.urc` | Never shown; nothing found that opens it |
+| Objectives changed | `loc/Eng/ui/objectivenotify.urc`, `objectivenotifytext.urc` | Never shown; ArenaVM writes its own line instead |
+| Loading within a level | `sublevelLoading.urc` | Never shown |
+| Text and printed lines | `texthud.urc`, `sp_console.urc` | Never shown |
+| Multiplayer | `mp_*.urc`, `dm_scoreboard.urc` | Not supported |
+
+The frame round a thing the player looks at (`hud/identification`) isn't a screen file: ArenaVM draws it, with the thing's
+description from the game's database while the tricorder is in hand.
 
 ## Commands the screens send
 
