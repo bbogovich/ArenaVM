@@ -95,9 +95,10 @@ flowchart TD
     M --> G{"named entity, and not a get*/is*<br/>or once-only command?"}
     G -->|yes| GA["repeat on every entity with the same name"]
     M --> P1["arsenal::player_command ($player)"]
-    P1 -->|None| P2["acting::command (characters)"]
-    P2 -->|None| P3["entity commands in world.rs"]
-    WC["world commands in Binding::command"]
+    P1 -->|None| P2a["talk::command (Use, remarks)"]
+    P2a -->|no| P2["acting::command (characters)"]
+    P2 -->|None| P3["entity commands in script/commands/"]
+    WC["world commands in Binding::global"]
     P3 & WC -->|unknown| L{"in LATER?"}
     L -->|yes| D["count in World::deferred, succeed"]
     L -->|no| U["count in World::unknown, succeed"]
@@ -493,8 +494,8 @@ step from `acting::tick` (with any check, or in the game loop).
 |---|---|---|
 | `compile`, `Program`, `Function`, `Op`, `Value`, `BinOp` | `lang.rs` | Compiler and bytecode |
 | `Parser::recovering_statement`, `Program::skipped` | `lang.rs` | A statement that can't be read left out, the rest of its function kept (since `2fc2c6c`) |
-| `Ent::required_means`; `addrequireddamagemod` in `Binding::method` | `world.rs` | Only the listed means of death harm the entity (since `2fc2c6c`) |
-| `fakeplayer`, `removefakeplayer` in `Binding::command`; `model` in `Binding::method`; `make_player_stand_in`, `change_body` | `world.rs`, `acting.rs` | The player's stand-in and a character's new body (since `2fc2c6c`) |
+| `Ent::required_means`; `addrequireddamagemod` in `commands/damage.rs` | `world.rs`, `commands/damage.rs` | Only the listed means of death harm the entity (since `2fc2c6c`) |
+| `fakeplayer`, `removefakeplayer` in `commands/player.rs`; `model` in `commands/characters.rs`; `make_player_stand_in`, `change_body` | `world.rs`, `acting.rs`, `commands/` | The player's stand-in and a character's new body (since `2fc2c6c`) |
 | `RIDE_GAP` (8) | `world.rs` | How far over a moving platform a rider may stand (**assumed**, since `aa96a4e`) |
 | `Value::finite` | `lang.rs` | Infinite waits become very large, so saves can write them |
 | `Vm`, `Vm::new`, `start`, `step`, `describe`, `snapshot`, `restore` | `vm.rs` | Threads; text description; save state |
@@ -505,7 +506,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::firing` | `world.rs` | Entities the current fire chain passes through (loop guard) |
 | `World::arrive`, `start_threads` | `world.rs` | Arrival at a named or default player start; queued threads |
 | `World::died`, `Ent::key`, `Ent::triggers_on_death`, `Ent::follow` | `world.rs` | Death and group death threads; case-insensitive keys; destroyed triggers; things following paths |
-| `Ent::pending`, `turned_by`, `script_angles`, `World::moved_by_script` | `world.rs` | A move asked for and not started (offset, and turn as pitch-yaw-roll degrees, `3e10cb3`); adding a turn to an entity's own angles; angles as scripts read them, 0 to 360 (`38f7dc8`); whether a script is moving an entity (`38f7dc8`) |
+| `Ent::pending`, `turned_by`, `script_angles` (`commands/movement.rs`), `World::moved_by_script` | `world.rs` | A move asked for and not started (offset, and turn as pitch-yaw-roll degrees, `3e10cb3`); adding a turn to an entity's own angles; angles as scripts read them, 0 to 360 (`38f7dc8`); whether a script is moving an entity (`38f7dc8`) |
 | `World::create_cinematic`, `World::read_cinematic` | `acting.rs` | A cinematic object and its `.cin`, read again for one restored from a save (`9060cfa`) |
 | `World::hurt`, `World::aim_point` | `acting.rs` | Damage and death; the aim hook's target |
 | `spawn_from`, `run_spawners`, `SPAWN_KEY` | `acting.rs` | Spawners |
@@ -526,7 +527,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::played_through_camera`, `player_body`, `Ent::watch`, `Ent::activator` | `world.rs` | A camera cued without holding the player; the player's drawn body; what a camera watches; who last set a trigger off (since `bde9ede`; a character, for a trigger with spawnflag 8, since `8f87d91`) |
 | `Ent::durability` | `world.rs` | What a shootable thing has left: its `health`, or the least there is for a `destructible`/`triggerondamage` trigger with none (since `8a7088c`) |
 | `World::gameplay` | `world.rs` | The gameplay databases, loaded by `start_level` (since `2c54ed7`) |
-| `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
+| `Branch`, `parse_branches`, `find_branch` (`commands/sound.rs`), `World::branch`, `World::choose` | `world.rs` | Conversation choices from `dialog/*.blg` |
 | `World::origin_of` | `world.rs` | Where a named entity stands (for `ARENAVM_LOOK`) |
 | `World::chain_nodes` | `world.rs` | A node chain by `target`; used by things' and characters' paths |
 | `World::on_ladder`, `tick_puzzle`, `trigger_spots`, `exit_spots`, `report` | `world.rs` | Ladders, puzzles, checks, the overlay |
@@ -537,15 +538,15 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::solid_at` | `world.rs` | Solid entities at given points: what holds a driven player up |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
 | `World::no_intermission` | `world.rs` | `noIntermission` was called: the next level change drops the kept levels (since `814ec67`) |
-| `World::start_thread_public`; `map` in `Binding::command` | `world.rs` | Queue a thread from the game loop; a level change's map set by a script (since `c0ccc52`) |
-| `getfloatvar`, `getstringvar`, `getvectorvar` in `Binding::method`; `Ent::keys` | `world.rs` | An entity's variable, or the map's key of that name when unset (since `75ee751`) |
+| `World::start_thread_public`; `map` in `commands/level.rs` | `world.rs`, `commands/level.rs` | Queue a thread from the game loop; a level change's map set by a script (since `c0ccc52`) |
+| `getfloatvar`, `getstringvar`, `getvectorvar` in `commands/values.rs`; `Ent::keys` | `world.rs`, `commands/values.rs` | An entity's variable, or the map's key of that name when unset (since `75ee751`) |
 | `Parser::load` | `lang.rs` | A name as a value; `name_x`/`_y`/`_z` as a vector's component (since `75ee751`) |
 | `Ent::bound`, `Ent::bound_turn`, `Ent::turned`, `Ent::placed`, `Ent::solid_shape`, `map_angles` | `world.rs` | What an entity is bound to and the parent's rotation when last followed; its collider turned to its rotation, cached; a `script_origin`'s map angles (since `9b80be6`; own moves while bound since `83d2152`) |
 | `Ent::on_touch`, `Ent::size` | `world.rs` | A touch thread on a thing with no volume, touched by the player against its `setsize` box or 16 units round it (since `ca64ba5`) |
 | `World::ai_held` | `world.rs` | `level_ai(0)`: every character's AI held (since `2d3e1ae`) |
-| `World::gravity`; `physicsvar` in `Binding::command` | `world.rs` | The player's gravity a level set (since `ee84af6`) |
+| `World::gravity`; `physicsvar` in `commands/level.rs` | `world.rs`, `commands/level.rs` | The player's gravity a level set (since `ee84af6`) |
 | `World::new` (`notsolid`, `hide` keys); `World::fire` (door leaves) | `world.rs` | Brushes started as their map keys say (since `4fb4bb2`); a door's leaves opened together (since `7eb72a5`) |
-| `World::vehicle`, `leave_vehicle`; `lock`/`unlock` in `Binding::command` | `world.rs` | The vehicle the player is in (since `7f46d71`) |
+| `World::vehicle`, `leave_vehicle`; `lock`/`unlock` in `commands/triggers.rs` | `world.rs`, `commands/triggers.rs` | The vehicle the player is in (since `7f46d71`) |
 | `Wake::Condition("player")` | `world.rs` | `waitforplayer` until the level's first frame has run (since `4b6d8cc`) |
 | `LATER`, `PLACED_BASE` | `world.rs` | Deferred commands; batch ids of placed models |
 | `Binding` | `world.rs` | `Host` implementation, borrowing the world and the assets for one step |
@@ -555,7 +556,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `Parser::do_statement` | `lang.rs` | `do … while` |
 | `Push`, `World::push_at`, `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts` | `world.rs` | Push triggers and breakable brushes (since `5e4bff7`) |
 | `Motion::bound_from` | `world.rs` | A bound entity's own move made on its parent (since `ad05f01`) |
-| `hurt`, `kill` arms of `Binding::method`; `suicide` | `world.rs`; `acting.rs` | Harm from a script (since `e99c0bd`, `ad05f01`) |
+| `hurt`, `kill` arms of `commands/damage.rs`; `suicide` | `commands/damage.rs`; `acting.rs` | Harm from a script (since `e99c0bd`, `ad05f01`) |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |
 
 ## API Reference

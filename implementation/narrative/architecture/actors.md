@@ -398,7 +398,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `TARGET_BOX` (32 × 92) | `script/brain.rs` | The box a character's bullet must meet (**assumed**, `5940b9d`) |
 | `Weapon` (`archetype`, `bullets`, `refire`, `hold`), `weapon_info`, `read_weapon` (private) | `script/acting.rs` | An actor weapon as its definition and hold give it; `accuracy` removed in `5940b9d` |
 | `Context::group_attack`, `node_id`, `Brain::told_enemy` | `script/brain.rs` | `groupattack`; the character's `setnodeid`; an enemy its group gave it (since `574e002`) |
-| `World::ai_held`; `level_ai` in `Binding::command` | `script/world.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
+| `World::ai_held`; `level_ai` in `commands/characters.rs` | `script/world.rs`, `script/commands/characters.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
 | `Context::sees`, `in_view`, `line_clear`, `in_field`, `Brain::sight` | `script/brain.rs` | Sight: range, field of view (the character's `fov`, else `FOV` 150), a line to the middle (`TARGET_MIDDLE` 40) or top (`TARGET_TOP` 76, both **assumed**), kept `SIGHT_RECHECK` (0.2 to 0.3 s) (since `2fc2c6c`); traced with `shot_sweep` since `3b6cc31` |

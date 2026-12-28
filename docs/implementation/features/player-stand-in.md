@@ -25,14 +25,14 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 
 ## How
 
-1. **Making it.** The script command reaches `Binding::command` (`src/arena/script/world.rs`),
+1. **Making it.** The script command reaches `commands/player.rs`,
    which calls `acting::make_player_stand_in`: it removes any stand-in, picks the model
    (`World::player_model`, else the game's `Rules::stand_in_model`; with neither, no stand-in), loads its rig, adds an `actor` entity
    named `fakeplayer` at the player's origin with the player's yaw (`arsenal.forward`), gives it
    a body (`give_body`) and turns its AI off.
 2. **Removing it.** `acting::remove_player_stand_in` marks every `fakeplayer` removed and not
    solid, and asks for collision to be rebuilt.
-3. **A new body.** `model` given to a character other than the player (`Binding::method`) calls
+3. **A new body.** `model` given to a character other than the player (`commands/characters.rs`) calls
    `acting::change_body`, which loads the rig, keeps the model as the entity's `model` key and gives
    it the body again, with its AI flag as it was.
 
@@ -42,7 +42,7 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 |---|---|
 | `src/arena/script/acting.rs` | `make_player_stand_in`, `remove_player_stand_in`, `change_body` |
 | `src/games/ef2/mod.rs` | `PLAYER_STAND_IN_MODEL` (assumed) |
-| `src/arena/script/world.rs` | `fakeplayer`, `removefakeplayer` in `Binding::command` and `model` in `Binding::method`; both commands no longer in `LATER`; `World::all_named` |
+| `src/arena/script/world.rs` | `fakeplayer`, `removefakeplayer` in `commands/player.rs` and `model` in `commands/characters.rs`; both commands no longer in `LATER`; `World::all_named` |
 
 ## Why
 

@@ -48,7 +48,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `View`, `Fade`, `CameraRig`, `World::view`, `World::fade`, `World::letterbox`, `World::active_camera`, `parse_camera_path`, `chain_nodes`; `cuecamera`, `cueplayer`, `letterbox`, `clearletterbox`, `cam_fadeout`, `cam_fadein` in `Binding::command`; `$cam.load`, `follow`, `cut`, `fov`, `interpolatefov` in `Binding::method` |
+| `src/arena/script/world.rs` | `View`, `Fade`, `CameraRig`, `World::view`, `World::fade`, `World::letterbox`, `World::active_camera`, `parse_camera_path`, `chain_nodes`; `cuecamera`, `cueplayer`, `letterbox`, `clearletterbox`, `cam_fadeout`, `cam_fadein`; `$cam.load`, `follow`, `cut`, `fov`, `interpolatefov` (all in `commands/camera.rs`) |
 | `src/arena/actors/cin.rs` | `.kfc` camera paths for cinematics |
 | `src/arena/viewer/draw.rs` | The fov conversion, `ARENAVM_TRACE_VIEW`, letterbox and fade drawing in `run` |
 
@@ -75,7 +75,7 @@ flowchart TD
 
 | Test | Expect |
 |---|---|
-| Unit tests `camera_paths_parse_and_interpolate`, `a_map_path_follows_its_targets_and_survives_a_loop` (`src/arena/script/world.rs`) | `.cam` paths parse and are sampled between nodes; a node chain that loops back stops |
+| Unit tests `camera_paths_parse_and_interpolate`, `a_map_path_follows_its_targets_and_survives_a_loop` (`src/arena/script/world.rs`, `commands/camera.rs`) | `.cam` paths parse and are sampled between nodes; a node chain that loops back stops |
 | `ARENAVM_TRACE_VIEW=1 arenavm --data <discs> --map <map> --frames N` | One `view …` line per frame while a scene camera is active |
 | `arenavm --data <discs> --map <map> --frames N --capture out.png` on a wide window, at a scene | Faces whole in frame; the bars cover the same share of the picture as on 4:3 |
 | Hand test: any scene, in a 16:9 and a 4:3 window | The same picture top to bottom; the wide window shows more at the sides |

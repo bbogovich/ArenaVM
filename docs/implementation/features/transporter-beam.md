@@ -24,7 +24,7 @@ The character can still move while it beams.
    so `beam_shader` matches the effect's second argument by name (**inferred**): lower-cased,
    with `noanim` and `attach` dropped from the end; empty or `federation` gives `transport`,
    anything else `transport-<kind>` (`Idryll` → `transport-idryll`).
-2. **On the entity.** `displayeffect` in `Binding::method` starts the fade as before and sets
+2. **On the entity.** `displayeffect` in `commands/entities.rs` starts the fade as before and sets
    `Ent::beam` to the shader and the start time.
 3. **Active beams.** `World::beams()` lists each character (with an actor, not removed) whose beam
    started less than `TRANSPORT_TIME` (1.5 s, **assumed**) ago: its renderer id, origin,
@@ -51,7 +51,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `beam_shader`, `Ent::beam`, `World::beams`, `TRANSPORT_TIME`; `displayeffect` in `Binding::method` |
+| `src/arena/script/world.rs` | `beam_shader`, `Ent::beam`, `World::beams`, `TRANSPORT_TIME`; `displayeffect` in `commands/entities.rs` |
 | `src/arena/viewer/draw.rs` | `prepare_beam` and `scene.beams` in `run` |
 | `src/arena/script/acting.rs` | `carry_weapon` (the holder's opacity, since `082c2ca`); `tick_all` (the weapon removed with its holder); test `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
 | `src/render.rs` | `Scene::beams`, `Scene::beam_layers`, `Scene::prepare_beam`, `Layer::share`; the beam drawing in `Scene::draw` |

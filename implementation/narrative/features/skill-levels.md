@@ -45,7 +45,7 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::skill`, `World::player_damage_scale`, `World::set_skill`; `getcvarfloat`, `getcvarint`, `getcvar` in `Binding::command` |
+| `src/arena/script/world.rs` | `World::skill`, `World::player_damage_scale`, `World::set_skill`; `getcvarfloat`, `getcvarint`, `getcvar` in `commands/values.rs` |
 | `src/arena/script/acting.rs` | `World::hurt_at` |
 | `src/arena/script/mod.rs` | `start_level` (Normal for checks) |
 | `src/arena/ui.rs` | `SETTING_DEFAULTS` (`skill 1`), `Settings::number` |

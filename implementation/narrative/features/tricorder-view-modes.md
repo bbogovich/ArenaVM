@@ -20,7 +20,7 @@ were only counted, so those things were always drawn and no mode could be chosen
 1. **The tricorder's modes.** `read_weapon` reads `hasmodes` into `PlayerWeapon::view_modes`, in
    order, lower-cased.
 2. **What the level allows.** `addavailableviewmode`, `removeavailableviewmode` and
-   `clearavailableviewmodes` (on `$world`, in `Binding::method`) keep `World::view_modes`.
+   `clearavailableviewmodes` (on `$world`, in `commands/level.rs`) keep `World::view_modes`.
    `viewmode <mode>` on any entity but the player sets `Ent::view_mode`; `none`, `normal` or
    nothing clears it.
 3. **Stepping.** The tricorder's alternate firing clip has a `changemode` event; for the hands,
@@ -63,7 +63,7 @@ flowchart TD
 | File | Symbols |
 |---|---|
 | `src/arena/script/arsenal.rs` | `PlayerWeapon::view_modes`, `read_weapon` (`hasmodes`), `change_view_mode`, `tick_view` |
-| `src/arena/script/world.rs` | `World::view_modes`, `World::view_mode`, `Ent::view_mode`, `World::render_id`, `World::shown_view_mode` (since `7d1539a`); `addavailableviewmode`, `removeavailableviewmode`, `clearavailableviewmodes`, `viewmode` in `Binding::method` |
+| `src/arena/script/world.rs` | `World::view_modes`, `World::view_mode`, `Ent::view_mode`, `World::render_id`, `World::shown_view_mode` (since `7d1539a`); `addavailableviewmode`, `removeavailableviewmode`, `clearavailableviewmodes`, `viewmode` in `commands/level.rs` |
 | `src/arena/script/acting.rs` | `apply_event`: `changemode` for the hands |
 | `src/render.rs` | `Scene::has_shader` |
 | `src/arena/viewer/draw.rs`, `src/arena/viewer/checks.rs` | The tint in `run`; `ARENAVM_FIRE=2`, `ARENAVM_FIRE_AT` |

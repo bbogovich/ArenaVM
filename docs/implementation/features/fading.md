@@ -11,7 +11,7 @@ transporter effects that bring characters in and take them away (`displayeffect 
 ## How
 
 1. **Opacity on the entity.** `Ent::alpha` is the opacity now and `Ent::alpha_fade` (from, to,
-   start, time) where it is heading. Script commands set them in `Binding::method`:
+   start, time) where it is heading. Script commands set them in `commands/entities.rs`:
    `alpha <a>` sets it at once; `fadein <time> [to]`, `fadeout <time> [to]` and `fade <time>
    [to]` move from the current opacity to `to` (default 1 for `fadein`, 0 otherwise).
 2. **Transport effects.** `displayeffect TransportIn` fades from 0 to 1, `TransportOut` from the
@@ -41,7 +41,7 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME`; `World::fades`, `World::render_id`, `World::transforms`; `alpha`, `fadein`, `fadeout`, `fade`, `displayeffect` in `Binding::method`; fades in `World::tick` |
+| `src/arena/script/world.rs` | `Ent::alpha`, `Ent::alpha_fade`, `TRANSPORT_TIME`; `World::fades`, `World::render_id`, `World::transforms`; `alpha`, `fadein`, `fadeout`, `fade`, `displayeffect` in `commands/entities.rs`; fades in `World::tick` |
 | `src/arena/viewer/draw.rs` | `level.scene.fades = level.world.fades()` before drawing |
 | `src/render.rs` | `Scene::fades`, `DrawContext::fade`; the fading branch in `draw_batch`; the opaque/transparent split in `Scene::draw` |
 | `src/render_fx.rs` | `filter_fade` (shared with Alice's skins) |

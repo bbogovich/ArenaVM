@@ -77,7 +77,7 @@ Later commits changed more of a fight: characters' fire follows these rules toge
    enemy beyond 1.5 times the vision distance is dropped. `clearcurrentenemy` and `forgetenemies`
    clear both.
 7. **Node sets.** A script's `setnodeid` is kept as the entity's `setnodeid` key, as a map gives
-   it (`Binding::command`). `Context::node_id` reads it and `Nav::helper` takes only nodes whose
+   it (`commands/characters.rs`). `Context::node_id` reads it and `Nav::helper` takes only nodes whose
    `Node::id` (the node's `nodeid`) is 0 or the same, for `work`, patrol and the
    `VALID_…_NODE_IN_RANGE` conditions. Lift nodes (`Nav::lift_node`) aren't filtered.
 

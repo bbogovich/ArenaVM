@@ -30,6 +30,6 @@ The command did nothing, so the breaches pulled nobody.
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_pull_drags_whoever_stands_and_lets_a_runner_get_away` (`movement.rs`), `a_gravity_point_draws_the_player_only_while_it_works` (`world.rs`) | Pass |
+| Unit tests `a_pull_drags_whoever_stands_and_lets_a_runner_get_away` (`movement.rs`), `a_gravity_point_draws_the_player_only_while_it_works` (`commands/movement.rs`) | Pass |
 
 Level gravity (`physicsvar`) is a separate thing: [level gravity](gravity.md).

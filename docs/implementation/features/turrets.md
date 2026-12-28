@@ -75,7 +75,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/vehicle.rs` (new in `7f46d71`) | `Vehicle` (`ent`, `yaw`, `yaw_limit`, `pitch_limit`, `weapon`, `locked`, `held_before`, `given`, `no_inventory` since `1380a29`); `Vehicle::from_tiki`, `clamp_view`, `turned` (`1380a29`) |
 | `src/arena/script/arsenal.rs` | `useentity` in `player_command` |
-| `src/arena/script/world.rs` | `World::vehicle`, `World::leave_vehicle`, `World::player_switch_weapon` (`1380a29`); `lock` and `unlock` on the vehicle in `Binding::command`; the dump line |
+| `src/arena/script/world.rs` | `World::vehicle`, `World::leave_vehicle`, `World::player_switch_weapon` (`1380a29`); `lock` and `unlock` on the vehicle in `commands/triggers.rs`; the dump line |
 | `src/arena/viewer/player.rs`, `src/arena/viewer/step.rs` | `run`: no walking in a vehicle, Use to get out, the eye at the origin, the view clamped and the vehicle's rotation set from it; the weapon keys through `player_switch_weapon` |
 | `src/arena/script/savestate.rs` | `Save::vehicle`; `capture`, `apply` |
 
@@ -100,7 +100,7 @@ flowchart TD
 |---|---|
 | Unit test `a_stationary_vehicle_reads_its_limits_and_weapon` (`vehicle.rs`) | Pass |
 | Unit test `the_view_turns_only_as_far_as_the_vehicle_lets_it` (`vehicle.rs`) | Pass |
-| Unit test `a_locked_vehicle_keeps_the_player_in_until_unlocked` (`world.rs`) | Pass: `lock` and `unlock` set the flag; `leave_vehicle` empties `World::vehicle` |
+| Unit test `a_locked_vehicle_keeps_the_player_in_until_unlocked` (`commands/triggers.rs`) | Pass: `lock` and `unlock` set the flag; `leave_vehicle` empties `World::vehicle` |
 | Unit test `the_model_turns_to_where_the_view_looks` (`vehicle.rs`, `1380a29`) | Pass: a view turned 90° faces the model along y; looking up raises its front |
 | Unit test `a_vehicle_with_no_inventory_keeps_the_player_to_its_weapon` (`world.rs`, `1380a29`) | Pass: next and slot keys change nothing while `no_inventory`; they work again once it is cleared or the player is out |
 | `m6-exterior` in the real loop, with teleports and `ARENAVM_GOD` (a check, not a play-through) | The three sabotage devices, solved by holding Use, complete `ClearHullOfSaboteurs`; the end-of-stage scene skips; `beginStage2` puts the player in the turret, locked, with the Enterprise cannon's view, and `DisableIdryllCommandShip` shows (at `7f46d71`) |

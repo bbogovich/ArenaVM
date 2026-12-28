@@ -33,7 +33,7 @@ spinning props keep their shape unturned.
 
 ## How
 
-1. **Asking for the turn.** The `rotate…up`/`down` arm of `Binding::method`
+1. **Asking for the turn.** The `rotate…up`/`down` arm of `commands/movement.rs`
    (`src/arena/script/world.rs`) adds the signed degrees to the pitch (x), yaw (y) or roll (z)
    of the entity's pending move. `Ent::pending` holds the offset and, since `3e10cb3`, the turn
    as a vector of pitch, yaw and roll degrees (before, a quaternion composed in world space).
@@ -71,7 +71,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Ent::pending` (offset and pitch-yaw-roll turn, since `3e10cb3`); `turned_by`, `script_angles` (`38f7dc8`); the `rotatexup` … `rotatezdown` and `getangles` arms of `Binding::method`; `World::tick` (starting a move); `Ent::placed` (brush models turned, `38f7dc8`); `Motion::bound_from` and the bound pass of `World::tick` (`ad05f01`); test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` |
+| `src/arena/script/world.rs` | `Ent::pending` (offset and pitch-yaw-roll turn, since `3e10cb3`); `turned_by`; `script_angles` (`38f7dc8`) and the `rotatexup` … `rotatezdown` and `getangles` arms in `commands/movement.rs`; `World::tick` (starting a move); `Ent::placed` (brush models turned, `38f7dc8`); `Motion::bound_from` and the bound pass of `World::tick` (`ad05f01`); test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` |
 | `src/arena/script/acting.rs` | A test lift's pending move written as `(offset, Vec3::ZERO)` |
 
 ## Why
@@ -94,7 +94,7 @@ flowchart TD
 | Test | Expect |
 |---|---|
 | Unit test `a_pitch_turn_is_about_the_entitys_own_axis` (`world.rs`, `3e10cb3`) | Pass: at yaw 0, -90 and 180 a pitch of -18 lowers the point 380 units behind by 380·sin 18°, and the entity still faces the same way |
-| Unit test `scripts_read_angles_from_0_to_360` (`world.rs`, `38f7dc8`) | Pass: a roll of -5 reads 355, a yaw of -90 reads 270 |
+| Unit test `scripts_read_angles_from_0_to_360` (`commands/movement.rs`, `38f7dc8`) | Pass: a roll of -5 reads 355, a yaw of -90 reads 270 |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck1-visit2.drive`, from the arrival after `m3l2` | The shuttle's ramp lowers its far end; the drive walks up it, completes `IGM2RepairShuttle` and loads `m4l1a-attrexian_station` (at `3e10cb3`) |
 | `m4l1a-attrexian_station` in the real loop, the bay fight | The fallen brace's loop runs to a roll of about 348.8 (at `38f7dc8`) |
 | Unit test `a_bound_thing_turned_by_a_script_keeps_following_what_it_is_bound_to` (`world.rs`, `ad05f01`) | Pass: a body tipping while its cart moves 100 units ends with the cart |

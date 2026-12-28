@@ -55,7 +55,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::played_through_camera`, `World::view` (watch), `World::player_body`, `Ent::watch`, `Ent::activator`; `watch`, `getlastactivatingentity`, `gettargetname`, `getrawtargetname` in `Binding::command` |
+| `src/arena/script/world.rs` | `World::played_through_camera`, `World::view` (watch), `World::player_body`, `Ent::watch`, `Ent::activator`; `watch` in `commands/camera.rs`; `getlastactivatingentity`, `gettargetname`, `getrawtargetname` in `commands/entities.rs` |
 | `src/arena/script/acting.rs` | `tick_player_body` |
 | `src/arena/script/savestate.rs` | `capture` leaves out `playerbody` |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/hud.rs`, `src/arena/viewer/player.rs` | `played`, `moving`, the `tick_player_body` call, `fighting` and `in_scene`; the `ARENAVM_WALK` hook |
@@ -78,7 +78,7 @@ flowchart TD
 
 | Test | Expect |
 |---|---|
-| Unit test `a_loop_lasts_until_stopped_and_target_names_carry_their_dollar` (`src/arena/script/world.rs`) | `gettargetname` answers `$sparks` |
+| Unit test `a_loop_lasts_until_stopped_and_target_names_carry_their_dollar` (`src/arena/script/commands/sound.rs`) | `gettargetname` answers `$sparks` |
 | `ARENAVM_WALK="2 30" arenavm --data <discs> --map ef2_minigame2 --frames N --capture out.png` with `ARENAVM_CAPTURE_EVERY` | The player runs forward from 2 s turning 30° a second; captures show the body running, the camera turning to follow, and the view switching to the second camera at 5 s (how `bde9ede` was checked) |
 | `ARENAVM_TRACE_VIEW=1` on the same run | The view's yaw follows the player |
 | Hand test: `ef2_minigame2` from the Secrets screen (with `g_secretcount` at least 35) | The player is seen running and fighting; cameras switch at the triggers |

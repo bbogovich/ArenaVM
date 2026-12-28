@@ -43,7 +43,7 @@ flowchart LR
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::arrive`, `World::fire`/`fire_one` (`spawnspot`, `map$spot`), the `spawnspot` command in `Binding::method`, `World::start_threads` |
+| `src/arena/script/world.rs` | `World::arrive`, `World::fire`/`fire_one` (`spawnspot`, `map$spot`), the `spawnspot` command in `commands/groups.rs`, `World::start_threads` |
 | `src/arena/viewer/level.rs`, `src/arena/viewer/startup.rs`, `src/arena/viewer/events.rs` | `Level::arrival`, `load_level`, `start`, `arrive_at`; `--map name$spot` |
 | `src/arena/script/savestate.rs` | `apply` clears queued start threads |
 | `src/arena/script/mod.rs` | `check`, `save_check`, `visit_check`/`visit_level` arrive through `World::arrive` |
@@ -61,7 +61,7 @@ flowchart LR
 
 | Test | Expect |
 |---|---|
-| Unit test `a_changelevel_names_its_spawn_spot_and_the_player_arrives_there` (`src/arena/script/world.rs`) | `next_level` is `m2$fromM1`; arrival at the named start runs its thread; an unknown spot gives the default start |
+| Unit test `a_changelevel_names_its_spawn_spot_and_the_player_arrives_there` (`src/arena/script/commands/level.rs`) | `next_level` is `m2$fromM1`; arrival at the named start runs its thread; an unknown spot gives the default start |
 | `arenavm --data <discs> --map 'm1l2b-borg_sphere$m1l2c-to-m1l2b' --frames 100` | Ends at that start, (-3168, 2832, -1536) |
 | `arenavm --data <discs> --arena-visit-check 'map$spot'` | Starts at the named start |
 

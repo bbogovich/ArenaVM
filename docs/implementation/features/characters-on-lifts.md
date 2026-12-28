@@ -85,7 +85,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for`, `World::carry_riders`, `World::carried`, `RIDE_GAP` (8, assumed, since `aa96a4e`); the call-volume test in `World::tick`; `requiredentity` and `moveto` in `Binding::method`; the dump's `needs` and character position lines in `World::report` |
+| `src/arena/script/world.rs` | `Ent::required`, `Ent::require`, `Ent::is_call_volume`, `World::call_volume_for`, `World::carry_riders`, `World::carried`, `RIDE_GAP` (8, assumed, since `aa96a4e`); the call-volume test in `World::tick`; `requiredentity` (`commands/triggers.rs`) and `moveto` (`commands/movement.rs`); the dump's `needs` and character position lines in `World::report` |
 | `src/arena/actors/nav.rs` | `Node::priority`, `Nav::lift_node` |
 | `src/arena/script/brain.rs` | `PLAYER_IN_CALL_VOLUME`, `IN_THE_WAY`, `Context::in_the_way`; `gotoliftposition`, `movefromconeoffire` behaviours |
 | `src/arena/viewer/step.rs`, `src/arena/viewer/level.rs` | `apply_collision` before `acting::tick` in `run` |
@@ -115,8 +115,8 @@ flowchart TD
 | Test | Expect |
 |---|---|
 | `cargo test --release a_character_standing_on_a_lift_rides_it` | Passes (`src/arena/script/acting.rs`) |
-| `cargo test --release a_second_moveto_on_the_way_does_not_overshoot` | Passes (`src/arena/script/world.rs`) |
-| `cargo test --release a_call_volume_waits_for_everyone_it_names` | Passes (`src/arena/script/world.rs`) |
+| `cargo test --release a_second_moveto_on_the_way_does_not_overshoot` | Passes (`src/arena/script/commands/movement.rs`) |
+| `cargo test --release a_call_volume_waits_for_everyone_it_names` | Passes (`src/arena/script/commands/movement.rs`) |
 | `cargo test --release lift_nodes_go_by_priority_one_character_each` | Passes (`src/arena/actors/nav.rs`) |
 | `cargo test --release a_character_in_the_players_way_steps_aside` | Passes (`src/arena/script/acting.rs`) |
 | `cargo test --release a_character_placed_a_little_over_a_lift_rides_it_in_small_steps` | Passes (`src/arena/script/acting.rs`, since `aa96a4e`): a rider with its AI off, 2 units over a lift coming down in short moves at uneven frame times, stays 2 units over it |

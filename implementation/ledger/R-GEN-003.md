@@ -4,7 +4,7 @@ title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
 date: 2026-12-28
-issue: 32
+issue: 16
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 32
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #16 | The level-script command handling moved from world.rs into src/arena/script/commands/ without a change of behaviour: same command names and order of handlers, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Level scripts](../narrative/architecture/level-scripts.md), [Testing](../narrative/testing.md) |
 | 0.4.5 | 2026-12-28 | partial | #32 | Alice's definition, skeletal check and rope skin moved without a change of behaviour; gate and alice stage passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md), [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #18 | The game loop was broken into steps under src/arena/viewer/ without a change of behaviour: captures of three levels, three recorded routes and a save, quick load and level change as before; later moves pending | [Game loop (EF2 viewer)](../narrative/architecture/game-loop.md), [Testing](../narrative/testing.md), [Code map](../narrative/code-map.md) |
 | 0.4.5 | 2026-12-28 | partial | #4 | Alice's collision, movement and map code and checks moved without a change of play: gate and alice stage (200 checks) passed, 39 visit hashes equal, walk check 92 of 104; the recorded Elite Force II routes are still to be replayed on this move | [Testing](../narrative/testing.md), [Inherited Alice code](../narrative/architecture/alice.md) |

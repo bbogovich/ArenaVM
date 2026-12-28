@@ -14,7 +14,7 @@ their time waiting for scenes.
 
 ## How
 
-1. **Keeping the skip thread.** `skipthread <name>` in `Binding::command` stores the name in
+1. **Keeping the skip thread.** `skipthread <name>` in `commands/triggers.rs` stores the name in
    `World::skip_thread`. An empty name or `Null` clears it, which is how the scripts withdraw it
    when a scene ends.
 2. **Skipping.** `World::skip_scene` does nothing and answers false unless there is a skip thread
@@ -45,7 +45,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::skip_thread`, `World::skip_scene`; `skipthread` in `Binding::command` (no longer in `LATER`) |
+| `src/arena/script/world.rs` | `World::skip_thread`, `World::skip_scene`; `skipthread` in `commands/triggers.rs` (no longer in `LATER`) |
 | `src/arena/viewer/input.rs`, `src/arena/viewer/player.rs` | `run`: Esc or Start tries `skip_scene` before the menu; `driven.skip` |
 | `src/arena/drive.rs` | `Step::Skip`, `Controls::skip`, `parse` (`skip`) |
 

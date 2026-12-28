@@ -22,7 +22,7 @@ Since `4f1812b` `$world.farplane(0)` also turns the distance fog off.
    none). Its outdoor maps draw `textures/common/skyportal`, a `portalsky` material, and the
    script names the sky camera with `$<name>.rendereffects("+skyorigin")`, or the map places a
    `script_skyorigin`.
-2. **The script chooses.** `rendereffects` in `Binding::method` sets `World::sky_origin` to the
+2. **The script chooses.** `rendereffects` in `commands/level.rs` sets `World::sky_origin` to the
    entity on `+skyorigin`, and clears it on `-skyorigin` if that entity holds it. Any other
    render effect is counted in `World::deferred` (later work).
 3. **The world answers.** `World::sky_view()` gives the chosen entity's origin, or, until a script
@@ -62,7 +62,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::sky_origin`, `World::farplane`, `World::sky_view`; `rendereffects`, `farplane`, `farplane_color` in `Binding::method` |
+| `src/arena/script/world.rs` | `World::sky_origin`, `World::farplane`, `World::sky_view`; `rendereffects`, `farplane`, `farplane_color` in `commands/level.rs` |
 | `src/arena/viewer/draw.rs` | Farplane fog and clear colour, `set_sky_view`, in `run` |
 | `src/render.rs` | `Scene::set_sky_view`, `Scene::sky_entities`, `Scene::sky_marker`; the sky pass in `Scene::draw` |
 | `src/sky.rs` (inherited) | `sky::origin`: the load-time scan |

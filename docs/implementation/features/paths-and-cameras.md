@@ -30,6 +30,6 @@ With a straight line through every node, scenes ran two steps too fast and frame
 
 | Test | Expect |
 |---|---|
-| Unit tests `a_thing_on_a_path_turns_as_its_script_asks`, `a_camera_follows_a_path_where_the_script_moved_it`, `a_camera_takes_on_each_nodes_tilt_zoom_and_target_as_it_reaches_it`, `a_camera_circles_what_it_orbits_wherever_that_goes`, `a_long_move_made_of_short_ones_takes_as_long_at_any_frame_rate` (`world.rs`) | Pass |
+| Unit tests `a_thing_on_a_path_turns_as_its_script_asks`, `a_camera_follows_a_path_where_the_script_moved_it`, `a_camera_takes_on_each_nodes_tilt_zoom_and_target_as_it_reaches_it`, `a_camera_circles_what_it_orbits_wherever_that_goes`, `a_long_move_made_of_short_ones_takes_as_long_at_any_frame_rate` (`world.rs`; the first in `commands/movement.rs`, the three camera ones in `commands/camera.rs`) | Pass |
 
 See also [script cameras](script-cameras.md).

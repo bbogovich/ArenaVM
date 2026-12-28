@@ -28,7 +28,7 @@ which visit to a hub level this is, or which branch of a mission was done.
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `World::vars`, `World::level_vars`, `World::game_vars`; the variable commands in `Binding::command`; `World::report` |
+| `src/arena/script/world.rs` | `World::vars`, `World::level_vars`, `World::game_vars`; the variable commands in `commands/values.rs`; `World::report` |
 | `src/arena/script/savestate.rs` | `Save::game_vars` (`#[serde(default)]`), `capture`, `apply` |
 | `src/arena/viewer/level.rs` | `Carry::from`, `Carry::apply` |
 | `src/arena/script/mod.rs` | `visit_check` carries `game_vars` between levels with `ARENAVM_VISIT_LEVELS` |
@@ -48,7 +48,7 @@ which visit to a hub level this is, or which branch of a mission was done.
 
 | Test | Expect |
 |---|---|
-| Unit test `game_and_level_variables_have_their_own_scopes` (`src/arena/script/world.rs`) | Prefixes and case select the right scope; a new world carrying `game_vars` sees them and not the level's |
+| Unit test `game_and_level_variables_have_their_own_scopes` (`src/arena/script/commands/values.rs`) | Prefixes and case select the right scope; a new world carrying `game_vars` sees them and not the level's |
 | Unit test `game_variables_are_saved_and_old_saves_sort_theirs_by_name` (`src/arena/script/savestate.rs`) | Round trip keeps both scopes; an old save's variables are sorted by name |
 | `ARENAVM_VISIT_LEVELS=3 arenavm --data <discs> --arena-visit-check ent-training1` | Follows the training chain, carrying game variables into each level |
 | Hand test: F8 dump after a level change | `game variables:` lists what the previous level set |

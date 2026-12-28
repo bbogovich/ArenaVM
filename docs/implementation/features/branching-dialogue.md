@@ -10,7 +10,7 @@ answers every choice with option `n`.
 
 ## How
 
-1. **Finding the choice.** `branchdialog` (an entity command in `Binding::method`) calls
+1. **Finding the choice.** `branchdialog` (an entity command, `commands/sound.rs`) calls
    `find_branch`, which reads every `dialog/*.blg` in the data and takes the first that defines
    the name (case-insensitive). The level's own name is not enough: visits to a deck share the
    deck's file. A name found nowhere prints `Branch dialog <name> isn't in the data` and the
@@ -55,7 +55,8 @@ sequenceDiagram
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Branch`, `parse_branches`, `find_branch`, `World::branch`, `World::choose`, `World::run_thread`; `branchdialog` in `Binding::method` |
+| `src/arena/script/world.rs` | `Branch`, `parse_branches`, `World::branch`, `World::choose`, `World::run_thread` |
+| `src/arena/script/commands/sound.rs` | `find_branch`; `branchdialog` |
 | `src/arena/ui.rs` | `Ui::push_choice`; `Widget::server_thread` |
 | `src/arena/viewer/events.rs`, `src/arena/viewer/menus.rs` | Showing the screen or answering with `ARENAVM_CHOICE`; `serverthreadtorun` |
 | `src/arena/script/mod.rs` | `visit_level` answers choices |
