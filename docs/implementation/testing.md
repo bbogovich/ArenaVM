@@ -17,6 +17,7 @@ flowchart TD
     B["cargo build --release --all-targets"] --> P["run side by side,<br/>each with its own home and log"]
     P --> U["cargo test --release"]
     P --> N["tools/test_check_boundaries.py,<br/>then tools/check_boundaries.py"]
+    P --> G["tools/test_check_names.py,<br/>then tools/check_names.py<br/>(data of all three games)"]
     P --> S["tools/test_check.py"]
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
@@ -24,6 +25,7 @@ flowchart TD
     P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check"]
     U --> K["all ok: checks: passed"]
     N --> K
+    G --> K
     S --> K
     D --> K
     F --> K
@@ -108,6 +110,26 @@ shared modules freely.
 
 `tools/test_check_boundaries.py` (standard `unittest`, fixtures made on the fly, and the
 repository's own files) runs first in the same part.
+
+### No name of one game's data
+
+The gate's `game-names` part (R-GEN-001, C1 and C2; since issue #34) finds what the boundary check
+cannot: shared code that names one game's level, model, weapon, menu or entity without naming the
+game. `tools/check_names.py` (Python standard library only) takes the text literals of shared code,
+outside `src/games/` and test code, and looks them up in the three games' `.pk3` files: file names
+and paths, model aliases, and entity names and classnames of the maps. A name that only one game
+has is a finding. A plain word counts only when it names a map, a model, a menu or a weapon folder,
+because ordinary words turn up everywhere in game data.
+
+- `ALLOWED` holds the few names that are not the game's (a linker option, the script entry function
+  `main`), each with its reason.
+- `OPEN` holds Elite Force II's names still in shared code, for issue #35. The check prints how many.
+- An entry of either list that no longer matches anything fails the check.
+
+The part needs all three games' data. With any of them missing the comparison is skipped and says
+so; the lists are still checked against the code. Plain words that name an animation or a value are
+not found, so a review still has to look for those.
+`tools/test_check_names.py` runs first in the same part, on made-up data.
 
 ## Running the game without its window
 

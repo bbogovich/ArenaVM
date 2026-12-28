@@ -38,6 +38,7 @@ the Quake 3 family declares nothing but Elite Force II's default keys, which it 
 | `plays_elsewhere` | The game plays on its own path, so the arena path only extracts from it (Alice) | Plays on the arena path |
 | `fog_in_map` | Fog comes from the map, not the level script (Alice) | The script's `farplane` |
 | `keys` | Commands and the keys they start with | No keys |
+| `commands` | The control list of a game that plays on its own path: label, key and pad button (Alice) | Preference files keep their bindings as they are |
 | `door_shut_sound` | A shut door's sound | None |
 | `stand_in_model` | The player's stand-in before a script names a model | No stand-in without a script's model |
 | `check_weapon` | The weapon `--arena-fight-check` uses | The check says the game names none |

@@ -71,7 +71,8 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader) |
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
 | Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
-| Drawing | `drawing.rs` (what the shared renderer is told), `map_props.rs` (placed models from level scripts) |
+| Drawing | `drawing.rs` (what the shared renderer is told), `skies.rs` (the sky rules of her maps), `emitters.rs` (her emitter rules), `pickup_burst.rs`, `map_props.rs` (placed models from level scripts) |
+| Controls | `controls.rs` (her command list and default keys and pad buttons, read by `src/preferences.rs` and `menu.rs`) |
 | Her model | `skeleton.rs`: her definition (`Definition::alice`) and the check of her skeletal data, over the readers in `src/skeletal.rs` |
 | Data setup | `data_setup.rs` (setup front ends), `Setup.cmd`, `macos/SetupHelper/`; shared: `src/setup.rs` |
 | Checks of Alice's data against shared modules (audio, drawing, skies, particles, walking, swimming, ledges, pushes and ropes), and her tests of shared movement and water | `checks/` |

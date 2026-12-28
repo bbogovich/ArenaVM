@@ -231,7 +231,7 @@ Two more changes to the sweep, both from driving `m4l1a`:
 ## What a game declares for collision
 
 `Rules::collision` is a `&'static collision::Rules` (`src/collision.rs`). `Rules::NONE`, all false, is
-what Elite Force II and the Quake 3 family declare; Alice declares all four (`COLLISION` in
+what Elite Force II and the Quake 3 family declare; Alice declares all of them (`COLLISION` in
 `src/games/alice/mod.rs`), which gives her the collision she had before the fork (issue #31).
 
 | Field | When declared (Alice) | Otherwise |
@@ -240,6 +240,8 @@ what Elite Force II and the Quake 3 family declare; Alice declares all four (`CO
 | `flagged_curves_open` | A curve whose material is flagged nonsolid stops nothing | Its contents alone decide |
 | `grazing_stops` | A move that turns towards a touched face at all is stopped | Under 0.001 passes along the face (`5e4bff7`) |
 | `no_monster_clips` | The world leaves out monster clips | They are kept for characters |
+| `rope_class` | The entity classname that is a rope (`func_rope`) | No ropes |
+| `accelerator_class` | The trigger classname that boosts a moving player (`trigger_accelerate`) | No boosters; `trigger_push` works for every game |
 
 The rules are read once, when a `World` or `Collider` is built; the allowance for grazing is kept in it as
 a number, so a trace asks the game nothing. Alice's recorded routes repeat her moves to the last bit,

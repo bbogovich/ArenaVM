@@ -217,6 +217,7 @@ are from each module's own header comment.
 | `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders and runs its stages ([testing](testing.md#the-gate)) |
 | `tools/alice_checks.py`, `tools/alice_hashes.py` | Alice's checks as the gate runs them, and the before-and-after comparison of the registry hashes ([testing](testing.md#alices-checks-and-the-alice-stage)) |
 | `tools/check_boundaries.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, and its tests ([testing](testing.md#shared-code-names-no-game)) |
+| `tools/check_names.py`, `tools/test_check_names.py` | The gate's check that shared code names no one game's data, and its tests ([testing](testing.md#no-name-of-one-games-data)) |
 | `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |

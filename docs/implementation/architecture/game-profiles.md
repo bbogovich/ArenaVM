@@ -86,10 +86,13 @@ Drawing, sound and solids ask the profile's rules instead (`Rules::drawing`, `Ru
 and `movement.rs` read body height and speeds from the profile. No shared file names a game; the
 gate fails when one does ([testing](../testing.md#shared-code-names-no-game)).
 
-Shared code still holds some of Alice's values without naming her, which the gate cannot see: her
-control list (`preferences::BINDINGS`), sky rules for her maps (`src/sky.rs`), the `fortress1` sky
-and `skycamera01` (`src/render.rs`), her emitter models, the lantern and the gnome's disappearance
-(`src/particles.rs`), and the croquet ball's lights (`src/lighting.rs`).
+Since issue #34 her level, model and weapon values are declared from `src/games/alice/` too: her
+control list (`controls::BINDINGS`, `Rules::commands`), her emitter rules (`emitters.rs`), the
+pickup burst (`pickup_burst.rs`), the sky rules of her maps (`skies.rs`), the croquet ball's lights
+(`weapons.rs`), the clip that keeps a placed model still, and the classnames of her ropes and push
+boosters. Shared code keeps the mechanisms and takes the values as data. Elite Force II's entity,
+file and screen names are still in shared code; issue #35 moves them, and the gate lists each one
+until then ([testing](../testing.md#no-name-of-one-games-data)).
 
 ## Key Symbols
 

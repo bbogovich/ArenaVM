@@ -119,7 +119,9 @@ Quake 3 family declare; Alice declares `games::alice::drawing::DRAWING`.
 | `model_detail` | Vertex-animated models get levels of detail |
 | `fog_volumes_must_fit` | More than two fog volumes is an error |
 | `placements` | Placed models come from the level scripts |
-| `emitter_opacity` | A model's particle emitters are turned down (the altar weapons) |
+| `emitters` | Which models' emitters are drawn and how: the altar weapons turned down, the lantern's clip, which emitter stops steam, which lives only in liquid |
+| `still_clip` | The animation a placed model holds when it is not to move |
+| `skies` | The sky rules of particular maps: which sky stays, offsets, rotation, openings, the sky camera |
 | `sky_motions` | The pieces of a map's sky move |
 | `rope_skin` | The skin of a rope whose brush names none, or names one that is not in the data (her vine); without it the rope is white |
 

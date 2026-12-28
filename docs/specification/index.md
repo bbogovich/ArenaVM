@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.4.7
+spec_version: 0.4.8
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -394,7 +394,7 @@ default that is not there means the player does not have that game, so its check
 there is a mistake. A relative name is taken from the folder the gate is started in. The engine enters its home folder
 before it opens the data, so it is given full paths. `tools/test_check.py` checks all of this without game data.
 
-The gate runs `tools/test_check_boundaries.py` and `tools/test_check.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
+The gate runs `tools/test_check_boundaries.py`, `tools/test_check_names.py` and `tools/test_check.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
 `package_windows.py` and the Windows setup are inherited from Looking Glass.
 
 Alice's checks are listed in `tools/alice_checks.py`: a quick headless set in the everyday gate, the slow and windowed
@@ -403,8 +403,8 @@ and compares the `HASH` lines of `--registry-check`; a baseline comes from game 
 
 | | Statement |
 |---|---|
-| P1 | provides: the project's gate, `scripts/check.sh`: unit tests, the boundary check and, where each game's data is<br>found, its game checks; `scripts/check.sh alice`: every Alice check not listed as known to fail |
-| P2 | provides: the boundary check, which fails on any shared file naming a game (`tools/check_boundaries.py`) |
+| P1 | provides: the project's gate, `scripts/check.sh`: unit tests, the boundary and name checks and, where each game's data<br>is found, its game checks; `scripts/check.sh alice`: every Alice check not listed as known to fail |
+| P2 | provides: the boundary check, which fails on any shared file naming a game (`tools/check_boundaries.py`), and the name check, which fails on a new name of one game's data in shared code and<br>compares only where all three games' data is found (`tools/check_names.py`) |
 | P3 | provides: the macOS app builder (`tools/build_bundle.py`) |
 | P4 | provides: the audit of what may be committed and the source packager (`tools/check_source.py`,<br>`tools/package_source.py`) |
 | K1 | The gate MUST run, for every game whose data folder is present, that game's everyday checks, say which games it<br>skipped and, where it leaves checks of a game to a named stage or does not run them, say how many and the stage. |
@@ -524,6 +524,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |
 | 0.4.7 | 2026-12-28 | as built (#19): one list of saves for the main menu and a level, worked by keyboard too, scrolling, and saying when it is empty or a save can't be read |
 | 0.4.6 | 2026-12-28 | as built (#18): the game loop's steps are in src/arena/viewer/ |
 | 0.4.5 | 2026-12-28 | as built (#4): no shared file names a game, so the boundary check holds no list and R-GEN-001 C4 is retired |
@@ -538,6 +539,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.4.7 | 2026-12-28 | as built (#19): one list of saves for the main menu and a level, worked by keyboard too, scrolling, and saying when it is empty or a save can't be read |
 | 0.4.6 | 2026-12-28 | as built (#18): the game loop's steps are in src/arena/viewer/ |
 | 0.4.5 | 2026-12-28 | as built (#4): no shared file names a game, so the boundary check holds no list and R-GEN-001 C4 is retired |
 | 0.4.4 | 2026-12-28 | as built (#31): a game declares what its solids do differently (collision::Rules) |
