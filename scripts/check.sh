@@ -2,12 +2,30 @@
 # The project's one quality gate (R-INIT-010): every check runs from here.
 #
 # Unit tests always run. The game checks run only when the player's own data is found, because
-# no game content is in the repository: set ARENAVM_EF2, ARENAVM_ALICE and ARENAVM_EF1 to the
-# data folders. They run side by side, each with its own home and its own log in target/check/.
+# no game content is in the repository. It is looked for in ../games; ARENAVM_EF2, ARENAVM_ALICE and
+# ARENAVM_EF1 name other folders, and one that is named must be there. The checks run side by side,
+# each with its own home and its own log in target/check/.
 set -eu
 # Game windows stay behind the developer's own.
 export ARENAVM_BACKGROUND=1
+unset CDPATH
+caller=$PWD
 cd "$(dirname "$0")/.."
+# folder <variable> <its value> <default>: the data folder's full path, because the engine enters its
+# home before it opens the data. Nothing when the default isn't there; an error when a named one isn't.
+folder() {
+    if [ -z "$2" ]; then
+        if [ -d "$3" ]; then (cd "$3" && pwd); fi
+    elif ! (cd "$caller" && cd "$2" && pwd) 2>/dev/null; then
+        echo "$1 names a folder that is not there: $2" >&2
+        return 1
+    fi
+}
+missing=0
+ef2=$(folder ARENAVM_EF2 "${ARENAVM_EF2:-}" "../games/Elite Force 2") || missing=1
+alice=$(folder ARENAVM_ALICE "${ARENAVM_ALICE:-}" ../games/Alice1/bin/base) || missing=1
+ef1=$(folder ARENAVM_EF1 "${ARENAVM_EF1:-}" ../games/EliteForce/gog/BaseEF) || missing=1
+[ "$missing" = 0 ]
 PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo build --release --all-targets
 bin=target/release/arenavm
@@ -41,9 +59,15 @@ start() {
         echo 0 > "$logs/boundaries.rc"
     fi
 ) &
-names="unit-tests boundaries"
-ef2="${ARENAVM_EF2:-../games/Elite Force 2}"
-if [ -d "$ef2" ]; then
+# This script finds its data folders (A-GEN-009): tools/test_check.py.
+(
+    echo 1 > "$logs/gate.rc"
+    if python3 -B -m unittest discover -s tools -p test_check.py > "$logs/gate.log" 2>&1; then
+        echo 0 > "$logs/gate.rc"
+    fi
+) &
+names="unit-tests boundaries gate"
+if [ -n "$ef2" ]; then
     start ef2-maps "" --data "$ef2" --arena-check
     start ef2-saves "" --data "$ef2" --arena-save-check
     # The training levels and the opening run to their exits; the fight hook shoots what must be shot.
@@ -55,14 +79,12 @@ if [ -d "$ef2" ]; then
 else
     echo "Elite Force II data not found (ARENAVM_EF2); its checks skipped"
 fi
-alice="${ARENAVM_ALICE:-../games/Alice1/bin/base}"
-if [ -d "$alice" ]; then
+if [ -n "$alice" ]; then
     start alice "^PASS" --data "$alice" --validate-all
 else
     echo "Alice data not found (ARENAVM_ALICE); Alice check skipped"
 fi
-ef1="${ARENAVM_EF1:-../games/EliteForce/gog/BaseEF}"
-if [ -d "$ef1" ]; then
+if [ -n "$ef1" ]; then
     start ef1-maps "" --data "$ef1" --arena-check
 else
     echo "Elite Force data not found (ARENAVM_EF1); its check skipped"
