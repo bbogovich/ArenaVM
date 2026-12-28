@@ -22,7 +22,7 @@ flowchart TD
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
-    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(at least 92 of 104 maps)"]
+    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(at least 101 of 104 maps)"]
     U --> K["all ok: checks: passed"]
     N --> K
     G --> K
@@ -55,8 +55,9 @@ Since `073fef4` the gate builds once and runs its checks side by side; before, i
 after another. Each check has its own `ARENAVM_HOME` and a log in `target/check/`; a failed one
 prints the end of its log. The Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and the first Elite
 Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). Since issue #6 the
-gate also walks them and fails when fewer than 92 of the 104 give the player footing; the other 12 are
-R-EF-002's (#7). The script
+gate also walks them and fails when fewer than 101 of the 104 give the player footing where the map
+begins (R-EF-002, #7); the three are `borg5`, `dn2` and `dn8`, which drop the player through a platform that is not yet solid
+where it stands. The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
@@ -373,7 +374,7 @@ Each runs with no window unless stated, and prints a summary. All are dispatched
 |---|---|---|---|
 | Load everything | `arenavm --data <discs> --arena-check` | Parses every map and builds its collision, resolves every material it names to an image, then loads every TIKI model (`models::census`). | `85 maps, 0 failed`. Exits non-zero if any map fails. |
 | GPU sweep | `arenavm --data <discs> --arena-sweep <folder>` | Opens a window; loads each map, runs its script for one second, draws it from the start point and writes `<folder>/<map>.png`. | `85 maps drawn, 0 failed`; captures inspected by eye. |
-| Walk | `arenavm --data <discs> --arena-walk-check` | Stands a player at each map's start, lets them land, walks them forward, then checks they are on ground. Tests every door that slides more than 16 units: blocking closed, clear open. | `N of 85 maps: player stands and walks`, with problems listed. 83 of 85 at 0.5.0. |
+| Walk | `arenavm --data <discs> --arena-walk-check` | Stands a player at each map's start (where the game has a rule for where a map begins, as the first Elite Force does, at that place; it then also fails a map where the player comes to rest aside of it or drops through a part of the map that isn't solid), lets them land, walks them forward, then checks they are on ground. Tests every door that slides more than 16 units: blocking closed, clear open. | `N of 85 maps: player stands and walks`, with problems listed. 83 of 85 at 0.5.0. |
 | Scripts | `arenavm --data <discs> --arena-script-check` | Compiles every `.scr`, then runs each level's script for 90 s at 20 steps a second with the player standing at the start. | Counts of scripts compiled, levels run, threads waiting, runaway loops, and **the worklist**: commands not implemented, most used first, and commands left for later phases. |
 | Script trace | `ARENAVM_TRACE=<map> arenavm --data <discs> --arena-script-check` | The same, for one map, printing what each character is doing every 5 s. | Read the trace. |
 | Saves (R-GEN-004) | `arenavm --data <discs> --arena-save-check` | For each level: run 400 steps, save, write JSON, read it back, restore into a fresh level, compare everything a save holds with what is drawn, solid and held (`savestate::differences`, `empty_hands`), run 200 steps more. | `N levels saved and restored; 0 differ`, exit code 0. Each difference is named and any makes it exit 1. Until issue #14 it compared thread counts and where moves would end, ignored its own count and reported 11 of 84 levels in every gate since at least 25 December 2026. A level without an Elite Force II script is left out, so with the first Elite Force's data it runs 0 levels and shows nothing. |
