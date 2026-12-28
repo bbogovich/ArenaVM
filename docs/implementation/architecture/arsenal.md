@@ -6,6 +6,8 @@ Plan phase: [7 Game](../implementation-plan/phase-7-game.md). Files:
 `src/arena/script/arsenal.rs`, and `src/arena/script/fx.rs` for what weapons, projectiles and
 explosions show and sound like (since `17f8def` and `b03b4dd`).
 
+**Items.** Realizes A-GEN-007 (weapons, items and the gameplay database).
+
 ## Architecture Overview
 
 ### Weapons

@@ -15,11 +15,12 @@ repository. The code is on the `arenavm` branch.
 
 | Item | Value |
 |---|---|
-| Specification | None yet. `.specitout/sdd.json` has `"spec": null` and `"specVersion": null`. Pages cite no requirement IDs; they cite the phases of the [implementation plan](implementation-plan/index.md). |
-| Kind | `implementation` (SpecItOut), forge `none` |
+| Documents | The definition, design and specification tiers on this branch describe what is built; this site cites their `R-` requirements, `A-` elements and `M-` entities. Where code and documents differ, the code is the truth. |
+| Kind | `prototype` (VibeItOut); issues are on GitHub |
+| Requirement status | [Requirements status](requirements-status.md), generated from the implementation ledger |
 | Code branch | `arenavm` in `ArenaVM/engine` |
-| Engine version | `0.9.7` (`Cargo.toml`) |
-| Code checked against | `arenavm` at `7f62fbd` (0.9.7, 2026-12-27) |
+| Engine version | `version` in `Cargo.toml` |
+| Code checked against | `arenavm` at `46cb5bf` (2026-12-28). Pages that name an older commit say when something came in. |
 | Platforms | macOS on Apple silicon first. The Windows build is inherited and has not been compiled since the fork. |
 | Games | Alice (`FAKK` v42 maps), Elite Force II (`EF2!` v20), Quake 3 family (`IBSP` v46, viewable only; all 104 maps of the first Elite Force load and draw since `8a9744c`) |
 
@@ -59,4 +60,4 @@ outside the repository.
 
 !!! note "Reading one section"
     Every page is built from plain headings so a client can fetch one section, for example
-    `sio docs page architecture/level-scripts.md --section "Key Symbols"`.
+    `vio docs page architecture/level-scripts.md --section "Key Symbols"`.

@@ -1,5 +1,7 @@
 # Bindings and controls
 
+Items: R-EF2-003 (C3, C4), M-GEN-002.
+
 ## What
 
 Every gameplay command has a primary key, an alternate key and a controller button, changed on

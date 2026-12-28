@@ -13,6 +13,8 @@ apps. Game data and apps are outside the repository on purpose, so they cannot b
 | `ArenaVM/engine` | The engine repository, branch `arenavm` |
 | `ArenaVM/engine-docs` | This site, branch `docs` (a worktree of the same repository) |
 | `ArenaVM/games/Elite Force 2` | The player's EF2 discs, copied as they are (`Disk 1/Setup/Data/base/*.pk3`, `Disk 2/...`) |
+| `ArenaVM/games/Alice1` | The player's Alice data (`bin/base/*.pk3`) |
+| `ArenaVM/games/EliteForce` | The player's first Elite Force (`gog/BaseEF`) |
 | `ArenaVM/dist` | Apps made by `tools/build_bundle.py` |
 | `ArenaVM/docs` | Plan documents |
 
@@ -57,7 +59,7 @@ is used. If neither gives readable archives, the run falls through to the Alice 
 ## Run Alice
 
 ```sh
-target/release/arenavm --data <Alice base folder>
+target/release/arenavm --data ../games/Alice1/bin/base
 ```
 
 With Alice data, `arena::command` hands back and Looking Glass's own option parser and game loop
@@ -69,10 +71,13 @@ default map is `skool1`.
 ```sh
 cargo test --release
 target/release/arenavm --data "../games/Elite Force 2" --arena-check
-scripts/check.sh
+ARENAVM_EF2="$PWD/../games/Elite Force 2" ARENAVM_ALICE="$PWD/../games/Alice1/bin/base" \
+  ARENAVM_EF1="$PWD/../games/EliteForce/gog/BaseEF" scripts/check.sh
 ```
 
-`--arena-check` loads every map with no window. `scripts/check.sh` is the gate: every check that
+`--arena-check` loads every map with no window and ends with a count of maps and failures.
+To try the game without a window coming up, set `ARENAVM_BACKGROUND=1` and add `--no-audio`
+([testing](testing.md#running-the-game-without-its-window)). `scripts/check.sh` is the gate: every check that
 must pass. Every check is described on the [testing](testing.md) page.
 
 ## Where ArenaVM keeps its files
@@ -86,4 +91,6 @@ must pass. Every check is described on the [testing](testing.md) page.
 | Map exports (F6) | `~/Documents/ArenaVM Exports/<game>/` |
 
 `<game>` is the profile's slug, `ef2` or `alice`. Setting `ARENAVM_HOME` moves the first four
-(`savestate::home` in `src/arena/script/savestate.rs`).
+(`savestate::home` in `src/arena/script/savestate.rs`). It also makes that folder the working
+folder, so with it set give `--data` as a full path: a relative one is looked for under
+`ARENAVM_HOME` and not found.

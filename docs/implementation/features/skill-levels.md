@@ -1,5 +1,7 @@
 # Skill levels
 
+Items: R-EF2-003 (C2).
+
 ## What
 
 Since `33c204b` the skill level chosen on the New Game screen changes the game. The screen sets

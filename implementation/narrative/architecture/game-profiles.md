@@ -6,6 +6,10 @@ player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Fil
 `src/games/mod.rs`, with each game's profile in its own folder (`src/games/alice/mod.rs`,
 `src/games/ef2/mod.rs`). Feature page: [per-game profiles](../features/game-profiles.md).
 
+**Items.** Realizes A-GEN-001 and A-EF2-001; implements R-GEN-001 and R-GEN-002, keeping behaviour (R-GEN-003).
+
+**Known debt.** Shared files still name a game: `python3 tools/check_boundaries.py --counts` prints them (#2 to #4).
+
 ## Architecture Overview
 
 The first map in the data decides the game, from its first four bytes. The profile is set once,

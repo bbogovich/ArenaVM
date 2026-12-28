@@ -9,6 +9,10 @@ and where the arena path shares it. Plan phase: [0 Fork](../implementation-plan/
 every phase re-checks Alice. Per-game notes: `docs/games/alice/README.md` on the `arenavm` branch,
 which indexes her documents. Looking Glass's own project documents are in `docs/looking-glass/`.
 
+**Items.** Realizes A-ALICE-001; implements R-ALICE-001; her saves are M-ALICE-001.
+
+**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs`, `npc.rs` and the check options are over size (#25 to #27).
+
 ## Architecture Overview
 
 Looking Glass is a game-specific engine. Its levels are reconstructed by hand-written Rust

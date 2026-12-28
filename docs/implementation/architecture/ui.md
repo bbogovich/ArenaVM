@@ -14,6 +14,10 @@ fonts, the string table, the HUD, the settings the menus change, and rebindable 
 
 Alice's menus are a separate, inherited system (`src/games/alice/menu.rs`, `src/games/alice/ui.rs`).
 
+**Items.** Realizes the menus and bindings of A-GEN-006; implements R-EF2-003 (C1, C3 to C5, C8 to C10); settings and bindings are M-GEN-002.
+
+**Known debt.** The main menu's Load Game shows no saves, and a save can't be chosen by keyboard (#19).
+
 ## Architecture Overview
 
 ### Finding a screen

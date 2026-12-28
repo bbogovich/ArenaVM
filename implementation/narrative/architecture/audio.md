@@ -15,6 +15,10 @@ mixer is Looking Glass's; the arena path uses a subset of it. Plan phases:
 | `src/games/alice/reaction.rs` | One non-overlapping voice for Alice's physical reactions |
 | `src/games/alice/checks/audio_check.rs` | Audio regression checks over mounted assets (Alice; attached to `audio.rs` as `audio::regression`) |
 
+**Items.** Realizes A-GEN-005.
+
+**Known debt.** Shared sound code still names Alice (#2).
+
 ## Architecture Overview
 
 `Audio::load(assets, map name, map)` resets the mixer for a level and reads its sound

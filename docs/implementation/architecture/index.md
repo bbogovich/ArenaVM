@@ -8,9 +8,8 @@ that share the format readers, renderer, collision and audio:
 - **The arena path** (`src/arena/`): everything else. It runs each game's own data and scripts
   rather than code written per level.
 
-Checked against `arenavm` at `2fc2c6c` (0.9.5 plus twelve commits; no module or start-up change since
-`a74249e`). No specification exists yet, so no requirement IDs are
-cited; plan phases are.
+Checked against `arenavm` at `46cb5bf`. Each subsystem page names the specification's `A-` elements
+it realizes; the entry point and profiles are A-GEN-001.
 
 ## Architecture Overview
 
@@ -18,13 +17,13 @@ cited; plan phases are.
 
 ```mermaid
 flowchart TD
-    M["main() → run()<br/>src/main.rs<br/>(@ drive path made absolute)"] --> P["platform::init_working_dir()<br/>app bundle? set working folder, data path"]
+    M["main() → run()<br/>src/main.rs<br/>(ARENAVM_BACKGROUND;<br/>@ drive path made absolute)"] --> P["platform::init_working_dir()<br/>app bundle? set working folder, data path"]
     P --> S{"data_setup::command()<br/>setup-helper commands?"}
     S -->|handled| X["exit"]
     S -->|no| A{"arena::command()<br/>src/arena/mod.rs"}
     A -->|"unknown flag, no data,<br/>or data unreadable"| L["Looking Glass option parser<br/>and loop (Alice)"]
-    A -->|"games::detect → Alice<br/>(and not --extract)"| L
-    A -->|"EF2 or Quake 3 family"| G["games::activate(profile)"]
+    A -->|"profile.rules.plays_elsewhere (Alice)<br/>and not --extract"| L
+    A -->|"EF2, Quake 3 family,<br/>or --extract"| G["games::activate(profile)"]
     G --> C{"which command?"}
     C -->|"--extract"| E["arena::extract::run"]
     C -->|"--arena-*-check, --list,<br/>--arena-model"| K["headless checks"]
@@ -88,24 +87,25 @@ sequenceDiagram
 
 ## Subsystems
 
-| Subsystem | Page | Main files |
-|---|---|---|
-| Asset VFS and pk3 mounting | [assets](assets.md) | `src/assets.rs` |
-| Game profiles | [game profiles](game-profiles.md) | `src/games/mod.rs` |
-| BSP formats | [bsp](bsp.md) | `src/bsp.rs` |
-| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs`, `vendor/macroquad/` |
-| Collision and movement | [collision and movement](collision-movement.md) | `src/collision.rs`, `src/movement.rs` |
-| Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs`, `src/arena/gameplay.rs` |
-| Actors | [actors](actors.md) | `src/arena/actors/`, `src/arena/script/acting.rs`, `src/arena/script/brain.rs` |
-| Level scripts | [level scripts](level-scripts.md) | `src/arena/script/lang.rs`, `vm.rs`, `world.rs`, `mod.rs` |
-| Player arsenal and items | [arsenal](arsenal.md) | `src/arena/script/arsenal.rs`, `src/arena/script/fx.rs`, `src/arena/script/vehicle.rs` (since `7f46d71`) |
-| Interface | [ui](ui.md) | `src/arena/ui.rs`, `src/arena/ui_model.rs`, `src/arena/bindings.rs` |
-| Game loop | [game loop](game-loop.md) | `src/arena/viewer.rs`, `src/arena/movers.rs`, `src/arena/crash.rs` (since `22fdee4`) |
-| Saves | [saves](saves.md) | `src/arena/script/savestate.rs` |
-| Audio | [audio](audio.md) | `src/audio.rs`, `src/audio/` |
-| Extractor | [extractor](extractor.md) | `src/arena/extract.rs`, `src/arena/gltf.rs`, `tools/blender/` |
-| Platform layer | [platform](platform.md) | `src/platform/`, `macos/shim/` |
-| Inherited Alice code | [alice](alice.md) | the rest of `src/` |
+| Subsystem | Page | Main files | Elements |
+|---|---|---|---|
+| Asset VFS and pk3 mounting | [assets](assets.md) | `src/assets.rs` | A-GEN-002 |
+| Game profiles | [game profiles](game-profiles.md) | `src/games/mod.rs` | A-GEN-001, A-EF2-001 |
+| BSP formats | [bsp](bsp.md) | `src/bsp.rs` | A-GEN-002 |
+| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs`, `vendor/macroquad/` | A-GEN-003 |
+| Collision and movement | [collision and movement](collision-movement.md) | `src/collision.rs`, `src/movement.rs` | A-GEN-004 |
+| Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs`, `src/arena/gameplay.rs` | A-GEN-002, A-GEN-007 |
+| Actors | [actors](actors.md) | `src/arena/actors/`, `src/arena/script/acting.rs`, `src/arena/script/brain.rs` | A-GEN-007 |
+| Level scripts | [level scripts](level-scripts.md) | `src/arena/script/lang.rs`, `vm.rs`, `world.rs`, `mod.rs` | A-GEN-007 |
+| Player arsenal and items | [arsenal](arsenal.md) | `src/arena/script/arsenal.rs`, `src/arena/script/fx.rs`, `src/arena/script/vehicle.rs` (since `7f46d71`) | A-GEN-007 |
+| Interface | [ui](ui.md) | `src/arena/ui.rs`, `src/arena/ui_model.rs`, `src/arena/bindings.rs` | A-GEN-006 |
+| Game loop | [game loop](game-loop.md) | `src/arena/viewer.rs`, `src/arena/movers.rs`, `src/arena/crash.rs` (since `22fdee4`) | A-GEN-006 |
+| Saves | [saves](saves.md) | `src/arena/script/savestate.rs` | A-GEN-007 |
+| Audio | [audio](audio.md) | `src/audio.rs`, `src/audio/` | A-GEN-005 |
+| Extractor | [extractor](extractor.md) | `src/arena/extract.rs`, `src/arena/gltf.rs`, `tools/blender/` | A-GEN-008 |
+| Platform layer | [platform](platform.md) | `src/platform/`, `macos/shim/` | A-GEN-006 |
+| Inherited Alice code | [alice](alice.md) | `src/games/alice/` | A-ALICE-001 |
+| Gate, app builder and source tools | [testing](../testing.md), [packaging](../build/packaging.md) | `scripts/check.sh`, `tools/` | A-GEN-009 |
 
 Every module is listed with one line in the [code map](../code-map.md).
 

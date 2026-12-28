@@ -10,6 +10,10 @@ falling damage added in [7 Game](../implementation-plan/phase-7-game.md). Files:
 | `src/collision.rs` | Continuous box sweeps against convex brush hulls and patch facets, plus dynamic colliders (doors, script-moved entities, characters); since `3b6cc31` a shot's sweep that passes clip brushes |
 | `src/movement.rs` | The player body: fixed 120 Hz steps, ground detection, stepping, sliding, jumping, swimming, ladders, landing speed |
 
+**Items.** Realizes A-GEN-004; ledge catching is Alice's alone (R-ALICE-001 C3).
+
+**Known debt.** Shared collision and movement code still names Alice (#4); the hull builder is copied (#23).
+
 ## Architecture Overview
 
 `collision::World::from_bsp` builds a static tree of hulls from the map's solid brushes and

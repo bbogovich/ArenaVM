@@ -14,6 +14,10 @@ Plan phase: [3 Extractor](../implementation-plan/phase-3-extractor.md) (stages X
 
 Feature page: [extractor](../features/extractor.md).
 
+**Items.** Realizes A-GEN-008; implements R-GEN-006.
+
+**Known debt.** Its requirement is checked by hand only (#28).
+
 ## Architecture Overview
 
 ```sh

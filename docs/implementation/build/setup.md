@@ -62,15 +62,21 @@ The checks that need game data look for it at run time and skip without it.
 | Variable | Default | Used by |
 |---|---|---|
 | `ARENAVM_EF2` | `../games/Elite Force 2` | `scripts/check.sh` |
-| `ARENAVM_ALICE` | unset (Alice check skipped) | `scripts/check.sh` |
+| `ARENAVM_ALICE` | `../games/Alice1/bin/base` | `scripts/check.sh` |
+| `ARENAVM_EF1` | `../games/EliteForce/gog/BaseEF` | `scripts/check.sh` |
+
+A check whose folder isn't there is skipped with a line saying so.
 
 ## Building this site
 
 ```sh
 cd ArenaVM/engine-docs
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.14 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/zensical build --strict
 ```
+
+Use any Python of 3.11 or later for the virtual environment (`python3.14` is Homebrew's); the
+`python3` of the Xcode tools is 3.9 and can't install Zensical.
 
 `docs/` and `mkdocs.yml` are generated: edit `implementation/narrative/` and `site.yml`, then run
 `vio-docs build` and `vio-docs check` (VibeItOut) before building.

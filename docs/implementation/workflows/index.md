@@ -1,9 +1,8 @@
 # Workflows
 
 How work is done on ArenaVM: fixing what a hand test finds, adding a feature, playing a level
-through the real loop with a drive route, finding where a player can shoot a target from, keeping Alice working, and keeping this site and the vault current. There is no ArenaVM specification yet, so
-the SpecItOut specification workflows (revise, apply, reconcile) don't apply until one exists;
-issues and the queue are reached through `sio` once filed.
+through the real loop with a drive route, finding where a player can shoot a target from, keeping Alice working, and keeping this site and the vault current. Work is queued as GitHub issues and built one issue per
+session (VibeItOut, `vio`); every issue ends with `vio commit`, documents first and then code.
 
 ## Fixing a bug
 
@@ -33,7 +32,7 @@ flowchart TD
 | Engine, not game | A fix must make the engine do what the data asks, for every level. No map-name special cases on the arena path. |
 | Facts from the data | Formats and behaviour are worked out from the data, ArenaVM's checks and hand tests. Never from Ritual's `code/` folder; never by running `EF2.exe`. Values that can't be established are marked assumed or inferred in the code. |
 | Test | Add a unit test when the behaviour can be pinned down without game data (most `src/arena` tests use small fixtures). |
-| Gate | `scripts/check.sh` must pass, including the Alice check when `ARENAVM_ALICE` is set. |
+| Gate | `scripts/check.sh` must pass, with the game data in place so that no game's check is skipped. |
 | Commit | One fix per commit on `arenavm`, message stating the symptom, the cause, the fix and how it was verified, ending with the `Co-Authored-By` line. |
 | Record | `ARENAVM.md` (phase results, known gaps), `docs/games/<game>/` (what the player sees), this site (architecture, features). |
 | Capture | Root cause → `vg trouble`; a decision → `vg memory`; the outcome → `vg log --tags arenavm`. |
@@ -146,9 +145,9 @@ flowchart TD
 ## Keeping Alice working
 
 - Every shared change is gated on the profile or on the format; Alice's profile is the default.
-- `--validate-all` runs in the gate when `ARENAVM_ALICE` is set; each phase also compares one
+- `--validate-all` runs in the gate when Alice's data is found; each phase also compares one
   rendered Alice capture by eye.
-- Alice's documents stay in Looking Glass's `docs/` so upstream merges don't conflict.
+- Alice's documents are in `docs/games/alice/`, and Looking Glass's own in `docs/looking-glass/`.
 
 ## Making an app
 
@@ -162,8 +161,8 @@ or a fix release. The app is ad hoc signed and for the developer's own machine o
 |---|---|
 | Branch | `docs`, an orphan branch, checked out as the `engine-docs` worktree. Never commit it from `engine/`. |
 | Facts | Checked against the code at a named commit; inference marked. No game content. |
-| Structure | Architecture pages have Architecture Overview, Key Symbols, API Reference, Debugging. Feature pages have What, How, Where, Why, How to test. Headings stay stable for `sio docs page <page> --section <heading>`. |
-| Layout | Four tiers kept with VibeItOut: definition, design and specification (still to be written) and this implementation site. Edit the pages under `implementation/narrative/` and the navigation in `site.yml`; `docs/` and `mkdocs.yml` are generated. |
+| Structure | Architecture pages have Architecture Overview, Key Symbols, API Reference, Debugging. Feature pages have What, How, Where, Why, How to test. Headings stay stable for `vio docs page <page> --section <heading>`. |
+| Layout | Four tiers kept with VibeItOut: definition, design, specification and this implementation site. Edit the pages under `implementation/narrative/` and the navigation in `site.yml`; `docs/` and `mkdocs.yml` are generated. |
 | Build | `vio-docs build`, `vio-docs check`, then `zensical build --strict` (see [setup](../build/setup.md)). |
-| Publish | The branch is on GitHub since 27 December 2026. Hosting it as a website needs the developer's go-ahead; there is no pages target yet. |
+| Publish | The branch is on GitHub since 27 December 2026. It has no publishing workflow yet; hosting it as a website needs the developer's go-ahead. |
 | History | Every change gets a line in [revision history](../revision-history.md). |

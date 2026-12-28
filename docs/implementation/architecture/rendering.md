@@ -16,6 +16,10 @@ is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 | `src/environment.rs` | `Atmosphere`: distance fog, fog volumes, liquid |
 | `vendor/macroquad/` | macroquad 0.4.14 with `QuadGl::draw` writing each flush's geometry once ([DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 
+**Items.** Realizes A-GEN-003.
+
+**Known debt.** `render.rs` is far over the file size limit (#24), and shared drawing code still names games (#3).
+
 ## Architecture Overview
 
 ### Data flow

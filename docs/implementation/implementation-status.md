@@ -1,6 +1,7 @@
 # Implementation status
 
-What is built, per phase, as of `arenavm` at `7f62fbd` (engine version 0.9.7, 2026-12-27). The
+What is built, per phase, as of `arenavm` at `46cb5bf` (2026-12-28; the version is `version` in
+`Cargo.toml`). Where the text below names `7f62fbd`, later changes are in [since 0.9.5](#since-095). The
 source of truth for results is `ARENAVM.md` and `docs/games/ef2/` on the code branch; this page
 restates them and groups the known gaps. ArenaVM is built on Looking Glass, and calls itself a
 prototype (`73cd77b`).
@@ -26,13 +27,15 @@ prototype (`73cd77b`).
 |---|---|
 | Up to 0.9.6 (`61f85ef`) | Rules from the game DLL for [conditions, ranges and turning](features/decision-rules.md), side-clear and in-the-way tests, `getNextEntity`, `nodamage`/`takedamage`/`notouch`, the damaged custom thread, scripts setting doors' and triggers' `wait` |
 | 0.9.7 (`7f62fbd`) | Combat: [dodging, shields, leaping](features/dodging-blocking.md), [adaptive armour](features/adaptive-armour.md), [projectiles](features/projectiles.md), [bosses](features/bosses.md), [hearing and alarms](features/noise-alarms.md), [talk](features/talk.md). World: [effects](features/effects.md), [lights](features/lights.md), [weather](features/weather.md), [viewscreens](features/viewscreens.md), [paths](features/paths-and-cameras.md), [triggers](features/triggers.md), [platforms](features/platforms.md), [solidity](features/solidity.md), [player body](features/player-body.md), [gravity paths](features/gravity-paths.md), [blasts](features/blasts-quakes.md), [remains](features/remains.md). Code split into per-game folders. Every campaign level got a recorded route |
+| 0.9.8 (`e213351`) | Teammates in the player's way step aside again (`39d2e9f`) |
+| After 0.9.8 | Routes of `m7l1b` and `m7l2c` changed; saves keep what play changed and the save check fails on a difference (R-GEN-004); the gate fails when shared code newly names a game, and Elite Force II's rules left the game loop (R-GEN-001, R-GEN-002) |
 
 ## Playing the campaign
 
 **Every level of missions 1 to 11 plays from its start to its exit by a recorded route** (since
 `561e81e`, 25 December 2026), every Enterprise visit plays through (`f161634`), and the ending
-runs on to the credits (`2833d03`). The routes are in `scripts/drives/ef2/` (55 of them at
-`7f62fbd`); none is in the gate. Many are for a player who can't die: a route's first lines say
+runs on to the credits (`2833d03`). The routes are in `scripts/drives/ef2/` (`ls scripts/drives/ef2`);
+none is in the gate. Many are for a player who can't die: a route's first lines say
 which. The campaign **hasn't been played in one go**, and `ARENAVM.md` still records that no
 whole mission has been played through by hand.
 
@@ -69,6 +72,8 @@ Notes on the rest:
   notes describe; its route fires in bursts and won six of six seeds (`84cc355`).
 - Puzzles in drives are solved by holding Use unless `ARENAVM_PUZZLES=1`; most routes run with
   the aiming hook (`ARENAVM_AIM`).
+
+Route odds and what is unplayed are R-EF2-001 and R-EF2-002 (#10 to #13).
 
 ### The secret maps
 

@@ -3,6 +3,10 @@
 How an ArenaVM app is made. Apps are for the player's own computer. **An app built with game
 data inside is never distributed**: it contains the rights holders' content.
 
+**Items.** Realizes the app builder of A-GEN-009; implements R-GEN-005 (C6).
+
+**Pending.** An app named for the first Elite Force (R-EF-001, #6).
+
 ## The bundle tool
 
 `tools/build_bundle.py` (Python standard library only) builds the engine and wraps it in a macOS
@@ -10,7 +14,7 @@ app for one game.
 
 ```sh
 python3 tools/build_bundle.py --game ef2 --data "../games/Elite Force 2"
-python3 tools/build_bundle.py --game alice --data ../../LookingGlass-Mac/Alice1
+python3 tools/build_bundle.py --game alice --data ../games/Alice1
 python3 tools/build_bundle.py --game ef2 --no-data
 ```
 
@@ -76,7 +80,7 @@ fix (see [implementation status](../implementation-status.md)).
 | 4 Walk | 0.5.x |
 | 5 Scripts | 0.6.0 |
 | 6 Actors | 0.7.0 |
-| 7 Game | 0.8.x, then 0.9.x (now 0.9.5, at `a74249e`; the local app is `dist/ArenaVM-ef2-0.9.5.app`, built from `a74249e`. 0.9.4's, `dist/ArenaVM-ef2-0.9.4.app`, is built, from `9da9435`; 0.9.3's, `dist/ArenaVM-ef2-0.9.3.app`, is built, from `04bf04d`; 0.9.2's, `dist/ArenaVM-ef2-0.9.2.app`, is built, from `d4db4b4`; 0.9.1's, `dist/ArenaVM-ef2-0.9.1.app`, is built, from `f9a3fd6`; 0.9.0's, `dist/ArenaVM-ef2-0.9.0.app`, is built, at `74c2911`; 0.8.9's, `dist/ArenaVM-ef2-0.8.9.app`, is built, at `0f63681`; 0.8.8's, `dist/ArenaVM-ef2-0.8.8.app`, at `2419813`) |
+| 7 Game | 0.8.x, then 0.9.x; the current number is `version` in `Cargo.toml`, and the local apps are in `ArenaVM/dist` |
 | 8 Modding | 0.9.0 was planned; the number went to Phase 7's mission 1 release, so Phase 8's is not yet decided ([DEV-14](../deviations/index.md#dev-14-version-090-used-before-phase-8)) |
 | 9 More games | 1.0.0 (planned) |
 

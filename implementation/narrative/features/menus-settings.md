@@ -1,5 +1,7 @@
 # Menus and settings
 
+Items: R-EF2-003, M-GEN-002.
+
 ## What
 
 The game opens on its own main menu, drawn from its `.urc` interface files with its own fonts,

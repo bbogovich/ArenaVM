@@ -4,6 +4,10 @@ Every automated check, the hooks that let a check drive the game without hands, 
 runs what must pass. In the commands, `arenavm` is `target/release/arenavm` and `<discs>` is the
 folder holding the player's EF2 data.
 
+**Items.** Realizes the gate and boundary check of A-GEN-009; implements R-GEN-001 (C3, C4).
+
+**Known debt.** Some requirements are only checked by hand (#28). `vio health` prints the current code signals (large files, duplication, markers).
+
 ## The gate
 
 `scripts/check.sh` is the project's one quality gate. A change is not done until it passes.
@@ -25,6 +29,17 @@ flowchart TD
     E --> K
 ```
 
+Give the gate the data folders as full paths:
+
+```sh
+ARENAVM_EF2="$PWD/../games/Elite Force 2" ARENAVM_ALICE="$PWD/../games/Alice1/bin/base" \
+  ARENAVM_EF1="$PWD/../games/EliteForce/gog/BaseEF" scripts/check.sh
+```
+
+The script's own defaults are relative, and each game check runs with `ARENAVM_HOME` set, which
+moves the working folder there (`platform::init_working_dir`), so a relative folder is found by
+the script and then not by the engine: the check fails.
+
 Since `073fef4` the gate builds once and runs its checks side by side; before, it ran them one
 after another. Each check has its own `ARENAVM_HOME` and a log in `target/check/`; a failed one
 prints the end of its log. A check whose data isn't found is skipped with a line saying so. The
@@ -32,8 +47,8 @@ Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and th
 Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
-At `7f62fbd` there are 1,062 `#[test]` functions under `src/`, two of them ignored; 328 are in
-`src/arena` and `src/games/ef2`. This page was not checked against a gate run at `7f62fbd`.
+`grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
+read its commit message on the code branch.
 
 ## Shared code names no game
 
@@ -207,7 +222,7 @@ measures speed: frame times are measured by hand with `ARENAVM_TRACE_FRAME`.
 cargo test --release
 ```
 
-At `7f62fbd`: 1,062 `#[test]` functions under `src/`, two ignored, none needing game data.
+None of the unit tests needs game data.
 Newer tests sit in the modules they test, so the table below names areas, not every test.
 
 History up to `2fc2c6c` (864 passed then). The EF2 path (`src/arena`) had 154 of them

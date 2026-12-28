@@ -4,27 +4,36 @@
 
 Specification .. A requirement is **outdated** when the specification changed it after the version recorded here; `vio-docs ledger diff <ID>` shows the clauses to apply.
 
-## Partly implemented (1)
+## Changes pending (3)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-GEN-001 | Shared code names no game | 0.2.1 | 0.2.1 | 2026-12-28 | #1 |
+| R-GEN-001 | Shared code names no game | 0.2.1 | 0.3.2 | 2026-12-28 | #5 |
+| R-GEN-002 | Elite Force II's rules are its own package | 0.2.0 | 0.3.2 | 2026-12-28 | #5 |
+| R-GEN-003 | Behaviour is unchanged by the separation | 0.2.0 | 0.3.2 | 2026-12-28 | #5 |
 
-## Not started (8)
+## Partly implemented (2)
+
+| Requirement | Title | Implemented | Specification | Date | Issue |
+|---|---|---|---|---|---|
+| R-EF2-001 | Weak levels are survivable | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+| R-EF2-002 | Remaining Elite Force II gaps are closed | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+
+## Not started (4)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-EF-001 | An Elite Force app opens on its maps | — | 0.2.0 |  |  |
-| R-EF-002 | Every Elite Force map gives the player footing | — | 0.2.0 |  |  |
+| R-EF-002 | Every Elite Force map gives the player footing | — | 0.3.2 |  |  |
 | R-EF-003 | Elite Force's models draw | — | 0.2.0 |  |  |
 | R-EF-004 | Elite Force's level scripts run | — | 0.2.0 |  |  |
-| R-EF2-001 | Weak levels are survivable | — | 0.2.0 |  |  |
-| R-EF2-002 | Remaining Elite Force II gaps are closed | — | 0.2.0 |  |  |
-| R-GEN-002 | Elite Force II's rules are its own package | — | 0.2.0 |  |  |
-| R-GEN-003 | Behaviour is unchanged by the separation | — | 0.2.0 |  |  |
 
-## Implemented (1)
+## Implemented (5)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
+| R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+| R-EF2-003 | Elite Force II's menus, controls and settings | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
+| R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
+| R-GEN-006 | Maps and models are exported | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |

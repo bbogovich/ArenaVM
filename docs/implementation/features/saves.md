@@ -1,5 +1,7 @@
 # Saves
 
+Items: R-GEN-004, R-EF2-003 (C6 to C9), M-GEN-001.
+
 ## What
 
 Saves and quick saves that restore a level as it was, running scripts included: F5 and F9, the

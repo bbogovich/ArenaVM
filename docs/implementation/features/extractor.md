@@ -1,5 +1,7 @@
 # Extractor
 
+Items: R-GEN-006, A-GEN-008.
+
 ## What
 
 Exports the player's own copy of a game for use in Blender and Godot: whole maps as glTF scenes

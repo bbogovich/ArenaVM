@@ -6,6 +6,8 @@ positions and record layouts; the rest of the engine sees the same `Bsp`. Plan p
 [9 More games](../implementation-plan/phase-9-more-games.md) (`IBSP`). File: `src/bsp.rs`
 (inherited, generalised from Alice's single format).
 
+**Items.** Realizes A-GEN-002; the map format decides the game (R-GEN-005 C4).
+
 ## Architecture Overview
 
 `Layout::detect` reads the magic and version and picks a `Layout`. `parse_lumps` reads the lump

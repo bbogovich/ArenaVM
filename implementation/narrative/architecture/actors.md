@@ -18,6 +18,10 @@ Characters and animated props in play: their clips, walking, faces and lip-sync,
 The state machines are the game's. ArenaVM implements what their words mean; no behaviour is
 written per character.
 
+**Items.** Realizes A-GEN-007.
+
+**Known debt.** `acting.rs` holds bodies, commands, harm and cinematics in one file (#17).
+
 ## Architecture Overview
 
 ### Data flow

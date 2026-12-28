@@ -24,6 +24,8 @@ Shared modules read the profile instead of constants: `movement.rs` (speeds, cro
 `collision.rs` (body height), the arena game loop (eye height, crouch, falling damage). See the
 table of values on [game profiles](../architecture/game-profiles.md#the-profiles).
 
+Items: R-GEN-001, R-GEN-002; A-GEN-001, A-EF2-001.
+
 ## What a game declares
 
 `Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
@@ -77,7 +79,8 @@ belongs on:
 
 | File | Symbols |
 |---|---|
-| `src/games/mod.rs` | `GameId`, `Profile`, `ALICE`, `EF2`, `Q3`, `QUAKE3_LANDING`, `detect`, `activate`, `active` |
+| `src/games/mod.rs` | `GameId`, `Profile`, `Q3`, `QUAKE3_LANDING`, `detect`, `activate`, `active` |
+| `src/games/alice/mod.rs` | `PROFILE`, `RULES` |
 | `src/games/mod.rs` | `Rules`, `Rules::NONE`, `Bleeding`, `Guard`, `Adaptive` |
 | `src/games/ef2/mod.rs` | `PROFILE`, `RULES`, `BLEEDING` |
 | `src/games/ef2/menus.rs` | `add`, `FONT`, `SMALL_FONT`, `CLICK_SOUND` |

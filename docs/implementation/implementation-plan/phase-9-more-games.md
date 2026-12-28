@@ -2,6 +2,10 @@
 
 Version 1.0.0. **Not started.**
 
+The first Elite Force is specified in stages: its own profile and app (R-EF-001, #6), footing on every
+map (R-EF-002, #7), its models (R-EF-003, #8) and its level scripts (R-EF-004, #9). The stages are queued;
+none is finished.
+
 ## Delivers
 
 Stock `IBSP` v46 paths and MD3 models (the first Elite Force and Quake 3 data), multiplayer

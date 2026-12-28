@@ -15,6 +15,10 @@ How a model definition (TIKI) becomes something drawn, posed and animated. Plan 
 `skeletal.rs`'s module comment still says "version 2 and 3"; the code accepts SKL 2 to 4 and has a
 separate `Animation::parse_named` for SKAN 4.
 
+**Items.** Realizes parts of A-GEN-002 (model readers) and A-GEN-007 (characters).
+
+**Pending.** Elite Force's MD3 and MDR models (R-EF-003, #8).
+
 ## Architecture Overview
 
 ### Which model an entity draws

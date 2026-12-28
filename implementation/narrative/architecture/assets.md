@@ -5,6 +5,8 @@ Every file the engine reads comes through one read-only virtual file system over
 File: `src/assets.rs` (inherited from Looking Glass, extended for raw disc layouts and localised
 files).
 
+**Items.** Realizes A-GEN-002; implements R-GEN-005 (C1 to C3); the remembered data folder is M-GEN-003.
+
 ## Architecture Overview
 
 `Assets::open` takes a base folder. If it holds `.pk3` files directly, those are mounted.

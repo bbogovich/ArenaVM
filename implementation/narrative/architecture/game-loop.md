@@ -16,6 +16,10 @@ every other subsystem once a frame. Plan phases: [1](../implementation-plan/phas
 Alice does not use this loop; it keeps Looking Glass's (`src/games/alice/viewer.rs`), see
 [inherited Alice code](alice.md).
 
+**Items.** Realizes A-GEN-006; implements R-EF2-003 (C2, C6, C7, C9).
+
+**Known debt.** The loop is one very long function (#18).
+
 ## Architecture Overview
 
 `Level` holds everything that belongs to the map being played and is replaced whole on a level

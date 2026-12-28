@@ -14,6 +14,8 @@ only into this module. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.
 | `macos/SetupHelper/` | Swift Setup app for Alice data (Looking Glass's app only) |
 | `macos/icon/make_icon.swift` | App icon generator (Looking Glass's app) |
 
+**Items.** Realizes the platform part of A-GEN-006; implements R-GEN-005 (C5) with M-GEN-003.
+
 ## Architecture Overview
 
 ### Start-up

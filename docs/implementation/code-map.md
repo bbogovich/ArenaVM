@@ -1,7 +1,6 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `7f62fbd` (0.9.7; the module list checked against
-`git ls-tree -r` of `src/` there). The engine's own `ARENAVM.md` has a "Code layout" section.
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `46cb5bf` (the module list against `git ls-files src`). The engine's own `ARENAVM.md` has a "Code layout" section.
 
 Modules are grouped by who wrote them and who uses them:
 
@@ -81,7 +80,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
 | `tan` | `src/tan.rs` | TAN version 2 vertex animation | yes (detail) |
-| `audio` (+ `audio/`) | `src/audio.rs` | Mixer: music cues, effects, speech, movement sounds | yes |
+| `audio` (+ `audio/`) | `src/audio.rs` | Mixer: music cues, effects, speech, movement sounds; obstruction and early reflections (`audio/acoustics.rs`) | yes |
 | `input` | `src/input.rs` | Keyboard, mouse and XInput-layout controller state | — |
 | `look` | `src/look.rs` | Relative mouse look in counts | — |
 | `preferences` | `src/preferences.rs` | Runtime preferences, separate from saves | — |
@@ -171,6 +170,7 @@ are from each module's own header comment.
 | `powerups` | Reviewed gameplay rules from the locally supplied gameplay DLL and item TIKs. |
 | `progression_check` | Real-data progression gates, weapon switches and secret reward regressions. |
 | `progression_render` | Staged visual fixtures; continuous movement proof lives in the route checks. |
+| `reaction` | Rebuilt residents' reactions, from their declarations. |
 | `recovery` (+ `recovery/`) | Checked local exploration recovery, also retained by the Rust save system. |
 | `registry_check` | Headless `--registry-check` (F1). |
 | `route` (+ `route/`) | Shared live input replay for village/school progression and combat. |
@@ -185,6 +185,7 @@ are from each module's own header comment.
 | `school_return` | The observatory return quest. |
 | `school_return_route` | Input route through the school return visit, with and without skipping scenes. |
 | `school_route` | Normal first-school input route, with live combat and progression. |
+| `sounds` | Sound aliases from Alice's global and model sound files. |
 | `sky_performance_check` | Original-data camera pairs and deterministic presentation regressions. |
 | `sky_sequence` | Reviewed presentation commands from original map scripts. |
 | `snark` (+ `snark/`) | Water-bound Snarks using source clips/cues and bounded local swimming. |
@@ -208,6 +209,8 @@ are from each module's own header comment.
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
+| `tools/check_boundaries.py`, `tools/boundary_offenders.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, its list of exceptions and its tests ([testing](testing.md#shared-code-names-no-game)) |
+| `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
@@ -215,7 +218,7 @@ are from each module's own header comment.
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
 | `tools/build_macos.py`, `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
 | `tools/alice/` | Alice's inspection tools, checks, `ghidra/` scripts and level `launchers/` (moved by `bb6d158`) |
-| `.specitout/sdd.json` | SpecItOut manifest |
+| `.specitout/sdd.json` | Project manifest (VibeItOut prototype) |
 | `ARENAVM.md` | Status, checks, known gaps |
 | `docs/games/` | Per-game documents (`ef2/`, `alice/`, `ef/`) |
 | `docs/looking-glass/` | Looking Glass's own project documents |

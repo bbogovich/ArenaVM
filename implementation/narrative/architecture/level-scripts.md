@@ -14,6 +14,12 @@ Files:
 | `src/arena/script/objectives.rs` | Objectives named in `global/objectiveslist.txt`, shown and completed by scripts |
 | `src/arena/script/fx.rs` | What weapons', projectiles' and explosions' definitions play: sounds and effects (`World::fx`), since `17f8def` and `b03b4dd` ([arsenal](arsenal.md#effects-and-sounds)) |
 
+**Items.** Realizes A-GEN-007.
+
+**Known debt.** The script commands are all in `world.rs` (#16).
+
+**Pending.** Elite Force's ICARUS scripts (R-EF-004, #9).
+
 ## Architecture Overview
 
 ### Compiling
