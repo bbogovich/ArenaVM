@@ -623,7 +623,7 @@ Hand testing guides the priorities of Phases 5 to 7. In the app:
 | F1 | Developer mode: position and frame rate; backquote for the map list, `[` and `]` for the previous and next map, Return held to hurry a scene |
 | Caps Lock | Developer overlay (if Game Options allows it); its first line has fps, frame time, surfaces, triangles, draw calls and cluster |
 | F8 | Debug dump to a text file ([developer overlay and debug dump](features/developer-overlay.md)) |
-| V | Fly; Q and E down and up, Shift faster |
+| V | Fly at one and a half times the running speed; Q and E down and up, Shift five times the running speed |
 | F2 | Toggle lighting (full bright) |
 | N (d-pad up) | Night vision: full bright under the green screen ([night vision](features/night-vision.md)) |
 | Mouse 3 or Z (hold) | Aim: the sniper rifle's scope ([aim and zoom](features/aim-zoom.md)) |

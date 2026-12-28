@@ -44,24 +44,26 @@ flowchart TD
 
 ### The profiles
 
-| Field | Alice | EF2 | Quake 3 family |
-|---|---|---|---|
-| `id` | `GameId::Alice` | `GameId::EliteForce2` | `GameId::Quake3Family` |
-| `slug` | `alice` | `ef2` | `q3` |
-| `walk_speed` | 104 (`movement::WALK_SPEED`) | 160 | 160 |
-| `run_speed` | 320 | 300 | 320 |
-| `jump_speed` | 400 (`GRAVITY * 0.5`) | 325 | 270 |
-| `crouch_jump` | 0 | 45 | 0 |
-| `steps` | 18 | 33, then 16.5 | 18 |
-| `body` / `crouched_body` | 56 / 56 (no crouch) | 96 / 49 | 56 / 56 |
-| `half_width` / `round_body` | 15 / box | 22 / round | 15 / box |
-| `eye` / `crouched_eye` | 48 / 48 (`movement::EYE_HEIGHT`) | 85 / 43 | 56 / 56 |
-| `grabs_ledges` | yes | no | no |
-| `one_sided` | no | yes | no |
-| `hard_landing` | none | Quake 3's | Quake 3's |
+| Field | Alice | EF2 | Elite Force | Quake 3 family |
+|---|---|---|---|---|
+| `id` | `GameId::Alice` | `GameId::EliteForce2` | `GameId::EliteForce` | `GameId::Quake3Family` |
+| `slug` | `alice` | `ef2` | `ef` | `q3` |
+| `walk_speed` | 104 (`movement::WALK_SPEED`) | 160 | 126 | 160 |
+| `run_speed` | 320 | 300 | 250 | 320 |
+| `crouch_speed` | 104 | 160 | 125 | 160 |
+| `jump_speed` | 400 (`GRAVITY * 0.5`) | 325 | 225 | 270 |
+| `crouch_jump` | 0 | 45 | 0 | 0 |
+| `steps` | 18 | 33, then 16.5 | 18 | 18 |
+| `body` / `crouched_body` | 56 / 56 (no crouch) | 96 / 49 | 56 / 40 | 56 / 56 |
+| `half_width` / `round_body` | 15 / box | 22 / round | 12 / box | 15 / box |
+| `eye` / `crouched_eye` | 48 / 48 (`movement::EYE_HEIGHT`) | 85 / 43 | 52 / 36 | 56 / 56 |
+| `grabs_ledges` | yes | no | no | no |
+| `one_sided` | no | yes | no | no |
+| `hard_landing` | none | Quake 3's | Quake 3's (assumed) | Quake 3's |
 
-Elite Force's profile (`GameId::EliteForce`, slug `ef`) has the Quake 3 family's figures, all
-**assumed**: its data doesn't state them, and nothing has been measured from the original.
+Elite Force's figures (since issue #41) are read from its single-player program, and its walking speed
+also from its client program; `docs/games/ef/README.md` gives the address of each. Its falling damage is
+**assumed**.
 
 EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`, and since `2fc2c6c` its eye
 height from the game DLL's `sv_defaultviewheight` default (`0x10539a14`). The body's size and the
@@ -124,7 +126,8 @@ their plain names once a game is activated. The gate fails on any name of one ga
 pub enum GameId { Alice, EliteForce, EliteForce2, Quake3Family }
 pub struct Profile {
     pub id: GameId, pub slug: &'static str, pub label: &'static str,
-    pub walk_speed: f32, pub run_speed: f32, pub jump_speed: f32, pub crouch_jump: f32,
+    pub walk_speed: f32, pub run_speed: f32, pub crouch_speed: f32,
+    pub jump_speed: f32, pub crouch_jump: f32,
     pub steps: &'static [f32],
     pub body: f32, pub crouched_body: f32, pub half_width: f32, pub round_body: bool,
     pub eye: f32, pub crouched_eye: f32, pub grabs_ledges: bool, pub one_sided: bool,

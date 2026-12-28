@@ -13,23 +13,31 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-28 | #17 |
 
-## Not started (4)
+## Not started (9)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-EF-002 | Every Elite Force map gives the player footing | — | 0.3.2 |  |  |
 | R-EF-003 | Elite Force's models draw | — | 0.2.0 |  |  |
 | R-EF-004 | Elite Force's level scripts run | — | 0.2.0 |  |  |
+| R-EF-006 | Elite Force's characters stand where the maps put them | — | 0.10.0 |  |  |
+| R-EF-007 | Elite Force's player is equipped | — | 0.10.0 |  |  |
+| R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
+| R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 | R-GEN-007 | Setup covers every game | — | 0.4.0 |  |  |
+| R-GEN-009 | Full screen belongs to the game | — | 0.10.0 |  |  |
 
-## Implemented (9)
+## Implemented (12)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
+| R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |
+| R-EF2-005 | A death thread named too late still runs, once | 0.8.0 | 0.8.0 | 2026-12-28 | #38 |
+| R-EF2-006 | A character the player kept off its place goes there once they move | 0.9.0 | 0.9.0 | 2026-12-28 | #39 |
 | R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #35 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |

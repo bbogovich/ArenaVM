@@ -123,9 +123,9 @@ belongs on:
 | `src/games/ef1/mod.rs`, `src/games/ef1/controls.rs` | `PROFILE`, `RULES`, `is_data`; `DEFAULTS` |
 | `src/arena/script/adaption.rs` | `Adaption`, `Shield` |
 | `src/arena/mod.rs` | `command` calls `detect`, then `activate` unless the game plays elsewhere |
-| `src/movement.rs` | `Player::tick` reads `run_speed`, `walk_speed`, `jump_speed`, `crouch_jump` |
+| `src/movement.rs` | `Player::tick` reads `jump_speed`, `crouch_jump`; `ground_speed` reads `run_speed`, `walk_speed`, `crouch_speed` |
 | `src/collision.rs` | `World::from_bsp` starts `body_height` at `profile.body`; `crouched` |
-| `src/arena/viewer/player.rs` | Crouch, eye, `hard_landing` |
+| `src/arena/viewer/player.rs` | Crouch, eye, `hard_landing`; `flight` flies at 1.5 times `run_speed`, 5 times with Shift |
 
 ## Why
 
@@ -142,12 +142,14 @@ belongs on:
   assumed) and falling damage are **assumed** and marked so in the
   code and in `ARENAVM.md`. Its eye is 85 since `2fc2c6c`: the default of the game DLL's
   `sv_defaultviewheight` (`gamex86.dll` `0x10539a14`, read statically; 88 was assumed before).
-  Elite Force's measurements are all **assumed**: the same figures as the Quake 3 family's.
+  Elite Force's (since issue #41) are read from its own programs, each listed with its address in
+  `docs/games/ef/README.md`; only its falling damage is **assumed**.
 
 ## How to test
 
 | Test | Expect |
 |---|---|
+| Unit tests `the_player_has_the_games_own_figures` (`games/ef1/mod.rs`), `a_crouch_has_its_own_speed` (`movement.rs`), `flying_is_no_more_than_twice_the_run_unless_hurried` (`arena/viewer/player.rs`) | Pass |
 | `arenavm --data <discs> --arena-check` | Runs on the arena path (EF2 detected); `85 maps, 0 failed` |
 | `arenavm --data <BaseEF> --arena-walk-check` | Elite Force under its own profile; last line `92 of 104 maps: player stands and walks` |
 | Unit tests `elite_force_is_told_from_other_stock_format_data`, `elite_force_declares_only_its_own` (`src/games/mod.rs`) | Pass |
