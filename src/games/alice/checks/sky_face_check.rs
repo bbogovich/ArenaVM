@@ -1,5 +1,8 @@
 //! Native regression for reverse sky-model faces visible through the school floor.
-use super::*;
+use crate::render::*;
+use crate::assets::Assets;
+use anyhow::Result;
+use macroquad::prelude::*;
 use anyhow::ensure;
 
 pub async fn check_school_floor(assets: &mut Assets) -> Result<()> {

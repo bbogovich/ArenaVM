@@ -51,14 +51,14 @@ fn sampled(v: [Range; 3], seed: &mut u32) -> Vec3 {
     vec3(v[0].sample(seed), v[1].sample(seed), v[2].sample(seed))
 }
 #[derive(Clone, Debug)]
-struct Spec {
+pub(crate) struct Spec {
     no_deadtime: bool,
     burst: Option<(f32, u32)>,
     name: String,
     light: Option<(Vec3, f32, bool, bool)>,
     light_style: String,
-    min_velocity: Vec3,
-    constrain: Option<Vec3>,
+    pub(crate) min_velocity: Vec3,
+    pub(crate) constrain: Option<Vec3>,
     tag: Option<String>,
     rate: f32,
     size: Range,
@@ -407,28 +407,23 @@ pub(crate) fn attached_lights(assets: &mut Assets, name: &str) -> Result<Vec<(St
         }))
     }).collect())
 }
-mod light_style;
-// Checks against Alice's data. They need this module's private parts, so they belong to it.
-#[path = "games/alice/checks/ambient_check.rs"]
-mod check;
-pub(crate) use check::ambient_render;
-
+pub(crate) mod light_style;
 #[derive(Clone)]
-struct Emitter {
-    id: usize,
+pub(crate) struct Emitter {
+    pub(crate) id: usize,
     pickup: bool,
-    origin: Vec3,
-    rotation: Quat,
+    pub(crate) origin: Vec3,
+    pub(crate) rotation: Quat,
     local: crate::skeletal::Transform,
     scale: f32,
-    spec: Spec,
-    light_style: Option<light_style::Style>,
+    pub(crate) spec: Spec,
+    pub(crate) light_style: Option<light_style::Style>,
     light_color: Option<Vec3>,
-    textures: Vec<Texture2D>,
+    pub(crate) textures: Vec<Texture2D>,
     stage: crate::materials::Stage,
     additive: bool,
-    carry: f32,
-    enabled: bool,
+    pub(crate) carry: f32,
+    pub(crate) enabled: bool,
     animation_enabled: Option<bool>,
 }
 struct AnimationBinding {
@@ -441,21 +436,21 @@ struct AnimationBinding {
     duration: f32,
     frame_time: f32,
 }
-struct Puff {
-    position: Vec3,
-    constraint_center: Vec3,
-    velocity: Vec3,
-    accel: Vec3,
-    age: f32,
-    life: f32,
-    size: f32,
-    roll: f32,
-    emitter: usize,
+pub(crate) struct Puff {
+    pub(crate) position: Vec3,
+    pub(crate) constraint_center: Vec3,
+    pub(crate) velocity: Vec3,
+    pub(crate) accel: Vec3,
+    pub(crate) age: f32,
+    pub(crate) life: f32,
+    pub(crate) size: f32,
+    pub(crate) roll: f32,
+    pub(crate) emitter: usize,
 }
 pub struct Steam {
     animations: Vec<AnimationBinding>,
-    emitters: Vec<Emitter>,
-    puffs: Vec<Puff>,
+    pub(crate) emitters: Vec<Emitter>,
+    pub(crate) puffs: Vec<Puff>,
     seed: u32,
     materials: Vec<std::rc::Rc<Material>>,
 }
@@ -525,75 +520,6 @@ impl Steam {
             })
             .collect()
     }
-    pub fn check_runtime(
-        &mut self,
-        world: &World,
-        state: &mut crate::games::alice::event::Runtime,
-    ) -> Result<()> {
-        use anyhow::ensure;
-        ensure!(
-            !self.emitters.is_empty(),
-            "Particle runtime fixture needs emitters"
-        );
-        let saved = state.snapshot();
-        let eye = self.emitters[0].origin;
-        self.sync(state);
-        self.update(0.05, eye, world);
-        ensure!(!self.puffs.is_empty(), "Active waterfall did not emit");
-        let before = self
-            .puffs
-            .iter()
-            .map(|p| (p.position, p.age))
-            .collect::<Vec<_>>();
-        self.update(0., eye, world);
-        ensure!(
-            before
-                == self
-                    .puffs
-                    .iter()
-                    .map(|p| (p.position, p.age))
-                    .collect::<Vec<_>>(),
-            "Pause moved particles"
-        );
-        for e in &self.emitters {
-            state.set_enabled(crate::entity::Id(e.id), false)?;
-        }
-        // Round-trip the shared saved state, then verify it controls rebuilt emitters.
-        let encoded = serde_json::to_vec(&state.snapshot())?;
-        state.restore(&serde_json::from_slice(&encoded)?)?;
-        self.sync(state);
-        self.puffs.clear();
-        for _ in 0..120 {
-            self.update(1. / 60., eye, world);
-        }
-        ensure!(self.puffs.is_empty(), "Disabled saved emitter restarted");
-        state.restore(&saved)?;
-        self.sync(state);
-        self.update(0.05, eye, world);
-        ensure!(
-            !self.puffs.is_empty(),
-            "Re-enabled emitter remained stopped"
-        );
-        self.stop();
-        ensure!(
-            self.emitters.iter().any(|e| e.enabled),
-            "School steam shutdown disabled waterfall spray"
-        );
-        for _ in 0..900 {
-            self.update(1. / 60., eye, world);
-        }
-        ensure!(
-            self.puffs.len() <= 4096
-                && self
-                    .puffs
-                    .iter()
-                    .all(|p| p.position.is_finite() && p.age < p.life),
-            "Unbounded/invalid particle lifetime"
-        );
-        self.puffs.clear();
-        println!("PASS emitter pause, persisted activation, reactivation, selective steam stop and bounded expiry");
-        Ok(())
-    }
     pub fn stop(&mut self) {
         for e in &mut self.emitters {
             if e.spec.image.contains("steam") {
@@ -605,9 +531,10 @@ impl Steam {
         self.puffs
             .retain(|p| !self.emitters[p.emitter].spec.start_off);
     }
-    pub fn sync(&mut self, state: &crate::games::alice::event::Runtime) {
+    /// `enabled` is the running game's answer to whether a placed entity is switched on.
+    pub fn sync(&mut self, enabled: impl Fn(crate::entity::Id) -> bool) {
         for e in &mut self.emitters {
-            e.enabled = state.enabled(crate::entity::Id(e.id))
+            e.enabled = enabled(crate::entity::Id(e.id))
                 && e.animation_enabled.unwrap_or(!e.spec.start_off);
         }
     }
@@ -623,20 +550,12 @@ impl Steam {
             }
         }
     }
-    /// Pickup emitters belong to the collectible's entity, including its light.
-    pub fn collected(
-        &mut self,
-        items: &[crate::games::alice::inventory::Pickup],
-        stats: &crate::games::alice::inventory::Stats,
-    ) {
-        let available = items.iter().filter(|p| !stats.collected.contains(&p.id))
-            .filter_map(|p| p.id.rsplit(':').next()?.parse::<usize>().ok())
-            .collect::<std::collections::BTreeSet<_>>();
-        let ids = items
-            .iter()
-            .filter(|p| stats.collected.contains(&p.id))
-            .filter_map(|p| p.id.rsplit(':').next()?.parse::<usize>().ok())
-            .collect::<std::collections::BTreeSet<_>>();
+    /// Pickup emitters belong to the collectible's entity, including its light. `items` are
+    /// this visit's collectibles: the entity each stands on and whether it has been taken.
+    pub fn collected(&mut self, items: &[(usize, bool)]) {
+        let of = |taken: bool| items.iter().filter(|i| i.1 == taken).map(|i| i.0)
+            .collect::<std::collections::BTreeSet<usize>>();
+        let (available, ids) = (of(false), of(true));
         for e in &mut self.emitters {
             if ids.contains(&e.id) || (e.pickup && !available.contains(&e.id)) {
                 e.enabled = false;
@@ -686,7 +605,7 @@ impl Steam {
             let definitions = parse(&text);
             let selected_clip = e.get("anim").map(String::as_str)
                 .or_else(|| (model == "lantern.tik").then_some("lantern"));
-            let tan = crate::games::alice::weapons::read_model_clip(
+            let tan = crate::decorations::read_model_clip(
                 assets, model.trim_end_matches(".tik"), selected_clip,
             ).ok();
             let scale = e
@@ -710,14 +629,8 @@ impl Steam {
                 .unwrap_or(1.)
                 .max(0.001);
             for mut spec in definitions {
-                // The original 200+100/s additive altar plume saturates this
-                // renderer's LDR target. Keep the weapon readable without
-                // reducing the authored motion, colours or other emitters.
-                if crate::games::alice::inventory::WEAPONS
-                    .iter()
-                    .any(|(id, _)| model == format!("altar_{id}.tik"))
-                {
-                    spec.alpha *= 0.12;
+                if let Some(opacity) = crate::games::active().rules.drawing.emitter_opacity {
+                    spec.alpha *= opacity(&model);
                 }
                 let mut point = origin;
                 let mut axes = rotation;
@@ -995,7 +908,7 @@ impl PickupBurst {
             uniforms.push(UniformDesc::new("Additive", UniformType::Float1));
             let m = load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::games::alice::character::VERTEX,
+                    vertex: crate::render_fx::ACTOR_VERTEX,
                     fragment: &crate::environment::fragment(FRAGMENT),
                 },
                 MaterialParams {
@@ -1105,7 +1018,7 @@ fn shared_materials() -> Result<Vec<std::rc::Rc<Material>>> {
             uniforms.push(UniformDesc::new("Additive", UniformType::Float1));
             let material = load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::games::alice::character::VERTEX,
+                    vertex: crate::render_fx::ACTOR_VERTEX,
                     fragment: &fragment,
                 },
                 MaterialParams {
@@ -1467,19 +1380,13 @@ mod tests {
         a.steam.emitters[0].pickup = true;
         a.steam.emitters[0].id = 7;
         a.steam.emitters[1].id = 8;
-        let p = crate::games::alice::inventory::Pickup {
-            id: "fixture:7".into(), model: "p_m1".into(), origin: Vec3::ZERO,
-            kind: crate::games::alice::inventory::PickupKind::Will, amount: 15.,
-        };
-        let mut s = crate::games::alice::inventory::Stats::default();
-        a.steam.collected(std::slice::from_ref(&p), &s);
+        a.steam.collected(&[(7, false)]);
         assert!(a.steam.emitters.iter().all(|e| e.enabled));
-        a.steam.collected(&[], &s); // Reserved for another visit.
+        a.steam.collected(&[]); // Reserved for another visit.
         assert!(!a.steam.emitters[0].enabled);
         assert!(a.steam.emitters[1].enabled);
         a.steam.emitters[0].enabled = true; // Next event-world sync.
-        s.collected.insert(p.id.clone());
-        a.steam.collected(&[p], &s);
+        a.steam.collected(&[(7, true)]);
         assert!(!a.steam.emitters[0].enabled);
         assert!(a.steam.emitters[1].enabled);
     }

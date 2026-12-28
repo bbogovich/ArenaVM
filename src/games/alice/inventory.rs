@@ -500,6 +500,12 @@ pub struct Pickup {
     pub kind: PickupKind,
     pub amount: f32,
 }
+/// The placed entity each of this visit's pickups stands on, and whether it has been taken.
+pub fn on_entities(items: &[Pickup], stats: &Stats) -> Vec<(usize, bool)> {
+    items.iter()
+        .filter_map(|p| Some((p.id.rsplit(':').next()?.parse().ok()?, stats.collected.contains(&p.id))))
+        .collect()
+}
 pub fn weapon_pickup_index(class: &str) -> Option<usize> {
     let class = class.to_ascii_lowercase();
     let id = class.strip_prefix("item_weaponpickup_")?;

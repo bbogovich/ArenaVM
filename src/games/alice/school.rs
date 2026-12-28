@@ -1679,7 +1679,7 @@ pub fn check(assets: &mut Assets) -> Result<()> {
 
 /// Native renderer diagnostic. These staged contacts are separate from the traversal test.
 pub async fn check_render(assets: &mut Assets) -> Result<()> {
-    crate::render::check_school_floor(assets).await?;
+    crate::games::alice::sky_face_check::check_school_floor(assets).await?;
     if std::env::var_os("LOOKING_GLASS_SCHOOL_FLOOR_CHECK").is_some() { return Ok(()); }
     door_check::render(assets).await?;
     cinema_check::render(assets).await?;

@@ -18,7 +18,7 @@ async fn audit(a: &mut Assets) -> Result<()> {
         let mut steam = Steam::load(a, &map)?;
         let items = crate::games::alice::inventory::pickups_for_visit(&map, name, None, &catalog);
         let mut stats = Stats::for_level(name, None);
-        steam.collected(&items, &stats);
+        steam.collected(&crate::games::alice::inventory::on_entities(&items, &stats));
         for &(id, e) in &altars {
             let key = format!("{name}:{id}");
             if e.get("classname").is_some_and(|c| c.to_ascii_lowercase().starts_with("item_")) {
@@ -31,7 +31,7 @@ async fn audit(a: &mut Assets) -> Result<()> {
             }
         }
         stats.collected.extend(items.iter().map(|p| p.id.clone()));
-        steam.collected(&items, &stats);
+        steam.collected(&crate::games::alice::inventory::on_entities(&items, &stats));
         for &(id, e) in &altars {
             if e.get("classname").is_some_and(|c| c.to_ascii_lowercase().starts_with("item_")) {
                 ensure!(steam.emission(Id(id)) == Some((false, 0)),
@@ -60,7 +60,7 @@ async fn audit(a: &mut Assets) -> Result<()> {
         for restored in [false, true] {
             if restored { interactions.restore(&snapshot, &map)?; }
             for _ in 0..60 {
-                steam.sync(&interactions.event_world);
+                steam.sync(|id| interactions.event_world.enabled(id));
                 interactions.place_level_particles(&mut steam);
                 steam.update(1. / 60., at, &world);
             }
@@ -74,7 +74,7 @@ async fn audit(a: &mut Assets) -> Result<()> {
             let mut stats = Stats::for_level(name, None);
             interactions.prepare_player(&mut stats, &mut p);
             ensure!(stats.staff_component, "Staff pickup fixture missed the altar");
-            steam.sync(&interactions.event_world);
+            steam.sync(|id| interactions.event_world.enabled(id));
             interactions.place_level_particles(&mut steam);
             ensure!(steam.emission(Id(id)).is_some_and(|s| !s.0), "Staff altar kept emitting after pickup");
         }
@@ -108,7 +108,7 @@ pub(super) async fn render(a: &mut Assets) -> Result<()> {
         ensure!(o.eye_visible() == visible, "Wrong Eye reward visibility: {label}");
         let mut steam = Steam::load(a, &scene.map)?;
         for _ in 0..120 {
-            steam.sync(&interactions.event_world);
+            steam.sync(|id| interactions.event_world.enabled(id));
             if gate { o.particles(&mut steam); }
             steam.update(1. / 60., camera.eye, &scene.world);
         }

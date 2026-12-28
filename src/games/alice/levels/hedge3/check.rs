@@ -270,7 +270,7 @@ pub(super) async fn render(a: &mut Assets) -> Result<()> {
         particles.animate(time as f32);
         let mut interactions = Interactions::load(&map)?;
         interactions.set_entry(a, &map, "hedge3", None)?;
-        particles.sync(&interactions.event_world);
+        particles.sync(|id| interactions.event_world.enabled(id));
         m.particles(&mut particles);
         let mut world = World::from_bsp(&map)?;
         world.set_dynamic(m.colliders());

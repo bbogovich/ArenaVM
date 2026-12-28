@@ -1,4 +1,8 @@
-use super::*;
+use crate::particles::*;
+use crate::assets::Assets;
+use crate::bsp::Bsp;
+use anyhow::Result;
+use macroquad::prelude::*;
 use anyhow::ensure;
 
 pub(crate) async fn ambient_render(assets: &mut Assets) -> Result<()> {

@@ -13,18 +13,11 @@ use std::{
     rc::{Rc, Weak},
 };
 
-// Checks against Alice's data. They need this module's private parts, so they belong to it.
-#[path = "games/alice/checks/billboard_check.rs"]
-mod billboard_check;
 mod sky_box;
-#[path = "games/alice/checks/sky_face_check.rs"]
-mod sky_face_check;
-pub use sky_face_check::check_school_floor;
-#[path = "games/alice/checks/water_check.rs"]
-mod water_check;
-pub use water_check::check as check_water;
 mod camera_portal;
-pub use billboard_check::check as check_billboards;
+pub use camera_portal::ReflectionActor;
+mod drawing;
+pub use drawing::*;
 
 pub(crate) const BLEND_COUNT: usize = 109;
 
@@ -56,7 +49,7 @@ fn wind_by_normals(vertices: &[crate::bsp::MapVertex], indices: &mut [u16]) {
 fn placement_batches(
     assets: &mut Assets,
     placement: &crate::decorations::Placement,
-    motion: Option<crate::games::alice::sky_sequence::Motion>,
+    motion: Option<crate::sky::Motion>,
     specs: &BTreeMap<String, texture::MaterialSpec>,
     cache: &mut BTreeMap<String, Texture2D>,
     fallback: &Texture2D,
@@ -72,7 +65,7 @@ fn placement_batches(
             .or_else(|| def.skins.get("all"))
             .context("Environmental model surface skin missing")?
             .to_ascii_lowercase();
-        let full_path = skin.contains('/') && crate::games::active().id != crate::games::GameId::Alice;
+        let full_path = skin.contains('/') && !crate::games::active().rules.drawing.folder_relative_skins;
         let name = if specs.contains_key(&skin) || full_path { skin } else { format!("{}/{skin}", def.path) };
         let spec = specs
             .get(&name.to_lowercase())
@@ -116,7 +109,7 @@ fn placement_batches(
                 .iter()
                 .map(|l| crate::model_detail::Level { indices: l.indices.clone(), error: l.error * placement.scale })
                 .collect(),
-            animation: (surface.frames.len() > 1).then(|| crate::games::alice::ambient_animation::Frames {
+            animation: (surface.frames.len() > 1).then(|| crate::decorations::Frames {
                 positions: surface.frames.clone(),
                 frame_time: placement.model.frame_time,
                 transform: placement.pose,
@@ -184,9 +177,9 @@ void main(){
  }
  gl_FragColor=vec4(rgb,alpha);
 }"#;
-struct Layer {
+pub(crate) struct Layer {
     spec: Stage,
-    textures: Vec<Texture2D>,
+    pub(crate) textures: Vec<Texture2D>,
     material: usize,
     lit: bool,
 }
@@ -202,7 +195,7 @@ fn rgb(c: &[u8]) -> Vec3 {
 fn doubled([r, g, b, a]: [u8; 4]) -> [u8; 4] {
     [r.saturating_mul(2), g.saturating_mul(2), b.saturating_mul(2), a]
 }
-struct Batch {
+pub(crate) struct Batch {
     /// The sky box seen through it, under its own layers.
     sky_box: Option<[Texture2D; 6]>,
     /// The surface it draws, for matching it to a clip's frames.
@@ -212,33 +205,33 @@ struct Batch {
     normals_ready: bool,
     /// A character's surface: vertices and bounds come from the actor layer, in its own space.
     live: Option<crate::arena::actors::LiveHandle>,
-    face_side: crate::materials::FaceSide,
-    motion: Option<crate::games::alice::sky_sequence::Motion>,
+    pub(crate) face_side: crate::materials::FaceSide,
+    motion: Option<crate::sky::Motion>,
     full_indices: Vec<u16>,
     parts: Vec<Part>,
     bounds: (Vec3, Vec3),
     detail: Vec<crate::model_detail::Level>,
-    animation: Option<crate::games::alice::ambient_animation::Frames>,
+    animation: Option<crate::decorations::Frames>,
     mesh: Mesh,
     base: Vec<Vertex>,
     normals: Vec<Vec3>,
-    deforms: Vec<crate::materials::Deform>,
+    pub(crate) deforms: Vec<crate::materials::Deform>,
     sky: bool,
     portal: bool,
-    layers: Vec<Layer>,
-    center: Vec3,
+    pub(crate) layers: Vec<Layer>,
+    pub(crate) center: Vec3,
     model: Option<usize>,
 }
 pub struct Scene {
-    camera_portals: Vec<camera_portal::Portal>,
+    pub(crate) camera_portals: Vec<camera_portal::Portal>,
     rope_shapes: Vec<crate::rope::Strand>,
     pub optimize: bool,
     pub stats: DrawStats,
     pub map: Bsp,
     pub world: World,
     pub atmosphere: Atmosphere,
-    batches: Vec<Batch>,
-    decoration_start: usize,
+    pub(crate) batches: Vec<Batch>,
+    pub(crate) decoration_start: usize,
     materials: Vec<Rc<Material>>,
     bound_materials: Vec<Rc<Material>>,
     atlas: Texture2D,
@@ -249,12 +242,12 @@ pub struct Scene {
     group_vertices: Vec<(usize, usize, usize)>,
     pub missing: Vec<String>,
     pub triangles: usize,
-    sky_origin: Option<Vec3>,
+    pub(crate) sky_origin: Option<Vec3>,
     /// The renderer id of the sky camera's own entity, left out of the sky view.
     sky_marker: Option<usize>,
     sky_rotation: Quat,
-    sky_motion: Option<crate::games::alice::sky_sequence::Motion>,
-    sky_props: Vec<Batch>,
+    sky_motion: Option<crate::sky::Motion>,
+    pub(crate) sky_props: Vec<Batch>,
     sky_backdrop: Option<Texture2D>,
     bank: Option<Bank>,
     /// Definitions of placed models scripts can reach, for playing their clips.
@@ -554,7 +547,7 @@ fn load_layers(
     });
     // A lightmap stage after other stages multiplies everything drawn so far. Lighting each
     // earlier layer gives the same result: (a + b) * l = a * l + b * l, and likewise for alpha.
-    let late_lightmap = if crate::games::active().id == crate::games::GameId::Alice {
+    let late_lightmap = if crate::games::active().rules.drawing.lightmap_in_order {
         0
     } else {
         spec.and_then(|s| {
@@ -660,7 +653,7 @@ impl Batch {
 }
 // Autosprite2 turns around the quad's long axis, preserving its two edge
 // midpoints. UVs may be offset/tiled/animated and must never drive geometry.
-fn axial_billboard(quad: &mut [Vertex], camera: Vec3) {
+pub(crate) fn axial_billboard(quad: &mut [Vertex], camera: Vec3) {
     let first = if quad[0].position.distance_squared(quad[1].position)
         <= quad[1].position.distance_squared(quad[2].position)
     {
@@ -757,9 +750,9 @@ fn draw_batch(
         if can_cull
             && (batch.model.is_none() || live.is_some())
             // Bounds of a placed model cover all its frames, and it stays where the map put it.
-            && (batch.animation.is_none() || crate::games::active().id != crate::games::GameId::Alice)
+            && (batch.animation.is_none() || !crate::games::active().rules.drawing.animated_never_culled)
             && batch.parts.is_empty()
-            && (!backdrop || crate::games::active().id != crate::games::GameId::Alice)
+            && (!backdrop || !crate::games::active().rules.drawing.bare_backdrop)
             && !context.visibility.bounds(context.cluster, min_world, max_world)
         {
             context.stats.culled += 1;
@@ -965,7 +958,7 @@ fn draw_batch(
             "Lit",
             if layer.lit
                 && !batch.sky
-                && (!backdrop || crate::games::active().id != crate::games::GameId::Alice)
+                && (!backdrop || !crate::games::active().rules.drawing.bare_backdrop)
             {
                 1_f32
             } else {
@@ -1136,7 +1129,7 @@ impl Scene {
         cluster: Option<usize>,
         sky: &(usize, Vec3, Quat),
     ) -> Vec<(usize, (usize, Vec3, Quat))> {
-        if crate::games::active().id == crate::games::GameId::Alice {
+        if crate::games::active().rules.drawing.bare_sky_rooms {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -1159,114 +1152,6 @@ impl Scene {
             }
         }
         out
-    }
-    pub async fn fortress_check(assets: &mut Assets) -> Result<()> {
-        camera_portal::check(assets).await?;
-        let mut scene = Self::load(assets, "fortress1")?;
-        check_layers(&scene).await?;
-        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
-        interactions.set_entry(assets, &scene.map, "fortress1", None)?;
-        let mut views = vec![
-            (
-                "sky-room",
-                vec3(5240., -3872., -1296.),
-                vec3(5240., -3300., -1336.),
-            ),
-            (
-                "sky-outside",
-                vec3(-3264., 2136., 48.),
-                vec3(-2800., 2000., 400.),
-            ),
-            (
-                "sky-school",
-                vec3(-3060., 2700., 450.),
-                vec3(-4060., 3088., 850.),
-            ),
-            (
-                "sky-return",
-                vec3(-3840., 3788., 510.),
-                vec3(-3872., 3598., 570.),
-            ),
-            ("room", vec3(80., -2660., -144.), vec3(-250., -2050., 30.)),
-            (
-                "room-sky",
-                vec3(80., -2660., -144.),
-                vec3(80., -2100., 750.),
-            ),
-        ];
-        let (eye, yaw) = crate::games::alice::interaction::spawn(&scene.map, None);
-        views.push(("entry", eye, eye + vec3(yaw.cos(), yaw.sin(), 0.)));
-        let f = interactions.fortress.as_mut().unwrap();
-        f.state.cinema.beat = Some(crate::games::alice::fortress::cinema::Beat::Arrival);
-        for (label, time) in [
-            ("arrival", 4.),
-            ("arrival-cave", 23.),
-            ("arrival-exterior", 38.),
-            ("arrival-landing", 83.2),
-        ] {
-            f.state.cinema.time = time;
-            let c = f.cinema.camera(&f.state.cinema).unwrap();
-            views.push((label, c.eye, c.target));
-        }
-        for (name, eye, target) in views {
-            let mut reference = Vec::new();
-            for optimized in [false, true] {
-                scene.optimize = optimized;
-                for frame in 0..3 {
-                    clear_background(BLACK);
-                    let camera = Camera3D {
-                        position: eye,
-                        target,
-                        up: Vec3::Z,
-                        fovy: 75_f32.to_radians(),
-                        z_near: 2.,
-                        z_far: 30000.,
-                        ..Default::default()
-                    };
-                    set_camera(&camera);
-                    crate::lighting::select(vec![], eye, &scene.world);
-                    crate::render_fx::begin_view(&camera, 1., &scene.atmosphere, false);
-                    let poses = interactions.transforms();
-                    scene.draw(eye, 1., false, false, &poses);
-                    depth_read_only(|| scene.draw(eye, 1., false, true, &poses));
-                    crate::render_fx::finish();
-                    set_default_camera();
-                    if frame == 2 {
-                        crate::render::save_capture(std::path::Path::new(&format!(
-                            "private/fortress-{name}-{optimized}.png"
-                        )))?;
-                        let pixels = get_screen_data().bytes;
-                        if matches!(name, "arrival" | "entry") {
-                            let image = get_screen_data();
-                            let p = image.get_pixel(20, image.height as u32 / 2);
-                            anyhow::ensure!(
-                                p.b > 0.03 && p.g > 0.03 && p.b > p.r,
-                                "Missing Fortress sky in {name}: {p:?}"
-                            );
-                        }
-                        if !optimized {
-                            reference = pixels;
-                        } else {
-                            let changed = reference
-                                .iter()
-                                .zip(&pixels)
-                                .filter(|(a, b)| a != b)
-                                .count();
-                            println!("Fortress {name} optimized difference: {changed} channels");
-                            anyhow::ensure!(
-                                reference
-                                    .iter()
-                                    .zip(&pixels)
-                                    .all(|(&a, &b)| a.abs_diff(b) <= 1),
-                                "Fortress visibility regression in {name}"
-                            );
-                        }
-                    }
-                    next_frame().await;
-                }
-            }
-        }
-        Ok(())
     }
     /// Light the map's named groups at these levels: every lightmap page a changed one falls on is
     /// put together again, and every surface lit by vertex coloured again. The lights add up, as the
@@ -1416,16 +1301,8 @@ impl Scene {
         self.stats.draws += context.stats.draws;
     }
     pub fn load(assets: &mut Assets, name: &str) -> Result<Self> {
-        Self::load_for(assets, name, Default::default())
-    }
-    pub fn load_for(
-        assets: &mut Assets,
-        name: &str,
-        difficulty: crate::games::alice::powerups::Difficulty,
-    ) -> Result<Self> {
-        let mut map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
+        let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
             .with_context(|| format!("Loading {name}"))?;
-        map.difficulty = difficulty;
         let world = World::from_bsp(&map)?;
         Self::from_parts(assets, name, map, world)
     }
@@ -1462,15 +1339,16 @@ impl Scene {
             ],
         );
         let white = Texture2D::from_rgba8(1, 1, &[255; 4]);
+        let drawing = crate::games::active().rules.drawing;
         let mut models = vec![0usize];
-        // Alice draws a map model only once a controller owns it. Other games draw them all.
-        if crate::games::active().id != crate::games::GameId::Alice {
+        // A game with controllers draws a map model only once one owns it.
+        if drawing.draws_submodel.is_none() {
             models = (0..map.models.len()).collect();
         }
         for e in &map.entities {
             if e.get("classname")
                 .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door" || c == "func_rope")
-                || crate::games::alice::draws_submodel(name, e)
+                || drawing.draws_submodel.is_some_and(|f| f(name, e))
             {
                 if let Some(i) = e
                     .get("model")
@@ -1490,7 +1368,10 @@ impl Scene {
         let camera_portals = camera_portal::load(assets, name, &map, &world, &specs)?;
         let mut groups = BTreeMap::<(usize, usize), usize>::new();
         let sky_origin = crate::sky::origin(assets, name, &map)?;
-        let mut sky_motions = crate::games::alice::sky_sequence::motions(assets, &map, name)?;
+        let mut sky_motions = match drawing.sky_motions {
+            Some(motions) => motions(assets, &map, name)?,
+            None => BTreeMap::new(),
+        };
         for model in models {
             if world.traversal.ropes.iter().any(|r| r.model == model) {
                 continue;
@@ -1615,8 +1496,7 @@ impl Scene {
                 batch.normals.extend(vertices.iter().map(|v| v.normal));
                 // Lightmaps are drawn at twice their stored value (the games' overbright). Baked
                 // vertex lighting is stored the same way and needs the same doubling to match.
-                let overbright = surface.lightmap < 0
-                    && crate::games::active().id != crate::games::GameId::Alice;
+                let overbright = surface.lightmap < 0 && !drawing.vertex_light_as_stored;
                 batch.mesh.vertices.extend(vertices.iter().map(|v| Vertex {
                     position: v.position,
                     uv: v.uv,
@@ -2221,8 +2101,8 @@ impl Scene {
                 let plain = Atmosphere::default();
                 for m in &self.bound_materials {
                     plain.apply(m, camera);
-                    // Alice paints its skies; Elite Force II lights its sky rooms normally.
-                    let unlit = fullbright || crate::games::active().id == crate::games::GameId::Alice;
+                    // Painted skies are drawn as painted; other sky rooms are lit normally.
+                    let unlit = fullbright || crate::games::active().rules.drawing.painted_skies;
                     m.set_uniform("Fullbright", unlit as i32 as f32);
                     m.set_uniform("SkyFade", 0_f32);
                 }
@@ -2394,7 +2274,7 @@ impl Scene {
 
 /// The entry for a batch's model. Games with hundreds of scripted models publish a sorted list.
 fn find_transform(transforms: &[(usize, Vec3, Quat)], id: usize) -> Option<&(usize, Vec3, Quat)> {
-    if crate::games::active().id == crate::games::GameId::Alice {
+    if crate::games::active().rules.drawing.unsorted_transforms {
         transforms.iter().find(|t| t.0 == id)
     } else {
         transforms.binary_search_by_key(&id, |t| t.0).ok().map(|at| &transforms[at])
@@ -2670,112 +2550,6 @@ pub async fn check_layers(scene: &Scene) -> Result<()> {
     Ok(())
 }
 
-/// GPU/readback regression for the shared world/effect depth configuration.
-/// Staged before/after comparisons through the same scene used by normal play.
-pub async fn check_decorations(assets: &mut Assets) -> Result<()> {
-    for (name, entity) in [
-        ("skool1", 93),
-        ("skool2", 98),
-        ("garden1", 159),
-        ("hatter1", 661),
-        ("fortress1", 142),
-    ] {
-        let mut scene = Scene::load(assets, name)?;
-        let catalog = crate::decorations::Catalog::load(assets, &scene.map, name)?;
-        let prop = catalog
-            .placements
-            .iter()
-            .find(|p| p.entity == entity)
-            .context("Missing staged decoration")?;
-        let mut interactions = crate::games::alice::interaction::Interactions::load(&scene.map)?;
-        interactions.set_entry(assets, &scene.map, name, None)?;
-        interactions.sync(&mut scene.world);
-        let poses = interactions.transforms();
-        let parent = prop
-            .parent
-            .map(|id| {
-                poses
-                    .iter()
-                    .find(|p| p.0 == id)
-                    .context("Missing decoration mover transform")
-            })
-            .transpose()?;
-        let world_point = |p| {
-            let p = prop.point(p);
-            parent.map_or(p, |(_, o, r)| *o + *r * p)
-        };
-        let mut lo = Vec3::splat(f32::INFINITY);
-        let mut hi = Vec3::splat(f32::NEG_INFINITY);
-        for p in prop.model.surfaces.iter().flat_map(|s| &s.frames[0]) {
-            let p = world_point(*p);
-            lo = lo.min(p);
-            hi = hi.max(p);
-        }
-        let target = (lo + hi) * 0.5;
-        let distance = ((hi - lo).length() * 1.2).clamp(100., 800.);
-        let eye = (0..16)
-            .find_map(|i| {
-                let a = i as f32 * std::f32::consts::TAU / 16.;
-                let eye = target + vec3(a.cos(), a.sin(), 0.22) * distance;
-                // Several missing furnishings already have authored clip brushes.
-                // Inspect from outside them; their centre need not be walkable.
-                let hit = scene.world.sweep(eye, target, Vec3::splat(2.));
-                (!hit.start_solid && hit.fraction > 0.65).then_some(eye)
-            })
-            .with_context(|| format!("No clear decoration camera {name}/{entity}"))?;
-        println!("Decoration camera {name}/{entity}: {eye:?} -> {target:?}");
-        let mut props = scene.batches.split_off(scene.decoration_start);
-        let mut sky_props = std::mem::take(&mut scene.sky_props);
-        let mut before = Vec::new();
-        for restored in [false, true] {
-            if restored {
-                scene.batches.append(&mut props);
-                scene.sky_props.append(&mut sky_props);
-            }
-            clear_background(scene.atmosphere.background());
-            set_camera(&Camera3D {
-                position: eye,
-                target,
-                up: Vec3::Z,
-                fovy: 65_f32.to_radians(),
-                z_near: 2.,
-                z_far: 30000.,
-                ..Default::default()
-            });
-            scene.draw(eye, 1., false, false, &poses);
-            depth_read_only(|| scene.draw(eye, 1., false, true, &poses));
-            let pixels = get_screen_data().bytes;
-            if restored {
-                let changed = pixels
-                    .chunks_exact(4)
-                    .zip(before.chunks_exact(4))
-                    .filter(|(a, b)| a != b)
-                    .count();
-                anyhow::ensure!(
-                    changed > 1000,
-                    "Decoration is not visible: {name}/{entity}, {changed} pixels"
-                );
-                println!(
-                    "PASS visible restored decoration {name}/{entity}: {changed} changed pixels"
-                );
-            } else {
-                before = pixels;
-            }
-            let suffix = if restored { "restored" } else { "without" };
-            crate::render::save_capture(std::path::Path::new(&format!(
-                "private/decorations-{name}-{suffix}.png"
-            )))?;
-            gl_use_default_material();
-            set_default_camera();
-            next_frame().await;
-        }
-    }
-    println!(
-        "PASS staged decorations through normal scene placement, layers and parent transforms"
-    );
-    Ok(())
-}
-
 pub async fn check_depth() -> Result<()> {
     use anyhow::ensure;
     let source = crate::environment::fragment("#version 100\nprecision mediump float;\nvarying lowp vec4 color;\n// FOG\nvoid main(){gl_FragColor=vec4(fogged(color.rgb,0.0),color.a);}");
@@ -2784,7 +2558,7 @@ pub async fn check_depth() -> Result<()> {
         materials.push(
             load_material(
                 ShaderSource::Glsl {
-                    vertex: crate::games::alice::character::VERTEX,
+                    vertex: crate::render_fx::ACTOR_VERTEX,
                     fragment: &source,
                 },
                 MaterialParams {

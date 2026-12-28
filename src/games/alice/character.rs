@@ -1967,17 +1967,7 @@ pub fn follow_camera_at(
     crate::games::alice::camera::Follow::default().update(world, feet, direction, distance, 0.)
 }
 
-pub(crate) const VERTEX: &str = r#"#version 100
-attribute vec3 position;
-attribute vec2 texcoord;
-attribute vec4 color0;
-uniform mat4 Model;
-uniform mat4 Projection;
-varying highp vec2 uv;
-varying lowp vec4 color;
-varying highp vec3 worldPosition;
-void main() { worldPosition=(Model*vec4(position,1.0)).xyz; gl_Position = Projection * Model * vec4(position,1.0); uv=texcoord; color=color0/255.0; }
-"#;
+pub(crate) use crate::render_fx::ACTOR_VERTEX as VERTEX;
 const FRAGMENT: &str = r#"#version 100
 precision mediump float;
 uniform sampler2D Texture;

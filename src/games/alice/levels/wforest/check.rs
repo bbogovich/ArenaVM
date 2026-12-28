@@ -626,7 +626,7 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
                     1. / 60.,
                 )?;
                 steam.animate(n as f32 / 60.);
-                steam.sync(&i.event_world);
+                steam.sync(|id| i.event_world.enabled(id));
                 owner(&mut i)?.particles(&mut steam);
                 steam.update(1. / 60., p.eye(), &w);
             }

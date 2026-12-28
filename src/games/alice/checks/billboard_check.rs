@@ -1,5 +1,12 @@
 //! Source-data and GPU checks for camera-facing world effects.
-use super::*;
+use crate::render::*;
+use crate::assets::Assets;
+use crate::bsp::Bsp;
+use crate::environment::Atmosphere;
+use crate::texture;
+use std::collections::BTreeMap;
+use anyhow::Result;
+use macroquad::prelude::*;
 use anyhow::ensure;
 use std::collections::BTreeSet;
 

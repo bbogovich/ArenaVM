@@ -308,7 +308,7 @@ pub async fn check_machinery(assets: &mut Assets) -> Result<()> {
         let mut steam = crate::particles::Steam::load(assets, &scene.map)?;
         for frame in 0..420 {
             i.advance_school(1. / 60., &scene.map, &mut scene.world, &mut player)?;
-            steam.sync(&i.event_world);
+            steam.sync(|id| i.event_world.enabled(id));
             i.pandemonium.as_ref().unwrap().gate_particles(&mut steam);
             steam.update(1. / 60., eye, &scene.world);
             clear_background(BLACK);

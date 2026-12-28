@@ -119,11 +119,7 @@ pub struct Combat<'a> {
     pub threatens: &'a dyn Fn(&Target) -> bool,
 }
 
-/// A visual actor visible only in the current map's planar mirror.
-#[derive(Clone, Copy)]
-pub struct ReflectionActor {
-    pub pose: crate::skeletal::Transform, pub time: f32, pub alpha: f32,
-}
+pub use crate::render::ReflectionActor;
 
 pub trait LevelController: Any {
     /// The Appendix F id (`garden1`, `wforest-return`). Rule keys are `<id>/...`, fact keys `<id>....`

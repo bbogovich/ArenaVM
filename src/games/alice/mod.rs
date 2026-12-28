@@ -3,6 +3,24 @@
 //! more than one game uses stays in `src/`.
 pub mod acting;
 pub mod ambient_animation;
+#[path = "checks/ambient_check.rs"]
+pub mod ambient_check;
+#[path = "checks/billboard_check.rs"]
+pub mod billboard_check;
+#[path = "checks/decoration_check.rs"]
+pub mod decoration_check;
+#[path = "checks/fortress_check.rs"]
+pub mod fortress_check;
+#[path = "checks/portal_check.rs"]
+pub mod portal_check;
+#[path = "checks/sky_check.rs"]
+pub mod sky_check;
+#[path = "checks/sky_face_check.rs"]
+pub mod sky_face_check;
+#[path = "checks/transparency_check.rs"]
+pub mod transparency_check;
+#[path = "checks/water_check.rs"]
+pub mod water_check;
 pub mod ant;
 #[path = "checks/audio_check.rs"]
 pub mod audio_check;
@@ -29,6 +47,7 @@ pub mod console;
 pub mod data_setup;
 pub mod dice;
 pub mod dismember;
+pub mod drawing;
 pub mod duchess;
 pub mod duchess_check;
 pub mod electric;
@@ -55,6 +74,7 @@ pub mod levels;
 pub mod loot;
 pub mod loot_art;
 pub mod magma;
+pub mod map_props;
 pub mod menu;
 pub mod movies;
 pub mod npc;
@@ -100,14 +120,14 @@ pub mod weapon_rules;
 pub mod weapons;
 pub mod wildlife;
 
-use crate::{audio, collision, decorations, input, ledge, movement, preferences, render, render_fx, skeletal, sky, texture, traversal, water};
+use crate::{audio, collision, input, ledge, movement, preferences, render, skeletal, texture, traversal, water};
 use anyhow::{bail, Context, Result};
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use std::path::PathBuf;
 
 /// What the engine has to know about Alice.
-pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, sounds: &sound::SOUNDS, setup_command: Some(data_setup::command), data_ready: Some(data_setup::data_ready), ..super::Rules::NONE } };
+pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, sounds: &sound::SOUNDS, setup_command: Some(data_setup::command), data_ready: Some(data_setup::data_ready), drawing: &drawing::DRAWING, ..super::Rules::NONE } };
 
 /// Whether one of the level's controllers moves this brush model.
 pub fn moves_submodel(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {
@@ -737,7 +757,7 @@ pub fn run() -> Result<()> {
         return npc::check(&mut assets);
     }
     if mode == "decorations" {
-        return decorations::check(&mut assets);
+        return map_props::check(&mut assets);
     }
     if mode == "character" {
         return skeletal::check(&mut assets);
@@ -919,7 +939,7 @@ pub fn run() -> Result<()> {
         return interaction::check(&mut assets);
     }
     if mode == "fidelity" {
-        return sky::check(&mut assets);
+        return sky_check::check(&mut assets);
     }
     if mode == "swim" {
         return water::check(&mut assets);
@@ -1029,7 +1049,7 @@ pub fn run() -> Result<()> {
     }
     if mode == "fortress-render" {
         macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = render::Scene::fortress_check(&mut assets).await {
+            if let Err(e) = fortress_check::fortress_check(&mut assets).await {
                 eprintln!("Fortress render failed: {e:#}");
                 std::process::exit(1);
             }
@@ -1251,17 +1271,17 @@ pub fn run() -> Result<()> {
             let result = if mode == "sky-performance" {
                 sky_performance_check::check(&mut assets).await
             } else if mode == "water-render" {
-                render::check_water(&mut assets).await
+                water_check::check(&mut assets).await
             } else if mode == "billboard" {
-                render::check_billboards(&mut assets).await
+                billboard_check::check(&mut assets).await
             } else if mode == "render-fx" {
-                render_fx::check(&mut assets).await
+                transparency_check::check(&mut assets).await
             } else if mode == "decorations-render" {
-                render::check_decorations(&mut assets).await
+                decoration_check::check_decorations(&mut assets).await
             } else if mode == "fidelity-corpus" {
-                sky::corpus_check(&mut assets).await
+                sky_check::corpus_check(&mut assets).await
             } else {
-                sky::render_check(&mut assets).await
+                sky_check::render_check(&mut assets).await
             };
             if let Err(e) = result {
                 eprintln!("Fidelity render check failed: {e:#}");

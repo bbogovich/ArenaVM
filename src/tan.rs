@@ -148,7 +148,7 @@ impl Model {
             }
             surfaces.push(Surface {
                 // Elite Force II stores its collapse data differently; it draws full detail.
-                detail: if crate::games::active().id == crate::games::GameId::Alice {
+                detail: if crate::games::active().rules.drawing.model_detail {
                     crate::model_detail::levels(
                         &indices,
                         &positions,

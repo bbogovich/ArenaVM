@@ -13,7 +13,11 @@ fn load_scene(
     name: &str,
     difficulty: crate::games::alice::powerups::Difficulty,
 ) -> Result<Scene> {
-    Scene::load_for(assets, name, difficulty)
+    let mut map = crate::bsp::Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
+        .with_context(|| format!("Loading {name}"))?;
+    map.difficulty = difficulty;
+    let world = crate::collision::World::from_bsp(&map)?;
+    Scene::from_parts(assets, name, map, world)
 }
 struct Entered {
     art: LevelArt,
@@ -2275,7 +2279,7 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             {
                 steam.stop();
             }
-            steam.sync(&interactions.event_world);
+            steam.sync(|id| interactions.event_world.enabled(id));
             if let Some(v) = &interactions.village {
                 v.place_particles(&mut steam);
             }
@@ -2840,8 +2844,8 @@ pub async fn run(mut assets: Assets, mut options: Options) -> Result<()> {
             });
         scene.update_ropes(world_dt, rope_hand, &transforms);
         steam.animate(environment_clock);
-        steam.sync(&interactions.event_world);
-        steam.collected(&pickups, &stats);
+        steam.sync(|id| interactions.event_world.enabled(id));
+        steam.collected(&crate::games::alice::inventory::on_entities(&pickups, &stats));
         if interactions
             .school
             .as_ref()

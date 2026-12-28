@@ -66,7 +66,7 @@ impl Atmosphere {
                 );
             }
         }
-        if crate::games::active().id == crate::games::GameId::Alice {
+        if crate::games::active().rules.drawing.fog_volumes_must_fit {
             anyhow::ensure!(volumes.len() <= 2, "More than two fog volumes are not supported");
         } else if volumes.len() > 2 {
             // The shader holds two volumes. Keep the largest, which matter most to the view.

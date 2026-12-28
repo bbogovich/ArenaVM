@@ -231,7 +231,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
     for collected in [false, true] {
         if collected {
             stats.collected.insert(item.id.clone());
-            steam.collected(&items, &stats);
+            steam.collected(&crate::games::alice::inventory::on_entities(&items, &stats));
         }
         clear_background(scene.atmosphere.background());
         set_camera(&camera);

@@ -39,7 +39,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
         let mut steam = crate::particles::Steam::load(assets, &scene.map)?;
         for frame in 0..frames {
             i.advance_school(1. / 60., &scene.map, &mut scene.world, &mut p)?;
-            steam.sync(&i.event_world);
+            steam.sync(|id| i.event_world.enabled(id));
             i.village.as_ref().unwrap().place_particles(&mut steam);
             steam.update(1. / 60., eye, &scene.world);
             clear_background(BLACK);

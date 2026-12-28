@@ -1,131 +1,37 @@
 //! Linked camera apertures, with an independent PVS and a clipped remote view.
 //! Original brush transforms own visibility; no gameplay or saved cast is added.
 use super::*;
-use crate::skeletal::{Animation, Definition, Skeleton, Transform};
 use crate::bsp::vector;
-use crate::games::alice::weapons::Prop;
 use anyhow::ensure;
 use macroquad::camera::Camera;
 
-pub(super) struct Portal {
-    pub surface: usize,
+/// A visual actor visible only in the current map's planar mirror.
+#[derive(Clone, Copy)]
+pub struct ReflectionActor {
+    pub pose: crate::skeletal::Transform, pub time: f32, pub alpha: f32,
+}
+
+pub(crate) struct Portal {
+    pub(super) surface: usize,
     /// Where its `portal_surface` marker is, which is how a script's links know it.
     marker: Vec3,
     /// The place of the brush model it is part of.
     base: Vec3,
-    model: usize,
+    pub(crate) model: usize,
     center: Vec3,
     normal: Vec3,
     destination: Vec3,
     forward: Vec3,
     mesh: Mesh,
-    local: Vec<Vec3>,
+    pub(crate) local: Vec<Vec3>,
     target: Option<RenderTarget>,
     material: Material,
-    ready: bool,
-    pupil: Option<Pupil>,
+    pub(crate) ready: bool,
     mirror: bool,
-    cat: Option<crate::games::alice::npc::Puppet>,
-    actor: Option<crate::games::alice::level::ReflectionActor>,
+    pub(crate) figure: Option<Figure>,
+    actor: Option<ReflectionActor>,
     extra: Vec<(usize, Vec3, Quat)>,
     hide: Vec<usize>,
-}
-struct Pupil {
-    art: Prop,
-    path: Vec<Vec3>,
-    speed: f32,
-    scale: f32,
-}
-impl Pupil {
-    fn load(
-        assets: &mut Assets,
-        map: &Bsp,
-        world: &World,
-        specs: &BTreeMap<String, texture::MaterialSpec>,
-    ) -> Result<Self> {
-        let actor = map
-            .entities
-            .iter()
-            .find(|e| {
-                e.get("classname")
-                    .is_some_and(|s| s == "Characters_InsaneChild_Muzzle")
-                    && e.get("target").is_some_and(|s| s == "t171")
-            })
-            .context("Missing school portal pupil")?;
-        let mut path = Vec::new();
-        let first = actor["target"].as_str();
-        let mut name = first;
-        loop {
-            ensure!(path.len() < 16, "Portal pupil path does not close");
-            let node = map
-                .entities
-                .iter()
-                .find(|e| e.get("targetname").is_some_and(|s| s == name))
-                .context("Missing portal pupil waypoint")?;
-            let point = node
-                .get("origin")
-                .and_then(|s| vector(s))
-                .context("Invalid pupil waypoint")?;
-            path.push(
-                world
-                    .actor_footing(
-                        point + Vec3::Z * 8.,
-                        Vec3::Z * 30.,
-                        vec3(16., 16., 30.),
-                        64.,
-                    )
-                    .context("Portal pupil has no floor")?,
-            );
-            name = node.get("target").context("Broken portal pupil path")?;
-            if name == first {
-                break;
-            }
-        }
-        let model = "c_insanechild_muzzle";
-        let def = Definition::load(assets, &format!("models/{model}.tik"))?;
-        let bones = Skeleton::parse(&assets.read(&format!("{}/{}", def.path, def.model))?)?
-            .bones
-            .len();
-        let clip = Animation::parse(
-            &assets.read(&format!("{}/{}", def.path, def.animations["walk"]))?,
-            bones,
-        )?;
-        let scale = actor
-            .get("scale")
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(1.);
-        Ok(Self {
-            art: Prop::load_animation(assets, model, "walk", specs)?,
-            path,
-            speed: clip.distance * def.scale * scale / clip.duration(),
-            scale,
-        })
-    }
-    fn pose(&self, time: f32) -> Transform {
-        let segments = self
-            .path
-            .iter()
-            .copied()
-            .zip(self.path.iter().copied().cycle().skip(1))
-            .map(|(a, b)| (a, b, a.distance(b)))
-            .collect::<Vec<_>>();
-        let total: f32 = segments.iter().map(|s| s.2).sum();
-        let mut distance = (time.max(0.) * self.speed).rem_euclid(total.max(0.001));
-        for (a, b, length) in segments {
-            if distance <= length {
-                let direction = b - a;
-                return Transform {
-                    translation: a.lerp(b, distance / length.max(0.001)),
-                    rotation: Quat::from_rotation_z(direction.y.atan2(direction.x)),
-                };
-            }
-            distance -= length;
-        }
-        Transform {
-            translation: self.path[0],
-            rotation: Quat::IDENTITY,
-        }
-    }
 }
 
 fn frame(forward: Vec3) -> Quat {
@@ -179,15 +85,16 @@ pub(super) fn load(
     world: &World,
     specs: &BTreeMap<String, texture::MaterialSpec>,
 ) -> Result<Vec<Portal>> {
+    let drawing = crate::games::active().rules.drawing;
     let mut portals = Vec::new();
     for (model, m) in map.models.iter().enumerate() {
         let owner = map
             .entities
             .iter()
             .find(|e| e.get("model").is_some_and(|s| s == &format!("*{model}")));
-        // Elite Force II's brush models are stored where they stand; Alice's about their origin.
+        // Brush models are stored where they stand unless the game stores them about their origin.
         let base = owner
-            .filter(|_| crate::games::active().id == crate::games::GameId::Alice)
+            .filter(|_| drawing.brushes_about_origin)
             .and_then(|e| e.get("origin"))
             .and_then(|s| vector(s))
             .unwrap_or(Vec3::ZERO);
@@ -213,8 +120,7 @@ pub(super) fn load(
                 .filter(|(_, d)| *d < 64.)
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|p| p.0);
-            let mirror = (name == "keep" && owner.and_then(|e| e.get("targetname")).is_some_and(|n| n == "mirror"))
-                || (name == "hatter1" && marker.is_some_and(|e| !e.contains_key("target")));
+            let mirror = drawing.mirror.is_some_and(|f| f(name, owner, marker));
             let (destination, forward) = if mirror { (Vec3::ZERO, normal) } else {
             let Some(link) = marker.and_then(|e| e.get("target")) else {
                 continue;
@@ -239,9 +145,9 @@ pub(super) fn load(
                 .and_then(|s| vector(s));
             let forward = match aim {
                 Some(aim) => (aim - destination).normalize_or_zero(),
-                // Elite Force II's cameras can be aimed by their angles alone. What the camera
-                // is linked to while playing replaces this (`link_camera_portals`).
-                None if crate::games::active().id != crate::games::GameId::Alice => Vec3::X,
+                // A camera can be aimed by its angles alone. What it is linked to while
+                // playing replaces this (`link_camera_portals`).
+                None if !drawing.portal_cameras_need_targets => Vec3::X,
                 None => continue,
             };
             (destination, forward) };
@@ -262,18 +168,12 @@ pub(super) fn load(
                     ..Default::default()
                 },
             )?;
-            let pupil = if name == "fortress1"
-                && owner
-                    .and_then(|e| e.get("targetname"))
-                    .is_some_and(|s| s == "window_portal")
-            {
-                Some(Pupil::load(assets, map, world, specs)?)
-            } else {
-                None
+            let figure = match drawing.portal_figure {
+                Some(load) => load(assets, map, world, specs, &Aperture { map_name: name, owner, mirror })?,
+                None => None,
             };
-            let cat = if name == "hatter1" && mirror { Some(crate::games::alice::npc::Puppet::load(assets,"c_cheshire", &["sit_talk1"],specs)?) } else {None};
             portals.push(Portal {
-                cat, actor: None,
+                actor: None,
                 surface,
                 marker: marker.and_then(|e| vector(e.get("origin")?)).unwrap_or(center + base),
                 base,
@@ -296,7 +196,7 @@ pub(super) fn load(
                 target: None,
                 material,
                 ready: false,
-                pupil, mirror, extra: vec![], hide: vec![],
+                figure, mirror, extra: vec![], hide: vec![],
             });
         }
     }
@@ -368,7 +268,7 @@ impl Scene {
         }
         Ok(())
     }
-    pub fn set_reflection_actor(&mut self, actor: Option<crate::games::alice::level::ReflectionActor>) {
+    pub fn set_reflection_actor(&mut self, actor: Option<ReflectionActor>) {
         for p in &mut self.camera_portals { p.actor = actor; }
     }
     pub fn set_reflection(&mut self, extra: Vec<(usize, Vec3, Quat)>, hide: Vec<usize>) {
@@ -429,9 +329,9 @@ impl Scene {
                 target.texture.set_filter(FilterMode::Linear);
                 portal.target = Some(target);
             }
-            // Elite Force II's cameras stand where the marker does, put onto the surface; its
-            // centre is what Alice's levels were checked with.
-            let pivot = if portal.mirror || crate::games::active().id == crate::games::GameId::Alice {
+            // A camera stands where the marker does, put onto the surface, unless the game
+            // turns its views about the aperture's centre.
+            let pivot = if portal.mirror || crate::games::active().rules.drawing.portals_from_center {
                 portal.center
             } else {
                 portal.marker - portal.base - portal.normal * (portal.marker - portal.base - portal.center).dot(portal.normal)
@@ -494,14 +394,8 @@ impl Scene {
                     &mut context,
                 );
             }
-            if let Some(pupil) = &mut portal.pupil {
-                pupil
-                    .art
-                    .draw_frame(pupil.pose(time), pupil.scale, fullbright, time, true);
-            }
-            if let (Some(cat), Some(actor)) = (&mut portal.cat, portal.actor) {
-                cat.atmosphere(&atmosphere,eye);
-                cat.draw_dissolving("sit_talk1",actor.time,true,actor.pose,1.,fullbright,1.-actor.alpha);
+            if let Some(figure) = &mut portal.figure {
+                figure(&FigureView { atmosphere: &atmosphere, eye, time, fullbright, actor: portal.actor });
             }
             crate::render_fx::finish();
             gl_use_default_material();
@@ -525,186 +419,6 @@ uniform sampler2D Texture;
 varying highp vec4 screenPosition;
 void main() { gl_FragColor=vec4(texture2D(Texture,screenPosition.xy/screenPosition.w*0.5+0.5).rgb,1.0); }
 "#;
-
-pub async fn check(assets: &mut Assets) -> Result<()> {
-    let mut scene = Scene::load(assets, "fortress1")?;
-    ensure!(
-        scene
-            .camera_portals
-            .iter()
-            .any(|p| p.model == 10 && p.pupil.is_some()),
-        "School camera portal missing"
-    );
-    let mut fortress = crate::games::alice::fortress::Fortress::load(assets, &scene.map, true)?;
-    fortress.state.shutters = true;
-    for (label, dx, time) in [("center", 0., 0.), ("left", -140., 3.), ("right", 140., 6.)] {
-        let mut state = serde_json::to_value(fortress.snapshot())?;
-        state["age"] = time.into();
-        fortress.restore(&serde_json::from_value(state)?, &scene.map)?;
-        let transforms: Vec<_> = fortress.transforms().collect();
-        let (_, origin, rotation) = transforms
-            .iter()
-            .find(|t| t.0 == 10)
-            .context("Window hidden")?;
-        let center = *origin + *rotation * vec3(0., 6., 0.);
-        let camera = Camera3D {
-            position: center + *rotation * vec3(dx, 420., 24.),
-            target: center,
-            up: Vec3::Z,
-            fovy: 60_f32.to_radians(),
-            z_near: 2.,
-            z_far: 30000.,
-            ..Default::default()
-        };
-        let portal = scene.camera_portals.iter().find(|p| p.model == 10).unwrap();
-        let bounds = portal
-            .local
-            .iter()
-            .map(|p| {
-                let v = camera.matrix() * (*origin + *rotation * *p).extend(1.);
-                vec2(
-                    (v.x / v.w * 0.5 + 0.5) * screen_width(),
-                    (v.y / v.w * 0.5 + 0.5) * screen_height(),
-                )
-            })
-            .fold(
-                (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
-                |(lo, hi), p| (lo.min(p), hi.max(p)),
-            );
-        let mut samples = Vec::new();
-        for mode in 0..5 {
-            if mode == 4 {
-                let state = serde_json::to_vec(&fortress.snapshot())?;
-                scene = Scene::load(assets, "fortress1")?;
-                fortress.restore(&serde_json::from_slice(&state)?, &scene.map)?;
-            }
-            let pupils: Vec<_> = if mode == 1 {
-                scene
-                    .camera_portals
-                    .iter_mut()
-                    .map(|p| p.pupil.take())
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            set_camera(&camera);
-            clear_background(BLACK);
-            if mode > 0 {
-                scene.prepare_camera_portals(&camera, time, false, &transforms);
-            } else {
-                for p in &mut scene.camera_portals {
-                    p.ready = false;
-                }
-            }
-            crate::render_fx::begin_view(&camera, time, &scene.atmosphere, false);
-            scene.draw(camera.position, time, false, false, &transforms);
-            scene.draw(camera.position, time, false, true, &transforms);
-            crate::render_fx::finish();
-            set_default_camera();
-            if mode == 2 {
-                crate::render::save_capture(std::path::Path::new(&format!(
-                    "private/fortress-window-{label}.png"
-                )))?;
-            }
-            samples.push(get_screen_data());
-            if mode == 1 {
-                for (portal, pupil) in scene.camera_portals.iter_mut().zip(pupils) {
-                    portal.pupil = pupil;
-                }
-            }
-            next_frame().await;
-        }
-        let pixels = crate::games::alice::character::visible_pixels(&samples[0], &samples[2]);
-        ensure!(
-            pixels > 1000,
-            "School portal view missing at {label}: {pixels} pixels"
-        );
-        ensure!(
-            samples[2].bytes == samples[3].bytes && samples[2].bytes == samples[4].bytes,
-            "Paused or rebuilt portal changed (pause={}, rebuild={})",
-            crate::games::alice::character::visible_pixels(&samples[2], &samples[3]),
-            crate::games::alice::character::visible_pixels(&samples[2], &samples[4])
-        );
-        let pupil_pixels = crate::games::alice::character::visible_pixels(&samples[1], &samples[2]);
-        if label == "center" {
-            ensure!(pupil_pixels > 50, "Portal pupil is missing: {pupil_pixels}");
-        }
-        for (i, (a, b)) in samples[0]
-            .bytes
-            .chunks_exact(4)
-            .zip(samples[2].bytes.chunks_exact(4))
-            .enumerate()
-        {
-            let point = vec2(
-                (i % samples[0].width as usize) as f32,
-                (i / samples[0].width as usize) as f32,
-            );
-            if point.cmplt(bounds.0 - Vec2::splat(2.)).any()
-                || point.cmpgt(bounds.1 + Vec2::splat(2.)).any()
-            {
-                ensure!(a == b, "Portal leaked outside its aperture at {point:?}");
-            }
-        }
-        println!("PASS school window {label}: {pixels} interior pixels, {pupil_pixels} pupil pixels, no exterior changes, identical pause/rebuild");
-    }
-    // The same doorway stays closed on the first visit and before the return
-    // reveal. The portal must remain behind its shutters and ordinary scenery.
-    for returning in [false, true] {
-        let fortress = crate::games::alice::fortress::Fortress::load(assets, &scene.map, returning)?;
-        let transforms: Vec<_> = fortress.transforms().collect();
-        let camera = Camera3D {
-            position: vec3(-3840., 4100., 570.),
-            target: vec3(-3840., 3500., 530.),
-            up: Vec3::Z,
-            fovy: 60_f32.to_radians(),
-            z_near: 2.,
-            z_far: 30000.,
-            ..Default::default()
-        };
-        let mut samples = Vec::new();
-        for enabled in [false, true] {
-            set_camera(&camera);
-            clear_background(BLACK);
-            // Keep the separate lower-route portal identical in both images.
-            scene.prepare_camera_portals(&camera, 0., false, &transforms);
-            for p in &mut scene.camera_portals {
-                if p.model == 10 {
-                    ensure!(returning || !p.ready, "School portal active on first visit");
-                    if !enabled {
-                        p.ready = false;
-                    }
-                }
-            }
-            crate::render_fx::begin_view(&camera, 0., &scene.atmosphere, false);
-            scene.draw(camera.position, 0., false, false, &transforms);
-            scene.draw(camera.position, 0., false, true, &transforms);
-            crate::render_fx::finish();
-            set_default_camera();
-            if enabled {
-                crate::render::save_capture(std::path::Path::new(&format!(
-                    "private/fortress-window-closed-{returning}.png"
-                )))?;
-            }
-            samples.push(get_screen_data());
-            next_frame().await;
-        }
-        ensure!(
-            samples[0].bytes == samples[1].bytes,
-            "Closed shutters reveal the portal (return={returning}, pixels={}, prepared={:?})",
-            crate::games::alice::character::visible_pixels(&samples[0], &samples[1]),
-            scene
-                .camera_portals
-                .iter()
-                .filter(|p| p.ready)
-                .map(|p| p.model)
-                .collect::<Vec<_>>()
-        );
-        println!(
-            "PASS closed school window (return={returning}): portal hidden by visit state/shutters"
-        );
-    }
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {

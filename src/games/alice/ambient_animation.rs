@@ -1,7 +1,6 @@
 //! Reviewed ambient clip bindings from the original map scripts.
 use crate::{assets::Assets, bsp::Bsp, skeletal::Definition, tan};
 use anyhow::{ensure, Context, Result};
-use macroquad::prelude::*;
 use std::collections::BTreeMap;
 
 pub fn clip<'a>(map: &str, entity: &'a BTreeMap<String, String>) -> Option<&'a str> {
@@ -25,27 +24,6 @@ pub fn read(assets: &mut Assets, def: &Definition, clip: &str) -> Result<tan::Mo
         "Expected vertex animation for ambient {clip}"
     );
     tan::Model::parse(&assets.read(&format!("{}/{file}", def.path))?)
-}
-
-pub struct Frames {
-    pub positions: std::rc::Rc<Vec<Vec<Vec3>>>,
-    pub frame_time: f32,
-    pub transform: crate::skeletal::Transform,
-    pub scale: f32,
-    /// When this clip began, and whether it goes round or stops on its last frame.
-    pub start: f32,
-    pub looping: bool,
-}
-impl Frames {
-    pub fn position(&self, vertex: usize, time: f32) -> Vec3 {
-        let count = self.positions.len();
-        let raw = (time - self.start).max(0.) / self.frame_time;
-        let frame = if self.looping { raw.rem_euclid(count as f32) } else { raw.min((count - 1) as f32) };
-        let a = (frame.floor() as usize).min(count - 1);
-        let b = if self.looping { (a + 1) % count } else { (a + 1).min(count - 1) };
-        let p = self.positions[a][vertex].lerp(self.positions[b][vertex], frame.fract());
-        self.transform.point(p * self.scale)
-    }
 }
 
 pub fn check(assets: &mut Assets) -> Result<()> {
@@ -85,45 +63,4 @@ pub fn check(assets: &mut Assets) -> Result<()> {
     );
     println!("PASS {count} authored ambient animation placements with moving frames");
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_clip_played_once_holds_its_last_frame_from_when_it_began() {
-        let frames = Frames {
-            positions: std::rc::Rc::new(vec![vec![Vec3::ZERO], vec![Vec3::X * 2.]]),
-            frame_time: 0.5,
-            transform: crate::skeletal::Transform {
-                translation: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-            },
-            scale: 1.,
-            start: 10.,
-            looping: false,
-        };
-        assert_eq!(frames.position(0, 5.), Vec3::ZERO, "not begun");
-        assert_eq!(frames.position(0, 10.25), Vec3::X);
-        assert_eq!(frames.position(0, 99.), Vec3::X * 2., "holds");
-    }
-
-    #[test]
-    fn vertex_animation_interpolates_wraps_and_is_repeatable() {
-        let frames = Frames {
-            positions: std::rc::Rc::new(vec![vec![Vec3::ZERO], vec![Vec3::X * 2.]]),
-            frame_time: 0.5,
-            transform: crate::skeletal::Transform {
-                translation: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-            },
-            scale: 1.,
-            start: 0.,
-            looping: true,
-        };
-        assert_eq!(frames.position(0, 0.25), Vec3::X);
-        assert_eq!(frames.position(0, 0.75), Vec3::X);
-        assert_eq!(frames.position(0, 1.), Vec3::ZERO);
-        assert_eq!(frames.position(0, 1.25), frames.position(0, 0.25));
-    }
 }

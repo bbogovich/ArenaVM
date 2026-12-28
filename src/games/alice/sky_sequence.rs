@@ -3,36 +3,8 @@ use crate::{assets::Assets, bsp::Bsp};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 use std::collections::BTreeMap;
+pub use crate::sky::{body, sky_target, Motion};
 
-pub fn body(text: &str, name: &str) -> String {
-    let clean = text
-        .lines()
-        .map(|l| l.split("//").next().unwrap_or(""))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let Some(open) = clean
-        .match_indices(&format!("void {name}("))
-        .find_map(|(start, _)| {
-            let tail = &clean[start..];
-            let open = tail.find('{')?;
-            (!tail[..open].contains(';')).then_some(start + open)
-        })
-    else {
-        return String::new();
-    };
-    let mut depth = 1;
-    for (i, c) in clean[open + 1..].char_indices() {
-        if c == '{' {
-            depth += 1;
-        } else if c == '}' {
-            depth -= 1;
-        }
-        if depth == 0 {
-            return clean[open + 1..open + 1 + i].to_owned();
-        }
-    }
-    String::new()
-}
 fn script(assets: &mut Assets, name: &str) -> Result<String> {
     let path = format!("maps/{name}.scr");
     Ok(if assets.contains(&path) {
@@ -45,12 +17,6 @@ fn numbers(s: &str) -> Vec<f32> {
     s.split(|c: char| c.is_whitespace() || "(),'\";".contains(c))
         .filter_map(|v| v.parse::<f32>().ok())
         .collect()
-}
-pub fn sky_target(text: &str) -> Option<String> {
-    text.lines().find_map(|l| {
-        let (target, args) = l.trim().strip_prefix('$')?.split_once(".rendereffects")?;
-        args.contains("+skyorigin").then(|| target.to_owned())
-    })
 }
 fn fog(text: &str, command: &str) -> Option<(Vec4, f32)> {
     text.lines().find_map(|l| {
@@ -284,64 +250,6 @@ impl Controller {
     }
 }
 
-#[derive(Clone, Default)]
-pub struct Motion {
-    pivot: Vec3,
-    rotation: Vec3,
-    scale: f32,
-    delay: f32,
-    path: Vec<(Vec3, f32)>,
-    shrink: Option<f32>,
-}
-impl Motion {
-    pub fn transform(&self, time: f32) -> (Vec3, Quat, f32) {
-        let a = self.rotation * time;
-        let r = Quat::from_rotation_z(a.y.to_radians())
-            * Quat::from_rotation_y(a.x.to_radians())
-            * Quat::from_rotation_x(a.z.to_radians());
-        let mut position = self.pivot;
-        let mut scale = self.scale;
-        if time >= self.delay && !self.path.is_empty() {
-            let duration = self.path.iter().map(|p| p.1).sum::<f32>();
-            if let Some(start) = self.shrink.filter(|s| time >= self.delay + s) {
-                let age = (time - self.delay - start).rem_euclid(duration);
-                // Reviewed Shrink_Object: 1.2 -> 0 -> 1.2 at .01/.1 s.
-                scale *= if age < 12. {
-                    1.2 - age * 0.1
-                } else {
-                    (age - 12.).min(12.) * 0.1
-                } / 1.5;
-            }
-            let mut t = (time - self.delay).rem_euclid(duration);
-            for (i, &(p, d)) in self.path.iter().enumerate() {
-                if t <= d {
-                    // Interpolating spline through the authored nodes; original
-                    // executable spline tension is not available in the assets.
-                    let n = self.path.len();
-                    let u = t / d;
-                    let p0 = self.path[(i + n - 1) % n].0;
-                    let p2 = self.path[(i + 1) % n].0;
-                    let p3 = self.path[(i + 2) % n].0;
-                    position = 0.5
-                        * ((2. * p)
-                            + (-p0 + p2) * u
-                            + (2. * p0 - 5. * p + 4. * p2 - p3) * u * u
-                            + (-p0 + 3. * p - 3. * p2 + p3) * u * u * u);
-                    break;
-                }
-                t -= d;
-            }
-        }
-        (position, r, scale)
-    }
-    pub fn point(&self, p: Vec3, time: f32) -> Vec3 {
-        let (o, r, s) = self.transform(time);
-        o + r * (p - self.pivot) * s
-    }
-    pub fn normal(&self, p: Vec3, time: f32) -> Vec3 {
-        self.transform(time).1 * p
-    }
-}
 pub fn motions(assets: &mut Assets, map: &Bsp, name: &str) -> Result<BTreeMap<String, Motion>> {
     let mut result = BTreeMap::<String, Motion>::new();
     if !matches!(name, "hatter1" | "hatter2") {
@@ -436,32 +344,6 @@ pub fn motions(assets: &mut Assets, map: &Bsp, name: &str) -> Result<BTreeMap<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn sky_path_delay_loop_and_shrink_are_bounded_and_repeatable() {
-        let m = Motion {
-            pivot: Vec3::X * 4.,
-            rotation: vec3(4., 11., 0.),
-            scale: 1.5,
-            delay: 2.,
-            path: vec![
-                (Vec3::ZERO, 10.),
-                (Vec3::X, 10.),
-                (Vec3::X + Vec3::Y, 10.),
-                (Vec3::Y, 10.),
-            ],
-            shrink: Some(30.),
-        };
-        assert_eq!(m.transform(1.).0, m.pivot);
-        assert_eq!(m.transform(2.).0, Vec3::ZERO);
-        assert!((m.transform(44.).2).abs() < 0.00001);
-        assert!((m.transform(56.).2 - 1.2).abs() < 0.00001);
-        assert_eq!(m.transform(12.).0, m.transform(52.).0);
-        for time in [0., 1., 2., 8., 32., 44., 56., 72., 84., 10000.] {
-            let (p, r, s) = m.transform(time);
-            assert!(p.is_finite() && r.is_finite() && (0. ..=1.5).contains(&s));
-            assert_eq!(m.point(Vec3::ONE, time), m.point(Vec3::ONE, time));
-        }
-    }
     #[test]
     fn fog_interruption_pause_and_restore() {
         let mut c = Controller {

@@ -1,5 +1,9 @@
 //! Original water materials through the production world renderer.
-use super::*;
+use crate::render::*;
+use crate::assets::Assets;
+use crate::texture;
+use anyhow::{Context, Result};
+use macroquad::prelude::*;
 use anyhow::ensure;
 use crate::materials::Deform;
 
