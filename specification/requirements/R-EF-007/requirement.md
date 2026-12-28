@@ -3,11 +3,11 @@ id: R-EF-007
 title: Elite Force's player is equipped
 status: active
 version: pending
-rev: 1
+rev: 2
 page: HOME
 slot: requirements
 order: 100
-hash: 1771f59f4caa
+hash: b4636a778502
 source: [F-EF-2]
 requires: [R-EF-003, R-EF-005]
 ---
