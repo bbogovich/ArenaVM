@@ -1,0 +1,10 @@
+// Additions to the Controls screen
+Card("The game's Controls screen (drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 10) {
+    Text("Gameplay tab: the game's list of commands, then ArenaVM's row").foregroundStyle(.secondary)
+    Row("Debug Dump", detail: "F8").id("E2")
+    Divider()
+    Text("Attack/Look tab: below the game's list").foregroundStyle(.secondary)
+    Toggle("Invert Look", isOn: false).id("E1").ref("F-EF2-2.C2")
+  }
+}

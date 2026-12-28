@@ -43,6 +43,9 @@ nav:
       - Change history: definition/meta/change-history.md
   - Design:
       - Overview: design/index.md
+      - Use cases: design/use-cases.md
+      - Screens: design/screens.md
+      - Flows: design/flows.md
   - Specification:
       - Home: specification/index.md
       - Change history: specification/meta/change-history.md

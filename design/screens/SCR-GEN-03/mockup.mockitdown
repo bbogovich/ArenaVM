@@ -1,0 +1,15 @@
+// State of play overlay
+VStack(alignment: .leading) {
+  Card {
+    VStack(alignment: .leading, spacing: 4) {
+      Text("ArenaVM 0.0.0  ef2  map name  60 fps  16.7 ms  surfaces 0  tris 0  draws 0  cluster 0").id("E1")
+      Text("feet 0 0 0  yaw 0  pitch 0  velocity 0 0 0  grounded").id("E2")
+      Text("(what the level reports around the player)").id("E3")
+      Text("script threads: 2").id("E4")
+      Text("menus: none").id("E5")
+    }
+    .font(.caption)
+    .padding(8)
+  }
+}
+.padding(12)

@@ -1,0 +1,333 @@
+# Screens
+
+### DLG-GEN-01 Game folder chooser { #dlg-gen-01 }
+
+**Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01) · **Status:** draft
+
+**Purpose.** The one question a first run can ask.
+
+**Mockup.** _To draw._
+
+**States.**
+
+- shown: a packaged app holds no game and remembers no folder that exists, and was opened with no arguments
+- cancelled: the app ends, saying "No game folder was chosen." on the error output
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| prompt | fixed | "Choose the folder you copied your game discs into", in macOS's folder chooser |
+
+**Entry and exit.**
+
+- entry: opening the app, before its window
+- choosing a folder → remembered, and the game starts
+
+### SCR-EF2-01 Additions to the Controls screen { #scr-ef2-01 }
+
+**Kind:** — · **Use cases:** [UC-EF2-01](use-cases.md#uc-ef2-01) · **Status:** draft
+
+**Purpose.** Only these two are ArenaVM's; the screen around them is the game's (UXD-1).
+
+**Mockup.**
+
+```mockitdown
+// Additions to the Controls screen
+Card("The game's Controls screen (drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 10) {
+    Text("Gameplay tab: the game's list of commands, then ArenaVM's row").foregroundStyle(.secondary)
+    Row("Debug Dump", detail: "F8").id("E2")
+    Divider()
+    Text("Attack/Look tab: below the game's list").foregroundStyle(.secondary)
+    Toggle("Invert Look", isOn: false).id("E1").ref("F-EF2-2.C2")
+  }
+}
+```
+
+**States.**
+
+- Attack/Look tab: E1 is shown
+- another tab: E1 is hidden
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| Invert Look | setting `m_invert_pitch`, the same one Game Options' Invert Mouse box sets | a checkbox on the Attack/Look tab, low on the left; turns looking up and down around for mouse and right stick; off at first |
+| Debug Dump | binding | a last row in the Gameplay tab's list of commands, rebound as the game's own rows are; F8 at first |
+
+**Entry and exit.**
+
+- entry: the game's Controls screen, from the main menu or the game menu
+- a click on E1 → the box changes, with the game's click sound
+
+### SCR-EF2-02 Additions to the Game Options screen { #scr-ef2-02 }
+
+**Kind:** — · **Use cases:** [UC-EF2-01](use-cases.md#uc-ef2-01) · **Status:** draft
+
+**Purpose.** Two boxes near the bottom left of the game's screen, in its own letters.
+
+**Mockup.**
+
+```mockitdown
+// Additions to the Game Options screen
+Card("The game's Game Options screen (drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 8) {
+    Spacer()
+    Toggle("Developer overlay while Caps Lock is on", isOn: true).id("E1")
+    Toggle("Play the tricorder's puzzles (off: hold Use)", isOn: true).id("E2").ref("F-EF2-2.C2")
+  }
+  .frame(height: 160)
+}
+```
+
+**States.**
+
+- each box ticked or clear, as the setting was last left
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| "Developer overlay while Caps Lock is on" | setting `arenavm_overlay` | checkbox, on at first |
+| "Play the tricorder's puzzles (off: hold Use)" | setting `arenavm_puzzles` | checkbox below E1, on at first; off, holding Use works a puzzle and no puzzle screen opens |
+
+**Entry and exit.**
+
+- entry: the game's Game Options screen
+- a click on a box → it changes and applies at once, with the game's click sound
+
+### SCR-EF2-03 Saved games on the load and save screens { #scr-ef2-03 }
+
+**Kind:** — · **Use cases:** [UC-EF2-02](use-cases.md#uc-ef2-02) · **Status:** draft
+
+**Purpose.** ArenaVM's own list on the game's frame; the game's thumbnails and descriptions are not filled.
+
+**Mockup.**
+
+```mockitdown
+// Saved games on the load and save screens
+Card("The game's Load or Save screen (frame drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 8) {
+    Text("New save: save003 (save screen only)").id("E2")
+    VStack(alignment: .leading, spacing: 8) {
+      Text("quick").bold().foregroundStyle(.yellow)
+      Text("auto")
+      Text("save002")
+      Text("save001")
+    }
+    .id("E1").ref("F-GEN-2.C1")
+  }
+}
+```
+
+**States.**
+
+- populated: the row under the mouse, or the controller's row, is yellow
+- empty: the load screen shows no rows
+- opened from the main menu, with no level running: no rows are listed, whatever saves there are
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| save list | the saves on this computer, newest first | up to twelve rows of names on the game's load or save screen; older ones are not reachable from it |
+| new save row | the first unused `save001`, `save002`, … | on the save screen only, first in the list, as "New save: <name>" |
+
+**Entry and exit.**
+
+- entry: the game's Load or Save screen
+- a click, or the controller's A on the highlighted row → load that save, or save under that name, replacing one of the same name without asking; the menus close
+- the arrows or the controller move the row; the highlight shows only while a controller is in use, and Enter does not choose
+- Esc or B → back
+
+### SCR-EF2-04 ArenaVM's marks over the game in play { #scr-ef2-04 }
+
+**Kind:** — · **Use cases:** [UC-EF2-02](use-cases.md#uc-ef2-02), [UC-EF2-03](use-cases.md#uc-ef2-03) · **Status:** draft
+
+**Purpose.** What the engine draws itself; the health, ammunition and other panels are the game's HUD (UXD-1).
+
+**Mockup.**
+
+```mockitdown
+// ArenaVM's marks over the game in play
+VStack(spacing: 14) {
+  HStack { Text("Game saved").foregroundStyle(.yellow).id("E1"); Spacer() }
+  Card("Objectives") {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("[done] An objective").foregroundStyle(.green)
+      Text("An objective")
+      Text("[failed] An objective").foregroundStyle(.red)
+    }
+  }
+  .id("E2")
+  HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); Text("Scan description").foregroundStyle(.blue).id("E4") }
+  ProgressView(value: 0.4).id("E5")
+  Text("A spoken line, captioned while it plays.").id("E3")
+  Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")
+}
+.padding(16)
+```
+
+**States.**
+
+- nothing to report: only the game's own HUD is over the view
+- scene: the marks of play (crosshair, flash) are not drawn
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)", or where a debug dump went |
+| objectives | the level's shown objectives | while Tab is held: the view darkened, "Objectives", a row each, "[done]" in green or "[failed]" in red before those that are |
+| caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays |
+| scan text | the game's description of what the tricorder is on | light blue lines right of centre |
+| hold bar | progress of a puzzle solved by holding | a blue bar below the centre |
+| crosshair | a weapon is out and no menu is open | four short white lines at the centre |
+| hit flash | the player is hurt | the view tinted red for a moment |
+
+**Entry and exit.**
+
+- entry: playing a level
+- Tab or Back held → E2; released → gone
+
+### SCR-GEN-01 List of maps { #scr-gen-01 }
+
+**Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
+
+**Purpose.** A plain list on a dark background, in the engine's built-in letters.
+
+**Mockup.**
+
+```mockitdown
+// List of maps
+VStack(alignment: .leading, spacing: 10) {
+  Text("ArenaVM: choose a map").font(.title).id("E1").ref("F-EF-1.C1")
+  Text("Up/Down or wheel, Enter to open, type to filter: ").foregroundStyle(.secondary).id("E2")
+  VStack(alignment: .leading, spacing: 6) {
+    Text("folder/map_one")
+    Text("folder/map_two (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
+    Text("map_three")
+    Text("map_four")
+  }
+  .id("E3")
+}
+.padding(24)
+```
+
+**States.**
+
+- populated: every map, the first selected; opened from a map, that map is selected
+- filtered: only names containing the typed text; if the selected one drops out, the first that remains is selected
+- nothing matches: an empty list, and Enter does nothing
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| heading | fixed | "ArenaVM: choose a map" |
+| hint and filter | typed text | "Up/Down or wheel, Enter to open, type to filter: " followed by what has been typed; letters are taken as lower case, Backspace removes one |
+| map list | every map in the data, those in folders with their path | one name a row, as many as fit, scrolled to keep the selected one near the middle; a click opens a row |
+| selected map | selection | drawn in yellow, the others in light grey |
+
+**Entry and exit.**
+
+- entry: start-up on data with no main menu and no `--map`; backquote in developer mode
+- Up, Down or the wheel → the selection moves and stops at both ends
+- Enter or a click → the map loads (SCR-GEN-02)
+- there is no way back without opening a map; closing the window ends the app
+
+### SCR-GEN-02 Map view and developer line { #scr-gen-02 }
+
+**Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
+
+**Purpose.** The view every map is judged in. A game's own HUD is drawn over it where its data brings one (UXD-1).
+
+**Mockup.**
+
+```mockitdown
+// Map view and developer line
+VStack(alignment: .leading, spacing: 8) {
+  Text("map_name  (3/104)  0 0 0  60 fps  walking   ` maps  [ ] next  V walk/fly  Hold Return hurry  F2 fullbright  T material  F6 export").font(.caption).id("E2")
+  Text("Exported to Documents/ArenaVM Exports/q3").foregroundStyle(.yellow).id("E3").ref("F-GEN-4.AC3")
+  Card {
+    VStack {
+      Spacer()
+      Text("The loaded map").foregroundStyle(.secondary)
+      Spacer()
+    }
+    .frame(height: 320)
+  }
+  .id("E1").ref("F-EF-1.C1")
+}
+.padding(12)
+```
+
+**States.**
+
+- walking: on foot with collision, by the game's movement keys
+- flying: W and S along the view, A and D sideways, Q and E down and up, Shift faster; the start state where there is no room to stand or with `--fly`
+- developer mode off: no developer line; the backquote, bracket and Return keys do nothing for it
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| view | the loaded map | the whole window, through the player's eyes or the free camera |
+| developer line | map name, its number of all, camera position, frames a second, walking or flying | in developer mode only, top left in white, followed by "` maps  [ ] next  V walk/fly  Hold Return hurry  F2 fullbright  T material  F6 export" |
+| status line | the last developer action | yellow under the developer line: "No room to stand here", "Exported to <folder>", "Export failed: <reason>" or "The script asked for a map that isn't there: <name>"; it stays until another replaces it |
+
+**Entry and exit.**
+
+- entry: a map chosen in SCR-GEN-01, `--map`, or a level change
+- F1 → developer mode on or off
+- V → walk or fly; F2 → lighting off or on; F6 → export the map; T → print the materials in view to the terminal
+- in developer mode: backquote → SCR-GEN-01; `]` and `[` → the next and previous map, started afresh; Return held → scripts and world run 8 times as fast
+- Esc → the game menu where the data has one (during a skippable scene it skips the scene instead); otherwise it releases or takes back the mouse
+
+### SCR-GEN-03 State of play overlay { #scr-gen-03 }
+
+**Kind:** — · **Use cases:** [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
+
+**Purpose.** A dark box of light green text at the top left, under the developer line.
+
+**Mockup.**
+
+```mockitdown
+// State of play overlay
+VStack(alignment: .leading) {
+  Card {
+    VStack(alignment: .leading, spacing: 4) {
+      Text("ArenaVM 0.0.0  ef2  map name  60 fps  16.7 ms  surfaces 0  tris 0  draws 0  cluster 0").id("E1")
+      Text("feet 0 0 0  yaw 0  pitch 0  velocity 0 0 0  grounded").id("E2")
+      Text("(what the level reports around the player)").id("E3")
+      Text("script threads: 2").id("E4")
+      Text("menus: none").id("E5")
+    }
+    .font(.caption)
+    .padding(8)
+  }
+}
+.padding(12)
+```
+
+**States.**
+
+- shown: while Caps Lock is on and the overlay is allowed, which it is unless cleared on Game Options
+- hidden: otherwise
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| header | engine version, game, map | with "(paused)" when paused, then frames a second, frame time, surfaces, triangles, draws and map cluster |
+| player line | the player or camera | feet, facing, speed, grounded or airborne, crouched and ladder; or "flying at" with position and facing |
+| world lines | the level | what the level reports about what is around the player |
+| script threads | the level script | their number and the first eight; "no level script" where there is none |
+| menus | open screens | their names, "(script)" after those a script opened, or "none" |
+
+**Entry and exit.**
+
+- entry and exit: turning Caps Lock on and off
+- the Debug Dump key writes a longer report, with every thread, the HUDs, settings and bindings, to a file, and a notice names the file

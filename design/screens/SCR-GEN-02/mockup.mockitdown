@@ -1,0 +1,15 @@
+// Map view and developer line
+VStack(alignment: .leading, spacing: 8) {
+  Text("map_name  (3/104)  0 0 0  60 fps  walking   ` maps  [ ] next  V walk/fly  Hold Return hurry  F2 fullbright  T material  F6 export").font(.caption).id("E2")
+  Text("Exported to Documents/ArenaVM Exports/q3").foregroundStyle(.yellow).id("E3").ref("F-GEN-4.AC3")
+  Card {
+    VStack {
+      Spacer()
+      Text("The loaded map").foregroundStyle(.secondary)
+      Spacer()
+    }
+    .frame(height: 320)
+  }
+  .id("E1").ref("F-EF-1.C1")
+}
+.padding(12)

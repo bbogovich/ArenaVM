@@ -1,0 +1,13 @@
+// Saved games on the load and save screens
+Card("The game's Load or Save screen (frame drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 8) {
+    Text("New save: save003 (save screen only)").id("E2")
+    VStack(alignment: .leading, spacing: 8) {
+      Text("quick").bold().foregroundStyle(.yellow)
+      Text("auto")
+      Text("save002")
+      Text("save001")
+    }
+    .id("E1").ref("F-GEN-2.C1")
+  }
+}

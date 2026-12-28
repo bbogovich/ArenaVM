@@ -1,0 +1,9 @@
+// Additions to the Game Options screen
+Card("The game's Game Options screen (drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 8) {
+    Spacer()
+    Toggle("Developer overlay while Caps Lock is on", isOn: true).id("E1")
+    Toggle("Play the tricorder's puzzles (off: hold Use)", isOn: true).id("E2").ref("F-EF2-2.C2")
+  }
+  .frame(height: 160)
+}

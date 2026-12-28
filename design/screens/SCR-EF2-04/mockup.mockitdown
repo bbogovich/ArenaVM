@@ -1,0 +1,17 @@
+// ArenaVM's marks over the game in play
+VStack(spacing: 14) {
+  HStack { Text("Game saved").foregroundStyle(.yellow).id("E1"); Spacer() }
+  Card("Objectives") {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("[done] An objective").foregroundStyle(.green)
+      Text("An objective")
+      Text("[failed] An objective").foregroundStyle(.red)
+    }
+  }
+  .id("E2")
+  HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); Text("Scan description").foregroundStyle(.blue).id("E4") }
+  ProgressView(value: 0.4).id("E5")
+  Text("A spoken line, captioned while it plays.").id("E3")
+  Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")
+}
+.padding(16)
