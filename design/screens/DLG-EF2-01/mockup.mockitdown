@@ -1,0 +1,9 @@
+// Delete a saved game?
+Card("The game's own question, over the dimmed load or save screen (frame drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 12) {
+    Text("(the game's question)").id("E1")
+    Text("save002").bold().foregroundStyle(.yellow).id("E2")
+    Button("Delete").id("E3")
+    Button("Cancel").id("E4")
+  }
+}

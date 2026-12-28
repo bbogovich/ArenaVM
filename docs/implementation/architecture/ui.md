@@ -14,10 +14,7 @@ fonts, the string table, the HUD, the settings the menus change, and rebindable 
 
 Alice's menus are a separate, inherited system (`src/games/alice/menu.rs`, `src/games/alice/ui.rs`).
 
-**Items.** Realizes the menus and bindings of A-GEN-006; implements R-EF2-003 (C1, C3 to C5, C8 to C10); settings and bindings are M-GEN-002.
-
-**Known debt.** On the game's own menus the arrows move between buttons but Enter doesn't press one; the mouse and the
-controller's A do. The list of saves takes Enter (since issue #19).
+**Items.** Realizes the menus and bindings of A-GEN-006; implements R-EF2-003 (C1, C3 to C5, C8 to C19); settings and bindings are M-GEN-002.
 
 ## Architecture Overview
 
@@ -217,6 +214,8 @@ have. Used for every script, menu and string file.
 | `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
 | `main_menu`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menu loop outside a level |
 | `Rows` (`update`, `showing`, `at`, `said`), `Moves`; `Ui::rows`; `save_rows` | `rows.rs`; `ui.rs`; `viewer/saves.rs` | The list of saves: which row is current and which show, without a window; its state, begun again when a screen opens; drawing it and reading the controls, for the main menu and a level alike (since issue #19) |
+| `Ui::press`, `navigate`, `turn_page`, `save_list`, `asked_about`, `idle`, `on_button`, `to_buttons`; `SaveScreens` | `ui.rs`; `games/mod.rs` | Pressing the current button; nothing current on a screen just opened; which save screen is in front, its buttons and when they are greyed, by the names the game's profile gives (since issue #33) |
+| `Rows::ask`, `agree`, `dismiss`, `doomed`; `save_screen`, `delete_save` | `rows.rs`; `viewer/saves.rs` | Deleting a save: the question, the answer, and the name given once to be deleted (since issue #33) |
 | `Ui::placed`, `moved`, `Ui::scripted` | `ui.rs` | `mwc_setposition` places and the moves from them (since `5fd1a84`); screens a script opened, over which captions aren't drawn |
 
 ## API Reference

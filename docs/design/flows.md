@@ -27,7 +27,7 @@ flowchart TD
 
 ### FL-EF2-02 Saving and loading { #fl-ef2-02 }
 
-Use case [UC-EF2-02](use-cases.md#uc-ef2-02) · screens [SCR-EF2-03](screens.md#scr-ef2-03), [SCR-EF2-04](screens.md#scr-ef2-04)
+Use case [UC-EF2-02](use-cases.md#uc-ef2-02) · screens [SCR-EF2-03](screens.md#scr-ef2-03), [DLG-EF2-01](screens.md#dlg-ef2-01), [SCR-EF2-04](screens.md#scr-ef2-04)
 
 **Flow chart.**
 

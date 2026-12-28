@@ -13,9 +13,15 @@ VStack(alignment: .leading, spacing: 16) {
       }
       .id("E1").ref("F-GEN-2.C1")
       Text("Can't load auto: it can't be read").foregroundStyle(.orange).id("E4")
+      Button("Delete").id("E6")
+      Button("Load (on the save screen, Save)").id("E5").ref("F-GEN-2.C1")
     }
   }
   Card("The Load screen with no saves") {
-    Text("No saved games")
+    VStack(alignment: .leading, spacing: 8) {
+      Text("No saved games")
+      Text("Delete").foregroundStyle(.secondary)
+      Text("Load").foregroundStyle(.secondary)
+    }
   }
 }

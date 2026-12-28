@@ -294,7 +294,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `crate::render::save_capture` | `src/render.rs` | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer/level.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer/hud.rs`, `viewer/player.rs` | Spoken lines as text; the player's own pain and landing sounds |
-| `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer/saves.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
+| `write_save`, `capture`, `load_save`, `restore`, `save_screen`, `save_rows`, `delete_save` | `viewer/saves.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
 | `kept`, `keep_left`, `return_to` | `viewer/saves.rs`, `viewer/level.rs` | Levels left by a script level change, kept by map; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
 | `drive_save`, `ARENAVM_LOAD` | `viewer/player.rs`, `viewer/saves.rs`, `viewer/checks.rs` | A drive's `save` step, taken where saves are made; a save to start from (since `c0ccc52`) |
 | `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer/startup.rs`, `viewer/report.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |

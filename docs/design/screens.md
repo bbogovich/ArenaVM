@@ -1,5 +1,46 @@
 # Screens
 
+### DLG-EF2-01 Delete a saved game? { #dlg-ef2-01 }
+
+**Kind:** — · **Use cases:** [UC-EF2-02](use-cases.md#uc-ef2-02) · **Status:** draft
+
+**Purpose.** The game's own question before a save is deleted. It is asked for every save, `quick` and `auto` included.
+
+**Mockup.**
+
+```mockitdown
+// Delete a saved game?
+Card("The game's own question, over the dimmed load or save screen (frame drawn from its own data)") {
+  VStack(alignment: .leading, spacing: 12) {
+    Text("(the game's question)").id("E1")
+    Text("save002").bold().foregroundStyle(.yellow).id("E2")
+    Button("Delete").id("E3")
+    Button("Cancel").id("E4")
+  }
+}
+```
+
+**States.**
+
+- asking: no button is current until the arrows, Enter or the controller choose one, so the press that opened the question can't answer it
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| question | the game's own words | on the game's own screen for it, over the load or save screen, which is dimmed |
+| save's name | the save on the list's current row | under the question, in yellow; added by ArenaVM, as the game's screen doesn't say which save |
+| Delete button | the game's own | deletes that save |
+| Cancel button | the game's own | goes back to the list |
+
+**Entry and exit.**
+
+- entry: the Delete button of the load or save screen, with a save on the current row (SCR-EF2-03.E6)
+- Delete → the save's file, and what a write cut short left of it, are removed, and nothing else; the list is back without it
+- Delete, when the save can't be removed → the list is back, and says so (SCR-EF2-03.E4)
+- Cancel, Esc or B → the list is back on the same row, and nothing is deleted
+- Up and Down, or the controller, move between the buttons, and Enter or A presses the current one; or a click presses one
+
 ### DLG-GEN-01 Game folder chooser { #dlg-gen-01 }
 
 **Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01), [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** draft
@@ -102,7 +143,11 @@ Card("The game's Game Options screen (drawn from its own data)") {
 
 **Kind:** — · **Use cases:** [UC-EF2-02](use-cases.md#uc-ef2-02) · **Status:** draft
 
-**Purpose.** ArenaVM's own list on the game's frame; the game's thumbnails and descriptions are not filled.
+**Purpose.**
+
+ArenaVM's own list on the game's frame, worked by the game's own Load, Save and Delete buttons; the game's
+thumbnails and descriptions are not filled. A click only chooses, as in the game's own list, because the mouse has to
+cross other rows to reach the buttons. Saving over a save doesn't ask.
 
 **Mockup.**
 
@@ -122,10 +167,16 @@ VStack(alignment: .leading, spacing: 16) {
       }
       .id("E1").ref("F-GEN-2.C1")
       Text("Can't load auto: it can't be read").foregroundStyle(.orange).id("E4")
+      Button("Delete").id("E6")
+      Button("Load (on the save screen, Save)").id("E5").ref("F-GEN-2.C1")
     }
   }
   Card("The Load screen with no saves") {
-    Text("No saved games")
+    VStack(alignment: .leading, spacing: 8) {
+      Text("No saved games")
+      Text("Delete").foregroundStyle(.secondary)
+      Text("Load").foregroundStyle(.secondary)
+    }
   }
 }
 ```
@@ -134,7 +185,7 @@ VStack(alignment: .leading, spacing: 16) {
 
 - populated: one row is current, and yellow, whichever of the keyboard, the mouse and the controller is in use; the first row when the screen opens
 - empty: the load screen says "No saved games" where the first row would be, in the menu's letters
-- a pick failed: E4 shows, and the list stays open on the same row
+- a pick or a deletion failed: E4 shows, and the list stays open on the same row
 
 **Elements.**
 
@@ -143,15 +194,19 @@ VStack(alignment: .leading, spacing: 16) {
 | save list | the saves on this computer, newest first | twelve rows of names at a time on the game's load or save screen, the same from the main menu and in a level; a longer list scrolls |
 | new save row | the first unused `save001`, `save002`, … | on the save screen only, first in the list, as "New save: <name>" |
 | place in the list | which rows show, of how many | above the list, as "5 to 16 of 16", only when there are more than twelve |
-| message | why the save picked was not loaded | under the list, in orange, as "Can't load <name>: it can't be read" or "Can't load <name>: its level isn't in the game"; gone when the screen is opened again |
+| message | why the save picked was not loaded, or the save chosen not deleted | under the list, in orange, as "Can't load <name>: it can't be read" or "Can't load <name>: its level isn't in the game", or "Can't delete <name>:" and "it isn't there any more", "it isn't allowed" or "its file can't be removed"; gone when the screen is opened again |
+| Load or Save button | the game's own | on the load screen Load, on the save screen Save; acts on the current row; Load is grey and can't be reached when there are no saves |
+| Delete button | the game's own | on both screens; asks about the save on the current row (DLG-EF2-01); grey, and can't be reached, when there is none, as on the new save row |
 
 **Entry and exit.**
 
 - entry: the game's Load or Save screen, from the main menu or in a level
-- a click on a row, or Enter or the controller's A on the current row → load that save, or save under that name, replacing one of the same name without asking; the menus close
-- Up and Down, or the controller, move the current row, and go round from either end to the other; the mouse makes the row under it current when it moves
+- Enter or the controller's A on the current row, a double click on a row (two clicks within half a second), or the Load or Save button → load that save, or save under that name, replacing one of the same name without asking; the menus close
+- Up and Down, or the controller, move the current row, and go round from either end to the other; a click makes a row current, and passing over one doesn't, so the mouse can cross the list to the buttons
 - Esc or B → back
 - the list scrolls to keep the current row showing; the mouse wheel scrolls it a row at a time
+- Right → from the list to the screen's buttons, where the arrows move and Enter or A presses; Left → back to the list
+- Delete → DLG-EF2-01; once the save is deleted the list is back without it, and the row that takes its place is current
 
 ### SCR-EF2-04 ArenaVM's marks over the game in play { #scr-ef2-04 }
 

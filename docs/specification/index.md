@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.4.9
+spec_version: 0.4.10
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -194,6 +194,12 @@ The check sees what a save holds, what is drawn and what is solid. A kind of sta
 - A save MUST be chosen from the list with the keyboard, the mouse or the controller, and the list MUST show which row is current.
 - When there are no saves, the load screen MUST say so.
 - When the save chosen can't be read or its level isn't in the game, the game MUST say so on the load screen and MUST stay in the menu.
+- When Enter or the controller's A is pressed on a menu, the game MUST press the menu's current button, except while a key is being bound.
+- One press MUST NOT act on the menu it opens, nor in the level it leads to.
+- The load screen's Load button and the save screen's Save button MUST act on the list's current row.
+- When Delete is pressed on the load or save screen, the game MUST name the save on the current row and ask before deleting it.
+- When the player agrees, the game MUST delete that save with everything that belongs to it, and MUST NOT delete anything else or anything outside the saves folder.
+- When a save can't be deleted, the game MUST say so on the list and MUST stay in the menu.
 
 **Rationale.** It serves F-EF2-2. The menus are the game's own files; ArenaVM's additions are few. The video and audio pages are
 shown and change nothing. No default bindings come with the game's data, so the defaults are ArenaVM's choice.
@@ -203,6 +209,7 @@ shown and change nothing. No default bindings come with the game's data, so the 
 - A menu, control or setting of the game does nothing where the controls screen or a clause says it works.
 - A save made in a level can't be found and loaded from the main menu.
 - A binding or setting is lost on the next run, or a death leaves no way back to the last save.
+- A save is deleted without the player agreeing, or something other than the save they chose is.
 
 ---
 
@@ -525,6 +532,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.4.10 | 2026-12-28 | as built (#33): Enter presses the current button on every menu; the save screens' own Load, Save and Delete buttons act on the current row, and deleting asks first |
 | 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
 | 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |
 | 0.4.7 | 2026-12-28 | as built (#19): one list of saves for the main menu and a level, worked by keyboard too, scrolling, and saying when it is empty or a save can't be read |
@@ -541,6 +549,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.4.9 | 2026-12-28 | as built (#35): the package declares Elite Force II's data file, screen, entity class and animation names |
 | 0.4.8 | 2026-12-28 | As built (#34): the gate also checks shared code for names of one game's data |
 | 0.4.7 | 2026-12-28 | as built (#19): one list of saves for the main menu and a level, worked by keyboard too, scrolling, and saying when it is empty or a save can't be read |
 | 0.4.6 | 2026-12-28 | as built (#18): the game loop's steps are in src/arena/viewer/ |

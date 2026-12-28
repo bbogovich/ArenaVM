@@ -29,6 +29,10 @@ too.
   or the script showing the next page would never run (`Ui::scripted`).
 - ArenaVM adds Invert Look to the controls screen (sets `m_invert_pitch`, shared with Game
   Options' Invert Mouse) and a Caps Lock overlay checkbox to Game Options (`arenavm_overlay`).
+- Since issue #33 Enter presses the current button on every menu, as the controller's A does (`menu_pad`, `Ui::press`):
+  the one the keys are on, else the one under the mouse; with neither, the first button becomes current. A key being
+  bound takes the press instead (`Ui::capture`). A screen that opens has no current button (`Ui::turn_page`), so one press
+  can't work two screens, and the press that closes the menus is dropped in the level (`Input::suppress`).
 - Menu click and hover sounds play through `menu_sounds`, on the main menu too.
 - `RenderModel` widgets draw their TIKI model (the starfield and ship behind the menus, the
   player on the controls screen) since `07060d2`: [menu models](menu-models.md).
@@ -55,7 +59,7 @@ too.
 | `src/arena/ui.rs` | `Ui`, `Ui::load`, `menu`, `menu_files`, `push`, `run`, `draw`, `draw_model`, `loading_screen`, `draw_screen`, `Menu`, `Widget`, `parse`, `Settings`, `SETTING_DEFAULTS`, `game_text` |
 | `src/games/ef2/menus.rs` | `add_to_controls`, `add_to_game_options`, fonts and click sound, declared as `Rules::add_to_menu`, `fonts`, `click_sound` |
 | `src/arena/ui_model.rs` | `View`, `Shown`: models in `RenderModel` widgets |
-| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_rows` ([the list of saves](saves.md)), `MenuChoice`, `show_loading`; the words handed back, in `run` |
+| `src/arena/viewer/menus.rs`, `src/arena/viewer/saves.rs`, `src/arena/viewer/level.rs` | `main_menu`, `menu_pad`, `menu_sounds`, `save_screen` ([the list of saves](saves.md)), `MenuChoice`, `show_loading`; the words handed back, in `run` |
 
 ## Why
 
@@ -76,6 +80,7 @@ too.
 | `ARENAVM_MENU=gameoptions arenavm --data <discs> --map ent-training1` | Game Options open at start; the overlay checkbox is listed |
 | Change a setting, quit, start again | The setting is kept (`~/Library/Application Support/ArenaVM/ef2/settings.cfg`) |
 | Unit tests in `src/arena/ui.rs` | `a_screen_has_its_header_widgets_and_included_parts`, `a_button_keeps_its_commands_with_inner_quotes`, `the_string_table_gives_words_for_keys`, `menus_stack_commands_the_interface_owns_and_hand_back_the_rest`, `windows_quotes_become_plain`, `a_controller_moves_to_the_nearest_button_that_way` |
+| Unit tests in `src/arena/viewer/menus.rs` (since issue #33) | `enter_presses_the_current_button_of_a_menu`, `a_press_does_nothing_on_the_menu_it_opens` |
 
 Known gaps: video and audio settings show but do nothing; models in menus are drawn unlit; the
 save and load screens list saves in ArenaVM's own simple way, without the game's thumbnails; multimatch isn't

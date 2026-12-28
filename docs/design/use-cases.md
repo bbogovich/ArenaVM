@@ -37,7 +37,7 @@
 
 | Primary persona | Other actors | Release | Screens | Flow |
 |---|---|---|---|---|
-| All personas | — | — | [SCR-EF2-03](screens.md#scr-ef2-03), [SCR-EF2-04](screens.md#scr-ef2-04) | [FL-EF2-02](flows.md#fl-ef2-02) |
+| All personas | — | — | [SCR-EF2-03](screens.md#scr-ef2-03), [DLG-EF2-01](screens.md#dlg-ef2-01), [SCR-EF2-04](screens.md#scr-ef2-04) | [FL-EF2-02](flows.md#fl-ef2-02) |
 
 **Serves.** [F-GEN-2](../definition/index.md#f-gen-2-a-saved-game-goes-on-as-it-was)
 
@@ -55,6 +55,7 @@
 2. Or open Save from the game menu and pick a new save or one to replace (SCR-EF2-03).
 3. Or open Load from the game menu, or Load Game from the main menu, and pick a save (SCR-EF2-03).
 4. A notice says the game was saved (SCR-EF2-04).
+5. Or, on the load or save screen, choose a save, press Delete and agree to the question to be rid of it (SCR-EF2-03, DLG-EF2-01).
 
 **Alternatives and exceptions.**
 
@@ -63,6 +64,9 @@
 - **2a** writing fails → "Save failed: <reason>".
 - **3a** there are no saves → the load screen says "No saved games", and Esc or B goes back.
 - **3b** the save picked can't be read, or its level isn't in the game → the load screen says so under the list and stays open.
+- **5a** the player cancels, or presses Esc or B → nothing is deleted, and the list is back on the same save.
+- **5b** the save can't be deleted → the list says so under it and stays open.
+- **5c** there is no save to delete, as on "New save" → Delete is grey and does nothing.
 
 **Postconditions and record.** The save is in `~/Library/Application Support/ArenaVM/saves/<game>/`. An automatic save is also made at every level change.
 

@@ -10,8 +10,8 @@ Specification .. A requirement is **outdated** when the specification changed it
 |---|---|---|---|---|---|
 | R-EF2-001 | Weak levels are survivable | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-EF2-002 | Remaining Elite Force II gaps are closed | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
-| R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #32 |
-| R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-28 | #32 |
+| R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
+| R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-28 | #17 |
 
 ## Not started (5)
 
@@ -28,8 +28,8 @@ Specification .. A requirement is **outdated** when the specification changed it
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
-| R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.7 | 0.4.7 | 2026-12-28 | #19 |
-| R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #32 |
+| R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
+| R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #35 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-GEN-006 | Maps and models are exported | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |

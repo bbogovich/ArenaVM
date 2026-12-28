@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.4.10 | 2026-12-28 | `HOME` | As built (#33): Enter on every menu, the save screens' own buttons, and deleting a save |
 | 0.4.9 | 2026-12-28 | `HOME` | as built (#35): Elite Force II's names declared by its package |
 | 0.4.8 | 2026-12-28 | `HOME` | As built: the gate's name check (#34) |
 | 0.4.7 | 2026-12-28 | `HOME` | As built (#19): one list of saves for the main menu and a level, worked by keyboard, mouse and controller |
