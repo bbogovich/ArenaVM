@@ -5,7 +5,7 @@ use crate::bsp::{Bsp, Plane};
 use anyhow::{ensure, Result};
 #[cfg(test)]
 use macroquad::prelude::vec3;
-use macroquad::prelude::{Quat, Vec3};
+use macroquad::prelude::{Quat, Vec2, Vec3};
 
 pub const SKIN: f32 = 0.03125;
 /// Half the player's body in Alice; `player_body` is the running game's.
@@ -157,6 +157,26 @@ struct Hull {
     shots_pass: bool,
     /// A piece of a curve, whose first plane is its back: it stops only what comes at its front.
     one_sided: bool,
+    /// A curve's piece keeps its corners, for a body that is round: see `past_corner`.
+    corners: Vec<Vec3>,
+}
+/// The convex outline of `points`, counter-clockwise.
+fn outline(mut points: Vec<Vec2>) -> Vec<Vec2> {
+    points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    let mut around: Vec<Vec2> = Vec::new();
+    for back in [false, true] {
+        let kept = around.len();
+        let mut add = |p: Vec2| {
+            while around.len() >= kept + 2 && (around[around.len() - 1] - around[around.len() - 2]).perp_dot(p - around[around.len() - 1]) <= 0. {
+                around.pop();
+            }
+            around.push(p);
+        };
+        if back { points.iter().rev().for_each(|&p| add(p)) } else { points.iter().for_each(|&p| add(p)) }
+        // Each half ends where the other begins.
+        around.pop();
+    }
+    around
 }
 impl Hull {
     /// Exact convex-volume membership, the same test `World::liquid_at` applies to static liquids.
@@ -170,6 +190,31 @@ impl Hull {
     }
 }
 impl Hull {
+    /// The side of a curve's piece that faces a body round from above, `radius` wide and more than
+    /// `slack` clear of it. Its planes, moved out by that radius, meet in points further off than
+    /// that: past a square corner by nearly half as much again. A brush keeps its own sides, bevels
+    /// and all: levels are built to them (m7l2b's broken floor lets a player fall past its ledges).
+    fn past_corner(&self, middle: Vec3, radius: f32, slack: f32) -> Option<Plane> {
+        if self.corners.is_empty() {
+            return None;
+        }
+        let seen = outline(self.corners.iter().map(|c| c.truncate()).collect());
+        let at = middle.truncate();
+        let mut nearest: Option<(f32, Vec2)> = None;
+        let mut outside = false;
+        for (i, &a) in seen.iter().enumerate() {
+            let along = seen[(i + 1) % seen.len()] - a;
+            outside |= along.perp_dot(at - a) < 0.;
+            let point = a + along * ((at - a).dot(along) / along.length_squared()).clamp(0., 1.);
+            let distance = point.distance(at);
+            if nearest.is_none_or(|(d, _)| distance < d) {
+                nearest = Some((distance, point));
+            }
+        }
+        let (distance, point) = nearest.filter(|(d, _)| outside && *d > radius + slack)?;
+        let normal = ((at - point) / distance).extend(0.);
+        Some(Plane { normal, distance: normal.truncate().dot(point) })
+    }
     /// Box sweeps also need world-axis and edge/axis separating planes. Rotating
     /// the BSP's precomputed bevels alone leaves phantom solid corners outside
     /// the model bounds, so a downward trace can report start-solid at clear feet.
@@ -193,7 +238,8 @@ impl Hull {
             bounds.min = bounds.min.min(at);
             bounds.max = bounds.max.max(at);
         }
-        Self { planes, bounds, shots_pass: self.shots_pass, one_sided: self.one_sided }
+        let corners = self.corners.iter().map(|c| origin + rotation * (*c - pivot)).collect();
+        Self { planes, bounds, shots_pass: self.shots_pass, one_sided: self.one_sided, corners }
     }
     fn transformed(source: &[Plane], origin: Vec3, rotation: Quat) -> Result<Self> {
         let mut vertices = Vec::<Vec3>::new();
@@ -281,6 +327,7 @@ impl Hull {
             },
             shots_pass: false,
             one_sided: false,
+            corners: Vec::new(),
         })
     }
 }
@@ -551,6 +598,7 @@ impl Collider {
             // A curve's first plane is its back.
             h.planes[0].normal.dot(by) < -0.01 * by.length()
                 && h.planes.iter().all(|p| p.normal.dot(middle) - p.distance - size.reach(p.normal) < 0.)
+                && size.round.is_none_or(|r| h.past_corner(middle, r, 0.).is_none())
         })
     }
     /// Small contact correction for opt-in rotating pushers. Their passenger's
@@ -760,6 +808,7 @@ impl World {
                 bounds: Bounds { min, max },
                 shots_pass: false,
                 one_sided: false,
+                corners: Vec::new(),
             };
             if contents & LIQUID_MASK != 0 {
                 liquids.push((contents & LIQUID_MASK, hull.clone()));
@@ -784,12 +833,10 @@ impl World {
             }
             let (v, i) = map.triangulate(surface);
             for t in i.chunks_exact(3) {
-                if let Some(hull) = triangle_hull(
-                    v[t[0] as usize].position,
-                    v[t[1] as usize].position,
-                    v[t[2] as usize].position,
-                ) {
-                    hulls.push(Hull { one_sided: surface.kind == 2 && !rules.curves_two_sided, ..hull });
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| v[i as usize].position);
+                let hull = if surface.kind == 2 { curve_hull(a, b, c, rules) } else { triangle_hull(a, b, c) };
+                if let Some(hull) = hull {
+                    hulls.push(hull);
                     clip_only.push(shader.contents & 1 == 0);
                     blocks.push(shader.contents & mask);
                 }
@@ -1183,6 +1230,7 @@ impl World {
                     bounds: Bounds { min, max },
                     shots_pass: false,
                     one_sided: false,
+                    corners: Vec::new(),
                 }
             })
             .collect::<Vec<_>>();
@@ -1237,16 +1285,24 @@ impl World {
     }
 }
 
-/// `graze` is `Rules::graze`.
-fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: f32, result: &mut Trace) {
-    let size = size.into();
+/// What a sweep meets of one hull.
+enum Met {
+    Nothing,
+    /// The hull's back, which lets it through.
+    Back,
+    /// It starts inside, and may end outside.
+    Inside { ends_out: bool },
+    At { fraction: f32, normal: Vec3 },
+}
+/// `graze` is `Rules::graze`; `more` are planes that bound the hull besides its own.
+fn meet_hull(hull: &Hull, more: &[Plane], start: Vec3, end: Vec3, size: Size, graze: f32) -> Met {
     let mut enter = f32::NEG_INFINITY;
     let mut leave = 1.0f32;
     let mut normal = Vec3::ZERO;
     let mut through_back = false;
     let mut starts_out = false;
     let mut ends_out = false;
-    for (side, p) in hull.planes.iter().enumerate() {
+    for (side, p) in hull.planes.iter().chain(more).enumerate() {
         let expanded = p.distance + size.reach(p.normal);
         let a = p.normal.dot(start) - expanded;
         let b = p.normal.dot(end) - expanded;
@@ -1257,7 +1313,7 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: 
         // outside it, misses the hull too: clipping it would stop the move dead at the start
         // (as it does in a game with `Rules::grazing_stops`).
         if a >= 0. && (b >= a || (b >= 0. && a - b < graze)) {
-            return;
+            return Met::Nothing;
         }
         if a < 0. && b < 0. {
             continue;
@@ -1273,25 +1329,60 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: 
             leave = leave.min((a + SKIN) / (a - b));
         }
         if enter > leave {
-            return;
+            return Met::Nothing;
         }
     }
-    // As Quake 3's patches: whoever came through the back of a curve moves on out of it, and only a
-    // test in place finds them in it.
-    if through_back || (!starts_out && hull.one_sided && start != end) {
-        return;
+    if through_back {
+        Met::Back
+    } else if !starts_out {
+        Met::Inside { ends_out }
+    } else if enter.is_finite() && enter < leave {
+        Met::At { fraction: enter, normal }
+    } else {
+        Met::Nothing
     }
-    if !starts_out {
-        result.start_solid = true;
-        if !ends_out {
-            result.all_solid = true;
-            result.fraction = 0.;
+}
+/// `graze` is `Rules::graze`.
+fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: f32, result: &mut Trace) {
+    /// Each finds the corner more closely: a sweep past one turns the side that faces it.
+    const TRIES: usize = 8;
+    let size = size.into();
+    let mut met = meet_hull(hull, &[], start, end, size, graze);
+    if let Some(radius) = size.round {
+        let mut sides = [Plane { normal: Vec3::ZERO, distance: 0. }; TRIES];
+        for tries in 0..TRIES {
+            let (at, slack) = match met {
+                Met::Inside { .. } => (start, 0.),
+                Met::At { fraction, .. } if fraction < result.fraction => (start.lerp(end, fraction.max(0.)), SKIN + 0.01),
+                _ => break,
+            };
+            let Some(side) = hull.past_corner(at, radius, slack) else { break };
+            // Whoever is behind a curve comes out past its edges as through its back.
+            if hull.one_sided && matches!(met, Met::Inside { .. }) && start != end && side.normal.dot(hull.planes[0].normal) > 1e-3 {
+                break;
+            }
+            sides[tries] = side;
+            met = meet_hull(hull, &sides[..=tries], start, end, size, graze);
         }
-        return;
     }
-    if enter.is_finite() && enter < leave && enter < result.fraction {
-        result.fraction = enter.max(0.);
-        result.normal = normal;
+    match met {
+        Met::Nothing | Met::Back => {}
+        // As Quake 3's patches: whoever came through the back of a curve moves on out of it, and
+        // only a test in place finds them in it.
+        Met::Inside { .. } if hull.one_sided && start != end => {}
+        Met::Inside { ends_out } => {
+            result.start_solid = true;
+            if !ends_out {
+                result.all_solid = true;
+                result.fraction = 0.;
+            }
+        }
+        Met::At { fraction, normal } => {
+            if fraction < result.fraction {
+                result.fraction = fraction.max(0.);
+                result.normal = normal;
+            }
+        }
     }
 }
 
@@ -1300,8 +1391,13 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: 
 /// A triangle of a curve, wound as `Bsp::triangulate` gives it. Quake 3 collides with a curve's front
 /// alone, the side its normals are on: m8l2b's end lift stands in a ring of clip that lets riders in
 /// and keeps them there. A game can have them stop both sides (`Rules::curves_two_sided`).
+/// Half of what a triangle is given to be solid.
+const CURVE_THICKNESS: f32 = 0.125;
 fn curve_hull(a: Vec3, b: Vec3, c: Vec3, rules: &Rules) -> Option<Hull> {
-    triangle_hull(a, b, c).map(|h| Hull { one_sided: !rules.curves_two_sided, ..h })
+    let hull = triangle_hull(a, b, c)?;
+    let through = hull.planes[0].normal * CURVE_THICKNESS;
+    let corners = [a, b, c].iter().flat_map(|p| [*p + through, *p - through]).collect();
+    Some(Hull { one_sided: !rules.curves_two_sided, corners, ..hull })
 }
 fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
     let cross = (b - a).cross(c - a);
@@ -1309,7 +1405,7 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
         return None;
     }
     let n = cross.normalize();
-    let thickness = 0.125;
+    let thickness = CURVE_THICKNESS;
     let points = [
         a + n * thickness,
         b + n * thickness,
@@ -1356,6 +1452,7 @@ fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
         bounds: Bounds { min, max },
         shots_pass: false,
         one_sided: false,
+        corners: Vec::new(),
     })
 }
 
@@ -1458,7 +1555,7 @@ mod tests {
     fn a_move_along_a_face_rounding_brings_closer_is_not_stopped() {
         // A floor tilted a little, as m4l1a's catwalk grates are, and a body resting on it.
         let n = vec3(0., 0.0712, 0.9975).normalize();
-        let hull = Hull { shots_pass: false, one_sided: false, planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
+        let hull = Hull { shots_pass: false, one_sided: false, corners: Vec::new(), planes: vec![Plane { normal: n, distance: 0. }, Plane { normal: -Vec3::Z, distance: 100. }], bounds: Bounds { min: Vec3::splat(-1000.), max: Vec3::new(1000., 1000., 10.) } };
         let half = Vec3::new(15., 15., 28.);
         let rest = n.abs().dot(half) / n.z + 0.02;
         let start = Vec3::new(0., 0., rest);
@@ -1844,6 +1941,7 @@ mod tests {
                 bounds: Bounds { min: Vec3::splat(-300.), max: Vec3::splat(300.) },
                 shots_pass: false,
                 one_sided: false,
+                corners: Vec::new(),
             }
         };
         let gap = Collider::from_hulls(vec![post(1.), post(-1.)]);
@@ -1854,6 +1952,83 @@ mod tests {
         // As wide as before against a wall that faces along an axis, and as tall.
         let round = Size { half, round: Some(22.) };
         assert_eq!((round.reach(Vec3::X), round.reach(Vec3::Z)), (22., 48.));
+    }
+    /// Moves a round body `by` as `movement::slide` does, and gives where it ends.
+    fn walk_round(shape: &Collider, mut at: Vec3, by: Vec3) -> Vec3 {
+        let mut left = by;
+        let mut normals = Vec::new();
+        for _ in 0..5 {
+            let t = shape.trace(at, at + left, Size { half: vec3(22., 22., 48.), round: Some(22.) });
+            assert!(!t.start_solid, "in it at {at}");
+            at += left * t.fraction;
+            if t.fraction >= 1. {
+                break;
+            }
+            normals.push(t.normal);
+            left = crate::movement::constrain(left * (1. - t.fraction), &normals);
+        }
+        at
+    }
+    /// The pipe beside the way out of m1l1c's tunnel: a bend, then a straight length. Its flat end
+    /// facets stood 22 out along the axes, further than a round body reaches past a corner, and with
+    /// the bend's own face held a player who touched neither end.
+    #[test]
+    fn a_round_body_walks_along_a_pipe_past_its_bend() {
+        let line = [(1791.4, -101.), (1797.7, -92.), (1799.9, -80.), (1799.9, -41.)];
+        let pieces = line.windows(2).flat_map(|w| {
+            let at = |(x, y): (f32, f32), z: f32| vec3(x, y, z);
+            let (a, b, c, d) = (at(w[0], -178.), at(w[1], -178.), at(w[0], -164.), at(w[1], -164.));
+            [curve_hull(a, c, b, &Rules::NONE), curve_hull(b, c, d, &Rules::NONE)]
+        });
+        let pipe = Collider { graze: Rules::NONE.graze(), ..Collider::from_hulls(pieces.map(Option::unwrap).collect()) };
+        for from in [1806., 1812., 1816., 1819., 1822., 1826.] {
+            for to in [1800., 1810., 1820.] {
+                let mut at = vec3(from, -140., -144.);
+                for _ in 0..80 {
+                    let way = vec3(to, -20., at.z) - at;
+                    at = walk_round(&pipe, at, way.normalize() * 2.5);
+                }
+                assert!(at.y > -45., "from {from} towards {to}, caught at {at}");
+            }
+        }
+        // It is still as solid as it is drawn: nobody ends nearer than they are wide.
+        let end = walk_round(&pipe, vec3(1850., -60., -144.), vec3(-100., 0., 0.));
+        assert!((end.x - 1822.).abs() < 0.3, "{end}");
+    }
+    /// A curve's corner keeps a round body as far off as it is wide, whichever way it comes. A brush
+    /// keeps its own sides, and a box meets both as before.
+    #[test]
+    fn a_round_body_meets_a_curves_corner_where_it_reaches_it() {
+        let round = Size { half: vec3(22., 22., 48.), round: Some(22.) };
+        let (from, to) = (vec3(60., -60., 0.), Vec3::ZERO);
+        let meets = |shape: &Collider, size: Size| from.lerp(to, shape.trace(from, to, size).fraction);
+        let curve = Collider::from_hulls(vec![curve_facing_east()]);
+        let met = meets(&curve, round);
+        assert!((met.truncate().length() - 22.).abs() < 0.3, "{met}");
+        let normal = curve.trace(from, to, round).normal;
+        assert!(normal.distance(vec3(1., -1., 0.).normalize()) < 0.02, "{normal}");
+        let square = meets(&curve, round.half.into());
+        assert!((square.x - 22.).abs() < 0.3, "{square}");
+        // Clear of the corner, though in the square round it: free to stand and to fall by.
+        let beside = vec3(17., -17., 0.);
+        assert!(!curve.touches(beside, beside, round) && curve.touches(beside, beside, round.half));
+        assert!(!curve.touches(beside, beside - Vec3::Z * 200., round));
+        let brush = Collider::box_bounds(vec3(-50., 0., -50.), vec3(0., 50., 50.));
+        assert!((meets(&brush, round).x - 22.).abs() < 0.1 && brush.touches(beside, beside, round));
+    }
+    /// A curve's piece on x = 0, from y = 0 northward.
+    fn curve_facing_east() -> Hull {
+        let (a, b, c) = (vec3(0., 0., -100.), vec3(0., 40., -100.), vec3(0., 0., 300.));
+        [curve_hull(a, b, c, &Rules::NONE), curve_hull(a, c, b, &Rules::NONE)].into_iter().flatten().find(|h| h.planes[0].normal.x < 0.).unwrap()
+    }
+    /// A curve still lets out whoever is behind it, and holds whoever is in front, at its edges too.
+    #[test]
+    fn a_round_body_beside_a_curves_edge_is_in_front_of_it_or_behind() {
+        let round = Size { half: vec3(22., 22., 48.), round: Some(22.) };
+        let curve = Collider::from_hulls(vec![curve_facing_east()]);
+        let (front, behind) = (vec3(17., -17., 0.), vec3(-17., -17., 0.));
+        assert!(curve.trace(front, front + vec3(-10., 10., 0.), round).fraction < 1.);
+        assert_eq!(curve.trace(behind, behind + vec3(40., 40., 0.), round).fraction, 1.);
     }
 }
 

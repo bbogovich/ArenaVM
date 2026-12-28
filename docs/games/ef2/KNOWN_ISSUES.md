@@ -247,6 +247,10 @@ Each level note has its own status section with what its staged check showed.
   and right themselves, and `func_sinkobject` platforms (m11l1a) sink faster the longer the player stands on them.
   Both stood still. How they move is read from gamex86.dll (`script/platforms.rs`). Assumed: only the player's weight
   counts, and a sinking platform is pushed 60 times a second, as the original pushes it once per player move.
+- Fixed (28 December 2026): the player stopped dead beside a pipe out of their reach, and could stay stuck, as on the way
+  out of m1l1c's tunnel (issue #37). The player is round, but a curve's pieces were measured with planes made for a box,
+  which stand up to 9 units further out at a corner; between two of them, where a pipe bends, no way was left to go.
+  Brushes keep those planes: without them, most drops through m7l2b's broken floor ended on a ledge halfway down.
 - Fixed (December 2026): a platform going down no longer takes the player into rock beside it, where they stuck fast.
 - Two recorded routes meant for a player who can die don't get through reliably: `m4l1a` (the lurkers that burst
   beside the player, its steam vents, the chewers' explosions and its air running out) and `m1l3` (the boss). Both end

@@ -102,6 +102,7 @@ impl Convex {
             },
             shots_pass: false,
             one_sided: false,
+            corners: Vec::new(),
         }
     }
 }
