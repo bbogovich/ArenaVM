@@ -14,6 +14,7 @@ pub mod remains;
 pub mod savestate;
 pub mod talk;
 pub mod brain;
+mod commands;
 pub mod lang;
 pub mod vm;
 pub mod vehicle;

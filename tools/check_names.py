@@ -35,10 +35,9 @@ ALLOWED = {
     "src/arena/script/arsenal.rs": {"bullet": "a value of a weapon file's firetype key"},
     "src/arena/script/mod.rs": {"main": "the script function a map's scripts start at"},
     "src/arena/script/weather.rs": {"emitter": "a keyword of the emitter script"},
-    "src/arena/script/world.rs": {
-        "null": "the script language's word for nothing",
-        "branchdialog": "a script command, and the word that opens a block of the choice file format",
-    },
+    "src/arena/script/commands/sound.rs": {"branchdialog": "a script command"},
+    "src/arena/script/commands/triggers.rs": {"null": "the script language's word for nothing"},
+    "src/arena/script/world.rs": {"branchdialog": "the word that opens a block of the choice file format"},
     "src/arena/ui.rs": {"null": "the menu language's word for nothing"},
     "src/arena/viewer/menus.rs": {"main": "the menu every such viewer asks for first", "quit": "a menu command word"},
 }

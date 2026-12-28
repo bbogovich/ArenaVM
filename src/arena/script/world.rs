@@ -3,12 +3,12 @@
 //! later phases (actor AI, weapons, objectives) are accepted and counted, so a level keeps
 //! running and the check shows what remains.
 use super::lang::Value;
-use super::vm::{float, text, vector, Host, Reply, Wake};
-use crate::assets::Assets;
+use super::vm::{float, text, vector};
+pub use super::commands::Binding;
 use crate::bsp::Bsp;
 use crate::collision::Collider;
 use macroquad::prelude::*;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 /// Batch id for a placed model a script can reach, above any inline model number.
 pub const PLACED_BASE: usize = 1_000_000;
@@ -187,15 +187,15 @@ pub(super) struct Beam {
 /// A thing on a path (`followpath ( path , options… )`, gamex86.dll `0x102e5c10`).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Following {
-    rig: CameraRig,
-    turning: Turning,
+    pub(super) rig: CameraRig,
+    pub(super) turning: Turning,
     /// `loop`: from the last node back to the first, for good.
-    round: bool,
+    pub(super) round: bool,
 }
 
 /// How a thing on a path turns (each frame, `0x102e6394`).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-enum Turning {
+pub(super) enum Turning {
     /// As the path's nodes are turned.
     Path,
     /// `normalangles`: to face the way it goes, upright.
@@ -207,17 +207,17 @@ enum Turning {
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CameraRig {
     /// The entity whose `path` it is on: for one circling something, the camera itself.
-    path: usize,
+    pub(super) path: usize,
     /// How far along (`sample`).
-    at: f32,
+    pub(super) at: f32,
     /// How many of the path's nodes it has reached.
-    passed: usize,
+    pub(super) passed: usize,
     /// `orbit`: what it circles. Its path is then a ring round that, wherever it goes.
-    about: Option<usize>,
+    pub(super) about: Option<usize>,
 }
 
 impl CameraRig {
-    fn new(path: usize) -> CameraRig {
+    pub(super) fn new(path: usize) -> CameraRig {
         CameraRig { path, at: PATH_START, passed: 0, about: None }
     }
     /// Along by `dt` seconds, at `pace` times the speed its nodes give.
@@ -273,8 +273,8 @@ pub(super) const MOVE_TYPE: &str = "$movetype";
 /// A point that draws the player along, alone or as part of a path, and the key that says it
 /// works. Every new one has it (`World::add`). One in a save from before December 2026 doesn't,
 /// and stays off until a script sets it: that save's level had turned it off to no effect.
-const GRAVITY_POINT: &str = "info_grav_pathnode";
-const ACTIVE: &str = "$active";
+pub(super) const GRAVITY_POINT: &str = "info_grav_pathnode";
+pub(super) const ACTIVE: &str = "$active";
 
 /// What a push trigger does to whoever stands in it (`World::push_at`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -315,16 +315,16 @@ pub struct World {
     pub sky: super::weather::Sky,
     /// The player's gravity from `$world.physicsvar("gravity", n)`; none is the game's own (800).
     pub gravity: Option<f32>,
-    by_name: BTreeMap<String, Vec<usize>>,
+    pub(super) by_name: BTreeMap<String, Vec<usize>>,
     pub player: usize,
-    cam_object: usize,
+    pub(super) cam_object: usize,
     pub(super) world_object: usize,
     pub time: f32,
     pub frozen: bool,
     pub cinematic: bool,
     /// The thread a script gave to run if the player skips the scene (`skipthread`).
     pub skip_thread: String,
-    active_camera: Option<usize>,
+    pub(super) active_camera: Option<usize>,
     pub(super) letterbox: (f32, f32, f32, f32),
     pub(super) fade: Option<Fade>,
     pub events: Vec<Event>,
@@ -350,7 +350,7 @@ pub struct World {
     /// A context every character is asked for a remark in, at the next tick.
     pub(crate) remark_for_all: Option<&'static str>,
     /// The entities a fire is passing through just now, to stop a chain that loops.
-    firing: Vec<usize>,
+    pub(super) firing: Vec<usize>,
     /// Variables a script set by name. Those named `game.` last the whole game: they travel to
     /// the next level and into saves. The rest (`level.` or no prefix) belong to this level.
     pub(super) level_vars: BTreeMap<String, Value>,
@@ -555,35 +555,6 @@ pub fn parse_branches(text: &str) -> BTreeMap<String, Branch> {
     out
 }
 
-/// A branch dialog by name, from whichever `dialog/*.blg` defines it: visits to a deck share the
-/// deck's file, so the level's own name isn't enough.
-fn find_branch(assets: &mut Assets, name: &str) -> Option<Branch> {
-    let key = name.to_ascii_lowercase();
-    let files = assets.names().filter(|n| n.starts_with("dialog/") && n.ends_with(".blg")).map(str::to_owned).collect::<Vec<_>>();
-    files.into_iter().find_map(|file| {
-        let text = String::from_utf8_lossy(&assets.read(&file).ok()?).into_owned();
-        parse_branches(&text).remove(&key)
-    })
-}
-
-/// Commands that belong to later phases. Scripts expect them to succeed.
-const LATER: &[&str] = &[
-    // Actors: Phase 6.
-    "follow_actor", "attack", "aggressive", "immortal",
-    "followpath",
-    "setactorflag", "archetype",
-    "immobilize", "health", "gethealth", "pushable",
-    "fuzzyengine", "maxdist", "enablepain", "disablepain",
-    // Player, weapons, objectives and menus: Phase 7.
-    "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
-    "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
-    "allowmusicducking", "dontsaveorientation", "spawneffectname",
-    "surface", "rendereffects",
-    "entity_fade_dist", "contents", "pushable", "model",
-    "flags", "farplane", "farplane_color", "weather", "wind_direction", "wind_intensity", "playerviewangles", "physicsvar", "useentity", "watercolor", "dialog", "stopdialog", "alias",
-    "precache", "cache", "force_music", "setplayerusable",
-];
-
 impl World {
     /// The variables a script name belongs to, and its key there: `game.` names are kept for the
     /// whole game, `level.` names and bare names for this level. Names are case-insensitive.
@@ -679,7 +650,7 @@ impl Ent {
     pub fn required(&self) -> Vec<String> {
         self.key("requiredentity").map_or(Vec::new(), |v| v.split_whitespace().map(|n| n.trim_start_matches('$').to_ascii_lowercase()).collect())
     }
-    fn require(&mut self, name: &str) {
+    pub(super) fn require(&mut self, name: &str) {
         let mut list = self.required();
         let name = name.trim().trim_start_matches('$').to_ascii_lowercase();
         if !name.is_empty() && !list.contains(&name) {
@@ -796,7 +767,7 @@ impl World {
         };
         self.add(ent);
     }
-    fn add(&mut self, mut ent: Ent) -> usize {
+    pub(super) fn add(&mut self, mut ent: Ent) -> usize {
         let id = self.ents.len();
         if ent.class == GRAVITY_POINT {
             ent.keys.entry(ACTIVE.into()).or_insert_with(|| "1".into());
@@ -815,7 +786,7 @@ impl World {
     pub fn trigger_on(&self, name: &str) -> Option<bool> {
         self.lookup(name).map(|id| self.ents[id].triggerable)
     }
-    fn lookup(&self, name: &str) -> Option<usize> {
+    pub(super) fn lookup(&self, name: &str) -> Option<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
     }
@@ -1021,7 +992,7 @@ impl World {
     }
 
     /// A point of a gravity path and those it leads to.
-    fn gravity_chain(&self, head: usize) -> Vec<usize> {
+    pub(super) fn gravity_chain(&self, head: usize) -> Vec<usize> {
         let mut chain = vec![head];
         while let Some(next) = self.ents[chain[chain.len() - 1]].key("target").filter(|t| !t.is_empty()).and_then(|t| self.lookup(t)) {
             if self.ents[next].class != GRAVITY_POINT || chain.contains(&next) {
@@ -1674,7 +1645,7 @@ impl World {
     /// How long a puzzle has to be held to be solved, if holding is all it asks. `becomeModBarInSkill`
     /// makes that so up to a skill, for 2 seconds if it had no time (gamex86.dll `0x102d4b7c`):
     /// m7l1b's script puts up no screen on Easy.
-    fn held_for(&self, id: usize) -> Option<f32> {
+    pub(super) fn held_for(&self, id: usize) -> Option<f32> {
         let number = |key: &str| self.ents[id].key(key).and_then(|t| t.trim().parse::<f32>().ok());
         let easy = number("becomemodbarinskill").is_some_and(|s| self.skill <= s);
         number("puzzleobject_timetouse").filter(|t| *t > 0.).or(easy.then_some(2.))
@@ -2076,7 +2047,7 @@ impl World {
     pub fn busy(&self, id: usize) -> bool {
         self.ents.get(id).is_some_and(|e| e.motion.is_some() || e.pending.is_some() || e.follow.is_some_and(|f| !f.round) || super::acting::busy(e))
     }
-    fn take_pending(&mut self, id: usize) -> &mut (Vec3, Vec3) {
+    pub(super) fn take_pending(&mut self, id: usize) -> &mut (Vec3, Vec3) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Vec3::ZERO))
     }
     /// The player skips the scene: its script's skip thread runs, once. False when there is
@@ -2110,7 +2081,11 @@ impl World {
         self.lookup(name)
     }
     pub(super) fn entity_arg(&self, value: Option<&Value>) -> Option<usize> {
-        entity_arg(self, value)
+        match value {
+            Some(Value::Entity(e)) => Some(*e),
+            Some(Value::Str(s)) => self.lookup(s),
+            _ => None,
+        }
     }
     pub(super) fn set_fade(&mut self, fade: Option<Fade>) {
         self.fade = fade;
@@ -2121,7 +2096,7 @@ impl World {
 }
 
 /// Where a path starts for `sample`.
-const PATH_START: f32 = -2.;
+pub(super) const PATH_START: f32 = -2.;
 
 /// Position, angles and speed along a path, `at` steps from its third node: a cubic B-spline
 /// (gamex86.dll `0x1018b204`), which bends towards its nodes without going through them. Each step
@@ -2151,7 +2126,7 @@ fn sample(nodes: &[PathNode], at: f32, round: bool) -> (Vec3, Vec3, f32) {
 /// The nodes of a `.cam` file: one `spawn SplinePath` line each, already in order. Each is an
 /// entity of its own, chained by `target`, so scripts can turn, move and remove a path node by
 /// node (`globalCineFX_CameraPathRotate`).
-fn parse_camera_path(text: &str) -> Vec<Ent> {
+pub(super) fn parse_camera_path(text: &str) -> Vec<Ent> {
     let mut nodes = Vec::new();
     for line in text.lines() {
         if !line.trim_start().starts_with("spawn SplinePath") {
@@ -2224,15 +2199,9 @@ pub fn sound_path(path: &str) -> String {
     path.strip_prefix("localization/").map(str::to_owned).unwrap_or(path)
 }
 
-/// `world` for the length of one script step, with the game data at hand.
-pub struct Binding<'a> {
-    pub world: &'a mut World,
-    pub assets: &'a mut Assets,
-}
-
 /// A rotation with pitch, yaw and roll (degrees) added to its angles, as a script's `rotateX`,
 /// `rotateY` and `rotateZ` moves change an entity's `angles`.
-fn turned_by(rotation: Quat, by: Vec3) -> Quat {
+pub(super) fn turned_by(rotation: Quat, by: Vec3) -> Quat {
     if by == Vec3::ZERO {
         return rotation;
     }
@@ -2240,25 +2209,6 @@ fn turned_by(rotation: Quat, by: Vec3) -> Quat {
     Quat::from_rotation_z(yaw + by.y.to_radians()) * Quat::from_rotation_y(pitch + by.x.to_radians()) * Quat::from_rotation_x(roll + by.z.to_radians())
 }
 
-/// A rotation as a script reads it with `getAngles`: pitch, yaw and roll in degrees from 0 to
-/// 360. Scripts rely on the range: m4l1a's falling brace turns until its roll is below 350.
-fn script_angles(rotation: Quat) -> Vec3 {
-    let (z, y, x) = rotation.to_euler(EulerRot::ZYX);
-    let wrap = |r: f32| {
-        let d = r.to_degrees().rem_euclid(360.);
-        if d >= 359.9995 { 0. } else { d }
-    };
-    vec3(wrap(y), wrap(z), wrap(x))
-}
-
-/// Forward, right and up for pitch-yaw-roll angles, in the engine's Z-up convention.
-fn angle_vectors(angles: Vec3) -> (Vec3, Vec3, Vec3) {
-    rotation_vectors(
-        Quat::from_rotation_z(angles.y.to_radians())
-            * Quat::from_rotation_y(angles.x.to_radians())
-            * Quat::from_rotation_x(angles.z.to_radians()),
-    )
-}
 /// An entity's `angles` (pitch yaw roll) or `angle` (yaw) key as a rotation.
 pub(super) fn map_angles(e: &BTreeMap<String, String>) -> Quat {
     let angles = match (e.get("angles").and_then(|s| crate::bsp::vector(s)), e.get("angle").and_then(|s| s.trim().parse::<f32>().ok())) {
@@ -2274,297 +2224,10 @@ pub(super) fn turn(angles: Vec3) -> Quat {
     Quat::from_rotation_z(angles.y.to_radians()) * Quat::from_rotation_y(angles.x.to_radians()) * Quat::from_rotation_x(angles.z.to_radians())
 }
 
-fn rotation_vectors(rotation: Quat) -> (Vec3, Vec3, Vec3) {
-    (rotation * Vec3::X, rotation * -Vec3::Y, rotation * Vec3::Z)
-}
-
-fn entity_arg(world: &World, value: Option<&Value>) -> Option<usize> {
-    match value {
-        Some(Value::Entity(e)) => Some(*e),
-        Some(Value::Str(s)) => world.lookup(s),
-        _ => None,
-    }
-}
-
-impl Host for Binding<'_> {
-    fn named(&mut self, name: &str) -> Value {
-        self.world.lookup(name).map_or(Value::Null, Value::Entity)
-    }
-    fn waiting(&self, wake: &Wake) -> bool {
-        match wake {
-            Wake::Entity(id) => self.world.busy(*id),
-            Wake::Dialog(id) => self.world.ents.get(*id).is_some_and(|e| e.speaking_until > self.world.time),
-            Wake::Condition(what) if what == "dialog" => {
-                self.world.ents.iter().any(|e| e.speaking_until > self.world.time)
-            }
-            Wake::Condition(what) if what == "player" => self.world.time <= 0.,
-            _ => false,
-        }
-    }
-    fn take_threads(&mut self) -> Vec<(String, Option<usize>)> {
-        self.world.take_threads()
-    }
-    fn missing_target(&mut self, _name: &str) {
-        self.world.missing_targets += 1;
-    }
-    fn command(&mut self, current: Option<usize>, target: Option<usize>, name: &str, args: &[Value]) -> Reply {
-        let done = Reply::Value(Value::Float(0.));
-        if let Some(id) = target {
-            // Several entities can share a name, and a command to the name is to all of them:
-            // scripts stage whole groups of props this way. What only makes sense once, or asks
-            // a question, stays with the first.
-            let reply = self.method(current, id, name, args);
-            let once = name.starts_with("get") || name.starts_with("is") || matches!(name, "playsound" | "loopsound" | "stoploopsound" | "playdialog" | "simpleplaydialog" | "stopdialog" | "waitforanimation");
-            if !once && !self.world.ents[id].name.is_empty() {
-                let group = self.world.all_named(&self.world.ents[id].name.clone());
-                for other in group.into_iter().filter(|o| *o != id) {
-                    let _ = self.method(current, other, name, args);
-                }
-            }
-            return reply;
-        }
-        let world = &mut *self.world;
-        let a = args.first();
-        match name {
-            "waitfor" => match entity_arg(world, a) {
-                Some(id) => Reply::Wait(Wake::Entity(id)),
-                None => done,
-            },
-            "waitfordialog" => match entity_arg(world, a) {
-                Some(id) => Reply::Wait(Wake::Dialog(id)),
-                None => Reply::Wait(Wake::Condition("dialog".into())),
-            },
-            // The player appears once the level's first frame has run, so a thread the player's
-            // start runs (Enterprise decks' `justLoadedDeckThread`) sees what `main` set up.
-            "waitforplayer" => Reply::Wait(Wake::Condition("player".into())),
-            // Settings scripts read: only the skill level is known to them.
-            "getcvarfloat" | "getcvarint" | "getcvar" => {
-                let skill = text(a).eq_ignore_ascii_case("skill");
-                Reply::Value(match name {
-                    "getcvar" => Value::Str(if skill { format!("{}", world.skill) } else { String::new() }),
-                    _ => Value::Float(if skill { world.skill } else { 0. }),
-                })
-            }
-            "cinematic" => {
-                world.cinematic = true;
-                done
-            }
-            "noncinematic" => {
-                world.cinematic = false;
-                done
-            }
-            "freezeplayer" => {
-                world.frozen = true;
-                done
-            }
-            // What skipping the scene now runs; the scripts clear it with "Null".
-            "level_ai" => {
-                world.ai_held = float(a) == 0.;
-                done
-            }
-            "skipthread" => {
-                let thread = text(a);
-                world.skip_thread = if thread.is_empty() || thread.eq_ignore_ascii_case("null") { String::new() } else { thread };
-                done
-            }
-            "releaseplayer" => {
-                world.frozen = false;
-                done
-            }
-            "cuecamera" => {
-                world.active_camera = entity_arg(world, a);
-                done
-            }
-            "cueplayer" => {
-                world.active_camera = None;
-                done
-            }
-            "letterbox" => {
-                world.letterbox = (world.letterbox(), 0.14, world.time, float(a));
-                done
-            }
-            "clearletterbox" => {
-                world.letterbox = (world.letterbox(), 0., world.time, float(a));
-                done
-            }
-            "cam_fadeout" | "cam_fadein" => {
-                let colour = vec3(float(args.get(1)), float(args.get(2)), float(args.get(3)));
-                let current = world.fade().map_or(if name == "cam_fadein" { 1. } else { 0. }, |f| f.0);
-                let to = if name == "cam_fadeout" { 1. } else { 0. };
-                world.fade = Some(Fade { from: current, to, start: world.time, time: float(a), colour });
-                done
-            }
-            "trigger" | "triggerentity" => {
-                match a {
-                    Some(Value::Entity(id)) => world.fire(*id),
-                    other => {
-                        for id in world.all_named(&text(other)) {
-                            world.fire(id);
-                        }
-                    }
-                }
-                done
-            }
-            "doesvarexist" => {
-                let (vars, key) = world.vars(&text(a));
-                Reply::Value(Value::Float(vars.contains_key(&key) as i32 as f32))
-            }
-            "runthreadnamed" => {
-                world.start_threads.push((text(a), current));
-                done
-            }
-            "sqrt" => Reply::Value(Value::Float(float(a).max(0.).sqrt())),
-            "vectortostring" => Reply::Value(Value::Str(text(a))),
-            "vectorforward" => {
-                let angles = vector(a);
-                Reply::Value(Value::Vector(angle_vectors(angles).0))
-            }
-            "vectorright" => Reply::Value(Value::Vector(angle_vectors(vector(a)).1)),
-            "vectorup" => Reply::Value(Value::Vector(angle_vectors(vector(a)).2)),
-            "vectorscale" => Reply::Value(Value::Vector(vector(a) * float(args.get(1)))),
-            "vectornormalize" => Reply::Value(Value::Vector(vector(a).normalize_or_zero())),
-            "vectorlength" => Reply::Value(Value::Float(vector(a).length())),
-            "vectordot" => Reply::Value(Value::Float(vector(a).dot(vector(args.get(1))))),
-            "vectorcross" => Reply::Value(Value::Vector(vector(a).cross(vector(args.get(1))))),
-            "getentity" => Reply::Value(world.lookup(&text(a)).map_or(Value::Null, Value::Entity)),
-            // The next entity with the same name, or nothing after the last (gamex86.dll
-            // `0x1022e760`; m10's door scripts walk a door's triggers with it).
-            "getnextentity" => {
-                let next = world.entity_arg(a).and_then(|current| {
-                    let name = world.ents[current].name.clone();
-                    world.all_named(&name).into_iter().find(|&other| other > current)
-                });
-                Reply::Value(next.map_or(Value::Null, Value::Entity))
-            }
-            "doesentityexist" => {
-                let exists = match a {
-                    Some(Value::Entity(id)) => world.ents.get(*id).is_some_and(|e| !e.removed),
-                    Some(Value::Str(s)) => world.lookup(s).is_some(),
-                    _ => false,
-                };
-                Reply::Value(Value::Float(exists as i32 as f32))
-            }
-            "fakeplayer" => {
-                super::acting::make_player_stand_in(world, self.assets);
-                done
-            }
-            "removefakeplayer" => {
-                super::acting::end_player_stand_in(world);
-                done
-            }
-            "spawn" => {
-                let id = world.spawn(args);
-                super::acting::spawned(world, self.assets, id);
-                if text(a).to_ascii_lowercase().ends_with(".tik") {
-                    super::acting::spawned_by_file(world, id);
-                }
-                Reply::Value(Value::Entity(id))
-            }
-            "createcinematic" => Reply::Value(Value::Entity(world.create_cinematic(self.assets, &text(a)))),
-            "setfloatvar" | "setstringvar" | "setvectorvar" => {
-                let (vars, key) = world.vars(&text(a));
-                vars.insert(key, args.get(1).cloned().unwrap_or(Value::Null));
-                done
-            }
-            "getfloatvar" | "getstringvar" | "getvectorvar" => {
-                let fallback = match name {
-                    "getstringvar" => Value::Str(String::new()),
-                    "getvectorvar" => Value::Vector(Vec3::ZERO),
-                    _ => Value::Float(0.),
-                };
-                let (vars, key) = world.vars(&text(a));
-                Reply::Value(vars.get(&key).cloned().unwrap_or(fallback))
-            }
-            "removevar" => {
-                let (vars, key) = world.vars(&text(a));
-                vars.remove(&key);
-                done
-            }
-            "centerprint" => {
-                world.centerprint = Some((text(a), world.time + 4.));
-                done
-            }
-            // The level's soundtrack was chosen when it loaded; these pick a mood within it.
-            "music" | "forcemusic" => {
-                world.events.push(Event::Music(text(a).to_ascii_lowercase()));
-                done
-            }
-            "soundtrack" => done,
-            // The one console command of these with something to do in the world: m11l3b clears its
-            // shots away before a scene.
-            "stuffcmd" => {
-                let command = text(a);
-                if command.trim().eq_ignore_ascii_case("removeclass projectile") {
-                    world.flying.clear();
-                }
-                world.ui_commands.push(command);
-                done
-            }
-            // `killclass class except`, `removeclass class except`: only these two are asked for.
-            "killclass" if text(a).eq_ignore_ascii_case("actor") => {
-                let except = world.entity_arg(args.get(1));
-                for id in 0..world.ents.len() {
-                    let e = &world.ents[id];
-                    let living = !e.is_script_object() && e.actor.as_ref().is_some_and(|actor| actor.rig.is_actor() && actor.health > 0.);
-                    if living && !e.removed && id != world.player && Some(id) != except {
-                        world.hurt_at(id, 100_000., None, "script", None);
-                    }
-                }
-                done
-            }
-            "removeclass" if text(a).eq_ignore_ascii_case("projectile") => {
-                world.flying.clear();
-                done
-            }
-            // By its own name, without the `$` (gamex86.dll `0x10231cd0`: there, not dead, and with
-            // health left).
-            "isactoralive" => {
-                let actor = world.lookup(&text(a)).and_then(|id| world.ents[id].actor.as_ref());
-                Reply::Value(Value::Float(f32::from(actor.is_some_and(|actor| actor.health > 0.))))
-            }
-            "connectpathnodes" | "disconnectpathnodes" => {
-                world.nav.link(&text(a), &text(args.get(1)), name == "connectpathnodes");
-                done
-            }
-            // Every character of a kind, by its definition's `name` (gamex86.dll `0x1022e220`).
-            // Scenes clear the level's creatures away with it.
-            "removeactorsnamed" => {
-                let kind = text(a);
-                for e in &mut world.ents {
-                    if e.actor.as_ref().is_some_and(|actor| actor.type_name.eq_ignore_ascii_case(&kind)) {
-                        e.removed = true;
-                        world.collision_dirty = true;
-                    }
-                }
-                done
-            }
-            // `sendclientcommand player command`.
-            "sendclientcommand" => {
-                world.ui_commands.push(text(args.get(1)));
-                done
-            }
-            // Nothing here runs out, so scripts needn't wait.
-            "getnumfreereliableservercommands" => Reply::Value(Value::Float(128.)),
-            "nointermission" => {
-                world.no_intermission = true;
-                done
-            }
-            "missionfailed" => {
-                world.mission_failed = true;
-                done
-            }
-            "waitforanimation" => super::acting::clip_wait(world, self.assets, a, &text(args.get(1))),
-            "useactorweapon" => done,
-            "waitdialoglength" => Reply::Wait(Wake::Time(f32::INFINITY.min(world.time + float(a)))),
-            _ => self.other(name),
-        }
-    }
-}
-
 impl World {
     /// Give a camera the field of view and target of each node it has reached since last time
     /// (gamex86.dll 0x1018e5d4).
-    fn reach_camera_nodes(&mut self, id: usize) {
+    pub(super) fn reach_camera_nodes(&mut self, id: usize) {
         /// How long a camera takes to change if the node doesn't say (gamex86.dll 0x10190766).
         const FADE: f32 = 0.2;
         let Some(rig) = self.ents[id].camera else { return };
@@ -2636,7 +2299,7 @@ impl World {
         }
         nodes
     }
-    fn spawn(&mut self, args: &[Value]) -> usize {
+    pub(super) fn spawn(&mut self, args: &[Value]) -> usize {
         let mut ent = Ent {
             class: text(args.first()),
             solid: true,
@@ -2676,1058 +2339,8 @@ impl World {
     }
 }
 
-impl Binding<'_> {
-    fn other(&mut self, name: &str) -> Reply {
-        let bucket = if LATER.contains(&name) { &mut self.world.deferred } else { &mut self.world.unknown };
-        *bucket.entry(name.to_owned()).or_default() += 1;
-        Reply::Value(Value::Float(0.))
-    }
-    fn method(&mut self, current: Option<usize>, id: usize, name: &str, args: &[Value]) -> Reply {
-        let done = Reply::Value(Value::Float(0.));
-        let a = args.first();
-        let now = self.world.time;
-        if id >= self.world.ents.len() {
-            return done;
-        }
-        if let Some(reply) = super::arsenal::player_command(self, id, name, args) {
-            return reply;
-        }
-        if super::talk::command(self.world, id, name, args) {
-            return done;
-        }
-        if let Some(reply) = super::acting::command(self, id, name, args) {
-            return reply;
-        }
-        match name {
-            "forcealpha" => return done,
-            "addhud" | "removehud" => {
-                let hud = text(a).to_ascii_lowercase();
-                self.world.huds.retain(|h| *h != hud);
-                if name == "addhud" && !hud.is_empty() {
-                    self.world.huds.push(hud);
-                }
-                return done;
-            }
-            "setstat" => {
-                self.world.stats.insert(text(a).to_ascii_lowercase(), float(args.get(1)));
-                return done;
-            }
-            "killalldialog" => {
-                for e in &mut self.world.ents {
-                    if let Some(actor) = &mut e.actor {
-                        actor.speak(None);
-                    }
-                    e.speaking_until = 0.;
-                    e.remark_until = 0.;
-                }
-                self.world.events.push(Event::StopVoices);
-                return done;
-            }
-            // From origin to origin, height too (gamex86.dll `0x101eb8b4`).
-            "iswithindistanceof" => {
-                let near = entity_arg(self.world, a).is_some_and(|other| {
-                    let (from, to) = (self.world.ents[id].origin, self.world.ents[other].origin);
-                    let within = |at: Vec3| at.distance_squared(to) < float(args.get(1)).powi(2);
-                    // gamex86.dll (`0x101eb8b4`) measures between the origins. m5l2c has Chell come
-                    // within 64 of a point 68 over the floor they stand on, or the level waits for
-                    // ever, so the middle of a character counts too (assumed; why the original's
-                    // passes isn't known).
-                    let middle = self.world.ents[id].actor.as_ref().filter(|a| a.rig.is_actor()).map(|_| from + vec3(0., 0., 40.));
-                    within(from) || middle.is_some_and(within)
-                });
-                return Reply::Value(Value::Float(near as i32 as f32));
-            }
-            // More health, or less, up to a most; at the most already, nothing changes, not even
-            // downwards (gamex86.dll `0x102fe8c8`), so scripts set `maxhealth` one above it.
-            "addhealth" => {
-                let most = float(args.get(1));
-                let world = &mut *self.world;
-                let (health, own) = if id == world.player {
-                    (&mut world.player_health, 100.)
-                } else if let Some(actor) = &mut world.ents[id].actor {
-                    (&mut actor.health, actor.max_health)
-                } else {
-                    return done;
-                };
-                let most = if most != 0. { most } else { own };
-                if *health < most {
-                    *health = (*health + float(a)).min(most);
-                }
-                return done;
-            }
-            "maxhealth" | "maxbosshealth" | "updatebosshealth" => {
-                if let Some(actor) = &mut self.world.ents[id].actor {
-                    match name {
-                        "maxhealth" => actor.max_health = float(a),
-                        "maxbosshealth" => actor.boss_health = float(a),
-                        _ => {
-                            actor.set_flag("updatebosshealth", a.is_none() || float(a) != 0.);
-                            actor.set_flag("forceupdatebosshealth", float(args.get(1)) != 0.);
-                        }
-                    }
-                }
-                return done;
-            }
-            "model" if id != self.world.player && self.world.ents[id].actor.is_some() => {
-                super::acting::change_body(self.world, self.assets, id, &text(a));
-                return done;
-            }
-            "branchdialog" => {
-                let name = text(a);
-                match find_branch(self.assets, &name) {
-                    Some(branch) => self.world.branch = Some(branch),
-                    None => println!("Branch dialog {name} isn't in the data"),
-                }
-                return done;
-            }
-            // What a spawner's spawns arrive with: an effect and its kind, for `displayeffect`.
-            "spawneffectname" => {
-                let words = args.iter().map(|v| text(Some(v))).collect::<Vec<_>>().join(" ");
-                self.world.ents[id].keys.insert("spawneffect".into(), words);
-                return done;
-            }
-            "displayeffect" => {
-                super::fx::display_effect(self.world, self.assets, id, &text(a), &text(args.get(1)));
-                return done;
-            }
-            "alpha" => {
-                self.world.ents[id].alpha = Some(float(a).clamp(0., 1.));
-                self.world.ents[id].alpha_fade = None;
-                self.world.collision_dirty = true;
-                return done;
-            }
-            "fadein" | "fade" | "fadeout" => {
-                let e = &mut self.world.ents[id];
-                let time = float(a).max(0.);
-                let to = match args.get(1) {
-                    Some(v) => float(Some(v)).clamp(0., 1.),
-                    None if name == "fadein" => 1.,
-                    None => 0.,
-                };
-                e.alpha_fade = Some((e.alpha.unwrap_or(1.), to, now, time));
-                return done;
-            }
-            "anim" | "animonce" => {
-                self.world.events.push(Event::VertexClip(id, text(a), name == "anim"));
-                return done;
-            }
-            "simpleplaydialog" => {
-                super::acting::say_from(self.world, self.assets, id, &text(a));
-                return done;
-            }
-            "begincinematic" => {
-                self.world.begin_cinematic(self.assets, id, &text(a));
-                return done;
-            }
-            "endcinematic" => {
-                self.world.end_cinematic(false);
-                return done;
-            }
-            "setendthread" => {
-                self.world.ents[id].on_end = text(a);
-                return done;
-            }
-            // Kept under the names the map's own keys use, so placed puzzles read the same.
-            "becomemodbarinskill" | "puzzleobject_itemtouse" | "puzzleobject_timetouse" | "puzzleobject_solvedthread" | "puzzleobject_itemusedthread"
-            | "puzzleobject_canceledthread" | "puzzleobject_failedthread" | "puzzleobject_timerhudname" => {
-                let e = &mut self.world.ents[id];
-                e.keys.retain(|k, _| !k.eq_ignore_ascii_case(name));
-                e.keys.insert(name.to_owned(), text(a));
-                return done;
-            }
-            // A size makes a thing with no shape of its own something the tricorder can find.
-            "setsize" => {
-                let (min, max) = (super::vm::vector(a), super::vm::vector(args.get(1)));
-                self.world.ents[id].size = (max.cmpgt(min).all()).then_some((min, max));
-                return done;
-            }
-            // How large it is drawn, on top of its definition's own scale; the box it collides
-            // with stays (gamex86.dll `0x101f1ae0`). A spawner hands its size on.
-            "scale" => {
-                let size = float(a);
-                let e = &mut self.world.ents[id];
-                e.keys.insert("scale".into(), size.to_string());
-                if let Some(actor) = &mut e.actor {
-                    actor.scale = actor.rig.scale * size.max(0.);
-                }
-                return done;
-            }
-            // What a scan says of it: its object in the gameplay database.
-            "archetype" if self.world.ents[id].actor.as_ref().is_none_or(|a| !a.rig.is_actor()) => {
-                self.world.ents[id].keys.insert("archetype".into(), text(a));
-                return done;
-            }
-            "puzzleobject_deactivate" | "puzzleobject_activate" | "puzzleobject_reset" => {
-                self.world.ents[id].keys.insert("puzzle_done".into(), if name == "puzzleobject_deactivate" { "1".into() } else { "0".into() });
-                return done;
-            }
-            // A minigame's own end: solved runs the solved thread, failed and canceled theirs.
-            "puzzleobject_solved" | "puzzleobject_failed" | "puzzleobject_canceled" => {
-                let key = format!("{name}thread");
-                let thread = self.world.ents[id].key(&key).unwrap_or_default().to_owned();
-                // Lost or given up, it can be tried again (assumed: most levels' threads reset it).
-                let state = if name == "puzzleobject_solved" { "1" } else { "0" };
-                self.world.ents[id].keys.insert("puzzle_done".into(), state.into());
-                if self.world.puzzle.is_some_and(|(p, _)| p == id) {
-                    self.world.puzzle = None;
-                }
-                self.world.start_thread(&thread, Some(id));
-                return done;
-            }
-            // On a script object (`script_object`, `script_model`…) `nodamage` and `notouch`
-            // take away its `ondamage` and `ontouch` threads (gamex86.dll ScriptSlave events
-            // `0x103e5ca0`, `0x103e59a0`); on anything else `nodamage` stops harm (Entity,
-            // `0x104d5d40`).
-            "nodamage" | "takedamage" | "notouch" => {
-                let e = &mut self.world.ents[id];
-                let script_object = e.is_script_object();
-                match name {
-                    "nodamage" if script_object => e.on_damage.clear(),
-                    "nodamage" => e.no_damage = true,
-                    "takedamage" => e.no_damage = false,
-                    _ => {
-                        if script_object {
-                            e.on_touch.clear();
-                        }
-                    }
-                }
-                return done;
-            }
-            "addrequireddamagemod" => {
-                let means = text(a).to_ascii_lowercase();
-                let list = &mut self.world.ents[id].required_means;
-                if !means.is_empty() && !list.contains(&means) {
-                    list.push(means);
-                }
-                return done;
-            }
-            "allowattackfromotherscriptobjects" => {
-                let keys = &mut self.world.ents[id].keys;
-                if float(a) != 0. {
-                    keys.remove(super::acting::NO_SCRIPT_HARM);
-                } else {
-                    keys.insert(super::acting::NO_SCRIPT_HARM.into(), "1".into());
-                }
-                return done;
-            }
-            // How much more, or less, those looking for an enemy want this one (sentient `+0x264`).
-            "sethatemodifier" => {
-                self.world.ents[id].keys.insert(super::brain::HATE.into(), float(a).to_string());
-                self.world.hate_changes += 1;
-                return done;
-            }
-            "settargettype" => {
-                self.world.ents[id].keys.insert(super::brain::TARGETS.into(), float(a).to_string());
-                self.world.hate_changes += 1;
-                return done;
-            }
-            // A blow all round it, from a script (m6's flyers as they crash).
-            "doradiusdamage" => {
-                let harm = super::quake::Harm { at: self.world.ents[id].origin, by: Some(id), damage: float(a), radius: float(args.get(2)), means: text(args.get(1)).to_ascii_lowercase(), flat: false };
-                self.world.harms.push(harm);
-                return done;
-            }
-            "endpath" => {
-                self.world.ents[id].follow = None;
-                return done;
-            }
-            // One frame of a clip, the one playing if none is named, held.
-            "setframe" => {
-                if let Some(actor) = &mut self.world.ents[id].actor {
-                    if args.len() > 1 {
-                        actor.play(self.assets, &text(args.get(1)), false);
-                    }
-                    actor.hold_at(float(a));
-                }
-                return done;
-            }
-            "ondamage" => {
-                self.world.ents[id].keys.remove(super::acting::WENT_OFF);
-                self.world.ents[id].on_damage = text(a);
-                return done;
-            }
-            "health" => {
-                self.world.ents[id].durability = Some(float(a));
-                return done;
-            }
-            "gethealth" => return Reply::Value(Value::Float(self.world.ents[id].durability.unwrap_or(0.))),
-            "handlesdamage" => {
-                self.world.ents[id].handles_damage = float(a) != 0.;
-                return done;
-            }
-            // A trigger set off by any damage: one with no health of its own goes at the first hit.
-            "triggerondamage" => {
-                let e = &mut self.world.ents[id];
-                if float(a) != 0. && e.volume.is_some() && e.durability.is_none() {
-                    e.durability = Some(f32::MIN_POSITIVE);
-                }
-                return done;
-            }
-            _ => {}
-        }
-        if id == self.world.cam_object && name == "load" {
-            let file = text(a);
-            let path = format!("cams/{}.cam", file.to_ascii_lowercase());
-            let nodes = self
-                .assets
-                .read(&path)
-                .map(|b| parse_camera_path(&String::from_utf8_lossy(&b)))
-                .unwrap_or_default();
-            if nodes.is_empty() {
-                *self.world.unknown.entry(format!("missing camera path {file}")).or_default() += 1;
-            }
-            for node in nodes {
-                self.world.add(node);
-            }
-            return done;
-        }
-        let bounds = self.world.model_bounds.clone();
-        let world = &mut *self.world;
-        let moves = |d: f32, axis: Vec3| axis * d;
-        match name {
-            "time_scale" => {
-                world.time_scale = Some(float(a).clamp(0.05, 10.));
-                done
-            }
-            "canshakecamera" => {
-                world.camera_shakes = float(a) != 0.;
-                done
-            }
-            "farplane" => {
-                world.farplane.0 = float(a).max(0.);
-                done
-            }
-            // Only gravity is set by the data (low gravity on the Dallas, none outside the
-            // Enterprise); other physics variables are taken and ignored.
-            "physicsvar" => {
-                if text(a).eq_ignore_ascii_case("gravity") {
-                    world.gravity = Some(float(args.get(1)));
-                }
-                done
-            }
-            // Tricorder view modes: which the player may use, and what shows only in one.
-            "addbroken" => {
-                world.broken.insert(text(a).to_ascii_lowercase());
-                done
-            }
-            "removebroken" => {
-                world.broken.remove(&text(a).to_ascii_lowercase());
-                done
-            }
-            "addavailableviewmode" => {
-                let mode = text(a).to_ascii_lowercase();
-                if !world.view_modes.contains(&mode) {
-                    world.view_modes.push(mode);
-                }
-                done
-            }
-            "removeavailableviewmode" => {
-                let mode = text(a).to_ascii_lowercase();
-                world.view_modes.retain(|m| *m != mode);
-                done
-            }
-            "clearavailableviewmodes" => {
-                world.view_modes.clear();
-                done
-            }
-            "viewmode" if id != world.player => {
-                let mode = text(a).to_ascii_lowercase();
-                // Kept among its keys, where the map may have set it and a save keeps it.
-                let e = &mut world.ents[id];
-                e.keys.insert("viewmode".into(), mode);
-                e.view_mode = view_mode_of(&e.keys);
-                done
-            }
-            "weather" => {
-                world.weather.set(&text(a), float(args.get(1)));
-                done
-            }
-            "wind_direction" => {
-                world.weather.wind = vector(a);
-                done
-            }
-            "wind_intensity" => {
-                world.weather.wind_speed = float(a);
-                done
-            }
-            "playerviewangles" => {
-                let angles = vector(a);
-                world.player_turn = Some((angles.x, angles.y));
-                done
-            }
-            "farplane_color" => {
-                world.farplane.1 = vector(a);
-                done
-            }
-            "rendereffects" => {
-                // Only the sky camera is acted on; other render effects are counted as later work.
-                let effects = text(a).to_ascii_lowercase();
-                if effects.contains("+skyorigin") {
-                    world.sky_origin = Some(id);
-                } else if effects.contains("-skyorigin") && world.sky_origin == Some(id) {
-                    world.sky_origin = None;
-                }
-                if !effects.contains("skyorigin") {
-                    *world.deferred.entry(name.to_owned()).or_default() += 1;
-                }
-                done
-            }
-            "hide" => {
-                world.ents[id].hidden = true;
-                world.collision_dirty = true;
-                done
-            }
-            "show" => {
-                world.ents[id].hidden = false;
-                world.collision_dirty = true;
-                done
-            }
-            // `hurt <amount>` and `kill`: damage from the script itself, as m4l1a's air supply
-            // running out hurts the player in growing steps and then kills them.
-            "hurt" | "kill" => {
-                let amount = if name == "kill" { 100_000. } else { float(a) };
-                if amount > 0. {
-                    world.hurt_at(id, amount, None, "script", None);
-                }
-                done
-            }
-            "remove" => {
-                world.ents[id].removed = true;
-                world.collision_dirty = true;
-                done
-            }
-            // `ghost` leaves it hidden if it was (gamex86.dll `0x101f1650`).
-            "notsolid" | "ghost" => {
-                world.ents[id].solid = false;
-                world.collision_dirty = true;
-                done
-            }
-            "solid" => {
-                world.ents[id].solid = true;
-                world.collision_dirty = true;
-                done
-            }
-            "triggerable" => {
-                world.ents[id].triggerable = true;
-                done
-            }
-            "nottriggerable" => {
-                world.ents[id].triggerable = false;
-                done
-            }
-            // A light the entity carries, hidden or not. Its colour until a script sets one is assumed.
-            "lighton" | "lightoff" => {
-                world.ents[id].light.on = name == "lighton";
-                done
-            }
-            "lightradius" => {
-                world.ents[id].light.radius = float(a);
-                done
-            }
-            "lightred" | "lightgreen" | "lightblue" => {
-                let channel = ["lightred", "lightgreen", "lightblue"].iter().position(|n| *n == name).unwrap_or(0);
-                world.ents[id].light.color[channel] = float(a);
-                done
-            }
-            "light" if args.len() >= 4 => {
-                world.ents[id].light = Lamp { on: true, color: vec3(float(a), float(args.get(1)), float(args.get(2))), radius: float(args.get(3)) };
-                done
-            }
-            // Players and characters touch triggers without being told; that one told not to
-            // stops isn't done (only m11l3b's boss is).
-            "touchtriggers" => {
-                world.ents[id].touches_triggers = a.is_none_or(|v| float(Some(v)) != 0.);
-                done
-            }
-            "requiredentity" => {
-                world.ents[id].require(&text(a));
-                done
-            }
-            "thread" => {
-                world.ents[id].thread = text(a);
-                done
-            }
-            "onuse" => {
-                world.ents[id].on_use = text(a);
-                done
-            }
-            "nouse" => {
-                world.ents[id].on_use.clear();
-                done
-            }
-            "ontouch" => {
-                world.ents[id].on_touch = text(a);
-                done
-            }
-            "ontrigger" => {
-                world.ents[id].thread = text(a);
-                done
-            }
-            "time" => {
-                world.ents[id].move_time = float(a).max(0.);
-                done
-            }
-            "moveup" | "movedown" | "movenorth" | "movesouth" | "moveeast" | "movewest" => {
-                let axis = match name {
-                    "moveup" => Vec3::Z,
-                    "movedown" => -Vec3::Z,
-                    "movenorth" => Vec3::Y,
-                    "movesouth" => -Vec3::Y,
-                    "moveeast" => Vec3::X,
-                    _ => -Vec3::X,
-                };
-                let distance = float(a);
-                world.take_pending(id).0 += moves(distance, axis);
-                done
-            }
-            "moveforward" | "movebackward" | "moveleft" | "moveright" => {
-                let (forward, right, _) = rotation_vectors(world.ents[id].rotation);
-                let direction = match name {
-                    "moveforward" => forward,
-                    "movebackward" => -forward,
-                    "moveright" => right,
-                    _ => -right,
-                };
-                let distance = float(a);
-                world.take_pending(id).0 += direction * distance;
-                done
-            }
-            "speed" | "radius" | "maxspeed" if world.ents[id].class == GRAVITY_POINT => {
-                let keys = &mut world.ents[id].keys;
-                keys.insert(name.to_owned(), float(a).to_string());
-                keys.entry(ACTIVE.into()).or_insert_with(|| "1".into());
-                done
-            }
-            // With every point after it on the path (gamex86.dll `0x10238fe0`, `0x10239060`).
-            "activate" | "deactivate" if world.ents[id].class == GRAVITY_POINT => {
-                for point in world.gravity_chain(id) {
-                    world.ents[point].keys.insert(ACTIVE.into(), if name == "activate" { "1" } else { "0" }.into());
-                }
-                done
-            }
-            "speed" if world.ents[id].camera.is_some() => {
-                world.ents[id].camera_speed = Some(float(a));
-                done
-            }
-            "speed" => {
-                // Sets a motion's duration from the distance it is about to cover.
-                let speed = float(a).max(0.001);
-                let distance = world.ents[id].pending.map_or(0., |p| p.0.length());
-                if distance > 0. {
-                    world.ents[id].move_time = distance / speed;
-                } else {
-                    world.ents[id].pending_speed = Some(speed);
-                }
-                done
-            }
-            "doesvarexist" => {
-                Reply::Value(Value::Float(world.ents[id].vars.contains_key(&text(a).to_ascii_lowercase()) as i32 as f32))
-            }
-            "getmins" | "getmaxs" if world.ents[id].size.is_some() => {
-                let (min, max) = world.ents[id].size.unwrap_or_default();
-                Reply::Value(Value::Vector(if name == "getmins" { min } else { max }))
-            }
-            "getmins" | "getmaxs" => {
-                let (min, max) = world.ents[id]
-                    .model
-                    .and_then(|m| bounds.get(m).copied())
-                    .unwrap_or((Vec3::splat(-16.), Vec3::splat(16.)));
-                let origin = world.ents[id].start_origin;
-                Reply::Value(Value::Vector(if name == "getmins" { min - origin } else { max - origin }))
-            }
-            "gettarget" => Reply::Value(Value::Str(world.ents[id].target.clone())),
-            "gettargetentity" => {
-                let target = world.ents[id].target.clone();
-                Reply::Value(world.lookup(&target).map_or(Value::Null, Value::Entity))
-            }
-            "interpolatefov" => {
-                world.ents[id].fov_blend = Some((world.ents[id].fov, float(a), now, float(args.get(1)).max(0.)));
-                done
-            }
-            // The map's light groups, by name; a name no light in the map has is ignored.
-            "light_lightstyle" => {
-                world.lights.set_style(&text(a), &text(args.get(1)), float(args.get(2)) != 0.);
-                done
-            }
-            "light_intensity" => {
-                world.lights.set_level(&text(a), float(args.get(1)));
-                done
-            }
-            "light_fade" => {
-                let now = world.time;
-                world.lights.fade(&text(a), float(args.get(1)), float(args.get(2)), now);
-                done
-            }
-            // `earthquake ( magnitude , duration [, distance] )` about this entity.
-            "earthquake" => {
-                let at = world.ents[id].origin;
-                world.quake_at(at, float(a), float(args.get(1)), float(args.get(2)));
-                done
-            }
-            "earthquake_deactivate" => {
-                world.quakes.retain(|q| q.from != Some(id));
-                done
-            }
-            "duration" | "magnitude" | "distance" if world.ents[id].class == "func_earthquake" => {
-                world.ents[id].keys.insert(name.to_owned(), float(a).to_string());
-                done
-            }
-            "ondamage" | "ontrigger2" | "onblock" | "mass" | "dmg" | "destructible"
-            | "triggerondeath" | "setmovetype" | "fade" | "duration" | "magnitude"
-            | "visiondistance" | "blink"
-            | "farplane_cull" => {
-                *world.deferred.entry(name.to_owned()).or_default() += 1;
-                done
-            }
-            // Nothing to do. Distance fog is on wherever a far plane is set (levels only ever turn
-            // it on), nothing in the game reads the strict path flag, and characters here already
-            // take any drop on their way (gamex86.dll refuses more than 33 units, 1,000 with
-            // `allowfall`: `0x101172dc`).
-            "farplane_fog" | "strictlyfollowpath" | "allowfall" => done,
-            "moveto" | "movetopos" => {
-                let goal = match a {
-                    Some(Value::Entity(other)) => world.ents.get(*other).map_or(Vec3::ZERO, |e| e.origin),
-                    other => vector(other),
-                };
-                // From where any move under way ends: a lift told again to go where it is going
-                // doesn't go past.
-                let origin = world.ents[id].destination();
-                world.take_pending(id).0 = goal - origin;
-                done
-            }
-            "rotatexup" | "rotatexdown" | "rotateyup" | "rotateydown" | "rotatezup" | "rotatezdown" => {
-                // The entity's own angles change, as its `angles` key would: pitch (x) and roll
-                // (z) turn it about its own axes, not the world's.
-                let degrees = float(a) * if name.ends_with("up") { 1. } else { -1. };
-                let pending = world.take_pending(id);
-                match &name[6..7] {
-                    "x" => pending.1.x += degrees,
-                    "y" => pending.1.y += degrees,
-                    _ => pending.1.z += degrees,
-                }
-                done
-            }
-            // To an angle, the short way round (assumed).
-            "rotateyupto" | "rotateto" => {
-                let now = script_angles(turned_by(world.ents[id].rotation, Vec3::ZERO));
-                let goal = if name == "rotateto" { vector(a) } else { vec3(now.x, float(a), now.z) };
-                let short = |d: f32| (d + 180.).rem_euclid(360.) - 180.;
-                let by = goal - now;
-                world.take_pending(id).1 += vec3(short(by.x), short(by.y), short(by.z));
-                done
-            }
-            "rotatex" => {
-                world.ents[id].spin.x = float(a);
-                done
-            }
-            "rotatey" => {
-                world.ents[id].spin.y = float(a);
-                done
-            }
-            "rotatez" => {
-                world.ents[id].spin.z = float(a);
-                done
-            }
-            "origin" | "warp" => {
-                if name == "origin" && args.is_empty() {
-                    return Reply::Value(Value::Vector(world.ents[id].origin));
-                }
-                let goal = vector(a);
-                if id == world.player {
-                    world.player_warp = Some(goal);
-                } else {
-                    world.ents[id].origin = goal;
-                    world.collision_dirty = true;
-                }
-                done
-            }
-            // At once, whatever move is under way (gamex86.dll `0x102e0388`). Only the tripwire
-            // script asks for it, at the end of a track; the game's own tracks are all loops.
-            "jumpto" => {
-                let goal = match a {
-                    Some(Value::Vector(at)) => Some(*at),
-                    other => entity_arg(world, other).map(|e| world.ents[e].origin),
-                };
-                if let Some(goal) = goal {
-                    let ent = &mut world.ents[id];
-                    (ent.origin, ent.motion, ent.pending) = (goal, None, None);
-                    world.collision_dirty = true;
-                }
-                done
-            }
-            "warpto" => {
-                if let Some(goal) = entity_arg(world, a).map(|other| world.ents[other].origin) {
-                    if id == world.player {
-                        world.player_warp = Some(goal);
-                    } else {
-                        world.ents[id].origin = goal;
-                        world.collision_dirty = true;
-                    }
-                }
-                done
-            }
-            "angles" | "angle" => {
-                let angles = if name == "angle" { vec3(0., float(a), 0.) } else { vector(a) };
-                if !matches!(world.ents[id].class.as_str(), "player" | "cam") {
-                    world.ents[id].rotation = Quat::from_rotation_z(angles.y.to_radians())
-                        * Quat::from_rotation_y(angles.x.to_radians())
-                        * Quat::from_rotation_x(angles.z.to_radians());
-                }
-                if world.ents[id].class == "camera_path" {
-                    world.ents[id].keys.insert("angles".into(), format!("{} {} {}", angles.x, angles.y, angles.z));
-                }
-                done
-            }
-            "getorigin" => Reply::Value(Value::Vector(world.ents[id].origin)),
-            // The player's body is turned as they look, but doesn't tilt.
-            "getangles" if id == world.player => {
-                let ahead = world.arsenal.forward;
-                Reply::Value(Value::Vector(vec3(0., ahead.y.atan2(ahead.x).to_degrees().rem_euclid(360.), 0.)))
-            }
-            // `turn yaw time`: by this much. Every script gives no time, so it's done at once.
-            "turn" if id == world.player => {
-                let ahead = world.arsenal.forward;
-                let pitch = -ahead.z.clamp(-1., 1.).asin().to_degrees();
-                world.player_turn = Some((pitch, ahead.y.atan2(ahead.x).to_degrees() + float(a)));
-                done
-            }
-            // `tag length entity`: whether a line that long ahead of the tag meets the entity
-            // before anything else (gamex86.dll `0x101ee52c`).
-            "tracehitsentity" => {
-                let Some(target) = world.entity_arg(args.get(2)) else { return done };
-                let now = world.time;
-                let key = (id, text(a).to_ascii_lowercase());
-                let beam = world.beams.entry(key).or_insert(Beam { length: 0., target, hits: false, asked: now });
-                (beam.length, beam.target, beam.asked) = (float(args.get(1)), target, now);
-                Reply::Value(Value::Float(f32::from(beam.hits)))
-            }
-            "getmodelname" => Reply::Value(Value::Str(world.ents[id].key("model").unwrap_or_default().to_owned())),
-            "getvelocity" => {
-                let e = &world.ents[id];
-                Reply::Value(Value::Vector(e.actor.as_ref().and_then(|a| a.thrown).unwrap_or(e.velocity)))
-            }
-            // A living character flies off at it until it lands.
-            "setvelocity" => {
-                if let Some(actor) = &mut world.ents[id].actor {
-                    actor.thrown = Some(vector(a));
-                }
-                done
-            }
-            "getangles" => Reply::Value(Value::Vector(script_angles(world.ents[id].rotation))),
-            // Scripts compare `getTargetName()` with "$name"; the raw form has no `$`.
-            "gettargetname" => Reply::Value(Value::Str(format!("${}", world.ents[id].name))),
-            "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
-            "getlastactivatingentity" => Reply::Value(world.ents[id].activator.map_or(Value::Null, Value::Entity)),
-            "targetname" => {
-                let new = text(a).to_ascii_lowercase();
-                let old = std::mem::replace(&mut world.ents[id].name, new.clone());
-                if let Some(list) = world.by_name.get_mut(&old) {
-                    list.retain(|&i| i != id);
-                }
-                world.by_name.entry(new).or_default().push(id);
-                done
-            }
-            "setfloatvar" | "setstringvar" | "setvectorvar" => {
-                world.ents[id].vars.insert(text(a).to_ascii_lowercase(), args.get(1).cloned().unwrap_or(Value::Null));
-                done
-            }
-            "getfloatvar" | "getstringvar" | "getvectorvar" => {
-                let fallback = match name {
-                    "getstringvar" => Value::Str(String::new()),
-                    "getvectorvar" => Value::Vector(Vec3::ZERO),
-                    _ => Value::Float(0.),
-                };
-                // A variable not set by a script comes from the map's key of that name, as the
-                // `uservar1`..`4` keys the scripts read (a lift door's direction, say).
-                let key = text(a).to_ascii_lowercase();
-                let from_map = world.ents[id].keys.get(&key).map(|v| match &fallback {
-                    Value::Str(_) => Value::Str(v.clone()),
-                    Value::Vector(_) => {
-                        let n = v.split_whitespace().filter_map(|x| x.parse::<f32>().ok()).collect::<Vec<_>>();
-                        Value::Vector(if n.len() == 3 { Vec3::new(n[0], n[1], n[2]) } else { Vec3::ZERO })
-                    }
-                    _ => Value::Float(v.trim().parse().unwrap_or(0.)),
-                });
-                Reply::Value(world.ents[id].vars.get(&key).cloned().or(from_map).unwrap_or(fallback))
-            }
-            "bind" => {
-                if let Some(parent) = entity_arg(world, a) {
-                    let offset = world.ents[parent].rotation.inverse() * (world.ents[id].origin - world.ents[parent].origin);
-                    world.ents[id].bound = Some((parent, offset));
-                    world.ents[id].bound_turn = world.ents[parent].rotation;
-                }
-                done
-            }
-            // `attach parent bone`: it hangs from the bone, turning with it, and shows only while the
-            // parent does (gamex86.dll `0x101d66c0`; the offsets, which no script gives, aren't
-            // read). It stops being solid.
-            "attach" => {
-                if let Some(parent) = entity_arg(world, a) {
-                    world.ents[id].bound = Some((parent, Vec3::ZERO));
-                    world.ents[id].bound_bone = Some(text(args.get(1)));
-                    world.ents[id].solid = false;
-                    world.collision_dirty = true;
-                }
-                done
-            }
-            "setbloodmodel" | "bloodmodel" => {
-                world.ents[id].keys.insert("bloodmodel".into(), text(a));
-                done
-            }
-            "unbind" => {
-                world.ents[id].bound = None;
-                done
-            }
-            "lock" | "unlock" if world.vehicle.as_ref().is_some_and(|v| v.ent == id) => {
-                if let Some(v) = &mut world.vehicle {
-                    v.locked = name == "lock";
-                }
-                done
-            }
-            // `wait` on a trigger is the time between triggerings; on a door, how long it stays
-            // open, -1 for good (gamex86.dll Door `0x10322a78`; m2's turbolift panels and the
-            // crew quarters' doors). `noise` on a door is the sound it makes when used.
-            "wait" if world.ents[id].volume.is_some() => {
-                world.ents[id].delay = float(a).max(0.);
-                done
-            }
-            "wait" | "noise" | "sound_locked" if world.ents[id].model.is_some() => {
-                let model = world.ents[id].model.unwrap_or_default();
-                world.events.push(if name == "wait" { Event::DoorWait(model, float(a)) } else { Event::DoorNoise(model, text(a).trim().to_owned()) });
-                done
-            }
-            "lock" | "unlock" | "open" | "close" => {
-                if let Some(model) = world.ents[id].model {
-                    world.events.push(match name {
-                        "lock" => Event::LockDoor(model, true),
-                        "unlock" => Event::LockDoor(model, false),
-                        "open" => Event::OpenDoor(model),
-                        _ => Event::CloseDoor(model),
-                    });
-                }
-                done
-            }
-            // `secret` and `3rdPerson` play through a script's camera, the player's body in view;
-            // `none` ends it (gamex86.dll `0x102b35e6`). Kept where a save finds it.
-            "forcemovetype" if id == world.player => {
-                let kind = text(a).to_ascii_lowercase();
-                if kind == "none" {
-                    world.ents[id].keys.remove(MOVE_TYPE);
-                } else {
-                    world.ents[id].keys.insert(MOVE_TYPE.into(), kind);
-                }
-                done
-            }
-            // The player's model gives the sounds their body makes: pain, landing.
-            "model" if id == world.player => {
-                world.player_model = text(a);
-                done
-            }
-            "playsound" => {
-                let origin = world.ents[id].origin;
-                world.events.push(Event::Sound(sound_path(&text(a)), origin));
-                done
-            }
-            "loopsound" => {
-                world.loops.insert(id, sound_path(&text(a)));
-                done
-            }
-            // A one-shot sound can't be stopped once queued; `stopsound` ends a loop, as a lift's.
-            "stoploopsound" | "stopsound" => {
-                world.loops.remove(&id);
-                done
-            }
-            "playdialog" => {
-                let path = sound_path(&text(a));
-                let length = self.assets.read(&path).ok().and_then(|b| sound_length(&b)).unwrap_or(2.);
-                let world = &mut *self.world;
-                world.ents[id].speaking_until = now + length;
-                let origin = world.ents[id].origin;
-                world.events.push(Event::Dialog(path, origin));
-                done
-            }
-            "followpath" if world.ents[id].on_rails() => {
-                if let Some(path) = entity_arg(world, a) {
-                    if world.ents[path].path.is_empty() {
-                        world.ents[path].path = world.chain_nodes(path);
-                    }
-                    // The other word it takes, a time to start from, no script gives.
-                    let said = |word: &str| args.iter().skip(1).any(|v| text(Some(v)).eq_ignore_ascii_case(word));
-                    let turning = if said("ignoreangles") {
-                        Turning::Kept
-                    } else if said("normalangles") {
-                        Turning::Ahead
-                    } else {
-                        Turning::Path
-                    };
-                    world.ents[id].follow = Some(Following { rig: CameraRig::new(path), turning, round: said("loop") });
-                }
-                done
-            }
-            "watch" => {
-                world.ents[id].watch = entity_arg(world, a);
-                done
-            }
-            "follow" => {
-                if let Some(path) = entity_arg(world, a) {
-                    if world.ents[path].path.is_empty() || world.ents[path].class == "camera_path" {
-                        world.ents[path].path = world.chain_nodes(path);
-                    }
-                    world.ents[id].camera = Some(CameraRig::new(path));
-                    world.reach_camera_nodes(id);
-                }
-                done
-            }
-            // `orbit ( what [, watch] )`: round and round it. The ring is four points 128 units out, the
-            // first ahead of what it watches, and 128 above unless `orbit_height` came before
-            // (gamex86.dll `0x101914d8`, `0x1018f204`; both scripts that give a height give it
-            // after, where it does nothing). (The game also keeps it from going through walls.)
-            "orbit" => {
-                const RING: f32 = 128.;
-                if let Some(about) = entity_arg(world, a) {
-                    let watch = entity_arg(world, args.get(1));
-                    let facing = world.ents[watch.unwrap_or(about)].rotation;
-                    let up = Vec3::Z * world.ents[id].orbit_height.unwrap_or(RING);
-                    let node = |out: Vec3| PathNode { origin: facing * out * RING + up, angles: Vec3::ZERO, speed: 1., fov: 0., fade: None, thread: String::new(), watch: String::new() };
-                    let e = &mut world.ents[id];
-                    e.path = [Vec3::X, Vec3::Y, -Vec3::X, -Vec3::Y].map(node).to_vec();
-                    e.camera = Some(CameraRig { about: Some(about), ..CameraRig::new(id) });
-                    e.watch = watch;
-                }
-                done
-            }
-            "orbit_height" => {
-                world.ents[id].orbit_height = Some(float(a));
-                done
-            }
-            "useactorweapon" => {
-                world.ents[id].weapon = Some(text(a));
-                done
-            }
-            "getactiveweaponname" => {
-                Reply::Value(Value::Str(world.ents[id].weapon.clone().unwrap_or_else(|| "None".into())))
-            }
-            "cut" => {
-                if let Some(rig) = &mut world.ents[id].camera {
-                    rig.at = PATH_START;
-                    rig.passed = rig.passed.min(1);
-                }
-                done
-            }
-            "fov" => {
-                if let Some(brain) = world.ents[id].actor.as_mut().and_then(|a| a.brain.as_mut()) {
-                    brain.fov = float(a);
-                }
-                world.ents[id].fov = float(a);
-                world.ents[id].fov_blend = None;
-                done
-            }
-            "trigger" => {
-                world.fire(id);
-                done
-            }
-            // What a character's death sets off, kept as keys as the map would give them.
-            "killthread" | "setgroupid" | "setnodeid" => {
-                let value = if name == "setgroupid" || name == "setnodeid" { text(a).trim().parse::<f32>().map_or(text(a), |n| (n as i64).to_string()) } else { text(a) };
-                world.ents[id].keys.insert(name.to_owned(), value);
-                done
-            }
-            // The group keeps it, whoever of it is told and wherever that one goes after
-            // (gamex86.dll `0x100bb4a0`, `0x1023d4ec`).
-            "groupdeaththread" => {
-                if let Some(group) = world.ents[id].key("setgroupid").filter(|g| !g.is_empty()).map(str::to_owned) {
-                    world.group_threads.insert(group, text(a));
-                }
-                done
-            }
-            // `projectileattackentity ( tiki , target [, angle , life] )`: a projectile straight at
-            // the target or, given an angle, lobbed at it (gamex86.dll `0x101ddfcc`).
-            "projectileattackentity" => {
-                let Some(target) = entity_arg(world, args.get(1)).filter(|t| *t != id && !world.ents[*t].removed) else { return done };
-                let (from, to) = (world.ents[id].origin, world.middle_of(target));
-                let ahead = (to - from).normalize_or_zero();
-                match args.get(2).map(|v| float(Some(v))) {
-                    Some(angle) => super::arsenal::launch_lobbed(world, self.assets, &text(a), from, to, id, angle, args.get(3).map(|v| float(Some(v)))),
-                    None if ahead != Vec3::ZERO => super::arsenal::launch(world, self.assets, &text(a), from, ahead, id),
-                    None => {}
-                }
-                done
-            }
-            // The same group as `setgroupid` (one handler, gamex86.dll `0x10102ca8`). Definitions
-            // give -1 for no group (assumed).
-            "groupnumber" => {
-                let group = float(a) as i64;
-                if group < 0 {
-                    world.ents[id].keys.remove("setgroupid");
-                } else {
-                    world.ents[id].keys.insert("setgroupid".into(), group.to_string());
-                }
-                done
-            }
-            // The rest of the line is a command for everyone in its group (gamex86.dll
-            // `0x100ed470`), itself included (assumed).
-            "sendeventtogroup" => {
-                let command = text(a).to_ascii_lowercase();
-                // One passing it on again would never end.
-                if command.is_empty() || command == "sendeventtogroup" {
-                    return done;
-                }
-                for member in world.group_of(id) {
-                    let _ = self.method(current, member, &command, args.get(1..).unwrap_or_default());
-                }
-                done
-            }
-            // Its whole group changes sides (gamex86.dll `0x100bc5d8`): m10l1's alarm.
-            "groupactortype" => {
-                for member in world.group_of(id) {
-                    if let Some(actor) = &mut world.ents[member].actor {
-                        actor.actor_type = text(a).to_ascii_lowercase();
-                    }
-                }
-                done
-            }
-            // From now on this spawner gives nothing while someone stands in its spot
-            // (gamex86.dll `0x1030c1dc` only sets the flag).
-            "checkforspace" => {
-                world.ents[id].keys.insert("checkforspace".into(), "1".into());
-                done
-            }
-            // A spawner is told what to spawn and what to say to it on spawning.
-            "modelname" | "spawntargetname" => {
-                world.ents[id].keys.insert(name.to_owned(), text(a));
-                done
-            }
-            "setspawnkeyvalue" | "setspawngroupid" | "setspawngroupdeaththread" | "setspawnmasterstatemap" => {
-                let (key, value) = match name {
-                    "setspawnkeyvalue" => (text(a).to_ascii_lowercase(), text(args.get(1))),
-                    "setspawngroupid" => ("setgroupid".to_owned(), text(a)),
-                    "setspawngroupdeaththread" => ("groupdeaththread".to_owned(), text(a)),
-                    _ => ("statemap".to_owned(), text(a)),
-                };
-                world.ents[id].keys.insert(format!("{}{key}", super::acting::SPAWN_KEY), value);
-                done
-            }
-            "spawnnow" => Reply::Value(super::acting::spawn_from(world, self.assets, id).map_or(Value::Null, Value::Entity)),
-            "spawnspot" => {
-                world.ents[id].keys.insert("spawnspot".into(), text(a));
-                done
-            }
-            // A level change's map, set by a script (the turbolift points its deck's
-            // `trigger_changelevel` at the next deck).
-            "map" => {
-                world.ents[id].keys.insert("map".into(), text(a));
-                done
-            }
-            _ => {
-                let _ = current;
-                self.other(name)
-            }
-        }
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub(in crate::arena::script) mod tests {
     use super::*;
 
     #[test]
@@ -3744,10 +2357,10 @@ mod tests {
         w.run_thread("threada");
         assert!(w.branch.is_none(), "the player's click runs the thread, which makes the choice");
     }
-    fn ent(name: &str) -> Ent {
+    pub(in crate::arena::script) fn ent(name: &str) -> Ent {
         Ent { name: name.into(), solid: true, triggerable: true, move_time: 1., rotation: Quat::IDENTITY, ..Default::default() }
     }
-    fn world() -> World {
+    pub(in crate::arena::script) fn world() -> World {
         let mut w = World::default();
         w.player = w.add(ent("player"));
         w
@@ -3940,34 +2553,6 @@ mod tests {
         assert!(super::super::fx::lights(&w).is_empty());
     }
     #[test]
-    fn a_puzzle_with_no_time_waits_for_its_own_screen_unless_holding_solves_it() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = World { plays_puzzles: true, ..World::default() };
-        let keys = [("puzzleobject_itemtouse", "Tricorder"), ("puzzleobject_itemusedthread", "used"), ("puzzleobject_canceledthread", "lost"), ("puzzleobject_solvedthread", "won")];
-        let puzzle = Ent { class: "puzzle_object".into(), keys: keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
-        let id = w.add(puzzle);
-        w.tick_puzzle(5., Vec3::ZERO, true, true, None);
-        assert!(w.puzzle.is_none() && !w.puzzle_open(id));
-        assert_eq!(w.start_threads.last().map(|t| t.0.as_str()), Some("used"));
-        // Holding on does nothing more; giving up lets it be tried again.
-        w.tick_puzzle(5., Vec3::ZERO, false, true, None);
-        assert_eq!(w.start_threads.len(), 1);
-        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "puzzleobject_canceled", &[]);
-        assert!(w.puzzle_open(id));
-        // On a skill it is made easier in, holding is all it takes too.
-        Binding { world: &mut w, assets: &mut assets }.command(None, Some(id), "becomemodbarinskill", &[Value::Float(0.)]);
-        for (skill, held) in [(1., None), (0., Some(2.))] {
-            w.skill = skill;
-            assert_eq!(w.held_for(id), held);
-        }
-        w.ents[id].keys.remove("becomemodbarinskill");
-        // With the setting off, holding solves it.
-        w.plays_puzzles = false;
-        w.tick_puzzle(1., Vec3::ZERO, true, true, None);
-        w.tick_puzzle(9., Vec3::ZERO, false, true, None);
-        assert_eq!(w.start_threads.last().map(|t| t.0.as_str()), Some("won"));
-    }
-    #[test]
     fn a_hurt_trigger_harms_whoever_stands_in_it() {
         let mut w = world();
         w.player_health = 100.;
@@ -3985,13 +2570,6 @@ mod tests {
         w.ents[steam].keys.insert("spawnflags".into(), "4".into());
         w.tick(1., Vec3::ZERO, false);
         assert_eq!(w.player_health, 85., "for characters only");
-    }
-    #[test]
-    fn scripts_read_angles_from_0_to_360() {
-        let a = script_angles(Quat::from_rotation_x(-5f32.to_radians()));
-        assert!((a.z - 355.).abs() < 0.01 && a.x == 0. && a.y == 0., "{a}");
-        let a = script_angles(Quat::from_rotation_z(-90f32.to_radians()));
-        assert!((a.y - 270.).abs() < 0.01, "{a}");
     }
 
     #[test]
@@ -4025,21 +2603,6 @@ mod tests {
         assert_eq!(w.arsenal.current, Some(1));
     }
 
-    #[test]
-    fn a_locked_vehicle_keeps_the_player_in_until_unlocked() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let turret = w.add(ent("turret"));
-        w.vehicle = Some(super::super::vehicle::Vehicle { ent: turret, yaw: 180., ..Default::default() });
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        b.command(None, Some(turret), "lock", &[]);
-        assert!(w.vehicle.as_ref().unwrap().locked);
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        b.command(None, Some(turret), "unlock", &[]);
-        assert!(!w.vehicle.as_ref().unwrap().locked);
-        w.leave_vehicle();
-        assert!(w.vehicle.is_none());
-    }
     #[test]
     fn firing_one_door_leaf_opens_the_others_of_its_name() {
         let mut w = world();
@@ -4220,220 +2783,6 @@ mod tests {
         assert_eq!(w.take_threads(), [("stop".to_string(), Some(id))]);
     }
     #[test]
-    fn a_changelevel_names_its_spawn_spot_and_the_player_arrives_there() {
-        let mut w = world();
-        let mut b = ent("out");
-        b.class = "trigger_changelevel".into();
-        b.keys.insert("map".into(), "m2".into());
-        let b = w.add(b);
-        let mut assets = crate::assets::Assets::fixture();
-        let mut binding = Binding { world: &mut w, assets: &mut assets };
-        binding.command(None, Some(b), "spawnspot", &[Value::Str("fromM1".into())]);
-        // A script can point it at another map, as a turbolift does.
-        binding.command(None, Some(b), "map", &[Value::Str("m3".into())]);
-        w.fire(b);
-        assert_eq!(w.next_level.as_deref(), Some("m3$fromM1"));
-        // The next level: two starts, the default one and a named one with its own thread.
-        let mut next = world();
-        for (name, z, thread) in [("", 0., "plain"), ("fromm1", 100., "arrived")] {
-            let mut s = ent(name);
-            s.class = "info_player_start".into();
-            s.origin = Vec3::Z * z;
-            s.thread = thread.into();
-            s.keys.insert("angle".into(), "90".into());
-            if !name.is_empty() {
-                s.keys.insert("targetname".into(), name.into());
-            }
-            next.add(s);
-        }
-        let (eye, yaw) = next.arrive("fromM1").unwrap();
-        assert_eq!(eye.z, 148.);
-        assert!((yaw - std::f32::consts::FRAC_PI_2).abs() < 1e-5);
-        assert_eq!(next.take_threads().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["arrived"]);
-        assert_eq!(next.arrive("nowhere").unwrap().0.z, 48., "an unknown spot is the default start");
-        assert_eq!(next.take_threads()[0].0, "plain");
-    }
-    #[test]
-    fn a_loop_lasts_until_stopped_and_target_names_carry_their_dollar() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let sparks = w.add(ent("sparks"));
-        let mut binding = Binding { world: &mut w, assets: &mut assets };
-        binding.command(None, Some(sparks), "loopsound", &[Value::Str("Sound\\Fritz.wav".into())]);
-        assert_eq!(binding.world.loops.get(&sparks).map(String::as_str), Some("sound/fritz.wav"));
-        let name = binding.command(None, Some(sparks), "gettargetname", &[]);
-        assert!(matches!(name, Reply::Value(Value::Str(n)) if n == "$sparks"));
-        binding.command(None, Some(sparks), "stopsound", &[]);
-        assert!(binding.world.loops.is_empty());
-    }
-    #[test]
-    fn a_second_moveto_on_the_way_does_not_overshoot() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let lift = w.add(ent("lift"));
-        w.ents[lift].move_time = 2.;
-        let mut binding = Binding { world: &mut w, assets: &mut assets };
-        binding.command(None, Some(lift), "moveto", &[Value::Vector(vec3(0., 0., -100.))]);
-        w.tick(0.1, Vec3::ZERO, false);
-        w.tick(1., Vec3::ZERO, false);
-        let mut binding = Binding { world: &mut w, assets: &mut assets };
-        binding.command(None, Some(lift), "moveto", &[Value::Vector(vec3(0., 0., -100.))]);
-        for _ in 0..50 {
-            w.tick(0.1, Vec3::ZERO, false);
-        }
-        assert_eq!(w.ents[lift].origin, vec3(0., 0., -100.));
-    }
-    #[test]
-    fn a_forced_move_type_lasts_until_none() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let me = w.player;
-        let mut force = |w: &mut World, kind: &str| {
-            Binding { world: w, assets: &mut assets }.command(None, Some(me), "forcemovetype", &[Value::Str(kind.into())]);
-        };
-        force(&mut w, "3rdPerson");
-        assert_eq!(w.ents[me].key(MOVE_TYPE), Some("3rdperson"));
-        force(&mut w, "none");
-        assert_eq!(w.ents[me].key(MOVE_TYPE), None);
-    }
-    #[test]
-    fn a_gravity_point_draws_the_player_only_while_it_works() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let mut e = ent("sucker");
-        e.class = GRAVITY_POINT.into();
-        for (k, v) in [("spawnflags", "5"), ("speed", "100"), ("radius", "384")] {
-            e.keys.insert(k.into(), v.into());
-        }
-        let hole = w.add(e);
-        let empty = crate::collision::World::fixture(&[]);
-        let pulled = |w: &World, from: f32| {
-            let mut v = Vec3::ZERO;
-            for _ in 0..20 {
-                crate::traversal::current::draw(&w.gravity_paths(|_| false), &empty, vec3(from, 0., 0.), &mut v, 0.05);
-            }
-            v
-        };
-        let mut run = |w: &mut World, name: &str, a: &[Value]| {
-            Binding { world: w, assets: &mut assets }.command(None, Some(hole), name, a);
-        };
-        assert_eq!(pulled(&w, 300.), vec3(-200., 0., 0.), "towards it, up to its top speed");
-        assert_eq!(pulled(&w, 400.), Vec3::ZERO, "out of its reach");
-        run(&mut w, "deactivate", &[]);
-        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
-        run(&mut w, "activate", &[]);
-        run(&mut w, "radius", &[Value::Float(0.)]);
-        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
-        run(&mut w, "radius", &[Value::Float(1024.)]);
-        assert_eq!(pulled(&w, 1000.), vec3(-200., 0., 0.));
-        // As an older save has it, then as a script next sets it.
-        w.ents[hole].keys.remove(ACTIVE);
-        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
-        run(&mut w, "radius", &[Value::Float(666.)]);
-        assert_eq!(pulled(&w, 300.), vec3(-200., 0., 0.));
-        run(&mut w, "remove", &[]);
-        assert_eq!(pulled(&w, 300.), Vec3::ZERO);
-    }
-    #[test]
-    fn removing_a_door_by_name_takes_every_leaf_of_it() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let leaves = [7, 113].map(|model| w.add(Ent { class: "func_door".into(), model: Some(model), ..ent("doors") }));
-        assert!([7, 113].iter().all(|&m| w.door(m).is_some_and(|e| e.solid && !e.removed)));
-        Binding { world: &mut w, assets: &mut assets }.command(None, Some(leaves[0]), "remove", &[]);
-        assert!([7, 113].iter().all(|&m| w.door(m).is_some_and(|e| e.removed)));
-        assert!(w.collision_dirty && w.door(8).is_none());
-    }
-    #[test]
-    fn a_thing_told_to_jump_is_there_at_once_with_what_is_bound_to_it() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let track = w.add(ent("track"));
-        let wire = w.add(ent("wire"));
-        w.ents[wire].bound = Some((track, vec3(0., 0., 8.)));
-        let start = w.add(ent("start"));
-        w.ents[start].origin = vec3(100., 0., 0.);
-        let mut run = |w: &mut World, name: &str, a: Value| {
-            Binding { world: w, assets: &mut assets }.command(None, Some(track), name, &[a]);
-            w.tick(0.05, Vec3::ZERO, false);
-        };
-        run(&mut w, "moveto", Value::Vector(vec3(-500., 0., 0.)));
-        run(&mut w, "jumpto", Value::Str("$start".into()));
-        assert_eq!((w.ents[track].origin, w.ents[wire].origin), (vec3(100., 0., 0.), vec3(100., 0., 8.)));
-        assert!(!w.busy(track), "the move under way is over");
-    }
-    #[test]
-    fn a_thing_follows_a_path_to_its_end_and_a_trigger_breaks_when_shot() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let mut a = ent("a");
-        a.target = "b".into();
-        let a = w.add(a);
-        let mut b = ent("b");
-        b.start_origin = vec3(100., 0., 0.);
-        w.add(b);
-        let skeet = w.add(ent("skeet"));
-        let mut binding = Binding { world: &mut w, assets: &mut assets };
-        binding.command(None, Some(skeet), "followpath", &[Value::Entity(a)]);
-        w.tick(1.5, Vec3::ZERO, false);
-        assert!((w.ents[skeet].origin.x - 50.).abs() < 1., "half way at 1.5 s: {}", w.ents[skeet].origin);
-        assert!(w.busy(skeet));
-        // It is done a step before the curve is, five sixths of the way into its last node.
-        w.tick(0.55, Vec3::ZERO, false);
-        assert!(!w.busy(skeet) && (w.ents[skeet].origin.x - 84.6).abs() < 2., "{}", w.ents[skeet].origin);
-        // A crack: a trigger that goes off when destroyed, removing what it kills.
-        let crack = w.add(ent("crack"));
-        let mut t = ent("");
-        t.class = "trigger_once".into();
-        t.thread = "counted".into();
-        t.volume = Some((Vec3::splat(-10.), Vec3::splat(10.)));
-        t.durability = Some(25.);
-        t.keys.insert("triggerondeath".into(), "1".into());
-        t.keys.insert("killtarget".into(), "crack".into());
-        let t = w.add(t);
-        w.tick(0.1, Vec3::ZERO, false);
-        assert!(w.take_threads().is_empty(), "standing in it does nothing");
-        w.hurt(t, 30., Some(0));
-        assert_eq!(w.take_threads()[0].0, "counted");
-        assert!(w.ents[crack].removed && w.ents[t].removed);
-    }
-    #[test]
-    fn a_thing_on_a_path_turns_as_its_script_asks() {
-        let mut assets = crate::assets::Assets::fixture();
-        // (words, heading half a second in and a second later, where it is after two and a half)
-        for (words, first, later, end) in [(&[][..], 180., 180., 84.6), (&["normalangles"], 0., 0., 84.6), (&["ignoreangles"], 30., 30., 84.6), (&["loop", "normalangles"], 180., 0., 50.)] {
-            let mut w = world();
-            let mut nodes = [ent("a"), ent("b")];
-            nodes[0].target = "b".into();
-            nodes[1].start_origin = vec3(100., 0., 0.);
-            nodes[1].keys.insert("thread".into(), "there".into());
-            for n in &mut nodes {
-                n.keys.insert("angles".into(), "0 180 0".into());
-            }
-            let [a, b] = nodes.map(|n| w.add(n));
-            let mut ship = ent("ship");
-            ship.class = "script_origin".into();
-            ship.rotation = turn(vec3(0., 30., 0.));
-            let ship = w.add(ship);
-            let _ = b;
-            let args = std::iter::once(Value::Entity(a)).chain(words.iter().map(|s| Value::Str((*s).into()))).collect::<Vec<_>>();
-            Binding { world: &mut w, assets: &mut assets }.command(None, Some(ship), "followpath", &args);
-            let mut go = |w: &mut World, to: f32| {
-                while w.time < to - 0.01 {
-                    w.tick(0.05, Vec3::ZERO, false);
-                }
-                let ahead = w.ents[ship].rotation * Vec3::X;
-                ahead.y.atan2(ahead.x).to_degrees()
-            };
-            let near = |a: f32, b: f32| ((a - b + 540.).rem_euclid(360.) - 180.).abs() < 1.;
-            let (one, two) = (go(&mut w, 0.5), go(&mut w, 1.5));
-            assert!(near(one, first) && near(two, later), "{words:?}: {one} {two}");
-            go(&mut w, 2.5);
-            assert!((w.ents[ship].origin.x - end).abs() < 6., "{words:?}: {}", w.ents[ship].origin);
-            assert_eq!(w.take_threads().iter().filter(|t| t.0 == "there").count(), 1, "{words:?}");
-        }
-    }
-    #[test]
     fn a_target_chain_that_loops_back_fires_each_entity_once() {
         let mut w = world();
         let mut ids = Vec::new();
@@ -4499,71 +2848,6 @@ mod tests {
         assert!(a.y.rem_euclid(360.) < 1. || a.y.rem_euclid(360.) > 359., "{a}");
         assert!((sample(&nodes, 99., false).0 - vec3(10., 0., 0.)).length() < 0.001);
     }
-    /// m1l3's stage changes turn the boss's camera paths to face him before a camera follows them.
-    #[test]
-    fn a_camera_follows_a_path_where_the_script_moved_it() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let ids = parse_camera_path(
-            "spawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 0 0\" speed 2.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 0 0\" speed 1.0\nend\n",
-        )
-        .into_iter()
-        .map(|n| w.add(n))
-        .collect::<Vec<_>>();
-        let cam = w.add(Ent { name: "cam1".into(), class: "func_camera".into(), ..Default::default() });
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        b.command(None, Some(ids[1]), "origin", &[Value::Vector(vec3(0., 50., 0.))]);
-        b.command(None, Some(ids[1]), "angles", &[Value::Vector(vec3(0., 90., 0.))]);
-        b.command(None, Some(cam), "follow", &[Value::Entity(ids[0])]);
-        let end = &w.ents[ids[0]].path[1];
-        assert_eq!((end.origin, end.angles), (vec3(0., 50., 0.), vec3(0., 90., 0.)));
-    }
-    #[test]
-    fn a_camera_takes_on_each_nodes_tilt_zoom_and_target_as_it_reaches_it() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let ids = parse_camera_path(
-            "spawn SplinePath targetname a target b origin \"0 0 0\" angles \"0 0 0\" speed 1.0 fov 45.0 fadetime -1.0\nspawn SplinePath targetname b origin \"10 0 0\" angles \"0 0 30\" speed 1.0 watch \"$thing\" fov 60.0 fadetime 1.0\nend\n",
-        )
-        .into_iter()
-        .map(|n| w.add(n))
-        .collect::<Vec<_>>();
-        w.add(Ent { name: "thing".into(), origin: vec3(10., 50., 0.), ..Default::default() });
-        let cam = w.add(Ent { name: "cam1".into(), class: "func_camera".into(), fov: 75., ..Default::default() });
-        Binding { world: &mut w, assets: &mut assets }.command(None, Some(cam), "follow", &[Value::Entity(ids[0])]);
-        w.active_camera = Some(cam);
-        assert_eq!(w.view().unwrap().fov, 45.);
-        w.tick(0.5, Vec3::ZERO, false);
-        let half = w.view().unwrap();
-        // An eighth of a sixth of the way to the second node's tilt.
-        assert!((half.roll.to_degrees() - 30. / 48.).abs() < 0.01 && half.yaw.abs() < 0.001 && half.fov == 45.);
-        w.tick(0.5, Vec3::ZERO, false);
-        w.tick(0.5, Vec3::ZERO, false);
-        let end = w.view().unwrap();
-        assert!((end.fov - 52.5).abs() < 0.1, "{}", end.fov);
-        // Half way over, facing the thing from there.
-        assert!((end.yaw - 50f32.atan2(5.)).abs() < 0.01 && end.roll == 0.);
-    }
-    #[test]
-    fn a_camera_circles_what_it_orbits_wherever_that_goes() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let boss = w.add(Ent { name: "boss".into(), ..Default::default() });
-        let cam = w.add(Ent { name: "cam1".into(), class: "camera".into(), ..Default::default() });
-        for (name, args) in [("orbit", vec![Value::Entity(boss), Value::Entity(boss)]), ("orbit_height", vec![Value::Float(-32.)]), ("speed", vec![Value::Float(0.5)])] {
-            Binding { world: &mut w, assets: &mut assets }.command(None, Some(cam), name, &args);
-        }
-        w.active_camera = Some(cam);
-        let from = |w: &World| w.view().unwrap().position - w.ents[boss].origin;
-        let first = from(&w);
-        // The height given afterwards does nothing.
-        assert!((first.z - 128.).abs() < 0.01 && (first.truncate().length() - 128. * 2. / 3.).abs() < 0.1, "{first}");
-        w.ents[boss].origin = vec3(500., 0., 0.);
-        w.tick(4., Vec3::ZERO, false);
-        assert!((from(&w).truncate() + first.truncate()).length() < 1., "half way round in 4 s: {}", from(&w));
-        w.tick(4., Vec3::ZERO, false);
-        assert!((from(&w) - first).length() < 1.);
-    }
     #[test]
     fn sound_lengths_come_from_headers() {
         let mut wav = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
@@ -4579,44 +2863,6 @@ mod tests {
         let mut mp3 = vec![0xFF, 0xFB, 0x90, 0x00];
         mp3.resize(16000, 0);
         assert!((sound_length(&mp3).unwrap() - 1.).abs() < 0.01);
-    }
-    #[test]
-    fn game_and_level_variables_have_their_own_scopes() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        let name = |s: &str| Value::Str(s.into());
-        b.command(None, None, "setfloatvar", &[name("game.IGM4HoloDeck"), Value::Float(2.)]);
-        b.command(None, None, "setfloatvar", &[name("level.securityAccess"), Value::Float(1.)]);
-        b.command(None, None, "setstringvar", &[name("plain"), name("x")]);
-        let get = |b: &mut Binding<'_>, n: &str| match b.command(None, None, "getfloatvar", &[Value::Str(n.into())]) {
-            Reply::Value(v) => v,
-            Reply::Wait(_) => panic!(),
-        };
-        assert_eq!(get(&mut b, "GAME.igm4holodeck"), Value::Float(2.));
-        assert_eq!(get(&mut b, "level.securityaccess"), Value::Float(1.));
-        assert_eq!(get(&mut b, "game.securityAccess"), Value::Float(0.), "a level variable is not a game one");
-        assert_eq!(w.game_vars.len(), 1);
-        assert_eq!(w.level_vars.len(), 2);
-        // A new level starts with none of this level's variables; the game's are carried.
-        let mut next = World { game_vars: w.game_vars.clone(), ..Default::default() };
-        let mut b = Binding { world: &mut next, assets: &mut assets };
-        assert_eq!(get(&mut b, "game.IGM4HoloDeck"), Value::Float(2.));
-        assert_eq!(get(&mut b, "level.securityAccess"), Value::Float(0.));
-        b.command(None, None, "removevar", &[name("game.igm4holodeck")]);
-        assert!(next.game_vars.is_empty());
-    }
-    #[test]
-    fn physicsvar_sets_the_players_gravity() {
-        let mut assets = crate::assets::Assets::fixture();
-        let mut w = world();
-        let id = w.add(Ent { name: "world".into(), class: "worldspawn".into(), ..Default::default() });
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        b.command(None, Some(id), "physicsvar", &[Value::Str("Gravity".into()), Value::Float(200.)]);
-        assert_eq!(w.gravity, Some(200.));
-        let mut b = Binding { world: &mut w, assets: &mut assets };
-        b.command(None, Some(id), "physicsvar", &[Value::Str("airaccelerate".into()), Value::Float(1.)]);
-        assert_eq!(w.gravity, Some(200.), "other variables leave gravity alone");
     }
     #[test]
     fn localised_paths_lose_their_neutral_prefix() {
