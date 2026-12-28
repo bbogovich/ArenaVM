@@ -25,9 +25,31 @@ games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/
 keys and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
-Its measurements are **assumed**. The data doesn't state them, so they are the figures ArenaVM uses for
-any Quake 3 game: run 320, walk 160, jump 270, steps of 18, a body 56 high and 30 wide, and Quake 3's
-falling damage. Nothing has been compared with the original game.
+The player's figures are the single-player game's own. They were read from its program,
+`efgamex86.dll` in `BaseEF`'s folder, without running it (GOG 1.2 build; addresses as the DLL
+loads, base `0x20000000`). The walking speed also needs the client program, `stvoy.exe`, which decides
+how hard a walking player pushes. Lengths are map units, speeds units a second.
+
+| Figure | Value | Where it comes from |
+|---|---|---|
+| Running speed | 250 | `g_speed`'s default, `"250"`, registered at `0x20068d96` |
+| Walking speed | 126 | `stvoy.exe` `0x405440`: a walking player pushes 64 of the 127 a runner does, so 250 x 64 / 127; the DLL scales the speed by it (`0x20011b90`) |
+| Crouched speed | 125 | Half the speed, walking or running (`0x20012234`; the 0.5 at `0x200be1a4`) |
+| Jump speed | 225 | Set outright by the jump (`0x2001244c`); a crouch adds nothing |
+| Gravity | 800 | `g_gravity`'s default, `"800"` |
+| Body | 24 wide, 56 high | Box from -12 to 12 across and -24 to 32 high (`0x200cdeb8`, `0x200126a7`) |
+| Crouched body | 40 high | Top lowered from 32 to 16 (`0x20013360`) |
+| Eye | 52 above the feet | View height 28, four under the top (`0x20013549`) |
+| Crouched eye | 36 above the feet | View height 12 (`0x20013526`) |
+| Step height | 18 | `0x200be298`, used by the step and slide move |
+| Falling damage | as Quake 3 | **Assumed.** The game has its own rule around `0x20013570`, not worked out |
+
+ArenaVM keeps its own ground and air acceleration for every game. The game's are 12 and 4, with a stop
+speed of 100 (`0x200be1a0` to `0x200be1b0`); they are not used. Characters other than the player have
+their own sizes and speeds in the game, which nothing here reads yet. Nothing has been compared with the
+original game running.
+
+Flying (V) goes at one and a half times the running speed, 375, and at five times with Shift.
 
 Bindings, saves and the like that earlier builds wrote for this game are in the general folder, `q3`.
 They are left there and not carried over.

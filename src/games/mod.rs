@@ -280,6 +280,8 @@ pub struct Profile {
     /// Walking speed in units per second.
     pub walk_speed: f32,
     pub run_speed: f32,
+    /// Speed on the ground while crouched.
+    pub crouch_speed: f32,
     pub jump_speed: f32,
     /// Extra lift when jumping from a crouch.
     pub crouch_jump: f32,
@@ -315,7 +317,7 @@ const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
 /// Stock-format data of no game known here has no rules of its own. It is given Elite Force II's keys, the only
 /// defaults there are to walk with.
 const Q3_RULES: Rules = Rules { keys: ef2::controls::DEFAULTS, ..Rules::NONE };
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., crouch_speed: 160., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {

@@ -52,6 +52,15 @@ pub(crate) fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -
         .then(|| (step - Vec3::Z * (height + 2.) * down.fraction, step_velocity))
 }
 
+/// The speed asked for on the ground: a crouch has its own, walking or running.
+fn ground_speed(profile: &crate::games::Profile, crouched: bool, run: bool) -> f32 {
+    match (crouched, run) {
+        (true, _) => profile.crouch_speed,
+        (false, true) => profile.run_speed,
+        (false, false) => profile.walk_speed,
+    }
+}
+
 /// A step on the ground with Quake 3's friction and acceleration (assumed for Elite Force II,
 /// whose own figures are in its executable).
 fn against_a_pull(velocity: Vec2, target: Vec2) -> Vec2 {
@@ -522,7 +531,7 @@ impl Player {
         let jump = input.jump && self.grounded;
         let wish = input.wish.clamp_length_max(1.);
         let target = wish
-            * if input.run { crate::games::active().run_speed } else { crate::games::active().walk_speed }
+            * ground_speed(&crate::games::active(), world.crouched(), input.run)
             * if self.tea { 2. } else { 1. }
             * if self.immersion.level > 0 { 0.7 } else { 1. };
         let mut horizontal = self.velocity.truncate();
@@ -849,6 +858,14 @@ impl FixedClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_crouch_has_its_own_speed() {
+        let p = crate::games::Profile { walk_speed: 126., run_speed: 250., crouch_speed: 125., ..crate::games::active() };
+        assert_eq!(ground_speed(&p, false, true), 250.);
+        assert_eq!(ground_speed(&p, false, false), 126.);
+        assert_eq!(ground_speed(&p, true, true), 125.);
+        assert_eq!(ground_speed(&p, true, false), 125.);
+    }
     #[test]
     fn a_pull_drags_whoever_stands_and_lets_a_runner_get_away() {
         use crate::traversal::current::{Node, Path};

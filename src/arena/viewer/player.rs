@@ -26,6 +26,15 @@ fn lean_step(lean: f32, wanted: f32, dt: f32) -> f32 {
     lean + (wanted - lean).clamp(-step, step)
 }
 
+/// Flying is this many times the running speed: unhurried, and hurried with the speed-up key.
+const FLY: f32 = 1.5;
+const FLY_FAST: f32 = 5.;
+
+/// The velocity of a flying camera, from the way the keys point it.
+fn flight(run_speed: f32, heading: Vec3, fast: bool) -> Vec3 {
+    heading.clamp_length_max(1.) * run_speed * if fast { FLY_FAST } else { FLY }
+}
+
 /// The player's sounds by alias, from their model's definition, reloaded if the model changes.
 #[derive(Default)]
 pub(super) struct PlayerVoice {
@@ -123,10 +132,11 @@ impl Game {
             }
         }
         if self.flying {
-            let speed = if is_key_down(KeyCode::LeftShift) { 1600. } else { 500. } * dt;
-            self.camera.position += forward * axis(KeyCode::W, KeyCode::S) * speed
-                + right * axis(KeyCode::D, KeyCode::A) * speed
-                + Vec3::Z * axis(KeyCode::E, KeyCode::Q) * speed;
+            let heading = forward * axis(KeyCode::W, KeyCode::S)
+                + right * axis(KeyCode::D, KeyCode::A)
+                + Vec3::Z * axis(KeyCode::E, KeyCode::Q);
+            let run = crate::games::active().run_speed;
+            self.camera.position += flight(run, heading, is_key_down(KeyCode::LeftShift)) * dt;
         } else if let (Some(player), false) = (&mut self.level.player, paused) {
             let flat = vec2(self.camera.yaw.cos(), self.camera.yaw.sin());
             let side = vec2(flat.y, -flat.x);
@@ -276,5 +286,19 @@ mod tests {
         assert_eq!(lean_step(0.5, 1., 1.), 1.);
         assert_eq!(lean_step(0.5, -1., 0.1), 0.);
         assert_eq!(lean_step(0.5, 0., 0.), 0.5);
+    }
+
+    /// TC-2 (R-EF-005.C3): no more than twice the run, in any direction, unless hurried.
+    #[test]
+    fn flying_is_no_more_than_twice_the_run_unless_hurried() {
+        // Every running speed a profile has.
+        for run in [250., 300., 320.] {
+            for heading in [Vec3::X, vec3(1., 1., 0.), vec3(1., -1., 1.)] {
+                let slow = flight(run, heading, false).length();
+                assert!(slow > run && slow <= 2. * run, "run {run}: {slow}");
+                assert!(flight(run, heading, true).length() > 2. * run);
+            }
+            assert_eq!(flight(run, Vec3::ZERO, true), Vec3::ZERO);
+        }
     }
 }

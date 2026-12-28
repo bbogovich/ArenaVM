@@ -4,9 +4,10 @@ pub mod controls;
 use super::{GameId, Profile, Rules, QUAKE3_LANDING};
 use crate::assets::Assets;
 
-/// What the engine has to know about it. Its data gives no size or speed of the player that is
-/// read yet, so these are the stock format's own, all assumed.
-pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label: "EF data", walk_speed: 160., run_speed: 320., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &RULES };
+/// What the engine has to know about it. The figures are the single-player game's own, read from
+/// its program without running it (`docs/games/ef/README.md` says where each is), except falling
+/// damage, which is assumed to be the stock format's.
+pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label: "EF data", walk_speed: 126., run_speed: 250., crouch_speed: 125., jump_speed: 225., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 40., half_width: 12., round_body: false, eye: 52., crouched_eye: 36., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &RULES };
 
 /// None but its keys: what the shared code does without a rule is what this game gets.
 pub const RULES: Rules = Rules { keys: controls::DEFAULTS, ..Rules::NONE };
@@ -14,4 +15,20 @@ pub const RULES: Rules = Rules { keys: controls::DEFAULTS, ..Rules::NONE };
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {
     assets.names().any(|name| name.starts_with("real_scripts/") && name.ends_with(".ibi"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// TC-1 (R-EF-005.C1, C2): the player's figures are the game's own.
+    #[test]
+    fn the_player_has_the_games_own_figures() {
+        let p = PROFILE;
+        assert_eq!((p.run_speed, p.walk_speed, p.crouch_speed), (250., 126., 125.));
+        assert_eq!((p.jump_speed, p.crouch_jump), (225., 0.));
+        assert_eq!((p.body, p.crouched_body, p.half_width, p.round_body), (56., 40., 12., false));
+        assert_eq!((p.eye, p.crouched_eye), (52., 36.));
+        assert_eq!(p.steps, &[18.]);
+    }
 }
