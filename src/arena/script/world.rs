@@ -600,7 +600,7 @@ impl Ent {
     }
     /// Whether using it does something: a script's thread, or an answer of its own.
     fn answers_use(&self) -> bool {
-        !self.on_use.is_empty() || (self.actor.as_ref().is_some_and(|a| a.health > 0.) && self.lines.as_ref().is_some_and(|l| l.answers()))
+        !self.on_use.is_empty() || self.keys.contains_key(super::keys::KEY) || (self.actor.as_ref().is_some_and(|a| a.health > 0.) && self.lines.as_ref().is_some_and(|l| l.answers()))
     }
     /// Hidden, and out of the player's reach with it. `hide` only stops a thing being drawn (gamex86.dll
     /// `0x101f1d00`), so one still solid is used all the same: m7l1a's power switch is hidden till it has
@@ -1987,7 +1987,7 @@ impl World {
                     best = Some((aim, id));
                 }
             }
-            if let Some((_, id)) = best {
+            if let Some((_, id)) = best.filter(|&(_, id)| !self.use_keyed(id)) {
                 let thread = self.ents[id].on_use.clone();
                 if thread.is_empty() {
                     self.talk_to = Some(id);

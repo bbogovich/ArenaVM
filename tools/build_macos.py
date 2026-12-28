@@ -164,7 +164,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(APP, ignore_errors=True)
     engine = ROOT / "target" / TARGET / "release" / "looking-glass"
-    helper_exe = ROOT / "macos/SetupHelper/.build/release/LookingGlassSetup"
+    helper_exe = ROOT / "macos/SetupHelper/.build/release/ArenaVMSetup"
     contents = APP / "Contents"
     (contents / "Helpers").mkdir(parents=True)
     resources = contents / "Resources"
@@ -180,8 +180,8 @@ def main():
         print("No game data built in; Setup will ask for it on first launch.")
     icon = make_icon(base) if base else None
 
-    helper = contents / "Helpers" / "Looking Glass Setup.app"
-    write_app(helper, "LookingGlassSetup", helper_exe, "Looking Glass Setup", BUNDLE_ID + ".setup", icon)
+    helper = contents / "Helpers" / "ArenaVM Setup.app"
+    write_app(helper, "ArenaVMSetup", helper_exe, "ArenaVM Setup", BUNDLE_ID + ".setup", icon)
     write_app(APP, "looking-glass", engine, "Looking Glass", BUNDLE_ID, icon)
     for notice in ("LEGAL.md", "THIRD_PARTY_NOTICES.txt"):
         if (ROOT / notice).is_file():

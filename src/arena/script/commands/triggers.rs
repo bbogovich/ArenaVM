@@ -111,6 +111,11 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
             world.ents[id].thread = text(a);
             done
         }
+        // What using it asks for (gamex86.dll `0x10322868`; see `keys.rs`).
+        "key" => {
+            world.ents[id].keys.insert(crate::arena::script::keys::KEY.to_owned(), text(a));
+            done
+        }
         "onuse" => {
             world.ents[id].on_use = text(a);
             done

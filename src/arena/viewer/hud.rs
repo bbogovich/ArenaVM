@@ -194,6 +194,9 @@ impl Game {
                 y += 22.;
             }
         }
+        if let Some((text, _)) = self.level.world.centerprint.as_ref().filter(|m| now < m.1) {
+            self.ui.centre_print(&mut self.assets, text);
+        }
         if let Some((text, until)) = &self.notice {
             if now < *until {
                 let text = text.clone();

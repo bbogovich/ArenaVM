@@ -465,7 +465,7 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
   teammates -1) limits how long an enemy may go unseen. Each enemy on the character's list is looked for every
   0.2 of that time, give or take half a second and at least 1 s apart (`0x10110658`); once one has gone
   unseen longer, the character has no enemy. But choosing one (`0x1010e128`) needs no sight of it, so
-  the next choice may take the same one again. *Open*: which states choose, and how soon. ArenaVM keeps an enemy
+  the next choice may take the same one again. *Open*: which states choose, and how soon (the chooser has 35 callers, not traced). ArenaVM keeps an enemy
   while it lives and is within 1.5 times the sight range, and must see one to choose it: a time limit
   alone would make enemies give up where the original's may not. The same time puts a character that
   no player has seen to sleep (`0x10111530`); ArenaVM uses a distance.

@@ -16,6 +16,7 @@ pub mod savestate;
 pub mod talk;
 pub mod brain;
 mod commands;
+mod keys;
 pub mod lang;
 pub mod vm;
 pub mod vehicle;

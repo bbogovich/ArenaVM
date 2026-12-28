@@ -198,6 +198,9 @@ fn finish(result: Result<Report>) {
 
 #[derive(Serialize)]
 struct Info {
+    /// The question the front end asks before it downloads anything.
+    title: &'static str,
+    question: String,
     archive_name: &'static str,
     url: &'static str,
     page: &'static str,
@@ -207,6 +210,12 @@ struct Info {
 }
 fn info() -> Info {
     Info {
+        title: "Download the game files from Internet Archive?",
+        question: format!(
+            "Only download game data you are entitled to use, such as a copy of American McGee's Alice you own. \
+             The file is {ARCHIVE_NAME} ({} MB) from {ARCHIVE_PAGE}.",
+            ARCHIVE_BYTES / 1_048_576
+        ),
         archive_name: ARCHIVE_NAME,
         url: ARCHIVE_URL,
         page: ARCHIVE_PAGE,
@@ -491,6 +500,15 @@ fn check_folder(folder: &Path) -> Report {
     report.base = Some(base.display().to_string());
     report.ok = report.problems.is_empty();
     report
+}
+
+/// A chosen folder with her game: the folder to remember, or what is wrong with it.
+pub fn accept(folder: &Path) -> std::result::Result<PathBuf, String> {
+    let report = check_folder(folder);
+    match report.base {
+        Some(base) if report.ok => Ok(base.into()),
+        _ => Err(report.problems.join(" ")),
+    }
 }
 
 /// The configured data from `private/data-path.txt`, checked.
@@ -1041,6 +1059,14 @@ mod tests {
         assert!(!dutch_title(b"subtitle Terug", "Terug"));
     }
 
+    /// R-GEN-007 TC-1 (C3): the download keeps its question.
+    #[test]
+    fn the_download_asks_about_entitlement() {
+        let info = info();
+        assert_eq!(info.title, "Download the game files from Internet Archive?");
+        assert_eq!(info.question, "Only download game data you are entitled to use, such as a copy of American McGee's Alice you own. The file is Alice1_2011_vanilla.7z (932 MB) from https://archive.org/details/alice_202106.");
+    }
+
     #[test]
     fn bsdtar_listings_keep_names_with_spaces() {
         let (f, name) = fields(
@@ -1069,6 +1095,11 @@ mod tests {
             1,
             "missing pak5_mod is only a warning"
         );
+
+        // R-GEN-007 TC-2: the window takes the folder of the discs and remembers its `base`.
+        let found = crate::setup::recognise(&data).unwrap();
+        assert_eq!(found.name, "American McGee's Alice");
+        assert_eq!(found.folder, data.join("Alice1/bin/base").canonicalize().unwrap());
 
         let report = setup(&root, &data, &Options::default()).unwrap();
         assert!(report.ok && report.managed, "{report:?}");
