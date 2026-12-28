@@ -253,6 +253,15 @@ entries:
     queued-by: agent:claude
     started:
     finished:
+  - seq: 29
+    issue: 31
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T08:00:43Z
+    queued-by: agent:claude
+    started:
+    finished:
 ---
 
 Written only by the issue client. See R-ISSUE-015.
