@@ -2,7 +2,7 @@
 
 Each feature as it exists in the code, in five parts: **What** it does, **How** it works,
 **Where** the code is, **Why** it was built that way, and **How to test** it. Facts are checked
-against `arenavm` at `a74249e` (0.9.5); anything inferred or assumed is marked so.
+against `arenavm` at `7f62fbd` (0.9.7); a commit or version named on a page says when a thing came in; anything inferred or assumed is marked so.
 
 | Feature | Phase | Version | Page |
 |---|---|---|---|
@@ -65,6 +65,25 @@ against `arenavm` at `a74249e` (0.9.5); anything inferred or assumed is marked s
 | Scene skipping | 5, 7 | `e212c35` | [scene-skipping](scene-skipping.md) |
 | Drive routes (real-loop play), the floor map, the sight check and the route check | 7 | `425d449`, no teleports since `ae0249c`, `m1l1a` in `ce059f9` (to its exit in `df6b579`), `m1l1b` in `8a7088c`, `m1l1c` in `2c72701` (to its exit in `b55f4df`), `m1l2a` and `m1l2b` in `b55f4df`, `m1l2c`, `m1l3` and `m2l0` in `a8a73cd`, `m2l1` in `9b80be6` (`go … scene`), `ent-deck8` visit 1 in `ca64ba5`, `m2l2` to the barracks panel in `15e583d` and to `ent-deck8` in `af83148`, visit 1's lesson and return in `574e002`, the whole of visit 1 into `m3l1a-forever` and the `save` step in `c0ccc52`, `m3l1a` to its exit in `23839b1`, `m3l1b` in `006d78a`, `m3l2` to the bridge in `8f0a71b` and to its end in `ece5ff1`, Enterprise visit 2 into `m4l1a` in `3e10cb3`, `m4l1a` to its exit in `35fee47`; the drive ends when the player dies since `2bf6b77`; the `m1l1a` and `m1l1b` stops recorded at `9da9435` and `a74249e` were runs with `ARENAVM_AIM` set (`36bdad3`); mission 1 played as one game in `4abea66`; the `aim <targetname>` step in `3d8aa2a`, kept on target in `aa96a4e`, used by every route in `11c70b1`; sight check `df6b579`; route check `463cf5b` | [drive-routes](drive-routes.md) |
 | Extractor | 3 | 0.4.0 | [extractor](extractor.md) |
+| State-machine conditions, ranges, turn speeds, choice of enemy and fighting spots from the game DLL | 6 | `dca06ad` to `c8e7190` | [decision-rules](decision-rules.md) |
+| Strafing, warnings, shield armour, melee reach, sniping and leaping | 6 | `9a90bb8`, `8fe790c`, `29a24d9`, `34de4cc` | [dodging-blocking](dodging-blocking.md) |
+| The Borg adapt to the player's weapons; `damagemodifier` | 6 | `6ba659b`, `d0652fc` | [adaptive-armour](adaptive-armour.md) |
+| Enemy and creature projectiles, scripted launches, charged and bouncing grenades, stray bullets | 6, 7 | `b2f9cec`, `7a5c1e2`, `4c6e449`, `544a3a9` | [projectiles](projectiles.md) |
+| Noise, alarms, alcoves and attack orders | 6 | `0bac2d0`, `8a5f722` | [noise-alarms](noise-alarms.md) |
+| Use answers and remarks in a fight | 6 | `d3a2029` | [talk](talk.md) |
+| Attached parts, the Borg boss, behaviour packages, health bars and gauges | 6, 7 | `18e0295` to `e1ef7b8` | [bosses](bosses.md) |
+| Blasts, earthquakes, exploding crates and view kick | 7 | `975a20a`, `54ffd97`, `77b415a` | [blasts-quakes](blasts-quakes.md) |
+| Dissolving, fading and sinking bodies | 6 | `f97ebcf` | [remains](remains.md) |
+| Effects from scripts, spawners and maps, chunks, flares, attached models | 5, 7 | `9ba4c2a` to `9d2d7e5` | [effects](effects.md) |
+| Named light groups and moving lights | 1, 5 | `c2e4fb5`, `b978631` | [lights](lights.md) |
+| `$world.weather`, from the game's client module | 5 | `c36e9bd` | [weather](weather.md) |
+| Screens showing what their cameras see | 1, 5 | `338f707`, `7dd2e77` | [viewscreens](viewscreens.md) |
+| The game's B-spline, node tilt and zoom, turning, timed moves | 5 | `2f4c03d`, `5bbe7ac`, `636c87b` | [paths-and-cameras](paths-and-cameras.md) |
+| Spawnflags, hurt volumes, entry and exit, tripwires | 5 | `8f1d2c5`, `fd919be` | [triggers](triggers.md) |
+| `func_fulcrum`, `func_sinkobject`, riders | 4, 5 | `6f281c8`, `5148303` | [platforms](platforms.md) |
+| Curves, props, terrain holes, moving things' clips | 4 | `73b7b3e` to `5b91676` | [solidity](solidity.md) |
+| Height, width, steps and Use reach | 4, 7 | `b143f54`, `f0e9d43`, `7820b11` | [player-body](player-body.md) |
+| `info_grav_pathnode` pulling the player | 4, 5 | `f5762db` | [gravity-paths](gravity-paths.md) |
 
 The architecture behind them is under [architecture](../architecture/index.md). Game content
 (what the levels, menus and items are) is described in `docs/games/ef2/` on the `arenavm`
