@@ -26,7 +26,7 @@ pub const RULES: Rules = Rules {
     dissolving: Some(dissolving),
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),
-    adaptive: Some(&adapt::ADAPTIVE), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE,
+    adaptive: Some(&adapt::ADAPTIVE), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
 };
 
 /// Which harm draws blood, how often and how much (gamex86.dll `0x102f29a4` and `0x102f2134`).

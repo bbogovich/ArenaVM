@@ -62,7 +62,7 @@ pub fn read_materials(assets: &mut Assets) -> Result<BTreeMap<String, MaterialSp
         let bytes = assets.read(&name)?;
         let text = String::from_utf8_lossy(&bytes);
         result.extend(
-            crate::materials::parse(&text).with_context(|| format!("Material file {name}"))?,
+            crate::materials::parse_by(&text, crate::games::active().rules.drawing.every_material_block).with_context(|| format!("Material file {name}"))?,
         );
     }
     Ok(result)

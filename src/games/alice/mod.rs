@@ -126,8 +126,12 @@ use crate::assets::Assets;
 use crate::bsp::Bsp;
 use std::path::PathBuf;
 
+/// How Alice's solids were built when her levels' routes were recorded and checked. Her moves are
+/// repeated to the last bit, so the smallest of these counts.
+const COLLISION: collision::Rules = collision::Rules { curves_two_sided: true, flagged_curves_open: true, grazing_stops: true, no_monster_clips: true };
+
 /// What the engine has to know about Alice.
-pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, sounds: &sound::SOUNDS, setup_command: Some(data_setup::command), data_ready: Some(data_setup::data_ready), drawing: &drawing::DRAWING, ..super::Rules::NONE } };
+pub const PROFILE: super::Profile = super::Profile { id: super::GameId::Alice, slug: "alice", label: "Alice data", walk_speed: crate::movement::WALK_SPEED, run_speed: 320., jump_speed: crate::movement::GRAVITY * 0.5, crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: crate::movement::EYE_HEIGHT, crouched_eye: crate::movement::EYE_HEIGHT, grabs_ledges: true, one_sided: false, hard_landing: &[], rules: &super::Rules { plays_elsewhere: true, fog_in_map: true, sounds: &sound::SOUNDS, setup_command: Some(data_setup::command), data_ready: Some(data_setup::data_ready), drawing: &drawing::DRAWING, collision: &COLLISION, ..super::Rules::NONE } };
 
 /// Whether one of the level's controllers moves this brush model.
 pub fn moves_submodel(map: &str, e: &std::collections::BTreeMap<String, String>) -> bool {

@@ -728,7 +728,7 @@ mod placing_tests {
     use super::*;
 
     impl Bsp {
-        fn parse_for_test() -> Self {
+        pub(crate) fn parse_for_test() -> Self {
             let vertex = |p: Vec3| MapVertex { position: p, normal: Vec3::Z, uv: Vec2::ZERO, light_uv: Vec2::ZERO, color: [255; 4] };
             let surface = |first: usize| Surface {
                 shader: 0, kind: 1, first_vertex: first, vertex_count: 1, first_index: 0, index_count: 0,

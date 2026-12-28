@@ -110,6 +110,7 @@ struct Geometry {
     brushes: Vec<Convex>,
     patches: Vec<[Vec3; 3]>,
     bounds: Option<Bounds>,
+    rules: &'static Rules,
 }
 #[derive(Debug)]
 pub struct Template {
@@ -140,6 +141,7 @@ impl Geometry {
                 origin + rotation * p[0],
                 origin + rotation * p[1],
                 origin + rotation * p[2],
+                self.rules,
             )
         }));
         hulls
@@ -147,13 +149,17 @@ impl Geometry {
 }
 impl Template {
     pub fn model(map: &Bsp, index: usize) -> Result<Self> {
-        Self::load(map, index, true)
+        Self::load(map, index, true, rules())
     }
     /// Cache the same solid brushes used by Collider::model, without adding patches.
     pub fn brush_model(map: &Bsp, index: usize) -> Result<Self> {
-        Self::load(map, index, false)
+        Self::load(map, index, false, rules())
     }
-    fn load(map: &Bsp, index: usize, include_patches: bool) -> Result<Self> {
+    #[cfg(test)]
+    pub(super) fn model_by(map: &Bsp, index: usize, rules: &'static Rules) -> Result<Self> {
+        Self::load(map, index, true, rules)
+    }
+    fn load(map: &Bsp, index: usize, include_patches: bool, rules: &'static Rules) -> Result<Self> {
         let model = map
             .models
             .get(index)
@@ -175,7 +181,7 @@ impl Template {
         for i in model.surfaces.clone().filter(|_| include_patches) {
             let s = &map.surfaces[i];
             let shader = &map.shaders[s.shader];
-            if s.kind != 2 || shader.contents & PLAYER_MASK == 0 {
+            if s.kind != 2 || !rules.solid_curve(shader, PLAYER_MASK) {
                 continue;
             }
             let (v, indices) = map.triangulate(s);
@@ -187,9 +193,9 @@ impl Template {
                 ]
             }));
         }
-        Ok(Self::from_parts(brushes, patches))
+        Ok(Self::from_parts(brushes, patches, rules))
     }
-    fn from_parts(brushes: Vec<Convex>, patches: Vec<[Vec3; 3]>) -> Self {
+    fn from_parts(brushes: Vec<Convex>, patches: Vec<[Vec3; 3]>, rules: &'static Rules) -> Self {
         let points = brushes
             .iter()
             .flat_map(|b| b.vertices.iter().copied())
@@ -209,6 +215,7 @@ impl Template {
                 brushes,
                 patches,
                 bounds,
+                rules,
             }),
         }
     }
@@ -240,6 +247,7 @@ impl Template {
                 rotation,
                 hulls: std::sync::OnceLock::new(),
             })),
+            graze: self.geometry.rules.graze(),
             player_clip_only: false,
         }
     }
@@ -281,6 +289,7 @@ mod tests {
         let t = Template::from_parts(
             vec![],
             vec![[vec3(60., -60., 0.), vec3(-60., -60., 0.), vec3(0., 60., 0.)]],
+            &Rules::NONE,
         );
         let c = t.at(vec3(20., 30., 40.), Quat::from_rotation_y(0.3));
         assert!(c.lazy.as_ref().unwrap().hulls.get().is_none());
@@ -303,6 +312,7 @@ mod tests {
                 vec3(60., -80., 20.),
                 vec3(0., -20., 20.),
             ]],
+            rules(),
         );
         for angle in [0., 0.3, 1.2, 2.5] {
             let rotation = Quat::from_rotation_z(angle) * Quat::from_rotation_y(0.2);

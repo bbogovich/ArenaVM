@@ -15,7 +15,7 @@ fn original(w: &World, a: Vec3, b: Vec3, half: Vec3) -> Trace {
     let q=Bounds { min:a.min(b)-half-Vec3::splat(SKIN), max:a.max(b)+half+Vec3::splat(SKIN) };
     let mut t=Trace::default();
     if let Some(tree)=&w.tree {
-        old_visit(tree,q,&mut |i| { let h=&w.hulls[i]; if h.bounds.overlaps(q) {clip_hull(h,a,b,half,&mut t);} });
+        old_visit(tree,q,&mut |i| { let h=&w.hulls[i]; if h.bounds.overlaps(q) {clip_hull(h,a,b,half,w.graze,&mut t);} });
     }
     t
 }

@@ -44,6 +44,20 @@ fn wind_by_normals(vertices: &[crate::bsp::MapVertex], indices: &mut [u16]) {
     }
 }
 
+/// Whether a surface out of view may be left out; `moving` when its shader moves its vertices.
+fn may_cull(moving: bool, drawing: &Drawing) -> bool {
+    !(moving && drawing.moving_never_culled)
+}
+
+/// Where a placed model's surface is, for drawing see-through ones from far to near.
+fn placed_center(vertices: impl ExactSizeIterator<Item = Vec3>, origin: Vec3, drawing: &Drawing) -> Vec3 {
+    if drawing.placed_sorted_by_origin {
+        return origin;
+    }
+    let count = vertices.len().max(1) as f32;
+    vertices.sum::<Vec3>() / count
+}
+
 /// The batches that draw one placed model, posed where it stands.
 #[allow(clippy::too_many_arguments)]
 fn placement_batches(
@@ -87,7 +101,8 @@ fn placement_batches(
         for n in &mut normals {
             *n = n.normalize_or_zero();
         }
-        let center = vertices.iter().map(|v| v.position).sum::<Vec3>() / vertices.len().max(1) as f32;
+        let positions = vertices.iter().map(|v| v.position);
+        let center = placed_center(positions, placement.pose.translation, crate::games::active().rules.drawing);
         out.push(Batch {
             sky_box: None,
             live: None,
@@ -725,7 +740,7 @@ fn draw_batch(
     // Visibility is about where a thing really is; in a sky pass `min` and `max` have been moved
     // to where the sky room appears to the viewer.
     let (min_world, max_world) = if backdrop { widen(batch.bounds.0, batch.bounds.1) } else { (min, max) };
-    let can_cull = (context.enabled || context.required_pvs) && batch.motion.is_none();
+    let can_cull = (context.enabled || context.required_pvs) && batch.motion.is_none() && may_cull(moving, crate::games::active().rules.drawing);
     if can_cull && context.enabled && outside_bounds(min, max) {
         context.stats.culled += 1;
         return;
@@ -2681,6 +2696,21 @@ pub async fn check_depth() -> Result<()> {
 #[cfg(test)]
 mod billboard_tests {
     use super::*;
+
+    #[test]
+    fn a_surface_that_moves_its_vertices_is_culled_unless_the_game_never_does() {
+        let never = Drawing { moving_never_culled: true, ..Drawing::NONE };
+        assert_eq!([false, true].map(|moving| may_cull(moving, &Drawing::NONE)), [true, true]);
+        assert_eq!([false, true].map(|moving| may_cull(moving, &never)), [true, false]);
+    }
+
+    #[test]
+    fn a_placed_surface_is_sorted_by_its_middle_or_the_models_origin() {
+        let corners = [vec3(10., 0., 0.), vec3(20., 0., 6.)];
+        let by_origin = Drawing { placed_sorted_by_origin: true, ..Drawing::NONE };
+        assert_eq!(placed_center(corners.into_iter(), Vec3::X, &Drawing::NONE), vec3(15., 0., 3.));
+        assert_eq!(placed_center(corners.into_iter(), Vec3::X, &by_origin), Vec3::X);
+    }
 
     #[test]
     fn terrain_shows_the_side_its_normals_point_to() {

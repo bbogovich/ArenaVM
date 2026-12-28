@@ -319,7 +319,13 @@ fn condition(name: &str) -> bool {
     matches!(name, "novertexlight" | "detail" | "no_mtex" | "nomtex")
 }
 
+/// The materials of a script, each `if` block taken or left by `condition`.
 pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
+    parse_by(text, false)
+}
+
+/// The same; with `every_block`, a block is taken whatever its `if` asks.
+pub fn parse_by(text: &str, every_block: bool) -> Result<BTreeMap<String, MaterialSpec>> {
     let lines = lines(text);
     let mut out = BTreeMap::new();
     let mut name = String::new();
@@ -337,7 +343,7 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, MaterialSpec>> {
             .collect::<Vec<_>>();
         let key = t[0].as_str();
         if depth > 0 && key == "if" {
-            if skipping > 0 || !condition(t.get(1).map_or("", String::as_str)) {
+            if skipping > 0 || !(every_block || condition(t.get(1).map_or("", String::as_str))) {
                 skipping += 1;
             }
             continue;
@@ -614,6 +620,13 @@ mod tests {
         assert_eq!(images, ["three", "four"]);
         assert!(!m["a"].hidden);
         assert_eq!(m["a"].stages[1].blend, Blend::Opaque);
+    }
+    #[test]
+    fn a_conditional_block_is_always_taken_only_in_a_game_that_says_so() {
+        let text = "a\n{\n{\nmap one\n}\nif shaderlod 0.5\n{\nmap two\n}\nif 0\n{\nmap three\n}\nendif\nendif\n{\nmap four\n}\n}";
+        let images = |every| parse_by(text, every).unwrap()["a"].stages.iter().map(|s| s.images[0].clone()).collect::<Vec<_>>();
+        assert_eq!(images(false), ["one", "four"]);
+        assert_eq!(images(true), ["one", "two", "three", "four"]);
     }
     #[test]
     fn a_second_bundle_never_replaces_the_first() {

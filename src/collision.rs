@@ -54,6 +54,38 @@ const MONSTER_CLIP: i32 = 0x20000;
 /// glass have it; `moveclip` doesn't.
 const SHOT_MASK: i32 = 1 | 0x80000;
 pub const LIQUID_MASK: i32 = 0x08 | 0x10 | 0x20;
+/// The surface flag of something not solid.
+const NONSOLID: i32 = 0x4000;
+
+/// What a game's solids do differently. Each game declares it in `Profile::rules`; `Rules::NONE`
+/// is what a game that declares nothing gets. Read once, when a world or a shape is made.
+#[derive(Debug)]
+pub struct Rules {
+    /// Curves stop whoever comes at either side, not only at the front.
+    pub curves_two_sided: bool,
+    /// A curve flagged as not solid is open, whatever its contents say.
+    pub flagged_curves_open: bool,
+    /// A move that rounding turns towards a face it already touches stops there, however little
+    /// it turns. Otherwise the last thousandth of a unit passes along the face.
+    pub grazing_stops: bool,
+    /// The world leaves out monster clips. (`World::actor_world` has them.)
+    pub no_monster_clips: bool,
+}
+impl Rules {
+    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false };
+    /// How much nearer to a face a move may come and still pass along it.
+    fn graze(&self) -> f32 {
+        if self.grazing_stops { 0. } else { 1e-3 }
+    }
+    /// Whether a curve with these flags and contents stops what `mask` says.
+    fn solid_curve(&self, shader: &crate::bsp::Shader, mask: i32) -> bool {
+        shader.contents & mask != 0 && !(self.flagged_curves_open && shader.flags & NONSOLID != 0)
+    }
+}
+/// The running game's.
+fn rules() -> &'static Rules {
+    crate::games::active().rules.collision
+}
 
 #[derive(Clone, Copy, Debug)]
 struct Bounds {
@@ -267,6 +299,8 @@ pub struct Collider {
     /// Around the hulls where they stand.
     bounds: Option<Bounds>,
     lazy: Option<std::sync::Arc<model_shape::Placed>>,
+    /// `Rules::graze` of the game it was made for.
+    graze: f32,
     /// Made only of player clip: it stops the player, and characters pass (a Borg forcefield).
     pub(crate) player_clip_only: bool,
 }
@@ -366,6 +400,7 @@ impl Collider {
             tree: Default::default(),
             bounds,
             lazy: None,
+            graze: rules().graze(),
             player_clip_only: false,
         }
     }
@@ -439,18 +474,21 @@ impl Collider {
     /// curve stops is up to its contents alone: every clip carries the nonsolid flag (`0x4000`) too,
     /// and the clips round m5l2b's canisters are there to be stood on.
     pub fn model_and_patches(map: &Bsp, index: usize) -> Result<Self> {
+        Self::model_and_patches_by(map, index, rules())
+    }
+    fn model_and_patches_by(map: &Bsp, index: usize, rules: &Rules) -> Result<Self> {
         let brushes = Self::model(map, index, Vec3::ZERO, Quat::IDENTITY, true)?;
         let mut hulls = Vec::new();
         let mut clip_only = brushes.player_clip_only || brushes.hulls().is_empty();
         for surface in &map.surfaces[map.models[index].surfaces.clone()] {
             let shader = &map.shaders[surface.shader];
-            if surface.kind != 2 || shader.contents & PLAYER_MASK == 0 {
+            if surface.kind != 2 || !rules.solid_curve(shader, PLAYER_MASK) {
                 continue;
             }
             clip_only &= shader.contents & (PLAYER_MASK | MONSTER_CLIP) == PLAYER_CLIP;
             let (v, i) = map.triangulate(surface);
             hulls.extend(i.chunks_exact(3).filter_map(|t| {
-                curve_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position)
+                curve_hull(v[t[0] as usize].position, v[t[1] as usize].position, v[t[2] as usize].position, rules)
                     .map(|h| Hull { shots_pass: shader.contents & SHOT_MASK == 0, ..h })
             }));
         }
@@ -477,7 +515,7 @@ impl Collider {
             let (start, end) = (start - self.offset, end - self.offset);
             self.visit(&SweepBounds::new(start, end, half), &mut |h| {
                 if !h.shots_pass {
-                    clip_hull(h, start, end, half, &mut out);
+                    clip_hull(h, start, end, half, self.graze, &mut out);
                 }
             });
         }
@@ -485,7 +523,7 @@ impl Collider {
     }
     fn clip(&self, start: Vec3, end: Vec3, size: Size, out: &mut Trace) {
         let (start, end) = (start - self.offset, end - self.offset);
-        self.visit(&SweepBounds::new(start, end, size.half), &mut |h| clip_hull(h, start, end, size, out));
+        self.visit(&SweepBounds::new(start, end, size.half), &mut |h| clip_hull(h, start, end, size, self.graze, out));
     }
     pub fn touches(&self, start: Vec3, end: Vec3, size: impl Into<Size>) -> bool {
         let t = self.trace(start, end, size);
@@ -656,6 +694,8 @@ pub struct World {
     /// default), player clips while characters move (`for_characters`).
     passes: std::cell::Cell<i32>,
     tree: Option<Node>,
+    /// `Rules::graze` of the game it was made for.
+    graze: f32,
     pub brush_count: usize,
     pub patch_count: usize,
     pub min: Vec3,
@@ -664,9 +704,11 @@ pub struct World {
 
 impl World {
     pub fn from_bsp(map: &Bsp) -> Result<Self> {
-        // Games other than Alice also keep monster clips, which stop characters only.
-        let alice = crate::games::active().id == crate::games::GameId::Alice;
-        Self::from_bsp_mask(map, if alice { PLAYER_MASK } else { PLAYER_MASK | MONSTER_CLIP })
+        Self::from_bsp_by(map, rules())
+    }
+    fn from_bsp_by(map: &Bsp, rules: &Rules) -> Result<Self> {
+        // Monster clips stop characters only.
+        Self::from_bsp_mask(map, if rules.no_monster_clips { PLAYER_MASK } else { PLAYER_MASK | MONSTER_CLIP }, rules)
     }
     /// Move characters, not the player, until called again with false: player clips let them
     /// through and monster clips stop them, as in the Quake 3 family.
@@ -675,11 +717,11 @@ impl World {
     }
     /// Scripted actors use solid and monster-clip, not Alice's player-only clips.
     pub fn actor_world(map: &Bsp) -> Result<Self> {
-        let world = Self::from_bsp_mask(map, 1 | MONSTER_CLIP)?;
+        let world = Self::from_bsp_mask(map, 1 | MONSTER_CLIP, rules())?;
         world.for_characters(true);
         Ok(world)
     }
-    fn from_bsp_mask(map: &Bsp, mask: i32) -> Result<Self> {
+    fn from_bsp_mask(map: &Bsp, mask: i32, rules: &Rules) -> Result<Self> {
         let mut hulls = Vec::new();
         let mut clip_only = Vec::new();
         let mut blocks = Vec::new();
@@ -720,9 +762,12 @@ impl World {
         for index in map.world_surfaces.clone() {
             let surface = &map.surfaces[index];
             let shader = &map.shaders[surface.shader];
-            if !(surface.kind == 2 || surface.kind == crate::bsp::TERRAIN)
-                || shader.contents & mask == 0
-            {
+            let solid = match surface.kind {
+                2 => rules.solid_curve(shader, mask),
+                crate::bsp::TERRAIN => shader.contents & mask != 0,
+                _ => false,
+            };
+            if !solid {
                 continue;
             }
             let (v, i) = map.triangulate(surface);
@@ -732,7 +777,7 @@ impl World {
                     v[t[1] as usize].position,
                     v[t[2] as usize].position,
                 ) {
-                    hulls.push(Hull { one_sided: surface.kind == 2, ..hull });
+                    hulls.push(Hull { one_sided: surface.kind == 2 && !rules.curves_two_sided, ..hull });
                     clip_only.push(shader.contents & 1 == 0);
                     blocks.push(shader.contents & mask);
                 }
@@ -761,6 +806,7 @@ impl World {
             dynamic_liquids: Vec::new(),
             hulls,
             tree,
+            graze: rules.graze(),
             brush_count,
             patch_count,
             clip_only,
@@ -930,7 +976,7 @@ impl World {
             tree.visit(&query, &mut |index| {
                 let hull = &self.hulls[index];
                 if !self.clip_only.get(index).copied().unwrap_or(false) && query.overlaps(hull.bounds) {
-                    clip_hull(hull, start, end, half, &mut result);
+                    clip_hull(hull, start, end, half, self.graze, &mut result);
                 }
             });
         }
@@ -958,7 +1004,7 @@ impl World {
             tree.visit(&query, &mut |index| {
                 let hull = &self.hulls[index];
                 if self.blocks.get(index).is_none_or(|b| b & !passes != 0) && query.overlaps(hull.bounds) {
-                    clip_hull(hull, start, end, size, &mut result);
+                    clip_hull(hull, start, end, size, self.graze, &mut result);
                 }
             });
         }
@@ -1155,6 +1201,7 @@ impl World {
             passes: std::cell::Cell::new(MONSTER_CLIP),
             hulls,
             tree,
+            graze: rules().graze(),
             min: Vec3::splat(-10000.),
             max: Vec3::splat(10000.),
         }
@@ -1178,7 +1225,8 @@ impl World {
     }
 }
 
-fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, result: &mut Trace) {
+/// `graze` is `Rules::graze`.
+fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, graze: f32, result: &mut Trace) {
     let size = size.into();
     let mut enter = f32::NEG_INFINITY;
     let mut leave = 1.0f32;
@@ -1194,8 +1242,9 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, result:
         ends_out |= b >= 0.;
         // A start exactly on a face is allowed to move along it or out of it. A move along a
         // face it rests on, which rounding makes approach the face by a hair while staying
-        // outside it, misses the hull too: clipping it would stop the move dead at the start.
-        if a >= 0. && (b >= a || (b >= 0. && a - b < 1e-3)) {
+        // outside it, misses the hull too: clipping it would stop the move dead at the start
+        // (as it does in a game with `Rules::grazing_stops`).
+        if a >= 0. && (b >= a || (b >= 0. && a - b < graze)) {
             return;
         }
         if a < 0. && b < 0. {
@@ -1238,9 +1287,9 @@ fn clip_hull(hull: &Hull, start: Vec3, end: Vec3, size: impl Into<Size>, result:
 // Minkowski expansion for a box. Tessellation is an approximation of curved patches.
 /// A triangle of a curve, wound as `Bsp::triangulate` gives it. Quake 3 collides with a curve's front
 /// alone, the side its normals are on: m8l2b's end lift stands in a ring of clip that lets riders in
-/// and keeps them there.
-fn curve_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
-    triangle_hull(a, b, c).map(|h| Hull { one_sided: true, ..h })
+/// and keeps them there. A game can have them stop both sides (`Rules::curves_two_sided`).
+fn curve_hull(a: Vec3, b: Vec3, c: Vec3, rules: &Rules) -> Option<Hull> {
+    triangle_hull(a, b, c).map(|h| Hull { one_sided: !rules.curves_two_sided, ..h })
 }
 fn triangle_hull(a: Vec3, b: Vec3, c: Vec3) -> Option<Hull> {
     let cross = (b - a).cross(c - a);
@@ -1402,8 +1451,19 @@ mod tests {
         let rest = n.abs().dot(half) / n.z + 0.02;
         let start = Vec3::new(0., 0., rest);
         let mut trace = Trace::default();
-        clip_hull(&hull, start, start + Vec3::new(2.5, 0., -0.00001), half, &mut trace);
+        let end = start + Vec3::new(2.5, 0., -0.00001);
+        clip_hull(&hull, start, end, half, Rules::NONE.graze(), &mut trace);
         assert!(trace.fraction >= 1. && !trace.start_solid, "{trace:?}");
+        // Unless the game has it stop there. Along the face or away from it still passes.
+        let stops = Rules { grazing_stops: true, ..Rules::NONE };
+        let go = |end: Vec3| {
+            let mut trace = Trace::default();
+            clip_hull(&hull, start, end, half, stops.graze(), &mut trace);
+            assert!(!trace.start_solid);
+            trace.fraction
+        };
+        assert_eq!(go(end), 0.);
+        assert_eq!((go(start + Vec3::X * 2.5), go(start + Vec3::new(2.5, 0., 0.00001))), (1., 1.));
     }
     #[test]
     fn player_clips_stop_the_player_and_monster_clips_stop_characters() {
@@ -1476,7 +1536,6 @@ mod tests {
     fn tangent_landing_at_large_coordinates_does_not_pin_player_or_break_saving() {
         // Synthetic floor and oblique wall, reproducing the rounded tangent
         // contact encountered beside a school entrance pillar. No game assets.
-        let mut world = World::fixture(&[(vec3(-2200., 1400., -600.), vec3(-1300., 2400., -512.))]);
         let mut wall = World::fixture(&[(vec3(-1800., 1800., -600.), vec3(-1400., 2200., 0.))])
             .hulls
             .remove(0);
@@ -1484,22 +1543,31 @@ mod tests {
             normal: vec3(-0.65079135, 0.7592566, 0.),
             distance: 2543.2927,
         });
-        world.set_dynamic(vec![Collider::from_hulls(vec![wall])]);
-        let mut player = crate::movement::Player::new(vec3(-1761.25, 1867.965, -508.66));
-        player.velocity = vec3(97.96471, 83.96974, -200.);
-        // The tangent contact no longer stops the first sweep dead (a move along a face that
-        // stays outside it misses the hull); the landing must still settle cleanly.
-        let trace = world.body_trace(player.feet, player.feet + player.velocity / 120.);
-        assert!(!trace.start_solid && !trace.all_solid);
-        for _ in 0..1200 {
-            player.tick(&world, crate::movement::Controls::default());
-            assert!(world.body_clear(player.feet));
-            player.validate_save().unwrap();
+        let world_by = |rules: &Rules| {
+            let mut world = World::fixture(&[(vec3(-2200., 1400., -600.), vec3(-1300., 2400., -512.))]);
+            world.graze = rules.graze();
+            world.set_dynamic(vec![Collider { graze: rules.graze(), ..Collider::from_hulls(vec![wall.clone()]) }]);
+            world
+        };
+        // The tangent contact stops the first sweep dead only where a grazing move stops; the
+        // landing must settle cleanly either way.
+        for stops in [true, false] {
+            let world = world_by(&Rules { grazing_stops: stops, ..Rules::NONE });
+            let mut player = crate::movement::Player::new(vec3(-1761.25, 1867.965, -508.66));
+            player.velocity = vec3(97.96471, 83.96974, -200.);
+            let trace = world.body_trace(player.feet, player.feet + player.velocity / 120.);
+            assert!(!trace.start_solid && !trace.all_solid);
+            assert_eq!(trace.fraction == 0., stops);
+            for _ in 0..1200 {
+                player.tick(&world, crate::movement::Controls::default());
+                assert!(world.body_clear(player.feet));
+                player.validate_save().unwrap();
+            }
+            assert!(player.grounded);
+            assert!(player.velocity.length() < 0.1);
+            assert_eq!(player.landings, 1);
+            assert!((player.feet.z + 512.).abs() < 0.1);
         }
-        assert!(player.grounded);
-        assert!(player.velocity.length() < 0.1);
-        assert_eq!(player.landings, 1);
-        assert!((player.feet.z + 512.).abs() < 0.1);
     }
     #[test]
     fn rotated_corner_is_clear_and_has_walkable_top_contact() {
@@ -1621,13 +1689,13 @@ mod tests {
     fn a_curve_a_body_is_passing_through_does_not_hold_it() {
         let mut world = World::fixture(&[(vec3(-500., -500., -50.), vec3(500., 500., -10.))]);
         let feet = vec3(-20., -20., 0.);
-        let curve = curve_hull(vec3(-100., -100., 30.), vec3(-100., 100., 30.), vec3(100., -100., 30.)).unwrap();
+        let curve = curve_hull(vec3(-100., -100., 30.), vec3(-100., 100., 30.), vec3(100., -100., 30.), &Rules::NONE).unwrap();
         world.set_dynamic(vec![Collider::from_hulls(vec![curve])]);
         assert!(!world.room_for(feet, 72.) && !world.held_at(feet, 72.), "the ring round a lift, as something else moves");
         // Stood up, and just come through its back: a hair inside it isn't an overlap to put right, or
         // whoever's step ended there was set back on every tick.
         world.set_body_height(72.);
-        let up = curve_hull(vec3(-100., 0., -100.), vec3(100., 0., -100.), vec3(-100., 0., 300.)).unwrap();
+        let up = curve_hull(vec3(-100., 0., -100.), vec3(100., 0., -100.), vec3(-100., 0., 300.), &Rules::NONE).unwrap();
         let sides = [up.clone(), up.turned(Vec3::ZERO, Vec3::ZERO, Quat::from_rotation_z(std::f32::consts::PI))];
         for side in sides {
             world.set_dynamic(vec![Collider::from_hulls(vec![side])]);
@@ -1640,7 +1708,7 @@ mod tests {
     #[test]
     fn a_curve_moves_only_whoever_it_comes_at_face_first() {
         // Its front is up: the top of a pod.
-        let hull = [curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.)), curve_hull(vec3(-100., -100., 0.), vec3(100., -100., 0.), vec3(-100., 100., 0.))];
+        let hull = [curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.), &Rules::NONE), curve_hull(vec3(-100., -100., 0.), vec3(100., -100., 0.), vec3(-100., 100., 0.), &Rules::NONE)];
         let top = hull.into_iter().flatten().find(|h| h.planes[0].normal.z < 0.).unwrap();
         let pod = Collider::from_hulls(vec![top]);
         let sunk = vec3(-20., -20., -0.5);
@@ -1652,11 +1720,11 @@ mod tests {
     #[test]
     fn a_curve_stops_only_what_comes_at_its_front() {
         // Wound as `triangulate` winds a cell whose width runs along x and height along y: up is the front.
-        let hull = curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.)).unwrap();
+        let hull = curve_hull(vec3(-100., -100., 0.), vec3(-100., 100., 0.), vec3(100., -100., 0.), &Rules::NONE).unwrap();
         let turned = hull.turned(Vec3::ZERO, Vec3::ZERO, Quat::from_rotation_x(std::f32::consts::PI));
         let go = |hull: &Hull, from: f32, to: f32| {
             let mut t = Trace::default();
-            clip_hull(hull, vec3(-20., -20., from), vec3(-20., -20., to), Vec3::splat(5.), &mut t);
+            clip_hull(hull, vec3(-20., -20., from), vec3(-20., -20., to), Vec3::splat(5.), Rules::NONE.graze(), &mut t);
             t
         };
         assert!(go(&hull, 50., -50.).fraction < 0.5);
@@ -1666,10 +1734,63 @@ mod tests {
         assert!(go(&hull, 2., 2.).start_solid);
         let flat = |hull: &Hull, from: f32, to: f32| {
             let mut t = Trace::default();
-            clip_hull(hull, vec3(-20., 20., from), vec3(-20., 20., to), Vec3::splat(5.), &mut t);
+            clip_hull(hull, vec3(-20., 20., from), vec3(-20., 20., to), Vec3::splat(5.), Rules::NONE.graze(), &mut t);
             t.fraction
         };
         assert!(flat(&turned, -50., 50.) < 0.5 && flat(&turned, 50., -50.) == 1., "its front turns with it");
+    }
+    /// A map whose only solid is a flat curve across `y` = 0, in the world and as model 1.
+    fn curved_map(flags: i32, contents: i32) -> Bsp {
+        let mut map = Bsp::parse_for_test();
+        map.vertices = (0..9).map(|i| crate::bsp::MapVertex {
+            position: vec3((i % 3) as f32 * 40. - 40., 0., (i / 3) as f32 * 40. - 40.),
+            normal: Vec3::Y, uv: Default::default(), light_uv: Default::default(), color: [255; 4],
+        }).collect();
+        map.shaders = vec![crate::bsp::Shader { name: String::new(), flags, contents }];
+        map.models[1].brushes = 0..0;
+        map.world_surfaces = 0..1;
+        let curve = &mut map.surfaces[0];
+        (curve.kind, curve.vertex_count, curve.patch_width, curve.patch_height) = (2, 9, 3, 3);
+        map
+    }
+    /// Whether the curve stops who comes from either side: in the world, in a moving model, and in
+    /// a model kept to be placed.
+    fn curve_stops(map: &Bsp, rules: &'static Rules) -> [[bool; 2]; 3] {
+        let world = World::from_bsp_by(map, rules).unwrap();
+        let model = Collider::model_and_patches_by(map, 1, rules).unwrap();
+        let kept = model_shape::Template::model_by(map, 1, rules).unwrap().at(Vec3::ZERO, Quat::IDENTITY);
+        let ways = [50., -50.].map(|y| (vec3(0., y, 0.), vec3(0., -y, 0.)));
+        let half = Vec3::splat(8.);
+        [
+            ways.map(|(a, b)| world.sweep(a, b, half).fraction < 1.),
+            ways.map(|(a, b)| model.trace(a, b, half).fraction < 1.),
+            ways.map(|(a, b)| kept.trace(a, b, half).fraction < 1.),
+        ]
+    }
+    #[test]
+    fn a_games_curves_stop_one_side_or_both() {
+        static BOTH: Rules = Rules { curves_two_sided: true, ..Rules::NONE };
+        let map = curved_map(0, 1);
+        let one = curve_stops(&map, &Rules::NONE);
+        assert!(one.iter().all(|[a, b]| a != b), "{one:?}");
+        assert_eq!(curve_stops(&map, &BOTH), [[true; 2]; 3]);
+    }
+    #[test]
+    fn a_curve_flagged_as_not_solid_is_open_only_in_a_game_that_says_so() {
+        static OPEN: Rules = Rules { flagged_curves_open: true, ..Rules::NONE };
+        let flagged = curved_map(NONSOLID, 1);
+        assert!(curve_stops(&flagged, &Rules::NONE).iter().all(|[a, b]| a | b));
+        assert_eq!(curve_stops(&flagged, &OPEN), [[false; 2]; 3]);
+        assert!(curve_stops(&curved_map(0, 1), &OPEN).iter().all(|[a, b]| a | b), "one without the flag");
+    }
+    #[test]
+    fn a_world_has_monster_clips_unless_the_game_leaves_them_out() {
+        let map = curved_map(0, MONSTER_CLIP);
+        let kept = World::from_bsp_by(&map, &Rules::NONE).unwrap();
+        assert!(kept.patch_count > 0);
+        let out = World::from_bsp_by(&map, &Rules { no_monster_clips: true, ..Rules::NONE }).unwrap();
+        assert_eq!(out.patch_count, 0);
+        assert!(World::actor_world(&map).unwrap().patch_count > 0, "characters keep them in either");
     }
     #[test]
     fn patch_triangle_has_both_sides_and_bounds() {
@@ -1684,7 +1805,7 @@ mod tests {
             (vec3(0., 0., -100.), vec3(0., 0., 100.)),
         ] {
             let mut t = Trace::default();
-            clip_hull(&hull, start, end, Vec3::splat(1.), &mut t);
+            clip_hull(&hull, start, end, Vec3::splat(1.), Rules::NONE.graze(), &mut t);
             assert!(t.fraction > 0.4 && t.fraction < 0.5);
         }
         let mut t = Trace::default();
@@ -1693,6 +1814,7 @@ mod tests {
             vec3(200., 0., 100.),
             vec3(200., 0., -100.),
             Vec3::splat(1.),
+            Rules::NONE.graze(),
             &mut t,
         );
         assert_eq!(t.fraction, 1.);

@@ -19,72 +19,72 @@ import sys
 import time
 
 QUICK = """
-animation-check animation-runtime-check ant-check blade-cards-check campaign-graph-check centipede1-check
-centipede2-check character-check cheshire-check chess-check cinematic-check clock-check combat-check
-console-check decorations-check dice-check duchess-check event-check facade-check facial-check
+animation-check animation-runtime-check ant-check blade-cards-check camera-check campaign-graph-check
+centipede1-check centipede2-check character-check cheshire-check chess-check cinematic-check clock-check
+combat-check console-check decorations-check dice-check duchess-check event-check facade-check facial-check
 fidelity-check footing-check fortress-cinematic-check funhouse-check garden1-check garden1-world-check
-grounds1-check grounds1-route-check grounds2-check hatter2-check heavy-check hedge1-check hedge2-check
-hud-check ice-jacks-check imp-check items-check jlair1-check jlair2-check jlair2-route-check ladybug-check
-ledge-check loadout-check mallet-jack-check movie-check npc-check npc-placement-check opening-dialogue-check
-pandemonium-check pandemonium-route-check pandemonium-skip-route-check physics-check presentation-check
-progression-check rchess1-check registry-check resident-check school-check swim-check tower1-check
-traversal-check utemple-check utemple-route-check utemple-skip-route-check validate-all
-village-cinematic-check village-machinery-check wchess1-check wchess2-check wchess2-route-check
-wchess2-route-skip-check weapon-check weapon-input-check wforest-check wforest-return-check
-wforest-return-route-check wforest-route-check wildlife-check wildlife-save-write+wildlife-save-read
+garden4-route-check grounds1-check grounds1-route-check grounds2-check hatter2-check heavy-check hedge1-check
+hedge2-check hud-check ice-jacks-check imp-check items-check jlair1-check jlair2-check jlair2-route-check
+ladybug-check ledge-check loadout-check mallet-jack-check movie-check npc-check npc-placement-check
+opening-dialogue-check pandemonium-check pandemonium-route-check pandemonium-skip-route-check physics-check
+presentation-check progression-check rchess1-check registry-check resident-check school-check swim-check
+tower1-check tower3-check tower3-route-check traversal-check utemple-check utemple-route-check
+utemple-skip-route-check validate-all village-cinematic-check village-machinery-check wchess1-check
+wchess2-check wchess2-route-check wchess2-route-skip-check weapon-check weapon-input-check wforest-check
+wforest-return-check wforest-return-route-check wforest-route-check wildlife-check
+wildlife-save-write+wildlife-save-read
 """.split()
 
 SLOW = """
 audio-check beyond-check centipede1-route-check centipede1-skip-route-check fortress-route-check
-hatter1-check hatter1-traversal-check hatter2-route-check hedge3-check jlair1-traversal-check keep-check
+garden4-skip-route-check hatter1-check hatter1-traversal-check hatter2-route-check hedge3-check keep-check
 pool-check potears1-route-check potears1-skip-route-check potears2-check potears2-route-check
-potears2-transport-check qlair-check rchess1-route-check route-difficulty-check school-return-check
-school-route-check school2-check tower2-check village-route-check wchess1-route-check
-wchess1-route-skip-check
+potears2-transport-check qlair-check qlair-second-route-check rchess1-route-check route-difficulty-check
+school-route-check school2-check school2-route-check tower2-check tower3-skip-route-check
+village-route-check wchess1-route-check wchess1-route-skip-check
 """.split()
 
 WINDOWED = """
-ant-render-check ant-save-write+ant-save-read beyond-render-check blade-cards-render-check
+ant-render-check ant-save-write+ant-save-read beyond-render-check billboard-check blade-cards-render-check
 campaign-route-check,--campaign-expect,frontier=pandemonium$first+campaign-save-chain-write+campaign-save-chain-read
 centipede1-render-check centipede1-save-write+centipede1-save-read centipede2-render-check
 centipede2-save-write+centipede2-save-read cheshire-render-check clock-render-check
 clock-save-write+clock-save-read death-retry-check decorations-render-check dice-render-check
 dice-watch-render-check facade-render-check fidelity-corpus-check fidelity-render-check
-fortress-cinematic-render-check funhouse-render-check garden1-cast-check garden1-render-check
-garden2-route-check garden4-render-check grounds1-render-check grounds2-render-check hatter1-render-check
-hatter2-render-check heavy-render-check hedge2-render-check hedge3-render-check hedge3-route-check
-ice-jacks-render-check imp-render-check imp-save-write+imp-save-read jlair1-render-check jlair2-render-check
-keep-render-check ladybug-render-check ledge-render-check level-swap-check magma-render-check
-mallet-jack-render-check opening-audit-check pandemonium-machinery-render-check pandemonium-render-check
-pool-render-check potears1-render-check+potears1-save-write+potears1-save-read potears2-render-check
-potears2-route-native-check progression-render-check qlair-render-check qlair-save-write+qlair-save-read
-rchess1-render-check render-check render-fx-check save-legacy-check save-preview-check school-render-check
-school-return-render-check school2-render-check snark-render-check snark-save-write+snark-save-read
-swim-render-check targeting-render-check tower1-actors-check tower1-render-check tower2-cast-check
-tower2-render-check tower2-route-check tower3-render-check utemple-render-check
-village-cinematic-render-check village-gesture-render-check village-machinery-render-check
-water-render-check wchess1-render-check wchess2-render-check wforest-render-check
-wforest-return-render-check wildlife-render-check
+fortress-cinematic-render-check funhouse-render-check funhouse-route-check garden1-cast-check
+garden1-render-check garden2-route-check garden4-render-check grounds1-render-check grounds2-render-check
+hatter1-render-check hatter2-render-check heavy-render-check
+hedge1-route-check+hedge1-save-write+hedge1-save-read hedge2-render-check hedge3-render-check
+hedge3-route-check ice-jacks-render-check imp-render-check imp-save-write+imp-save-read jlair1-render-check
+jlair1-route-check jlair2-render-check keep-render-check ladybug-render-check ledge-render-check
+level-swap-check magma-render-check mallet-jack-render-check opening-audit-check
+pandemonium-machinery-render-check pandemonium-render-check pool-render-check
+potears1-render-check+potears1-save-write+potears1-save-read potears2-render-check potears2-route-native-check
+progression-render-check qlair-render-check qlair-save-write+qlair-save-read rchess1-render-check render-check
+render-fx-check save-legacy-check save-preview-check school-render-check school-return-render-check
+school2-render-check snark-render-check snark-save-write+snark-save-read swim-render-check
+targeting-render-check tower1-actors-check tower1-render-check tower1-route-check tower1-skip-route-check
+tower2-cast-check tower2-render-check tower2-route-check tower3-render-check utemple-render-check
+village-cinematic-render-check village-gesture-render-check village-machinery-render-check water-render-check
+wchess1-render-check wchess2-render-check wforest-render-check wforest-return-render-check
+wildlife-render-check
 """.split()
 
 # Checks that already fail; docs/games/alice/VALIDATION.md holds each one's message. They are not run,
 # and are counted on every run so that the gap stays in sight.
 KNOWN_FAILING = """
-beyond-route-check billboard-check burrow-render-check burrow-save-read burrow-save-write camera-check
-campaign-legs-check centipede2-route-check chess-render-check chess-save-read chess-save-write
-facade-route-check facade-route-native-check facade-skip-route-check fortress-render-check friendly-check
-funhouse-route-check funhouse-skip-route-check funhouse-traversal-probe garden1-path-check
-garden1-route-check garden1-skip-route-check garden2-check garden2-render-check garden3-check
-garden3-render-check garden3-route-check garden3-skip-route-check garden4-check garden4-route-check
-garden4-skip-route-check grounds2-route-check grounds2-save-check gym-check hatter1-route-native-check
-hedge1-render-check hedge1-route-check hedge1-save-read hedge1-save-write hedge2-route-check
-jlair1-route-check keep-route-check keep-skip-route-check loot-render-check magma-save-read
-npc-placement-render-check potears2-store-read-check potears2-store-write-check qlair-route-check
-qlair-second-route-check qlair-skip-route-check resident-render-check resident-save-read resident-save-write
-save-check-read save-check-write school-return-chain-check school-secret-check school2-route-check
-sky-performance-check story-check tower1-probe tower1-route-check tower1-skip-route-check tower3-check
-tower3-route-check tower3-skip-route-check visibility-check wchess1-floor-survey wchess2-floor-survey
-world-check
+beyond-route-check burrow-render-check burrow-save-read burrow-save-write campaign-legs-check
+centipede2-route-check chess-render-check chess-save-read chess-save-write facade-route-check
+facade-route-native-check facade-skip-route-check fortress-render-check friendly-check
+funhouse-skip-route-check funhouse-traversal-probe garden1-path-check garden1-route-check
+garden1-skip-route-check garden2-check garden2-render-check garden3-check garden3-render-check
+garden3-route-check garden3-skip-route-check garden4-check grounds2-route-check grounds2-save-check
+gym-check hatter1-route-native-check hedge1-render-check hedge2-route-check jlair1-traversal-check
+keep-route-check keep-skip-route-check loot-render-check magma-save-read npc-placement-render-check
+potears2-store-read-check potears2-store-write-check qlair-route-check qlair-skip-route-check
+resident-render-check resident-save-read resident-save-write save-check-read save-check-write
+school-return-chain-check school-return-check school-secret-check sky-performance-check story-check
+tower1-probe visibility-check wchess1-floor-survey wchess2-floor-survey world-check
 """.split()
 
 WORKERS = 4

@@ -26,6 +26,12 @@ pub struct Drawing {
     pub lightmap_in_order: bool,
     /// Animated props are never culled.
     pub animated_never_culled: bool,
+    /// A surface whose shader moves its vertices is never culled, rather than by wider bounds.
+    pub moving_never_culled: bool,
+    /// A see-through placed model is sorted by its origin, not by the middle of each surface.
+    pub placed_sorted_by_origin: bool,
+    /// A material's `if` blocks are all drawn, whatever they ask of the renderer.
+    pub every_material_block: bool,
     /// The sky backdrop is neither culled nor lit.
     pub bare_backdrop: bool,
     /// Sky rooms are drawn from the map alone, without what scripts move in them.
@@ -60,6 +66,9 @@ impl Drawing {
         folder_relative_skins: false,
         lightmap_in_order: false,
         animated_never_culled: false,
+        moving_never_culled: false,
+        placed_sorted_by_origin: false,
+        every_material_block: false,
         bare_backdrop: false,
         bare_sky_rooms: false,
         painted_skies: false,
