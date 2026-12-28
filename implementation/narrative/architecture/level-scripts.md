@@ -446,7 +446,7 @@ The checks in `mod.rs` run a level with no window, stepping the VM, `World::tick
 | Check | Function | Notes |
 |---|---|---|
 | `--arena-script-check` | `check` | Arrives at the default start |
-| `--arena-save-check` | `save_check` | Save, restore into a fresh level, compare |
+| `--arena-save-check` | `save_check` | Save, restore into a fresh level, compare all a save holds; names what differs and fails (R-GEN-004, [saves](saves.md)) |
 | `--arena-fight-check <map>` | `fight_check` | Targets any live, mortal enemy, from each of four sides in turn (every 20 steps); stops at a level change |
 | `--arena-visit-check <map[$spot]>` | `visit_check` → `visit_level` | One level per call of `visit_level`; with `ARENAVM_VISIT_LEVELS=n` follows n level changes carrying `game_vars` |
 | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"` | `floor_map` | Runs the script 5 s, then prints the floor's height over the area, a character a cell (since `425d449`; [drive routes](../features/drive-routes.md)) |
@@ -638,7 +638,6 @@ impl Ent {
     pub fn triggers_on_death(&self) -> bool;
     pub fn required(&self) -> Vec<String>;   // requiredentity names, lower case (be65fb2)
     pub fn is_call_volume(&self) -> bool;
-    pub fn destination_of(&self) -> Vec3;    // where a move under way ends
     pub(super) fn solid_shape(&self) -> Option<Collider>;   // its collider where it stands, turned if bound (9b80be6)
     fn placed(&self, shape: &Collider, at: Vec3) -> Collider;
 }

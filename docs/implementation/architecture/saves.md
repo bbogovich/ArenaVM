@@ -32,6 +32,8 @@ Alice's saves are Looking Glass's own, separate system (`src/games/alice/save.rs
 | `vehicle` | The vehicle the player is in (`useentity`): entity, facing, view limits, weapon, locked, the weapon held before and the one given; since `7f46d71`, `#[serde(default)]`; `no_inventory` (`disableinventory`) since `1380a29`, `#[serde(default)]` ([turrets](../features/turrets.md)) |
 | `cinematic`, `frozen` | World flags |
 | `sky_origin`, `farplane` | The script's sky camera (by place in the entity list) and distance fog; since `481551e`, `#[serde(default)]`, applied only when set |
+| `ai_held`, `death_thread`, `skip_thread` | `level_ai 0`'s hold on characters, and the threads for the player's death and a skipped scene; since issue #14, `#[serde(default)]` |
+| `fade`, `letterbox`, `centerprint` | The screen's fade, letterbox bars and message, as far as they had got; since issue #14, `#[serde(default)]` |
 | `vm` | `VmState`: every thread's frames, stack and wait |
 | `ents` | Per entity `EntState`: name, class, place, rotation, flags, threads, target, keys, motion, binds (with the parent's rotation when last followed, `bound_turn`, since `9b80be6`; older saves load it unturned), durability, `ActorState` |
 | `doors` | Per door: position, state, time left, locked, requested |
@@ -44,11 +46,16 @@ since `7eb72a5` also `pushable` (`#[serde(default = "pushable")]`, true for olde
 `cone_distance` (128 for older saves). Since `2fc2c6c` `EntState` keeps `required_means`
 (`addrequireddamagemod`; `#[serde(default)]`).
 
-The player's feet are saved where they stand, except that since `1863f06` a player standing on a
-moving platform (or on one bound to a moving platform) is saved where the rest of its motion will
-carry them (`World::ride_remaining`), as the platform itself is saved at its destination. A save
-made 3 s into `m4l1b`'s opening lift ride (z 1275) now loads at the top (z 2112); before, the
-player loaded in the air over the empty shaft and fell to its bottom.
+Since issue #14 `EntState` also keeps what play gave the entity: `size` (`setsize`), `pickup`, `alpha_fade`,
+`beam` (a transporter beam), `over_at`, `next_fire`, `inside` and `activator` (triggers), `speaking_until`,
+`remark_until`, and a camera's `camera`, `camera_speed`, `orbit_height`, `watch`, `fov`, `fov_blend` and `ring` (the
+path of a circling camera; other paths are laid out again from their nodes by `relay_paths`). `ActorState` keeps
+`turn` and `scripted_until`, and its `scale` is applied also to a body the level already gave the character. All are
+`#[serde(default)]`, so older saves load and these start afresh.
+
+The player's feet are saved where they stand, and a moving thing where it is, with the rest of its move
+(`73b7b3e`), so a rider goes on with the platform. Before `73b7b3e` a move was finished in the save, and
+`1863f06` put a rider at the ride's end to match (`World::ride_remaining`, gone since).
 
 Door state is saved as it is, so a save made before `4fb4bb2` keeps the door and brush state of
 its time: `m3l1a`'s airlock clip solid and its doors closing after 3 s ([doors](../features/doors.md)).
@@ -73,7 +80,7 @@ flowchart LR
 flowchart TD
     Q["F5, a save button, or a level change"] --> B{"blocked?<br/>a script camera or a cinematic"}
     B -->|yes| N["'Can't save during a scene'"]
-    B -->|no| C["capture: moving things saved at<br/>their destination, a rider with them (1863f06);<br/>the viewmodel, the player's body and<br/>carried weapons left out"]
+    B -->|no| C["capture: everything where it is,<br/>with moves and paths under way (73b7b3e);<br/>the viewmodel, the player's body and<br/>carried weapons left out"]
     C --> W["write (atomic rename)"]
     L["F9, a load button, the menu"] --> RD["read"]
     RD --> FL["load the map fresh"]
@@ -121,8 +128,8 @@ name `cinematic:<name>` only) has its `.cin` read again (`World::read_cinematic`
 `beginCinematic` plays after a load. Before, it had no cinematic data and `beginCinematic` did
 nothing: `m3l2`'s transporter scene, which fades to black first, held the player there for good
 ([saves](../features/saves.md)).
-The scene's skip thread (`World::skip_thread`, since `e212c35`) isn't saved; saves can't be made
-during a scene.
+The scene's skip thread (`World::skip_thread`, since `e212c35`) is saved since issue #14, though saves can't be
+made during a scene.
 
 ## Added between 2fc2c6c and 7f62fbd
 
@@ -140,6 +147,7 @@ during a scene.
 | `VERSION` | Save format version (1) |
 | `blocked` | True while a script camera or cinematic runs |
 | `capture`, `apply` | World to save; save into a freshly loaded level |
+| `differences`, `empty_hands` | The save check's comparison (since issue #14): everything a save holds, captured before and after and compared field by field, with what is drawn and solid; then, a step later, held weapons and attached models |
 | `home`, `folder` | `~/Library/Application Support/ArenaVM` (or `ARENAVM_HOME`); `<home>/saves/<game>` |
 | `write`, `read`, `list` | Files |
 | `Vm::snapshot`, `Vm::restore`, `VmState` | Script threads (in `vm.rs`) |
@@ -152,6 +160,8 @@ pub fn blocked(world: &World) -> bool;
 pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, pitch: f32,
                doors: Vec<(f32, u8, f32, bool, bool)>) -> Save;
 pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut Assets);
+pub fn differences(before: (&World, Option<&Vm>), after: (&World, Option<&Vm>)) -> anyhow::Result<Vec<String>>;  // issue #14
+pub fn empty_hands(before: &World, after: &World) -> Vec<String>;
 pub fn home() -> PathBuf;
 pub fn folder() -> PathBuf;
 pub fn write(save: &Save, name: &str) -> anyhow::Result<PathBuf>;
@@ -175,7 +185,7 @@ pub struct Save {
 
 | Symptom | Check |
 |---|---|
-| A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. |
+| A level differs after loading | `--arena-save-check`: every level saved part way, restored into a fresh copy, compared, then run on. It names each entity and field that differs, up to 20 a level, and exits 1. State that no save holds is not compared: add it to `EntState` or `Save` first. |
 | A level's set-up runs again after loading | `apply` drops the fresh level's arrival thread (since `1ffd7d8`) and queues only the save's `start_threads` (since `c0ccc52`). |
 | An arrival thread doesn't run after loading an arrival save | The save's `start_threads`; a pre-`c0ccc52` save has none. |
 | A level returned to comes back fresh, or comes back stale | The save's `kept` entry for it, and whether `noIntermission` was called before the change ([levels kept across level changes](../features/kept-levels.md)). |
@@ -187,4 +197,4 @@ pub struct Save {
 | A scene after a load fades to black and never plays | Since `9060cfa` a cinematic object's `.cin` is read again on load; a missing file is counted as `missing cinematic <name>` in `World::unknown`. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |
 | Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |
-| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; since `73b7b3e` followed paths and unfinished moves are saved and go on after a load. |
+| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; since `73b7b3e` followed paths and unfinished moves are saved and go on after a load; upper-body clips, clip blends, drift, throws and a weapon's grown spread start afresh. |

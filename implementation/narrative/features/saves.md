@@ -14,15 +14,21 @@ Later commits save more: followed paths and unfinished scripted moves (`73b7b3e`
 path nodes (`ace958a`) and attached parts (`18e0295`). A loaded game reseeds its random numbers
 (`ca01284`, **assumed** to count as a start).
 
+Since issue #14 a save also holds what play gave a thing or a character: a character's size, the turn and clip
+a script told it, collision boxes set by `setsize`, what an item gives when taken, fades, transporter beams, when a
+trigger may fire again and who set it off, a camera's rig and path, `level_ai`'s hold, and the screen's fade,
+letterbox and message (R-GEN-004). Before, a load gave eight characters and effects in five levels their first size
+back, among them `m11l1a`'s commander (1.5 to 1) and `m1l3`'s Borg boss (1.4 to 1).
+
 ## How
 
 - **Saving** (`write_save` → `savestate::capture` → `savestate::write`): the player, the
   arsenal, objectives, both variable scopes, every script thread (`Vm::snapshot`), every entity
   and character, and every door, as JSON in `<home>/saves/<game>/<name>.json`, written to a
-  `.tmp` file and renamed. Things in motion are saved where they were going; since `1863f06` so
-  is a player standing on a moving platform (`World::ride_remaining`), where it will carry them.
-  Before, a save made during `m4l1b`'s opening lift ride loaded with the player over the empty
-  shaft. Since `eaeb098` characters' named flags and cone distance are saved, and since `2fc2c6c`
+  `.tmp` file and renamed. Since `73b7b3e` things in motion are saved where they are, with the rest of the move, and go
+  on after a load; so does a player standing on one. Before, the move was finished in the save, and
+  a save made during `m4l1b`'s opening lift ride loaded with the player over the empty shaft
+  (`1863f06` had put them at the ride's end). Since `eaeb098` characters' named flags and cone distance are saved, and since `2fc2c6c`
   an entity's `addrequireddamagemod` list; older saves load with none.
 - **Blocked during scenes**: while a script camera or a cinematic runs, a save is refused with a
   notice (`savestate::blocked`).
@@ -65,9 +71,9 @@ path nodes (`ace958a`) and attached parts (`18e0295`). A loaded game reseeds its
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/savestate.rs` | `Save` (`kept`, `start_threads` since `c0ccc52`, `no_intermission` since `814ec67`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply` (cinematic objects' files read again since `9060cfa`), `home`, `folder`, `write`, `read`, `list` |
+| `src/arena/script/savestate.rs` | `Save` (`kept`, `start_threads` since `c0ccc52`, `no_intermission` since `814ec67`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply`, `differences` and `empty_hands` (the save check's comparison, since issue #14) (cinematic objects' files read again since `9060cfa`), `home`, `folder`, `write`, `read`, `list` |
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
-| `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars`; `World::ride_remaining` (since `1863f06`) |
+| `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars` |
 | `src/arena/script/acting.rs` | `World::create_cinematic`, `World::read_cinematic` (since `9060cfa`) |
 | `src/arena/viewer.rs` | `write_save` (with the kept levels and flags), `capture`, `load_save`, `restore`, `return_to`, `Carry`, `save_rows`; F5/F9; `ui_save`, `ui_load`, `ui_loadlastsave`; `ARENAVM_LOAD`, the drive's `save` (`drive_save`) |
 | `src/arena/drive.rs` | `Step::Save`, `Controls::save` |
@@ -95,15 +101,16 @@ path nodes (`ace958a`) and attached parts (`18e0295`). A loaded game reseeds its
 
 | Test | Expect |
 |---|---|
-| `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (part of the gate) |
+| `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (84 levels on 2026-12-28), exit code 0. Each difference is named, and any makes it exit 1 and fail the gate ([testing](../testing.md)) |
+| Unit tests `a_character_the_level_already_has_keeps_its_size_and_what_it_was_told`, `a_thing_keeps_what_play_gave_it`, `cameras_go_on_along_their_paths`, `what_a_load_loses_is_named`, `a_save_without_the_newer_fields_still_loads` (R-GEN-004) | Pass |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Hand test: F5, move, F9 | Back where you saved, scripts carrying on |
 | `ARENAVM_LOAD=auto arenavm --data <discs> --frames N` | Starts from the `auto` save; on an arrival save, the arrival thread runs (how `m3l1a-forever` was tried three times in `0af9468`, and driven to its exit in `23839b1`) |
 | A drive with a `save check` step, then `ARENAVM_LOAD=check` | The second run starts where the first saved |
-| A save made 3 s into `m4l1b`'s opening lift ride, then loaded | The player loads at the top (z 2112), not over the shaft (how `1863f06` was checked) |
+| A save made 3 s into `m4l1b`'s opening lift ride, then loaded | The player loads on the lift, which goes on up and passes the same heights as in a run that wasn't saved |
 | In `m3l2-forever`, save outside the transporter room, load, and use the console | `m3l2-trans` plays to its end thread: `RescueCrew` done, `RescueChell` shown (how `9060cfa` was checked) |
 
 Known gaps: no saving during scenes; a character's state machine restarts from its first state
-on load; moving platforms and script motion in progress finish at once when loaded (the player
-standing on one goes with it since `1863f06`). Player-facing
+on load; an upper-body clip, the blend between two clips, a character's drift and throw, and a weapon's grown
+spread start afresh. Saves made before issue #14 don't hold what it added. Player-facing
 description: `docs/games/ef2/SAVES.md` on the `arenavm` branch.

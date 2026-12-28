@@ -22,3 +22,9 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF2-002 | Remaining Elite Force II gaps are closed | — | 0.2.0 |  |  |
 | R-GEN-002 | Elite Force II's rules are its own package | — | 0.2.0 |  |  |
 | R-GEN-003 | Behaviour is unchanged by the separation | — | 0.2.0 |  |  |
+
+## Implemented (1)
+
+| Requirement | Title | Implemented | Specification | Date | Issue |
+|---|---|---|---|---|---|
+| R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |

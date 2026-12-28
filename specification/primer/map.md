@@ -11,3 +11,4 @@ R-EF2-002 | requirements | active | 0.2.0 r0 | HOME | Remaining Elite Force II g
 R-GEN-001 | requirements | active | 0.2.1 r1 | HOME | Shared code names no game
 R-GEN-002 | requirements | active | 0.2.0 r0 | HOME | Elite Force II's rules are its own package
 R-GEN-003 | requirements | active | 0.2.0 r0 | HOME | Behaviour is unchanged by the separation
+R-GEN-004 | requirements | active | 0.3.1 r1 | HOME | A restored level is as it was saved

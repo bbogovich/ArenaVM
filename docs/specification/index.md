@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.2.1
+spec_version: 0.3.1
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -50,6 +50,23 @@ remaining namings are listed, per file, in `tools/boundary_offenders.py`.
 **Rationale.** It serves F-GEN-1.
 
 **Verification.** It fails when: the gate or a recorded route fails after a move that passed before it.
+
+---
+
+### R-GEN-004 — A restored level is as it was saved
+
+**Requirement.** A level restored from a save MUST be as it was when it was saved, and the save check MUST fail when it isn't.
+
+**Rationale.** It serves F-GEN-2. The check had counted 11 differing levels in every gate without failing it, and compared
+only places and thread counts, so real losses in other levels went unseen (issue 14).
+
+Some things start afresh on purpose: an upper-body clip, the blend between two clips, a character's drift, a weapon's
+grown spread, and a character's state machine, which starts again from its first state. Held weapons and attached models are
+made again on the next step. Nothing is saved during a scene, so a running scene camera is not covered.
+
+The check sees what a save holds, what is drawn and what is solid. A kind of state that no save holds is not noticed by it.
+
+**Verification.** It fails when: something in a level is moved, resized, stopped or lost by a load, or a loss leaves the check passing.
 
 ---
 
@@ -127,8 +144,10 @@ remaining namings are listed, per file, in `tools/boundary_offenders.py`.
 
 | Version | Date | Change |
 |---|---|---|
+| 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-GEN-002: Elite Force II's rules are its own package; New R-GEN-003: Behaviour is unchanged by the separation; New R-EF2-002: Remaining Elite Force II gaps are closed; New R-EF-002: Every Elite Force map gives the player footing; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run; New R-EF2-001: Weak levels are survivable |
 | 0.1.0 | 2026-01-01 | Initialized |

@@ -61,7 +61,7 @@ flowchart TD
   requiring `cinematic` or a frozen player keeps Esc from running it in free play.
 - **Once.** Taking the name before running it stops a second press from running the thread
   again.
-- **Not saved.** `skip_thread` isn't in the save record; saves can't be made during a scene.
+- **Saves.** `skip_thread` is in the save record since issue #14, but saves can't be made during a scene.
 
 ## How to test
 

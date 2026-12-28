@@ -12,6 +12,8 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.3.1 | 2026-12-28 | `HOME` | R-GEN-004 as built: C4 names the levels the check can run (#14) |
+| 0.3.0 | 2026-12-28 | `HOME` | R-GEN-004: a restored level is as it was saved, and the save check fails when it isn't (#14) |
 | 0.2.1 | 2026-12-28 | `HOME` | R-GEN-001 as built: the entry point exception and the shrinking list (#1) |
 | 0.2.0 | 2026-12-28 | `HOME` | Games kept apart, Elite Force 1 in stages, Elite Force II's remaining work |
 | 0.1.0 | 2026-01-01 | `index.md`, `meta/change-history.md` | Initialized. |

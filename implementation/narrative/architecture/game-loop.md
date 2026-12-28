@@ -236,11 +236,10 @@ arrival, printing `Back to <map> as it was left`. The rule is **assumed**
 ([levels kept across level changes](../features/kept-levels.md)). `ARENAVM_LOAD=<save>` starts
 the loop from a save, whose kept levels and flags it takes.
 
-Since `1863f06` a save made while the player stands on a moving platform (a lift, or a cab bound
-to one) records the player where the platform will carry them (`World::ride_remaining`), since
-the save keeps the platform where it was going and its motion finishes on load. Before, a game
-saved during `m4l1b`'s opening lift ride loaded with the player over the empty shaft, and they
-fell 3000 units ([saves](saves.md)). Since `2fc2c6c` the EF2 player's eye is 85 over the feet,
+A save made while the player stands on a moving platform (a lift, or a cab bound to one) records both
+where they are, and the ride goes on after a load (since `73b7b3e`). Before `1863f06` a game saved
+during `m4l1b`'s opening lift ride loaded with the player over the empty shaft, and they fell 3000
+units ([saves](saves.md)). Since `2fc2c6c` the EF2 player's eye is 85 over the feet,
 the game DLL's default view height (88 assumed before; [game profiles](game-profiles.md)).
 
 ### Frame time and crash reports
