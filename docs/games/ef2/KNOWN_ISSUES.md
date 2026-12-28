@@ -440,6 +440,8 @@ Each level note has its own status section with what its staged check showed.
 - Fixed (December 2026): characters fought from the nearest spot in a straight line, even the one they stood on
   or one a teammate held, and took cover where the enemy could see them. In m5l1b Chell could keep choosing
   a spot with no shot at the bug queen. They now choose as the original does (DLL_TASKS.md, "Fighting nodes").
+- Fixed (December 2026): since the player got their true width, a teammate in the way stopped them just short of where
+  it would begin to step aside. Chang could hold the player up for a second in m1l1a's corridor.
 - Left out, as nothing shows in play: `not_allowed_to_kill` (fails the mission when the player kills Krindo, whose
   `killthread` does that already), `scriptSlave_explode` (one point of harm behind m3l1a's secret wall) and
   `setEnemyTargeted` (a targeting look, set on m11l1a's snipers 0.1 s before they die).

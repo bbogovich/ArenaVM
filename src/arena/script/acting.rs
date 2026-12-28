@@ -1528,6 +1528,14 @@ fn pushed_by_triggers(world: &mut World, solid: Option<&Solid>, dt: f32) {
     }
 }
 
+/// How far a character's body reaches to every side where it stops the player.
+const BODY: f32 = 12.;
+
+/// How near a character must be for the player to push it: touching, and a little more.
+fn push_reach(half_width: f32) -> f32 {
+    half_width + BODY + 7.
+}
+
 /// A character the player walks into gives way, as a body pushed would: it steps aside off the
 /// player's line at the player's speed, or straight on when something stops that, if it is
 /// `pushable` and not an enemy. Inferred from m3l2, where a teammate left with its AI off stands
@@ -1540,6 +1548,7 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let feet = world.ents[world.player].origin;
     // As fast as the player comes on, so they are not held to a walk behind it.
     let step = crate::games::active().run_speed * push.length() * dt;
+    let reach = push_reach(crate::games::active().half_width);
     for id in 0..world.ents.len() {
         let e = &world.ents[id];
         let Some(actor) = &e.actor else { continue };
@@ -1547,11 +1556,10 @@ fn push_aside(world: &mut World, solid: Option<&Solid>, dt: f32) {
             continue;
         }
         let away = (e.origin - feet).truncate();
-        // Touching: the player's half width (15) and the character's (14), and a little more. The
-        // bodies are boxes, so it is measured along each axis: by distance, one half stepped aside
+        // Touching: the bodies are boxes, so it is measured along each axis: by distance, one half stepped aside
         // (26 across, 27 ahead, 37 apart) still overlapped the player's box and held it up, with
         // nothing pushing it further (Chang in m1l1a's first corridor).
-        if away.x.abs() > 34. || away.y.abs() > 34. || (e.origin.z - feet.z).abs() > 64. || away.normalize_or_zero().dot(push.normalize_or_zero()) < 0.3 {
+        if away.x.abs() > reach || away.y.abs() > reach || (e.origin.z - feet.z).abs() > 64. || away.normalize_or_zero().dot(push.normalize_or_zero()) < 0.3 {
             continue;
         }
         let origin = e.origin;
@@ -2142,10 +2150,10 @@ impl World {
             // not hold the player: they can walk out of it rather than being stuck.
             .filter(|e| {
                 let off = (e.origin - near).abs();
-                let reach = 12. + crate::games::active().half_width;
+                let reach = BODY + crate::games::active().half_width;
                 !(off.x < reach && off.y < reach && off.z < 80.)
             })
-            .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-12., -12., 0.), e.origin + vec3(12., 12., 80.)))
+            .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-BODY, -BODY, 0.), e.origin + vec3(BODY, BODY, 80.)))
             .collect()
     }
     /// Is anyone walking close by? Doors open for them too.
@@ -4121,6 +4129,14 @@ mod tests {
     }
 
     #[test]
+    fn a_character_that_stops_the_player_is_near_enough_to_push() {
+        for player in [crate::games::alice::PROFILE, crate::games::ef2::PROFILE] {
+            // Where the two bodies meet, and the hair's breadth collision leaves between them.
+            assert!(push_reach(player.half_width) > player.half_width + BODY + 1., "{}", player.slug);
+        }
+    }
+
+    #[test]
     fn a_character_half_out_of_the_players_way_steps_clear_of_it() {
         // Half aside, diagonally ahead, it still overlaps the held-up player's box across the
         // line: it goes on stepping until the player can pass.
@@ -4134,7 +4150,7 @@ mod tests {
             tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, 0.05);
         }
         let across = w.ents[id].origin.y;
-        assert!(across >= 12. + crate::games::active().half_width, "still in the player's way: {across}");
+        assert!(across >= BODY + crate::games::active().half_width, "still in the player's way: {across}");
     }
 
     const STAGED: &str = "state START\n{\n states\n {\n SECOND : STAGE ( 2 )\n }\n}\nstate SECOND\n{\n states\n {\n }\n}\n";

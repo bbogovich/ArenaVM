@@ -1,5 +1,5 @@
 # m9l1a-klingon_base, to m9l1b-klingon_base. Needs ARENAVM_AIM=1 and ARENAVM_CHOICE=2,1 (what Omag wants to hear).
-# With a player who can die: 7 of 10 (26 December 2026).
+# With a player who can die: 6 of 6 (27 December 2026).
 # The doors open for the player at their panels only; used while open, a panel shuts them
 dodge 80
 wary
@@ -88,6 +88,8 @@ wait 0.3
 face 1663 101 58
 hold 6
 weapon 3
+# Whoever has come by now, before turning away to the door
+wait 5
 # Not a step aside from the switch to fight: the use would miss it
 wary 0
 go 1610 -90

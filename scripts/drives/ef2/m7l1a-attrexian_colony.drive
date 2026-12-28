@@ -1,5 +1,5 @@
 # m7l1a-attrexian_colony, to m7l1b-attrexian_colony. Needs ARENAVM_AIM=1.
-# With a player who can die: 2 of 2 (25 December 2026).
+# With a player who can die: 6 of 6 (27 December 2026).
 # From the landing pad: shoot the crack that holds the city gate's bridge, then the tower's two panels.
 dodge 80
 wary
@@ -93,10 +93,12 @@ go -1440 6300
 fire 4
 go -1440 5700
 fire 6
-# Two chewers land where the player set them off: be gone by then
-go -1440 5400
+# Two chewers land where the player set them off: be gone by then,
+# and fight them from there rather than walk back between them
+go -1440 5300
+fell citybridge_attackwave1_1 citybridge_attackwave1_2 25
 go -1440 5900
-fire 12
+fire 8
 # Back to the consoles once more, then over
 go -1440 6600
 go -1420 6784
