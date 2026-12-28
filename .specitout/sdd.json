@@ -1,17 +1,110 @@
 {
-  "forge": "none",
   "project": "ArenaVM",
   "kind": "prototype",
-  "spec": null,
-  "specVersion": null,
+  "forge": "none",
+  "docs": {
+    "branch": "docs",
+    "worktree": "../engine-docs",
+    "tiers": [
+      "definition",
+      "design",
+      "specification",
+      "implementation"
+    ]
+  },
+  "tiers": {
+    "definition": {
+      "repository": "../engine-docs",
+      "source": "definition/",
+      "version": "definition/VERSION",
+      "docs": "docs/",
+      "docsPrefix": "definition/"
+    },
+    "design": {
+      "repository": "../engine-docs",
+      "source": "design/",
+      "version": "design/VERSION",
+      "docs": "docs/",
+      "docsPrefix": "design/"
+    },
+    "specification": {
+      "repository": "../engine-docs",
+      "source": "specification/",
+      "version": "specification/VERSION",
+      "docs": "docs/",
+      "docsPrefix": "specification/"
+    },
+    "implementation": {
+      "repository": "."
+    }
+  },
+  "spec": "../engine-docs/docs/specification",
+  "review": {
+    "preset": "prototype"
+  },
+  "health": {
+    "audit_every": 10,
+    "thresholds": "defaults"
+  },
   "labels": [
-    { "name": "engine", "description": "Formats, rendering, collision, audio: what every game shares" },
-    { "name": "scripts", "description": "The level-script compiler and VM, and the commands scripts use" },
-    { "name": "actors", "description": "Characters: skeletons, animation, faces, state machines, AI" },
-    { "name": "game", "description": "Player, weapons, items, HUD, menus, saves, campaign flow" },
-    { "name": "ef2", "description": "Elite Force II support" },
-    { "name": "alice", "description": "Keeping Alice working as Looking Glass had it" },
-    { "name": "extractor", "description": "Export to glTF for Blender and Godot" },
-    { "name": "docs", "description": "The documentation site and per-game documents" }
-  ]
+    {
+      "name": "engine",
+      "description": "Formats, rendering, collision, audio: what every game shares"
+    },
+    {
+      "name": "scripts",
+      "description": "The level-script compiler and VM, and the commands scripts use"
+    },
+    {
+      "name": "actors",
+      "description": "Characters: skeletons, animation, faces, state machines, AI"
+    },
+    {
+      "name": "game",
+      "description": "Player, weapons, items, HUD, menus, saves, campaign flow"
+    },
+    {
+      "name": "ef2",
+      "description": "Elite Force II support"
+    },
+    {
+      "name": "alice",
+      "description": "Keeping Alice working as Looking Glass had it"
+    },
+    {
+      "name": "extractor",
+      "description": "Export to glTF for Blender and Godot"
+    },
+    {
+      "name": "docs",
+      "description": "The documentation site and per-game documents"
+    },
+    {
+      "name": "refactor",
+      "description": "Behaviour-preserving change, usually filed by an auditor"
+    }
+  ],
+  "implementation": {
+    "kind": "app",
+    "language": "rust",
+    "platforms": [
+      "macos"
+    ],
+    "framework": "miniquad",
+    "targets": [],
+    "dependencies": [],
+    "template": "generic",
+    "profiles": [
+      "impl-common",
+      "impl-app",
+      "impl-rust",
+      "impl-macos"
+    ],
+    "build": "cargo build --release",
+    "test": "cargo test",
+    "site": {
+      "branch": "docs",
+      "worktree": "../engine-docs"
+    }
+  }
 }

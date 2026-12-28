@@ -44,3 +44,5 @@ __pycache__/
 *.pem
 *.key
 *.log
+# VibeItOut run state.
+/.specitout/run.json
