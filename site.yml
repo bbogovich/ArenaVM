@@ -127,6 +127,7 @@ nav:
           - "Weapon sounds": implementation/features/weapon-sounds.md
           - "Clip sounds and the tricorder's scan": implementation/features/clip-sounds.md
           - "Weapon effects": implementation/features/weapon-effects.md
+          - "Tactical display": implementation/features/tactical-display.md
           - "Tricorder view modes": implementation/features/tricorder-view-modes.md
           - "Night vision": implementation/features/night-vision.md
           - "Puzzles and tricorder scanning": implementation/features/puzzles-scanning.md
