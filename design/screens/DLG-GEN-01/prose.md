@@ -1,1 +1,1 @@
-The one question a first run can ask.
+Setup's folder button.
