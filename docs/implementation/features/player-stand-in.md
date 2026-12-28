@@ -27,7 +27,7 @@ in `m1l1a`'s lift scene: the stand-in rides the lift and the scene's camera, whi
 
 1. **Making it.** The script command reaches `Binding::command` (`src/arena/script/world.rs`),
    which calls `acting::make_player_stand_in`: it removes any stand-in, picks the model
-   (`World::player_model`, else `PLAYER_STAND_IN_MODEL`), loads its rig, adds an `actor` entity
+   (`World::player_model`, else the game's `Rules::stand_in_model`; with neither, no stand-in), loads its rig, adds an `actor` entity
    named `fakeplayer` at the player's origin with the player's yaw (`arsenal.forward`), gives it
    a body (`give_body`) and turns its AI off.
 2. **Removing it.** `acting::remove_player_stand_in` marks every `fakeplayer` removed and not

@@ -43,7 +43,8 @@ with the frame time split into simulation, world and interface; see
 | `src/arena/script/world.rs` | `World::report` |
 | `src/render.rs` | `DrawStats` (`draws`, `cluster` since `c5d0a79`) |
 | `src/arena/script/vm.rs` | `Vm::describe` |
-| `src/arena/ui.rs` | `arenavm_overlay` setting, `add_to_game_options` |
+| `src/arena/ui.rs` | `arenavm_overlay` setting |
+| `src/games/ef2/menus.rs` | `add_to_game_options` (the switch on the game's options screen) |
 | `src/arena/bindings.rs` | `arenavm_dump` default F8 |
 | `src/platform/mod.rs`, `macos/shim/lg_platform.m` | `caps_lock_on`, `lg_caps_lock_on` |
 

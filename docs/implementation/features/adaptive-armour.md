@@ -18,14 +18,19 @@ was hurt by a stray shot and killed them.
 
 The rules are Elite Force II's own and live in `src/games/ef2/adapt.rs` (since `4ea464e`): a
 table of harm per kind, the threshold, the carry to the next level and `cleararmoradaptions`.
-`ShieldArmor` is separate ([dodging and blocking](dodging-blocking.md)). Modifiers are
-`DamageModifier` (`src/arena/actors/mod.rs`).
+Since issue #5 the shared loop reaches them through the profile's `Rules::adaptive`
+(`adapt::ADAPTIVE`), and the learnt state and the shield effect are shared data
+(`Adaption`, `Shield` in `src/arena/script/adaption.rs`). A game that declares no `adaptive`
+has nobody adapt. `ShieldArmor` ([dodging and blocking](dodging-blocking.md)) is its own rule,
+`Rules::guard` (`adapt::through_guard`). Modifiers are `DamageModifier`
+(`src/arena/actors/mod.rs`).
 
 ## Where
 
 | File | Symbols |
 |---|---|
-| `src/games/ef2/adapt.rs` | `LIMIT`, `KINDS`, `NEVER`, `CARRIED`, `learn`, `load_adaption`, `clear_adaption` |
+| `src/games/ef2/adapt.rs` | `ADAPTIVE`, `LIMIT`, `KINDS`, `NEVER`, `CARRIED`, `appeared`, `load`, `learn`, `forget`, `through`, `through_guard`, `shield_shader` |
+| `src/arena/script/adaption.rs` | `Adaption`, `Shield` |
 | `src/arena/actors/mod.rs` | `DamageModifier` |
 
 ## Why

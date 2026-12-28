@@ -11,7 +11,8 @@ how sinking looks, are **assumed**.
 ## How
 
 `remains.rs` follows each dead body; the means of death that dissolve, and the effect for each,
-are Elite Force II's own (`dissolving` in `src/games/ef2/mod.rs`). Rules from `gamex86.dll`
+are Elite Force II's own (`dissolving` in `src/games/ef2/mod.rs`, declared as `Rules::dissolving`; a game
+that declares none dissolves nobody). Rules from `gamex86.dll`
 `0x102f0522` and `0x100dceac`.
 
 ## Where

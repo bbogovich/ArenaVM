@@ -64,7 +64,10 @@ damage is **assumed**, not measured from the original: see
 
 ### Where games differ outside the profile
 
-A profile holds tunable numbers. Format differences live with their readers:
+A profile holds tunable numbers, and in `rules` the things only some games do
+([what a game declares](../features/game-profiles.md#what-a-game-declares)); `src/arena/` takes
+its differences from there and tests no `GameId` (since issue #5). Format differences live with
+their readers:
 
 | What differs | Where |
 |---|---|
@@ -88,6 +91,8 @@ detail), `collision.rs` and `movement.rs` (body height and speeds).
 | `GameId` | `Alice`, `EliteForce2`, `Quake3Family` |
 | `Profile` | The record above |
 | `alice::PROFILE`, `ef2::PROFILE`, `Q3` | The three profiles (constants) |
+| `Rules`, `Rules::NONE` | What a game declares beyond numbers; nothing |
+| `ef2::RULES` | Elite Force II's rules |
 | `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
 | `detect` | Profile from the map magic |
 | `activate`, `active` | Set once; read anywhere |
@@ -103,6 +108,7 @@ pub struct Profile {
     pub body: f32, pub crouched_body: f32, pub half_width: f32, pub round_body: bool,
     pub eye: f32, pub crouched_eye: f32, pub grabs_ledges: bool, pub one_sided: bool,
     pub hard_landing: &'static [(f32, f32)],
+    pub rules: &'static Rules,
 }
 pub fn detect(assets: &mut Assets) -> Result<Profile>;
 pub fn activate(profile: Profile);

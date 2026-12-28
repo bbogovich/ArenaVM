@@ -9,7 +9,9 @@ them, never levels, story or characters.
 Since `bb6d158` each game's code is in its own folder: `src/games/alice/` and `src/games/ef2/`,
 with `src/games/mod.rs` choosing. Elite Force II's own rules (its profile, step heights, default
 controls, the Borg's adaptive armour and the file names its data doesn't give) are in
-`src/games/ef2/` (`4ea464e`); `src/arena/` names no level or character. The profile also gained
+`src/games/ef2/` (`4ea464e`); `src/arena/` names no level or character. Since issue #5
+`src/arena/` names no game package and no `GameId::` variant either: what differs is declared in
+the profile's `Rules` ([below](#what-a-game-declares)). The profile also gained
 `half_width`, `round_body`, `crouched_eye`, `grabs_ledges`, `one_sided` and more
 ([player body](player-body.md)).
 
@@ -22,12 +24,65 @@ Shared modules read the profile instead of constants: `movement.rs` (speeds, cro
 `collision.rs` (body height), the arena game loop (eye height, crouch, falling damage). See the
 table of values on [game profiles](../architecture/game-profiles.md#the-profiles).
 
+## What a game declares
+
+`Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
+registry. `Rules::NONE` declares nothing and the shared loop runs without the rule. Elite Force
+II declares `games::ef2::RULES`; Alice declares only the two map facts; the Quake 3 family
+declares nothing but Elite Force II's default keys, which it already used.
+
+| Field | What it gives | With nothing declared |
+|---|---|---|
+| `plays_elsewhere` | The game plays on its own path, so the arena path only extracts from it (Alice) | Plays on the arena path |
+| `fog_in_map` | Fog comes from the map, not the level script (Alice) | The script's `farplane` |
+| `keys` | Commands and the keys they start with | No keys |
+| `door_shut_sound` | A shut door's sound | None |
+| `stand_in_model` | The player's stand-in before a script names a model | No stand-in without a script's model |
+| `check_weapon` | The weapon `--arena-fight-check` uses | The check says the game names none |
+| `effect_kind` | The kind `displayeffect` shows when a script names none (`federation`) | Empty |
+| `rain_splashes` | The two splash effects of rain | No splashes |
+| `fonts`, `click_sound` | The menus' fonts and click | The first fonts found, silence |
+| `add_to_menu` | ArenaVM's own widgets on this game's screens (`games/ef2/menus.rs`) | Nothing added |
+| `dissolving` | The kinds of harm that dissolve a body | Nobody dissolves |
+| `bleeding` | Which harm draws blood, how often and how big | No blood |
+| `guard` | Shield armour taking hits from the front (`adapt::through_guard`) | Harm goes through |
+| `adaptive` | Adaptive armour: who wears it, learning, carrying, forgetting, its shield's shader | Nobody adapts |
+
+The learnt state and the shield effect stay shared data, `Adaption` and `Shield` in
+`src/arena/script/adaption.rs`, with the field names saves already use, so earlier saves load.
+The random numbers are drawn at the same points as before (the plasma shotgun's chance of blood,
+the choice of shield patch).
+
+### Where the line was drawn
+
+Moved to `src/games/ef2/`: rules, and names and values that only Elite Force II's content gives a
+meaning to (the list above). Left in `src/arena/`: what the script language or the shared model
+format defines (command names such as `cleararmoradaptions`, `ShieldArmor`, `becomemodbarinskill`,
+`puzzleobject_*`, `nightvision`, `setturretmode`; entity classes; tag names), and the harm the
+loop deals itself (`crush`, `suicide`, `explosion`).
+
+Ambiguous, left in shared code for a later decision, when a second game shows which side each
+belongs on:
+
+- data files loaded by convention: `global/behaviorpackages.txt`, `global/viewmodes.txt`,
+  `global/objectiveslist.txt`, `global/lensflare1.txt`, `global/emitters.scr`, `ui/*.urc`,
+  `maps/*.scr`;
+- HUD names `healthhud`, `pausehud`, `weaphud`, `zoomhud`, `bosshud`;
+- the Borg alcove's clips `alcove_idle`, `alcove_activate`, `alcove_deactivate` and the
+  `inalcove` flag, and clip names taken from database fields (`CombatGunIdle` and the like);
+- gameplay database object names `ReflectionModel-<kind>` and `SkillLevel-PlayerDamage`;
+- the Quake 3 family borrowing Elite Force II's default keys.
+
 ## Where
 
 | File | Symbols |
 |---|---|
 | `src/games/mod.rs` | `GameId`, `Profile`, `ALICE`, `EF2`, `Q3`, `QUAKE3_LANDING`, `detect`, `activate`, `active` |
-| `src/arena/mod.rs` | `command` calls `detect`, then `activate` for anything but Alice |
+| `src/games/mod.rs` | `Rules`, `Rules::NONE`, `Bleeding`, `Guard`, `Adaptive` |
+| `src/games/ef2/mod.rs` | `PROFILE`, `RULES`, `BLEEDING` |
+| `src/games/ef2/menus.rs` | `add`, `FONT`, `SMALL_FONT`, `CLICK_SOUND` |
+| `src/arena/script/adaption.rs` | `Adaption`, `Shield` |
+| `src/arena/mod.rs` | `command` calls `detect`, then `activate` unless the game plays elsewhere |
 | `src/movement.rs` | `Player::tick` reads `run_speed`, `walk_speed`, `jump_speed`, `crouch_jump` |
 | `src/collision.rs` | `World::from_bsp` starts `body_height` at `profile.body`; `crouched` |
 | `src/arena/viewer.rs` | Crouch, eye, `hard_landing` |

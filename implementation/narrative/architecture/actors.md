@@ -389,7 +389,7 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Actor::flags`, `flag_command`, `set_flag`, `flag`, `type_name`, `cone_distance`; `FLAG_ALIASES`, `CONE_DISTANCE` (128) | `actors/mod.rs` | Named actor flags and the cone distance (since `eaeb098`) |
 | `Brain::other_died`, `World::tell_others_of_death` | `script/brain.rs`, `script/world.rs` | `OTHER_DIED` (since `eaeb098`) |
 | `Context::cone_of_fire`, `in_cone`, `CONE_YAW` (5), `PLAYER_CONE_DISTANCE` (128) | `script/brain.rs` | `IN_CONE_OF_FIRE`, `IN_PLAYER_CONE_OF_FIRE` (since `eaeb098`) |
-| `make_player_stand_in`, `remove_player_stand_in`, `change_body`, `PLAYER_STAND_IN_MODEL` | `script/acting.rs` | `fakeplayer`, `removefakeplayer`, `model` on a character (since `2fc2c6c`) |
+| `make_player_stand_in`, `remove_player_stand_in`, `change_body` (the model before a script sets one: `games::ef2::PLAYER_STAND_IN_MODEL`, through `Rules::stand_in_model`) | `script/acting.rs` | `fakeplayer`, `removefakeplayer`, `model` on a character (since `2fc2c6c`) |
 | `Actor::drawn_bounds` | `actors/mod.rs` | The box round what a model draws now, for the drive's `aim` (since `3d8aa2a`) |
 | `TARGET_BOX` (32 × 92) | `script/brain.rs` | The box a character's bullet must meet (**assumed**, `5940b9d`) |
 | `Weapon` (`archetype`, `bullets`, `refire`, `hold`), `weapon_info`, `read_weapon` (private) | `script/acting.rs` | An actor weapon as its definition and hold give it; `accuracy` removed in `5940b9d` |

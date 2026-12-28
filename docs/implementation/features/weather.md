@@ -11,7 +11,8 @@ uses it).
 ## How
 
 `weather.rs`, from `cgamex86.dll` (`0x3004b89c` each frame, `0x3004a720` a drop, `0x3004b4a0`
-splashes); looks come from `global/emitters.scr`.
+splashes); looks come from `global/emitters.scr`. Which two effects splash is the game's
+`Rules::rain_splashes`; a game that names none has no splashes.
 
 ## Where
 

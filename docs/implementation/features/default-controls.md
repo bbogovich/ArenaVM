@@ -71,9 +71,9 @@ Since `4ea464e` Elite Force II's commands and default keys are in `src/games/ef2
 
 ## How
 
-1. **The table.** `bindings::DEFAULTS` lists every command with its primary key, alternate key and
+1. **The table.** `games::ef2::controls::DEFAULTS`, which the game declares as `Rules::keys`, lists every command with its primary key, alternate key and
    controller button, in the order of the screen's four lists (movement, attack and look, weapons,
-   gameplay), then ArenaVM's own `arenavm_dump`. `Bindings::default` builds from it.
+   gameplay), then ArenaVM's own `arenavm_dump`. `Bindings::default` builds from the active game's.
 2. **Restore Defaults.** The screen's button runs `exec defaultcontrols`; `Ui::run` answers it by
    replacing the bindings with `Bindings::default`, since the file it names isn't on the discs.
 3. **A saved file over the defaults.** `Bindings::load` reads `bindings.cfg` with
@@ -94,7 +94,7 @@ Since `4ea464e` Elite Force II's commands and default keys are in `src/games/ef2
 
 ```mermaid
 flowchart TD
-    D["bindings::DEFAULTS"] --> BD["Bindings::default"]
+    D["Rules::keys (ef2::controls::DEFAULTS)"] --> BD["Bindings::default"]
     F["bindings.cfg (if any)"] --> RO["read_over_defaults:<br/>file's commands win;<br/>new defaults give up taken keys"]
     BD --> RO
     RO --> B["Bindings (Ui::bindings)"]
@@ -107,7 +107,8 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/arena/bindings.rs` | `DEFAULTS`, `Bindings::default`, `load`, `read_over_defaults`, `read`; tests `every_command_on_the_screen_has_a_key_and_no_key_does_two_things`, `an_old_file_keeps_its_keys_over_a_new_default` |
+| `src/games/ef2/controls.rs` | `DEFAULTS`; test `every_command_on_the_screen_has_a_key_and_no_key_does_two_things` |
+| `src/arena/bindings.rs` | `Bindings::default`, `load`, `read_over_defaults`, `read`; test `an_old_file_keeps_its_keys_over_a_new_default` |
 | `src/arena/ui.rs` | `exec defaultcontrols` in `Ui::run` |
 | `src/input.rs` | `PAD_BUTTONS`, `valid_binding` |
 | `src/arena/viewer.rs` | `menu_pad`; the commands play reads |

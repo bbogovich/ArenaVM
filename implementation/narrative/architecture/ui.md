@@ -32,7 +32,7 @@ two screens:
 
 ```mermaid
 flowchart LR
-    U["ui/*.urc"] --> MP["Ui::menu → parse → Menu<br/>(+ add_to_controls, add_to_game_options)"]
+    U["ui/*.urc"] --> MP["Ui::menu → parse → Menu<br/>(+ the game's Rules::add_to_menu)"]
     L["*.loc"] --> ST["parse_strings → strings<br/>($$Key$$ → words)"]
     F[".ritualfont + sheet"] --> FO["Font"]
     MP --> SK["stack (menus), huds"]
@@ -135,7 +135,7 @@ statistics. Feature page: [secrets and the Secrets menu](../features/secrets.md)
 | Store | Where | Format | Defaults |
 |---|---|---|---|
 | Settings (cvars) | `<home>/<game>/settings.cfg` | `name<TAB>value` lines, only changed values; also `g_secretcount` and `arenavm_secretstaken` once a secret is taken | `m_invert_pitch 0`, `sensitivity 5`, `cl_run 1`, `cg_crosshair 1`, `m_filter 0`, `arenavm_overlay 1`, `skill 1` (since `33c204b`) |
-| Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `bindings::DEFAULTS`: a key for every command on the controls screen since `e85bff1`, a command for every controller button but Start since `6703a32`, all **assumed** (see [default controls](../features/default-controls.md)) |
+| Bindings | `<home>/<game>/bindings.cfg` | `command<TAB>primary<TAB>alternate<TAB>controller` | `Rules::keys` (`games/ef2/controls.rs` `DEFAULTS`): a key for every command on the controls screen since `e85bff1`, a command for every controller button but Start since `6703a32`, all **assumed** (see [default controls](../features/default-controls.md)) |
 
 `<home>` is `~/Library/Application Support/ArenaVM` or `ARENAVM_HOME`. A setting is written as
 soon as it changes. Since `e85bff1` `Bindings::load` lays the file over the defaults with
@@ -205,8 +205,8 @@ have. Used for every script, menu and string file.
 | `Stats` | `ui.rs` | What the HUD reads; `secrets_found`, `secrets_total` since `1bedc2a` |
 | `Ui::huds`, `Ui::draw_menu` (private), `Ui::image` (private) | `ui.rs` | HUD screens shown (`zoomhud`, `pausehud` since `cda5733`); a full-screen HUD drawn over the world; filter-blend images as darkening |
 | `game_text` | `ui.rs` | Windows-1252 decoding |
-| `add_to_controls`, `add_to_game_options` | `ui.rs` | ArenaVM's two additions |
-| `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD` | `bindings.rs` | Key slots; `DEFAULTS` covers every command on the controls screen (since `e85bff1`) and every pad button but Start (since `6703a32`) |
+| `add_to_controls`, `add_to_game_options` | `games/ef2/menus.rs` | ArenaVM's two additions, through `Rules::add_to_menu` |
+| `Bindings`, `PRIMARY`, `ALTERNATE`, `PAD`; `DEFAULTS` | `bindings.rs`; `games/ef2/controls.rs` | Key slots; `DEFAULTS` covers every command on the controls screen (since `e85bff1`) and every pad button but Start (since `6703a32`) |
 | `Bindings::held`, `pressed`, `axis`, `label`, `set`, `save`, `load` | `bindings.rs` | Queries and persistence |
 | `Bindings::read_over_defaults` | `bindings.rs` | A saved file laid over the defaults; new defaults give up keys the file uses (since `e85bff1`) |
 | `PAD_BUTTONS`, `valid_binding` | `input.rs` | The controller buttons a binding can name (Start is not one); which key names can be bound |
@@ -248,7 +248,7 @@ impl Shown {
     pub fn draw(&mut self, view: &View, now: f64, rect: (f32, f32, f32, f32));   // window coordinates
 }
 impl Bindings {
-    pub fn load() -> Self;                                                // DEFAULTS, then bindings.cfg over them
+    pub fn load() -> Self;                                                // the game's keys, then bindings.cfg over them
     pub fn held(&self, input: &Input, command: &str) -> bool;
     pub fn pressed(&self, input: &Input, command: &str) -> bool;
     pub fn axis(&self, input: &Input, plus: &str, minus: &str) -> f32;

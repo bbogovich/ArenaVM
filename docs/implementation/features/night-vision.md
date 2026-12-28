@@ -65,7 +65,7 @@ flowchart TD
 | `src/arena/script/fx.rs` | `Shape::Quad` |
 | `src/arena/viewer.rs` | The key and `ARENAVM_NIGHTVISION` in `run`; full bright; the screen quad |
 | `src/render.rs` | `Scene::draw_effects` draws `Shape::Quad` |
-| `src/arena/bindings.rs` | `nightvision` in `DEFAULTS` (N, D Up) |
+| `src/games/ef2/controls.rs` | `nightvision` in `DEFAULTS` (N, D Up) |
 
 ## Why
 

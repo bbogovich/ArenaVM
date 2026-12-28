@@ -53,6 +53,8 @@ Modules are grouped by who wrote them and who uses them:
 | `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
+| `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
+| `arena::script::adaption` | `src/arena/script/adaption.rs` | Learnt adaptive armour and the shield effect, as data a game's rules fill |
 | `games::ef2::controls` | `src/games/ef2/controls.rs` | EF2's commands and the keys they start with (keys assumed) |
 | `games::alice` | `src/games/alice/mod.rs` | Alice's profile and modules (listed below) |
 

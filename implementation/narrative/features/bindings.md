@@ -18,7 +18,8 @@ movement and look sticks are fixed to the left and right stick.
 
 ## How
 
-- `Bindings::load` starts from `DEFAULTS` and overlays `bindings.cfg`
+- `Bindings::load` starts from the active game's default keys (`Rules::keys`; Elite Force II's table is
+  `games/ef2/controls.rs` `DEFAULTS`) and overlays `bindings.cfg`
   (`command<TAB>primary<TAB>alternate<TAB>controller` per line). Since `e85bff1` it does so with
   `read_over_defaults`: commands the file names take its keys, and a default for a command the
   file doesn't name gives up any key the file gives another command, so an older file keeps
@@ -34,7 +35,7 @@ movement and look sticks are fixed to the left and right stick.
 
 | File | Symbols |
 |---|---|
-| `src/arena/bindings.rs` | `Bindings`, `DEFAULTS`, `PRIMARY`, `ALTERNATE`, `PAD`, `load`, `read_over_defaults` (since `e85bff1`), `read`, `write`, `save`, `set`, `held`, `pressed`, `axis`, `label` |
+| `src/arena/bindings.rs` | `Bindings`, `PRIMARY`, `ALTERNATE`, `PAD`, `load`, `read_over_defaults` (since `e85bff1`), `read`, `write`, `save`, `set`, `held`, `pressed`, `axis`, `label` |
 | `src/arena/ui.rs` | `Ui::capture`, the controls-screen tables |
 | `src/arena/viewer.rs` | Uses bindings for movement, weapons, use, quick save and load, dump |
 | `src/input.rs`, `src/platform/mod.rs`, `macos/shim/lg_platform.m` | Input state and controllers |
