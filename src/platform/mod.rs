@@ -208,6 +208,15 @@ pub fn sync_fullscreen(prefs: &mut crate::preferences::Preferences) -> bool {
     false
 }
 
+/// The game holds the pointer, or has let it go. Only `crate::background` calls this. On macOS a
+/// full screen puts the Dock and the menu bar away while it is held; elsewhere nothing to do.
+pub fn pointer_held(held: bool) {
+    #[cfg(target_os = "macos")]
+    macos::pointer_held(held);
+    #[cfg(not(target_os = "macos"))]
+    let _ = held;
+}
+
 /// Hold each frame to a steady deadline at the display's refresh rate (macOS only).
 ///
 /// miniquad 0.4.8 on macOS draws from both its free-running event loop and a 16 ms
