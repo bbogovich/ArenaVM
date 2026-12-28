@@ -1,5 +1,5 @@
 # m10l2a-romulan_installation whole, from its start to the holding cells: ARENAVM_AIM=1 --map m10l2a-romulan_installation
-# With a player who can die: 7 of 8 (26 December 2026); the guards the alarm brings wear them down.
+# With a player who can die: 8 of 10 (27 December 2026); the guards the alarm brings wear them down.
 # The informant's briefing. The light beams in the next room set off the alarm, and guards beam in from then on.
 dodge 80
 wary
@@ -48,8 +48,13 @@ go 1660 973
 report 20
 save l2c
 # The security room: its panel gives the storage room's code.
+# Straight onto the ramp: a dodge at its foot misses it, and ends below.
+wary 0
+dodge 0
 go 1664 1028
 go 1776 1130
+wary
+dodge 80
 go 1944 1020
 go 2024 900
 face 2076 848 60
@@ -62,6 +67,8 @@ use
 wait 1.5
 go 2060 896
 go 2140 896
+# Well in before fighting, or a dodge goes back out as it shuts.
+go 2290 896
 wary
 dodge 80
 go 2408 896
@@ -185,6 +192,8 @@ go 3104 560
 go 3060 420
 go 3000 200 scene
 wait 3
+# Sometimes it comes down on the crate, short of the scene's trigger.
+go 3040 186 scene
 report 20
 skip
 free 120

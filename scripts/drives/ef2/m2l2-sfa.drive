@@ -2,7 +2,7 @@
 # The lift down, the first hallway fight and the second wave, Korban's vent, the flame-jet shaft,
 # the barracks junction panel and its spawn waves, the second lift, the great hall's waves, the
 # end of the simulation and Picard's scene (skipped). No god mode.
-# With a player who can die: 6 of 8 on the original's choice of fighting spots (27 December 2026),
+# With a player who can die: 7 of 8 on the original's choice of fighting spots (27 December 2026),
 # 0 of 4 without the health console, the dodging and the longer gap in the second flame jet.
 free
 wait 16
@@ -120,7 +120,9 @@ go 2690 1752
 go 2656 1760
 dodge 96
 wary
-wait 25
+wait 16
+# Two Romulans wait below: fire as they come into view.
+fire 11
 wary 0
 report 40
 go 2400 1760

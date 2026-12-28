@@ -461,6 +461,14 @@ Class at `0x10126244`. Per-hit path `0x1012457c` / `0x10124eb8`. *Read* unless m
 - **Flags and sounds.** What Sentient `+0x358` means (`INCOMING_MELEE_ATTACK`); what clears
   `noiseheard`, and how far sounds carry.
 - **Node conditions:** the arguments of `VALID_CUSTOM_NODE_IN_RANGE`.
+- **Losing an enemy** (*Read*, not built). `max_inactive_time` (`0x101031c8`, 30 s unless set; the Borg 15,
+  teammates -1) limits how long an enemy may go unseen. Each enemy on the character's list is looked for every
+  0.2 of that time, give or take half a second and at least 1 s apart (`0x10110658`); once one has gone
+  unseen longer, the character has no enemy. But choosing one (`0x1010e128`) needs no sight of it, so
+  the next choice may take the same one again. *Open*: which states choose, and how soon. ArenaVM keeps an enemy
+  while it lives and is within 1.5 times the sight range, and must see one to choose it: a time limit
+  alone would make enemies give up where the original's may not. The same time puts a character that
+  no player has seen to sleep (`0x10111530`); ArenaVM uses a distance.
 - **State-flag reset:** whether it belongs to the master layer or the behaviour-package layer.
 - **Behaviour details.**
   - Sidestep length in `MoveFromConeOfFire` (ArenaVM's 96 stays an assumption).
