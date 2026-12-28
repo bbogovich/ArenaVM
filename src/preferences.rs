@@ -21,72 +21,20 @@ pub const SIZES: [(u32, u32); 8] = [
     (2560, 1440),
     (3840, 2160),
 ];
-// Keep the first eight indices stable when migrating preferences from 0.31.
-pub const BINDINGS: &[(&str, &str)] = &[
-    ("Forward", "W"),
-    ("Backward", "S"),
-    ("Step left", "A"),
-    ("Step right", "D"),
-    ("Jump / climb", "Space"),
-    ("Interact", "E"),
-    ("Run / walk", "Shift"),
-    ("Cheshire hint", "C"),
-    ("Dive / descend", "Ctrl"),
-    ("Primary attack", "Mouse 1"),
-    ("Alternate attack", "Mouse 2"),
-    ("Previous toy", "Wheel Up"),
-    ("Next toy", "Wheel Down"),
-    ("Change view", "V"),
-    ("Inventory", "I"),
-    ("Choose level", "Tab"),
-    ("Help", "H"),
-    ("Pause", "P"),
-    ("Safe footing", "R"),
-    ("Retry / skip scene", "Enter"),
-    ("Quick save", "F5"),
-    ("Quick load", "F9"),
-    ("Restart level", "Home"),
-    ("Mute sound", "M"),
-    ("Look left", "Left"),
-    ("Look right", "Right"),
-    ("Look up", "Up"),
-    ("Look down", "Down"),
-    ("Vorpal Blade", "1"),
-    ("Cards", "2"),
-    ("Mallet", "3"),
-    ("Jackbomb", "4"),
-    ("Ice Wand", "5"),
-    ("Jacks", "6"),
-    ("Demon Dice", "7"),
-    ("Eye Staff", "8"),
-    ("Blunderbuss", "9"),
-    ("Pocket Watch", "0"),
-];
-fn pad_defaults() -> Vec<String> {
-    BINDINGS
-        .iter()
-        .map(|(_, key)| {
-            match *key {
-                "Space" => "A",
-                "E" => "X",
-                "Shift" => "L Stick",
-                "C" => "D Up",
-                "Ctrl" => "B",
-                "Mouse 1" => "RT",
-                "Mouse 2" => "LT",
-                "Wheel Up" => "LB",
-                "Wheel Down" => "RB",
-                "V" => "R Stick",
-                "I" => "Y",
-                "Tab" => "Back",
-                "H" => "D Down",
-                "P" => "D Right",
-                "R" => "D Left",
-                _ => "None",
-            }
-            .to_owned()
-        })
-        .collect()
+/// A command the player can bind: its name, key and controller button before they set their own.
+pub type Command = (&'static str, &'static str, &'static str);
+
+/// The running game's commands. A game that keeps its bindings elsewhere has none here.
+pub fn commands() -> &'static [Command] {
+    crate::games::active().rules.commands
+}
+
+fn key_defaults(table: &[Command]) -> Vec<String> {
+    table.iter().map(|c| c.1.to_owned()).collect()
+}
+
+fn pad_defaults(table: &[Command]) -> Vec<String> {
+    table.iter().map(|c| c.2.to_owned()).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -115,8 +63,8 @@ impl Default for Preferences {
             camera_distance: 132.,
             always_run: false,
             subtitles: true,
-            bindings: BINDINGS.iter().map(|(_, key)| (*key).to_owned()).collect(),
-            pad_bindings: pad_defaults(),
+            bindings: key_defaults(commands()),
+            pad_bindings: pad_defaults(commands()),
             pad_sensitivity: 1.,
             pad_deadzone: 0.24,
             invert_pad: false,
@@ -124,7 +72,7 @@ impl Default for Preferences {
     }
 }
 impl Preferences {
-    fn validate(&self) -> Result<()> {
+    fn validate(&self, table: &[Command]) -> Result<()> {
         ensure!(self.resolution < SIZES.len(), "Invalid display size");
         ensure!(
             self.sensitivity.is_finite() && (0.2..=3.).contains(&self.sensitivity),
@@ -134,8 +82,9 @@ impl Preferences {
             self.camera_distance.is_finite() && (0. ..=1024.).contains(&self.camera_distance),
             "Invalid camera distance"
         );
+        // With no commands, what is there belongs to whoever wrote it and is kept.
         ensure!(
-            self.bindings.len() == BINDINGS.len() && self.pad_bindings.len() == BINDINGS.len(),
+            table.is_empty() || (self.bindings.len() == table.len() && self.pad_bindings.len() == table.len()),
             "Invalid bindings length"
         );
         ensure!(
@@ -166,13 +115,13 @@ impl Preferences {
     pub fn load() -> Self {
         std::fs::read(path("preferences.json"))
             .ok()
-            .and_then(|b| Self::parse(&b).ok())
+            .and_then(|b| Self::parse(&b, commands()).ok())
             .unwrap_or_default()
     }
-    fn parse(b: &[u8]) -> Result<Self> {
+    fn parse(b: &[u8], table: &[Command]) -> Result<Self> {
         let mut p: Self = serde_json::from_slice(b)?;
         // Preserve every older user binding. New actions that collide start unbound.
-        for (_, default) in BINDINGS.iter().skip(p.bindings.len()) {
+        for (_, default, _) in table.iter().skip(p.bindings.len()) {
             p.bindings.push(
                 if p.bindings.iter().any(|key| key == default) {
                     "None"
@@ -182,18 +131,18 @@ impl Preferences {
                 .to_string(),
             );
         }
-        for default in pad_defaults().into_iter().skip(p.pad_bindings.len()) {
+        for default in pad_defaults(table).into_iter().skip(p.pad_bindings.len()) {
             p.pad_bindings.push(if p.pad_bindings.contains(&default) {
                 "None".into()
             } else {
                 default
             });
         }
-        p.validate()?;
+        p.validate(table)?;
         Ok(p)
     }
     pub fn save(&self) -> Result<()> {
-        self.validate()?;
+        self.validate(commands())?;
         let path = path("preferences.json");
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(path, serde_json::to_vec_pretty(self)?)?;
@@ -209,7 +158,7 @@ impl Preferences {
         }
     }
     pub fn bind(&mut self, row: usize, name: &str, pad: bool) -> bool {
-        if row >= BINDINGS.len()
+        if row >= commands().len()
             || if pad {
                 name != "None" && !crate::input::PAD_BUTTONS.iter().any(|(s, _)| *s == name)
             } else {
@@ -236,9 +185,9 @@ impl Preferences {
     pub fn controls_text(&self, text: &str) -> String {
         text.split(' ')
             .map(|word| {
-                BINDINGS
+                commands()
                     .iter()
-                    .position(|(_, key)| *key == word)
+                    .position(|(_, key, _)| *key == word)
                     .map_or(word, |i| &self.bindings[i])
             })
             .collect::<Vec<_>>()
@@ -258,13 +207,13 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            Preferences::parse(&serde_json::to_vec(&p).unwrap()).unwrap(),
+            Preferences::parse(&serde_json::to_vec(&p).unwrap(), commands()).unwrap(),
             p
         );
-        assert!(Preferences::parse(br#"{"sensitivity":0}"#).is_err());
-        assert!(Preferences::parse(br#"{"resolution":100}"#).is_err());
-        assert!(Preferences::parse(br#"{"camera_distance":-1}"#).is_err());
-        assert_eq!(Preferences::parse(b"{}").unwrap(), Preferences::default());
+        assert!(Preferences::parse(br#"{"sensitivity":0}"#, commands()).is_err());
+        assert!(Preferences::parse(br#"{"resolution":100}"#, commands()).is_err());
+        assert!(Preferences::parse(br#"{"camera_distance":-1}"#, commands()).is_err());
+        assert_eq!(Preferences::parse(b"{}", commands()).unwrap(), Preferences::default());
     }
     #[test]
     fn rebindings_swap_duplicates_and_preserve_reserved_menu_keys() {
@@ -274,7 +223,7 @@ mod tests {
         assert!(p.bind(0, "E", false));
         assert_eq!(p.bindings[0], "E");
         assert_eq!(p.bindings[5], "W");
-        p.validate().unwrap();
+        p.validate(commands()).unwrap();
         assert!(!p.run(false));
         p.always_run = true;
         assert!(p.run(false));
@@ -284,6 +233,7 @@ mod tests {
     fn old_controls_migrate_without_losing_custom_keys_or_other_settings() {
         let p = Preferences::parse(
             br#"{"resolution":5,"bindings":["H","S","A","D","Space","E","Shift","C"]}"#,
+            commands(),
         )
         .unwrap();
         assert_eq!(p.resolution, 5);
@@ -291,7 +241,7 @@ mod tests {
         assert_eq!(p.bindings[16], "None");
         assert_eq!(p.bindings[9], "Mouse 1");
         assert_eq!(p.pad_bindings[9], "RT");
-        p.validate().unwrap();
+        p.validate(commands()).unwrap();
     }
     #[test]
     fn mouse_wheel_and_controller_rebinds_swap_and_roundtrip() {
@@ -306,8 +256,18 @@ mod tests {
         assert!(!p.bind(999, "A", true));
         assert!(p.bind(4, "None", true));
         assert_eq!(
-            Preferences::parse(&serde_json::to_vec(&p).unwrap()).unwrap(),
+            Preferences::parse(&serde_json::to_vec(&p).unwrap(), commands()).unwrap(),
             p
         );
+    }
+    #[test]
+    fn a_file_keeps_its_bindings_where_the_game_has_no_commands_here() {
+        let file = serde_json::to_vec(&Preferences::default()).unwrap();
+        let kept = Preferences::parse(&file, &[]).unwrap();
+        assert_eq!(kept, Preferences::default());
+        kept.validate(&[]).unwrap();
+        // And a file written with none takes every default when a game with commands reads it.
+        let none = br#"{"bindings":[],"pad_bindings":[]}"#;
+        assert_eq!(Preferences::parse(none, commands()).unwrap(), Preferences::default());
     }
 }

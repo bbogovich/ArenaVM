@@ -1066,7 +1066,20 @@ fn projectile_impact_sound(model: usize, flesh: bool) -> &'static str {
     }
 }
 
+/// A model's declared lights, carried to where it is.
+pub(crate) fn lit_at(
+    lights: &[crate::lighting::Light],
+    position: Vec3,
+) -> impl Iterator<Item = crate::lighting::Light> + '_ {
+    lights.iter().map(move |l| crate::lighting::Light {
+        position: position + l.position,
+        ..*l
+    })
+}
+
 pub struct Visuals {
+    /// The croquet ball's lights, which its .tik declares.
+    croquet: Vec<crate::lighting::Light>,
     heavy: heavy::State,
     heavy_art: heavy_art::Art,
     ice: ice::State,
@@ -1310,7 +1323,10 @@ impl Visuals {
         swipe_texture.set_filter(FilterMode::Linear);
         let swipe_surface =
             crate::render_fx::register(assets, &swipe_texture, &[swipe_name.into()], &specs)?;
+        let croquet =
+            crate::particles::declared_lights(assets, "croquetball").unwrap_or_default();
         Ok(Self {
+            croquet,
             swipe_texture,
             _swipe_surface: swipe_surface,
             time_stopped: false,
@@ -1386,7 +1402,7 @@ impl Visuals {
                 self.projectiles
                     .iter()
                     .filter(|p| p.model == 11)
-                    .flat_map(|p| crate::lighting::croquet(p.position))
+                    .flat_map(|p| lit_at(&self.croquet, p.position))
                     .chain(
                         self.bombs
                             .bombs

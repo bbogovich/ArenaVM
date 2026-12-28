@@ -66,7 +66,7 @@ pub(crate) fn read_model_clip(
             .or_else(|| {
                 def.animations
                     .get("idle")
-                    .or_else(|| def.animations.get("notmoving"))
+                    .or_else(|| def.animations.get(crate::games::active().rules.drawing.still_clip?))
                     .or_else(|| def.animations.values().find(|f| f.ends_with(".ska")))
             })
             .context("Skeletal prop animation missing")?;

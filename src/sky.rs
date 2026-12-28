@@ -4,16 +4,26 @@ use anyhow::Result;
 use macroquad::prelude::*;
 use std::collections::BTreeSet;
 
-/// Remaster presentation: carry the existing vortex into Fortress 1's outer void.
-/// Only large outer-shell faces in the playable exterior and airship staging
-/// rooms qualify. Windows, props and the interior sky room remain opaque.
-pub fn fortress_exterior(name: &str, model: usize, material: &str, min: Vec3, max: Vec3) -> bool {
-    name == "fortress1"
-        && model == 0
-        && material == "textures/common/black"
-        && min.y >= 1600.
-        && (max.x <= 2752. || (min.x >= 3144. && max.x <= 6720. && min.z >= 200. && max.z <= 1528.))
-        && (max - min).max_element() >= 1000.
+/// What a map's sky does that its script and materials don't say, by map name. A game without
+/// this reads them only from those.
+#[derive(Debug)]
+pub struct Rules {
+    /// The targetname of the viewpoint, on a map whose script does not choose one.
+    pub marked_viewpoint: fn(&str) -> Option<&'static str>,
+    /// The script function whose `+skyorigin` names the sky a map starts with.
+    pub starts_in: fn(&str) -> Option<&'static str>,
+    /// Where the camera stands from a map's only viewpoint.
+    pub offset: fn(&str) -> Vec3,
+    pub rotation: fn(&str) -> Quat,
+    /// Whether a face, by map, model, material and bounds, opens onto the sky room.
+    pub opens: fn(&str, usize, &str, Vec3, Vec3) -> bool,
+    /// Whether a map's sky room is drawn over black.
+    pub over_black: fn(&str) -> bool,
+    /// The moving entity the sky camera rides.
+    pub camera: &'static str,
+}
+pub(crate) fn rules() -> Option<&'static Rules> {
+    crate::games::active().rules.drawing.skies
 }
 
 /// The body of one function in a map script, comments removed.
@@ -63,7 +73,8 @@ pub struct Motion {
     pub(crate) scale: f32,
     pub(crate) delay: f32,
     pub(crate) path: Vec<(Vec3, f32)>,
-    pub(crate) shrink: Option<f32>,
+    /// From this far along the path, the factor the scale takes by the seconds since.
+    pub(crate) shrink: Option<(f32, fn(f32) -> f32)>,
 }
 impl Motion {
     pub fn transform(&self, time: f32) -> (Vec3, Quat, f32) {
@@ -75,14 +86,8 @@ impl Motion {
         let mut scale = self.scale;
         if time >= self.delay && !self.path.is_empty() {
             let duration = self.path.iter().map(|p| p.1).sum::<f32>();
-            if let Some(start) = self.shrink.filter(|s| time >= self.delay + s) {
-                let age = (time - self.delay - start).rem_euclid(duration);
-                // Reviewed Shrink_Object: 1.2 -> 0 -> 1.2 at .01/.1 s.
-                scale *= if age < 12. {
-                    1.2 - age * 0.1
-                } else {
-                    (age - 12.).min(12.) * 0.1
-                } / 1.5;
+            if let Some((start, factor)) = self.shrink.filter(|s| time >= self.delay + s.0) {
+                scale *= factor((time - self.delay - start).rem_euclid(duration));
             }
             let mut t = (time - self.delay).rem_euclid(duration);
             for (i, &(p, d)) in self.path.iter().enumerate() {
@@ -116,20 +121,16 @@ impl Motion {
 }
 
 pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>> {
-    if name == "keep" { return Ok(map.entities.iter().find(|e| e.get("targetname").is_some_and(|n| n=="black_sky")).and_then(|e| e.get("origin")).and_then(|s| crate::bsp::vector(s))); }
+    let rules = rules();
+    if let Some(marked) = rules.and_then(|r| (r.marked_viewpoint)(name)) {
+        return Ok(map.entities.iter().find(|e| e.get("targetname").is_some_and(|n| n == marked)).and_then(|e| e.get("origin")).and_then(|s| crate::bsp::vector(s)));
+    }
     let script = format!("maps/{name}.scr");
     let mut names = BTreeSet::new();
     if assets.contains(&script) {
         let text = String::from_utf8_lossy(&assets.read(&script)?).into_owned();
-        if matches!(name, "hedge1" | "hedge3" | "grounds1") {
-            let initial = sky_target(&body(
-                &text,
-                if name == "grounds1" {
-                    "WorldInit"
-                } else {
-                    "main"
-                },
-            ));
+        if let Some(function) = rules.and_then(|r| (r.starts_in)(name)) {
+            let initial = sky_target(&body(&text, function));
             if let Some(p) = map
                 .entities
                 .iter()
@@ -164,30 +165,13 @@ pub fn origin(assets: &mut Assets, name: &str, map: &Bsp) -> Result<Option<Vec3>
         .filter_map(|e| e.get("origin").and_then(|p| crate::bsp::vector(p)))
         .collect::<Vec<_>>();
     // A changing sky camera needs its owning level controller. Do not pick an
-    // arbitrary room from mutually exclusive views (notably the hedge maps).
-    Ok(if points.len() == 1 {
-        Some(
-            points[0]
-                + if name == "fortress1" {
-                    vec3(0., -64., 40.)
-                } else if name == "fortress2" {
-                    vec3(0., -40., 32.)
-                } else {
-                    Vec3::ZERO
-                },
-        )
-    } else {
-        None
-    })
+    // arbitrary room from mutually exclusive views.
+    Ok((points.len() == 1).then(|| points[0] + rules.map_or(Vec3::ZERO, |r| (r.offset)(name))))
 }
 
 /// Script-owned sky-camera orientation, independent of the player's position.
 pub fn rotation(name: &str) -> Quat {
-    if matches!(name, "fortress1" | "fortress2") {
-        Quat::from_rotation_z(110_f32.to_radians()) * Quat::from_rotation_y(35_f32.to_radians())
-    } else {
-        Quat::IDENTITY
-    }
+    rules().map_or(Quat::IDENTITY, |r| (r.rotation)(name))
 }
 
 #[cfg(test)]
@@ -206,7 +190,8 @@ mod tests {
                 (Vec3::X + Vec3::Y, 10.),
                 (Vec3::Y, 10.),
             ],
-            shrink: Some(30.),
+            // Down to nothing over twelve seconds and back.
+            shrink: Some((30., |age| (age - 12.).abs().min(12.) / 15.)),
         };
         assert_eq!(m.transform(1.).0, m.pivot);
         assert_eq!(m.transform(2.).0, Vec3::ZERO);

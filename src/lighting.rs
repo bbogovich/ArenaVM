@@ -16,7 +16,6 @@ thread_local! {
     static LIGHTS: RefCell<Vec<Light>> = const {RefCell::new(Vec::new())};
     static SHADOW: RefCell<Option<Texture2D>> = const {RefCell::new(None)};
     static FLARE: RefCell<Option<Texture2D>> = const {RefCell::new(None)};
-    static CROQUET: RefCell<Vec<Light>> = const {RefCell::new(Vec::new())};
 }
 pub fn select(mut lights: Vec<Light>, eye: Vec3, world: &World) {
     lights.retain(|l| {
@@ -83,10 +82,6 @@ pub fn load_art(assets: &mut Assets) -> Result<()> {
         return Ok(());
     }
     let specs = texture::read_materials(assets)?;
-    CROQUET.with(|s| {
-        *s.borrow_mut() =
-            crate::particles::declared_lights(assets, "croquetball").unwrap_or_default()
-    });
     for (slot, names) in [
         (false, &["markshadow", "textures/common/shadow"] as &[&str]),
         (true, &["flare", "lensflare", "textures/sprites/flare"]),
@@ -106,17 +101,6 @@ pub fn load_art(assets: &mut Assets) -> Result<()> {
         }
     }
     Ok(())
-}
-pub fn croquet(position: Vec3) -> Vec<Light> {
-    CROQUET.with(|s| {
-        s.borrow()
-            .iter()
-            .map(|l| Light {
-                position: position + l.position,
-                ..*l
-            })
-            .collect()
-    })
 }
 pub fn shadow(world: &World, feet: Vec3, radius: f32) {
     let Some(texture) = SHADOW.with(|s| s.borrow().clone()) else {

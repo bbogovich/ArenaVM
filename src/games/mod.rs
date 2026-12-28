@@ -31,6 +31,9 @@ pub struct Rules {
     /// Keys and controller buttons before the player sets their own: each command with its primary
     /// key, alternate key and button.
     pub keys: &'static [(&'static str, [&'static str; 3])],
+    /// The commands the player can bind, with their first keys and buttons, where the game's
+    /// menus keep them in the preferences. `keys` are those of a game `src/arena/` runs.
+    pub commands: &'static [crate::preferences::Command],
     /// The sound of a door that is used and stays shut, where the map gives it none.
     pub door_shut_sound: Option<&'static str>,
     /// The model of a stand-in for the player whom no script has given one.
@@ -67,7 +70,7 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE };
 }
 
 /// The running game's, for whatever keeps them by it, as a world does.

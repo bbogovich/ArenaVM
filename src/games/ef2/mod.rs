@@ -15,6 +15,7 @@ pub const RULES: Rules = Rules {
     plays_elsewhere: false,
     fog_in_map: false,
     keys: controls::DEFAULTS,
+    commands: &[],
     door_shut_sound: Some(DOOR_SHUT_SOUND),
     stand_in_model: Some(PLAYER_STAND_IN_MODEL),
     check_weapon: Some(CHECK_WEAPON),

@@ -51,14 +51,17 @@ pub fn launch_velocity(origin: Vec3, target: Vec3) -> Option<Vec3> {
 impl Traversal {
     pub fn load(map: &Bsp) -> Result<Self> {
         let mut out = Self::default();
+        let rules = crate::games::active().rules.collision;
         for (index, e) in map.entities.iter().enumerate() {
             let class = e.get("classname").map(String::as_str).unwrap_or("");
-            if !["trigger_push", "trigger_accelerate", "func_rope"].contains(&class) {
+            let rope = rules.rope_class == Some(class);
+            let accelerate = rules.accelerator_class == Some(class);
+            if !(rope || accelerate || class == "trigger_push") {
                 continue;
             }
             // TriggerPush responds to players unless bit 4 excludes them. Bits 8/16
             // independently exclude monsters/projectiles; they do not invert Alice's push.
-            if class != "func_rope" && number(e, "spawnflags", 0.) as u32 & 4 != 0 {
+            if !rope && number(e, "spawnflags", 0.) as u32 & 4 != 0 {
                 continue;
             }
             let model = e
@@ -74,7 +77,7 @@ impl Traversal {
                 .get("origin")
                 .and_then(|s| vector(s))
                 .unwrap_or(Vec3::ZERO);
-            if class == "func_rope" {
+            if rope {
                 out.ropes.push(Rope {
                     id: Id(index),
                     model,
@@ -111,7 +114,7 @@ impl Traversal {
                     direction,
                     speed: number(e, "speed", 1000.).clamp(-1., 10000.),
                     launch,
-                    accelerate: class == "trigger_accelerate",
+                    accelerate,
                 });
             }
         }

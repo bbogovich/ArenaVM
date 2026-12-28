@@ -81,6 +81,16 @@ start() {
         echo 0 > "$logs/boundaries.rc"
     fi
 ) &
+# Shared code holds no name only one game has (R-GEN-001): tools/check_names.py and its own tests.
+# It compares with the games' data, so it says so and passes where one of the three is missing.
+(
+    echo 1 > "$logs/game-names.rc"
+    if { python3 -B -m unittest discover -s tools -p test_check_names.py \
+        && python3 -B tools/check_names.py --data "alice=$alice" --data "ef2=$ef2" --data "ef1=$ef1"; } \
+        > "$logs/game-names.log" 2>&1; then
+        echo 0 > "$logs/game-names.rc"
+    fi
+) &
 # This script finds its data folders (A-GEN-009): tools/test_check.py.
 (
     echo 1 > "$logs/gate.rc"
@@ -88,7 +98,7 @@ start() {
         echo 0 > "$logs/gate.rc"
     fi
 ) &
-names="unit-tests boundaries gate"
+names="unit-tests boundaries game-names gate"
 if [ -n "$ef2" ]; then
     start ef2-maps "" --data "$ef2" --arena-check
     start ef2-saves "" --data "$ef2" --arena-save-check

@@ -355,7 +355,7 @@ pub async fn check(assets: &mut Assets) -> Result<()> {
                 let mut lights = steam.lights();
                 // A named fixture adds an actual authored projectile light ahead of
                 // this fixed camera, so the on/off cost is measured even in unlit maps.
-                lights.extend(crate::lighting::croquet(eye + direction * 32.));
+                lights.extend(crate::games::alice::weapons::lit_at(&authored, eye + direction * 32.));
                 crate::lighting::select(if enabled { lights } else { vec![] }, eye, &scene.world);
                 visible_lights = crate::lighting::count();
                 if mode != "legacy" {

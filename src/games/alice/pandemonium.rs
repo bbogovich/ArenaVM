@@ -1138,7 +1138,7 @@ impl Pandemonium {
 }
 pub struct Art {
     pipe_pose: Option<(String, f32, bool, Transform, f32)>,
-    burst: crate::particles::PickupBurst,
+    burst: super::pickup_burst::PickupBurst,
     pub(crate) alice: crate::games::alice::npc::Puppet,
     torch: crate::games::alice::npc::Puppet,
     gnome: crate::games::alice::npc::Puppet,
@@ -1153,7 +1153,7 @@ impl Art {
         alice.show_attachments(false);
         Ok(Self {
             pipe_pose: None,
-            burst: crate::particles::PickupBurst::load(assets)?,
+            burst: super::pickup_burst::PickupBurst::load(assets)?,
             alice,
             torch: crate::games::alice::npc::Puppet::load(
                 assets,

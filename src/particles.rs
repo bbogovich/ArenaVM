@@ -306,37 +306,28 @@ fn burst_specs(text: &str, wanted: Option<&str>, frame_time: f32) -> Vec<Spec> {
     definitions
 }
 
-fn supported(model: &str) -> bool {
-    model.ends_with(".tik")
-        && (model.starts_with("altar_")
-            || model.starts_with("fx_emitter_")
-            || model.starts_with("fx_aaron_")
-            || matches!(
-                model,
-                "fx_emitter_steam.tik"
-                    | "firefly.tik"
-                    | "lantern.tik"
-                    | "p_h1.tik"
-                    | "p_h2.tik"
-                    | "p_m1.tik"
-                    | "p_m2.tik"
-                    | "fx_emitter_hotsteam.tik"
-                    | "fx_emitter_steamslow.tik"
-                    | "fx_emitter_steamrealslow.tik"
-                    | "fx_emitter_steamrealslow_down.tik"
-                    | "fx_mushroom_steam.tik"
-                    | "al_fire1.tik"
-                    | "fx_emitter_fire_expensive.tik"
-                    | "fx_bubbles_noair.tik"
-                    | "fx_bubbles_air.tik"
-                    | "fx_mockturtle_launcher.tik"
-                    | "fx_waterfall_g1.tik"
-                    | "fx_waterfall_g2.tik"
-                    | "fx_waterfall_g3.tik"
-                    | "fx_wfall_face.tik"
-                    | "fx_wfall_face_qlair.tik"
-            ))
+/// Which of a map's entities give off particles, and what a game's emitters do that their
+/// declarations don't say. A game without this places none.
+#[derive(Debug)]
+pub struct Emitters {
+    /// Whether a model, named without "models/", is an emitter the game places.
+    pub supported: fn(&str) -> bool,
+    /// How far a model's emitters are turned down, by model file name.
+    pub opacity: fn(&str) -> f32,
+    /// The clip a placed model plays where its entity names none.
+    pub clip: fn(&str) -> Option<&'static str>,
+    /// Whether a model holds one creature: its sprite is sized by its own pixels and the
+    /// first is alive from entry.
+    pub one_resident: fn(&str) -> bool,
+    /// Whether `Steam::stop` shuts off the emitters that draw this image.
+    pub stops: fn(&str) -> bool,
+    /// Whether a particle of this image ends where it leaves liquid.
+    pub only_in_liquid: fn(&str) -> bool,
 }
+fn rules() -> Option<&'static Emitters> {
+    crate::games::active().rules.drawing.emitters
+}
+
 /// Model children use the same bounded declarative burst properties as sprites.
 /// Sampling from the owning clock keeps pauses/restores free of repeated births.
 pub(crate) struct ModelBurst(Spec);
@@ -454,7 +445,7 @@ pub struct Steam {
     seed: u32,
     materials: Vec<std::rc::Rc<Material>>,
 }
-fn random(seed: &mut u32) -> f32 {
+pub(crate) fn random(seed: &mut u32) -> f32 {
     *seed ^= *seed << 13;
     *seed ^= *seed >> 17;
     *seed ^= *seed << 5;
@@ -521,8 +512,9 @@ impl Steam {
             .collect()
     }
     pub fn stop(&mut self) {
+        let Some(rules) = rules() else { return };
         for e in &mut self.emitters {
-            if e.spec.image.contains("steam") {
+            if (rules.stops)(&e.spec.image) {
                 e.spec.start_off = true;
                 e.enabled = false;
                 e.animation_enabled = Some(false);
@@ -580,14 +572,15 @@ impl Steam {
     }
     pub fn load(assets: &mut Assets, map: &Bsp) -> Result<Self> {
         let specs = texture::read_materials(assets)?;
+        let rules = rules();
         let mut emitters = Vec::new();
         let mut animations = Vec::new();
         for (id, e) in map.entities.iter().enumerate() {
-            let Some(model) = e.get("model") else {
+            let Some((rules, model)) = rules.zip(e.get("model")) else {
                 continue;
             };
             let model = model.trim_start_matches("models/");
-            if !supported(model) {
+            if !(rules.supported)(model) {
                 continue;
             }
             let flags = e
@@ -604,7 +597,7 @@ impl Steam {
                 String::from_utf8_lossy(&assets.read(&format!("models/{model}"))?).into_owned();
             let definitions = parse(&text);
             let selected_clip = e.get("anim").map(String::as_str)
-                .or_else(|| (model == "lantern.tik").then_some("lantern"));
+                .or_else(|| (rules.clip)(model));
             let tan = crate::decorations::read_model_clip(
                 assets, model.trim_end_matches(".tik"), selected_clip,
             ).ok();
@@ -629,9 +622,7 @@ impl Steam {
                 .unwrap_or(1.)
                 .max(0.001);
             for mut spec in definitions {
-                if let Some(opacity) = crate::games::active().rules.drawing.emitter_opacity {
-                    spec.alpha *= opacity(&model);
-                }
+                spec.alpha *= (rules.opacity)(model);
                 let mut point = origin;
                 let mut axes = rotation;
                 if let Some(tag) = &spec.tag {
@@ -673,8 +664,8 @@ impl Steam {
                 );
                 let light_style = light_style::Style::load(assets, &spec.light_style)?;
                 let light_color = light_style.as_ref().map(|s| s.sample(0.));
-                if model == "lantern.tik" {
-                    // The source sprite is 16 pixels, not the legacy 64-pixel baseline.
+                if (rules.one_resident)(model) {
+                    // Its own pixels, not the 64 a puff's unit diameter assumes.
                     let factor = textures.first().map_or(1., |t| t.width() / 64.);
                     spec.size.low *= factor;
                     spec.size.high *= factor;
@@ -696,8 +687,7 @@ impl Steam {
                     textures,
                     stage,
                     additive,
-                    // One ten-second pixie is alive from entry, then replaced.
-                    carry: if model == "lantern.tik" { 1. } else { 0. },
+                    carry: if (rules.one_resident)(model) { 1. } else { 0. },
                     enabled,
                     animation_enabled: None,
                 });
@@ -735,6 +725,7 @@ impl Steam {
             return;
         }
         let dt = dt.min(0.05);
+        let rules = rules();
         for p in &mut self.puffs {
             let dt = if self.emitters[p.emitter].spec.no_deadtime {
                 dt
@@ -756,14 +747,16 @@ impl Steam {
                     }
                 }
             }
-            // The enclosed pixie requests axis bounds, not world collision.
+            // An enclosed creature requests axis bounds, not world collision.
             // Its casing still occludes the sprite through the depth buffer.
             if self.emitters[p.emitter].spec.constrain.is_none()
                 && world.sweep(p.position, next, Vec3::ZERO).fraction < 1.
             {
                 p.age = p.life;
             }
-            if self.emitters[p.emitter].spec.image == "bubble" && world.liquid_at(next) == 0 {
+            if rules.is_some_and(|r| (r.only_in_liquid)(&self.emitters[p.emitter].spec.image))
+                && world.liquid_at(next) == 0
+            {
                 p.age = p.life;
             }
             p.position = next;
@@ -780,7 +773,7 @@ impl Steam {
                 || (e.spec.image.is_empty() && e.spec.light.is_some())
                 || e.origin.distance_squared(eye) > 3000. * 3000.
             {
-                // Keep the enclosed light ready when its lantern comes into range.
+                // Keep an enclosed light ready for when it comes into range.
                 e.carry = if e.enabled && e.spec.constrain.is_some() {
                     (e.carry + dt * e.spec.rate).min(1.)
                 } else { 0. };
@@ -877,116 +870,17 @@ impl Steam {
         );
     }
 }
-const FRAGMENT: &str = r#"#version 100
+pub(crate) const FRAGMENT: &str = r#"#version 100
 precision mediump float; uniform sampler2D Texture; uniform float Additive; varying highp vec2 uv; varying lowp vec4 color;
 // FOG
 void main(){vec4 t=texture2D(Texture,uv)*color; if(Additive>0.5)t.rgb*=t.a;gl_FragColor=vec4(fogged(t.rgb,Additive),t.a);}
 "#;
 
-/// Gnome disappearance: the original pickup sprite and a deterministic, finite
-/// 200-particle burst. Sampling the saved scene age also reconstructs a mid-burst load.
-pub struct PickupBurst {
-    texture: Texture2D,
-    material: std::rc::Rc<Material>,
-}
-thread_local! {
-    static BURST_MATERIAL: std::cell::RefCell<std::rc::Weak<Material>>=Default::default();
-}
-impl PickupBurst {
-    pub fn load(assets: &mut Assets) -> Result<Self> {
-        let specs = texture::read_materials(assets)?;
-        let path = texture::resolve(assets, "supra_p", &specs)
-            .ok_or_else(|| anyhow::anyhow!("Missing gnome disappearance sprite"))?;
-        let image = texture::decode(assets, &path)?;
-        let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
-        texture.set_filter(FilterMode::Linear);
-        let material = BURST_MATERIAL.with(|cache| -> Result<std::rc::Rc<Material>> {
-            if let Some(m) = cache.borrow().upgrade() {
-                return Ok(m);
-            }
-            let mut uniforms = crate::environment::uniforms();
-            uniforms.push(UniformDesc::new("Additive", UniformType::Float1));
-            let m = load_material(
-                ShaderSource::Glsl {
-                    vertex: crate::render_fx::ACTOR_VERTEX,
-                    fragment: &crate::environment::fragment(FRAGMENT),
-                },
-                MaterialParams {
-                    uniforms,
-                    pipeline_params: crate::render::depth_pipeline(Some(BlendState::new(
-                        Equation::Add,
-                        BlendFactor::One,
-                        BlendFactor::One,
-                    ))),
-                    ..Default::default()
-                },
-            )
-            .map_err(|e| anyhow::anyhow!("Burst shader: {e:?}"))?;
-            m.set_uniform("Additive", 1_f32);
-            let m = std::rc::Rc::new(m);
-            *cache.borrow_mut() = std::rc::Rc::downgrade(&m);
-            Ok(m)
-        })?;
-        Ok(Self { texture, material })
-    }
-    pub fn draw(&self, origin: Vec3, age: f32, camera: Vec3, atmosphere: &Atmosphere) {
-        if !(0. ..4.).contains(&age) {
-            return;
-        }
-        atmosphere.apply(&self.material, camera);
-        gl_use_material(&self.material);
-        let direction = (origin - camera).normalize_or_zero();
-        let right = direction.cross(Vec3::Z).try_normalize().unwrap_or(Vec3::X);
-        let up = right.cross(direction).normalize_or_zero();
-        let mut seed = 0x4824acd;
-        let mut vertices = Vec::new();
-        let mut indices = Vec::new();
-        for _ in 0..200 {
-            let offset = vec3(
-                (random(&mut seed) * 2. - 1.) * 20.,
-                (random(&mut seed) * 2. - 1.) * 20.,
-                random(&mut seed) * 60.,
-            );
-            let life = 3. + random(&mut seed);
-            let accel = random(&mut seed) * 50.;
-            let size = (0.25 + random(&mut seed) * 0.25) * 32.;
-            if age >= life {
-                continue;
-            }
-            let center = origin + offset + Vec3::Z * (0.5 * accel * age * age);
-            let alpha = (age / 0.2).min(1.) * (1. - age / life);
-            let color: [u8; 4] = Color::new(1., 1., 1., alpha).into();
-            let base = vertices.len() as u16;
-            for (delta, uv) in [
-                (-right - up, vec2(0., 1.)),
-                (right - up, vec2(1., 1.)),
-                (right + up, vec2(1., 0.)),
-                (-right + up, vec2(0., 0.)),
-            ] {
-                vertices.push(Vertex {
-                    position: center + delta * size,
-                    uv,
-                    normal: Vec4::ZERO,
-                    color,
-                });
-            }
-            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-        }
-        crate::render_fx::effect(
-            &Mesh {
-                vertices,
-                indices,
-                texture: Some(self.texture.clone()),
-            },
-            crate::materials::Blend::Add,
-        );
-        gl_use_default_material();
-    }
-}
 pub fn check(assets: &mut Assets) -> Result<()> {
+    let Some(rules) = rules() else { return Ok(()) };
     let names = assets
         .names()
-        .filter(|n| n.starts_with("models/") && supported(n.trim_start_matches("models/")))
+        .filter(|n| n.starts_with("models/") && (rules.supported)(n.trim_start_matches("models/")))
         .map(str::to_owned)
         .collect::<Vec<_>>();
     let mut total = 0;

@@ -426,9 +426,9 @@ impl Input {
         if !self.focused {
             return false;
         }
-        let row = crate::preferences::BINDINGS
+        let row = crate::preferences::commands()
             .iter()
-            .position(|(_, key)| *key == original);
+            .position(|(_, key, _)| *key == original);
         let name = row.map_or(original, |i| prefs.bindings[i].as_str());
         (!self.blocked.contains(name) && physical(name, edge))
             || row.is_some_and(|i| {
@@ -463,9 +463,9 @@ impl Input {
             * prefs.pad_sensitivity
     }
     pub fn label(&self, prefs: &Preferences, original: &str) -> String {
-        crate::preferences::BINDINGS
+        crate::preferences::commands()
             .iter()
-            .position(|(_, key)| *key == original)
+            .position(|(_, key, _)| *key == original)
             .map_or_else(
                 || original.to_owned(),
                 |i| {

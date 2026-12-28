@@ -58,6 +58,8 @@ class DataFolders(unittest.TestCase):
             "src/main.rs": ENGINE,
             "tools/check_boundaries.py": "",
             "tools/test_check_boundaries.py": PASSING_TEST,
+            "tools/check_names.py": "",
+            "tools/test_check_names.py": PASSING_TEST,
             "tools/test_check.py": PASSING_TEST,
             "tools/alice_checks.py": (ROOT / "tools/alice_checks.py").read_text(),
         }.items():

@@ -51,10 +51,13 @@ pub struct Drawing {
     pub fog_volumes_must_fit: bool,
     /// The placed models of a map, in place of every entity that names one.
     pub placements: Option<fn(&mut Assets, &Bsp, &str) -> Result<crate::decorations::Catalog>>,
-    /// How far a model's particle emitters are turned down, by model file name.
-    pub emitter_opacity: Option<fn(&str) -> f32>,
+    pub emitters: Option<&'static crate::particles::Emitters>,
+    /// What a map's sky does that its script and materials don't say.
+    pub skies: Option<&'static crate::sky::Rules>,
     /// How the pieces of a map's sky move, by entity name.
     pub sky_motions: Option<fn(&mut Assets, &Bsp, &str) -> Result<BTreeMap<String, crate::sky::Motion>>>,
+    /// The clip a skeletal prop with no "idle" one stands still in.
+    pub still_clip: Option<&'static str>,
     /// The skin of a rope whose brush names none, or names one that is not in the data.
     pub rope_skin: Option<&'static str>,
 }
@@ -80,7 +83,9 @@ impl Drawing {
         model_detail: false,
         fog_volumes_must_fit: false,
         placements: None,
-        emitter_opacity: None,
+        emitters: None,
+        skies: None,
+        still_clip: None,
         sky_motions: None,
         rope_skin: None,
     };

@@ -70,9 +70,13 @@ pub struct Rules {
     pub grazing_stops: bool,
     /// The world leaves out monster clips. (`World::actor_world` has them.)
     pub no_monster_clips: bool,
+    /// The entity class whose brush model is a rope that can be held, where the game has one.
+    pub rope_class: Option<&'static str>,
+    /// The entity class of a volume that adds speed for as long as something is inside it.
+    pub accelerator_class: Option<&'static str>,
 }
 impl Rules {
-    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false };
+    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false, rope_class: None, accelerator_class: None };
     /// How much nearer to a face a move may come and still pass along it.
     fn graze(&self) -> f32 {
         if self.grazing_stops { 0. } else { 1e-3 }

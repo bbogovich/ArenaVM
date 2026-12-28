@@ -1,6 +1,7 @@
 //! Original archive menu art/layouts, with a small, explicit Rust action router.
 //! URC commands are data only: no original console/script commands are executed.
-use crate::{assets::Assets, audio, bsp, preferences::{Preferences, BINDINGS, SIZES}, texture};
+use super::controls::BINDINGS;
+use crate::{assets::Assets, audio, bsp, preferences::{Preferences, SIZES}, texture};
 use crate::games::alice::{powerups::Difficulty, save::{Slot, Store}, ui::{Canvas, Ui}};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
@@ -862,7 +863,7 @@ impl Menu {
                     setting: None,
                 }];
                 let start = self.controls_page * 8;
-                for (row, (label, _)) in BINDINGS.iter().enumerate().skip(start).take(8) {
+                for (row, (label, _, _)) in BINDINGS.iter().enumerate().skip(start).take(8) {
                     buttons.push(Button {
                         rect: Rect::new(area.x, first_row + (row - start) as f32 * row_height, area.w, row_height),
                         text: (*label).into(),

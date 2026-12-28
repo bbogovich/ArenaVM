@@ -30,24 +30,16 @@ pub const DRAWING: Drawing = Drawing {
     model_detail: true,
     fog_volumes_must_fit: true,
     placements: Some(super::map_props::load),
-    emitter_opacity: Some(emitter_opacity),
+    emitters: Some(&super::emitters::EMITTERS),
+    skies: Some(&super::skies::SKIES),
     sky_motions: Some(super::sky_sequence::motions),
+    still_clip: Some("notmoving"),
     rope_skin: Some("models/vine/skin01.tga"),
 };
 
 fn mirror(map: &str, owner: Option<&Entity>, marker: Option<&Entity>) -> bool {
     (map == "keep" && owner.and_then(|e| e.get("targetname")).is_some_and(|n| n == "mirror"))
         || (map == "hatter1" && marker.is_some_and(|e| !e.contains_key("target")))
-}
-
-/// The original 200+100/s additive altar plume saturates this renderer's LDR target. Keep the
-/// weapon readable without reducing the authored motion, colours or other emitters.
-fn emitter_opacity(model: &str) -> f32 {
-    if super::inventory::WEAPONS.iter().any(|(id, _)| model == format!("altar_{id}.tik")) {
-        0.12
-    } else {
-        1.
-    }
 }
 
 /// The pupil who walks past the school's window, and the Cat in the Hatter's mirror.

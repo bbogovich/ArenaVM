@@ -1367,7 +1367,7 @@ impl Scene {
         }
         for e in &map.entities {
             if e.get("classname")
-                .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door" || c == "func_rope")
+                .is_some_and(|c| c == "func_rotatingdoor" || c == "func_door")
                 || drawing.draws_submodel.is_some_and(|f| f(name, e))
             {
                 if let Some(i) = e
@@ -1387,6 +1387,7 @@ impl Scene {
         let mut batches = Vec::<Batch>::new();
         let camera_portals = camera_portal::load(assets, name, &map, &world, &specs)?;
         let mut groups = BTreeMap::<(usize, usize), usize>::new();
+        let skies = crate::sky::rules();
         let sky_origin = crate::sky::origin(assets, name, &map)?;
         let mut sky_motions = match drawing.sky_motions {
             Some(motions) => motions(assets, &map, name)?,
@@ -1422,7 +1423,7 @@ impl Scene {
                 let max = vertices
                     .iter()
                     .fold(Vec3::splat(f32::NEG_INFINITY), |p, v| p.max(v.position));
-                let exterior = crate::sky::fortress_exterior(name, model, &shader.name, min, max);
+                let exterior = skies.is_some_and(|s| (s.opens)(name, model, &shader.name, min, max));
                 let portal = exterior || spec.is_some_and(|s| s.portal_sky);
                 let sky = exterior || shader.flags & 4 != 0 || spec.is_some_and(|s| s.sky);
                 let separate = sky
@@ -1683,9 +1684,9 @@ impl Scene {
             sky_origin,
             sky_marker: None,
             sky_rotation: crate::sky::rotation(name),
-            sky_motion: sky_motions.remove("skycamera01"),
+            sky_motion: skies.and_then(|s| sky_motions.remove(s.camera)),
             sky_props,
-            sky_backdrop: (name == "fortress1")
+            sky_backdrop: skies.is_some_and(|s| (s.over_black)(name))
                 .then(|| Texture2D::from_rgba8(1, 1, &[0, 0, 0, 255])),
             bank: Some(Bank { specs, cache, fallback, white }),
             clip_models,

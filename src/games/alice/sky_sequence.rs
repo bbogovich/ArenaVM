@@ -250,6 +250,11 @@ impl Controller {
     }
 }
 
+/// Reviewed Shrink_Object: 1.2 -> 0 -> 1.2 at .01/.1 s, over a scale of 1.5.
+fn shrink_object(age: f32) -> f32 {
+    (if age < 12. { 1.2 - age * 0.1 } else { (age - 12.).min(12.) * 0.1 }) / 1.5
+}
+
 pub fn motions(assets: &mut Assets, map: &Bsp, name: &str) -> Result<BTreeMap<String, Motion>> {
     let mut result = BTreeMap::<String, Motion>::new();
     if !matches!(name, "hatter1" | "hatter2") {
@@ -323,7 +328,7 @@ pub fn motions(assets: &mut Assets, map: &Bsp, name: &str) -> Result<BTreeMap<St
                     let callback = body(&source, thread);
                     if callback.contains(&format!("Shrink_Object( \"{target}\"")) {
                         ensure!(motion.shrink.is_none(), "Multiple sky shrink callbacks");
-                        motion.shrink = Some(motion.path.iter().map(|p| p.1).sum());
+                        motion.shrink = Some((motion.path.iter().map(|p| p.1).sum(), shrink_object));
                     }
                 }
                 motion.path.push((p, 1. / speed));
@@ -375,6 +380,12 @@ mod tests {
         let mut invalid = saved;
         invalid.duration = f32::NAN;
         assert!(c.restore(&invalid).is_err());
+    }
+    #[test]
+    fn a_shrinking_sky_piece_goes_to_nothing_and_back() {
+        assert_eq!(shrink_object(0.), 1.2 / 1.5);
+        assert!(shrink_object(12.).abs() < 0.00001);
+        assert!((shrink_object(24.) - 0.8).abs() < 0.00001 && shrink_object(30.) == shrink_object(24.));
     }
     #[test]
     fn bounded_function_does_not_take_other_sky_targets() {
