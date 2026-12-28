@@ -8,6 +8,8 @@ use crate::arena::actors::Actor;
 use crate::arena::script::world::World;
 use crate::arena::ui::Menu;
 use crate::assets::Assets;
+use crate::bsp::Bsp;
+use crate::movement::EYE_HEIGHT;
 use macroquad::prelude::Vec3;
 use anyhow::{bail, Result};
 use std::sync::OnceLock;
@@ -78,10 +80,21 @@ pub struct Rules {
     pub setup_command: Option<fn() -> Result<bool>>,
     /// Whether a configured data folder can be played; without it, any folder can.
     pub data_ready: Option<fn(&std::path::Path) -> bool>,
+    /// The places a map opened from the list may put the player, the best first, each an eye
+    /// position and a facing. Without it the player is at the map's default start.
+    pub starts: Option<fn(&mut Assets, &Bsp) -> Vec<(Vec3, f32)>>,
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+}
+
+/// Of a game's places for the player, the first with room for a body there or a little above, and
+/// failing that the first. `clear` says whether a body with its feet at a point is in nothing.
+pub fn with_room(places: &[(Vec3, f32)], clear: impl Fn(Vec3) -> bool) -> Option<(Vec3, f32)> {
+    // No higher than four such lifts: further up is as likely to be another room.
+    let room = |eye: Vec3| (0..=4).any(|i| clear(eye + Vec3::Z * (i as f32 * 8. - EYE_HEIGHT)));
+    places.iter().find(|(eye, _)| room(*eye)).or(places.first()).copied()
 }
 
 /// The data files a game has that the shared code reads, each left out by a game without it.
@@ -364,6 +377,20 @@ mod tests {
         e
     }
 
+    /// R-EF-002 TC-2: a place without room for the body passes to the next one.
+    #[test]
+    fn a_start_without_room_passes_to_the_next() {
+        let places = [(Vec3::new(1., 0., 48.), 0.), (Vec3::new(2., 0., 48.), 1.)];
+        let found = |clear: &dyn Fn(Vec3) -> bool| with_room(&places, clear).map(|(eye, _)| eye.x as i32);
+        assert_eq!(found(&|_| true), Some(1));
+        assert_eq!(found(&|feet| feet.x > 1.5), Some(2));
+        // Room a little above counts, far above does not.
+        assert_eq!(found(&|feet| feet.x > 1.5 || feet.z == 32.), Some(1));
+        assert_eq!(found(&|feet| feet.x > 1.5 || feet.z > 32.), Some(2));
+        assert_eq!(found(&|_| false), Some(1));
+        assert_eq!(with_room(&[], |_| true), None);
+    }
+
     #[test]
     fn a_game_that_declares_no_names_has_none_of_another_games() {
         let none = &Rules::NONE;
@@ -416,7 +443,7 @@ mod tests {
     /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
     #[test]
     fn elite_force_declares_only_its_own() {
-        let ours = Rules { keys: &[], ..ef1::RULES };
+        let ours = Rules { keys: &[], starts: None, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

@@ -3,7 +3,7 @@ use super::level::{arrival_camera, load_level};
 use crate::collision::PLAYER_HALF;
 use crate::arena::movers::Movers;
 use crate::arena::script::world::World;
-use crate::movement::{Controls, FixedClock, Player};
+use crate::movement::{Controls, FixedClock, Player, EYE_HEIGHT};
 use crate::assets::Assets;
 use anyhow::Result;
 use macroquad::prelude::*;
@@ -80,6 +80,26 @@ pub(super) async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Resu
     Ok(())
 }
 
+/// The class of a brush entity whose shape a player who dropped from `from` to `to` passed through,
+/// when the drop was more than a step or two.
+fn fallen_through(map: &crate::bsp::Bsp, from: Vec3, to: Vec3) -> Option<String> {
+    if from.z - to.z <= 64. {
+        return None;
+    }
+    let (above, below) = (from + Vec3::Z * 24., to + Vec3::Z * 2.);
+    map.entities.iter().find_map(|e| {
+        // A trigger is there to be passed through.
+        if e.get("classname").is_some_and(|c| c.starts_with("trigger_")) {
+            return None;
+        }
+        let index = e.get("model")?.strip_prefix('*')?.parse().ok().filter(|&i: &usize| i < map.models.len())?;
+        let shape = crate::collision::Collider::model_and_patches(map, index).ok()?;
+        // A model with an origin brush keeps its brushes about that origin.
+        let at = e.get("origin").and_then(|o| crate::bsp::vector(o)).unwrap_or(Vec3::ZERO);
+        (shape.translated(at).trace(above, below, vec3(15., 15., 1.)).fraction < 1.).then(|| e.get("classname").cloned().unwrap_or_default())
+    })
+}
+
 /// With no window: stand a player on every map and let them settle. A player who falls for
 /// seconds, or can't fit at the start, means the map's collision was not read correctly.
 pub fn walk_check(assets: &mut Assets) -> Result<()> {
@@ -97,7 +117,15 @@ pub fn walk_check(assets: &mut Assets) -> Result<()> {
         let starts = map.entities.iter().filter(|e| e.get("classname").is_some_and(|c| {
             c == "info_player_start" || c == "info_player_deathmatch"
         })).count();
-        let (eye, _) = map.spawn();
+        // Where the player is put, as when the map is opened from the list.
+        let places = crate::games::active().rules.starts.map(|starts| starts(assets, &map));
+        if places.as_ref().is_some_and(Vec::is_empty) {
+            problems.push(format!("{name}: has no start"));
+            continue;
+        }
+        let chosen = places.as_ref().and_then(|p| crate::games::with_room(p, |feet| world.body_clear(feet)));
+        let starts = places.as_ref().map_or(starts, Vec::len);
+        let (eye, _) = chosen.unwrap_or_else(|| map.spawn());
         let Some(mut player) = Player::spawn(&world, eye) else {
             problems.push(format!("{name}: no room to stand at {eye:.0} ({starts} starts)"));
             continue;
@@ -110,6 +138,18 @@ pub fn walk_check(assets: &mut Assets) -> Result<()> {
         if !player.grounded {
             problems.push(format!("{name}: still in the air after 4 s at {:.0}", player.feet));
             continue;
+        }
+        // Falling is straight down, so one who has come to rest aside was never at the place.
+        if places.is_some() && player.feet.truncate().distance(eye.truncate()) > 64. {
+            problems.push(format!("{name}: not at its start: {eye:.0} gives {:.0}", player.feet));
+            continue;
+        }
+        // A long drop is the map's own, unless it was through a part of the map that isn't solid.
+        if places.is_some() {
+            if let Some(class) = fallen_through(&map, eye - Vec3::Z * EYE_HEIGHT, player.feet) {
+                problems.push(format!("{name}: not at its start: fell through a {class} from {eye:.0} to {:.0}", player.feet));
+                continue;
+            }
         }
         // A short walk must move them, and the ground must hold.
         for _ in 0..120 {

@@ -95,7 +95,12 @@ pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let arrival = world.arrive(spot).unwrap_or_else(|| scene.map.spawn());
     let mut level = Level { scene, movers, world, vm, player: None, arrival };
     apply_collision(&mut level);
-    let (eye, _) = arrival;
+    // A game that says where a map opened from the list begins is asked, unless a start was named.
+    if let Some(starts) = crate::games::active().rules.starts.filter(|_| spot.is_empty()) {
+        let places = starts(assets, &level.scene.map);
+        level.arrival = crate::games::with_room(&places, |feet| level.scene.world.body_clear(feet)).unwrap_or(arrival);
+    }
+    let (eye, _) = level.arrival;
     level.player = Player::spawn(&level.scene.world, eye);
     seed_random(&mut level);
     dress_new_bodies(&mut level, assets);

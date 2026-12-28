@@ -126,8 +126,9 @@ else
 fi
 if [ -n "$ef1" ]; then
     start ef1-maps "" --data "$ef1" --arena-check
-    # At least the 92 maps that gave footing on 2026-12-28; the other 12 are #7.
-    start ef1-walk "^\(9[2-9]\|10[0-4]\) of 104 maps" --data "$ef1" --arena-walk-check
+    # At least 101 maps give footing where they begin; borg5, dn2 and dn8 start over a platform
+    # that is not yet solid where it stands (docs/games/ef/README.md).
+    start ef1-walk "^10[1-4] of 104 maps" --data "$ef1" --arena-walk-check
 else
     echo "Elite Force data not found (ARENAVM_EF1); its checks skipped"
 fi

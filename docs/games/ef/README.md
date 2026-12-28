@@ -12,17 +12,54 @@ flown through. Nothing is playable yet: that is planned for Phase 9
 | Part | State | How it was checked |
 |---|---|---|
 | Maps (`IBSP` v46) | All 104 load and draw, `tour/` decks included | `--arena-check` (in the gate) and `--arena-sweep`, 2026-12-23; about 30 of the pictures looked at |
-| Footing | The player stands and walks on 92 of the 104 | `--arena-walk-check` (in the gate, which fails below 92) |
+| Footing | The player stands where the map begins and walks on 101 of the 104; `borg5`, `dn2` and `dn8` drop them (below) | `--arena-walk-check` (in the gate, which fails below 101) |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
 | Models | MD3 and MDR not implemented, so no characters, weapons or placed props | |
 | Scripts, game rules, menus, sound | Not started | |
 
+## Where a map begins
+
+A map opened from the list puts the player where play begins, as far as the data says it
+(`src/games/ef1/start.rs`). This stands in for the level scripts, which are not run; once they are,
+they move the player themselves.
+
+1. **Where the opening moves the player.** The compiled scripts that the map runs as it opens (the
+   world's, the start's and what the start's target fires) are read, not run. A move of `munro` to a
+   tag after a cut scene has begun is where play begins: the last one in the order written, waits
+   and conditions aside. A move with no cut scene before it is one in the middle of play, such as the
+   tutorial's out of the holodeck, and is left alone.
+2. **The map's own start.** A campaign map's `info_player_start`, the unnamed one first where there
+   are several. A map for several players has none: a Holomatch start, those marked initial first,
+   then a team's. The original picks among these by where others are; that order is **assumed**.
+3. A start someone stands in is tried last, and one with no room for the body passes to the next.
+
+The player faces the way the start or the tag says. At a start they are put down from 9 units above
+it, as Quake 3 does (**assumed**); at a tag, at the tag.
+
+The maps that begin somewhere other than their own start are `borg1` (its start is in the room that
+holds the opening's title), `scavboss`, `voy1` and `voy5`.
+
+Where it can't be told:
+
+- `voy20` is the closing film and nothing else; its start faces a wall.
+- `_brig` and `voy17` start facing a wall close by, at their own start. Whether the original shows
+  anything else there is not known.
+- `scav1` and `voy3` start well above any floor, with nothing between, and the player falls to it,
+  as the data has it.
+
+Three maps drop the player through something the map puts under them, and the walk check reports them:
+
+- `borg5` starts on a lift platform and `dn2` high above one, both `func_usable`, which is not yet
+  solid in this game.
+- `dn8` starts on a lift, a `func_door` with an origin brush, whose collision is not yet placed at
+  that origin.
+
 ## Its profile
 
 Its code is in `src/games/ef1/`; its saves, settings and app are named `ef`. It is told from other
 games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/*.ibi`. It declares its
-keys and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
+keys and where its maps begin, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
 The player's figures are the single-player game's own. They were read from its program,
