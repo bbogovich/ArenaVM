@@ -85,7 +85,7 @@ flowchart TD
 
 ### FL-GEN-01 Starting a packaged app { #fl-gen-01 }
 
-Use case [UC-GEN-01](use-cases.md#uc-gen-01) · screens [DLG-GEN-01](screens.md#dlg-gen-01)
+Use case [UC-GEN-01](use-cases.md#uc-gen-01) · screens [SCR-GEN-04](screens.md#scr-gen-04), [DLG-GEN-01](screens.md#dlg-gen-01)
 
 **Flow chart.**
 
