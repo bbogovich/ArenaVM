@@ -136,10 +136,11 @@ impl Shown {
         let [pitch, yaw, roll] = view.angles.to_array().map(f32::to_radians);
         let turn = Quat::from_rotation_z(yaw) * Quat::from_rotation_y(pitch) * Quat::from_rotation_x(roll);
         let fovy = if view.fov.1 > 0. { view.fov.1 } else { DEFAULT_FOV };
-        self.draw_turned(now, rect, fovy, view.offset + view.rotate_offset, Mat3::from_quat(turn));
+        self.draw_turned(now, rect, (fovy, rect.2 / rect.3), view.offset + view.rotate_offset, Mat3::from_quat(turn));
     }
-    /// Draw it standing at `middle` before the camera, turned (and sized) by `turn`.
-    pub fn draw_turned(&mut self, now: f64, (x, y, width, height): (f32, f32, f32, f32), fovy: f32, middle: Vec3, turn: Mat3) {
+    /// Draw it standing at `middle` before the camera, turned by `turn`, seen `fovy` degrees high and
+    /// `aspect` times as wide.
+    pub fn draw_turned(&mut self, now: f64, (x, y, width, height): (f32, f32, f32, f32), (fovy, aspect): (f32, f32), middle: Vec3, turn: Mat3) {
         let dt = if self.last < 0. { 0. } else { (now - self.last).clamp(0., 0.25) as f32 };
         self.last = now;
         self.time += dt;
@@ -159,7 +160,7 @@ impl Shown {
             target: Vec3::X,
             up: Vec3::Z,
             fovy: fovy.to_radians(),
-            aspect: Some(width / height),
+            aspect: Some(aspect),
             viewport: Some(viewport),
             z_near: 1.,
             z_far: 65536.,

@@ -1075,9 +1075,11 @@ pub fn scan_target(world: &World, solid: Option<&Solid>) -> Option<usize> {
 pub fn scan_box(world: &World, id: usize) -> Option<(Vec3, Vec3)> {
     let e = &world.ents[id];
     let shift = e.origin - e.start_origin;
+    let drawn = || e.solid_shape().and_then(|c| c.extent());
     Some(match (e.size, e.model.and_then(|m| world.model_bounds.get(m))) {
         (Some((min, max)), _) => (e.origin + min, e.origin + max),
         (None, Some((min, max))) => (*min + shift, *max + shift),
+        (None, None) if e.actor.is_none() && drawn().is_some() => drawn()?,
         (None, None) if e.key("model").is_some() => (e.origin - Vec3::splat(32.), e.origin + Vec3::splat(32.)),
         (None, None) if world.puzzle_open(id) => (e.origin - Vec3::splat(16.), e.origin + Vec3::splat(16.)),
         _ => return None,

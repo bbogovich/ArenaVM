@@ -17,19 +17,17 @@ pub struct Dial {
     arrow: String,
     /// The shaders of a thing and an objective, plain and chosen.
     marks: [[String; 2]; 2],
-    /// How far the camera stands from the middle (assumed: read as `range`), how wide the ground
-    /// is drawn there, and the size of the marks.
+    /// Half the camera's distance from the middle, how far from it the farthest marks are (the
+    /// ground's radius), and the size of the marks. The models have their own size.
     range: f32,
-    across: f32,
+    reach: f32,
     mark: f32,
     fills: [[f32; 4]; 2],
 }
 
-/// Horizontal and vertical field of view of the radar's camera, in degrees.
+/// Horizontal and vertical field of view of the radar's camera, in degrees. It is stretched with
+/// the page in a window of another shape.
 const FOV: f32 = 30.;
-/// How wide the ground models are, which `groundmodelboundingsize` brings to its own size. The
-/// others are drawn to the same scale (assumed).
-const GROUND: f32 = 384.;
 
 impl Dial {
     pub fn read(&mut self, key: &str, value: &str, colour: [f32; 4]) {
@@ -46,7 +44,7 @@ impl Dial {
             "objectiveblipmodel" => self.marks[1][0] = shader(),
             "objectiveselectedblipmodel" => self.marks[1][1] = shader(),
             "range" => self.range = number,
-            "groundmodelboundingsize" => self.across = number,
+            "groundmodelboundingsize" => self.reach = number,
             "blipscale" => self.mark = number,
             "simplebackgroundcolor" => self.fills[0] = colour,
             "complexbackgroundcolor" => self.fills[1] = colour,
@@ -144,25 +142,24 @@ impl Ui {
             draw_rectangle(x, y, width, height, Color::new(fill[0], fill[1], fill[2], fill[3]));
         }
         let turned = self.radar.view();
-        let middle = vec3(dial.range, 0., 0.);
-        let scale = dial.across / GROUND;
-        self.draw_part(assets, &dial.grounds[full as usize], (middle, turned * scale), rect);
+        let middle = vec3(dial.range * 2., 0., 0.);
+        self.draw_part(assets, &dial.grounds[full as usize], (middle, turned), rect);
         let yaw = Mat3::from_rotation_z(self.radar.look.y.atan2(self.radar.look.x));
-        self.draw_part(assets, &dial.fan, (middle, turned * yaw * scale), rect);
+        self.draw_part(assets, &dial.fan, (middle, turned * yaw), rect);
         // Objectives go over the rest.
         let mut blips = std::mem::take(&mut self.radar.blips);
         blips.sort_by_key(|b| b.objective);
         for blip in blips.iter().filter(|b| full || b.plain) {
             if blip.objective && blip.at.length() > 1. {
                 let toward = Mat3::from_quat(Quat::from_rotation_arc(Vec3::X, blip.at.normalize()));
-                self.draw_part(assets, &dial.arrow, (middle, turned * toward * scale), rect);
+                self.draw_part(assets, &dial.arrow, (middle, turned * toward), rect);
                 continue;
             }
             let alpha = if blip.objective { 1. } else { (1. - blip.at.z.abs()).max(0.).powi(2) };
-            let place = turned * blip.at * dial.across * 0.5 + middle;
+            let place = turned * blip.at * dial.reach + middle;
             let Some(at) = on_dial(place) else { continue };
             // A sprite is as many units wide as its image, times its scale.
-            let unit = width / (2. * place.x * (FOV * 0.5).to_radians().tan());
+            let unit = vec2(width, height) / (2. * place.x * (FOV * 0.5).to_radians().tan());
             let shader = &dial.marks[blip.objective as usize][blip.chosen as usize];
             self.draw_mark(assets, shader, (vec2(x + at.x * width, y + at.y * height), unit * dial.mark), blip.colour.extend(alpha));
         }
@@ -178,11 +175,11 @@ impl Ui {
             self.models.insert(model.to_owned(), shown);
         }
         if let Some(shown) = self.models.get_mut(model).and_then(Option::as_mut) {
-            shown.draw_turned(super::ui::clock(), rect, FOV, middle, turn);
+            shown.draw_turned(super::ui::clock(), rect, (FOV, 1.), middle, turn);
         }
     }
 
-    fn draw_mark(&mut self, assets: &mut Assets, shader: &str, (at, scale): (Vec2, f32), colour: Vec4) {
+    fn draw_mark(&mut self, assets: &mut Assets, shader: &str, (at, scale): (Vec2, Vec2), colour: Vec4) {
         if !self.radar.layers.contains_key(shader) {
             let found = stages(assets, &self.specs, "", shader);
             self.radar.layers.insert(shader.to_owned(), found);
@@ -241,8 +238,8 @@ mod tests {
         for look in [Vec3::X, Vec3::Y, vec3(-0.6, 0.8, 0.), vec3(0.6, 0., -0.8)] {
             let radar = Radar { look, full: false, ..Radar::default() };
             let ahead = vec3(look.x, look.y, 0.).normalize();
-            let place = |at: Vec3| on_dial(radar.view() * at * 24. + vec3(110., 0., 0.)).unwrap();
-            let far = 0.5 * 24. / (110. * 15f32.to_radians().tan());
+            let place = |at: Vec3| on_dial(radar.view() * at * 48. + vec3(220., 0., 0.)).unwrap();
+            let far = 0.5 * 48. / (220. * 15f32.to_radians().tan());
             assert!(near(place(ahead), vec2(0.5, 0.5 - far)), "{look} {}", place(ahead));
             assert!(near(place(Vec3::Z.cross(ahead)), vec2(0.5 - far, 0.5)));
             assert!(near(place(Vec3::ZERO), vec2(0.5, 0.5)));
@@ -275,7 +272,7 @@ mod tests {
     fn a_radar_reads_its_own_keys() {
         let menu = super::super::ui::parse("menu \"r\" 128 154 NONE 0\nresource\nRadarDialog\n{\nrect 6 6 116 116\nblipmodel \"a/b.spr\"\nobjectiveselectedblipmodel \"a/c.spr\"\nrange 110\ngroundmodelboundingsize 48\nblipScale 0.35\ncomplexbackgroundcolor 0 0 0 0.9\n}\nresource\nLabel\n{\nstringProperty \"RadarDialog\" \"RadarString\"\n}\n", &mut |_| None);
         let dial = &menu.widgets[0].dial;
-        assert_eq!((dial.marks[0][0].as_str(), dial.marks[1][1].as_str(), dial.range, dial.across, dial.mark), ("a/b", "a/c", 110., 48., 0.35));
+        assert_eq!((dial.marks[0][0].as_str(), dial.marks[1][1].as_str(), dial.range, dial.reach, dial.mark), ("a/b", "a/c", 110., 48., 0.35));
         assert_eq!((dial.fills[1][3], menu.widgets[1].words_of.as_str()), (0.9, "radarstring"));
     }
 }

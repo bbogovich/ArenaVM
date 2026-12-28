@@ -4,6 +4,7 @@
 //! shows. The numbers are the game's own (`games::Rules::display`).
 use super::world::World;
 use crate::arena::gameplay::Object;
+use crate::assets::Assets;
 use crate::collision::World as Solid;
 use macroquad::prelude::*;
 
@@ -55,6 +56,21 @@ pub struct Blip {
     pub plain: bool,
     /// The string-table key of its name.
     pub name: String,
+}
+
+/// The `archetype` a placed model's definition gives it (a wall terminal's). A character's holds
+/// only while it lives, so it is asked of its body instead.
+pub fn name_of(assets: &mut Assets, path: &str) -> Option<String> {
+    named(&crate::arena::models::expand(assets, path).ok()?)
+}
+
+fn named(definition: &str) -> Option<String> {
+    let found = crate::arena::actors::rig::sections(definition);
+    let server = |key: &str| found.server.iter().rev().find(|(c, _)| c.eq_ignore_ascii_case(key)).and_then(|(_, a)| a.first()).map(|v| v.trim_matches('"').to_owned());
+    if server("classname").is_some_and(|c| c.eq_ignore_ascii_case("actor")) {
+        return None;
+    }
+    server("archetype")
 }
 
 /// A thing's entry in the gameplay database: a placed thing's own, or its character's.
@@ -328,5 +344,13 @@ mod tests {
         w.arsenal.firing = None;
         tick(&mut w, None, 0.1);
         assert_eq!(words(&w), ["d1"]);
+    }
+
+    /// R-EF2-007 TC-2: a wall terminal is known by its definition's archetype, and a character not.
+    #[test]
+    fn a_placed_model_has_its_definitions_archetype() {
+        let definition = |class: &str| format!("TIKI\nsetup\n{{\n}}\ninit\n{{\nserver\n{{\nclassname {class}\narchetype \"Terminal\"\n}}\n}}\n");
+        assert_eq!(named(&definition("Dispenser")).as_deref(), Some("Terminal"));
+        assert_eq!(named(&definition("Actor")), None);
     }
 }

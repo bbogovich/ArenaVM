@@ -205,6 +205,7 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
     let Ok(classes) = crate::arena::models::class_index(assets) else { return };
     let mut meshes = BTreeMap::<String, Option<Vec<[Vec3; 3]>>>::new();
     let mut dispensers = BTreeMap::<String, Option<arsenal::Dispenser>>::new();
+    let mut names = BTreeMap::<String, Option<String>>::new();
     let mut pickups = BTreeMap::<String, Option<(arsenal::Pickup, String)>>::new();
     let mut ghosts = BTreeMap::<String, bool>::new();
     let mut explosives = BTreeMap::<String, Option<(quake::Explosive, f32)>>::new();
@@ -221,6 +222,9 @@ pub fn place_cast(world: &mut World, assets: &mut Assets, map: &crate::bsp::Bsp)
             world.ents[id].durability = Some(f32::MIN_POSITIVE);
         }
         let Some(path) = crate::arena::models::entity_model(e, &classes) else { continue };
+        if let Some(name) = names.entry(path.clone()).or_insert_with(|| super::super::display::name_of(assets, &path)) {
+            world.ents[id].keys.entry("archetype".into()).or_insert_with(|| name.clone());
+        }
         world.ents[id].dispenser = dispensers.entry(path.clone()).or_insert_with(|| arsenal::dispenser_of(assets, &path)).clone();
         if !crate::arena::models::baked_into_map(e) {
             if let Some((explosive, health)) = explosives.entry(path.clone()).or_insert_with(|| quake::explosive_of(assets, &path)) {
