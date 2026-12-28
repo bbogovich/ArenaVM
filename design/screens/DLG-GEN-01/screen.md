@@ -2,19 +2,20 @@
 id: DLG-GEN-01
 title: Game folder chooser
 status: active
-version: 0.0.1
-rev: 0
+version: pending
+rev: 1
 maturity: draft
 area: GEN
 mockup: none — macOS's own folder chooser; the app draws none of it
 serves: [F-GEN-3]
 reverse_engineered: true
-hash: e0eee88cbb70
-pins: [definition@0.3.1]
+hash: 3c9f5905d7f0
+pins: [definition@0.6.1]
+refs: [SCR-GEN-04]
 ---
 
-E1: prompt | fixed | "Choose the folder you copied your game discs into", in macOS's folder chooser
-S1: shown: a packaged app holds no game and remembers no folder that exists, and was opened with no arguments
-S2: cancelled: the app ends, saying "No game folder was chosen." on the error output
-I1: entry: opening the app, before its window
-I2: choosing a folder → remembered, and the game starts
+E1: prompt | fixed | "Choose the folder you copied your game into, or a .7z or .zip archive of it.", in macOS's file chooser
+S1: shown: over setup (SCR-GEN-04)
+S2: cancelled: setup stays as it was
+I1: entry: setup's folder button (SCR-GEN-04 E6)
+I2: choosing a folder → setup says what it holds (SCR-GEN-04 S2 or S3); choosing an archive → Alice's set-up imports it first

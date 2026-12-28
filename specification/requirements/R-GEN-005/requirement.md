@@ -2,16 +2,17 @@
 id: R-GEN-005
 title: A game is played from the player's own copy
 status: active
-version: 0.3.2
-rev: 0
+version: pending
+rev: 1
 page: HOME
 slot: requirements
 order: 36
-hash: ae14c76dc7ae
+hash: 535234c26efd
 source: [F-GEN-3]
 constrained_by: [A-GEN-001, A-GEN-002, A-GEN-009]
-design: [DLG-GEN-01]
+design: [SCR-GEN-04, DLG-GEN-01]
 reverse_engineered: true
+refs: [M-GEN-003, R-GEN-007]
 ---
 
 C1: The engine MUST read a game from the `.pk3` archives of the folder that `--data` names, or else of the remembered
@@ -21,8 +22,8 @@ C2: When the data folder holds no archive directly, the engine MUST take those o
 C3: When two archives hold the same file, the one later by name MUST win, and file names MUST match whatever their case.
 C4: The engine MUST choose the game from the format of the data's first map: `FAKK` Alice, `EF2!` Elite Force II,
   `IBSP` the Quake III family; it MUST refuse any other.
-C5: When a packaged app has no game inside, is opened with no arguments and remembers no folder that exists, it MUST ask
-  for the folder, and MUST end with "No game folder was chosen." if none is chosen.
+C5: When a packaged app has no game inside, is opened with no arguments and remembers no folder that exists, it MUST open
+  setup (R-GEN-007), and MUST end with "No game folder was chosen." if setup is left without one.
 C6: `tools/build_bundle.py --game <ef2, alice or q3>` MUST make a signed macOS app: with `--data`, one holding a copy of
   the data without its saves and a notice that it is for local use only; with `--no-data`, one with no game.
 C7: The repository MUST NOT hold game data, and the engine MUST NOT run or load an original game's program.
