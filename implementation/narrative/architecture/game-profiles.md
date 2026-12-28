@@ -83,6 +83,7 @@ their readers:
 |---|---|
 | Map format | `Layout` table in `src/bsp.rs` |
 | Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
+| MD3 and MDR models | `src/parts.rs` (since issue #8) |
 | Texture formats | `src/texture.rs`, `src/dds.rs` |
 | Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
 | Game loop | Alice: Looking Glass's; others: `src/arena/` |
@@ -114,7 +115,7 @@ their plain names once a game is activated. The gate fails on any name of one ga
 | `alice::PROFILE`, `ef1::PROFILE`, `ef2::PROFILE`, `Q3` | The four profiles (constants) |
 | `Rules`, `Rules::NONE` | What a game declares beyond numbers; nothing |
 | `ef2::RULES` | Elite Force II's rules |
-| `ef1::RULES`, `ef1::is_data` | Elite Force's rules (its keys only); whether `IBSP` data is its |
+| `ef1::RULES`, `ef1::is_data` | Elite Force's rules (its keys, where its maps begin and what stands in them); whether `IBSP` data is its |
 | `Files`, `Screens`, `Classes`, `Clips` | The names a game declares; `ef2::names` holds Elite Force II's |
 | `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
 | `detect` | Profile from the map magic, and `ef1::is_data` for `IBSP` |
