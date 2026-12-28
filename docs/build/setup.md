@@ -11,7 +11,7 @@ What a machine needs to build, test and document ArenaVM.
 | Xcode Command Line Tools | Any recent | `build.rs` compiles `macos/shim/lg_platform.m` with `xcrun clang` and links GameController, AppKit and Foundation. `codesign` signs apps. |
 | Python 3 | Standard library only | `tools/build_bundle.py` and other tools |
 | Blender | 4.2 or later (checked in 5.2) | Optional: viewing extractor output with `tools/blender/arenavm_tools.py` |
-| MkDocs | `mkdocs>=1.6,<2` and `mkdocs-material` (`requirements-docs.txt` on this branch) | Optional: building this site |
+| MkDocs | `mkdocs>=1.6,<2`, `mkdocs-material` and `pymdown-extensions` (`requirements.txt` on this branch) | Optional: building this site |
 
 ## Dependencies
 
@@ -68,7 +68,7 @@ The checks that need game data look for it at run time and skip without it.
 
 ```sh
 cd ArenaVM/engine-docs
-python3 -m venv .venv && .venv/bin/pip install -r requirements-docs.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/mkdocs build --strict
 ```
 
