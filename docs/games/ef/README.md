@@ -15,7 +15,7 @@ flown through. Nothing is playable yet: that is planned for Phase 9
 | Footing | The player stands where the map begins and walks on 101 of the 104; `borg5`, `dn2` and `dn8` drop them (below) | `--arena-walk-check` (in the gate, which fails below 101) |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
-| Models | MD3 and MDR not implemented, so no characters, weapons or placed props | |
+| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters and weapons in play are not placed yet, and placed models are not solid | `--arena-check` over the data (2026-12-28); captures of scav5, deck08, voy17 and stasis1 |
 | Scripts, game rules, menus, sound | Not started | |
 
 ## Where a map begins
