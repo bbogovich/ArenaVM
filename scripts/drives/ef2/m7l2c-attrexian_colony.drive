@@ -1,5 +1,5 @@
 # m7l2c-attrexian_colony, to m8l1a-drull_ruins2. Needs ARENAVM_AIM=1.
-# With a player who can die: 6 of 8 (26 December 2026).
+# With a player who can die: 5 of 6 (28 December 2026); the four at the end win about one time in five.
 dodge 80
 wary
 wait 3
@@ -44,7 +44,9 @@ face 127 3709 913
 use
 wait 15
 # Save the plasma for the burst rifle: the last four aliens take some 70 hits of it
+# Two come at once at the hall's corner: dodge widely
 weapon 5
+dodge 96
 go 0 3560
 go 0 3420
 go 168 3190
@@ -58,6 +60,7 @@ go 240 3360
 wait 0.3
 face 288 3360 104
 hold 8
+dodge 80
 go -160 3360
 go -416 3104
 fire 3
@@ -144,9 +147,11 @@ weapon 4
 go 800 -560
 fire 4
 go 800 -800
+dodge 96
 fell endAlien1 endAlien2 endAlien3 endAlien4 40
 weapon 2
 fell endAlien1 endAlien2 endAlien3 endAlien4 15
+dodge 80
 go 864 -960
 go 1120 -1216
 go 1504 -1344
