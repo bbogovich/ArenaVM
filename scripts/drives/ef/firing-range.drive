@@ -29,15 +29,15 @@ face 616 400 60
 weapon 1
 wait 1
 fire 1
+weapon 3
+wait 1
+fire 1
+fire 1 2
 weapon 4
 wait 1
 fire 1
 fire 1 2
 weapon 5
-wait 1
-fire 1
-fire 1 2
-weapon 6
 wait 1
 fire 1
 fire 1 2

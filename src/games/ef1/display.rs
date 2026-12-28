@@ -40,7 +40,7 @@ fn figure(out: &mut Vec<Picture>, value: i32, x: f32, y: f32, small: bool, colou
     let mut at = x + 2. + (3 - text.len()) as f32 * step;
     for c in text.chars() {
         let name = c.to_digit(10).map_or("minus", |d| DIGITS[d as usize]);
-        let image = format!("gfx/2d/numbers/{}{name}", if small && name != "minus" { "s_" } else { "" });
+        let image = format!("gfx/2d/numbers/{}{name}", if small { "t_" } else { "" });
         out.push(Picture { image, x: at, y, w: 16., h, colour });
         at += step;
     }
