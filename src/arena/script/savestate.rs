@@ -808,6 +808,31 @@ pub fn read(name: &str) -> anyhow::Result<Save> {
     Ok(save)
 }
 
+/// Delete a saved game with everything that belongs to it.
+pub fn delete(name: &str) -> anyhow::Result<()> {
+    delete_in(&folder(), name)
+}
+
+/// A save is `<name>.json`, and `<name>.tmp` if writing it was once cut short. The name has to be
+/// that of a file in the folder itself, whatever it holds.
+fn delete_in(folder: &std::path::Path, name: &str) -> anyhow::Result<()> {
+    let plain = |file: &str| {
+        let mut parts = std::path::Path::new(file).components();
+        matches!((parts.next(), parts.next()), (Some(std::path::Component::Normal(part)), None) if part == file)
+    };
+    let (save, left_over) = (format!("{name}.json"), format!("{name}.tmp"));
+    anyhow::ensure!(!name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && plain(&save) && plain(&left_over), "{name:?} isn't the name of a save");
+    // What is at the path itself: a link is removed, not what it leads to.
+    let found = std::fs::symlink_metadata(folder.join(&save))?;
+    anyhow::ensure!(!found.is_dir(), "{save} is a folder");
+    // The save goes last, so that one that can't be deleted whole can still be loaded.
+    match std::fs::remove_file(folder.join(&left_over)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
+    Ok(std::fs::remove_file(folder.join(&save))?)
+}
+
 /// Saved games, most recent first: name, and what's in it.
 pub fn list() -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(folder()) else { return Vec::new() };
@@ -825,6 +850,71 @@ pub fn list() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A saves folder of its own, inside another that holds a file no save's name may reach.
+    fn saves(test: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let around = std::env::temp_dir().join(format!("arenavm-delete-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&around);
+        let folder = around.join("saves");
+        std::fs::create_dir_all(folder.join("inner")).unwrap();
+        for file in ["saves/one.json", "saves/one.tmp", "saves/one1.json", "saves/two.json", "saves/two.tmp", "saves/inner/one.json", "outside.json"] {
+            std::fs::write(around.join(file), file).unwrap();
+        }
+        (around, folder)
+    }
+
+    fn files(folder: &std::path::Path) -> Vec<String> {
+        let mut names = std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn deleting_a_save_takes_all_of_it_and_nothing_else() {
+        let (around, folder) = saves("one");
+        delete_in(&folder, "one").unwrap();
+        assert_eq!(files(&folder), ["inner", "one1.json", "two.json", "two.tmp"]);
+        assert_eq!(files(&folder.join("inner")), ["one.json"]);
+        assert!(delete_in(&folder, "one").is_err(), "it isn't there any more");
+        delete_in(&folder, "one1").unwrap();
+        assert_eq!(files(&folder), ["inner", "two.json", "two.tmp"], "a save with nothing left over");
+        std::fs::remove_dir_all(around).unwrap();
+    }
+
+    #[test]
+    fn a_saves_name_leads_nowhere_else() {
+        let (around, folder) = saves("path");
+        let before = files(&folder);
+        let absolute = around.join("outside").to_str().unwrap().to_owned();
+        for name in ["", ".", "..", "../outside", "./one", "inner/one", "inner/../one", "/one", "..\\outside", "inner\\one", "C:one", "one\0", "one.json", "*", absolute.as_str()] {
+            assert!(delete_in(&folder, name).is_err(), "{name:?}");
+        }
+        assert_eq!((files(&folder), files(&around), files(&folder.join("inner"))), (before, vec!["outside.json".into(), "saves".into()], vec!["one.json".into()]));
+        std::fs::remove_dir_all(around).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_among_the_saves_goes_without_what_it_leads_to() {
+        let (around, folder) = saves("link");
+        std::os::unix::fs::symlink(around.join("outside.json"), folder.join("link.json")).unwrap();
+        delete_in(&folder, "link").unwrap();
+        assert!(!files(&folder).contains(&"link.json".to_owned()) && around.join("outside.json").exists());
+        std::fs::remove_dir_all(around).unwrap();
+    }
+
+    #[test]
+    fn a_save_that_cant_be_deleted_whole_stays() {
+        let (around, folder) = saves("stuck");
+        // What can't be removed as a file, on any system and as any user.
+        std::fs::create_dir(folder.join("odd.json")).unwrap();
+        assert!(delete_in(&folder, "odd").is_err());
+        std::fs::remove_file(folder.join("two.tmp")).unwrap();
+        std::fs::create_dir(folder.join("two.tmp")).unwrap();
+        assert!(delete_in(&folder, "two").is_err());
+        assert!(folder.join("odd.json").exists() && folder.join("two.json").exists());
+        std::fs::remove_dir_all(around).unwrap();
+    }
 
     #[test]
     fn a_save_survives_being_written_out_and_read_back() {

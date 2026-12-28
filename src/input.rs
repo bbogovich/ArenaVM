@@ -410,7 +410,12 @@ impl Input {
             KeyCode::Right => 8,
             _ => 0,
         };
-        if key_name(key).is_some_and(|name| self.scripted(name)) || key == KeyCode::Escape && self.scripted("Escape") {
+        let pad = match key {
+            KeyCode::Enter => "PadA",
+            KeyCode::Escape => "PadB",
+            _ => "",
+        };
+        if key_name(key).is_some_and(|name| self.scripted(name)) || key == KeyCode::Escape && self.scripted("Escape") || !pad.is_empty() && self.scripted(pad) {
             return true;
         }
         self.focused

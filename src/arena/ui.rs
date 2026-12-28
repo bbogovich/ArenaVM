@@ -673,9 +673,44 @@ impl Ui {
         }
         self.files.as_ref().expect("filled above")
     }
+    /// Another screen is in front: nothing on it is chosen, pressed or pointed at yet.
+    fn turn_page(&mut self) {
+        self.focus = None;
+        self.press = false;
+        self.hovered = None;
+    }
+    /// The game's screens of saved games, and whether the one in front is one: true for the one that
+    /// saves.
+    pub fn save_list(&self) -> Option<bool> {
+        let (saves, top) = (crate::games::active().rules.screens.saves?, self.stack.last()?);
+        [(saves.load, false), (saves.save, true)].iter().find(|(name, _)| *name == top.name).map(|s| s.1)
+    }
+    /// The save that the screen in front asks about deleting.
+    pub fn asked_about(&self) -> Option<&str> {
+        let saves = crate::games::active().rules.screens.saves?;
+        self.stack.last().filter(|m| m.name == saves.delete).and_then(|_| self.rows.asking())
+    }
+    /// Whether a widget is one of a list's own buttons with nothing to act on, as the game greys
+    /// them out.
+    fn idle(&self, w: &Widget) -> bool {
+        let Some(saves) = crate::games::active().rules.screens.saves.filter(|_| self.save_list().is_some()) else { return false };
+        w.commands.iter().map(|c| words(&c.replace("\\n", " "))).any(|c| {
+            picks_row(saves, &c) && self.rows.empty()
+                || self.rows.nothing_to_delete() && c.get(1).is_some_and(|name| name.eq_ignore_ascii_case(saves.delete))
+        })
+    }
     pub fn push(&mut self, assets: &mut Assets, name: &str) -> bool {
         match self.menu(assets, name) {
             Some(menu) => {
+                // The question about deleting a save keeps the list it is asked from.
+                if crate::games::active().rules.screens.saves.is_some_and(|s| s.delete == menu.name) {
+                    if self.save_list().is_none() || !self.rows.ask() {
+                        return true;
+                    }
+                } else {
+                    self.rows = Default::default();
+                }
+                self.turn_page();
                 self.opened.insert(menu.name.clone(), clock());
                 for w in &menu.widgets {
                     self.placed.remove(&w.name);
@@ -684,7 +719,6 @@ impl Ui {
                     }
                 }
                 self.commands.extend(menu.on_show.iter().cloned());
-                self.rows = Default::default();
                 self.stack.push(menu);
                 true
             }
@@ -717,6 +751,7 @@ impl Ui {
         self.scripted.insert(menu.name.clone());
         self.opened.insert(menu.name.clone(), clock());
         self.commands.extend(menu.on_show.iter().cloned());
+        self.turn_page();
         self.stack.push(Rc::new(menu));
         true
     }
@@ -724,7 +759,8 @@ impl Ui {
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
         let Some(menu) = self.stack.last().cloned() else { return };
-        let (from, others) = buttons(&menu, self.focus, &self.disabled, &self.settings);
+        let (from, mut others) = buttons(&menu, self.focus, &self.disabled, &self.settings);
+        others.retain(|(i, _)| !self.idle(&menu.widgets[*i]));
         // Within a table, a move goes cell to cell, and leaves from its edge.
         let table = self.focus.and_then(|f| menu.widgets.get(f)).filter(|w| !w.rows.is_empty());
         let mut from = from;
@@ -749,16 +785,45 @@ impl Ui {
         }
         self.focus = next;
     }
+    /// Press the current button: the one the keys or the controller are on, or else the one the
+    /// mouse points at.
     pub fn press(&mut self) {
+        if self.focus.is_none() {
+            let pointed = self.hovered.filter(|(depth, _)| depth + 1 == self.stack.len()).map(|(_, index)| index);
+            self.focus = pointed.filter(|index| self.stack.last().and_then(|m| m.widgets.get(*index)).is_some_and(interactive));
+        }
         match self.focus {
             Some(_) => self.press = true,
             None => self.navigate(0., 0.),
         }
     }
     pub fn clear_focus(&mut self) {
-        self.focus = None;
-        self.press = false;
-        self.rows = Default::default();
+        self.turn_page();
+        self.rows.dismiss();
+    }
+    /// For tests, which can't draw: add a screen, and work what was pressed as drawing would.
+    #[cfg(test)]
+    pub fn put(&mut self, menu: Menu) {
+        self.menus.insert(menu.name.clone(), Some(Rc::new(menu)));
+    }
+    #[cfg(test)]
+    pub fn work_pressed(&mut self) {
+        if let Some(menu) = self.stack.last().cloned() {
+            self.act(&menu, self.focus, false);
+        }
+    }
+    /// Whether the keys are on one of the screen's buttons.
+    pub fn on_button(&self) -> bool {
+        self.focus.is_some()
+    }
+    /// From a list of saves to its buttons: the one for the current row, or else the first.
+    pub fn to_buttons(&mut self) {
+        let (Some(menu), Some(saves)) = (self.stack.last(), crate::games::active().rules.screens.saves) else { return };
+        let own = menu.widgets.iter().position(|w| w.commands.iter().any(|c| picks_row(saves, &words(&c.replace("\\n", " ")))) && !self.idle(w));
+        match own {
+            Some(index) => self.focus = Some(index),
+            None => self.navigate(0., 0.),
+        }
     }
     pub fn open(&self) -> bool {
         !self.stack.is_empty()
@@ -778,11 +843,16 @@ impl Ui {
                 }
                 "transitionmenu" => {
                     self.stack.pop();
+                    self.turn_page();
                     self.push(assets, &arg);
                 }
                 "popmenu" => {
                     self.stack.pop();
+                    self.clear_focus();
                 }
+                // Yes to the question about deleting a save, which only its own screen can say.
+                word if self.asked_about().is_some() && crate::games::active().rules.screens.saves.is_some_and(|s| s.erase == word) => self.rows.agree(),
+                _ if self.save_list().is_some() && crate::games::active().rules.screens.saves.is_some_and(|s| picks_row(s, &parts)) => self.rows.pressed = true,
                 "ui_addhud" => {
                     if !self.huds.contains(&arg) {
                         self.huds.push(arg);
@@ -908,8 +978,8 @@ impl Ui {
             draw_rectangle(ox * sx, oy * sy, menu.size.0 * sx, menu.size.1 * sy, c);
         }
         let (mx, my) = mouse_position();
-        // A controller's choice stands until the mouse moves.
-        if depth.is_some() && (mx, my) != self.last_mouse {
+        // The choice of the keys or a controller stands until the mouse moves or clicks.
+        if depth.is_some() && ((mx, my) != self.last_mouse || is_mouse_button_pressed(MouseButton::Left)) {
             self.last_mouse = (mx, my);
             self.focus = None;
         }
@@ -932,7 +1002,7 @@ impl Ui {
             if w.shown_if.as_ref().is_some_and(|c| !c.holds(&self.settings)) {
                 continue;
             }
-            let greyed = w.disabled_if.as_ref().is_some_and(|c| c.holds(&self.settings));
+            let greyed = w.disabled_if.as_ref().is_some_and(|c| c.holds(&self.settings)) || self.idle(w);
             let (rx, ry) = match self.placed.get(&w.name) {
                 Some(&(px, py, at)) => moved(w, (px, py), (clock() - at.max(opened)) as f32),
                 None => moved(w, (w.rect[0], w.rect[1]), (clock() - opened) as f32),
@@ -1072,11 +1142,14 @@ impl Ui {
         if !is_mouse_button_down(MouseButton::Left) {
             self.dragging = None;
         }
-        if let Some(h) = hovered {
-            if is_mouse_button_pressed(MouseButton::Left) || std::mem::take(&mut self.press) {
-                self.focus = self.focus.filter(|_| menu.widgets[h].kind == "checkbox");
-                self.choose(menu, h);
-            }
+        self.act(menu, hovered, is_mouse_button_pressed(MouseButton::Left));
+    }
+    /// Work the widget pointed at, if it was clicked or pressed. A press that finds nothing is over.
+    fn act(&mut self, menu: &Menu, pointed: Option<usize>, clicked: bool) {
+        let pressed = std::mem::take(&mut self.press);
+        if let Some(index) = pointed.filter(|_| clicked || pressed) {
+            self.focus = self.focus.filter(|_| menu.widgets[index].kind == "checkbox");
+            self.choose(menu, index);
         }
     }
     /// A widget chosen with a click or a controller: its commands, its sound, and what it changes.
@@ -1451,6 +1524,12 @@ fn tiles(from: f32, to: f32) -> Vec<(f32, f32, f32, f32)> {
 fn clock() -> f64 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+}
+
+/// Whether a command is that of a list's own button for the current row.
+fn picks_row(saves: &crate::games::SaveScreens, command: &[String]) -> bool {
+    let is = |at: usize, what: &str| command.get(at).is_some_and(|w| w.eq_ignore_ascii_case(what));
+    is(0, saves.pick) || is(0, "globalwidgetcommand") && is(2, "activate") && saves.lists.iter().any(|list| is(1, list))
 }
 
 /// Whether a widget answers the pointer: buttons, settings and anything that runs something.

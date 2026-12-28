@@ -129,11 +129,25 @@ pub struct Screens {
     pub choice: Option<[&'static str; 3]>,
     /// The loading screen; one for part of a map's name adds `-<part>`.
     pub loading: Option<&'static str>,
-    pub save: Option<&'static str>,
+    pub saves: Option<&'static SaveScreens>,
+}
+
+/// The screens that list the saved games, and the words their own buttons send.
+#[derive(Debug)]
+pub struct SaveScreens {
+    pub load: &'static str,
+    pub save: &'static str,
+    /// The screen that asks before a save is deleted.
+    pub delete: &'static str,
+    /// The word its button sends to go ahead.
+    pub erase: &'static str,
+    /// What the button for the chosen save sends: a list to activate, or a word of its own.
+    pub lists: &'static [&'static str],
+    pub pick: &'static str,
 }
 
 impl Screens {
-    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, save: None };
+    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, saves: None };
 }
 
 /// Classes of map entities and items that a game has beyond the family's common ones.

@@ -1,5 +1,5 @@
 //! What Elite Force II calls the files, screens, classes and animations that the shared code asks for.
-use super::super::{Classes, Clips, Files, Screens};
+use super::super::{Classes, Clips, Files, SaveScreens, Screens};
 
 pub const FILES: Files = Files {
     language: Some(("loc/", "eng/")),
@@ -26,7 +26,14 @@ pub const SCREENS: Screens = Screens {
     failure: Some("missionfailure"),
     choice: Some(["branchdialog", "branchquestion", "branchoption"]),
     loading: Some("loading"),
-    save: Some("savegame"),
+    saves: Some(&SaveScreens {
+        load: "loadgame",
+        save: "savegame",
+        delete: "deletesavegame",
+        erase: "ui_deletesavegame",
+        lists: &["loadgamelist", "savegamelist"],
+        pick: "ui_promptsavegame",
+    }),
 };
 
 pub const CLASSES: Classes = Classes {

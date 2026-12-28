@@ -1,6 +1,6 @@
 //! The menus: the main menu, the list of maps, a controller on a screen, and what screens ask for.
 use super::checks::Presses;
-use super::saves::{load_save, save_rows};
+use super::saves::{load_save, save_screen};
 use super::Game;
 use crate::arena::script::savestate::Save;
 use crate::assets::Assets;
@@ -16,10 +16,19 @@ pub(super) struct Asked {
     pub(super) save_named: Option<String>,
 }
 
-/// A controller on the top menu. The lists of saves take their own moves.
+/// The keys and a controller on the top menu. A list of saves takes Up, Down and Enter itself until
+/// Right goes to the screen's buttons; Left comes back.
 pub(super) fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Input) {
-    let on_list = ui.stack.last().is_some_and(|m| m.name == "loadgame" || crate::games::active().rules.screens.save == Some(m.name.as_str()));
-    if on_list {
+    let listing = ui.save_list().is_some();
+    ui.rows.keys = listing && !ui.on_button();
+    if ui.rows.keys {
+        if input.ui(KeyCode::Right) {
+            ui.to_buttons();
+        }
+        return;
+    }
+    if listing && input.ui(KeyCode::Left) {
+        ui.clear_focus();
         return;
     }
     let moves = [(KeyCode::Up, 0., -1.), (KeyCode::Down, 0., 1.), (KeyCode::Left, -1., 0.), (KeyCode::Right, 1., 0.)];
@@ -29,7 +38,8 @@ pub(super) fn menu_pad(ui: &mut crate::arena::ui::Ui, input: &crate::input::Inpu
             ui.navigate(dx, dy);
         }
     }
-    if input.pad_pressed("A") {
+    // Enter, or the controller's A.
+    if input.ui(KeyCode::Enter) {
         ui.press();
     }
 }
@@ -78,15 +88,13 @@ pub(super) async fn main_menu(
         }
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
         menu_sounds(ui, assets, audio);
-        if ui.stack.last().is_some_and(|m| m.name == "loadgame") {
-            if let Some(name) = save_rows(ui, assets, &input, false) {
-                match load_save(maps, &name) {
-                    Ok((found, save)) => {
-                        ui.stack.clear();
-                        return MenuChoice::Load(found, Box::new(save));
-                    }
-                    Err(why) => ui.rows.said = Some(why),
+        if let Some((name, false)) = save_screen(ui, assets, &input) {
+            match load_save(maps, &name) {
+                Ok((found, save)) => {
+                    ui.stack.clear();
+                    return MenuChoice::Load(found, Box::new(save));
                 }
+                Err(why) => ui.rows.said = Some(why),
             }
         }
         let mut asked = Vec::new();
@@ -179,6 +187,11 @@ pub(super) async fn choose_map(maps: &[String], start: usize) -> usize {
     }
 }
 
+/// This run's latest save, or no name, which loads the newest, when there is none or it was deleted.
+fn last_save(latest: &str, saves: &[String]) -> String {
+    saves.iter().find(|name| *name == latest).cloned().unwrap_or_default()
+}
+
 impl Game {
     /// Run the commands the scripts and the interface gave.
     pub(super) fn interface_words(&mut self) -> Asked {
@@ -207,7 +220,7 @@ impl Game {
                 }
                 "quit" => quit = true,
                 "disconnect" => leave = true,
-                "ui_loadlastsave" => load_named = Some(self.travel.last_save.clone()),
+                "ui_loadlastsave" => load_named = Some(last_save(&self.travel.last_save, &crate::arena::script::savestate::list())),
                 "ui_load" => load_named = words.get(1).cloned(),
                 "ui_save" => {
                     save_named = words.get(1).cloned();
@@ -248,6 +261,188 @@ impl Game {
             MenuChoice::Map(found) => self.travel.pending = Some(found),
             MenuChoice::Load(found, save) => self.enter_save(found, &save).await?,
         }
+        // What was pressed in the menu, if it is still held, shouldn't also act in the level.
+        self.hands.was_open = true;
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::ui::{parse, Ui};
+
+    /// A page with a list of saves: Back, then the buttons for the current row.
+    const LIST: &str = "menu \"loadgame\" 640 480 NONE 0
+resource
+Button
+{
+name \"back\"
+rect 435 428 96 32
+stuffcommand \"popmenu 1\"
+}
+resource
+Button
+{
+name \"erase\"
+rect 423 381 123 16
+stuffcommand \"showmenu deletesavegame\"
+}
+resource
+Button
+{
+name \"pick\"
+rect 423 401 123 26
+stuffcommand \"globalwidgetcommand loadgamelist activate\\n\"
+}
+end.
+";
+    const ASK: &str = "menu \"deletesavegame\" 640 480 NONE 0
+resource
+Button
+{
+name \"yes\"
+rect 258 288 123 26
+stuffcommand \"ui_deletesavegame;popmenu 0\\n\"
+}
+resource
+Button
+{
+name \"no\"
+rect 258 317 123 26
+stuffcommand \"popmenu 0\"
+}
+end.
+";
+    const PLAIN: &str = "menu \"plain\" 640 480 NONE 0
+resource
+Button
+{
+name \"first\"
+rect 10 10 50 20
+stuffcommand \"pushmenu loadgame\"
+}
+resource
+Button
+{
+name \"second\"
+rect 10 40 50 20
+stuffcommand \"map somewhere\"
+}
+end.
+";
+
+    fn screens(first: &str) -> (Ui, Assets) {
+        let (mut ui, mut assets) = (Ui::default(), Assets::fixture());
+        for text in [LIST, ASK, PLAIN] {
+            ui.put(parse(text, &mut |_| None));
+        }
+        assert!(ui.push(&mut assets, first));
+        (ui, assets)
+    }
+
+    /// One frame of a menu, as both loops have it: the keys, then drawing, which works what was
+    /// pressed, then the commands. Returns what the interface handed back.
+    fn frame(ui: &mut Ui, assets: &mut Assets, key: &str) -> Vec<Vec<String>> {
+        let mut input = crate::input::Input::default();
+        input.script(&[key.to_owned()]);
+        menu_pad(ui, &input);
+        ui.work_pressed();
+        let mut out = Vec::new();
+        for command in std::mem::take(&mut ui.commands) {
+            ui.run(assets, &command, &mut out);
+        }
+        out
+    }
+
+    fn top(ui: &Ui) -> &str {
+        ui.stack.last().map_or("", |m| m.name.as_str())
+    }
+
+    #[test]
+    fn enter_presses_the_current_button_of_a_menu() {
+        for key in ["Enter", "PadA"] {
+            let (mut ui, mut assets) = screens("plain");
+            frame(&mut ui, &mut assets, "Down");
+            frame(&mut ui, &mut assets, "Down");
+            assert_eq!(frame(&mut ui, &mut assets, key), [["map", "somewhere"]], "{key}");
+        }
+        let (mut ui, mut assets) = screens("plain");
+        assert!(frame(&mut ui, &mut assets, "Enter").is_empty() && ui.on_button(), "with none current it goes to the first");
+    }
+
+    #[test]
+    fn a_press_does_nothing_on_the_menu_it_opens() {
+        let (mut ui, mut assets) = screens("plain");
+        frame(&mut ui, &mut assets, "Down");
+        frame(&mut ui, &mut assets, "Enter");
+        assert_eq!(top(&ui), "loadgame");
+        assert!(!ui.on_button());
+        assert!(frame(&mut ui, &mut assets, "").is_empty());
+        assert_eq!((top(&ui), ui.rows.pressed), ("loadgame", false));
+    }
+
+    #[test]
+    fn the_lists_buttons_are_reached_with_right_and_act_on_the_current_row() {
+        let (mut ui, mut assets) = screens("loadgame");
+        ui.rows.listed(3, Some("two".into()));
+        frame(&mut ui, &mut assets, "Enter");
+        assert!(ui.rows.keys && !ui.rows.pressed && !ui.on_button(), "the list takes Enter itself");
+        frame(&mut ui, &mut assets, "Right");
+        assert!(ui.on_button());
+        frame(&mut ui, &mut assets, "Enter");
+        assert!(ui.rows.pressed && !ui.rows.keys, "the button, and not the row as well");
+        frame(&mut ui, &mut assets, "Right");
+        frame(&mut ui, &mut assets, "Left");
+        assert!(!ui.on_button());
+        frame(&mut ui, &mut assets, "Down");
+        assert!(ui.rows.keys, "back on the list");
+    }
+
+    #[test]
+    fn delete_asks_first_and_only_yes_deletes() {
+        let ask = |answer: &[&str]| {
+            let (mut ui, mut assets) = screens("loadgame");
+            ui.rows.listed(3, Some("two".into()));
+            for key in ["Right", "Up", "Enter"] {
+                frame(&mut ui, &mut assets, key);
+            }
+            assert_eq!((top(&ui), ui.asked_about()), ("deletesavegame", Some("two")));
+            assert_eq!(ui.rows.doomed(), None);
+            for key in answer {
+                frame(&mut ui, &mut assets, key);
+            }
+            assert_eq!(top(&ui), "loadgame", "either way the list is back");
+            ui.rows.doomed()
+        };
+        assert_eq!(ask(&["Down", "Enter"]).as_deref(), Some("two"));
+        assert_eq!(ask(&["Down", "Down", "Enter"]), None);
+        // The word alone, with no question asked, does nothing.
+        let (mut ui, mut assets) = screens("loadgame");
+        ui.rows.listed(3, Some("two".into()));
+        ui.run(&mut assets, "ui_deletesavegame", &mut Vec::new());
+        assert_eq!(ui.rows.doomed(), None);
+    }
+
+    #[test]
+    fn with_nothing_chosen_the_buttons_do_nothing() {
+        let (mut ui, mut assets) = screens("loadgame");
+        ui.rows.listed(0, None);
+        for key in ["Right", "Up", "Up", "Enter"] {
+            frame(&mut ui, &mut assets, key);
+        }
+        assert_eq!((top(&ui), ui.rows.pressed), ("", false), "Back is the only button left");
+        let (mut ui, mut assets) = screens("loadgame");
+        ui.rows.listed(1, None);
+        ui.run(&mut assets, "showmenu deletesavegame", &mut Vec::new());
+        assert_eq!(top(&ui), "loadgame", "a new save can't be deleted");
+    }
+
+    #[test]
+    fn the_last_save_is_the_newest_once_it_is_deleted() {
+        let saves = ["b".to_owned(), "a".to_owned()];
+        assert_eq!(last_save("a", &saves), "a");
+        assert_eq!(last_save("c", &saves), "");
+        assert_eq!(last_save("", &saves), "");
     }
 }

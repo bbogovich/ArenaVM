@@ -1,6 +1,6 @@
 //! What is drawn over the world: bars and fades, the HUD and screens, notices and spoken lines.
 use super::menus::menu_sounds;
-use super::saves::save_rows;
+use super::saves::save_screen;
 use super::{Frame, Game};
 use crate::assets::Assets;
 use macroquad::prelude::*;
@@ -153,18 +153,8 @@ impl Game {
         }
         menu_sounds(&mut self.ui, &mut self.assets, &self.audio);
         // The save and load screens: the game's frame, listing what's on this computer.
-        match self.ui.stack.last().map(|m| m.name.clone()).as_deref() {
-            Some("loadgame") => {
-                if let Some(name) = save_rows(&mut self.ui, &mut self.assets, &self.hands.input, false) {
-                    self.ui.commands.push(format!("ui_load \"{name}\""));
-                }
-            }
-            Some(name) if Some(name) == self.level.world.rules.screens.save => {
-                if let Some(name) = save_rows(&mut self.ui, &mut self.assets, &self.hands.input, true) {
-                    self.ui.commands.push(format!("ui_save \"{name}\""));
-                }
-            }
-            _ => {}
+        if let Some((name, saving)) = save_screen(&mut self.ui, &mut self.assets, &self.hands.input) {
+            self.ui.commands.push(format!("{} \"{name}\"", if saving { "ui_save" } else { "ui_load" }));
         }
         if let Some(id) = self.level.world.scanned {
             // The scanned thing's descriptions from the gameplay database, in the game's words.

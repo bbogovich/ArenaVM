@@ -100,7 +100,8 @@ impl Game {
                 look: Default::default(),
                 captured,
                 had_pad: false,
-                was_open: false,
+                // As if from a menu: what was pressed there, if still held, shouldn't act in the level.
+                was_open: true,
                 game_paused: false,
             },
             stance: Stance {

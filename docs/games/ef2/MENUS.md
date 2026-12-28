@@ -3,7 +3,7 @@
 ArenaVM draws the game's own menu screens, the `.urc` files under `loc/Eng/ui/` (and `ui/` for
 HUD screens). They are laid out on a 640 by 480 page, scaled to the window, with the game's
 bitmap fonts and string table. Text is read as Windows-1252. Mouse, keyboard arrows and the
-controller's stick or d-pad all move between widgets; A or a click chooses, B or Esc goes back.
+controller's stick or d-pad all move between widgets; Enter, A or a click chooses, B or Esc goes back.
 Hover and click sounds play, on the main menu as well as during play.
 
 ## Screens
@@ -13,7 +13,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Main menu | `menu_main.urc` | Works. Shown at start-up with no level behind it |
 | New game | `menu_newgame.urc` | Works; starts `ent-training1`. The chosen skill level scales the harm the player takes |
 | Game menu during play | `menu_ingame_singleplayer.urc` | Works; Esc or Start opens it and pauses the game |
-| Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | Show, but list saves in ArenaVM's own simple way. See [SAVES.md](SAVES.md) |
+| Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | The first two and the question about deleting work, but list saves in ArenaVM's own simple way; saving over a save doesn't ask. See [SAVES.md](SAVES.md) |
 | Controls | `menu_controls.urc` | Works: every command can be rebound. See [CONTROLS.md](CONTROLS.md) |
 | Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The pull-down choices (dialog text, radar, crosshair, data rate) aren't drawn |
 | Video, advanced video, audio | `menu_video.urc`, `menu_advancedvideo.urc`, `menu_audio.urc` | Show, but their settings do nothing |

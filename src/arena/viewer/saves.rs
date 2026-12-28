@@ -8,6 +8,9 @@ use crate::movement::FixedClock;
 use anyhow::Result;
 use macroquad::prelude::*;
 
+/// Where the question about deleting a save has its name, on the 640x480 page.
+const ASKED: (f32, f32) = (210., 240.);
+
 pub(super) fn write_save(level: &Level, map: &str, camera: &Camera, flying: bool, kept: &std::collections::BTreeMap<String, crate::arena::script::savestate::Save>, name: &str) -> Result<()> {
     let mut save = capture(level, map, camera, flying);
     save.kept.clone_from(kept);
@@ -90,26 +93,57 @@ pub(super) fn restore(level: &mut Level, assets: &mut Assets, save: &crate::aren
     }
 }
 
-/// The saved games as a list on the page, in a level and in the main menu alike. Returns the one
-/// picked; when saving, a new one is offered.
-pub(super) fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input, saving: bool) -> Option<String> {
+/// Delete the save the player agreed to. When it can't be done the log says why in full, and what is
+/// returned is short enough for the screen.
+fn delete_save(name: &str) -> Option<String> {
+    let error = crate::arena::script::savestate::delete(name).err()?;
+    println!("Save {name} not deleted: {error:#}");
+    let kind = error.downcast_ref::<std::io::Error>().map(std::io::Error::kind);
+    let why = match kind {
+        Some(std::io::ErrorKind::NotFound) => "it isn't there any more",
+        Some(std::io::ErrorKind::PermissionDenied) => "it isn't allowed",
+        _ => "its file can't be removed",
+    };
+    Some(format!("Can't delete {name}: {why}"))
+}
+
+/// What ArenaVM adds to the game's screens of saved games, in a level and in the main menu alike:
+/// the list, and on the question about deleting one, its name. Returns the save picked, and whether
+/// to save rather than load.
+pub(super) fn save_screen(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input) -> Option<(String, bool)> {
+    if let Some(name) = ui.asked_about().map(str::to_owned) {
+        ui.draw_line(assets, &name, ASKED.0, ASKED.1, YELLOW);
+    }
+    let saving = ui.save_list()?;
+    if let Some(name) = ui.rows.doomed() {
+        ui.rows.said = delete_save(&name);
+    }
+    save_rows(ui, assets, input, saving).map(|name| (name, saving))
+}
+
+/// The saved games as a list on the page. Returns the one picked; when saving, a new one is offered.
+fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input, saving: bool) -> Option<String> {
     let mut names = crate::arena::script::savestate::list();
     if saving {
         let next = (1..).map(|n| format!("save{n:03}")).find(|n| !names.contains(n)).unwrap_or_default();
         names.insert(0, next);
     }
     let (mx, my) = mouse_position();
+    let keys = ui.rows.keys;
     let picked = ui.rows.update(
         names.len(),
         &Moves {
-            up: input.ui(KeyCode::Up),
-            down: input.ui(KeyCode::Down),
-            pick: input.ui(KeyCode::Enter),
+            up: keys && input.ui(KeyCode::Up),
+            down: keys && input.ui(KeyCode::Down),
+            pick: keys && input.ui(KeyCode::Enter),
             wheel: mouse_wheel().1,
             pointer: (mx * 640. / screen_width(), my * 480. / screen_height()),
             click: is_mouse_button_pressed(MouseButton::Left),
+            time: get_time(),
         },
     );
+    let at = ui.rows.at();
+    ui.rows.listed(names.len(), names.get(at).filter(|_| !(saving && at == 0)).cloned());
     if names.is_empty() {
         ui.draw_line(assets, "No saved games", rows::LEFT, rows::TOP, WHITE);
     }
@@ -161,7 +195,7 @@ impl Game {
                     self.stance.clock = FixedClock::default();
                     self.travel.pending = None;
                 }
-                Err(why) if self.ui.stack.last().is_some_and(|m| m.name == "loadgame") => self.ui.rows.said = Some(why),
+                Err(why) if self.ui.save_list() == Some(false) => self.ui.rows.said = Some(why),
                 Err(why) => self.notice = Some((why, self.level.world.time + 3.)),
             }
         }

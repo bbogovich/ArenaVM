@@ -9,10 +9,17 @@
 | A script asks (`ui_savegame`, `ui_autosavegame`) | Saves as `auto` |
 | Load screen (main menu → Load Game, or game menu → Load), or Load Last Save after dying | Loads |
 
-Both screens show the same list, newest first. Up, Down and Enter choose a save, as do the mouse and the
-controller; the current row is yellow. Twelve show at a time, and the list scrolls to the rest with the
-keys or the mouse wheel. If a save can't be read, or its level isn't in the game, the screen says so and
-stays open.
+Both screens show the same list, newest first. Up and Down (or the controller) move the current row, which
+is yellow, and so does a click. Enter (or A), a double click, or the game's own Load or Save button loads or
+saves the current row. Twelve show at a time, and the list scrolls to the rest with the keys or the mouse
+wheel. Right goes from the list to the screen's buttons and Left comes back. If a save can't be read, or its
+level isn't in the game, the screen says so and stays open.
+
+Delete asks first, on the game's own screen, which ArenaVM adds the save's name to. Its Delete button
+removes that save's `.json` file, and the `.tmp` file that a write cut short can leave; nothing else, and
+nothing outside the saves folder. If it can't be done, the list says so and stays open. Load Last Save
+after deleting the last save loads the newest one left. With no saves Load is greyed out, and so is Delete
+with no save to delete, as on "New save".
 
 Saves are refused during a scene ("Can't save during a scene").
 
@@ -51,5 +58,6 @@ empty on each one. Starting a new game from the menu clears them all.
   in play, transporter beams, trigger states or fades in progress, so those are still missing after loading one.
 - The save and load screens list saves in ArenaVM's own simple way, not with the game's
   thumbnails.
+- Saving over a save doesn't ask first.
 
 Source: `src/arena/script/savestate.rs`, `src/arena/viewer/saves.rs`, `src/arena/rows.rs`.
