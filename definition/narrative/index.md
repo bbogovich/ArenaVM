@@ -8,8 +8,10 @@ page_id: HOME
 
 # ArenaVM Definition
 
-What ArenaVM is for and what it does, one feature per item. Most of what is built is still described only by the
-implementation pages; it is added here as it is touched.
+ArenaVM is an open-source engine that plays Quake III-family games from the player's own copy of each game. What it is
+for and what it does is here, one feature per item; how it is built is on the implementation pages. Features that were
+written from what is already built are marked as reverse-engineered: they describe the engine and are not requests
+anyone made.
 
 <!-- slot: features -->
 
@@ -18,3 +20,4 @@ implementation pages; it is added here as it is touched.
 | Version | Date | Change |
 |---|---|---|
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.3.1 | 2026-12-28 | Definition audit: what is built described, acceptance criteria made measurable (#15) |

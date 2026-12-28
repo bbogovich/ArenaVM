@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.3.1 | 2026-12-28 | `HOME` | Definition audit: what is built described, criteria made measurable (#15) |
 | 0.3.0 | 2026-12-28 | `HOME` | F-GEN-2: a saved game goes on as it was (#14) |
 | 0.2.0 | 2026-12-28 | `HOME` | Games kept apart, Elite Force 1 in stages, Elite Force II's remaining work |
 | 0.1.0 | 2026-01-01 | `index.md`, `meta/change-history.md` | Initialized. |
