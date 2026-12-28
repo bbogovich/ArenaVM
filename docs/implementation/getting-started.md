@@ -71,8 +71,7 @@ default map is `skool1`.
 ```sh
 cargo test --release
 target/release/arenavm --data "../games/Elite Force 2" --arena-check
-ARENAVM_EF2="$PWD/../games/Elite Force 2" ARENAVM_ALICE="$PWD/../games/Alice1/bin/base" \
-  ARENAVM_EF1="$PWD/../games/EliteForce/gog/BaseEF" scripts/check.sh
+sh scripts/check.sh
 ```
 
 `--arena-check` loads every map with no window and ends with a count of maps and failures.

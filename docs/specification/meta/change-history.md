@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.3.3 | 2026-12-28 | `HOME` | The gate's data folders: full paths, and a named one that is missing fails (#29) |
 | 0.3.2 | 2026-12-28 | `HOME` | Specification audit (#15): modules, stored data and requirements for what is built; acceptance and test cases brought in line |
 | 0.3.1 | 2026-12-28 | `HOME` | R-GEN-004 as built: C4 names the levels the check can run (#14) |
 | 0.3.0 | 2026-12-28 | `HOME` | R-GEN-004: a restored level is as it was saved, and the save check fails when it isn't (#14) |

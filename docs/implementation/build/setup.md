@@ -65,7 +65,8 @@ The checks that need game data look for it at run time and skip without it.
 | `ARENAVM_ALICE` | `../games/Alice1/bin/base` | `scripts/check.sh` |
 | `ARENAVM_EF1` | `../games/EliteForce/gog/BaseEF` | `scripts/check.sh` |
 
-A check whose folder isn't there is skipped with a line saying so.
+The defaults are relative to the repository. A check whose default folder isn't there is skipped with
+a line saying so; a folder you name in a variable must be there, or the gate fails and names it.
 
 ## Building this site
 

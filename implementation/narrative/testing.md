@@ -17,33 +17,41 @@ flowchart TD
     B["cargo build --release --all-targets"] --> P["run side by side,<br/>each with its own home and log"]
     P --> U["cargo test --release"]
     P --> N["tools/test_check_boundaries.py,<br/>then tools/check_boundaries.py"]
+    P --> S["tools/test_check.py"]
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS"]
     P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check"]
     U --> K["all ok: checks: passed"]
     N --> K
+    S --> K
     D --> K
     F --> K
     A --> K
     E --> K
 ```
 
-Give the gate the data folders as full paths:
-
 ```sh
-ARENAVM_EF2="$PWD/../games/Elite Force 2" ARENAVM_ALICE="$PWD/../games/Alice1/bin/base" \
-  ARENAVM_EF1="$PWD/../games/EliteForce/gog/BaseEF" scripts/check.sh
+sh scripts/check.sh
 ```
 
-The script's own defaults are relative, and each game check runs with `ARENAVM_HOME` set, which
-moves the working folder there (`platform::init_working_dir`), so a relative folder is found by
-the script and then not by the engine: the check fails.
+It looks for the games in `../games` beside the repository
+([the default folders](build/setup.md#game-data-for-checks)). To use another copy, name its folder:
+
+```sh
+ARENAVM_ALICE="$HOME/Games/Alice/bin/base" sh scripts/check.sh
+```
+
+A default folder that isn't there is skipped with a line saying so. A named one that isn't there
+fails the gate before it builds, with the variable and the folder in the message. A relative name is
+taken from the folder you start the gate in. The script turns every data folder into a full path,
+because each game check runs with `ARENAVM_HOME` set and the engine moves its working folder there
+(`platform::init_working_dir`) before it opens the data. `tools/test_check.py` checks this in the
+gate's `gate` part: it runs a copy of the script on a small stand-in engine and needs no game data.
 
 Since `073fef4` the gate builds once and runs its checks side by side; before, it ran them one
 after another. Each check has its own `ARENAVM_HOME` and a log in `target/check/`; a failed one
-prints the end of its log. A check whose data isn't found is skipped with a line saying so. The
-Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and the first Elite
+prints the end of its log. The Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and the first Elite
 Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 

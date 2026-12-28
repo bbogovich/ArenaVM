@@ -2,12 +2,12 @@
 id: A-GEN-009
 title: Packaging and check tools
 status: active
-version: 0.3.2
-rev: 0
+version: 0.3.3
+rev: 1
 page: HOME
 slot: architecture
 order: 90
-hash: 3fc2bd82a449
+hash: 7beca2fa1ef5
 reverse_engineered: true
 ---
 
@@ -20,3 +20,6 @@ P4: provides: the audit of what may be committed and the source packager (`tools
   `tools/package_source.py`)
 K1: The gate MUST run every check of a game whose data folder is present and say which it skipped.
 K2: The gate's game checks MUST each run with a home folder of their own under `target/check/`.
+K3: The gate MUST fail before it builds or checks anything when a variable names a data folder that is not there, and
+  name the variable and the folder.
+K4: The gate MUST give the engine each data folder as a full path.

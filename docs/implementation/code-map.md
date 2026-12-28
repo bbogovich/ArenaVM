@@ -208,7 +208,7 @@ are from each module's own header comment.
 | `macos/shim/lg_platform.m` | Objective-C platform shim |
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
-| `scripts/check.sh` | The gate |
+| `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders ([testing](testing.md#the-gate)) |
 | `tools/check_boundaries.py`, `tools/boundary_offenders.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, its list of exceptions and its tests ([testing](testing.md#shared-code-names-no-game)) |
 | `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
