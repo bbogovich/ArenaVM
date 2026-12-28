@@ -38,7 +38,7 @@ against `arenavm` at `a74249e` (0.9.5); anything inferred or assumed is marked s
 | The player's stand-in (`fakeplayer`, `model` on a character) | 5, 6 | `2fc2c6c` | [player-stand-in](player-stand-in.md) |
 | Use selection | 7 | 0.8.4, 0.8.5 | [use-selection](use-selection.md) |
 | Saves | 7 | 0.8.0, `ce446af`, `33c204b`; kept levels, waiting threads, `ARENAVM_LOAD` and the drive's `save` since `c0ccc52`; cinematic objects' files read again on load since `9060cfa` | [saves](saves.md) |
-| Levels kept across level changes (the setup rule, assumed; the `map` command) | 5, 7 | `c0ccc52` | [kept-levels](kept-levels.md) |
+| Levels kept across level changes (dropped after `noIntermission`, assumed; the `map` command) | 5, 7 | `c0ccc52`, `814ec67` | [kept-levels](kept-levels.md) |
 | Game variables | 7 | `ce446af` | [game-variables](game-variables.md) |
 | Spawn spots | 7 | `1ffd7d8` | [spawn-spots](spawn-spots.md) |
 | Death threads and spawning (`suicide`, `hurt`, `kill`) | 6, 7 | `9e535cd`, `7e1b76e`, spawned items drawn since `09d4e3d`; `suicide` `ad05f01`, `hurt`/`kill` `e99c0bd` | [death-threads](death-threads.md) |

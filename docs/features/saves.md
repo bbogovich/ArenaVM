@@ -29,9 +29,8 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
   `c0ccc52`; before, they were dropped too, so an `auto` save made on arriving lost the arrival
   thread).
 - **Kept levels** (since `c0ccc52`): every save holds the levels left by a script level change and
-  kept to come back to (`Save::kept`, each a `Save` itself), the flags levels' setups cleared
-  (`Save::flags`) and the `game.` variables this level's setup used (`Save::setup_vars`); loading
-  a save restores them ([levels kept across level changes](kept-levels.md)).
+  kept to come back to (`Save::kept`, each a `Save` itself), and since `814ec67` whether
+  `noIntermission` was called (`Save::no_intermission`); loading a save restores them ([levels kept across level changes](kept-levels.md)).
 - **For checks** (since `c0ccc52`): `ARENAVM_LOAD=<save>` (`auto`, `quick` or a slot name) starts
   the run from that save instead of `--map` or the menu; a drive's `save <name>` step saves the
   game under that name where the loop makes saves, so it is refused during a scene like any
@@ -61,7 +60,7 @@ changes](kept-levels.md)) and the threads waiting to start, and a check can star
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/savestate.rs` | `Save` (`setup_vars`, `kept`, `flags`, `start_threads` since `c0ccc52`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply` (cinematic objects' files read again since `9060cfa`), `home`, `folder`, `write`, `read`, `list` |
+| `src/arena/script/savestate.rs` | `Save` (`kept`, `start_threads` since `c0ccc52`, `no_intermission` since `814ec67`), `EntState`, `ActorState`, `VERSION`, `blocked`, `capture`, `apply` (cinematic objects' files read again since `9060cfa`), `home`, `folder`, `write`, `read`, `list` |
 | `src/arena/script/vm.rs` | `VmState`, `Vm::snapshot`, `Vm::restore` |
 | `src/arena/script/world.rs` | `World::vars`, `game_vars`, `level_vars`; `World::ride_remaining` (since `1863f06`) |
 | `src/arena/script/acting.rs` | `World::create_cinematic`, `World::read_cinematic` (since `9060cfa`) |

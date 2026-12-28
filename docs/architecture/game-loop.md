@@ -224,16 +224,15 @@ name$spot` does the same for the first level. `Carry` takes health, armour, weap
 weapon, ammunition pools, clips, `game.` variables and, since `1bedc2a`, the secrets taken this
 game into the new level, on top of what its
 script gives ([game variables](../features/game-variables.md)). Each level change writes the
-`auto` save, which since `c0ccc52` holds the kept levels and flags too.
+`auto` save, which since `c0ccc52` holds the kept levels too.
 
 Since `c0ccc52` a level change asked for by the script world (`World::next_level`) keeps the
 level being left: `run` captures it as a `Save` into `kept`, by map name (not while a scene holds
-the camera), and adds its `setup_flags` to `flags`. Any other change (the interface's `map`
-word, a level exit `Movers` finds, the menu, a developer key) clears both. After the next level
-loads fresh, its kept entry, if any, is taken out; when `World::setup_holds` finds its
-`setup_vars` unchanged among the carried `game.` variables (flags left out), `return_to` restores
-it, re-queues the fresh arrival threads, empties the arsenal for the carried one, and stands the
-player at the fresh arrival, printing `Back to <map> as it was left`. The rule is **assumed**
+the camera). A change after `noIntermission`, or any other change (the interface's `map`
+word, a level exit `Movers` finds, the menu, a developer key), clears them. After the next level
+loads fresh, its kept entry, if any, is taken out and `return_to` restores it, re-queues the fresh
+arrival threads, empties the arsenal for the carried one, and stands the player at the fresh
+arrival, printing `Back to <map> as it was left`. The rule is **assumed**
 ([levels kept across level changes](../features/kept-levels.md)). `ARENAVM_LOAD=<save>` starts
 the loop from a save, whose kept levels and flags it takes.
 
@@ -273,7 +272,7 @@ menu, it prints the map and time it ended at and returns, as there is no one to 
 | `Carry` | `viewer.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `capture`, `load_save`, `restore`, `save_rows` | `viewer.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
-| `kept`, `flags`, `keep_left`, `return_to` | `viewer.rs` (in `run`) | Levels left by a script level change, kept by map; flags left out of the setup comparison; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
+| `kept`, `keep_left`, `return_to` | `viewer.rs` (in `run`) | Levels left by a script level change, kept by map; whether the pending change keeps; restoring a kept level on return (since `c0ccc52`) |
 | `drive_save`, `ARENAVM_LOAD` | `viewer.rs` (in `run`) | A drive's `save` step, taken where saves are made; a save to start from (since `c0ccc52`) |
 | `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
 | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer.rs` | Overlay and dump, with the frame counters |
@@ -353,7 +352,7 @@ fn door_wait(flags: u32, wait: Option<f32>) -> f32; // -1 (stay open) with DOOR_
 | A scene is cropped or framed oddly | `ARENAVM_TRACE_VIEW=1` prints the scene camera each frame. Compare a 4:3 and a wide window: the picture should match top to bottom. |
 | Watch one character closely | `ARENAVM_LOOK=<targetname> ARENAVM_FOV=12 ARENAVM_CAPTURE_EVERY=<frames> --capture out.png` writes `out-<frame>.png` (frame in six digits) zoomed on its face. |
 | A panic in play | Since `22fdee4` the report is in `<home>/<game>/crash-<time>.txt`: panic, backtrace, state from up to a second before. `ARENAVM_CRASH_AT=3` checks the hook ([crash reports](../features/crash-reports.md)). |
-| A level returned to replays its arrival, or comes back as left when it shouldn't | Was the change asked for by the script world (only those keep)? Was a scene holding the camera when it was left? Its `setup_vars` against the `game.` variables now; `Back to <map> as it was left` is printed on a return ([levels kept across level changes](../features/kept-levels.md)). |
+| A level returned to replays its arrival, or comes back as left when it shouldn't | Was the change asked for by the script world (only those keep)? Was a scene holding the camera when it was left? Was `noIntermission` called (`World::no_intermission`)? `Back to <map> as it was left` is printed on a return ([levels kept across level changes](../features/kept-levels.md)). |
 | Try a late level again without replaying the chain | `ARENAVM_LOAD=auto` (or a name a drive's `save` step gave) with `--frames`. |
 | Arrived at the wrong start after a level change | The trigger's `map$spot` or `spawnspot`; try `--map 'name$spot'`. An unknown spot gives the default start. |
 | A door shuts before the team comes through, or never shuts | Its `spawnflags`: bit 32 waits for a script to close it, others close after `wait` (3 s). A save made before `4fb4bb2` keeps the old state ([doors](../features/doors.md)). |

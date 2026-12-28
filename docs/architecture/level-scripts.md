@@ -110,14 +110,9 @@ the worklist printed by `--arena-script-check`.
 
 `World::vars` picks the map and key. Added in `ce446af` ("Game variables last the whole game").
 
-Since `c0ccc52`, while a level sets up (its first script step; `World::setup_reads` is set by
-`World::new` and taken by `World::end_setup`, which `script::step` calls), `World::note_var`
-notes each `game.` variable read (`getfloatvar`, `getstringvar`, `getvectorvar`,
-`doesvarexist`) with its value and each one written (`set…var`, `removevar`). The variables read
-and not written become `World::setup_vars`; one read raised and then written is a flag
-(`World::setup_flags`). The game loop uses them to decide whether a kept level comes back as it was
-left (`World::setup_holds`; **assumed** rule, [levels kept across level
-changes](../features/kept-levels.md)).
+Whether a level left behind is kept doesn't depend on these variables: since `814ec67` it is
+decided by the command `noIntermission` (`World::no_intermission`; **assumed** rule,
+[levels kept across level changes](../features/kept-levels.md)).
 
 An entity's own variables (`setfloatvar`, `getfloatvar` and their string and vector kinds) live on
 the entity. Since `75ee751` reading one that no script has set falls back to the map's key of
@@ -525,7 +520,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `World::skill`, `player_damage_scale`, `set_skill` | `world.rs` | The skill level scripts read; the harm scale it gives (since `33c204b`) |
 | `World::solid_at` | `world.rs` | Solid entities at given points: what holds a driven player up |
 | `World::vars`, `level_vars`, `game_vars` | `world.rs` | Variable scopes |
-| `World::setup_reads`, `setup_vars`, `setup_flags`, `note_var`, `end_setup`, `setup_holds` | `world.rs` | What a level's setup read of the `game.` variables; flags it cleared; whether a kept level's setup still holds (since `c0ccc52`) |
+| `World::no_intermission` | `world.rs` | `noIntermission` was called: the next level change drops the kept levels (since `814ec67`) |
 | `World::start_thread_public`; `map` in `Binding::command` | `world.rs` | Queue a thread from the game loop; a level change's map set by a script (since `c0ccc52`) |
 | `getfloatvar`, `getstringvar`, `getvectorvar` in `Binding::method`; `Ent::keys` | `world.rs` | An entity's variable, or the map's key of that name when unset (since `75ee751`) |
 | `Parser::load` | `lang.rs` | A name as a value; `name_x`/`_y`/`_z` as a vector's component (since `75ee751`) |
@@ -650,11 +645,9 @@ impl World {
 }
 // mod.rs
 pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option<Vm>);
-pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);   // then World::end_setup (c0ccc52)
+pub fn step(vm: &mut Vm, world: &mut World, assets: &mut Assets, dt: f32);
 // world.rs (c0ccc52)
 impl World {
-    pub fn setup_holds(setup: &BTreeMap<String, Value>, game_vars: &BTreeMap<String, Value>,
-                       flags: &BTreeSet<String>) -> bool;
     pub fn start_thread_public(&mut self, name: &str, current: Option<usize>);
 }
 pub fn fight_check(assets: &mut Assets, name: &str, weapon: &str) -> Result<()>;
