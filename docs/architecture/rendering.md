@@ -236,6 +236,16 @@ count. Before `8c969d5` every draw call had its own buffer pair rewritten just b
 and macOS's GL driver submitted its command buffer at each write. Feature page:
 [performance and draw batching](../features/performance.md).
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Each surface shows only the side its material's `cull` says (EF2) | [solidity](../features/solidity.md), [game profiles](game-profiles.md) |
+| Named light groups added to lightmaps and vertex colours | [lights](../features/lights.md) |
+| Viewscreens and windows onto other places (`portal_surface`) | [viewscreens](../features/viewscreens.md) |
+| Rain, snow and lens flares | [weather](../features/weather.md), [effects](../features/effects.md) |
+| A resolve copy only for multisampled render targets (vendored macroquad) | [DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad) |
+
 ## Key Symbols
 
 | Symbol | File | Role |

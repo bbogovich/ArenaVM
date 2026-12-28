@@ -219,6 +219,12 @@ unchanged. Both are unit-tested only, not yet seen in the real loop
 falls are neither scaled (**assumed**) nor absorbed. Feature page:
 [skill levels](../features/skill-levels.md).
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Projectile charge, bounces, fuses and second fire | [projectiles](../features/projectiles.md) |
+
 ## Key Symbols
 
 | Symbol | Role |

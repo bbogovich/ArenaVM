@@ -45,6 +45,12 @@ flowchart LR
     FS["Cmd+Return / green button"] --> SF["sync_fullscreen"]
 ```
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| `ARENAVM_BACKGROUND` keeps a test run's window off the screen (`src/background.rs`) | [Testing](../testing.md#running-the-game-without-its-window) |
+
 ## Key Symbols
 
 | Symbol | Role |

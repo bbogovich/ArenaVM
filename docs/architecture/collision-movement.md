@@ -59,7 +59,7 @@ flowchart TD
     J -->|yes| K["vz = climb speed (0 holds)"]
     J -->|no| L["follow the ground plane"]
     I & K & L --> M["gravity (a level's, else GRAVITY)<br/>unless held on a ladder"]
-    M --> N["slide; try a step up of 18 units"]
+    M --> N["slide; try each of the profile's steps up (18; EF2 33, then 16.5)"]
     N --> O["ground test: normal.z ≥ 0.65"]
     O --> P{"just landed?"}
     P -->|yes| Q["landings += 1<br/>landing_speed = downward speed<br/>(halved in water)"]
@@ -223,6 +223,15 @@ Two more changes to the sweep, both from driving `m4l1a`:
   when the move stays outside the face and approaches it by under 0.001, as well as when it moves
   along or away from it; before, such a move on `m4l1a`'s slightly tilted grate was clipped at
   fraction 0 with a floor normal, and the player stopped dead.
+
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| The player's body is round, 22 units to every side, 96 tall and 49 crouched | [the player's body](../features/player-body.md) |
+| What stops whom: props, curves (front only), clips | [solidity](../features/solidity.md) |
+| Platforms that tip and sink (`script/platforms.rs`) | [platforms](../features/platforms.md) |
+| Gravity paths pull the player along (`traversal/current.rs`) | [gravity paths](../features/gravity-paths.md) |
 
 ## Key Symbols
 

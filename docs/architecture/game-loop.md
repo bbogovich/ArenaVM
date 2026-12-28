@@ -52,7 +52,7 @@ flowchart TD
     O --> P["doors: Use or approach; blocked doors stop;<br/>apply_collision if anything moved"]
     P --> Q["teleporters, level exits;<br/>script loops → Audio::loops"]
     Q --> R["dev keys: F2, F6, F1 (+ ` [ ])"]
-    R --> S["pending level: keep the level left (script change)<br/>or clear the kept ones → show_loading → load_level;<br/>return_to a kept level if its setup holds; autosave 'auto'"]
+    R --> S["pending level: keep the level left (script change)<br/>or clear the kept ones → show_loading → load_level;<br/>return_to a kept level; autosave 'auto'"]
     S --> T["camera: script view (fov at 4:3 height) or player<br/>(leaned eye and roll; fov eased to the weapon's zoom);<br/>farplane fog and clear colour; Scene::fades, beams,<br/>sky view; draw world, characters, viewmodel"]
     T --> TV["view mode: full bright if useFullBright;<br/>hud/ shader as a full-screen quad"]
     TV --> U["state report kept each second (crash::keep);<br/>ARENAVM_CRASH_AT; Settings::add_secrets; HUD (also when played<br/>through a camera; zoomhud while zoomed), menus, subtitles<br/>(not over a script's screen), overlay (fps, draws, cluster);<br/>ARENAVM_TRACE_FRAME, _ACTORS; ARENAVM_CAPTURE_EVERY"]

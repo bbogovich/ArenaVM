@@ -124,6 +124,13 @@ nothing: `m3l2`'s transporter scene, which fades to black first, held the player
 The scene's skip thread (`World::skip_thread`, since `e212c35`) isn't saved; saves can't be made
 during a scene.
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Followed paths and unfinished moves are kept (`73b7b3e`) | [saves](../features/saves.md) |
+| Kept levels are dropped at a change after `noIntermission` | [levels kept across level changes](../features/kept-levels.md) |
+
 ## Key Symbols
 
 | Symbol | Role |
@@ -180,4 +187,4 @@ pub struct Save {
 | A scene after a load fades to black and never plays | Since `9060cfa` a cinematic object's `.cin` is read again on load; a missing file is counted as `missing cinematic <name>` in `World::unknown`. |
 | Save refused | `blocked`: a camera or cinematic is running (by design for now). |
 | Inspect a save | It is plain JSON in `<home>/saves/<game>/`. |
-| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; moving platforms and script motion finish at once when loaded (the player standing on one is carried there since `1863f06`; a character riding one is saved where it stands, read from the code, not seen in a run). |
+| Known gaps | No saving during scenes; a character's state machine restarts from its first state on load; since `73b7b3e` followed paths and unfinished moves are saved and go on after a load. |

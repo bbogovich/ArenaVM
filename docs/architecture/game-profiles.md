@@ -2,8 +2,9 @@
 
 A profile records what a game *is*, as far as the engine has to know: body sizes, speeds, falling
 damage. It never records what happens in a game; levels, story and characters come only from the
-player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). File:
-`src/games/mod.rs`. Feature page: [per-game profiles](../features/game-profiles.md).
+player's data. Plan phase: [0 Fork](../implementation-plan/phase-0-fork.md). Files:
+`src/games/mod.rs`, with each game's profile in its own folder (`src/games/alice/mod.rs`,
+`src/games/ef2/mod.rs`). Feature page: [per-game profiles](../features/game-profiles.md).
 
 ## Architecture Overview
 
@@ -46,13 +47,18 @@ flowchart TD
 | `run_speed` | 320 | 300 | 320 |
 | `jump_speed` | 400 (`GRAVITY * 0.5`) | 325 | 270 |
 | `crouch_jump` | 0 | 45 | 0 |
-| `body` / `crouched_body` | 56 / 56 (no crouch) | 92 / 54 | 56 / 56 |
-| `eye` | 48 (`movement::EYE_HEIGHT`) | 85 (88 before `2fc2c6c`) | 56 |
+| `steps` | 18 | 33, then 16.5 | 18 |
+| `body` / `crouched_body` | 56 / 56 (no crouch) | 96 / 49 | 56 / 56 |
+| `half_width` / `round_body` | 15 / box | 22 / round | 15 / box |
+| `eye` / `crouched_eye` | 48 / 48 (`movement::EYE_HEIGHT`) | 85 / 43 | 56 / 56 |
+| `grabs_ledges` | yes | no | no |
+| `one_sided` | no | yes | no |
 | `hard_landing` | none | Quake 3's | Quake 3's |
 
 EF2's speeds and jump come from the game's `game.cfg`, per `ARENAVM.md`, and since `2fc2c6c` its eye
-height from the game DLL's `sv_defaultviewheight` default (`0x10539a14`). The body heights and the
-falling damage are **assumed**, not measured from the original: see
+height from the game DLL's `sv_defaultviewheight` default (`0x10539a14`). The body's size and the
+step heights come from the DLL too ([the player's body](../features/player-body.md)). The falling
+damage is **assumed**, not measured from the original: see
 [falling damage](../features/falling-damage.md) and the known gaps in
 [implementation status](../implementation-status.md).
 
@@ -81,7 +87,7 @@ detail), `collision.rs` and `movement.rs` (body height and speeds).
 |---|---|
 | `GameId` | `Alice`, `EliteForce2`, `Quake3Family` |
 | `Profile` | The record above |
-| `ALICE`, `EF2`, `Q3` | The three profiles (constants) |
+| `alice::PROFILE`, `ef2::PROFILE`, `Q3` | The three profiles (constants) |
 | `QUAKE3_LANDING` | `[(775., 10.), (633., 5.)]`: landing speed and damage, hardest first |
 | `detect` | Profile from the map magic |
 | `activate`, `active` | Set once; read anywhere |
@@ -93,7 +99,9 @@ pub enum GameId { Alice, EliteForce2, Quake3Family }
 pub struct Profile {
     pub id: GameId, pub slug: &'static str, pub label: &'static str,
     pub walk_speed: f32, pub run_speed: f32, pub jump_speed: f32, pub crouch_jump: f32,
-    pub body: f32, pub crouched_body: f32, pub eye: f32,
+    pub steps: &'static [f32],
+    pub body: f32, pub crouched_body: f32, pub half_width: f32, pub round_body: bool,
+    pub eye: f32, pub crouched_eye: f32, pub grabs_ledges: bool, pub one_sided: bool,
     pub hard_landing: &'static [(f32, f32)],
 }
 pub fn detect(assets: &mut Assets) -> Result<Profile>;

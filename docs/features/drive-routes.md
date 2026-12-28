@@ -7,56 +7,19 @@ actions: walk to a point, face something or aim at it by name, press or hold Use
 change weapon, wait, skip a scene. The actions go through the same controls a player's keys do, so the level's
 triggers, doors, lifts, ladders, puzzles and tricorder scans answer as they would to a player, and
 the run prints each step, each objective shown or completed, and what the tricorder scan is on.
-Routes are kept in `scripts/drives/ef2/` on the code branch: the first three training levels,
-`m1l1a-borg_sphere` (since `ce059f9`, to its exit since `df6b579`), `m1l1b-borg_sphere` (since
-`8a7088c`, to its exit), `m1l1c-borg_sphere` (since `2c72701`; to its exit since `b55f4df`),
-`m1l2a-borg_sphere` and `m1l2b-borg_sphere` (`b55f4df`), and `m1l2c-borg_sphere`,
-`m1l3-borg_boss` and `m2l0-sfa` (`a8a73cd`). Since `ae0249c` none of them teleports. **Since
-`a8a73cd` the whole of mission 1 plays through in the real loop**, from `m1l1a` to `m2l1-sfa`,
-taking `m1l2b` first and `m1l2c` second; `m1l3`'s boss is fought with the aiming hook
-(`ARENAVM_AIM`) and falls far too easily, because its adaptive armour isn't modelled. Since
-`4abea66` the mission 1 routes also play **as one game**, each after the last from `m1l1a`, with
-the inventory a player would have: from `m1l1c`'s power coupling 3 on they shoot with the phaser,
-as the plasma weapons run dry. Since `3d8aa2a` and `11c70b1` their shots and tricorder uses
-`aim` at their targets by name instead of at hand-picked points.
+Routes are kept in `scripts/drives/ef2/` on the code branch, 55 of them at `7f62fbd`: every
+level of missions 1 to 11, the four training levels and each Enterprise visit. **Since `561e81e`
+every campaign level plays from its start to its exit**, and since `f161634` every Enterprise
+visit. Many routes are for a player who can't die (`ARENAVM_GOD`); a route's first lines say
+which hooks to run it with and, where measured, how often a player who can die gets through
+([the table](../implementation-status.md#levels-that-reach-their-exit-without-hands)). The
+campaign hasn't been played in one go. No route is in the gate.
 
-!!! note "Correction: the `m1l1a` and `m1l1b` drives did not regress"
-    Until this revision this page said the two drives stopped part way at 0.9.4 and 0.9.5
-    (`m1l1a` at the lift, `m1l1b` at `forcefield_modulate_3`), cause under investigation. The
-    runs that stopped had `ARENAVM_AIM=1` set (`36bdad3`). That hook turns the view to the
-    nearest enemy and fires only with one in its sights, so the shots these routes aimed with
-    `face` (distribution node 2, the conduits, the tricorder on its panel) never landed; 0.9.2
-    stops at the same places with it. Run without it, as their headers now say, both reach their
-    exits on 0.9.5. Mission 1 plays through.
-
-Mission 2 followed: `m2l1-sfa` (`9b80be6`, with `ARENAVM_CHOICE=1` for the career question) plays
-to `m2l2-sfa` in the real loop, and `m2l2-sfa` (`15e583d`, to its end since `af83148`, with
-`ARENAVM_AIM` and no god mode) plays to `ent-deck8`, so **mission 2 plays through in the real
-loop**. `ent-deck8-visit1` (`ca64ba5`, with `ARENAVM_AIM`) plays the first Enterprise visit from
-its arrival to the holodeck lesson in `ent-training_weap1`, and since `574e002` through the lesson
-and back to deck 8. Since `c0ccc52`, run chained from `m2l2`'s route, it plays the whole visit:
-back on deck 8 as it was left ([levels kept across level changes](kept-levels.md)), the lift to
-deck 7a for Jurot and Chell, the lift to the bridge, and Picard's scene into `m3l1a-forever`.
-Mission 3 followed. `m3l1a-forever` (`23839b1`) plays from that arrival to its exit into
-`m3l1b-forever`, once the level's low gravity ([level gravity](gravity.md)), airlock doors that
-wait for the script and the airlock clip's `notsolid` key ([doors](doors.md)) were in;
-`m3l1b-forever` (`006d78a`, with `ARENAVM_AIM`) plays to its turbolift into `m3l2-forever` with no
-engine change; and `m3l2-forever` (`8f0a71b`, with `ARENAVM_AIM`) plays from its turbolift, whose
-two door leaves now open together, to the bridge, whose scene completes `RetrieveLogs`, and since
-`ece5ff1` on to its end: crouching through the low tunnels to the force fields' button, the
-transporter room, and the timed run back to the bridge into `ent-deck1_bridge`. So **mission 3
-plays through in the real loop.** `ent-deck1-visit2` (`3e10cb3`, with `ARENAVM_AIM`) plays
-Enterprise visit 2 from there: the debrief, deck 7b's shuttle bay, Chell, the shuttle repair
-(holding Use on the console stands in for the minigame) and the departure into
-`m4l1a-attrexian_station`. Since `35fee47`, `m4l1a-attrexian_station.drive` (with `ARENAVM_AIM`)
-plays `m4l1a` from the start of the shuttle-bay fight (where the visit 2 drive ends) to the lift into `m4l1b-attrexian_station` with no teleports: the
-shuttle bay (lurkers, the crate stack, the fallen brace, the catwalk and its falling grates), the
-hallways, the cart puzzle and ride, the barricade, the escort, the decompression, the weapons
-locker and the lift. It needed push triggers and breakable brushes, clip rules for characters, a
-fix to the box sweep on tilted floors, bound things carried through their own turns, `suicide`,
-`hurt` and `kill`, origin-brush doors, the phaser's `regenammo` and the player walking out of a
-character (see [Why](#why)). **Mission 4 is not played through:** `m4l1b`, `m4l2b` and Enterprise
-visit 3 have no routes.
+Since `0.9.6` the drive also plays the way a player fights: it dodges (`dodge`), stops to shoot
+what has a clear line to it (`wary`), shoots named things until they are gone (`shoot`, `fell`),
+holds fire for a moment when an enemy appears, changes a dry gun, steps over to a console when
+hurt or short, walks out of fire and from under lobbed shells, and searches the ground when the
+path nodes don't lead.
 
 `--arena-floor-map` prints the floor's height over an area of a map, one character a cell, to plan
 a route's points; `--arena-sight-check` (since `df6b579`) lists where a player can stand or crouch
@@ -84,23 +47,34 @@ only by the staged visit check, which teleports to triggers and kills targets di
 
     | Step | Does |
     |---|---|
-    | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it, and up or down to height z if given; with `jump` it jumps whenever on the ground, with `crouch` it stays crouched. With `scene` (since `9b80be6`) the step is also done when a scene takes hold of the player on the way, so a `skip` can follow. Gives up after 30 s of free play |
+    | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
     | `face x y z` | Turn to look at the point |
-    | `aim name` | Turn to the middle of the entity with that targetname (since `3d8aa2a`): a model's drawn box (a character, or a posed prop such as a power coupling; a character's chest before it is drawn), else the box a shot can hit (`damage box`), a placed model's solid box, a brush model or a volume. Prints `drive: aim <name> at x y z (<what>)`, or `drive: nothing named '<name>' to aim at`. Since `aa96a4e` the view stays on the target through the steps after, until one turns the view (`face`, `go`, `climb`) |
-    | `climb x y z` | Push towards x y looking up (or down) until the feet are within 12 units of height z: ladders |
-    | `tp x y z` | Put the player's feet there, at rest |
+    | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
+    | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
+    | `tp x y z` | Put the player there |
     | `use` | Press Use once |
     | `hold s` | Hold Use for s seconds |
     | `crouch s` | Hold crouch for s seconds |
     | `jump` | Press jump once |
-    | `fire s [2] [crouch]` | Hold fire (or, with `2`, the alternate fire) for s seconds; with `crouch`, crouched (since `463cf5b`). With `ARENAVM_AIM`, the trigger is pulled only while something is in the aim's sights (since `af83148`) |
-    | `weapon n` | Change to the nth weapon carried, counting from 1 |
+    | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
+    | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
+    | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
+    | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
+    | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
+    | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console within 320 units and back. A `hold` it stops only for one within 200 units, and begins again after. Not on a ladder or in a jump, nor between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
+    | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
     | `wait s` | Do nothing for s seconds |
-    | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` and a scene holds the player; after 60 s with nothing to skip, prints so and goes on (since `e212c35`; [scene skipping](scene-skipping.md)) |
+    | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
+    | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
+    | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
+    | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
+    | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
     | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
-    | `level name` | Wait until that level has loaded (at most 300 s) |
-    | `report [n]` | Print the first n lines of the debug dump (12 if not given; the count since `3947729`) |
-    | `save name` | Save the game under that name where the loop makes saves (refused during a scene, like any save), so a later run can start there with `ARENAVM_LOAD=name` (since `c0ccc52`; [saves](saves.md)) |
+    | `level name` | Wait until that level has loaded (at most 300 s). Reached early, the steps before it are passed over |
+    | `report [n]` | Print the debug dump's first n lines (12) |
+    | `press name` | Work that button on the screen in front, as a click would |
+    | `thread name` | Start that script thread, to see what a level does without playing up to it |
+    | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
 
     `aim` takes the name a script uses, with or without its `$`; when several entities share it,
     the first one shown is taken. Under `ARENAVM_AIM` the aiming hook turns the view to the
@@ -193,7 +167,8 @@ flowchart LR
 | `src/arena/actors/nav.rs` | `Nav::route`, which the route check prints |
 | `src/arena/script/acting.rs` | `place_cast`, `ghost_model`: effect emitters no longer block (since `df6b579`); damage triggers with no health (since `8a7088c`) |
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
-| `scripts/drives/ef2/` | `ent-training1.drive`, `ent-training2.drive`, `ent-training3.drive`; `m1l1a-borg_sphere.drive` (since `ce059f9`), `m1l1b-borg_sphere.drive` (since `8a7088c`), `m1l1c-borg_sphere.drive` (since `2c72701`), `m1l2a-borg_sphere.drive`, `m1l2b-borg_sphere.drive` (since `b55f4df`), `m1l2c-borg_sphere.drive`, `m1l3-borg_boss.drive`, `m2l0-sfa.drive` (since `a8a73cd`); `m2l1-sfa.drive` (since `9b80be6`), `ent-deck8-visit1.drive` (since `ca64ba5`; the lesson and return since `574e002`; deck 7a, the bridge and on to `m3l1a-forever` since `c0ccc52`), `m2l2-sfa.drive` (since `15e583d`; to `ent-deck8` since `af83148`); `m3l1a-forever.drive` (since `23839b1`), `m3l1b-forever.drive` (since `006d78a`), `m3l2-forever.drive` (since `8f0a71b`; to its end since `ece5ff1`), `ent-deck1-visit2.drive` (since `3e10cb3`); `m4l1a-attrexian_station.drive` (since `35fee47`) |
+| `src/arena/script/ground.rs` | The search over the ground that plans a way when the path nodes don't lead |
+| `scripts/drives/ef2/` | One `.drive` file a level or Enterprise visit; each header says how to run it |
 
 ## Why
 
@@ -433,7 +408,7 @@ flowchart LR
 | The same with `m1l2a-borg_sphere`, chained from `m1l1c` | The yellow field's panel solved by holding Use; FindImod done; `m1l2b-borg_sphere` loaded by the west exit (about 75 s) |
 | The same with `m1l2b-borg_sphere`, arriving from `m1l2a` | The main lift carries all three down; generator 1 done at 102 s (its power cup shot with `fire … crouch`), generator 2 at 197 s; `m1l2c-borg_sphere` loaded (about 260 s) |
 | The same with `m1l2c-borg_sphere`, chained from `m1l2b` | Generator 3's power cup shot through a window; generator 3 done at 90 s; `m1l3-borg_boss` loaded. Started directly, the second visit isn't set up and the field blocks the corridor |
-| `ARENAVM_AIM=1` and the same with `m1l3-borg_boss`, chained into `m2l0-sfa.drive` | The boss dies in about 15 s; `m2l0-sfa` loaded; both its scenes skipped; `m2l1-sfa` loaded |
+| `ARENAVM_AIM=1` and the same with `m1l3-borg_boss`, chained into `m2l0-sfa.drive` | The boss dies (in about 15 s at `a8a73cd`; longer since the Borg adapt, `6ba659b`); `m2l0-sfa` loaded; both its scenes skipped; `m2l1-sfa` loaded |
 | `ARENAVM_CHOICE=1 ARENAVM_DRIVE=@scripts/drives/ef2/m2l1-sfa.drive arenavm --data <discs> --map m2l1-sfa --frames 200000` | The conversation, the right-hand lift down, the Tuvok scene skipped, the lecture hall lift (its cab turned) up to the headmaster, Telsia's call and the courtyard scene; choice 1 taken; `m2l2-sfa` loaded |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/m2l2-sfa.drive arenavm --data <discs> --map m2l2-sfa --frames 200000` | The lift's doors open at the bottom; both hallway waves, Korban's vent, the flame-jet shaft (crouched); `RepairDoorBarracks` completes at the junction panel; the barracks waves, the second lift, the great hall's waves; `EscapeFacility` completes, Picard's scene is skipped and `ent-deck8` loads (454 s at `af83148`), with no god mode |
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef2/ent-deck8-visit1.drive arenavm --data <discs> --map ent-deck8 --frames 200000` | The arrival and Korban's scene skipped; `IGM1VisitArmory` completes; the holodeck opened; the rifle touched; `ent-training_weap1` loaded with the visit's objectives; no mercenary fire until about 4.6 s. Needs the visit's variables from `m2l2`'s end: started this way the run can wait in the arrival scene |
@@ -486,5 +461,6 @@ commit; `36bdad3` showed those runs had `ARENAVM_AIM` set, and ran both to their
 `m1l3` and `m2l0` into `m2l1`; `11c70b1` ran mission 1 as one game into `m1l3`, training 3 into
 training 4 and `m3l1a` through `m3l1b`'s end with the aimed steps. The `m2l2` routes were planned with
 `--arena-floor-map` where the path nodes don't reach (the vents).
-There is no unit test of `drive.rs`. Workflow: [playing a level through the real loop with a
+Since `0.9.7` `src/arena/drive.rs` has unit tests (among them `a_loop_ends_on_a_named_objective` and
+`a_shot_about_to_hit_is_stepped_away_from`). Any other route is run as its header says. Workflow: [playing a level through the real loop with a
 drive route](../workflows/index.md#playing-a-level-through-the-real-loop-with-a-drive-route).

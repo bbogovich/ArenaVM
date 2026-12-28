@@ -93,7 +93,7 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
   `ARENAVM_TRACE_STATES` showing a clip with no motion, or a state machine cycling every think.
 - **A distance, not a collision.** Making the player solid to characters' walks would hold both;
   stopping a walk 40 units off keeps them apart and still lets a follower arrive. The figure is
-  the two half widths (15 and 12) and some room, ArenaVM's choice.
+  the two half widths as they then were (15 and 12; the player's is now 22) and some room, ArenaVM's choice.
 - **Work and patrol nodes.** The nodes carry `setnodeanim` clips and `wait` values that only make
   sense if a worker stays and plays them; a patrol that stops at each node hitches, which the
   levels don't show. What the original does at a chain's end isn't in the data. How long a worker

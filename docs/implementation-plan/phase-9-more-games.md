@@ -15,10 +15,11 @@ Depends on the data available.
 
 | Item | Where |
 |---|---|
-| `IBSP_46` map layout, implemented from the published format, never run on real data | `src/bsp.rs` |
+| `IBSP_46` map layout, implemented from the published format, loads and draws all 104 maps of the first Elite Force (`8a9744c`; brushes a bevel turns inside out and cleared leaf bounds handled, sky boxes drawn) | `src/bsp.rs` |
 | `Quake3Family` profile (`q3`): viewable, not playable | `src/games/mod.rs` |
 | `--game q3` in the bundle tool | `tools/build_bundle.py` |
-| Folder reserved for Elite Force's per-game docs | `docs/games/ef/` on the `arenavm` branch |
+| Elite Force's notes (maps load; nothing is playable) | `docs/games/ef/README.md` on the `arenavm` branch |
+| The gate checks its maps when the data is there (`ARENAVM_EF1`) | `scripts/check.sh` |
 
 Not present: an MD3 reader, a QVM interpreter, multiplayer. The Windows build has not been compiled
 since the fork.

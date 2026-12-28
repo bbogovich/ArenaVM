@@ -137,7 +137,7 @@ lift's cab can be used at the cab's other stop.
 
 Since `ca64ba5` a thing with a touch thread (`ontouch`) and no trigger volume (a scripted model,
 such as the rifle on its stand that starts deck 8's holodeck lesson) is touched by the player too:
-when the player's body (15 units round the feet, feet to head) meets its `setsize` box, or a box
+when the player's body (22 units round the feet for EF2, feet to head) meets its `setsize` box, or a box
 16 units round its origin when it has none (**assumed**), its thread starts with the player as
 activator, once per entry, as a trigger's does. Before, only trigger volumes ran touch threads.
 
@@ -152,7 +152,7 @@ both **inferred** from how the maps use them:
 Each tick `World::tick` collects the characters on their feet (live, shown, with an actor rig) and,
 for a trigger with bit 8, tests their origins against the volume with no reach; the first inside
 sets it off and becomes its activator. The player, when not kept out by bit 1, is tested as
-before and is the activator when both are inside. Bits 4, 16 and 32 aren't read. Use triggers
+before and is the activator when both are inside. Since `8f1d2c5` the flags that say whom a trigger answers are read, all but 16, projectiles ([triggers](../features/triggers.md)). Use triggers
 answer only the player.
 
 ```mermaid
@@ -216,7 +216,7 @@ Since `5e4bff7` (driving `m4l1a`'s shuttle bay) push triggers and breakable brus
 |---|---|---|
 | `trigger_push`, `trigger_pushany` | `World::push_at(feet, height)` gives a `Push`: `Throw` toward the `target` (an arc topping out there with no `speed`, as Quake 3's jump pads; else straight at it), or `Blow` along the `angles`; speed 1000 without one (**assumed**); spawnflags not read. The game loop applies it to the player (`run`), `acting::pushed_by_triggers` to characters (`Actor::thrown`, not saved) | `world.rs`, `acting.rs`, `viewer.rs` |
 | `func_explodeobject`, `func_explodingwall` | Fired, or shot past their health: `World::break_apart` removes the brush, rebuilds collision and queues its `doexplosion` in `World::bursts`, played by `tick_all`. Debris, `dmg` and earthquake not done | `world.rs`, `acting.rs` |
-| Touch triggers flagged for characters (8) | A character sets one off with its whole body, 15 units round its origin, as the player does | `World::tick` |
+| Touch triggers flagged for characters (8) | A character sets one off with its whole body, 15 units round its origin (the player uses 22) | `World::tick` |
 
 Scripts also gained three ways to do harm: `suicide` (a character command, `ad05f01`), and `hurt
 <amount>` and `kill` on any entity, the player included (`e99c0bd`), through `World::hurt_at`
@@ -470,6 +470,16 @@ as `chooses n of <name>: <thread>`.
 
 `ARENAVM_TRACE_FACE=<targetname>` prints that character's face, origin and mesh height every
 step from `acting::tick` (with any check, or in the game loop).
+
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Trigger spawnflags, hurt volumes and who sets a trigger off | [triggers](../features/triggers.md) |
+| Paths, script cameras and moves | [paths and cameras](../features/paths-and-cameras.md) |
+| Projectiles fired by scripts, lobbed to their target | [projectiles](../features/projectiles.md) |
+| Earthquakes and blasts | [blasts and earthquakes](../features/blasts-quakes.md) |
+| Effects, weather and light groups | [effects](../features/effects.md), [weather](../features/weather.md), [lights](../features/lights.md) |
 
 ## Key Symbols
 

@@ -54,7 +54,7 @@ chosen skill level ([skill levels](skill-levels.md)). Archetypes of things that 
 give the tricorder scan's captions (`Description1` to `3`, since `425d449`;
 [puzzles and tricorder scanning](puzzles-scanning.md)).
 
-Not used yet: `fov`, `playerhatemodifier`, the per-damage-type `PainChance` children, the other
+The characters' `fov` is used since `6423114`. Not used yet: `playerhatemodifier`, the per-damage-type `PainChance` children, the other
 skill-level objects, the 14 concept-art `Secret` objects, and the weapon objects' own figures
 (damage). Since `5940b9d` the `Hold<weapon archetype>` objects are read: they set how characters
 aim and fire, and their spread ([enemy combat](enemy-combat.md)).

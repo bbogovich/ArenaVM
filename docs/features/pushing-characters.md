@@ -40,7 +40,7 @@ decide.
 2. **Who gives way.** After the characters' own frame, `push_aside`
    (`src/arena/script/acting.rs`) looks at every character that is pushable, not of
    `actor_type` `enemy`, alive, shown, not removed and solid. One gives way when its origin is
-   within 34 units of the player's feet along each axis (the player's half width 15, a
+   within 34 units of the player's feet along each axis (the player's half width taken as 15, though it is 22 since `f0e9d43`; a
    character's 14, and a little more; since `e19ae80`, before: 34 by distance), within 64 units
    up or down, and in the direction the player is walking
    (a cosine of at least 0.3).

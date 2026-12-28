@@ -171,7 +171,7 @@ failed as soon as the enemy left sight.
 The fire clip's `fire` events call `brain::fire`, which fires nothing until `Actor::weapon_ready`
 (the last shot's time plus `refire`), so a clip that asks every frame fires at the weapon's rate.
 Shots leave from about chest height (`HEIGHT` = 56) with a random aim error of up to the hold's
-`spreadx`/`spready` times `SPREAD_SCALE` (0.0002 radians, **assumed**), a sniper's spread
+`spreadx`/`spready` in units at the end of its range (since `42a33d3`), a sniper's spread
 narrowing from `InitialSpreadX` by `SpreadMultiplier` a shot (`Actor::spread_now`). A weapon that
 names a projectile launches it (`arsenal::launch`); otherwise each of its `bulletcount` pellets hits
 if its line meets `TARGET_BOX` (32 wide, 92 tall about the target's feet, **assumed**) before a
@@ -255,7 +255,7 @@ Since `2c54ed7`, `give_body` looks up the definition's last `archetype` in `Worl
 above 0, replaces the definition's `health` (the Stalker: 1800 against 40), and its
 `visiondistance` the brain's vision. A map's `health` key and a script's `health` command come
 later and still override. Since `5940b9d` the `Hold<weapon archetype>` objects drive characters'
-fire (above). The database's `fov`, `playerhatemodifier`, `PainChance` children and weapon
+fire (above). The database's `playerhatemodifier`, `PainChance` children and weapon
 objects (the weapons' own damage figures) aren't used. Feature page: [gameplay database](../features/gameplay-database.md).
 
 ### The player's body
@@ -332,6 +332,18 @@ A `.cin` names actors, the long clips they play and the cuts between cameras. Ea
 is a `.kfc` file with one sample per frame, played at 20 frames a second (`CIN_RATE`). While a
 cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Conditions, ranges, turning and fighting spots follow the game DLL | [decision rules](../features/decision-rules.md) |
+| Dodging, blocking with shields, leaping, close combat | [dodging and blocking](../features/dodging-blocking.md) |
+| The Borg learn the player's weapons (`src/games/ef2/adapt.rs`) | [adaptive armour](../features/adaptive-armour.md) |
+| Noises are heard; alarms are used (`script/noise.rs`) | [hearing and alarms](../features/noise-alarms.md) |
+| Characters answer Use and remark in fights (`script/talk.rs`) | [talk](../features/talk.md) |
+| Boss health bars, shields and behaviours | [bosses](../features/bosses.md) |
+| The dead dissolve or are removed (`script/remains.rs`) | [remains](../features/remains.md) |
+
 ## Key Symbols
 
 | Symbol | File | Role |
@@ -379,13 +391,13 @@ cinematic runs (`World::cin_run`) saving is blocked and the AI does not think.
 | `Context::cone_of_fire`, `in_cone`, `CONE_YAW` (5), `PLAYER_CONE_DISTANCE` (128) | `script/brain.rs` | `IN_CONE_OF_FIRE`, `IN_PLAYER_CONE_OF_FIRE` (since `eaeb098`) |
 | `make_player_stand_in`, `remove_player_stand_in`, `change_body`, `PLAYER_STAND_IN_MODEL` | `script/acting.rs` | `fakeplayer`, `removefakeplayer`, `model` on a character (since `2fc2c6c`) |
 | `Actor::drawn_bounds` | `actors/mod.rs` | The box round what a model draws now, for the drive's `aim` (since `3d8aa2a`) |
-| `SPREAD_SCALE` (0.0002), `TARGET_BOX` (32 × 92) | `script/brain.rs` | Radians of aim error a unit of spread; the box a character's bullet must meet (both **assumed**, `5940b9d`) |
+| `TARGET_BOX` (32 × 92) | `script/brain.rs` | The box a character's bullet must meet (**assumed**, `5940b9d`) |
 | `Weapon` (`archetype`, `bullets`, `refire`, `hold`), `weapon_info`, `read_weapon` (private) | `script/acting.rs` | An actor weapon as its definition and hold give it; `accuracy` removed in `5940b9d` |
 | `Context::group_attack`, `node_id`, `Brain::told_enemy` | `script/brain.rs` | `groupattack`; the character's `setnodeid`; an enemy its group gave it (since `574e002`) |
 | `World::ai_held`; `level_ai` in `Binding::command` | `script/world.rs` | Every character's AI held by `level_ai(0)` until `level_ai(1)` (since `2d3e1ae`) |
 | `Brain::stage`, `getstage` | `script/brain.rs`, `script/acting.rs` | The state machine's stage; the script command that reads it (since `9a95dae`) |
 | `snipeenemy` in `Context` (torso behaviour) | `script/brain.rs` | Face the enemy, then one shot (since `9a95dae`; arguments **assumed**) |
-| `Context::sees`, `in_view`, `line_clear`, `in_field`, `Brain::sight` | `script/brain.rs` | Sight: range, field of view (`HALF_FOV` 75), a line to the middle (`TARGET_MIDDLE` 40) or top (`TARGET_TOP` 76, both **assumed**), kept `SIGHT_RECHECK` (0.2 to 0.3 s) (since `2fc2c6c`); traced with `shot_sweep` since `3b6cc31` |
+| `Context::sees`, `in_view`, `line_clear`, `in_field`, `Brain::sight` | `script/brain.rs` | Sight: range, field of view (the character's `fov`, else `FOV` 150), a line to the middle (`TARGET_MIDDLE` 40) or top (`TARGET_TOP` 76, both **assumed**), kept `SIGHT_RECHECK` (0.2 to 0.3 s) (since `2fc2c6c`); traced with `shot_sweep` since `3b6cc31` |
 | `PERSONAL_SPACE`, `crowds` | `script/acting.rs` | A character's own walk stops 40 units from the player (since `83c54d7`; **assumed**) |
 | `NodeWork`, `Context::work_at_node`, `Context::extend_patrol`, `Node::wait`, `wait_for_anim`, `entry_thread`, `exit_thread` | `script/brain.rs`, `actors/nav.rs` | Work clips and unbroken patrols (since `9c18211`); when work ends and the node's threads (since `aa96a4e`; `WORK_TIME` removed) |
 | `pushed_by_triggers`, `Actor::thrown` | `script/acting.rs`, `actors/mod.rs` | Characters thrown or blown by push triggers (since `5e4bff7`) |

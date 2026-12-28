@@ -3,7 +3,9 @@
 ArenaVM is an engine, written in Rust and licensed MIT, for games of the Quake 3 family. It is a
 fork of **Looking Glass**, the engine that plays *American McGee's Alice* (2000). ArenaVM extends
 it so it can run other games from the player's own discs. *Star Trek: Elite Force II* (EF2, 2003)
-is the first new game. Alice must keep working through the code Looking Glass already has.
+is the first new game, with mission play the active work; part of the first Elite Force loads
+and draws. Alice must keep working through the code Looking Glass already has, which ArenaVM
+is built on.
 
 This site documents the implementation as built: how it is put together, where each part lives,
 how it is tested and how far each phase has got. It is the `docs` branch of the engine
@@ -16,10 +18,10 @@ repository. The code is on the `arenavm` branch.
 | Specification | None yet. `.specitout/sdd.json` has `"spec": null` and `"specVersion": null`. Pages cite no requirement IDs; they cite the phases of the [implementation plan](implementation-plan/index.md). |
 | Kind | `implementation` (SpecItOut), forge `none` |
 | Code branch | `arenavm` in `ArenaVM/engine` |
-| Engine version | `0.9.5` (`Cargo.toml`) |
-| Code checked against | `arenavm` at `2fc2c6c` (0.9.5 plus twelve commits, 2026-11-22) |
+| Engine version | `0.9.7` (`Cargo.toml`) |
+| Code checked against | `arenavm` at `7f62fbd` (0.9.7, 2026-12-27) |
 | Platforms | macOS on Apple silicon first. The Windows build is inherited and has not been compiled since the fork. |
-| Games | Alice (`FAKK` v42 maps), Elite Force II (`EF2!` v20), stock Quake 3 family (`IBSP` v46, viewable only, not run on real data) |
+| Games | Alice (`FAKK` v42 maps), Elite Force II (`EF2!` v20), Quake 3 family (`IBSP` v46, viewable only; all 104 maps of the first Elite Force load and draw since `8a9744c`) |
 
 ## Ground rules that shape the code
 

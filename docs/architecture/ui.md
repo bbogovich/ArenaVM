@@ -179,6 +179,13 @@ The game's text files are Windows-1252, not UTF-8 (the apostrophe is byte 0x92).
 `game_text` decodes them and turns typographic quotes and dashes into the plain ones the fonts
 have. Used for every script, menu and string file.
 
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| The tricorder puzzles play on their own screens (`74d477e`) | [puzzles and scanning](../features/puzzles-scanning.md) |
+| Scripts add HUDs and show a boss's health | [bosses](../features/bosses.md) |
+
 ## Key Symbols
 
 | Symbol | File | Role |

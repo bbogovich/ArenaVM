@@ -22,7 +22,7 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
 - **The whole body** of a character is what a push trigger feels, not its middle (`7bdbadc`).
 - **Breakable brushes** break when fired, or when shot past their `health`: they go, stop being
   solid, and their `doexplosion` effect plays at their middle. Their debris models and `dmg` aren't done.
-- **Characters set off touch triggers with their whole body** (15 units round their origin, as
+- **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
 A player in a vehicle isn't pushed. Whether `m4l1a`'s decompression pushers (x -1344 to -912, up
@@ -48,7 +48,7 @@ the drive keeps east of them.
    queued in `World::bursts`, which `tick_all` plays through `fx::burst`. A shot that takes a
    breakable brush's health fires it the same way.
 5. **Characters' touch.** `World::tick` tests touch triggers that answer to characters
-   against each walker's origin within 15 units, as the player's body is.
+   against each walker's origin within 15 units (the player's half width is now 22).
 
 ## Where
 

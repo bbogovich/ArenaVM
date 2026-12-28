@@ -11,7 +11,7 @@ faces responds, so a crowd doesn't all start talking at once.
 In `World::tick`, when Use is pressed:
 
 1. **Use triggers** (`trigger_use`, `trigger_useonce`) fire when the body is within 64 units of
-   the volume across and overlaps it in height (other triggers: 15 units). The whole body counts,
+   the volume across and overlaps it in height (other triggers: the body's half width). The whole body counts,
    feet to head.
 2. **Entities with a use thread** (`on_use`) and no trigger volume, within 128 units of the body's
    centre: the eye is at the profile's eye height; a character's aim point is raised 48 units to

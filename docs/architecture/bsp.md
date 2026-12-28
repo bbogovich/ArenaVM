@@ -16,7 +16,7 @@ the layout gives. For EF2, `Bsp::parse` then moves inline models into world spac
 |---|---|---|---|---|
 | `FAKK` v42 (`FAKK_42`) | Alice (2000) | 20 | 44 bytes | Ritual's; surface record 108 bytes |
 | `EF2!` v20 (`EF2_20`) | Elite Force II (2003) | 30 | **48 bytes**, fields moved (normal at 20, lightmap UV at 40, colour at 32) | Second lightmap bank (bit 30 of a surface's lightmap index), surface record 132 bytes, brush sides with the material first, brushes with the count first, terrain surfaces (kind 5), inline models stored around their entity's origin |
-| `IBSP` v46 (`IBSP_46`) | Quake III Arena and relatives | 17 | 44 bytes | Implemented from the published format; **not run on real data** |
+| `IBSP` v46 (`IBSP_46`) | Quake III Arena and relatives | 17 | 44 bytes | Implemented from the published format; loads and draws all 104 maps of the first Elite Force (since `8a9744c`) |
 
 The EF2 layout was worked out from the map files themselves (comment on `EF2_20`).
 
@@ -52,6 +52,13 @@ flowchart TD
     K -->|"2 patch"| P["quadratic Bézier grid<br/>(bernstein) → triangles"]
     K -->|"1, 3 face/mesh"| F["indices relative to first_vertex"]
 ```
+
+## Added between 2fc2c6c and 7f62fbd
+
+| Change | Where it is described |
+|---|---|
+| Light-group pages and vertex colours (lumps 4, 22 to 27) | [lights](../features/lights.md) |
+| Terrain tiles are cut with their holes (`555107e`) | [solidity](../features/solidity.md) |
 
 ## Key Symbols
 

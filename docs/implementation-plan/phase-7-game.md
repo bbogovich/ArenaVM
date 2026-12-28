@@ -91,6 +91,10 @@ Play a mission start to finish, then the campaign.
 | after 0.9.5 (`36bdad3`, `e19ae80`, `1863f06`, `4abea66`, `b3e5bbc`) | The `m1l1a` and `m1l1b` stops shown to be runs with `ARENAVM_AIM` set, not a regression; `m1l1a`'s route clear of a wall corner; a pushed teammate clear of the player's box; a player saved on a moving platform saved where it goes; mission 1's drives played as one game (the phaser once the plasma runs out); `m4l1b` played to its control room; an intermittent stop at `m1l1c`'s end lift recorded | [drive routes](../features/drive-routes.md), [saves](../features/saves.md) |
 | after 0.9.5 (`eaeb098` to `2fc2c6c`) | Rules read from the game DLL: named actor flags, `OTHER_DIED`, the cone of fire, `torsoAimAndFireWeapon`'s arguments, `Work`'s end, sight's field of view and range, the eye at 85; the drive's `aim <targetname>` and every route aiming by name; riders up to 8 units over a platform (assumed); `fakeplayer`, `addrequireddamagemod`; statements the compiler can't read left out | [sight](../features/sight.md), [named actor flags](../features/actor-flags.md), [the player's stand-in](../features/player-stand-in.md), [drive routes](../features/drive-routes.md) |
 
+At 0.9.7 (`7f62fbd`) every level of missions 1 to 11 plays through by a recorded route
+([implementation status](../implementation-status.md)). The rest of this section is the record as
+of `2fc2c6c`.
+
 Result: **mission 1 plays through in the real loop** since `a8a73cd` (0.9.0), from `m1l1a` to
 `m2l1-sfa` by drive routes of player actions, with no teleports and no god mode; `m1l3`'s boss is
 fought with the aiming hook and falls too easily (adaptive armour isn't modelled), and only one

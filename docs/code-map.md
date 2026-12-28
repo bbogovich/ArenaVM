@@ -1,6 +1,8 @@
 # Code map
 
-Every module in `src/`, with one line on what it does. Checked against `arenavm` at `2fc2c6c` (0.9.5 plus twelve commits; the module list checked against `git ls-tree -r` of `src/` there, unchanged from `a74249e`, `9da9435` and `04bf04d`; the commits after 0.9.5 changed `actors/mod.rs`, `actors/nav.rs`, `drive.rs`, `models.rs`, `script/acting.rs`, `script/brain.rs`, `script/lang.rs`, `script/mod.rs`, `script/savestate.rs`, `script/vm.rs` and `script/world.rs` under `src/arena`, and `src/games/mod.rs`; since `ce059f9` only `src/arena/crash.rs` and `src/arena/script/vehicle.rs` were added, none removed).
+Every module in `src/`, with one line on what it does. Checked against `arenavm` at `7f62fbd` (0.9.7; the module list checked against
+`git ls-tree -r` of `src/` there). The engine's own `ARENAVM.md` has a "Code layout" section.
+
 Modules are grouped by who wrote them and who uses them:
 
 1. [The arena path](#the-arena-path-srcarena-and-srcgames): ArenaVM's own code for EF2 and other games.
@@ -37,9 +39,22 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), zoom stages and holstering (since `cda5733`), ammunition pools, clips, projectiles, tricorder view modes and scan, pickups (shields and secrets included), terminals (health, armour, ammunition); `useentity` (since `7f46d71`); `regenammo` (since `cb55b46`); `typeName`, `Arsenal::item_slot`, `work_puzzle` (since `6eead51`) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, quads (view-mode screens), impact marks; numbered sound aliases; `event_sound`, one-shot loopsounds for projectiles and explosions (since `6eead51`) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
+| `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
+| `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
+| `arena::script::lights` | `src/arena/script/lights.rs` | Named light groups that scripts switch ([lights](features/lights.md)) |
+| `arena::script::noise` | `src/arena/script/noise.rs` | Noises that characters hear ([hearing and alarms](features/noise-alarms.md)) |
+| `arena::script::platforms` | `src/arena/script/platforms.rs` | Tipping and sinking platforms ([platforms](features/platforms.md)) |
+| `arena::script::quake` | `src/arena/script/quake.rs` | Earthquakes and blasts ([blasts](features/blasts-quakes.md)) |
+| `arena::script::remains` | `src/arena/script/remains.rs` | What becomes of the dead ([remains](features/remains.md)) |
+| `arena::script::talk` | `src/arena/script/talk.rs` | Answers to Use, and remarks ([talk](features/talk.md)) |
+| `arena::script::weather` | `src/arena/script/weather.rs` | Rain and snow ([weather](features/weather.md)) |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
-| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets, sound loops, a waiting choice, view modes and night vision included); save folders; since `c0ccc52` also kept levels, setup variables, flags and threads waiting to start; the level's gravity, characters' `pushable` and the vehicle (since `ee84af6`, `7eb72a5`, `7f46d71`); cinematic objects' `.cin` read again on load (since `9060cfa`); actors' named flags and cone distance (since `eaeb098`); a rider saved where its platform goes (since `1863f06`); entities' required means (since `2fc2c6c`) |
-| `games` | `src/games/mod.rs` | Game profiles and detection from the map format; the EF2 eye at 85, from the game DLL (since `2fc2c6c`) |
+| `arena::script::savestate` | `src/arena/script/savestate.rs` | Saved games as data (secrets, sound loops, a waiting choice, view modes and night vision included); save folders; since `c0ccc52` also kept levels, flags and threads waiting to start; the level's gravity, characters' `pushable` and the vehicle (since `ee84af6`, `7eb72a5`, `7f46d71`); cinematic objects' `.cin` read again on load (since `9060cfa`); actors' named flags and cone distance (since `eaeb098`); a rider saved where its platform goes (since `1863f06`); entities' required means (since `2fc2c6c`) |
+| `games` | `src/games/mod.rs` | Game profiles and detection from the map format |
+| `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
+| `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
+| `games::ef2::controls` | `src/games/ef2/controls.rs` | EF2's commands and the keys they start with (keys assumed) |
+| `games::alice` | `src/games/alice/mod.rs` | Alice's profile and modules (listed below) |
 
 ## Shared engine modules
 
@@ -48,18 +63,19 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | Module | File | What it does | Game-aware |
 |---|---|---|---|
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
+| `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS) | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; `loc/eng/` aliases | — |
 | `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
+| `render` (+ `render/`) | `src/render.rs` | Camera portals (`render/camera_portal.rs`), sky boxes (`render/sky_box.rs`); World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |
 | `decorations` | `src/decorations.rs` | Placed models: from Alice's map scripts, or from entities for other games; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
 | `visibility` | `src/visibility.rs` | Leaf and PVS data; unknown viewpoints fail open | — |
-| `collision` (+ `collision/`) | `src/collision.rs` | Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`) | yes (body height) |
+| `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`) | yes (body height) |
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
 | `tan` | `src/tan.rs` | TAN version 2 vertex animation | yes (detail) |
@@ -74,10 +90,10 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
-| `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions. | some Alice cases |
+| `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | some Alice cases |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
 | `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | some Alice cases |
-| `traversal` (+ `traversal/`) | `src/traversal.rs` | Reviewed BSP movement volumes and ropes. | — |
+| `traversal` (+ `traversal/`) | `src/traversal.rs` | Reviewed BSP movement volumes and ropes; gravity paths (`traversal/current.rs`). | — |
 | `water` | `src/water.rs` | Liquid membership and provisional swimming support, independent of original game code. | — |
 
 ## Inherited Alice and Looking Glass modules
@@ -190,7 +206,7 @@ are from each module's own header comment.
 | `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh` | The gate |
-| `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: `ent-training1` to `3` (since `425d449`; no teleports since `ae0249c`), `m1l1a-borg_sphere` (since `ce059f9`) |
+| `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py` | ArenaVM app builder ([packaging](build/packaging.md)) |

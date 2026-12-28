@@ -20,7 +20,7 @@ supersedes the feasibility study wherever they disagree.
 | DEV-9 | Godot `.tscn` next to each export; `--materials shader`; `--target` | Not built; one PBR material mode; `--lighting original\|relight` only | Open |
 | DEV-10 | Blender add-on rebuilding shader node groups and NLA strips | Add-on applies lightmaps only | Open |
 | DEV-11 | Extractor CLI `extract --game ef …` with `maps\|models\|sounds\|video\|all` | `--extract map\|model\|files <name\|all>`; the game is detected | Built |
-| DEV-12 | Physics values measured from the original | EF2 body heights, falling damage and ladder speed assumed (marked in code); the eye taken from the game DLL since `2fc2c6c` | Open |
+| DEV-12 | Physics values measured from the original | EF2 falling damage and ladder speed assumed (marked in code); the eye and the body's size taken from the game DLL | Open |
 | DEV-13 | macroquad from crates.io, unchanged (as inherited from Looking Glass) | macroquad 0.4.14 vendored in `vendor/macroquad` with one change, patched in through `[patch.crates-io]` | Built 2026-11-10 (`8c969d5`) |
 | DEV-14 | Version 0.9.0 is Phase 8's (Modding) app | 0.9.0 marks a Phase 7 milestone: mission 1 played through in the real loop | 2026-11-10 (`74c2911`) |
 
@@ -80,7 +80,7 @@ export and X3 capture are not built.
 ## DEV-12 — Assumed physics values
 
 The plan's risk table expected movement to be measured from the original. EF2.exe is never run,
-so the body heights (92 and 54), falling damage (Quake 3's) and ladder speed (150) are assumed
+so falling damage (Quake 3's) and ladder speed (150) are assumed
 and marked as such in `src/games/mod.rs`, `src/arena/viewer.rs` and `ARENAVM.md`. Walk speed, run
 speed and jump come from the game's `game.cfg`.
 
@@ -94,10 +94,17 @@ the characters (Chell's feet within 2 units of the player's floor, her mesh 91 u
 Tuvok's 97); that was consistency, not a measurement. The eye height also places the player's Use
 selection and the sight line characters test against.
 
+**The body is no longer assumed** (`b143f54`, `f0e9d43`): 96 units standing and 49 crouched, round
+and 22 units to every side, as the game has it (before: 92 and 54, and a 30-unit square).
+
 ## DEV-13 — A modified vendored copy of macroquad
 
 The plan documents don't cover this; it is recorded as a deviation because a modified copy of an
 existing dependency is a lasting choice the code alone doesn't explain.
+
+Since `7dd2e77` there is a second change, in `src/texture.rs`: a render target gets a resolve copy
+only when it is multisampled. The copy was made after every draw call, and viewscreens slowed the
+game to a crawl.
 
 **Before**: macroquad was an ordinary crates.io dependency, pinned `=0.4.14`, used unchanged.
 
@@ -183,14 +190,12 @@ there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 | Every default key | The discs carry no default bindings (`global/defaultcontrols.cfg`, which Restore Defaults runs, isn't on them), so every key is ArenaVM's, in the usual PC shooter layout: WASD, Q/E lean, Mouse 3 or Z aim, F use (E was its alternate before), H holster, N night vision, P pause, Y/U chat, 7/8 taunts, F10/F11 votes, J drop rune; keys the game loop keeps are avoided. A saved `bindings.cfg` keeps its keys over a new default | `DEFAULTS`, `read_over_defaults`, `src/arena/bindings.rs`; [default controls](../features/default-controls.md) | `e85bff1` (before: ArenaVM's own keys for the commands then bound) |
 | The controller layout | Console shooters' (Halo, Call of Duty): RT/LT fire, A jump, B crouch, X use, Y reload, LB/RB weapons, left stick click walk, right stick click aim, d-pad up night vision, down holster, left/right first and second weapon, Back objectives; Start fixed to the game menu | `DEFAULTS`, `src/arena/bindings.rs` | `6703a32` |
 | How a menu model's `rendermodelrotateoffset` is read | Added to `rendermodeloffset` after the model turns about its own origin, not a turning point: only this way does the controls screen's player preview (offset z -85, rotate offset z 35) sit centred | `View::rotate_offset`, `Shown::draw`, `src/arena/ui_model.rs` | `67f11ee` (before: the turning point) |
-| When a character is in the player's way | Within 96 units of the player and within 60 degrees either side of where the player faces (`IN_THE_WAY`); `MoveFromConeOfFire` steps it 96 units | `Context::in_the_way`, `movefromconeoffire`, `src/arena/script/brain.rs` | `bf08712` |
 | How far and how fast the player leans | The eye 24 units aside (as far as walls allow) and the view rolled 12 degrees, reached over 0.2 s; the data names `+leanleft` and `+leanright` and gives no figures | `LEAN_DISTANCE`, `LEAN_ANGLE`, `LEAN_TIME`, `src/arena/viewer.rs`; [lean, holster and pause](../features/lean-holster-pause.md) | `cda5733` |
 | How a zoom's stages are stepped | Each `setzoomstage` event moves to the next of its fields of view, then back to none; a stage kept within `setstartzoom`/`setendzoom` | `Arsenal::step_zoom`, `zoom_fov`, `src/arena/script/arsenal.rs`; [aim and zoom](../features/aim-zoom.md) | `cda5733` |
 | How long a zoom takes without `setzoomtime` | 0.2 s from the normal view to a 10-degree one | The zoom's rate in `run`, `src/arena/viewer.rs` | `cda5733` |
 | How close the player must come to touch a scripted model | Against its `setsize` box, or within 16 units round its origin when it has none (the player's body 15 units round the feet, as for triggers) | The `ontouch` loop in `World::tick`, `src/arena/script/world.rs` | `ca64ba5` |
 | How a line's expressions combine | A whole expression (any shape that isn't a lid or a brow) replaces the line's previous whole one; a lid- or brow-only expression goes on top. The data names expressions and `MORPH_Base`/`exp_Base`, not how they combine | `Actor::lip_shapes`, `clear_lip_shapes`, `Actor::face`, `src/arena/actors/mod.rs`; [lip-sync](../features/lip-sync.md) | `c07ec7f` (before: every expression stayed until its shapes were unset) |
-| The unit of a hold's spread | 0.0002 radians of aim error for each unit of `spreadx`/`spready`, each way, capped at 0.2: the scale ArenaVM reads the player's `bulletspread` at. The data gives the numbers with no unit | `SPREAD_SCALE`, `brain::fire`, `src/arena/script/brain.rs`; [enemy combat](../features/enemy-combat.md) | `5940b9d` (before: no spread; every shot hit on a fixed 50% roll) |
-| What a character's bullet must meet to hit | A box 32 units wide and 92 tall standing on the target's origin: the player's standing height, and the width shots at characters use | `TARGET_BOX`, `brain::fire`, `src/arena/script/brain.rs` | `5940b9d` (before: the 50% roll, with a clear line) |
+| What a character's bullet must meet to hit | A box 32 units wide and 92 tall standing on the target's origin | `TARGET_BOX`, `brain::fire`, `src/arena/script/brain.rs` | `5940b9d` (before: a 50% roll, with a clear line) |
 | When a level left by a level change comes back as it was left | Kept when the scripts change level away from it (not during a scene); restored on return, with the player at the arrival spot, its thread run and the inventory carried now. A change after the script command `noIntermission`, and any other change of map, drops every kept level. The scripts expect levels kept (the decks handle a return only in their arrival thread and call `dontSaveOrientation` before leaving); the rule for dropping them is ArenaVM's, marked assumed in `ARENAVM.md` | `return_to`, `kept` in `run`, `src/arena/viewer.rs`; `World::no_intermission`, `src/arena/script/world.rs`; [levels kept across level changes](../features/kept-levels.md) | `c0ccc52`, `814ec67` (before: every level loaded fresh; then dropped when a setup variable changed) |
 | The longest frame time | 0.1 s, and none below 0 (a wall-clock step back is taken as no time) | `real_dt` in `run`, `src/arena/viewer.rs`; [crash reports](../features/crash-reports.md) | `22fdee4` (the 0 floor; 0.1 is older) |
 | How often a character fires with no fire clip | One shot at once, no more than one a second, then the post-fire clip | `Context::volley`, `shoot_now`, `src/arena/script/brain.rs` | `5940b9d` (the one-a-second figure is older) |
@@ -198,7 +203,7 @@ there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 | How a pushed character moves | It gives way when within 34 units of the player's feet along each axis (since `e19ae80`; before, 34 by distance, which left a character half aside still in the player's box) (half widths 15 and 14, and a little more) and 64 up or down, in the direction the player walks (cosine 0.3 or more); since `83c54d7` it moves at the profile's running speed times the push, to its own side of the player's line, else the diagonal ahead, else straight on, else the other side (before: at walking speed, straight on first) | `push_aside`, `src/arena/script/acting.rs`; [pushing characters aside](../features/pushing-characters.md) | `7eb72a5`, `83c54d7` |
 | What a level's gravity changes | The player's fall only; characters, shots and falling things keep the usual fall, and physics variables other than `gravity` are ignored (an ArenaVM limit, not a measured value) | `physicsvar` in `Binding::command`, `src/arena/script/world.rs`; `Player::gravity`, `src/movement.rs`; [level gravity](../features/gravity.md) | `ee84af6` |
 | How fast a character left in the air falls | 600 units a second, straight down to the floor below, for a character with its AI on, alive, shown, not bound, walking or moved by a script, and with a floor within 4096 units below; the original's flying creatures' landing is in its code | `FALL_SPEED`, `think`, `src/arena/script/acting.rs`; [characters left in the air](../features/falling-characters.md) | `38f7dc8` (before: a flying lurker stayed where its flight ended, in the air) |
-| How fast a push trigger pushes without a `speed`, and whom | 1000 units a second; its spawnflags (4, 16, 20 in the maps) aren't read, so it pushes the player and characters alike | `World::push_at`, `src/arena/script/world.rs`; [push triggers and breakable brushes](../features/push-triggers.md) | `5e4bff7` (before: push triggers did nothing) |
+| How fast a push trigger pushes without a `speed` | 1000 units a second; whom it pushes follows its spawnflags since `8f1d2c5` | `World::push_at`, `src/arena/script/world.rs`; [push triggers](../features/push-triggers.md), [triggers](../features/triggers.md) | `5e4bff7` (before: push triggers did nothing) |
 | How near a character's own walk comes to the player | 40 units (the two half widths, 15 and 12, and some room); a walk to the player's spot arrives there | `PERSONAL_SPACE`, `crowds`, `src/arena/script/acting.rs`; [AI movement](../features/ai-movement.md) | `83c54d7` (before: walks ignored the player and could end inside the player's body) |
 | What a patroller does at the end of its node chain (or a missing next node, as `t1919`'s `t1920`) | Stands there; nothing in the data says what the original does | `Context::extend_patrol`, `src/arena/script/brain.rs`; [AI movement](../features/ai-movement.md) | `9c18211` |
 | How far over a moving platform a rider may stand | Up to 8 units over its top (`RIDE_GAP`), for the player and characters: scripts place characters 2 units over a floor (`m1l1a`'s lift scene) | `World::carried`, `src/arena/script/world.rs`; [characters on lifts](../features/characters-on-lifts.md) | `aa96a4e` (before: exactly 2 units, which rounding missed) |
@@ -206,7 +211,7 @@ there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 | A volley with no enemy | `torsoAimAndFireWeapon` fails at once when the character has no enemy at all; one out of sight is still aimed at | `Context::run_behaviors`, `src/arena/script/brain.rs`; [enemy combat](../features/enemy-combat.md) | `7a16948` |
 | The stand-in's model before a script sets one | The player's model, else `models/char/munro.tik` | `PLAYER_STAND_IN_MODEL`, `make_player_stand_in`, `src/arena/script/acting.rs`; [the player's stand-in](../features/player-stand-in.md) | `2fc2c6c` |
 | Where `addrequireddamagemod`'s check sits | Before the entity's `ondamage` thread, so other means of harm run nothing at all; the DLL's documentation names the event, not where its check is | `World::hurt_at`, `src/arena/script/acting.rs` | `2fc2c6c` (before: the command was ignored) |
-| How a script statement the compiler can't read is handled | Left out, from its start to its `;`, and the rest of the function compiled; a block left open still fails the function. `m7l1b`'s sewer-sighting threads each have a stray `)`, and the level plays in the original, so its compiler gets past such a slip somehow | `Parser::recovering_statement`, `src/arena/script/lang.rs` | `2fc2c6c` (before: the whole function failed and did nothing) |
+| How a script statement the compiler can't read is handled | Left out, from its start to its `;`, and the rest of the function compiled; a block left open still fails the function | `Parser::recovering_statement`, `src/arena/script/lang.rs` | `2fc2c6c` (before: the whole function failed) |
 | Whether spoken lines are captioned over a screen a level script opened | Not captioned while it is up (the game's menus have no subtitle option, and such screens show their own words); a line that outlasts the screen shows again | `run`, `src/arena/viewer.rs`; [moving menu widgets and captions](../features/menu-widget-motion.md) | `5fd1a84` (before: `m0-intro`'s narration subtitles were drawn over the scrolling prologue) |
 
 ## Values taken from the game DLL
@@ -229,9 +234,19 @@ means inferred from the code's shape, names or documentation strings.
 | `fakeplayer`, `removefakeplayer` | A stand-in for the player for scenes | Events `0x104c3ae0`, `0x104c3b40` and their documentation (derived) | `2fc2c6c` (deferred) |
 | `addrequireddamagemod` | Only the listed means of death harm the entity | Event `0x103e6420` and its documentation (derived) | `2fc2c6c` (ignored) |
 
-Values the DLL settles but ArenaVM doesn't yet follow are queued in `DLL_TASKS.md` (for example
-`IN_THE_WAY`'s rule, T-07, where ArenaVM still assumes 96 units and 60 degrees, and adaptive
-armour, T-06). The 40 units a character's walk keeps from the player were not found in the DLL's
+Since `2fc2c6c` many more values have come from the DLL. The main ones:
+
+| Value | Where it is described | Since |
+|---|---|---|
+| Conditions, ranges, chances, follow and turn speeds; `IN_THE_WAY`; side-clear tests | [Decision rules](../features/decision-rules.md) | `dca06ad` to `2c381c6` |
+| Adaptive armour: how harm builds up and resistance starts | [Adaptive armour](../features/adaptive-armour.md) | `6ba659b` |
+| Charge, bounces, fuses and second fire of projectiles; lobbed shots | [Projectiles](../features/projectiles.md) | 0.9.7 |
+| A bullet's spread, in units at the end of its range | [Enemy combat](../features/enemy-combat.md) | `42a33d3` (0.0002 radians a unit, assumed) |
+| The player's body, its size and shape | [The player's body](../features/player-body.md) | `b143f54`, `f0e9d43` |
+| How platforms tip and sink | [Platforms](../features/platforms.md) | 0.9.7 |
+| Group death threads belong to the group | [Death threads](../features/death-threads.md) | `510dc08` |
+
+Values the DLL settles but ArenaVM doesn't yet follow are queued in `DLL_TASKS.md`. The 40 units a character's walk keeps from the player were not found in the DLL's
 follow code and stay assumed.
 
 ## Open questions
@@ -244,16 +259,16 @@ follow code and stay assumed.
 | Does the original keep a level the player leaves and comes back to, and when does it set one up afresh? | Keeps it, and drops kept levels at a change after `noIntermission` (assumed, above; `814ec67`) | `ARENAVM.md` (known gaps); [levels kept across level changes](../features/kept-levels.md) |
 | Why does `m3l1b-forever`'s observation lounge arm its far door only about 30 s after its scare (`sequenceLoungeAlienSpoof`) starts? | Nothing; the drive waits for it (`006d78a`). Observed, not explained | `docs/games/ef2/levels/m3l1b-forever.md`, `KNOWN_ISSUES.md` |
 | Why, in one of four runs that played `m1l1a` on into `m1l1c`, did the end-of-hallway lift not rise within the drive's 35 s wait (its call volume waits for Chell and Telsia)? | Nothing; the drive went on from below. Not reproduced in three runs since, traced with `ARENAVM_TRACE_ACTORS`; where the two stood that time wasn't traced (`b3e5bbc`) | `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
-| How does a player reach `m4l1b`'s pod launch trigger, on the upper level of its control room? | Nothing yet: played from the opening lift to the control room, the lift there wasn't climbed onto and the 35 s timer ran out (`4abea66`) | `docs/games/ef2/levels/m4l1b-attrexian_station.md` |
 | Do `m4l1a`'s decompression push triggers (x -1344 to -912, up to 3000 units a second toward the breach) push the player in the original? | Push them, as every push trigger does (assumed, above); the drive keeps east of them (`35fee47`) | `docs/games/ef2/levels/m4l1a-attrexian_station.md`; [push triggers and breakable brushes](../features/push-triggers.md) |
 | Why is `m4l1a`'s `GetBackAttrexian` objective never listed? | Nothing; the level plays to its lift without it (`35fee47`). Not looked into | `docs/games/ef2/levels/m4l1a-attrexian_station.md` |
 | What caused the "min > max" panic seen once in `m2l2` at 99.8 s? | Likely a negative frame time from a wall-clock correction; the frame time is clamped and turning takes no negative or NaN step, and a crash report is written for the next one (`22fdee4`). Not reproduced | `KNOWN_ISSUES.md`; [crash reports](../features/crash-reports.md) |
-| How does adaptive armour (`armor "AdaptiveArmor"`, on `m1l3`'s boss) behave? | Not modelled: the boss falls to the i-mod in about 15 s and the arena's nodes and panels are never needed (`a8a73cd`). Its rules aren't in the data (no `gameplay.gdb` entry), and the boss's i-mod resistance is commented out of its definition; checked again in `f9a3fd6`. Since `eaeb098` they are known from the game DLL: damage per means of death from the player builds towards 300 (`g_armoradaptionlimit`), then that means does nothing; the phaser and rifle means adapt; the adaptation lasts between levels (`0x1012457c`, `0x10124eb8`; DLL task T-06). Not built yet; which means never adapt is still open | `docs/games/ef2/levels/m1l3-borg_boss.md`, `KNOWN_ISSUES.md`; [drive routes](../features/drive-routes.md) |
 
 ### Resolved questions
 
 | Question | Answer | Resolved in |
 |---|---|---|
+| How does adaptive armour (`armor "AdaptiveArmor"`) behave? | Read from the game DLL: harm per means of death from the player builds up towards a limit, then that means is resisted | `6ba659b`; [adaptive armour](../features/adaptive-armour.md) |
+| How does a player get through `m4l1b` to its pod? | The level now plays to its exit by its recorded route | `561e81e`; `docs/games/ef2/levels/m4l1b-attrexian_station.md` |
 | Why did the `m1l1a` and `m1l1b` drives, which reached their exits when made (`df6b579`, `8a7088c`), stop part way at `9da9435` and `a74249e` (`m1l1a` at the lift, `m1l1b` at `forcefield_modulate_3`)? Recorded as a regression in `35fee47` | It was the runs, not the engine: they had `ARENAVM_AIM=1` set, which turns the view to the nearest enemy and fires only with one in its sights, so the shots these routes aimed with `face` never landed; 0.9.2 stops at the same places with it. Without it both reach their exits on 0.9.5. `m1l1a` also stood 30 s where a waypoint grazed a wall's corner, which made a bisect blame an unrelated commit; the route now passes at x 940. Mission 1 plays through | `36bdad3`; `KNOWN_ISSUES.md`, `docs/games/ef2/levels/m1l1a-borg_sphere.md`; [drive routes](../features/drive-routes.md) |
 | What do the arguments of `torsoAimAndFireWeapon` mean (the state machines give it numbers)? | Four on/off switches, read from the game DLL: fire without a clear shot, aim only, repeat, fail without a clear shot; and pre-fire comes before aiming, which ends only with a clear shot. Open from `5940b9d` | `7a16948`; [enemy combat](../features/enemy-combat.md) |
 | Why do four functions in `m7l1b-attrexian_colony.scr` fail to compile? | Each sewer-sighting thread has a stray `)` in one statement. The compiler now leaves out a statement it can't read and keeps the function (how the original copes is assumed, above) | `2fc2c6c`; `KNOWN_ISSUES.md` |
@@ -300,7 +315,7 @@ assume the earlier behaviour.
 | `getAngles` answers pitch, yaw and roll from 0 to 360: `m4l1a`'s fallen-brace loop turns until its roll is below 350, which a negative answer ends at once | `script_angles`, `src/arena/script/world.rs` (`38f7dc8`; before: -180 to 180) |
 | A brush model a script turned (`rotateZdown` on `m4l1a`'s fallen braces) blocks as it is turned; a brush starts unturned, so its whole turn is the script's. Spinning props keep their shape unturned (too slow to turn every frame) | `Ent::placed`, `src/arena/script/world.rs` (`38f7dc8`; before: only bound entities collided turned) |
 | `dispenser_instant` means one press runs to full | `Dispenser`, `src/arena/script/arsenal.rs` |
-| Puzzles solve by holding their item to them for `puzzleobject_timetouse` (Use within 128 units, or the tricorder's scan), the minigames included; a puzzle can't be used until told its item | `World::tick_puzzle`, `World::puzzle_open`, `src/arena/script/world.rs` (`425d449`) |
+| A puzzle whose minigame isn't played (`ARENAVM_PUZZLES=0`, and drives) is solved by holding its item to it for `puzzleobject_timetouse` | `World::tick_puzzle`, `World::puzzle_open`, `src/arena/script/world.rs` (`425d449`, `74d477e`) |
 | The tricorder's scan takes a puzzle in its sights before a described thing in front of it, and shows an archetype's `Description1` to `3` | `scan_target`, `src/arena/script/arsenal.rs`; `World::scan_lines` (`425d449`) |
 | A puzzle whose timer screen is `emptyhud` shows no progress bar | `World::puzzle_shows_timer` (`425d449`) |
 | A spawner's `spawneffectname` plays on what it spawns as a script's `displayeffect` would | `acting::spawn_from` (`425d449`) |
@@ -309,7 +324,6 @@ assume the earlier behaviour.
 | Shots, beams, the scan and characters' sight and shots pass clip brushes with no solid contents, as the Quake 3 family's shot mask does; EF2's own masks are in its code | `collision::World::shot_sweep`, `src/collision.rs` (`3b6cc31`) |
 | A skip thread runs only while a scene holds the player (a cinematic or a frozen player), once | `World::skip_scene`, `src/arena/script/world.rs` (`e212c35`) |
 | Settings scripts ask for other than `skill` answer 0 or empty text | `getcvarfloat`, `getcvarint`, `getcvar` in `Binding::command` (`33c204b`) |
-| When group members carry different `groupdeaththread`s, the last one told runs | `World::died`, `src/arena/script/world.rs` |
 | A start with no `targetname` is the default arrival when a spawn spot is missing or unknown | `World::arrive`, `src/arena/script/world.rs` |
 | A `trigger_*` with `triggerondeath` fires only when destroyed, never on touch | `Ent::triggers_on_death`, `src/arena/script/world.rs` |
 | A scene camera's fov is horizontal across a 4:3 screen; a wider window keeps the 4:3 height (Hor+) | The fov conversion in `run`, `src/arena/viewer.rs` (`4650e3f`) |
@@ -322,7 +336,6 @@ assume the earlier behaviour.
 | A `script_skyorigin` is the sky camera until a script chooses one with `rendereffects +skyorigin` | `World::sky_view`, `src/arena/script/world.rs` (`481551e`) |
 | A clip's `entry` event goes off once as the clip is entered; `first` and `start` each time a looping clip comes round; `exit` when the clip is left, however | `When`, `rig::sections`, `Track::advance`, `Actor::pending` (`17f8def`, `41bf7d0`) |
 | A sound alias with no entry of its own means a random one of the aliases that add a number to its name | `fx::alias`, `src/arena/script/fx.rs` (`17f8def`) |
-| A clip event's `loopsound` is played once (a script's `loopsound` loops since `360c147`; a clip's still doesn't) | `fx::sound_event`, `src/arena/script/fx.rs` (`17f8def`) |
 | A projectile's explosion plays what its explosion definition's `idle` clip (or first clip) does at its start | `fx::burst`, `src/arena/script/fx.rs` (`17f8def`, `b03b4dd`) |
 | A temporary model that is a model definition (`.tik`) is drawn as a sprite in its first surface's shader | `model_shader`, `src/arena/script/fx.rs` (`b03b4dd`) |
 | A character's shot is shown by the effects at the start of its weapon's `fire` clip | `fx::weapon_fire`, `src/arena/script/fx.rs` (`b03b4dd`) |
