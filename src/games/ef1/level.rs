@@ -7,6 +7,7 @@
 use super::characters::{self, undone};
 use super::ibi::{self, path_of, Op, Script, Shot};
 use super::icarus::{Act, Host, Machine, Value};
+use crate::arena::script::quake::Quake;
 use crate::arena::script::world::{sound_length, sound_path, World};
 use crate::assets::Assets;
 use crate::games::LevelScripts;
@@ -573,7 +574,16 @@ impl Scene<'_> {
                 self.world.fade_over(colour, from, to, seconds(4));
                 return now + seconds(4);
             }
-            Shot::Path => undone(self.world, format!("camera path, asked for by {}", self.called(me))),
+            Shot::Shake => {
+                // Felt everywhere and at full strength throughout, so many degrees either way (assumed).
+                let quake = Quake { from: None, at: Vec3::ZERO, start: now, duration: seconds(1), magnitude: words[0].number() / 2., distance: 0., abrupt: (true, true) };
+                self.world.start_quake(quake);
+                self.world.camera_shakes = true;
+            }
+            // Let go of, there is nothing to let go of yet.
+            Shot::Track if words[0].text().eq_ignore_ascii_case("none") => {}
+            Shot::Distance if words[0].number() == 0. => {}
+            Shot::Path | Shot::Track | Shot::Distance => undone(self.world, format!("camera {}", format!("{shot:?}").to_lowercase())),
         }
         now
     }
@@ -856,6 +866,7 @@ mod tests {
             camera(59., [to(100.), vec![number(0.)]].concat()),
             camera(57., [vec![word(14), number(0.), number(350.), number(0.)], to(0.), vec![number(0.)]].concat()),
             camera(59., [to(200.), vec![number(1000.)]].concat()),
+            camera(64., vec![number(2.), number(3000.)]),
             camera(60., [to(0.), vec![number(0.)], to(0.), vec![number(1.), number(1000.)]].concat()),
             wait(1500.),
             camera(63., vec![]),
@@ -865,6 +876,7 @@ mod tests {
         let view = play.world.view().unwrap();
         assert!((110. ..190.).contains(&view.position.x), "{:?}", view.position);
         assert!((view.yaw.to_degrees().rem_euclid(360.) - 350.).abs() < 0.1);
+        assert!(play.world.camera_shakes && play.world.quakes.len() == 1);
         assert!(play.world.frozen && play.world.fade().is_some_and(|(dark, _)| (0.1..0.9).contains(&dark)));
         play.go(1.5);
         assert!(play.world.view().is_none() && !play.world.frozen);

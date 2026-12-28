@@ -51,6 +51,12 @@ pub enum Shot {
     Path,
     Enable,
     Disable,
+    /// Strength and a time.
+    Shake,
+    /// The path it moves along, a speed, and whether to start on it.
+    Track,
+    /// How far it keeps from what it follows, and whether to be there at once.
+    Distance,
     /// A group to keep in view, a speed, and whether to look at once.
     Follow,
 }
@@ -209,6 +215,9 @@ impl Members<'_> {
             61 => (Shot::Path, 1),
             62 => (Shot::Enable, 0),
             63 => (Shot::Disable, 0),
+            64 => (Shot::Shake, 2),
+            66 => (Shot::Track, 3),
+            67 => (Shot::Distance, 2),
             68 => (Shot::Follow, 3),
             other => bail!("unknown camera command {other}"),
         };
@@ -236,7 +245,12 @@ impl Members<'_> {
             22 => Op::Rotate(self.expr()?, self.expr()?),
             23 => Op::Wait(self.expr()?),
             25 => Op::End,
-            26 => Op::Set(self.text()?, self.expr()?),
+            26 => match self.expr()? {
+                // One of the game's scripts asks for the key's value where only the key belongs:
+                // the key is meant (assumed).
+                Expr::Text(key) | Expr::Get(_, key) => Op::Set(key, self.expr()?),
+                other => bail!("a key was expected, not {other:?}"),
+            },
             27 => Op::Loop(self.expr()?),
             29 => Op::Print(self.expr()?),
             30 => Op::Use(self.expr()?),
@@ -409,6 +423,10 @@ mod tests {
             end(),
             (21, vec![word(14), number(1.), number(2.), number(3.), number(500.)]),
             (35, vec![number(62.)]),
+            (35, vec![number(64.), number(2.), number(400.)]),
+            (35, vec![number(66.), text("track"), number(9.), number(1.)]),
+            (35, vec![number(67.), number(72.), number(1.)]),
+            (26, vec![word(36), number(6.), text("SET_COUNT"), text("3")]),
         ]);
         let script = Script::read(&data).unwrap();
         assert_eq!(script.ops[0], Op::Affect(Expr::Text("kenn".into()), true));
@@ -418,6 +436,10 @@ mod tests {
         assert_eq!((script.ends[0], script.ends[2]), (5, 4));
         assert_eq!(script.ops[6], Op::Move { to: Expr::Vector(vec3(1., 2., 3.)), angles: None, time: Expr::Number(500.) });
         assert_eq!(script.ops[7], Op::Camera(Shot::Enable, vec![]));
+        assert_eq!(script.ops[8], Op::Camera(Shot::Shake, vec![Expr::Number(2.), Expr::Number(400.)]));
+        assert!(matches!(&script.ops[9], Op::Camera(Shot::Track, words) if words.len() == 3));
+        assert!(matches!(&script.ops[10], Op::Camera(Shot::Distance, words) if words.len() == 2));
+        assert_eq!(script.ops[11], Op::Set("SET_COUNT".into(), Expr::Text("3".into())));
     }
 
     /// TC-1: what isn't known, or is cut short, is an error and not passed over.

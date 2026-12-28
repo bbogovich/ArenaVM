@@ -149,7 +149,8 @@ Characters come later. Until then a walk to a place, and a pose held for a time,
 asked of a character as over at once, so a script never hangs on one; the first of each kind is printed. Characters' lines are heard, and scripts
 wait for them as long as they last. `ARENAVM_TRACE_SCRIPTS=1` prints each command as it runs.
 
-Not done yet, each printed once when a script asks for it: doors moved by a script, camera paths, objectives and mission text, text looked up
+Not done yet, each printed once when a script asks for it: doors moved by a script, a camera
+led along a path or kept at a distance from what it follows, objectives and mission text, text looked up
 by a key, timescale, films, music tracks, sound sets, and a delay counter's second target.
 
 ## Its app
