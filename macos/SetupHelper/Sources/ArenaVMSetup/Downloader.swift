@@ -43,7 +43,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 30
-        config.httpAdditionalHeaders = ["User-Agent": "LookingGlass-Setup/1.0 (macOS)"]
+        config.httpAdditionalHeaders = ["User-Agent": "ArenaVM-Setup/1.0 (macOS)"]
         let session = URLSession(configuration: config, delegate: downloader, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let watcher = Task.detached {

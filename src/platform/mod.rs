@@ -59,11 +59,9 @@ pub fn init_working_dir() -> anyhow::Result<()> {
         if in_bundle && std::env::args().len() == 1 {
             let root = std::env::current_dir()?;
             if macos::option_held() || !crate::setup::configured_ok(&root) {
-                run_setup_helper()?;
-                anyhow::ensure!(
-                    crate::setup::configured_ok(&root),
-                    "Game data is not set up yet. Open Looking Glass again to choose it."
-                );
+                let exe = std::env::current_exe()?;
+                let contents = exe.parent().and_then(Path::parent).context("not inside an app")?;
+                ask_for_game(contents, &root)?;
             }
         }
     }
@@ -94,9 +92,8 @@ fn arena_bundle() -> anyhow::Result<bool> {
     let bundled = contents.join("Resources/game-data/base");
     if bundled.is_dir() {
         crate::setup::save_text(config, &format!("{}\n", bundled.display()))?;
-    } else if std::env::args().len() == 1 && !configured_folder_exists(config) {
-        let folder = choose_game_folder()?;
-        crate::setup::save_text(config, &format!("{folder}\n"))?;
+    } else if crate::setup::opens_window(false, std::env::args().len() == 1, configured_folder_exists(config), macos::option_held()) {
+        ask_for_game(&contents, &dir)?;
     }
     Ok(true)
 }
@@ -106,17 +103,30 @@ fn configured_folder_exists(config: &Path) -> bool {
     std::fs::read_to_string(config).is_ok_and(|p| Path::new(p.trim()).is_dir())
 }
 
-/// The system's folder chooser. The app is not running yet, so AppleScript is the simple way.
+/// Open the set-up window of an app with no game inside, wait for it to close, and remember the
+/// folder it was left with.
 #[cfg(target_os = "macos")]
-fn choose_game_folder() -> anyhow::Result<String> {
-    let output = std::process::Command::new("/usr/bin/osascript")
-        .args([
-            "-e",
-            "POSIX path of (choose folder with prompt \"Choose the folder you copied your game discs into\")",
-        ])
-        .output()?;
-    anyhow::ensure!(output.status.success(), "No game folder was chosen.");
-    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+fn ask_for_game(contents: &Path, home: &Path) -> anyhow::Result<()> {
+    use anyhow::Context;
+    // The window writes the folder here when the player chooses Play, and nothing on Quit.
+    let result = home.join("private/setup-result.txt");
+    let _ = std::fs::remove_file(&result);
+    let helper = contents.join("Helpers/ArenaVM Setup.app");
+    anyhow::ensure!(helper.is_dir(), "The setup window is missing from the app. Build the app again.");
+    let mut env = std::ffi::OsString::from("ARENAVM_HOME=");
+    env.push(home);
+    let status = std::process::Command::new("/usr/bin/open")
+        .args(["-W", "-n", "--env"])
+        .arg(env)
+        .arg(&helper)
+        .args(["--args", "--result"])
+        .arg(&result)
+        .status()
+        .context("open the setup window")?;
+    anyhow::ensure!(status.success(), "The setup window could not be opened.");
+    let chosen = std::fs::read_to_string(&result).ok();
+    let _ = std::fs::remove_file(&result);
+    crate::setup::remember(home, chosen.as_deref())
 }
 
 /// Point the game at data built into this app, when there is any and nothing else
@@ -141,34 +151,6 @@ fn use_bundled_data() -> anyhow::Result<()> {
     if other_bundle || !crate::setup::configured_ok(&root) {
         crate::setup::save_text(&config, &format!("{}\n", bundled.display()))?;
     }
-    Ok(())
-}
-
-/// Open the bundled Setup helper and wait for it to close.
-#[cfg(target_os = "macos")]
-fn run_setup_helper() -> anyhow::Result<()> {
-    use anyhow::Context;
-    let exe = std::env::current_exe()?;
-    let helper = exe
-        .parent()
-        .and_then(Path::parent)
-        .map(|contents| contents.join("Helpers/Looking Glass Setup.app"))
-        .filter(|p| p.is_dir())
-        .context(
-            "The Setup helper is missing from the app. Rebuild it with tools/build_macos.py.",
-        )?;
-    let mut open = std::process::Command::new("/usr/bin/open");
-    open.args(["-W", "-n"]);
-    if let Some(home) = std::env::var_os("LOOKING_GLASS_HOME") {
-        open.arg("--env")
-            .arg(format!("LOOKING_GLASS_HOME={}", home.to_string_lossy()));
-    }
-    let status = open
-        .arg(&helper)
-        .args(["--args", "--from-game"])
-        .status()
-        .context("open Setup")?;
-    anyhow::ensure!(status.success(), "Setup could not be opened.");
     Ok(())
 }
 
