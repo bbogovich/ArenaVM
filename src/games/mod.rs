@@ -14,6 +14,9 @@ use macroquad::prelude::Vec3;
 use anyhow::{bail, Result};
 use std::sync::OnceLock;
 
+/// What each package says about its game in the set-up window, in the order it lists them.
+pub const LISTINGS: &[&crate::setup::Listing] = &[&ef2::LISTING, &ef1::LISTING, &alice::LISTING];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameId {
     /// Alice runs on the game code Looking Glass already has.
