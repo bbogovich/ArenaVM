@@ -1,0 +1,123 @@
+---
+version: 1
+entries:
+  - seq: 1
+    issue: 1
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 2
+    issue: 5
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 3
+    issue: 2
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 4
+    issue: 3
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 5
+    issue: 4
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 6
+    issue: 6
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 7
+    issue: 7
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 8
+    issue: 8
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 9
+    issue: 9
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 10
+    issue: 10
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 11
+    issue: 11
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 12
+    issue: 12
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+  - seq: 13
+    issue: 13
+    action: implement
+    state: planned
+    run:
+    queued: 2026-12-28T05:28:45Z
+    queued-by: agent:claude
+    started:
+    finished:
+---
+
+Written only by the issue client. See R-ISSUE-015.
