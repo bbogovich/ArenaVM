@@ -33,7 +33,15 @@ start() {
         echo 0 > "$logs/unit-tests.rc"
     fi
 ) &
-names="unit-tests"
+# Shared code names no game (R-GEN-001): tools/check_boundaries.py and its own tests.
+(
+    echo 1 > "$logs/boundaries.rc"
+    if { python3 -B -m unittest discover -s tools -p test_check_boundaries.py \
+        && python3 -B tools/check_boundaries.py; } > "$logs/boundaries.log" 2>&1; then
+        echo 0 > "$logs/boundaries.rc"
+    fi
+) &
+names="unit-tests boundaries"
 ef2="${ARENAVM_EF2:-../games/Elite Force 2}"
 if [ -d "$ef2" ]; then
     start ef2-maps "" --data "$ef2" --arena-check
