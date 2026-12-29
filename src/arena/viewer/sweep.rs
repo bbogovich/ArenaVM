@@ -22,7 +22,7 @@ pub(super) async fn sweep(assets: &mut Assets, folder: &std::path::Path) -> Resu
     }
     let mut failed = Vec::new();
     for name in &maps {
-        let mut level = match load_level(assets, name, 1.) {
+        let mut level = match load_level(assets, name, 1., 100.) {
             Ok(level) => level,
             Err(error) => {
                 println!("FAIL {name}: {error:#}");

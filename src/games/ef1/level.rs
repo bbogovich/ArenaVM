@@ -1255,6 +1255,10 @@ mod tests {
             assert!(matches!(told, Some(Value::Number(n)) if n == skill as f32));
             let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
             assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().skill, Some(skill as f32));
+            // TC-19 (R-EF-004.C34): the limit is kept too, and a save without one has the usual.
+            world.handicap = 200.;
+            let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
+            assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().handicap, Some(200.));
         }
     }
 }
