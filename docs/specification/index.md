@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.7
+spec_version: 0.11.8
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -546,6 +546,9 @@ training level is played over and over; the recorded routes with ladders and Ali
 
 **Verification.** It fails when a level can't be finished.
 
+C7 to C9 were found missing by playing the first levels, and are written as built. That a squad member
+stops following when told to do something else, and the health of a brush that names none (10), are assumed.
+
 ---
 
 ### R-EF-010 — Elite Force's turrets aim and fire
@@ -867,6 +870,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
@@ -896,7 +900,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -917,6 +921,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
@@ -945,7 +950,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |

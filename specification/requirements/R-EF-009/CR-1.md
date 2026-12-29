@@ -2,7 +2,7 @@
 id: R-EF-009.CR-1
 target: R-EF-009
 kind: revision
-version: pending
+version: 0.11.8
 date: 2026-12-29
 issue: "#45"
 summary: Ladders, followers and what breaks, found by playing the first levels
