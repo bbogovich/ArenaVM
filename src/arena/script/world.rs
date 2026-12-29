@@ -1936,8 +1936,8 @@ impl World {
             .enumerate()
             .filter(|(_, e)| e.touches_triggers && !e.removed && e.is_script_object())
             .map(|(id, e)| {
-                let (lo, hi) = e.model.and_then(|m| self.model_bounds.get(m)).copied().unwrap_or((Vec3::splat(-16.), Vec3::splat(16.)));
-                (id, e.origin + lo, e.origin + hi)
+                let (lo, hi) = self.box_at(id, e.origin).unwrap_or((e.origin - Vec3::splat(16.), e.origin + Vec3::splat(16.)));
+                (id, lo, hi)
             })
             .collect::<Vec<_>>();
         let pressed = using.then(|| self.switch_faced(feet)).flatten();
@@ -2657,6 +2657,34 @@ pub(in crate::arena::script) mod tests {
         assert_eq!((lights.len(), lights[0].position, lights[0].color, lights[0].radius), (1, vec3(1., 2., 3.), Vec3::X, 128.));
         w.ents[0].removed = true;
         assert!(super::super::fx::lights(&w).is_empty());
+    }
+    /// Issue #100: a brush's bounds already hold its origin, so it is not added again when the
+    /// brush touches a trigger or its box is asked for.
+    #[test]
+    fn a_brush_with_an_origin_touches_triggers_where_it_is_drawn() {
+        for (format, origin, moved) in [(b"EF2!", "1000 0 0", 0.), (b"IBSP", "1000 0 0", 0.), (b"EF2!", "1000 0 0", 200.), (b"IBSP", "0 0 0", 200.)] {
+            let mut map = Bsp::two_boxes();
+            map.entities = vec![[("classname", "script_object"), ("targetname", "cart"), ("model", "*1"), ("origin", origin)].map(|(k, v)| (k.to_owned(), v.to_owned())).into()];
+            map.place_by_format(format);
+            let mut w = World::new(&map);
+            let cart = w.all_named("cart")[0];
+            w.ents[cart].origin.y += moved;
+            w.ents[cart].touches_triggers = true;
+            // The map's box is 0..64 along x about the origin.
+            let at = vec3(32. + if origin == "0 0 0" { 0. } else { 1000. }, moved, 48.);
+            let (low, high) = w.bounds_of(cart).unwrap();
+            assert_eq!((low + high) * 0.5, at, "{origin} {moved}");
+            let trigger = |w: &mut World, at: Vec3, thread: &str| {
+                let id = volume(w, "trigger_once", thread);
+                w.ents[id].volume = Some((at - Vec3::splat(8.), at + Vec3::splat(8.)));
+                w.ents[id].keys.insert("spawnflags".into(), "36".into());
+                id
+            };
+            let here = trigger(&mut w, at, "here");
+            trigger(&mut w, at + Vec3::X * 1000., "twice_over");
+            w.tick(0.1, vec3(-4000., 0., 0.), false);
+            assert_eq!(w.take_threads(), [("here".to_string(), Some(here))], "{origin} {moved}");
+        }
     }
     #[test]
     fn a_hurt_trigger_harms_whoever_stands_in_it() {
