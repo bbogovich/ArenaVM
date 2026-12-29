@@ -87,6 +87,10 @@ impl World {
             e.keys.insert("angles".into(), format!("{} {} {}", angles.x, angles.y, angles.z));
         }
     }
+    /// Whether it is these scripts that hold the view: their machine keeps their camera in a save.
+    pub fn scripts_look(&self) -> bool {
+        self.stage.state.is_some() && self.active_camera == Some(self.cam_object)
+    }
     /// The screen from one darkness (0 clear, 1 solid) to another.
     pub fn fade_over(&mut self, colour: Vec3, from: f32, to: f32, seconds: f32) {
         let start = self.time;
