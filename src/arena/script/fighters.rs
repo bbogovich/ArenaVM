@@ -290,6 +290,24 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>) {
     }
 }
 
+/// The nearest characters made of parts, for the debug dump.
+pub fn report(world: &World, most: usize) -> Vec<String> {
+    let Some(at) = world.ents.get(world.player).map(|e| e.origin) else { return Vec::new() };
+    let mut near: Vec<(f32, usize)> = world.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.figure.is_some()).map(|(id, e)| (e.origin.distance(at), id)).collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let line = |(far, id): &(f32, usize)| {
+        let e = &world.ents[*id];
+        let state = &e.figure.as_ref()?.state;
+        let fights = state.fight.as_ref().map_or(String::new(), |f| {
+            let enemy = f.mind.enemy.map_or(String::new(), |enemy| format!(" after #{enemy}{}", if f.mind.sees { ", seen" } else { "" }));
+            format!(" {:?}{enemy}", f.stance)
+        });
+        let clip = |p: &Option<Playing>| p.as_ref().map_or("-".to_owned(), |p| p.clip.clone());
+        Some(format!("  #{id} {} {} of {} health {:.0} holds {}{fights} clips {}/{}{}{} {far:.0} away at {:.0}", e.class, state.kind, state.team, state.health, if state.holds.is_empty() { "-" } else { &state.holds }, clip(&state.legs), clip(&state.torso), if state.dead { " dead" } else { "" }, if e.hidden { " hidden" } else { "" }, e.origin))
+    };
+    near.iter().take(most).filter_map(line).collect()
+}
+
 /// The degrees from one direction round to another, from -180 to 180.
 fn round_to(from: f32, to: f32) -> f32 {
     (to - from + 180.).rem_euclid(360.) - 180.

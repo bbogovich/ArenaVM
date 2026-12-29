@@ -30,6 +30,9 @@ fn fight(play: &mut Play, seconds: f32) -> Vec<String> {
     }
     said
 }
+fn of(play: &Play, class: &str) -> usize {
+    play.world.ents.iter().position(|e| e.class == class).unwrap()
+}
 fn health(play: &Play, id: usize) -> f32 {
     play.world.ents[id].figure.as_ref().unwrap().state.health
 }
@@ -53,7 +56,7 @@ fn an_enemy_attacks_the_player_and_the_crew_do_not() {
 fn what_dies_stays_dead() {
     let entities = [START, BORG, END];
     let mut first = play("dies", &entities);
-    let one = first.find("one");
+    let one = of(&first, "NPC_Borg");
     let player = first.world.player;
     first.world.hurt_at(one, 5., Some(player), "bullet", None);
     assert!(fight(&mut first, 0.2).contains(&"hurt".to_owned()));
@@ -78,8 +81,9 @@ fn the_crew_beside_the_player_shoot_the_enemy() {
     let guard = &[("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "guard"), ("origin", "200 0 24"), ("angle", "180"), ("spawnflags", "2")][..];
     let mut play = play("beside", &[START, BORG, guard]);
     play.feet = vec3(0., 5000., 0.);
-    let (one, guard) = (play.find("one"), play.find("guard"));
+    let (one, guard) = (of(&play, "NPC_Borg"), of(&play, "NPC_Starfleet"));
     super::super::fighting::set(&mut play.world, guard, "SET_BEHAVIOR_STATE", "BS_STAND_AND_SHOOT", 0.);
+    super::super::fighting::set(&mut play.world, guard, "SET_ENEMY", "one", 0.);
     let before = health(&play, one);
     fight(&mut play, 10.);
     assert!(health(&play, one) < before || play.world.ents[one].figure.as_ref().is_some_and(|f| f.state.dead));

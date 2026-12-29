@@ -9,7 +9,7 @@ use super::weapons::{Def, Tables, WEAPONS_FILE};
 use crate::arena::script::arsenal::Round;
 use crate::arena::script::fighters::{self, hostile, Arm, Attack, Fight, Shield, Stance, Told};
 use crate::arena::script::figures::State;
-use crate::arena::script::world::World;
+use crate::arena::script::world::{Ent, World};
 use crate::parts::Clip;
 use macroquad::prelude::Vec3;
 use std::collections::BTreeMap;
@@ -293,6 +293,10 @@ pub fn set_player(world: &mut World, key: &str, text: &str) -> bool {
     }
     true
 }
+/// Whether scripts call it by this name.
+fn called(e: &Ent, name: &str) -> bool {
+    !e.removed && (e.name.eq_ignore_ascii_case(name) || ["script_targetname", "npc_targetname"].iter().any(|key| e.key(key).is_some_and(|own| own.eq_ignore_ascii_case(name))))
+}
 fn yes(text: &str) -> bool {
     matches!(text.trim().to_ascii_lowercase().as_str(), "true" | "1")
 }
@@ -304,7 +308,7 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
         _ if key != "SET_ENEMY" => None,
         "" | "null" | "none" => None,
         "player" | "munro" => Some(world.player),
-        name => match world.named(name).into_iter().find(|&at| at != id && world.ents[at].figure.as_ref().is_some_and(|f| !f.state.dead)) {
+        name => match (0..world.ents.len()).find(|&at| at != id && called(&world.ents[at], name) && world.ents[at].figure.as_ref().is_some_and(|f| !f.state.dead)) {
             Some(at) => Some(at),
             None => return true,
         },
