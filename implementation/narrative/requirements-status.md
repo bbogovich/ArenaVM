@@ -34,7 +34,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
 | R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
 | R-EF-003 | Elite Force's models draw | 0.10.10 | 0.10.10 | 2026-12-29 | #50 |
-| R-EF-004 | Elite Force's level scripts run | 0.10.13 | 0.10.13 | 2026-12-29 | #57 |
+| R-EF-004 | Elite Force's level scripts run | 0.10.19 | 0.10.19 | 2026-12-29 | #84 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.11 | 0.10.11 | 2026-12-29 | #42 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.8 | 0.10.8 | 2026-12-28 | #43 |

@@ -129,7 +129,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Gameplay database | `health`, `visiondistance`, the scan's descriptions (`425d449`), `SkillLevel-PlayerDamage` (`33c204b`) and the `Hold` objects for characters' fire (`5940b9d`) are applied, and characters' `fov` since `6423114`; `playerhatemodifier`, pain chances and the weapon objects' own figures aren't. The burst rifle's bullet does 13 by its definition, 15 by the database; which the original uses is open |
 | Fixed-camera levels | Movement relative to the player's facing, not the camera's (`forceMoveType` not known) |
 | Spawned models with no skeleton | Drawn since `09d4e3d`, as placed models are; not solid |
-| Scene skipping | Esc (or Start) skips a scene whose script gave a `skipthread` since `e212c35`; the key is **assumed** (the data names none) |
+| Scene skipping | Esc (or Start) skips a scene whose script gave a `skipthread` since `e212c35`; the key is **assumed** (the data names none). Elite Force's scenes run fast until the camera is given back (#84) |
 | Recorded routes | Every campaign level and Enterprise visit; many need a player who can't die; not in the gate |
 | Bosses | Adaptive armour since `6ba659b`; the shield is a flat patch; the `m1l3` boss's disabled and crippled states haven't been checked since |
 | Controls | Every default key and the controller layout are **assumed** (no default bindings on the discs, `e85bff1`, `6703a32`); only the multiplayer commands aren't acted on. Since `cda5733` lean, aim, holster and pause work: lean's 24 units, 12 degrees and 0.2 s are **assumed**; the player's own state machine (`global/munro_torso.st`, which stops held fire while leaning) isn't run; holstering isn't saved |
