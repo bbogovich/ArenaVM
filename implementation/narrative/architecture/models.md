@@ -10,14 +10,14 @@ How a model definition (TIKI) becomes something drawn, posed and animated. Plan 
 | `src/skeletal.rs` | SKL skeletal meshes (versions 2 to 4) and SKAN animations (2 and 3 for Alice, 4 for EF2, which names its bones) |
 | `src/tan.rs` | TAN version 2 vertex-animated meshes (the same in Alice and EF2) |
 | `src/arena/actors/rig.rs` | A character as data: skeleton, clips with events, `.skm` morph targets, expressions, aliases, spawn commands |
+| `src/parts.rs`, `src/parts/md3.rs`, `src/parts/mdr.rs` | Models made of rigid parts joined at tags: MD3 and MDR, skins, clip lists, assemblies, their census (since issue #8) |
+| `src/render/parts.rs`, `src/light_grid.rs` | Drawing them, in the light the map keeps for what isn't part of it (since issue #8) |
 | `src/arena/gameplay.rs` | Gameplay databases (`global/*.gdb`): the objects a definition's `archetype` names (since `2c54ed7`) |
 
 `skeletal.rs`'s module comment still says "version 2 and 3"; the code accepts SKL 2 to 4 and has a
 separate `Animation::parse_named` for SKAN 4.
 
-**Items.** Realizes parts of A-GEN-002 (model readers) and A-GEN-007 (characters).
-
-**Pending.** Elite Force's MD3 and MDR models (R-EF-003, #8).
+**Items.** Realizes parts of A-GEN-002 (model readers) and A-GEN-007 (characters); implements R-EF-003.
 
 ## Architecture Overview
 
@@ -36,6 +36,44 @@ by their full path. Since `09d4e3d` a spawner's `modelname` gets `models/` put i
 lacks it (`acting::spawn_from`, backslashes turned to slashes), as does the path
 `Placement::spawned` loads; `fx::model_path` already did the same for effects. Before, a spawner's
 item wasn't found as a pickup, so `spawnnow` returned nothing.
+
+### Models of rigid parts (MD3, MDR)
+
+Since issue #8. The first Elite Force has no TIKI: its things are MD3 files, which keep every frame's vertices, and its
+characters are MDR bodies, moved by bones, with an MD3 or MDR head. `parts::Model` reads both into one shape: surfaces
+with texture coordinates, a box for each frame, and named tags. A tag is a place and a turn at every frame.
+
+- A **pose** is two frames and how far between them. MD3 vertices and tags are blended in place; MDR blends its bones'
+  matrices. 18 of the game's MDR files have a few normals that are no number; those vertices get only the light that
+  comes from no side.
+- A **skin** (`.skin`) says which material each surface wears. Without one a surface wears the material the file names.
+- A **clip** is a run of frames. `clips` reads the two forms of `animation.cfg` in the data: the name first, or in the
+  comment after four figures. In the second form a loop of 0 plays once, and leg clips are numbered after the torso's,
+  whose frames the legs' own file lacks; `clips` takes them off.
+- An **assembly** is a list of parts, each fixed to a tag of an earlier one, with a turn of its own about the tag (a head
+  that looks round). `places` walks it from the first part.
+
+`games::ef1::placed` lists the ones a map has standing (`Drawing::placements`): entities whose `model` or `model2` names
+such a file, and the items of `ext_data/items.dat`, let down to the floor. A `misc_model` is counted as baked: the
+map compiler has put its triangles in the world. An entity scripts can name (`targetname`) takes its transform from the
+world, so it can be hidden or moved.
+
+**Light.** `light_grid` reads the lump `IBSP` maps keep for things that aren't part of the world: for each cell of 64 by 64 by
+128 units an ambient colour, a directed one and its direction. The eight cells round the middle of an assembly are
+blended, leaving out those inside walls, and each vertex is shaded by its normal. A map without the lump gives full light.
+
+```mermaid
+flowchart LR
+    N["name"] --> M["parts::Model<br/>md3 / mdr"]
+    K[".skin"] --> P["Part: model, skin, pose"]
+    M --> P
+    C["animation.cfg → Clip"] -->|"pose(time)"| P
+    P -->|"attach(parent, tag)"| A["Assembly"]
+    A -->|"places()"| D["render/parts.rs"]
+    G["light_grid"] --> D
+    E["ef1::placed: entities, items.dat"] --> A
+    D --> S["Scene: placed_batches, or<br/>add_parts + Drawn::pose in play"]
+```
 
 ### Data flow
 
@@ -144,6 +182,12 @@ flowchart LR
 | `Morphs::parse` | `arena/actors/rig.rs` | `.skm` morph file: vertex ids (`-1`, untouched, kept as `u32::MAX`) and target offsets |
 | `sections`, `Sections` | `arena/actors/rig.rs` | Line-based TIKI sections (clip events run to end of line); `Sections::server`, the init commands, also decides solidity since `df6b579` |
 | `travel_speed` | `arena/actors/rig.rs` | How fast a clip moves its root: walking pace |
+| `parts::Model`, `load`, `shapes`, `tag` | `parts.rs` | An MD3 or MDR model; its vertices and a tag's place in a pose (since issue #8) |
+| `parts::Skin`, `Clip`, `clips`, `Pose` | `parts.rs` | Materials by surface; runs of frames |
+| `parts::Assembly`, `attach`, `places` | `parts.rs` | Parts joined at tags |
+| `Scene::add_parts`, `light_on`, `remove_parts`, `Drawn::pose` | `render/parts.rs` | An assembly drawn in play, at an entity's transform |
+| `LightGrid::at`, `Light::shade` | `light_grid.rs` | The map's light at a point, on a normal |
+| `games::ef1::placed::load` | `games/ef1/placed.rs` | What stands in one of Elite Force's maps |
 | `Gameplay`, `Gameplay::load`, `parse`, `object` | `arena/gameplay.rs` | Every `.gdb` under `global/`, merged by object name |
 | `Object`, `Object::text`, `number`, `child` | `arena/gameplay.rs` | One object: category, values (`N/A` gives `None`), child objects |
 | `brain::Hold`, `Hold::read` | `arena/script/brain.rs` | An actor weapon's `Hold<archetype>` object read for characters' fire (since `5940b9d`) |
@@ -168,6 +212,25 @@ pub fn sections(text: &str) -> Sections;   // Sections::server: Vec<(String, Vec
 // arena/script/acting.rs
 fn ghost_model(assets: &mut Assets, path: &str) -> bool;   // ghost or notsolid on spawning (df6b579)
 pub fn travel_speed(animation: &Animation) -> f32;
+// parts.rs (issue #8)
+impl Model {
+    pub fn load(assets: &mut Assets, name: &str) -> Result<Rc<Self>>;
+    pub fn frames(&self) -> usize;
+    pub fn shapes(&self, pose: Pose) -> Vec<Shape>;
+    pub fn tag(&self, name: &str, pose: Pose) -> Option<Transform>;
+}
+pub fn clips(text: &str) -> BTreeMap<String, Clip>;                    // Clip::pose(seconds) -> Pose
+impl Assembly {
+    pub fn single(part: Part) -> Self;
+    pub fn attach(&mut self, parent: usize, tag: &str, part: Part) -> Result<usize>;
+    pub fn places(&self) -> Vec<Option<Transform>>;
+}
+// render/parts.rs
+impl Scene {
+    pub fn light_on(&self, assembly: &Assembly, at: Transform) -> Light;
+    pub fn add_parts(&mut self, assets: &mut Assets, id: usize, assembly: &Assembly) -> Drawn;
+}
+impl Drawn { pub fn pose(&self, assembly: &Assembly, turned: Quat, light: &Light); }
 // arena/gameplay.rs
 pub struct Gameplay { pub objects: BTreeMap<String, Object> }          // by lower-case name
 impl Gameplay {

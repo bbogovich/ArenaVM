@@ -22,7 +22,7 @@ flowchart TD
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
-    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(at least 101 of 104 maps)"]
+    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(all 104 maps),<br/>--arena-level-script-check<br/>(1918 of 1918 scripts)"]
     U --> K["all ok: checks: passed"]
     N --> K
     G --> K
@@ -55,9 +55,9 @@ Since `073fef4` the gate builds once and runs its checks side by side; before, i
 after another. Each check has its own `ARENAVM_HOME` and a log in `target/check/`; a failed one
 prints the end of its log. The Alice check runs by default since `1913af0` (`../games/Alice1/bin/base`), and the first Elite
 Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). Since issue #6 the
-gate also walks them and fails when fewer than 101 of the 104 give the player footing where the map
-begins (R-EF-002, #7); the three are `borg5`, `dn2` and `dn8`, which drop the player through a platform that is not yet solid
-where it stands. The script
+gate also walks them and fails unless all 104 give the player footing where the map begins
+(R-EF-002; 101 until #48). Since issue #9 it also reads every compiled level script of the game and fails unless all
+1,918 are read whole (R-EF-004). The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
@@ -351,6 +351,7 @@ test; at `ca3e78e` there were 102, and `vendor/macroquad` carries no tests).
 | Materials | `src/materials.rs` | Stages, waves, `tcMod` order, sky and portals, `if`/`endif` selecting the single-texture path |
 | DDS | `src/dds.rs` | DXT1/3/5 blocks |
 | Skeletons | `src/skeletal.rs` | Checked readers, pose maths, clip looping (Alice versions 2 and 3) |
+| Models of parts | `src/parts/tests.rs`, `src/light_grid.rs`, `src/games/ef1/placed.rs` | Small made-up MD3 and MDR files read, posed and blended; damaged files refused; three parts joined at their tags; skins, both forms of clip list; a map's light by cell and normal; which model an entity names, the item list, an item let down to the floor (since issue #8) |
 | Collision, movement | `src/collision.rs`, `src/movement.rs` | No tunnelling, wall sliding, steps, slopes, ceilings, landing impact kept once for damage, frame-rate independence, a script's gravity scaling the jump (since `ee84af6`), player clips stopping only the player and monster clips only characters, a move along a tilted face not stopped by rounding (since `5e4bff7`), a player-clip inline model letting characters through (since `9c18211`), a round body at a curve's corners and edges (issue #37) |
 | Script language | `src/arena/script/vm.rs` | Precedence, forward declarations, loops (`do … while` included), waits, threads, short-circuit, includes, runaway loops, `killthread`, a vector's components read as `v_x` (since `75ee751`), a statement that can't be read left out with the rest of its function run (since `2fc2c6c`) |
 | Script world | `src/arena/script/world.rs`, `acting.rs`, `acting/*.rs`, `commands/*.rs` (tests modules) | Moves, binds, triggers (once, multiple, use), targets, looping target chains, camera paths, sound lengths, ladders, low gaps, fades, harm, group names, cinematics, variable scopes, spawn spots and arrival, a call volume waiting for everyone it names, a second `moveto` not overshooting, `followpath`, `triggerondeath` and `killtarget`, death and group death threads, `spawnnow`, `.blg` conversation choices and making a choice, a `loopsound` lasting until `stopsound` and `getTargetName`'s `$`, the skill level scaling harm but not falls, a script's `map` pointing a level change elsewhere and a level's setup depending on the `game.` variables it only reads, less the flags it clears (since `c0ccc52`), `physicsvar` setting the player's gravity (since `ee84af6`), brushes' `notsolid` and `hide` map keys (since `4fb4bb2`), one door leaf fired opening the others of its name unless spawnflag 4 (since `7eb72a5`), a locked vehicle keeping the player in (since `7f46d71`), weapon keys doing nothing in a vehicle with `disableinventory` (since `1380a29`), a pitch turn about the entity's own axis at three headings and `getAngles` from 0 to 360 (since `3e10cb3`, `38f7dc8`); push triggers throwing toward a target or blowing along their angles (since `5e4bff7`); a bound thing turned by a script still following its parent (since `ad05f01`); a rider carried to where its platform is going (since `1863f06`); a character placed 2 units over a lift riding it in small steps (since `aa96a4e`); only the required means of harm reaching an entity (since `2fc2c6c`) |
