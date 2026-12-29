@@ -226,6 +226,29 @@ fn measure_beams(world: &mut World, solid: Option<&Solid>) {
     world.beams = beams;
 }
 
+/// How far short of its goal a walk used to end, at most: a frame's step at a run, in the longest
+/// frame there is.
+const OLD_SHORTFALL: f32 = 16.;
+
+/// For a game saved when a walk still ended up to a frame's step short of its goal. A character
+/// that scripts move and that stands so near a node was sent there (assumed: a save doesn't tell),
+/// and goes the rest of the way as one the player had kept off it does (`go_on`).
+pub(super) fn finish_walks(world: &mut World) {
+    let nodes: Vec<Vec3> = world.nav.nodes.iter().map(|n| n.origin).collect();
+    for e in &mut world.ents {
+        let (at, gone) = (e.origin, e.hidden || e.removed || !e.solid || e.bound.is_some());
+        let Some(actor) = e.actor.as_mut().filter(|_| !gone && at != e.start_origin) else { continue };
+        if actor.ai || actor.health <= 0. || actor.walk.is_some() || actor.short.is_some() || !actor.rig.is_actor() {
+            continue;
+        }
+        let off = |n: &Vec3| (*n - at).truncate().length();
+        let nearest = nodes.iter().filter(|n| (n.z - at.z).abs() <= 32.).min_by(|a, b| off(a).total_cmp(&off(b)));
+        if let Some(end) = nearest.copied().filter(|n| off(n) > 4. && off(n) <= OLD_SHORTFALL) {
+            actor.short = Some(actors::Short { end, clip: "walk".into(), at, facing: None });
+        }
+    }
+}
+
 /// A character the player kept off a node goes the rest of the way once they are out of it: when
 /// it is at rest where it stopped, and nothing else has it move. Then it stands as it stood.
 fn go_on(world: &World, assets: &mut Assets, solid: Option<&Solid>, id: usize, actor: &mut Actor) {
@@ -284,7 +307,11 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
         let speed = if speed > 1. { speed } else { 90. };
         let step = speed * dt;
         let careful = walk.careful;
-        while walk.path.front().is_some_and(|p| (*p - origin).truncate().length() <= step.max(4.)) {
+        // It passes the places on its way within a step, and ends on the last one itself, however
+        // long the frame: stopped a step short of the panel beside his door, 11 units in a slow
+        // frame, m6-deck8's Tuvok left the player too little room to pass, and he can't be pushed.
+        let near = step.max(4.);
+        while walk.path.len() > 1 && (walk.path[0] - origin).truncate().length() <= near {
             walk.path.pop_front();
         }
         match walk.path.front() {
@@ -292,9 +319,15 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                 let d = (*next - origin).truncate();
                 let enemy = actor.brain.as_ref().and_then(|b| b.enemy).filter(|_| walk.faces_enemy);
                 let ahead = enemy.map_or(d, |e| (world.stance(e) - origin).truncate());
-                let want = ahead.y.atan2(ahead.x).to_degrees();
-                actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate_for(actor.turn_speed) * dt);
-                let mut moved = origin + (d.normalize_or_zero() * step).extend(0.);
+                // Its last step, when that is what this is; the last little way doesn't turn it.
+                let left = d.length();
+                let last = walk.path.len() == 1 && left <= near;
+                if left > 4. {
+                    let want = ahead.y.atan2(ahead.x).to_degrees();
+                    actor.facing = actors::turn_towards(actor.facing, want, actors::turn_rate_for(actor.turn_speed) * dt);
+                }
+                let mut moved = if left <= step { origin + d.extend(0.) } else { origin + (d.normalize_or_zero() * step).extend(0.) };
+                let mut there = last && left <= step;
                 if careful {
                     // Doors take a moment to open, so stop and wait before calling it blocked.
                     let blocked = solid.is_some_and(|s| {
@@ -313,6 +346,10 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                         let end = walk.path.back().copied().filter(|end| world.nav.nodes.iter().any(|n| n.origin == *end));
                         let facing = actor.short.as_ref().and_then(|s| s.facing);
                         actor.short = end.map(|end| actors::Short { end, clip: walk.clip.clone(), at: origin, facing });
+                        moved = origin;
+                    } else if blocked && last {
+                        // As near as it can come.
+                        there = true;
                         moved = origin;
                     } else if blocked || crowding {
                         // ARENAVM_TRACE_WALK: print what holds a walker up, once it has for a second.
@@ -336,14 +373,15 @@ fn think(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usiz
                     None => moved.z += (next.z - moved.z).clamp(-step, step),
                 }
                 world.ents[id].origin = moved;
-            }
-            None => {
-                arrived = true;
-                // The rest of the way to a node it was kept off is behind it: it stands as it did.
-                if let Some(facing) = actor.short.take().and_then(|s| s.facing) {
-                    actor.turn = Some(facing);
+                if there && !arrived {
+                    arrived = true;
+                    // The rest of the way to a node it was kept off is behind it: it stands as it did.
+                    if let Some(facing) = actor.short.take().and_then(|s| s.facing) {
+                        actor.turn = Some(facing);
+                    }
                 }
             }
+            None => arrived = true,
         }
     }
     if arrived {
