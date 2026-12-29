@@ -582,7 +582,8 @@ To open the secret maps on the Secrets screen, put `g_secretcount<TAB>70` in
 
 ## Drive routes
 
-The first Elite Force's are in `scripts/drives/ef/`; `borg1.drive` plays its first level to the exit.
+The first Elite Force's are in `scripts/drives/ef/`; `opening-mission.drive` plays its first
+three levels to the next mission.
 
 `scripts/drives/ef2/` holds 55 routes at `7f62fbd`: the four training levels, each Enterprise
 visit and every level of missions 1 to 11. Each header says which level to start in, which hooks
