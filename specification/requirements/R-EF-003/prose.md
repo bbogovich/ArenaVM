@@ -20,3 +20,12 @@ chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gon
 game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
 a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
 that a barrel only explodes.
+
+A `func_breakable` is gone when its health is spent (10 where its map gives none) or something sets it off. It sets off
+its targets, does the harm its map gives round it, and throws chunks of its `material`, more and larger the larger it
+is, away from whoever broke it; material 2 gives only sparks. What its spawn flags mean was worked out from how the maps
+use them. Assumed: the flags, the health without a key, and the number, size and speed of the chunks.
+
+A turret's shot is drawn from the images the game's program names for its make: sprites made anew each frame and a tail
+back along its flight. They were read without running it. Assumed: how sizes and brightness that the program picks at
+random spread between frames.
