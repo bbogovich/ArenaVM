@@ -48,6 +48,8 @@ pub struct Door {
     pub fired_shut: bool,
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
+    /// Takes whoever stands on it along, in a game that says so.
+    pub carries: bool,
     /// What a game's own rules for approach and harm add, if it has them.
     pub manner: Option<super::approach::Manner>,
     pub collider: Collider,
@@ -283,6 +285,7 @@ impl Movers {
                         fired_shut: flags & DOOR_FIRED_SHUT != 0,
                         noise: None,
                         requested: false,
+                        carries: false,
                         manner: None,
                         collider,
                     });
@@ -437,7 +440,8 @@ mod tests {
             alone: false,
             fired_shut: false,
             noise: None,
-            requested: false, manner: None,
+            requested: false, carries: false,
+            manner: None,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
         }
     }

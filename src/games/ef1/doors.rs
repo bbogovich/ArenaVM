@@ -92,6 +92,7 @@ fn apply(map: &Bsp, movers: &mut Movers, sets: &Sets) {
         };
         // Only a team joins doors here, never touching.
         door.alone = true;
+        door.carries = true;
         door.fired_shut = master & TOGGLE != 0;
         door.locked = master & CLEARANCE != 0;
         door.noise = door.locked.then(|| DENIED.to_owned());
@@ -256,6 +257,21 @@ mod tests {
         assert_eq!((back.direction, back.travel), (Vec3::Z, 58.));
         let open = lift(&[("spawnflags", "1")]);
         assert_eq!(open.offset(), -Vec3::Z * 234.);
+    }
+
+    /// TC-13 (R-EF-004.C20): a lift is the floor of whoever stands on it, and takes them along.
+    #[test]
+    fn a_lift_is_the_floor_of_whoever_stands_on_it() {
+        let mut map = Bsp::two_boxes();
+        map.entities = vec![door("*1", &[("angle", "-2"), ("targetname", "lift")])];
+        let mut movers = Movers::load(&map).unwrap();
+        apply(&map, &mut movers, &Sets::default());
+        let lift = &movers.doors[0];
+        assert!(lift.carries);
+        let top = vec3((lift.min.x + lift.max.x) * 0.5, (lift.min.y + lift.max.y) * 0.5, lift.max.z);
+        assert!(lift.under(top + Vec3::Z * 0.03, 15.));
+        assert!(!lift.under(top + Vec3::Z * 20., 15.));
+        assert!(!lift.under(top + Vec3::X * 500., 15.));
     }
 
     /// TC-11 (R-EF-004.C17): `delay` is whole seconds, the team's first door's.
