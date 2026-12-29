@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.8
+spec_version: 0.11.9
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -209,6 +209,15 @@ chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gon
 game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
 a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
 that a barrel only explodes.
+
+A `func_breakable` is gone when its health is spent (10 where its map gives none) or something sets it off. It sets off
+its targets, does the harm its map gives round it, and throws chunks of its `material`, more and larger the larger it
+is, away from whoever broke it; material 2 gives only sparks. What its spawn flags mean was worked out from how the maps
+use them. Assumed: the flags, the health without a key, and the number, size and speed of the chunks.
+
+A turret's shot is drawn from the images the game's program names for its make: sprites made anew each frame and a tail
+back along its flight. They were read without running it. Assumed: how sizes and brightness that the program picks at
+random spread between frames.
 
 ---
 
@@ -560,15 +569,19 @@ stops following when told to do something else, and the health of a brush that n
 **Rationale.** Six of the campaign's maps have them (#66, left from #50).
 
 **Verification.** It fails when: a turret stands idle before the player; a switched off or broken one fires; its shots
-pass through the player or the walls; or it can't be broken.
+pass through the player or the walls; it can't be broken; a character stands by while it fires on them; or it
+turns silently or fires with still barrels.
 
 **As built.** A turret turns at its map's speed, 30 degrees a second without one, its arm no further than 60 degrees to
 either side of where the map turns its base and its head no further than 90 up or down. It reaches 512 units unless the
 map says otherwise. It waits a second before its first shot, and returns to rest five seconds after losing its enemy.
 The two makes differ: the Dreadnought's fires two barrels in turn, the Forge's one shot with a small burst. They were
 read from the game's program without running it. Assumed: that a turret aims only at the player and characters, how much
-a Forge shot harms (3), where the muzzle is, and that harm to the base counts as harm to the head. There is no
-explosion picture, barrel animation or sound of the turret moving.
+a Forge shot harms (3), where the muzzle is, and that harm to the base counts as harm to the head.
+
+Characters against a turret that is on see and fight it as they do anyone else; one that is switched off is let be
+(assumed). A turret sounds as it starts and stops turning and, holding an enemy it has no shot at, once a second. The
+Dreadnought's head has barrels that move, in turn, played once for each round; the Forge's has none.
 
 ## Architecture
 
@@ -870,6 +883,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
@@ -878,7 +892,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
-| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
+| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
@@ -921,6 +935,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
@@ -928,7 +943,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
-| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
+| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |

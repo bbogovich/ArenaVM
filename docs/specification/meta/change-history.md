@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.9 | 2026-12-29 | `HOME` | Elite Force's breaking brushes throw pieces, a turret's shot is drawn, turrets sound and move their barrels, and the crew fight them |
 | 0.11.8 | 2026-12-29 | `HOME` | Elite Force's first level plays from its start to its exit, with ladders, followers and what breaks (#45) |
 | 0.11.7 | 2026-12-29 | `HOME` | Elite Force's stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work (#93) |
 | 0.11.6 | 2026-12-29 | `HOME` | As built: the start film before the list of maps, film fades kept (#94) |

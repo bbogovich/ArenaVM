@@ -21,14 +21,14 @@ M-GEN-003 | model | active | 0.3.2 r0 | HOME | Remembered data folder
 R-ALICE-001 | requirements | active | 0.3.2 r0 | HOME | Alice runs on her own game code
 R-EF-001 | requirements | active | 0.10.16 r1 | HOME | An Elite Force app opens on its maps
 R-EF-002 | requirements | active | 0.10.4 r3 | HOME | Every Elite Force map gives the player footing
-R-EF-003 | requirements | active | 0.11.2 r4 | HOME | Elite Force's models draw
+R-EF-003 | requirements | active | 0.11.9 r5 | HOME | Elite Force's models draw
 R-EF-004 | requirements | active | 0.11.7 r14 | HOME | Elite Force's level scripts run
 R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
 R-EF-006 | requirements | active | 0.10.18 r2 | HOME | Elite Force's characters stand where the maps put them
 R-EF-007 | requirements | active | 0.10.19 r3 | HOME | Elite Force's player is equipped
 R-EF-008 | requirements | active | 0.10.18 r1 | HOME | Elite Force's enemies fight
 R-EF-009 | requirements | active | 0.11.8 r1 | HOME | Elite Force's campaign is played through
-R-EF-010 | requirements | active | 0.11.0 r0 | HOME | Elite Force's turrets aim and fire
+R-EF-010 | requirements | active | 0.11.9 r1 | HOME | Elite Force's turrets aim and fire
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable
 R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II gaps are closed
 R-EF2-003 | requirements | active | 0.4.10 r2 | HOME | Elite Force II's menus, controls and settings
