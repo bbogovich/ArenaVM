@@ -34,7 +34,7 @@ mod tests {
     use crate::arena::script::world::Ent;
     use macroquad::prelude::vec3;
 
-    /// TC-2 (R-EF-008.C2): told to go, it stays while the player may see it, by themselves or in a
+    /// TC-4 (R-EF-008.C2): told to go, it stays while the player may see it, by themselves or in a
     /// scene, and then is gone.
     #[test]
     fn one_goes_once_nobody_sees_it() {

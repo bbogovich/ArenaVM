@@ -1,4 +1,4 @@
-//! TC-2 (R-EF-008.C2): places to fight from and to hide at, chosen, taken and left. The slab of
+//! TC-4 (R-EF-008.C2): places to fight from and to hide at, chosen, taken and left. The slab of
 //! the test map, 64 wide at y = 0, is what hides one.
 use super::super::fighters::tests::{fight, go, place, put, someone, state};
 use super::super::fighters::{Fight, Stance};

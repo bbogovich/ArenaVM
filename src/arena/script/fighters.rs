@@ -334,7 +334,8 @@ pub fn report(world: &World, most: usize) -> Vec<String> {
         let state = &e.figure.as_ref()?.state;
         let fights = state.fight.as_ref().map_or(String::new(), |f| {
             let enemy = f.mind.enemy.map_or(String::new(), |enemy| format!(" after #{enemy}{}", if f.mind.sees { ", seen" } else { "" }));
-            format!(" {:?}{enemy}", f.stance)
+            let place = f.cover.as_ref().map_or(String::new(), |c| format!(" {:?}{}", c.doing, c.point.map_or(String::new(), |p| format!(" at place #{p}"))));
+            format!(" {:?}{enemy}{place}", f.stance)
         });
         let clip = |p: &Option<Playing>| p.as_ref().map_or("-".to_owned(), |p| p.clip.clone());
         Some(format!("  #{id} {} {} of {} health {:.0} holds {}{fights} clips {}/{}{}{} {far:.0} away at {:.0}", e.class, state.kind, state.team, state.health, if state.holds.is_empty() { "-" } else { &state.holds }, clip(&state.legs), clip(&state.torso), if state.dead { " dead" } else { "" }, if e.hidden { " hidden" } else { "" }, e.origin))

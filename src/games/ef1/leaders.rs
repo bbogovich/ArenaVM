@@ -62,7 +62,7 @@ mod tests {
     use crate::bsp::Bsp;
     use crate::games::ef1::{characters, icarus::Value};
 
-    /// TC-2 (R-EF-008.C2): a leader is followed while the behaviour says so, in whichever order the
+    /// TC-4 (R-EF-008.C2): a leader is followed while the behaviour says so, in whichever order the
     /// two are told; one that is to go is marked, until told to do something else.
     #[test]
     fn a_leader_is_followed_as_told() {

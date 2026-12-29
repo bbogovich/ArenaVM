@@ -1,4 +1,4 @@
-//! TC-2 (R-EF-008.C2): those after the same one come at them from different sides.
+//! TC-4 (R-EF-008.C2): those after the same one come at them from different sides.
 use super::super::fighters::tests::{arm, fight, go, place as stage, put, someone, state};
 use super::super::fighters::{Attack, Fight, Stance};
 use super::*;
