@@ -25,15 +25,15 @@ Specification .. A requirement is **outdated** when the specification changed it
 |---|---|---|---|---|---|
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (22)
+## Implemented (23)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-EF-001 | An Elite Force app opens on its maps | 0.10.16 | 0.10.16 | 2026-12-29 | #58 |
 | R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
-| R-EF-003 | Elite Force's models draw | 0.11.0 | 0.11.0 | 2026-12-29 | #66 |
-| R-EF-004 | Elite Force's level scripts run | 0.10.21 | 0.10.21 | 2026-12-29 | #84 |
+| R-EF-003 | Elite Force's models draw | 0.11.2 | 0.11.2 | 2026-12-29 | #67 |
+| R-EF-004 | Elite Force's level scripts run | 0.11.4 | 0.11.4 | 2026-12-29 | #88 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.19 | 0.10.19 | 2026-12-29 | #54 |
@@ -45,6 +45,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF2-006 | A character the player kept off its place goes there once they move | 0.9.0 | 0.9.0 | 2026-12-28 | #39 |
 | R-EF2-007 | The player's display shows the radar and marks what the player looks at | 0.10.7 | 0.10.7 | 2026-12-28 | #47 |
 | R-EF2-008 | The game's own screens tell what has happened | 0.10.15 | 0.10.15 | 2026-12-29 | #60 |
+| R-EF2-009 | A climber isn't held by a curved wall | 0.11.3 | 0.11.3 | 2026-12-29 | #85 |
 | R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-29 | #64 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-005 | A game is played from the player's own copy | 0.10.3 | 0.10.3 | 2026-12-29 | #59 |

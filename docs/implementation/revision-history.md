@@ -4,6 +4,8 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #88 | Elite Force's characters go with the lifts, doors and things a script moves that they stand on (R-EF-004). Updated: lifts, compiled level scripts, code map, status |
+| 2026-12-29 | `arenavm` with issue #85 | A climber isn't held between two faces of a curved wall that nearly agree (R-EF2-009). Updated: ladders, collision and movement, testing, code map |
 | 2026-12-29 | `arenavm` with issue #84 | Elite Force's scenes can be skipped: run fast and unheard until the camera is given back (R-EF-004). Updated: scene skipping, drive routes, level scripts, compiled level scripts, status |
 | 2026-12-29 | `arenavm` with issue #42 | Elite Force's characters stand where the maps put them, and scripts bring, direct and remove them (R-EF-006). Added: Elite Force's characters. Updated: compiled level scripts, testing, code map, status |
 | 2026-12-28 | `arenavm` with issue #43 | Elite Force's weapons, items, stations and display (R-EF-007, SCR-EF-01). Added: Elite Force's weapons. Updated: per-game profiles, arsenal, testing, code map |

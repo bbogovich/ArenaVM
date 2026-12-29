@@ -140,6 +140,7 @@ nav:
           - "Fixed-camera levels": implementation/features/fixed-camera-levels.md
           - "Skill levels": implementation/features/skill-levels.md
           - "Scene skipping": implementation/features/scene-skipping.md
+          - "Films": implementation/features/films.md
           - "Drive routes": implementation/features/drive-routes.md
           - "Extractor": implementation/features/extractor.md
           - "Character decisions": implementation/features/decision-rules.md

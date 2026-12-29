@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.1
+spec_version: 0.11.6
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -204,7 +204,11 @@ A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be 
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
 doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
 R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
-where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
+where, that a barrel set off breaks. What breaks throws
+chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gone after two seconds, and shows the
+game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
+a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
+that a barrel only explodes.
 
 ---
 
@@ -264,11 +268,32 @@ the door goes the other way: `forge5`'s lift to `t62` starts open 176 units up. 
 movers still go by their solid parts. Whoever stands on a door or lift is moved with it, unless that would put them inside
 something; before, a lift going up passed through them. Read from the game's library and engine, not seen in the game.
 
+As built (#88), characters stand on a door, lift or script's mover as the player does: those on it as it starts to move are moved
+with it, several at once, the dead with them, and one who walks on or off it joins or leaves. A character the world is in the way of
+is tried straight up or down, and else stays. A door or lift going by itself goes back from a living character it would go into: one
+it couldn't carry up, or one under it as it comes down to open, who is not harmed; one that closes on a character does as before. The
+dead it passes. A mover a script is taking somewhere goes on, and may pass through a character it can't take. That the lift goes back
+from under without harm is assumed.
+
+As built (#70), the 21 films of the game's data are shown where the scripts ask for them, by ArenaVM's own reader of their
+format (Bink, the one version and size range these films have). The larger picture of the two the data has of each is used. The
+game stands still meanwhile, as in the original, and its sounds are silent. Of the two sound tracks `st_04` has, the first is played (assumed).
+Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 seconds are the original's. A fade set just after
+the film in the same step of a script counts for it. How the game plays its films is read from its programs, not seen in the game.
+
+As built (#94), a player's start of the first Elite Force shows `video/eflogo` before the list of maps, as the original does when
+it is given no command to carry out. New Game has no film of its own in the original: it goes to the first map, and `video/intro`
+is asked for by a script of `voy1`, which #70 covers. The fades are the two settings the original keeps for the whole session, so
+they hold over a change of level; that its saved games hold them is assumed. `ARENAVM_FILMS=1` shows the start film in a run that
+would not.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
 shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
-another distance than its model's size asks, or a lift leaves behind whoever stands on it.
+another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
+lift goes on into a living one.
+It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
 
 ---
 
@@ -467,6 +492,26 @@ comes from the game's files and static reading of the original program; MENUS.md
 
 The times and distances of the seeking shot, and how fast and how far the scope closes, are read from the
 game's program. That the seeking shot's sideways step is taken level is assumed.
+
+---
+
+### R-EF2-009 — A climber isn't held by a curved wall
+
+**Requires:** R-GEN-003
+
+**Requirement.** Whoever looks down a ladder and pushes gets down it, and up it likewise.
+
+**Rationale.** The movement keeps a list of the faces a move has met, and leaves out one that repeats a face already on
+it. Two neighbouring faces of a curve can agree to within half a degree: the second was taken for a repeat, though the
+move still went into it, and the body stopped. As the next move began at the same place with the same push, it stopped
+for good. The ladder down in `ent-training1` held about one player in six this way (issue #85), depending on where within a
+unit or so they took hold.
+
+**Example.** On that ladder a player pushing straight at the wall used to be able to hang at some thirty places; pushing another
+way freed them.
+
+**Verification.** A unit test climbs down a curved wall from many heights at several frame rates; the stretch of the
+training level is played over and over; the recorded routes with ladders and Alice's checks still pass.
 
 ---
 
@@ -813,6 +858,11 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
+| 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
+| 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
+| 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
@@ -857,6 +907,11 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
+| 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
+| 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
+| 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |

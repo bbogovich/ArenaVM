@@ -147,6 +147,12 @@ shots among the weapons' projectiles. Its arm and head are drawn as parts of the
 `World::transforms` gives; broken, they are gone. A save keeps whether it is on and where it looks.
 What the first Elite Force's turrets are is in `src/games/ef1/turrets.rs`.
 
+Since issue #67 a fixture may also carry a `Wreck` (`src/arena/script/fx/wreck.rs`): the sound it is
+heard with and what it throws, each a `Scatter` of models or sprites with a count, speed, gravity,
+bounce, life and size. Breaking queues it on `World`, and the next tick makes particles of it: they are
+drawn and capped with the other effects, stop nothing, and go after their life. What each game's things
+give off is the game's to say (`src/games/ef1/wreck.rs`).
+
 ### Where a player can shoot from
 
 `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` (`script::sight_check`, since
@@ -254,6 +260,15 @@ Two more changes to the sweep, both from driving `m4l1a`:
   when the move stays outside the face and approaches it by under 0.001, as well as when it moves
   along or away from it; before, such a move on `m4l1a`'s slightly tilted grate was clipped at
   fraction 0 with a floor normal, and the player stopped dead.
+
+### Two faces that nearly agree
+
+`slide` moves the body up to five times a tick, and turns the move along every face met so far (`constrain`). A face
+whose normal agrees with a listed one to 0.9999 (0.8 degrees) is a repeat and isn't listed again, unless the move still goes
+into it by over 0.001 units a second. Before issue #85 it never was: between two faces of a curve half a degree apart the
+move was turned along the first, went into the second by 1.3 units a second, and all five tries ended where they began.
+With the same push the next tick did the same, so a player on `ent-training1`'s ladder down hung in mid-air
+([ladders](../features/ladders.md)).
 
 ### A round body at a curve's edge
 
@@ -381,6 +396,7 @@ fn ghost_model(assets: &mut Assets, path: &str) -> bool;            // server in
 | A character is held at an opening the player can't pass, or walks through a monster clip | Since `5e4bff7` characters pass player clips and stop at monster clips; is `for_characters` set around the move (`acting::tick_all`)? A brush model of player clip only passes characters since `9c18211`. |
 | The player stops dead on a slightly tilted floor | Fixed in `5e4bff7` (rounding in the hull clip); `ARENAVM_TRACE_FEET` shows `vz 0` and no movement where it happens. |
 | Elite Force II's player stops beside a pipe that isn't in reach | Fixed with issue #37: see [a round body at a curve's edge](#a-round-body-at-a-curves-edge). `ARENAVM_TRACE_FEET` shows where they stand. |
+| A climbing or sliding player hangs in mid-air beside a curve | Fixed with issue #85: see [two faces that nearly agree](#two-faces-that-nearly-agree). `ARENAVM_TRACE_FEET` shows the same feet every frame. |
 | The player is held inside a character | Since `cb55b46`/`31d1730` only moves further in are stopped; walk away from the body's middle. |
 | The player can't stand at a map's start, or falls out | `--arena-walk-check` (83 of 85 maps stand and walk). Known: `m8l1a-drull_ruins2` opens with no room; `m6-deck16_engineering` leaves the player in the air after a short walk. |
 | Plan a route over an area | `--arena-floor-map "map x0 y0 x1 y1 cell ztop"`: each cell the floor's depth below `ztop` in 32-unit steps (`0`–`9`, `a`–`z`), `#` inside something, `.` nothing within 1200 units. Use cells of about 20 units: narrow beams and walkways fall between 50-unit cells (`ent-training3`'s beam walkway shows at 20 and not at 50). |
