@@ -44,6 +44,9 @@ flowchart LR
    under the old name, so older saves still find theirs. `by_skill::arm_turrets` does the same for the level's turrets.
 9. **A shot that goes after someone** has `Round::pursues`: `homing::pursue` turns it toward its shooter's enemy.
 10. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
+11. **The last of a place.** Who a place brings sets off its `npc_target` on falling. The last one it brings
+    carries the place's `closetarget` instead, which is how a level knows that a wave is over
+    (`level/bringing.rs`; R-EF-008.C4; `0x2009c724` in the game's DLL).
 
 ## Where
 
@@ -54,6 +57,7 @@ flowchart LR
 | `src/games/ef1/by_skill.rs` | `harm`, `speed`, `pause`, `winces`, `turns`, `hurry`, `arm_turrets` |
 | `src/arena/script/homing.rs` | `pursue` |
 | `src/games/ef1/level.rs` | what is told, to scripts |
+| `src/games/ef1/level/bringing.rs` | `closetarget` |
 | `src/arena/viewer/saves.rs` | `may_begin_again` |
 
 ## Why

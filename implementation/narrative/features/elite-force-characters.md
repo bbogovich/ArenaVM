@@ -46,6 +46,9 @@ flowchart LR
    sets out from 160 units, stops at 96 and runs from 260. For an enemy in sight it stays and
    fights, unless it is 640 behind. A walk a script asks for comes first, and a behaviour a
    script sets (`BS_*`) ends the following. All of these figures are **assumed**.
+9. **Getting out of the way.** `script/yielding.rs`: one in the squad whom the player walks into steps
+   aside at the player's speed, to the side they are on, else round, so that nobody shuts the player in
+   (R-EF-009.C4). One a script has sent somewhere stays put. How they do it is **assumed**.
 
 ## Where
 
@@ -56,6 +59,7 @@ flowchart LR
 | `src/games/ef1/people.rs` | `Cast`, `kinds`, `census` |
 | `src/games/ef1/level/bringing.rs` | `first`, `Scene::bring`, `look_after` |
 | `src/arena/script/following.rs` | `tick` |
+| `src/arena/script/yielding.rs` | `tick` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `UNTIL_THERE` |
 
 ## Why
