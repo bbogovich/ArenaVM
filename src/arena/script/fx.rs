@@ -9,6 +9,8 @@ use macroquad::prelude::*;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub mod wreck;
+
 #[derive(Default)]
 pub struct Fx {
     /// Definitions with no skeleton of their own (projectiles, explosions), by path.

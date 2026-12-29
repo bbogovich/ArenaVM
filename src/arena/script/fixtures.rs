@@ -44,6 +44,8 @@ pub struct Fixture {
     pub blast: Option<(f32, f32)>,
     /// What is heard as it breaks.
     pub sound: Option<&'static str>,
+    /// What flies off it and shows where it was as it breaks.
+    pub wreck: Option<std::rc::Rc<super::fx::wreck::Wreck>>,
     /// It is a gun that aims and fires (`super::turrets`).
     pub turret: Option<Box<super::turrets::Turret>>,
 }
@@ -140,6 +142,12 @@ impl World {
         if let Some(sound) = fixture.sound {
             self.say_sound(sound.to_owned(), at, false);
         }
+        if let Some(wreck) = fixture.wreck {
+            if let Some(sound) = wreck.sound {
+                self.say_sound(sound.to_owned(), at, false);
+            }
+            self.wrecks.push((at, wreck));
+        }
         if !fixture.goes {
             self.tell_harmed(id, by, true);
         }
@@ -179,6 +187,7 @@ mod tests {
             "post" => Fixture { health: Some(30.), stays_solid: true, ..base },
             "bomb" => Fixture { health: Some(30.), goes: true, blast: Some((100., 200.)), ..base },
             "lamp" => Fixture { used: Use::Swaps, by_hand: true, ..base },
+            "jar" => Fixture { health: Some(30.), sound: Some("crash.wav"), wreck: Some(std::rc::Rc::new(crate::arena::script::fx::wreck::Wreck { sound: Some("shards.wav"), ..Default::default() })), ..base },
             _ => return None,
         })
     }
@@ -216,6 +225,18 @@ mod tests {
         assert_eq!(reach(&web).0, 1.);
         let (far, who) = trace(&web, Some(&solid(&web)), vec3(100., 200., 100.), Vec3::X, 200., usize::MAX);
         assert_eq!((far, who), (84., Some(id(&web, "it"))));
+    }
+
+    #[test]
+    fn what_breaks_leaves_its_wreck_to_be_given_off_once() {
+        let mut w = world(&[("jar", "it", AT)]);
+        let jar = id(&w, "it");
+        w.hurt_at(jar, 40., None, "bullet", None);
+        w.hurt_at(jar, 40., None, "bullet", None);
+        assert_eq!(w.wrecks.len(), 1);
+        assert_eq!((w.wrecks[0].0, w.wrecks[0].1.sound), (vec3(200., 200., 100.), Some("shards.wav")));
+        let heard = w.events.iter().filter(|e| matches!(e, crate::arena::script::world::Event::Sound(s, _) if s.ends_with("shards.wav"))).count();
+        assert_eq!(heard, 1);
     }
 
     /// TC-5 (R-EF-003.C5): broken, it shows its broken version, once, and lets the player by.
