@@ -81,7 +81,8 @@ settings](menus-settings.md).
 
 Since #58 the first Elite Force asks for the skill and plays the maps on it.
 
-**What.** In its list of maps "New Game" is first and starts `borg1`; every row picked there leads to
+**What.** New Game on its [main menu](menus-settings.md) leads to a page of three skills and starts `borg1` (SCR-EF-04). Its
+list of maps, reached from the menu's MAP LIST, still has "New Game" first, and every row picked there leads to
 "Choose the skill" (SCR-EF-02). Three skills, with the names and notes of
 `ext_data/sp_buttontext.dat`. An entity whose spawn flags leave it out on the skill is absent,
 scripts asking for `SET_SKILL` are told it (0, 1 or 2), a level change keeps it, and a save holds it.

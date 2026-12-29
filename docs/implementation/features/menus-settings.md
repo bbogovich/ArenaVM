@@ -1,6 +1,6 @@
 # Menus and settings
 
-Items: R-EF2-003, M-GEN-002.
+Items: R-EF2-003, M-GEN-002, R-EF-009 (the first Elite Force).
 
 ## What
 
@@ -88,3 +88,34 @@ supported. See `docs/games/ef2/MENUS.md` on the `arenavm` branch for the screens
 
 Since `33c204b` the New Game screen's skill level (the setting `skill`, default `1`) is applied:
 [skill levels](skill-levels.md).
+
+## The first Elite Force
+
+Since #97 it opens, after its start film, on its own main menu (SCR-EF-04, SCR-EF-05).
+
+**What.** NEW GAME (then the skill, which starts `borg1`), LOAD GAME, CONFIGURE and EXIT PROGRAM, and
+ArenaVM's MAP LIST, from which Escape comes back. Esc in play opens RESUME GAME, SAVE GAME, LOAD GAME,
+CONFIGURE, MAIN MENU and QUIT GAME over the level. Saves can be deleted after a question. CONFIGURE has
+Invert Mouse, Always Run, Mouse Speed and the controls, a page of movement and one of weapons. Holomatch
+and the game's other pages (video, sound, credits) are left out.
+
+**How.** The original draws these screens in its program, not from interface files, so
+`Rules::built_menus` builds them as the same `Menu` and `Widget` the other games' files are read into,
+from the data's pictures and button texts; the places and colours are read from the data and by static
+reading. `Rules::letters` draws text with the glyph sheets listed in `ext_data/fonts.dat` (three fonts of
+256 entries of x, y and width; the rows are 13, 16 and 25 pixels high, measured from the sheets).
+Everything else is the shared menu system: `main_menu`, `menu_pad`, the list of saves, the controls
+table. The key names on the controls pages are ArenaVM's English.
+
+**Where.** `src/games/ef1/menus.rs` (`menu`, `build`, `SAVES`, `IN_PLAY`), `src/games/ef1/letters.rs`
+(`letters`), `src/games/mod.rs` (`Rules::built_menus`, `Rules::letters`, `Letters`); in the shared code
+a button's end cap (`Widget::lead`), mirrored pictures (a negative size) and the `maps` word of
+`main_menu`.
+
+**How to test.** `cargo test ef1::menus` and `ef1::letters`; `ARENAVM_MENU=<screen>` with `--map borg1
+--frames 90 --capture <file>` shows one screen (`main`, `ingame`, `skill`, `loadgame`, `savegame`,
+`settings`, `movement`, `weapons`). The whole path is driven without `--frames` by `ARENAVM_PRESS`
+(Enter, Down, Right, Escape) with `ARENAVM_BACKGROUND=1`.
+
+Since it has a main menu, a counted run (`--frames`) with no map goes to the first map, as in the other
+games with one (before, it showed the list of maps).

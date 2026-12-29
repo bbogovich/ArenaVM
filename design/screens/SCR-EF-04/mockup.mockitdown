@@ -1,0 +1,15 @@
+// The main menu, 640 by 480
+ZStack(alignment: .topLeading) {
+  Color.black.frame(width: 640, height: 480)
+  Text("ELITE FORCE : MAIN MENU").font(.title).foregroundStyle(.orange).offset(x: 240, y: 20).id("E1")
+  Group {
+    Text("NEW GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 62)
+    Text("LOAD GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 86)
+    Text("CONFIGURE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 109)
+    Text("EXIT PROGRAM").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 109)
+  }.id("E2")
+  Text("MAP LIST").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 86).id("E5")
+  Rectangle().fill(.orange).frame(width: 47, height: 186).offset(x: 30, y: 203).id("E3")
+  RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.31, green: 0.27, blue: 0.38), lineWidth: 16).frame(width: 366, height: 208).offset(x: 104, y: 192)
+  Text("map of the galaxy").foregroundStyle(.secondary).frame(width: 256, height: 208).border(.gray).offset(x: 168, y: 192).id("E4")
+}

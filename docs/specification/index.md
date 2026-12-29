@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.12
+spec_version: 0.11.13
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -918,6 +918,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |
 | 0.11.12 | 2026-12-29 | as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6) |
 | 0.11.11 | 2026-12-29 | New R-EF2-011: What breaks apart bursts where it is seen |
 | 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
@@ -973,6 +974,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.12 | 2026-12-29 | as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6) |
 | 0.11.11 | 2026-12-29 | New R-EF2-011: What breaks apart bursts where it is seen |
 | 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |

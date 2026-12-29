@@ -2,14 +2,15 @@
 id: SCR-EF-02
 title: Choose the skill
 status: active
-version: 0.1.9
-rev: 0
+version: 0.1.15
+rev: 1
 maturity: stub
 area: EF
 serves: [F-EF-1]
 reverse_engineered: true
-hash: 7916f9da7dde
+hash: bb45b682fda3
 pins: [definition@0.6.1]
+refs: [SCR-GEN-01, SCR-GEN-02]
 ---
 
 E1: heading | fixed | "Choose the skill"

@@ -2,12 +2,12 @@
 id: R-EF-009
 title: Elite Force's campaign is played through
 status: active
-version: 0.11.8
-rev: 1
+version: 0.11.13
+rev: 2
 page: HOME
 slot: requirements
 order: 120
-hash: 227d444a286f
+hash: 5bb12d1d3d13
 source: [F-EF-2]
 requires: [R-EF-004, R-EF-008]
 reverse_engineered: true

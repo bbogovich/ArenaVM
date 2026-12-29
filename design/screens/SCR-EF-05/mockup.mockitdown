@@ -1,0 +1,46 @@
+// Load game, and settings, 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("LOAD GAME").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20).id("E1")
+    VStack(alignment: .leading, spacing: 4) {
+      Text("save002").foregroundStyle(.yellow)
+      Text("save001").foregroundStyle(.white)
+      Text("quick").foregroundStyle(.white)
+    }.offset(x: 60, y: 110).id("E2")
+    Group {
+      Text("LOAD").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 430)
+      Text("DELETE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 430)
+      Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+    }.id("E3")
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CONFIGURE").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20)
+    VStack(alignment: .leading, spacing: 10) {
+      Text("INVERT MOUSE  [ ]")
+      Text("ALWAYS RUN  [x]")
+      Text("MOUSE SPEED  ----o-----")
+      Text("CONTROLS")
+    }.foregroundStyle(.white).offset(x: 200, y: 140).id("E4")
+      Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+  // Delete, then the keys (movement; the weapons page is the same with its own rows)
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("DELETE SAVED GAME?").foregroundStyle(.orange).offset(x: 240, y: 200)
+    Text("YES").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 300)
+    Text("NO").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 381, y: 300)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CONTROLS").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20)
+    VStack(alignment: .leading, spacing: 2) {
+      Text("COMMAND    PRIMARY    ALTERNATE    CONTROLLER")
+      Text("FORWARD    W    UP    PAD LS UP")
+      Text("JUMP    SPACE    ---    PAD A")
+    }.font(.caption).foregroundStyle(.yellow).offset(x: 60, y: 80).id("E5")
+    Text("WEAPONS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 430).id("E6")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+}
