@@ -1,6 +1,7 @@
 //! How characters come into a level. One without a name is there from the start; one with a name is
 //! where such characters come from, and each time it is set off brings one, called by its
-//! `npc_targetname`, until its `count` is used up.
+//! `npc_targetname`, until its `count` is used up; the last one of them sets off what the place's
+//! `closetarget` names when it falls.
 //!
 //! One with spawn flag 2048 comes only unseen: a second after it is asked for, and every second
 //! after, until the player is neither within 128 units of the place nor facing it with nothing
@@ -115,17 +116,32 @@ impl Scene<'_> {
                 return;
             }
             let count = number(self.world, id, "count").unwrap_or(1.);
+            let last = count >= 0. && count <= 1.;
             if count >= 0. {
                 self.world.ents[id].put_key("count", &(count - 1.).to_string());
-                self.world.ents[id].removed = count <= 1.;
             }
             let who = self.new_from(id);
             stand(self.world, self.assets, self.level, who, true);
+            if last {
+                self.used_up(id, who);
+            }
             who
         };
         if let Some(script) = named(self.world, who, "spawnscript") {
             self.start(machine, who, &script);
         }
+    }
+
+    /// A place that has brought its last fires its `target`, and its last sets off its
+    /// `closetarget` in place of its own `npc_target` (`efgamex86.dll` `0x2009c724`).
+    fn used_up(&mut self, id: usize, last: usize) {
+        if let Some(name) = named(self.world, id, "target") {
+            self.world.fire_named(&name.to_ascii_lowercase(), Some(id));
+        }
+        if let Some(name) = named(self.world, id, "closetarget") {
+            self.world.ents[last].put_key("target", &name);
+        }
+        self.world.ents[id].removed = true;
     }
 
     /// Another entity like this one, called what those it brings are.
