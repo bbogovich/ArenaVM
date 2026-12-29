@@ -53,6 +53,7 @@ impl Game {
         // `ARENAVM_LOAD=<save>` starts from a saved game (`auto`, `quick`, a slot), for checks.
         let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()).ok());
         let mut hooks = Presses::from_env();
+        let Some(film_frames) = super::startfilm::show(&mut assets, &mut audio, &mut hooks, &args, loaded.is_some()).await? else { return Ok(None) };
         let index = match chosen {
             _ if loaded.is_some() => {
                 let (index, save) = loaded.expect("checked");
@@ -124,7 +125,7 @@ impl Game {
             camera,
             flying,
             time: 0.,
-            frames_drawn: 0,
+            frames_drawn: film_frames,
             status: String::new(),
             notice: None,
             developer: false,

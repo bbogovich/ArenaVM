@@ -330,8 +330,11 @@ comes from black, a second long on its first picture and unheard (`0x4037b5`), a
 They count as they stand when the frame's commands are done, so one set just after the film is asked for counts too (`forge5`).
 A key skips a film once 1.2 s have passed (`0x4035c0`); in ArenaVM it is Esc or a controller's Start. A film that can't be read
 is passed over. The 42 films are Bink (`BIKi`), 512 by 384 at 15 pictures a second, with half-size copies (`_lo`) that ArenaVM
-doesn't use. `st_04` has two sound tracks; the first is played (**assumed**). The fades aren't kept over a level change or in a
-save, as the original's are. The film before the main menu (`eflogo`) isn't shown.
+doesn't use. `st_04` has two sound tracks; the first is played (**assumed**). The fades hold until a script asks otherwise, over a
+level change and in a save (the original keeps them in `cl_VidFadeUp` and `cl_VidFadeDown`; that its saves hold them is
+**assumed**). `video/eflogo` is shown as a player starts the game, before the list of maps, as the original adds `cinematic eflogo`
+when started with no command (`0x412d71`); `ARENAVM_FILMS=1` shows it in a checked run. New Game plays no film (it loads the first
+map, `0x40015e0d` in `efuix86.dll`); `video/intro` is asked for by the script `voy1/intro2`.
 
 Not done, each printed once when a script asks for it: console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.
