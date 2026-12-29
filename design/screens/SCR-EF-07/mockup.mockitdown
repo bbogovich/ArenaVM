@@ -1,0 +1,26 @@
+// The groups (S1), then one section (S2); 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CREDITS").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("RAVEN SOFTWARE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 150).id("E2")
+    Text("ACTIVISION").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 190)
+    Text("ADDITIONAL CREDITS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 230)
+    Text("VOICE TALENTS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 270)
+    Text("SPECIAL THANKS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 310)
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 440)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("RAVEN SOFTWARE").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("SECTION TITLE").foregroundStyle(.orange).offset(x: 40, y: 52).id("E3")
+    VStack(alignment: .leading, spacing: 0) {
+      Text("First Name            What they did")
+      Text("Second Name           What they did")
+      Text("Third Name            What they did")
+    }.font(.caption).foregroundStyle(.white).offset(x: 40, y: 76).id("E4")
+    Text("PREVIOUS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 440).id("E5")
+    Text("NEXT").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 440)
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 440)
+  }
+}

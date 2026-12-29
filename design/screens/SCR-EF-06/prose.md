@@ -1,0 +1,1 @@
+The video and sound pages of the first Elite Force's menu. The original offers many more settings (brightness, voice volume, detail); ArenaVM has nothing that obeys them, so they are left out. The settings are the ones the other games' menus change, kept in the same files. Where the pages put things is assumed.
