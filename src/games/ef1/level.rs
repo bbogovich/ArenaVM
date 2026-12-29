@@ -465,6 +465,9 @@ impl Scene<'_> {
             return;
         }
         if self.to_come(id) {
+            if self.world.ents[id].name.is_empty() {
+                return; // It comes by itself, and until then nobody has its name.
+            }
             if delay > 0. {
                 self.level.kept.later.push((self.world.time + delay, Later::Character(id)));
             } else {

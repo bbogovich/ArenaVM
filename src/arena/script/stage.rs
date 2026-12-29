@@ -82,6 +82,10 @@ impl World {
         self.ents[id].activator = Some(activator);
         self.fire(id);
     }
+    /// Let targets find this one by another name than its own as well.
+    pub fn also_called(&mut self, id: usize, name: &str) {
+        self.by_name.entry(name.to_ascii_lowercase()).or_default().push(id);
+    }
     pub fn named(&self, name: &str) -> Vec<usize> {
         if name.is_empty() { Vec::new() } else { self.all_named(name) }
     }

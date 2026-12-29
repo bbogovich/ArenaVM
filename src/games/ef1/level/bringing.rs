@@ -33,6 +33,9 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
 /// Before the level begins: those who are there from the start.
 pub(super) fn first(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
     if world.ents[id].name.is_empty() {
+        if let Some(name) = named(world, id, "npc_targetname") {
+            world.also_called(id, &name);
+        }
         match number(world, id, "delay").filter(|d| *d > 0.) {
             Some(delay) => level.kept.later.push((delay, Later::Character(id))),
             None => {

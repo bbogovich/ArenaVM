@@ -88,3 +88,29 @@ fn the_crew_beside_the_player_shoot_the_enemy() {
     fight(&mut play, 10.);
     assert!(health(&play, one) < before || play.world.ents[one].figure.as_ref().is_some_and(|f| f.state.dead));
 }
+
+/// C1: what targets those who are there from the start by their `npc_targetname` rouses them, and one
+/// yet to come by itself isn't brought by it. After a load too.
+#[test]
+fn a_trigger_rouses_those_there_from_the_start() {
+    let mut one = BORG.to_vec();
+    one.push(("usescript", "anger"));
+    let mut later = one.clone();
+    later.push(("delay", "50"));
+    let entities = [START, &one, &later];
+    let mut first = play("roused", &entities);
+    first.go(0.1);
+    let people = |play: &Play| play.world.ents.iter().filter(|e| e.figure.is_some()).count();
+    let said = |play: &mut Play| {
+        play.world.centerprint = None;
+        play.world.fire_named("one", None);
+        play.go(0.1);
+        play.world.centerprint.take().map(|p| p.0)
+    };
+    assert_eq!(said(&mut first).as_deref(), Some("angry"));
+    assert_eq!(people(&first), 1);
+    let kept = serde_json::to_string(&savestate::capture(&first.world, None, "m", first.feet, 0., 0., Vec::new())).unwrap();
+    let mut back = play("roused-back", &entities);
+    savestate::apply(&serde_json::from_str(&kept).unwrap(), &mut back.world, None, &mut back.assets);
+    assert_eq!(said(&mut back).as_deref(), Some("angry"));
+}
