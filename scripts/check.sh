@@ -130,6 +130,15 @@ if [ -n "$ef1" ]; then
     # Every map gives footing where it begins (docs/games/ef/README.md).
     start ef1-walk "^104 of 104 maps" --data "$ef1" --arena-walk-check
     start ef1-saves "" --data "$ef1" --arena-save-check
+    # The campaign's levels follow one another to the last (R-EF-009).
+    names="$names ef1-order"
+    (
+        echo 1 > "$logs/ef1-order.rc"
+        if { python3 -B -m unittest discover -s tools -p test_ef_level_order.py \
+            && python3 -B tools/ef_level_order.py "$ef1"; } > "$logs/ef1-order.log" 2>&1; then
+            echo 0 > "$logs/ef1-order.rc"
+        fi
+    ) &
 else
     echo "Elite Force data not found (ARENAVM_EF1); its checks skipped"
 fi

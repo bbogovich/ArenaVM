@@ -1,0 +1,330 @@
+# Elite Force's opening mission from New Game's first level to the next mission: borg1, borg2 and the
+# holodeck, whose last scene loads voy1 (R-EF-009.C2, C3, C4, C6).
+# ARENAVM_DRIVE=@scripts/drives/ef/opening-mission.drive and ARENAVM_AIM=1 with Elite Force's data and
+# --map borg1; 70,000 frames are enough. borg1's opening scene and the holodeck's last one are skipped. The
+# player can die. The infinity modulator is taken in borg1; ammunition is filled up at the walls, as the Borg
+# adapt to every other weapon.
+level borg1
+skip
+free 200
+go 0 -336
+go -64 -208
+go -96 -176
+fire 1.5 at -181 -160 48
+wait 2
+wary 10
+go -160 -32
+go -356 -28
+go -600 -28
+go -632 388
+go -568 548
+wait 10
+go -216 560
+wary 10
+go -140 560
+fire 1.5 at -182 672 128
+wait 2
+go -120 464
+go -120 400
+go 0 330
+go 128 426
+go 256 394
+go 512 394
+go 544 426
+go 540 560
+fire 1.5 at 453 592 96
+go 560 700
+go 496 796
+go 400 796
+wait 3
+face 370 880 180
+wait 1
+go 228 928
+go 228 1024
+go 228 1088
+face 290 1088 230
+wait 1
+face 100 1088 250
+wait 1
+wary 10
+go 496 796
+go 560 700
+go 540 600
+go 480 566 jump
+go 430 566
+go 400 550
+climb 376 590 297
+go 376 640
+go 376 780
+go 376 890
+go 380 1040
+go 380 1100
+go 290 1088
+wait 1
+go 200 1088
+wait 2
+fire 2 at 136 1088 270
+wait 3
+go 96 1088
+wait 3
+wary 10
+weapon 1
+go -20 1088
+go -60 1040
+go -98 1052
+wait 0.5
+go -95 1060
+wait 0.5
+go -100 1024
+go -204 1024
+wary 250
+wait 1
+go -192 1118
+wait 1
+face -100 1120 -90
+use
+wait 1
+face -100 1120 -90
+use
+wait 3
+wary 0
+go -204 1110
+go -204 1024
+go -150 980
+go -128 880
+go -230 870
+go -245 850
+face -245 817 -84
+hold 8
+wary 400
+go -128 870
+go -128 780
+go -60 720
+go 100 712
+go 170 740
+go 240 800
+go 290 900
+go 300 1000
+go 300 1120
+go 420 1120
+go 512 1120
+go 512 1290
+wary 600
+wait 6
+go 900 1728
+go 970 1728
+face 1012 1728 -110
+use
+wait 6
+go 860 1728
+go 700 1728
+go 610 1728
+wait 2
+face 553 1728 -256
+hold 8
+go 640 1800
+go 600 1830
+go 512 1900
+fire 3 at 512 1958 -280
+go 512 1930
+go 512 2020 crouch
+go 512 2050
+go 400 2050
+go 190 2050
+go 190 1980
+go 200 1860
+go 200 1800
+go 200 1728
+go 318 1728
+wary 0
+go 340 1728
+fire 1 at 474 1727 -334
+wait 10
+wary 600
+go 200 1728
+go 200 1860
+go 200 1900
+climb 200 1930 -300
+go 190 1980
+go 190 2050
+go 500 2050
+go 512 2020 crouch
+go 512 1930 crouch
+go 512 1880
+go 600 1830
+go 610 1728
+face 553 1728 -256
+hold 8
+go 700 1728
+go 860 1728
+go 970 1728
+face 1012 1728 -270
+use
+wait 6
+go 900 1728
+go 700 1728
+go 620 1820
+go 520 1900
+go 512 1990
+go 512 2140
+go 640 2150
+go 688 2140
+face 688 2100 -96
+use
+wait 3
+go 730 2180
+go 800 2190
+go 872 2190
+level borg2
+free 60
+report
+go -376 211
+face -325 211 47
+hold 8
+go -390 40
+go -261 14
+face -261 63 47
+hold 8
+weapon 3
+wary 1000
+go -100 -20
+go 120 -20
+go 200 -20
+go 290 60
+go 300 380
+wait 8
+fire 1.5 at 564 452 64
+wait 3
+go 500 460
+go 540 480
+go 560 520
+go 640 520
+wary 1000
+go 736 288
+go 860 250
+go 940 250
+go 940 380
+wait 4
+go 940 380
+face 988 384 72
+use
+wait 3
+go 1180 384
+wait 4
+go 1096 200
+wait 3
+wary 0
+go 1016 200
+go 1016 120
+go 1040 64
+go 1010 0
+wait 12
+go 980 36
+until *97 944 36 0 12
+until *97 944 36 150 12
+leap 937 38
+wait 1
+until *97 944 36 545 12
+leap 1010 0
+weapon 1
+wary 1000
+go 1050 40
+go 1050 150
+go 1010 262
+go 902 275
+face 902 241 606
+hold 8
+weapon 3
+go 1010 262
+go 1050 150
+go 1050 40
+go 1080 -24
+go 1160 -100
+go 1220 -170
+go 1250 -250
+go 1220 -340
+go 1160 -410
+go 1060 -470
+wary 0
+go 980 -536
+until *96 944 -534 810 14
+until *96 944 -534 560 14
+leap 937 -534
+until *96 944 -534 180 14
+leap 1010 -500
+wary 1000
+go 1056 -560
+go 1056 -620
+wait 2
+go 1080 -760
+fire 1.5 at 1131 -880 232
+wait 3
+go 1000 -960
+go 900 -1040
+go 810 -1010
+until *50 792 -936 184 6
+go 780 -880
+wait 4
+go 680 -900
+go 620 -1050
+go 672 -1130
+face 672 -1200 60
+use
+wait 3
+go 500 -1300
+go 340 -1304
+wait 1
+until *47 392 -1336 184 6
+go 450 -1310
+go 480 -1380
+go 530 -1448
+wait 3
+go 640 -1560
+go 760 -1704
+fire 1.5 at 828 -1692 244
+wait 3
+go 780 -1760
+go 768 -1900
+wary 0
+go 690 -1890
+go 718 -1924
+until *52 768 -1984 104 8
+go 768 -1984
+until *52 768 -1984 272 4
+wary 1000
+go 860 -1984
+go 960 -1984
+wait 4
+go 1200 -1984
+wait 3
+go 1380 -1984
+go 1456 -1984
+wary 0
+until *55 1492 -2040 200 8
+go 1424 -1840
+go 1424 -1774
+go 1440 -1700
+go 1600 -1690
+go 1728 -1676
+level holodeck
+free 60
+report
+wary 1000
+go 440 -822
+go 520 -822
+wait 14
+go 700 -900
+fire 1.5 at 878 -1166 202
+wait 4
+go 784 -790
+face 784 -600 200
+use
+wait 5
+skip
+wait 5
+free 200
+fire 3 at 784 -718 180
+wait 5
+level voy1
+free 200
+report
