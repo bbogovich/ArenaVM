@@ -5,7 +5,8 @@
 //! `ARENAVM_SURVEY=<data folder> ARENAVM_SURVEY_OUT=<file> cargo test --release survey_of_scripts -- --ignored`
 //!
 //! `ARENAVM_SURVEY_MAPS` names some of the maps only, `ARENAVM_SURVEY_SEED` another roll of the dice, and
-//! `ARENAVM_SURVEY_SAVES` has the level saved and read back every so many seconds.
+//! `ARENAVM_SURVEY_SAVES` has the level saved and read back every so many seconds. `ARENAVM_SURVEY_APART` gives the
+//! seconds between one trigger and the next, for scenes that would otherwise cut into each other.
 use super::*;
 use crate::arena::script::{acting, savestate, start_level};
 use crate::bsp::Bsp;
@@ -46,7 +47,7 @@ fn collect(world: &World, found: &mut Found) {
     }
 }
 
-fn survey(assets: &mut Assets, name: &str, seed: u64, saves: Option<f32>, out: &mut impl Write) {
+fn survey(assets: &mut Assets, name: &str, seed: u64, (saves, apart): (Option<f32>, f32), out: &mut impl Write) {
     macroquad::rand::srand(seed);
     RUN.with(|run| run.borrow_mut().clear());
     let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp")).unwrap()).unwrap();
@@ -57,10 +58,10 @@ fn survey(assets: &mut Assets, name: &str, seed: u64, saves: Option<f32>, out: &
         .filter(|&id| !world.ents[id].removed && (world.ents[id].class.starts_with("trigger_") && !world.ents[id].class.contains("hurt") || world.ents[id].class == "target_scriptrunner"))
         .collect();
     let (mut next, mut found) = (0, Found::new());
-    let end = 5. + APART * triggers.len() as f32 + AFTER;
+    let end = 5. + apart * triggers.len() as f32 + AFTER;
     let mut saved = saves;
     while world.time < end {
-        if world.time >= 5. + APART * next as f32 && next < triggers.len() {
+        if world.time >= 5. + apart * next as f32 && next < triggers.len() {
             let player = world.player;
             world.set_off_by(triggers[next], player);
             next += 1;
@@ -111,10 +112,11 @@ fn survey_of_scripts() {
     let wanted = var("ARENAVM_SURVEY_MAPS");
     let seed = var("ARENAVM_SURVEY_SEED").and_then(|s| s.parse().ok()).unwrap_or(1);
     let saves = var("ARENAVM_SURVEY_SAVES").and_then(|s| s.parse().ok());
+    let apart = var("ARENAVM_SURVEY_APART").and_then(|s| s.parse().ok()).unwrap_or(APART);
     for name in crate::arena::maps(&assets) {
         if wanted.as_ref().is_none_or(|w| w.split(',').any(|w| w.eq_ignore_ascii_case(&name))) {
             let began = std::time::Instant::now();
-            survey(&mut assets, &name, seed, saves, &mut out);
+            survey(&mut assets, &name, seed, (saves, apart), &mut out);
             eprintln!("{name} {:.0} s", began.elapsed().as_secs_f32());
         }
     }
