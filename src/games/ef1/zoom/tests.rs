@@ -1,4 +1,4 @@
-//! TC-8 (R-EF-007): the scope.
+//! TC-4 (R-EF-007): the scope.
 use super::*;
 use crate::arena::script::arms::ZoomStage;
 use crate::arena::script::world::{Ent, Event};
@@ -84,6 +84,9 @@ fn the_scope_is_drawn_only_while_zoomed() {
     let mask = &out[0];
     assert_eq!((mask.image.as_str(), mask.x, mask.y, mask.w, mask.h), ("gfx/misc/zoom_mask2.tga", 0., 0., 640., 480.));
     assert!(out.iter().filter(|p| p.image.contains("zoom_ctrl")).count() == 4);
+    // The display's own bars leave the mirrored pieces in.
+    let whole = crate::games::ef1::display::pictures(&w);
+    assert_eq!(whole.iter().filter(|p| p.image.contains("zoom_")).count(), 9);
     // The marks draw together as it closes in.
     let high = |out: &[Picture]| out.iter().filter(|p| p.image.ends_with("weapon_box")).map(|p| p.y).fold(480., f32::min);
     let before = high(&out);

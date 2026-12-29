@@ -8,6 +8,7 @@ pub mod figures;
 pub mod fixtures;
 pub mod flare;
 pub mod fx;
+pub mod homing;
 pub mod ground;
 pub mod lights;
 pub mod noise;

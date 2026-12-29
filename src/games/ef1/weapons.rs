@@ -5,6 +5,7 @@
 use super::items;
 use crate::arena::script::arms::Moment;
 use crate::arena::script::arsenal::{self, Bounces, Mode, PlayerWeapon, Round};
+use crate::arena::script::homing::Homing;
 use crate::arena::script::fx;
 use crate::arena::script::lang::Value;
 use crate::arena::script::world::{sound_path, Event, World};
@@ -155,7 +156,7 @@ fn ways(name: &str) -> [Way; 2] {
         "dreadnought" => [ray(13., 0.), Way::Missile(straight(1280., 60., 0.5))],
         "quantum_burst" => [
             Way::Missile(Round { splash: 64., radius: 128., ..straight(900., 100., 6.) }),
-            Way::Missile(Round { splash: 100., radius: 128., ..straight(500., 125., 10.) }),
+            Way::Missile(Round { splash: 100., radius: 128., homing: Some(SEEKING), ..straight(500., 125., 10.) }),
         ],
         // Not found in the program; assumed.
         "proton_gun" => [ray(20., 0.), ray(20., 0.)],
@@ -163,6 +164,9 @@ fn ways(name: &str) -> [Way; 2] {
         _ => [Way::Nothing, Way::Nothing],
     }
 }
+
+/// How the quantum burst's second shot looks for someone: the program's times and distances.
+const SEEKING: Homing = Homing { first: 0.1, every: 0.2, ahead: 1024., aside: 102.4, lost: 1. };
 
 /// The two smaller shots beside a stasis weapon's first: how far round each goes, and its key.
 const SIDE_SHOTS: [f32; 2] = [5., -5.];

@@ -49,9 +49,8 @@ fn figure(out: &mut Vec<Picture>, value: i32, x: f32, y: f32, small: bool, colou
 /// A bar from `x`, `length` long when full: the lit part and the rest.
 fn bar(out: &mut Vec<Picture>, (x, y, length, h): (f32, f32, f32, f32), part: f32, lit: Color, dark: Color) {
     let w = (part.clamp(0., 1.) * length).round();
-    out.push(piece("", x, y, w, h, lit));
-    out.push(piece("", x + w, y, length - w, h, dark));
-    out.retain(|p| p.w > 0.);
+    // Only its own empty part is left out: the scope's mirrored pictures have a negative width.
+    out.extend([piece("", x, y, w, h, lit), piece("", x + w, y, length - w, h, dark)].into_iter().filter(|p| p.w > 0.));
 }
 
 pub fn pictures(world: &World) -> Vec<Picture> {

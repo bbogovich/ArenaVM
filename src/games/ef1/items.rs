@@ -263,7 +263,8 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
             let at = e.origin;
             if station == Station::Crystal {
                 let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, skill(world))), |n| n as i32);
-                if left > 0 && touching(feet, at, min, max) {
+                // The station is solid: the player stops at its side, or stands on it.
+                if left > 0 && touching(feet, at, min - Vec3::ONE, max + Vec3::ONE) {
                     let got = add_ammo(world, tables, 2, left);
                     if got > 0 {
                         set(&mut world.ents[id], LEFT, (left - got) as f32);

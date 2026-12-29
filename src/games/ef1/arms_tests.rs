@@ -208,7 +208,7 @@ fn stations_give_until_they_are_empty_or_the_player_is_full() {
     assert!(matches!(&w.events[..], [Event::Sound(s, _)] if s == EMPTY_SOUND));
 }
 
-/// TC-9 (R-EF-007.C5): a station with a used-up model shows it once it has nothing left.
+/// TC-5 (R-EF-007): a station with a used-up model shows it once it has nothing left.
 #[test]
 fn an_emptied_station_shows_that_it_is() {
     let (mut w, mut a) = world();
@@ -218,6 +218,11 @@ fn an_emptied_station_shows_that_it_is() {
     step(&mut w, &mut a, false, 0.05);
     assert_eq!([ammo, forge].map(|i| w.ents[i].version), [Version::Whole; 2]);
     assert_eq!(w.ents[crystals].version, Version::Used, "its crystals were taken by touch");
+    // It is solid, so the player only ever comes up to its side: that is touching it.
+    let beside = place(&mut w, "misc_model_dn_crystal_station", vec3(15. + 12.03, 0., 24.), "count=6");
+    w.arsenal.ammo.insert("alien".into(), 0);
+    step(&mut w, &mut a, false, 0.05);
+    assert_eq!(w.ents[beside].version, Version::Used);
     step(&mut w, &mut a, true, 0.05);
     for _ in 0..10 {
         step(&mut w, &mut a, false, 0.05);

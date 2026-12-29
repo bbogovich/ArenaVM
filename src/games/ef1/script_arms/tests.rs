@@ -1,4 +1,4 @@
-//! TC-7 (R-EF-007): a level script's `SET_ARMOR` and `SET_WEAPON` for the player.
+//! TC-3 (R-EF-007): a level script's `SET_ARMOR` and `SET_WEAPON` for the player.
 use super::*;
 use crate::games::ef1::{weapons, RULES};
 
