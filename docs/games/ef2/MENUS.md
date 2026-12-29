@@ -43,7 +43,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Multiplayer | `mp_*.urc`, `dm_scoreboard.urc` | Not supported |
 
 The frame round a thing the player looks at (`hud/identification`) isn't a screen file: ArenaVM draws it, with the thing's
-description from the game's database while the tricorder is in hand.
+description from the game's database: longer while the tricorder's fire is held on it.
 
 ## Commands the screens send
 
