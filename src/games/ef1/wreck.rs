@@ -38,7 +38,7 @@ fn own_piece(e: &Keys) -> Option<String> {
 /// Chunks thrown up and about, to fall and bounce for two seconds. `size` is half the thing's box,
 /// which sets how big they are (assumed: the game's rule wasn't worked out).
 fn chunks(e: &Keys, models: Vec<String>, size: f32, speed: f32, count: (u32, u32)) -> Scatter {
-    let base = (size / 50.).clamp(0.1, 0.4);
+    let base = (size / 50.).clamp(0.25, 1.0);
     Scatter {
         own: own_piece(e),
         models,
