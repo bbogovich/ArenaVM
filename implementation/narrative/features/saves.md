@@ -131,7 +131,7 @@ became current as the mouse passed over it, which would have changed the choice 
 
 | Test | Expect |
 |---|---|
-| `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (84 levels on 2026-12-28), exit code 0. Each difference is named, and any makes it exit 1 and fail the gate ([testing](../testing.md)) |
+| `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (84 levels of Elite Force II on 2026-12-28, 104 of the first on 2026-12-29), exit code 0. Each difference is named, and any makes it exit 1 and fail the gate ([testing](../testing.md)) |
 | Unit tests `a_character_the_level_already_has_keeps_its_size_and_what_it_was_told`, `a_thing_keeps_what_play_gave_it`, `cameras_go_on_along_their_paths`, `what_a_load_loses_is_named`, `a_save_without_the_newer_fields_still_loads` (R-GEN-004) | Pass |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Unit tests in `src/arena/rows.rs` (eight: moving, scrolling, the wheel, a click, a double click, the screen's button, agreeing to a deletion, an empty list) | Pass |

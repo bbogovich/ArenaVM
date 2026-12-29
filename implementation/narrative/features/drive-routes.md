@@ -15,6 +15,9 @@ which hooks to run it with and, where measured, how often a player who can die g
 ([the table](../implementation-status.md#levels-that-reach-their-exit-without-hands)). The
 campaign hasn't been played in one go. No route is in the gate.
 
+The first Elite Force's routes are in `scripts/drives/ef/`. `borg1.drive` plays its first level from New
+Game's start to the exit into borg2 without a teleport (#45); the others show one thing each.
+
 Since `0.9.6` the drive also plays the way a player fights: it dodges (`dodge`), stops to shoot
 what has a clear line to it (`wary`), shoots named things until they are gone (`shoot`, `fell`),
 holds fire for a moment when an enemy appears, changes a dry gun, steps over to a console when
@@ -169,6 +172,7 @@ flowchart LR
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
 | `src/arena/script/ground.rs` | The search over the ground that plans a way when the path nodes don't lead |
 | `scripts/drives/ef2/` | One `.drive` file a level or Enterprise visit; each header says how to run it |
+| `scripts/drives/ef/` | The first Elite Force: `borg1.drive` plays a level through, the others show one thing (fights, turrets, items, what breaks) |
 
 ## Why
 
@@ -398,6 +402,7 @@ flowchart LR
 
 | Test | Expect |
 |---|---|
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef/borg1.drive arenavm --data <Elite Force's BaseEF> --map borg1 --frames 40000` | No teleport and no step given up; the I-MOD is taken and `obj_reclaim_imod` done; the level changes to `borg2`, where health, weapons and ammunition are still the player's |
 | `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | No teleports and no step given up; every lesson's objective shown and done, `crouchjumpt1` included; the level changes to `ent-training2` (about 115 s in `425d449`'s run) |
 | The same with `ent-training2` | No teleports; every objective done; the level changes to `ent-training3` (at 75 s) |
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |

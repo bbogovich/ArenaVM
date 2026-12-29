@@ -258,6 +258,7 @@ are from each module's own header comment.
 | `tools/check_names.py`, `tools/test_check_names.py` | The gate's check that shared code names no one game's data, and its tests ([testing](testing.md#no-name-of-one-games-data)) |
 | `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
+| `scripts/drives/ef/` | The first Elite Force's: `borg1.drive` plays a level through, the others show one thing each |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py`, `tools/test_build_bundle.py` | ArenaVM app builder, and its test with a stand-in engine, run in the gate ([packaging](build/packaging.md)) |
