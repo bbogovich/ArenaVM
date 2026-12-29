@@ -3,8 +3,8 @@ requirement: R-GEN-003
 title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
-date: 2026-12-28
-issue: 21
+date: 2026-12-29
+issue: 22
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 21
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-29 | partial | #22 | The arrival scene the three towers repeated moved into levels/tower_arrival.rs without a change of behaviour: the tower checks' output and save files, 39 registry hashes and 15 renders identical, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #21 | What the two chess visits copied moved into levels/chess_visit.rs without a change of behaviour: 39 registry hashes, the chess checks' output and 24 renders identical, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #27 | Alice's npc.rs split into files under npc/ by concern without a change of behaviour: lines unchanged apart from module wiring and visibility, unit tests and all of Alice's checks as before, saves written before the split load after it | [Inherited Alice code](../narrative/architecture/alice.md), [Code map](../narrative/code-map.md) |
 | 0.4.5 | 2026-12-28 | partial | #17 | script/acting.rs split into src/arena/script/acting/ by what characters do, without a change of behaviour: same text constants, 105 tests unchanged, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Actors](../narrative/architecture/actors.md), [Testing](../narrative/testing.md) |

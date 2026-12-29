@@ -42,7 +42,9 @@ became current as the mouse passed over it, which would have changed the choice 
   (`1863f06` had put them at the ride's end). Since `eaeb098` characters' named flags and cone distance are saved, and since `2fc2c6c`
   an entity's `addrequireddamagemod` list; older saves load with none.
 - **Blocked during scenes**: while a script camera or a cinematic runs, a save is refused with a
-  notice (`savestate::blocked`).
+  notice (`savestate::blocked`). A camera that a game's own level scripts hold
+  (`World::scripts_look`, `src/arena/script/stage.rs`) doesn't block it, since their machine saves
+  it: Elite Force's scenes can be saved and go on (since #56).
 - **Loading** (`load_save` → `load_level` → `restore`): the saved map is loaded fresh from the
   discs, then `savestate::apply` puts the saved state into it, doors and the camera are restored,
   and the player stands at the saved feet. The freshly loaded level's arrival thread (its
