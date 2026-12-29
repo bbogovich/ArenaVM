@@ -11,7 +11,7 @@ which indexes her documents. Looking Glass's own project documents are in `docs/
 
 **Items.** Realizes A-ALICE-001; implements R-ALICE-001; her saves are M-ALICE-001.
 
-**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs`, `npc.rs` and the check options are over size (#25 to #27).
+**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs` and the check options are over size (#25, #26).
 
 ## Architecture Overview
 
@@ -65,7 +65,7 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Option parsing and modes (`view`, `validate`, dozens of checks) | `run` in `src/games/alice/mod.rs` |
 | The game loop | `viewer.rs` (and `viewer/`) |
 | Level controller contract | `LevelController` in `level.rs`; one line per visit in `levels/mod.rs` |
-| Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …) |
+| Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …); `levels/chess_visit.rs` holds what the two chess visits share |
 | Player | `character.rs`, `camera.rs`; shared: `src/movement.rs`, `src/traversal.rs`, `src/ledge.rs`, `src/rope.rs`, `src/water.rs` |
 | Combat and enemies | `combat.rs`, `weapons.rs` and `weapons/`, `npc.rs` and `npc/`, per-enemy modules (`ant.rs`, `cards.rs`, `chess.rs`, `magma.rs`, …) |
 | Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader) |

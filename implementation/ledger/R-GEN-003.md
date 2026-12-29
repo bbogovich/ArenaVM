@@ -4,7 +4,7 @@ title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
 date: 2026-12-28
-issue: 17
+issue: 21
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,8 @@ issue: 17
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-28 | partial | #21 | What the two chess visits copied moved into levels/chess_visit.rs without a change of behaviour: 39 registry hashes, the chess checks' output and 24 renders identical, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |
+| 0.4.5 | 2026-12-28 | partial | #27 | Alice's npc.rs split into files under npc/ by concern without a change of behaviour: lines unchanged apart from module wiring and visibility, unit tests and all of Alice's checks as before, saves written before the split load after it | [Inherited Alice code](../narrative/architecture/alice.md), [Code map](../narrative/code-map.md) |
 | 0.4.5 | 2026-12-28 | partial | #17 | script/acting.rs split into src/arena/script/acting/ by what characters do, without a change of behaviour: same text constants, 105 tests unchanged, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Actors](../narrative/architecture/actors.md), [Testing](../narrative/testing.md) |
 | 0.4.5 | 2026-12-28 | partial | #16 | The level-script command handling moved from world.rs into src/arena/script/commands/ without a change of behaviour: same command names and order of handlers, gate passed, three routes end as before; later moves pending | [Code map](../narrative/code-map.md), [Level scripts](../narrative/architecture/level-scripts.md), [Testing](../narrative/testing.md) |
 | 0.4.5 | 2026-12-28 | partial | #32 | Alice's definition, skeletal check and rope skin moved without a change of behaviour; gate and alice stage passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md), [Inherited Alice code](../narrative/architecture/alice.md) |

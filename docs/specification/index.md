@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.3
+spec_version: 0.10.4
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -692,6 +692,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.4 | 2026-12-28 | as built (#48): every Elite Force map gives footing; usable brushes are solid while there, and origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
@@ -717,6 +718,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw; New R-EF-004: Elite Force's level scripts run |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
 | 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-007: Elite Force's player is equipped; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
