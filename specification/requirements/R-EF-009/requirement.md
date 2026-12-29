@@ -7,10 +7,11 @@ rev: 4
 page: HOME
 slot: requirements
 order: 120
-hash: c905a35bde04
+hash: e75c5d21618d
 source: [F-EF-2]
 requires: [R-EF-004, R-EF-008]
 reverse_engineered: true
+refs: [SCR-EF-06, SCR-EF-07]
 ---
 
 C1: New Game MUST start the campaign at its first level on the chosen difficulty, from the game's own menu.
@@ -24,9 +25,11 @@ C8: A character who joins the player's squad MUST follow the player until it lea
   something else.
 C9: A brush that can break MUST break when hits have taken its health or when it is set off by name, and
   MUST then set off its targets.
-C10: The maps' teleporters MUST take the player where they lead, facing the way the destination says, only while they
+C10: The game's own menu MUST offer the video, sound and credits pages (SCR-EF-06, SCR-EF-07). A setting it shows
+  MUST take effect at once and be held over a restart, and it MUST offer no setting the engine can't obey.
+C11: The maps' teleporters MUST take the player where they lead, facing the way the destination says, only while they
   are switched on.
-C11: A script that puts a character at a place at once, asks where a character is, or picks one of several targets by
-  chance MUST get what the game would give it.
-C12: In the air the player MUST step onto a ledge a step higher once no longer rising, as the game does.
+C12: A script that puts a character at a place at once, asks where a character is, or picks one of several targets by
+  chance MUST get what the game would give it, and a name MUST mean one who is there before one still to come.
+C13: In the air the player MUST step onto a ledge a step higher once no longer rising, as the game does.
 V1: A level can't be finished, or its exit leads nowhere.

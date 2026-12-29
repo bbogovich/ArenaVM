@@ -65,7 +65,8 @@ one only holds it for its wait.
    tasks, signals and variables. It knows no level: it asks a `Host` for names, values and time, and to do an `Act`.
    Everything it keeps can be saved.
 3. **The level.** `level::Scene` is that host. It starts the scripts the map names: the world's `spawnscript` first, then what the
-   player's start sets off, then those of triggers and `target_scriptrunner`.
+   player's start sets off, then those of triggers and `target_scriptrunner`. A name several share means one who is there before
+   one still to be brought in (`level.rs`, `come_first`), at the start and after a load alike.
 4. **What goes off.** With `Rules::level_scripts` declared, `World::fire` only notes what goes off (`World::stage`). `level.rs`
    decides what its class does, and hands movers and plain chains of targets back to the shared code (`fire_plainly`).
    At most 512 things go off in a tick. The shared mover notes what a door did in the tick (started, opened, shut) in
