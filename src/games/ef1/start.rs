@@ -1,6 +1,6 @@
-//! Where a player put into an Elite Force map stands: for a map opened from the list, as long as
-//! the game's level scripts are not run (#9). Once they are, this module and `Rules::starts` can go:
-//! the scripts move the player themselves.
+//! Where a player put into an Elite Force map stands, for a map opened from the list. It looks ahead
+//! in the opening scripts for it, before any runs: some put the player there only after minutes of
+//! film, and the checks that walk maps run none.
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use crate::movement::EYE_HEIGHT;

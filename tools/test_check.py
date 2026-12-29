@@ -28,8 +28,13 @@ fn main() {
         std::process::exit(1);
     }
     if flag == "--arena-walk-check" {
-        let good = std::fs::read_to_string(data.join("good")).unwrap_or("101".into());
+        let good = std::fs::read_to_string(data.join("good")).unwrap_or("104".into());
         println!("{good} of 104 maps: player stands and walks");
+        return;
+    }
+    if flag == "--arena-level-script-check" {
+        let read = std::fs::read_to_string(data.join("read")).unwrap_or("1918".into());
+        println!("{read} of 1918 level scripts read whole, 63827 commands");
         return;
     }
     if flag == "--registry-check" {
@@ -105,11 +110,21 @@ class DataFolders(unittest.TestCase):
         self.data(DEFAULTS["ARENAVM_EF1"])
         code, out = self.gate()
         self.assertEqual(code, 0, out)
-        self.assertIn("ok ef1-walk: 101 of 104 maps", out)
-        (self.top / DEFAULTS["ARENAVM_EF1"] / "good").write_text("100")
+        self.assertIn("ok ef1-walk: 104 of 104 maps", out)
+        (self.top / DEFAULTS["ARENAVM_EF1"] / "good").write_text("103")
         code, out = self.gate()
         self.assertNotEqual(code, 0, out)
         self.assertIn("FAILED ef1-walk", out)
+
+    def test_an_elite_force_script_not_read_whole_fails(self):
+        self.data(DEFAULTS["ARENAVM_EF1"])
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok ef1-scripts: 1918 of 1918 level scripts", out)
+        (self.top / DEFAULTS["ARENAVM_EF1"] / "read").write_text("1917")
+        code, out = self.gate()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FAILED ef1-scripts", out)
 
     def test_absent_defaults_are_skipped(self):
         code, out = self.gate()

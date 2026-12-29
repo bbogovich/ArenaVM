@@ -55,6 +55,10 @@ fn run() -> Result<()> {
         }
     }
     platform::init_working_dir()?;
+    // The set-up window's own questions, the same for every game.
+    if setup::command()? {
+        return Ok(());
+    }
     // Data check and import commands for the setup helpers, where the game has them. They come
     // before any data is opened, so the game is the one assumed until then.
     if let Some(command) = games::active().rules.setup_command {

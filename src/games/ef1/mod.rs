@@ -1,20 +1,34 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
-//! explored; its level scripts and rules are not run yet, so it declares only its keys, where its
-//! maps begin and which models stand in them.
+//! explored; its level scripts run (`level`); the models its maps name stand in them (`placed`); its characters and
+//! rules don't run yet.
+pub mod characters;
 pub mod controls;
+pub mod ibi;
+pub mod icarus;
+pub mod level;
 pub mod placed;
 pub mod start;
-use super::{GameId, Profile, Rules, QUAKE3_LANDING};
-use crate::{assets::Assets, render::Drawing};
+use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};
+use crate::assets::Assets;
+use crate::render::Drawing;
+use crate::setup::{Listing, Sale};
 
 /// What the engine has to know about it. The figures are the single-player game's own, read from
 /// its program without running it (`docs/games/ef/README.md` says where each is), except falling
 /// damage, which is assumed to be the stock format's.
 pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label: "EF data", walk_speed: 126., run_speed: 250., crouch_speed: 125., jump_speed: 225., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 40., half_width: 12., round_body: false, eye: 52., crouched_eye: 36., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &RULES };
 
-/// Its keys, where a map opened from the list begins and its placed models: what the shared code does without a rule
+/// Its row in the set-up window.
+pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voyager \u{2013} Elite Force", playable: "maps only so far", sale: Sale::Shop("https://www.gog.com/en/game/star_trek_voyager_elite_force"), download: false, check: None };
+
+/// Its keys, its level scripts, its placed models, and where a map opened from the list begins: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), drawing: &DRAWING, ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), level_scripts: Some(&level::SCRIPTS), classes: &CLASSES, drawing: &DRAWING, ..Rules::NONE };
+
+/// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
+const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };
+
+/// The models that stand in its maps.
 const DRAWING: Drawing = Drawing { placements: Some(placed::load), ..Drawing::NONE };
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.

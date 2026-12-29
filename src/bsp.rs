@@ -301,8 +301,14 @@ impl Layout {
 pub const TERRAIN: i32 = 5;
 
 impl Bsp {
-    /// Elite Force II stores each inline model around its entity's `origin`, unlike its relatives.
-    /// Bringing them into world space here means nothing else has to know.
+    /// A model with an origin brush is stored about its entity's `origin`. `IBSP` and `EF2!` maps'
+    /// are brought into world space here, so that nothing else has to know; a `FAKK` map's stay as
+    /// stored, for its game places them itself (`render::Drawing::brushes_about_origin`).
+    fn place_by_format(&mut self, magic: &[u8]) {
+        if matches!(magic, b"IBSP" | b"EF2!") {
+            self.place_inline_models();
+        }
+    }
     fn place_inline_models(&mut self) {
         for index in 0..self.entities.len() {
             let e = &self.entities[index];
@@ -340,8 +346,8 @@ impl Bsp {
     }
     pub fn parse(b: &[u8]) -> Result<Self> {
         let mut map = Self::parse_lumps(b)?;
-        if b.get(..4) == Some(b"EF2!".as_slice()) {
-            map.place_inline_models();
+        if let Some(magic) = b.get(..4) {
+            map.place_by_format(magic);
         }
         Ok(map)
     }
@@ -865,6 +871,17 @@ mod placing_tests {
         assert!(blocked(&map));
         map.shaders[0].contents = 0;
         assert!(!blocked(&map), "a patch of something not solid stays open");
+    }
+    /// TC-5 (R-EF-002.C2): a model with an origin brush is stored about its entity's `origin`, and
+    /// is put there for the formats whose games don't place it themselves.
+    #[test]
+    fn a_model_stored_about_its_origin_is_put_where_it_stands() {
+        for (magic, moved) in [(b"IBSP", 100.), (b"EF2!", 100.), (b"FAKK", 0.)] {
+            let mut map = Bsp::parse_for_test();
+            map.entities = vec![[("model", "*1"), ("origin", "100 0 0")].map(|(k, v)| (k.to_owned(), v.to_owned())).into()];
+            map.place_by_format(magic);
+            assert_eq!(map.models[1].min, vec3(moved - 10., -10., -10.), "{}", String::from_utf8_lossy(magic));
+        }
     }
     #[test]
     fn an_inline_model_moves_to_its_origin_with_its_own_planes() {

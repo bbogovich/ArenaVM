@@ -1,0 +1,98 @@
+//! The level as a game's own script machine works it (`Rules::level_scripts`): what such a machine
+//! may ask of the entities, the camera and the fade, without knowing how the shared code keeps them.
+use super::world::{turn, Ent, Event, Fade, Motion, World};
+use macroquad::prelude::Vec3;
+
+/// What a world keeps for those scripts.
+#[derive(Default)]
+pub struct Stage {
+    /// The machine's own state, which only it can read.
+    pub state: Option<Box<dyn std::any::Any>>,
+    /// What has been set off since it last looked, in that order.
+    pub fired: Vec<usize>,
+}
+
+impl Ent {
+    pub fn target(&self) -> &str {
+        &self.target
+    }
+    pub fn activator(&self) -> Option<usize> {
+        self.activator
+    }
+    /// Set a key, whatever case the map has it in.
+    pub fn put_key(&mut self, name: &str, value: &str) {
+        self.keys.retain(|k, _| !k.eq_ignore_ascii_case(name));
+        self.keys.insert(name.to_owned(), value.to_owned());
+        if name == "target" {
+            self.target = value.to_ascii_lowercase();
+        }
+    }
+    /// It goes off only one time more.
+    pub fn only_once(&mut self) {
+        self.once = true;
+    }
+    pub fn goes_once(&self) -> bool {
+        self.once
+    }
+}
+
+impl World {
+    /// Set something off by name for a script, or for what another sets off.
+    pub fn fire_named(&mut self, name: &str, activator: Option<usize>) -> usize {
+        let named = self.named(name);
+        for &id in &named {
+            self.ents[id].activator = activator;
+            self.fire(id);
+        }
+        named.len()
+    }
+    /// Set off this one for whoever does so.
+    pub fn set_off_by(&mut self, id: usize, activator: usize) {
+        self.ents[id].activator = Some(activator);
+        self.fire(id);
+    }
+    pub fn named(&self, name: &str) -> Vec<usize> {
+        if name.is_empty() { Vec::new() } else { self.all_named(name) }
+    }
+    /// Fire it as the shared code does by itself, on behalf of whoever set it off.
+    pub fn fire_plainly(&mut self, id: usize) {
+        for next in self.named(self.ents[id].target()) {
+            self.ents[next].activator = self.ents[id].activator;
+        }
+        self.fire_now(id);
+    }
+    /// Take an entity to a place and a turn (pitch, yaw and roll in degrees) in some seconds.
+    pub fn send(&mut self, id: usize, to: Option<Vec3>, angles: Option<Vec3>, seconds: f32) {
+        let now = self.time;
+        let e = &mut self.ents[id];
+        let (from, there) = ((e.origin, e.rotation), (to.unwrap_or(e.origin), angles.map_or(e.rotation, turn)));
+        e.pending = None;
+        if seconds > 0. {
+            e.motion = Some(Motion::between(from, there, now, seconds));
+        } else {
+            e.motion = None;
+            (e.origin, e.rotation) = there;
+        }
+        self.collision_dirty = true;
+    }
+    pub fn map_entity(&self) -> usize {
+        self.world_object
+    }
+    /// Look through a camera from here, or no longer through one.
+    pub fn look_from(&mut self, camera: Option<(Vec3, Vec3, f32)>) {
+        self.active_camera = camera.map(|_| self.cam_object);
+        if let Some((origin, angles, fov)) = camera {
+            let e = &mut self.ents[self.cam_object];
+            (e.origin, e.fov) = (origin, fov);
+            e.keys.insert("angles".into(), format!("{} {} {}", angles.x, angles.y, angles.z));
+        }
+    }
+    /// The screen from one darkness (0 clear, 1 solid) to another.
+    pub fn fade_over(&mut self, colour: Vec3, from: f32, to: f32, seconds: f32) {
+        let start = self.time;
+        self.set_fade(Some(Fade { from, to, start, time: seconds, colour }));
+    }
+    pub fn say_sound(&mut self, path: String, origin: Vec3, spoken: bool) {
+        self.events.push(if spoken { Event::Dialog(path, origin) } else { Event::Sound(path, origin) });
+    }
+}

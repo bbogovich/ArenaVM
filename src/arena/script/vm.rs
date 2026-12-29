@@ -498,7 +498,8 @@ impl Vm {
                 value(r * float(a))
             }
             "getleveltime" => value(self.time),
-            "print" | "printint" | "printfloat" | "printvector" => {
+            // `newline` writes an empty line to the original's console (`0x102371f4`).
+            "print" | "printint" | "printfloat" | "printvector" | "newline" => {
                 // ARENAVM_TRACE_PRINT: show what scripts print, as the original's console would.
                 if std::env::var_os("ARENAVM_TRACE_PRINT").is_some() {
                     let text = match a {
@@ -576,6 +577,10 @@ mod tests {
     fn program(source: &'static str) -> Program {
         let mut read = |_: &str| Some(source.to_owned());
         compile("t", &mut read).unwrap()
+    }
+    #[test]
+    fn newline_is_for_the_console_alone() {
+        assert_eq!(run("void main() { newline(); quiet(); }", 1), ["None quiet "]);
     }
     fn run(source: &'static str, steps: usize) -> Vec<String> {
         let mut vm = Vm::new(program(source));
