@@ -17,7 +17,7 @@ a playable campaign is planned for Phase 9
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
 | Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters are not placed yet, and placed models are not solid | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
-| Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `scripts/drives/ef/firing-range.drive` |
+| Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
 | Level scripts | All 1,918 read and run; what they ask of characters is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |

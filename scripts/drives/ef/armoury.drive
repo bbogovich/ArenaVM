@@ -1,0 +1,17 @@
+# Elite Force's weapons taken off the racks of a ship's armoury by touch (R-EF-007, TC-2):
+# ARENAVM_DRIVE=@scripts/drives/ef/armoury.drive with Elite Force's data and the map voy16. A rack's
+# weapons go when they are taken, and the count of weapons carried goes up.
+wait 1
+report
+tp -60 -590 40
+wait 1
+face -194 -590 84
+wait 2
+go -165 -590
+go -165 -660
+go -165 -520
+report
+go -60 -590
+face -194 -590 84
+wait 2
+report
