@@ -7,15 +7,14 @@ Raven's additions.
 
 It has its own profile and app, which opens on a list of its maps. The maps load and can be walked or
 flown through with the game's weapons in hand. Their level scripts run and their characters fight;
-of the campaign, `borg1` plays from its
-start to its exit; the rest is Phase 9
-(1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
+of the campaign, `borg1` to `stasis3` play
+from New Game to the arrival in `voy6`; the rest is Phase 9 (1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
 
 | Part | State | How it was checked |
 |---|---|---|
 | Maps (`IBSP` v46) | All 104 load and draw, `tour/` decks included | `--arena-check` (in the gate) and `--arena-sweep`, 2026-12-23; about 30 of the pictures looked at |
 | Footing | The player stands where the map begins and walks on all 104 | `--arena-walk-check` (in the gate, which fails below 104), 2026-12-28 |
-| Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
+| Materials | Every one a surface uses has its script or image. Only the side its `cull` asks for is drawn, the front unless it says otherwise: `stasis3`'s last scene films an Etherian from behind a curved trim | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
 | Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
 | Things that stop, break or are used | Placed models with a box stop the player and shots; those that can break or be used do, and show the version the data has ([below](#placed-models)) | Unit tests; `breakables.drive` in `scripts/drives/ef/`; captures |
