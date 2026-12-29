@@ -64,6 +64,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; counted until there are any |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
+| `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
@@ -93,6 +94,9 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`); a round body measured from a curve piece's corners (issue #37); boxes that stop only shots (`Target`, `set_weapon_obstacles`) | yes (body height) |
 | `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
+| `parts` (+ `parts/`) | `src/parts.rs` | MD3 and MDR models, skins, clip lists, parts joined at tags ([models](architecture/models.md), since issue #8) | by format |
+| `light_grid` | `src/light_grid.rs` | The map's light for what isn't part of it (since issue #8) | by format |
+| `render::parts` | `src/render/parts.rs` | Draws assemblies of parts, placed or moved in play (since issue #8) | — |
 | `tan` | `src/tan.rs` | TAN version 2 vertex animation | yes (detail) |
 | `audio` (+ `audio/`) | `src/audio.rs` | Mixer: music cues, effects, speech, movement sounds; obstruction and early reflections (`audio/acoustics.rs`) | yes |
 | `input` | `src/input.rs` | Keyboard, mouse and XInput-layout controller state | — |

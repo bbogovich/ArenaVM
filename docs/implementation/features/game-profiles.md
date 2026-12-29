@@ -33,7 +33,7 @@ Items: R-GEN-001, R-GEN-002, R-EF-001; A-GEN-001, A-EF2-001, A-EF-001.
 `Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
 registry. `Rules::NONE` declares nothing and the shared loop runs without the rule. Elite Force
 II declares `games::ef2::RULES`; Alice declares the two map facts, her drawing, collision, sounds and set-up;
-Elite Force declares its own keys, where its maps begin and its level scripts (`games::ef1::RULES`); the Quake 3 family declares
+Elite Force declares its own keys, where its maps begin, its level scripts and, for drawing, what stands in them (`games::ef1::RULES`); the Quake 3 family declares
 nothing but Elite Force II's default keys, which it already used.
 
 | Field | What it gives | With nothing declared |
