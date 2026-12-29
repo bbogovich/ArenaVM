@@ -1274,6 +1274,11 @@ impl World {
         }
         self.liquids.push((contents, hull));
     }
+    /// Cuts one of a fixture's boxes down by more planes.
+    #[cfg(test)]
+    pub fn fixture_planes(&mut self, hull: usize, planes: impl IntoIterator<Item = Plane>) {
+        self.hulls[hull].planes.extend(planes);
+    }
     #[cfg(test)]
     pub fn ramp_fixture() -> Self {
         let mut world = Self::fixture(&[(vec3(-200., -300., -1000.), vec3(500., 300., 1000.))]);
