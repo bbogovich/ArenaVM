@@ -5,9 +5,8 @@
 //! The meaning of the entities' keys was read from the game's program without running it, and from
 //! its maps; what that left open is marked assumed.
 use super::characters::{self, undone};
-use super::ibi::{self, path_of, Op, Script, Shot};
+use super::ibi::{self, path_of, Op, Script};
 use super::icarus::{Act, Host, Machine, Value};
-use crate::arena::script::quake::Quake;
 use crate::arena::script::world::{sound_length, sound_path, World};
 use crate::assets::Assets;
 use crate::games::LevelScripts;
@@ -15,6 +14,10 @@ use macroquad::prelude::{vec3, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+
+mod camera;
+mod flight;
+use camera::{Camera, Glide};
 
 pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check: ibi::census };
 
@@ -41,6 +44,9 @@ struct Kept {
     /// Characters whose spawn script has run.
     spawned: BTreeSet<usize>,
     camera: Camera,
+    /// Things a recorded flight is played on.
+    #[serde(default)]
+    flights: Vec<(usize, flight::Flight)>,
     locked: bool,
 }
 
@@ -52,41 +58,13 @@ enum Later {
     Script(usize, String),
 }
 
-/// The camera the scripts work.
-#[derive(Default, Serialize, Deserialize)]
-struct Camera {
-    on: bool,
-    origin: Glide,
-    angles: Glide,
-    /// In `x`.
-    fov: Glide,
-    /// The group kept in view, and how many degrees a second it turns after them, 0 for at once.
-    follow: Option<(String, f32)>,
-}
-
-/// Something going evenly from one value to another.
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
-struct Glide {
-    from: Vec3,
-    to: Vec3,
-    start: f32,
-    time: f32,
-}
-
-impl Glide {
-    fn at(&self, now: f32) -> Vec3 {
-        if self.time > 0. { self.from.lerp(self.to, ((now - self.start) / self.time).clamp(0., 1.)) } else { self.to }
-    }
-    fn go(&mut self, to: Vec3, now: f32, time: f32) {
-        *self = Self { from: self.at(now), to, start: now, time };
-    }
-}
-
 #[derive(Default)]
 struct Level {
     kept: Kept,
     /// The scripts read so far, nothing for one that isn't there.
     scripts: BTreeMap<String, Option<Rc<Script>>>,
+    /// The recorded flights, likewise.
+    recordings: BTreeMap<String, Option<Rc<flight::Recording>>>,
     /// Entities by the names scripts call them.
     names: BTreeMap<String, Vec<usize>>,
     said: BTreeSet<String>,
@@ -195,6 +173,7 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
         let mut machine = std::mem::take(&mut level.kept.machine);
         let mut scene = Scene { world, assets, level, trace };
         scene.run(&mut machine);
+        scene.fly();
         scene.show();
         level.kept.machine = machine;
     }
@@ -513,101 +492,6 @@ impl Scene<'_> {
         self.world.frozen = self.level.kept.locked || self.level.kept.camera.on;
     }
 
-    fn camera(&mut self, me: usize, shot: Shot, words: &[Value]) -> f32 {
-        let now = self.world.time;
-        let seconds = |at: usize| words.get(at).map_or(0., |w| w.number() / 1000.).max(0.);
-        let vector = |at: usize| words.get(at).and_then(Value::vector).unwrap_or(Vec3::ZERO);
-        let camera = &mut self.level.kept.camera;
-        match shot {
-            Shot::Enable | Shot::Disable => {
-                camera.on = shot == Shot::Enable;
-                if camera.on {
-                    camera.fov = Glide { to: Vec3::splat(80.), ..Glide::default() };
-                    camera.follow = None;
-                } else {
-                    self.world.look_from(None);
-                }
-                self.world.cinematic = shot == Shot::Enable;
-                self.hold();
-            }
-            Shot::Move => {
-                camera.origin.go(vector(0), now, seconds(1));
-                return now + seconds(1);
-            }
-            Shot::Zoom => {
-                camera.fov.go(Vec3::splat(words[0].number().clamp(1., 160.)), now, seconds(1));
-                return now + seconds(1);
-            }
-            Shot::Pan => {
-                camera.follow = None;
-                let (from, way) = (camera.angles.at(now), vector(1));
-                let turn = |from: f32, to: f32, way: f32| {
-                    let short = (to - from + 180.).rem_euclid(360.) - 180.;
-                    // The way round it is told to go (assumed: the sign is all that counts).
-                    from + if way > 0. { (to - from).rem_euclid(360.) } else if way < 0. { -(from - to).rem_euclid(360.) } else { short }
-                };
-                let to = vector(0);
-                camera.angles.go(vec3(turn(from.x, to.x, way.x), turn(from.y, to.y, way.y), turn(from.z, to.z, way.z)), now, seconds(2));
-                return now + seconds(2);
-            }
-            Shot::Follow => {
-                let at_once = words[2].number() != 0.;
-                camera.follow = Some((words[0].text().to_ascii_lowercase(), words[1].number()));
-                if at_once {
-                    self.follow(f32::MAX);
-                }
-            }
-            Shot::Fade => {
-                let (from, to) = (words[1].number(), words[3].number());
-                // What fades to nothing keeps the colour it had.
-                let colour = if to > 0. { vector(2) } else { vector(0) };
-                self.world.fade_over(colour, from, to, seconds(4));
-                return now + seconds(4);
-            }
-            Shot::Shake => {
-                // Felt everywhere and at full strength throughout, so many degrees either way (assumed).
-                let quake = Quake { from: None, at: Vec3::ZERO, start: now, duration: seconds(1), magnitude: words[0].number() / 2., distance: 0., abrupt: (true, true) };
-                self.world.start_quake(quake);
-                self.world.camera_shakes = true;
-            }
-            // Let go of, there is nothing to let go of yet.
-            Shot::Track if words[0].text().eq_ignore_ascii_case("none") => {}
-            Shot::Distance if words[0].number() == 0. => {}
-            Shot::Path | Shot::Track | Shot::Distance => undone(self.world, format!("camera {}", format!("{shot:?}").to_lowercase())),
-        }
-        now
-    }
-
-    /// Turn towards the group in view by no more than so many degrees.
-    fn follow(&mut self, most: f32) {
-        let Some((group, _)) = &self.level.kept.camera.follow else { return };
-        let world = &*self.world;
-        let members: Vec<Vec3> = (0..world.ents.len()).filter(|&id| !world.ents[id].removed && world.ents[id].key("cameragroup").is_some_and(|g| g.eq_ignore_ascii_case(group))).map(|id| self.place(id)).collect();
-        if members.is_empty() {
-            return;
-        }
-        let now = self.world.time;
-        let camera = &mut self.level.kept.camera;
-        let to = members.iter().sum::<Vec3>() / members.len() as f32 - camera.origin.at(now);
-        let angles = camera.angles.at(now);
-        let wanted = vec3(-to.z.atan2(to.truncate().length()).to_degrees(), to.y.atan2(to.x).to_degrees(), 0.);
-        let turn = |from: f32, to: f32| from + ((to - from + 180.).rem_euclid(360.) - 180.).clamp(-most, most);
-        camera.angles = Glide { to: vec3(turn(angles.x, wanted.x), turn(angles.y, wanted.y), 0.), ..Glide::default() };
-    }
-
-    /// Show the level through the scripts' camera, as far as it has got.
-    fn show(&mut self) {
-        if !self.level.kept.camera.on {
-            return;
-        }
-        if let Some((_, speed)) = self.level.kept.camera.follow {
-            // Degrees a second (assumed), counted at the rate the game's own logic runs.
-            self.follow(if speed > 0. { speed / 20. } else { f32::MAX });
-        }
-        let (now, camera) = (self.world.time, &self.level.kept.camera);
-        self.world.look_from(Some((camera.origin.at(now), camera.angles.at(now), camera.fov.at(now).x)));
-    }
-
     fn sound(&mut self, me: usize, channel: &str, path: &str) -> f32 {
         let path = sound_path(path);
         let stem = path.rsplit_once('.').map_or(path.as_str(), |(stem, _)| stem).to_owned();
@@ -711,7 +595,7 @@ impl Host for Scene<'_> {
                 }
             }
             Act::Camera(shot, words) => return self.camera(me, shot, &words),
-            Act::Play { kind, .. } => undone(self.world, format!("play {kind}")),
+            Act::Play { kind, path } => return self.play(me, &kind, path),
         }
         now
     }
@@ -735,10 +619,10 @@ mod tests {
     use crate::bsp::Bsp;
 
     /// A level of entities (each `key value` pairs) and scripts, with one 2-second line to say.
-    struct Play {
-        world: World,
-        assets: Assets,
-        feet: Vec3,
+    pub(super) struct Play {
+        pub world: World,
+        pub assets: Assets,
+        pub feet: Vec3,
     }
     fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)]) -> Assets {
         use std::io::Write;
@@ -750,7 +634,7 @@ mod tests {
         line.extend(*b"\x01\0\x08\0data");
         line.extend(200u32.to_le_bytes());
         line.extend([128u8; 200]);
-        let files = scripts.iter().map(|(name, blocks)| (path_of(name), bytes(blocks))).chain([("sound/voice/line.wav".to_owned(), line)]);
+        let files = scripts.iter().map(|(name, blocks)| (path_of(name), bytes(blocks))).chain([("sound/voice/line.wav".to_owned(), line), ("real_scripts/made/fly.rof".to_owned(), flight::made())]);
         for (path, data) in files {
             pack.start_file(path, zip::write::FileOptions::default()).unwrap();
             pack.write_all(&data).unwrap();
@@ -766,23 +650,23 @@ mod tests {
         World::new_by(&Bsp { entities, ..Bsp::two_boxes() }, &super::super::RULES)
     }
     impl Play {
-        fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
+        pub fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
             let mut play = Self { world: world(entities), assets: folder(name, scripts), feet: vec3(1000., 0., 0.) };
             start(&mut play.world, &mut play.assets);
             play
         }
-        fn go(&mut self, seconds: f32) {
+        pub fn go(&mut self, seconds: f32) {
             for _ in 0..(seconds * 20.).round() as usize {
                 tick(&mut self.world, &mut self.assets, 0.05);
                 self.world.tick(0.05, self.feet, false);
             }
         }
-        fn find(&self, name: &str) -> usize {
+        pub fn find(&self, name: &str) -> usize {
             self.world.named(name)[0]
         }
     }
-    const START: &[(&str, &str)] = &[("classname", "info_player_start"), ("origin", "0 0 0"), ("target", "first")];
-    const RUNNER: &[(&str, &str)] = &[("classname", "target_scriptrunner"), ("targetname", "first"), ("usescript", "a")];
+    pub(super) const START: &[(&str, &str)] = &[("classname", "info_player_start"), ("origin", "0 0 0"), ("target", "first")];
+    pub(super) const RUNNER: &[(&str, &str)] = &[("classname", "target_scriptrunner"), ("targetname", "first"), ("usescript", "a")];
 
     /// TC-2 (R-EF-004.C2): the start's target runs a script, once, and one of the map's own comes first.
     #[test]
