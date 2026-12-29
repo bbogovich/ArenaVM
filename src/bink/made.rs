@@ -18,8 +18,8 @@ impl Bits {
 
 /// A plane `side` wide and high whose blocks are all of one kind and, if that takes them, colour.
 fn plane(bits: &mut Bits, side: usize, kind: u32, colour: u8) {
-    // All 22 trees are plain numbers.
-    bits.put(0, 32).put(0, 32).put(0, 24);
+    // All 23 trees are plain numbers.
+    bits.put(0, 32).put(0, 32).put(0, 28);
     let blocks = (side / 8 * side / 8) as u32;
     bits.put(blocks, 10).put(1, 1).put(kind, 4);
     bits.put(0, if side == 8 { 9 } else { 10 });

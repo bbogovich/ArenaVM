@@ -122,7 +122,10 @@ mod tests {
     fn a_block_of_one_number_is_flat() {
         let mut numbers = [0; 64];
         numbers[0] = 100;
-        // One is 65536 >> 11 = 32 before the last division by 256: an eighth of a pixel's step.
+        // One is 65536 >> 11 = 32 before the last division by 256, an eighth of a pixel's step;
+        // and that division rounds a half down.
+        assert_eq!(inverse(&numbers, &scales().alone[0]), [12; 64]);
+        numbers[0] = 101;
         assert_eq!(inverse(&numbers, &scales().alone[0]), [13; 64]);
     }
 
