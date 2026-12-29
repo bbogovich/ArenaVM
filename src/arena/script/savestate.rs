@@ -593,6 +593,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         if added {
             world.add_named(Ent { name: state.name.clone(), class: state.class.clone(), ..Default::default() });
         }
+        if world.ents[id].name != state.name {
+            world.rename(id, &state.name);
+        }
         let e = &mut world.ents[id];
         e.class.clone_from(&state.class);
         e.origin = state.origin;
@@ -1025,6 +1028,23 @@ mod tests {
         old.as_object_mut().unwrap().remove("film_fades");
         let old: Save = serde_json::from_value(old).unwrap();
         assert_eq!(old.film_fades, [false, false]);
+    }
+
+    /// TC (R-GEN-004): what a script gave another name is found by that one after a load, and no
+    /// longer by its own.
+    #[test]
+    fn a_name_given_in_play_is_kept_in_a_save() {
+        let made = || {
+            let mut world = World::default();
+            for name in ["player", "crate"] {
+                world.add_named(Ent { name: name.into(), class: name.into(), ..Default::default() });
+            }
+            world
+        };
+        let (mut world, mut fresh) = (made(), made());
+        world.rename(1, "Bomb");
+        apply(&through_a_file(&world), &mut fresh, None, &mut Assets::fixture());
+        assert_eq!((fresh.named("bomb"), fresh.named("crate")), (vec![1], vec![]));
     }
 
     /// One who died with no death thread is still owed it after a load.

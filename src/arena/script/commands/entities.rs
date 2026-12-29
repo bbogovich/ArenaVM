@@ -192,12 +192,7 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
         "getrawtargetname" => Reply::Value(Value::Str(world.ents[id].name.clone())),
         "getlastactivatingentity" => Reply::Value(world.ents[id].activator.map_or(Value::Null, Value::Entity)),
         "targetname" => {
-            let new = text(a).to_ascii_lowercase();
-            let old = std::mem::replace(&mut world.ents[id].name, new.clone());
-            if let Some(list) = world.by_name.get_mut(&old) {
-                list.retain(|&i| i != id);
-            }
-            world.by_name.entry(new).or_default().push(id);
+            world.rename(id, &text(a));
             done
         }
         _ => return None,

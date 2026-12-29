@@ -94,6 +94,14 @@ impl World {
         self.ents[id].activator = Some(activator);
         self.fire(id);
     }
+    /// Call this one something else from now on.
+    pub fn rename(&mut self, id: usize, name: &str) {
+        let old = std::mem::replace(&mut self.ents[id].name, name.to_ascii_lowercase());
+        if let Some(called) = self.by_name.get_mut(&old) {
+            called.retain(|&other| other != id);
+        }
+        self.also_called(id, name);
+    }
     /// Let targets find this one by another name than its own as well.
     pub fn also_called(&mut self, id: usize, name: &str) {
         self.by_name.entry(name.to_ascii_lowercase()).or_default().push(id);
