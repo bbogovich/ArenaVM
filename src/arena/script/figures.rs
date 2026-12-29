@@ -382,8 +382,8 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
         let squeezes = e.origin.distance(walk.goal) > CROWD;
         let full = walk.pursuit.is_some() && !(squeezes && walk.held_up >= IMPATIENCE) && others.iter().any(|&(id, at, half_width)| {
             let off = |from: Vec3| (from - at).truncate().length();
-            // Two that already stand in each other may part whichever way they go.
-            id != me && (to.z - at.z).abs() < state.height && off(to) < state.half_width + half_width && off(e.origin) >= state.half_width + half_width
+            // Two that already stand in each other may part.
+            id != me && (to.z - at.z).abs() < state.height && off(to) < (state.half_width + half_width).min(off(e.origin))
         });
         let clear = !full && !(e.solid && crowds(e.origin, to, player)) && solid.is_none_or(|s| {
             let trace = sweep(s, state, e.origin, to, STEP);

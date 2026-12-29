@@ -154,16 +154,20 @@ fn one_comes_round_a_wall_to_strike() {
     assert!(world.player_health < 100. && state(&world, id).walk.is_none());
 }
 
-/// C2: two whom the map puts inside each other still both come.
+/// C2: two whom the map puts inside each other, or at one place, still both come, and not as one.
 #[test]
 fn two_in_each_other_come_apart() {
-    let (mut world, solid) = place(vec3(-100., -300., 0.));
-    let club = || Some(arm(Attack::Blow { damage: 0. }, 64.));
-    let two = [vec3(-400., -300., 24.), vec3(-379., -279., 24.)].map(|at| put(&mut world, at, someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: club(), ..fight() })));
-    go(&mut world, &solid, 4.);
-    for id in two {
-        let far = world.ents[id].origin.distance(vec3(-100., -300., 24.));
-        assert!(far < 110., "{far}");
+    for second in [vec3(-379., -279., 24.), vec3(-400., -300., 24.)] {
+        let (mut world, solid) = place(vec3(-100., -300., 0.));
+        let club = || Some(arm(Attack::Blow { damage: 0. }, 64.));
+        let two = [vec3(-400., -300., 24.), second].map(|at| put(&mut world, at, someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: club(), ..fight() })));
+        go(&mut world, &solid, 4.);
+        for id in two {
+            let far = world.ents[id].origin.distance(vec3(-100., -300., 24.));
+            assert!(far < 110., "{far}");
+        }
+        let apart = world.ents[two[0]].origin.distance(world.ents[two[1]].origin);
+        assert!(apart > 25., "{apart}");
     }
 }
 
