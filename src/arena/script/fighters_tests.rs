@@ -14,7 +14,7 @@ fn fight() -> Fight {
     Fight { sight: 1024., across: 60., up: 45., hearing: 1024., vigilance: 0.1, aggression: 4., stance: Stance::Stands, arm: Some(gun), ..Fight::default() }
 }
 fn someone(team: &str, against: &str, fight: Fight) -> State {
-    let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into() };
+    let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into(), crouch: Default::default() };
     let sides = (team.to_owned(), against.to_owned());
     State { team: sides.0, enemy_team: sides.1, half_width: 16., height: 56., health: 100., max_health: 100., scale: 1., falls: true, yaw_speed: 90., walk_speed: 100., run_speed: 300., manner, fight: Some(Box::new(fight)), ..State::default() }
 }
@@ -264,4 +264,48 @@ fn one_fights_a_gun_that_stands_against_it() {
         assert_eq!(mind(&world, one).enemy, on.then_some(turret));
         assert_eq!(world.ents[turret].durability.is_some_and(|left| left < 100.), on, "{:?}", world.ents[turret].durability);
     }
+}
+
+/// TC-3 (C7): a hit stops one as often as its game says, by how hard it is.
+#[test]
+fn one_shows_pain_as_often_as_it_should() {
+    for (small, big, harm, shows) in [(1., 0., 5., true), (0., 1., 5., false), (0., 1., 50., true), (1., 0., 50., false)] {
+        let (mut world, _) = place(FAR);
+        let wounded = Fight { pains: vec!["PAIN".into()], winces: Some(Winces { small, big, from: 50. }), ..fight() };
+        let id = put(&mut world, vec3(-400., -100., 24.), someone("red", "blue", wounded));
+        world.time = 10.;
+        world.hurt_at(id, harm, Some(0), "gun", None);
+        assert_eq!(state(&world, id).torso.is_some(), shows, "{small} {big} {harm}");
+    }
+}
+
+/// TC-3 (C7): one busy with somebody else turns on the player who hurts it, as often as its game says.
+#[test]
+fn one_fighting_another_may_turn_on_the_player() {
+    for (turns, enemy) in [(0., Some(true)), (1., Some(false))] {
+        let (mut world, solid) = place(vec3(-400., -500., 0.));
+        let id = put(&mut world, vec3(-400., -100., 24.), someone("red", "blue", Fight { turns, arm: None, ..fight() }));
+        let other = put(&mut world, vec3(-300., -100., 24.), someone("blue", "red", Fight { arm: None, ..fight() }));
+        go(&mut world, &solid, 0.5);
+        assert!(mind(&world, id).enemy == Some(other) && mind(&world, id).sees);
+        world.hurt_at(id, 5., Some(0), "gun", None);
+        assert_eq!(mind(&world, id).enemy.map(|e| e == other), enemy);
+    }
+}
+
+/// TC-3 (C7): a shot that goes after its shooter's enemy turns to where that one has gone.
+#[test]
+fn a_shot_may_go_after_its_shooters_enemy() {
+    let (mut world, solid) = place(vec3(-200., -500., 0.));
+    let id = put(&mut world, vec3(-400., -500., 24.), someone("red", "blue", Fight { holds_fire: true, ..fight() }));
+    go(&mut world, &solid, 0.5);
+    world.rounds.insert("rocket".into(), Some(arsenal::Round { speed: 100., pursues: Some(0.1), life: Some(10.), ..Default::default() }));
+    arsenal::launch(&mut world, &mut Assets::fixture(), "rocket", vec3(-380., -500., 30.), Vec3::X, id);
+    world.ents[0].origin = vec3(-300., -400., 0.);
+    let mut shot = world.flying.pop().unwrap();
+    super::super::homing::pursue(&world, 0.1, &mut shot);
+    assert_eq!(shot.velocity, Vec3::X * 100., "not at once");
+    world.time += 0.2;
+    super::super::homing::pursue(&world, 0.1, &mut shot);
+    assert!(shot.velocity.y > 40. && (shot.velocity.length() - 100.).abs() < 0.1, "{}", shot.velocity);
 }

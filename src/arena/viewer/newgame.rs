@@ -39,8 +39,8 @@ fn map_of(row: usize, first: Option<usize>) -> usize {
 ///
 /// `ARENAVM_CHOOSE=<map>` or `=new` picks that row without the list, so that a counted run can show
 /// the choice of skill.
-pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, maps: &[String], look: Look<'_>) -> Option<usize> {
-    let Some(new) = crate::games::active().rules.new_game else { return choose_map(maps, 0, 0, look).await };
+pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, maps: &[String], look: Look<'_>, back: bool) -> Option<usize> {
+    let Some(new) = crate::games::active().rules.new_game else { return choose_map(maps, 0, 0, look, back).await };
     let skills = (new.skills)(assets);
     let (rows, first) = rows(maps, Some(new));
     let heads = usize::from(first.is_some());
@@ -52,7 +52,7 @@ pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, m
     loop {
         row = match named.take() {
             Some(row) => row,
-            None => choose_map(&rows, heads, row, look).await?,
+            None => choose_map(&rows, heads, row, look, back).await?,
         };
         let map = map_of(row, first);
         match ask_skill(&skills, settings.number(SKILL), &maps[map], look).await {

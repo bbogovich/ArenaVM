@@ -1,6 +1,9 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
 //! explored with the game's weapons in hand; its level scripts run (`level`); the models its maps name
 //! stand in them (`placed`), and so do its characters (`people`), who fight (`fighting`).
+pub mod arriving;
+pub mod asked;
+mod by_skill;
 pub mod characters;
 pub mod controls;
 pub mod display;
@@ -11,7 +14,9 @@ pub mod hand;
 pub mod ibi;
 pub mod icarus;
 pub mod items;
+pub mod letters;
 pub mod level;
+pub mod menus;
 pub mod people;
 pub mod placed;
 pub mod script_arms;
@@ -25,7 +30,7 @@ pub mod weapons;
 mod whereabouts;
 mod wreck;
 pub mod zoom;
-use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};
+use super::{Classes, GameId, Profile, Rules, Screens, QUAKE3_LANDING};
 use crate::{arena::script::arms::Arms, assets::Assets, render::Drawing};
 use crate::setup::{Listing, Sale};
 
@@ -40,7 +45,10 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 /// Its keys, its level scripts, its placed models, its weapons, items and display, and where a map
 /// opened from the list begins: what the shared code does without a rule is what this game gets for
 /// the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), collision: &COLLISION, start_film: Some("video/eflogo.bik"), ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), collision: &COLLISION, start_film: Some("video/eflogo.bik"), built_menus: Some(menus::menu), letters: Some(letters::letters), screens: &SCREENS, ..Rules::NONE };
+
+/// Its menu in play, and its screens of saved games.
+const SCREENS: Screens = Screens { pause_menu: Some(menus::IN_PLAY), saves: Some(&menus::SAVES), ..Screens::NONE };
 
 /// Its ladders are brushes of the map with these contents, not entities (read from the maps:
 /// the shader `common/ladder` and no other has the bit).

@@ -4,7 +4,7 @@
 //! the player may use it whatever its flags. Without flag 8 a use takes it away or puts it back,
 //! and only taking it away sets off its targets. One with `health` is used by every hit and takes
 //! no more after the one that uses it up.
-use super::breakable;
+use super::{asked, breakable};
 use crate::arena::script::world::World;
 use macroquad::prelude::Vec3;
 use serde::{Deserialize, Serialize};
@@ -78,19 +78,19 @@ impl Uses {
         self.struck(world);
     }
 
-    /// The one the player's hand is on, if they pressed Use.
+    /// The one the player's hand is on, if they pressed Use: a brush or a character, whichever
+    /// is met first.
     pub fn by_hand(&self, world: &World) -> Option<usize> {
         let feet = world.ents[world.player].origin;
         let eye = feet + Vec3::Z * crate::games::active().eye;
         let reach = eye + world.arsenal.forward.normalize_or_zero() * REACH;
-        (0..world.ents.len())
+        let brush = (0..world.ents.len())
             .filter(|&id| {
                 let e = &world.ents[id];
                 e.class.eq_ignore_ascii_case("func_usable") && !e.removed && !e.hidden && (flags(world, id) & BY_HAND != 0 || self.used.contains(&id))
             })
-            .filter_map(|id| Some((id, world.met(id, eye, reach)?)))
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(id, _)| id)
+            .filter_map(|id| Some((id, world.met(id, eye, reach)?)));
+        brush.chain(asked::by_hand(world, eye, reach)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(id, _)| id)
     }
 
     /// What was hit since the last tick is used, and the hit that takes the last of its health

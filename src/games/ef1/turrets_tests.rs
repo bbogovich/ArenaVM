@@ -129,7 +129,7 @@ fn at_rest_its_parts_stand_where_the_map_has_them() {
 fn the_two_makes_differ() {
     let (dn, forge) = (turret(&keys("dmg=10")), turret(&keys("spawnflags=2;dmg=10")));
     assert_eq!((dn.team.as_str(), dn.damage, dn.shots.len(), dn.radius, dn.turn), ("dreadnought", 10., 2, 512., 30.));
-    assert_eq!((forge.team.as_str(), forge.damage, forge.splash, forge.speed), ("forge", 3., 4., 500.));
+    assert_eq!((forge.team.as_str(), forge.damage, forge.splash, forge.speed), ("forge", 5., 4., 500.));
     let f = fixture(&keys(""));
     assert_eq!((f.health, f.blast, f.solid), (Some(100.), Some((10., 25.)), true));
 }

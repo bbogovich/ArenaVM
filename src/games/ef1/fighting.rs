@@ -2,8 +2,9 @@
 //! hands (less than in the player's), how far they see and hear, and what level scripts set of it.
 //! The fighting itself is the shared code's (`fighters`).
 //!
-//! The figures were read from the game's program without running it, for its middle level of skill,
-//! and hold at every level so far; what is assumed says so.
+//! The figures were read from the game's program without running it; what is assumed says so. Those
+//! that differ by the skill the player chose are `by_skill`'s.
+use super::by_skill::{self, SKILLS};
 use super::people::Entry;
 use super::weapons::{Def, Tables, WEAPONS_FILE};
 use crate::arena::script::arsenal::Round;
@@ -121,7 +122,7 @@ pub fn weapon_named(text: &str) -> String {
     .to_owned()
 }
 
-/// What a character's shot flies as, if it flies.
+/// What a character's shot flies as, if it flies; what differs by skill is the middle one's.
 fn round(name: &str) -> Option<Round> {
     let straight = |speed, direct| Round { speed, direct, life: Some(10.), ..Round::default() };
     let bursts = |round, splash, radius| Round { splash, radius, ..round };
@@ -132,7 +133,10 @@ fn round(name: &str) -> Option<Round> {
         "stasis_attack" => straight(450., 5.),
         "forge_proj" => bursts(straight(750., 10.), 8., 64.),
         "forge_psych" => bursts(straight(800., 12.), 5., 32.),
-        "bot_rocket" => straight(650., 8.),
+        // It goes for whom its shooter fights, and can be shot down. How sharply it turns and the box
+        // to hit are assumed.
+        "bot_rocket" => Round { pursues: Some(0.1), health: 10., size: (Vec3::splat(-6.), Vec3::splat(6.)), ..bursts(straight(325., 10.), 8., 64.) },
+        "bot_welder" => straight(650., 8.),
         "paladin" => straight(700., 8.),
         // In the hands of the crew: not found, assumed.
         "stasis" => straight(1200., 10.),
@@ -142,31 +146,38 @@ fn round(name: &str) -> Option<Round> {
         _ => return None,
     })
 }
-fn round_key(name: &str) -> String {
-    format!("{WEAPONS_FILE}#{name}/foe")
+/// The middle skill's key is what games saved before there were three know.
+fn round_key(name: &str, skill: usize) -> String {
+    let which = ["-easy", "", "-hard"][skill];
+    format!("{WEAPONS_FILE}#{name}/foe{which}")
 }
-/// The flights of what characters shoot, each by its key.
+/// The flights of what characters shoot at each skill, each by its key.
 pub fn rounds(tables: &Tables) -> Vec<(String, Round)> {
-    let named = |def: &Def| Some((round_key(&def.name), Round { means: def.name.clone(), hit_sound: def.shots[0].hit_sound.clone(), ..round(&def.name)? }));
-    tables.weapons.iter().filter_map(named).collect()
+    let named = |def: &Def, skill| {
+        let round = round(&def.name)?;
+        let (direct, speed) = (by_skill::harm(&def.name, &State::default(), skill).unwrap_or(round.direct), by_skill::speed(&def.name, skill).unwrap_or(round.speed));
+        Some((round_key(&def.name, skill), Round { direct, speed, means: def.name.clone(), hit_sound: def.shots[0].hit_sound.clone(), ..round }))
+    };
+    tables.weapons.iter().flat_map(|def| (0..SKILLS).filter_map(move |skill| named(def, skill))).collect()
 }
 
-/// What a weapon is to a character of a side: none for what harms nobody.
-pub fn arm(def: &Def, single: bool) -> Option<Arm> {
+/// What a weapon is in a character's hands at a skill: none for what harms nobody.
+pub fn arm(def: &Def, single: bool, who: &State, skill: usize) -> Option<Arm> {
     let name = def.name.as_str();
     let ray = |damage, chance| Attack::Ray { damage, chance, stray: 0. };
+    let harm = |or| by_skill::harm(name, who, skill).unwrap_or(or);
     let attack = match name {
-        _ if round(name).is_some() => Attack::Shot(round_key(name)),
+        _ if round(name).is_some() => Attack::Shot(round_key(name, skill)),
         "phaser" => ray(1., 0.5),
         "compression_rifle" => ray(12., 1.),
-        "bot_welder" | "borg_taser" => ray(5., 1.),
-        "borg_assimilator" | "borg_drill" => Attack::Blow { damage: 1. },
-        "desperado" => ray(6., 1.),
+        "borg_taser" => ray(5., 1.),
+        "borg_assimilator" | "borg_drill" => Attack::Blow { damage: harm(1.) },
+        "desperado" => ray(harm(6.), 1.),
         // Assumed.
         "imod" => ray(12., 1.),
         "dreadnought" => ray(5., 1.),
         "proton_gun" => ray(20., 1.),
-        "melee" | "klingon_blade" | "imperial_blade" => Attack::Blow { damage: 3. },
+        "melee" | "klingon_blade" | "imperial_blade" => Attack::Blow { damage: harm(3.) },
         _ => return None,
     };
     let blow = matches!(attack, Attack::Blow { .. });
@@ -184,6 +195,7 @@ pub fn arm(def: &Def, single: bool) -> Option<Arm> {
         "grenade_launcher" | "quantum_burst" => ((1, 1), 3.),
         _ => ((1, 1), 1.),
     };
+    let pause = by_skill::pause(name, single, skill).unwrap_or(pause);
     let range = match name {
         "borg_assimilator" | "borg_drill" => 72.,
         "borg_taser" => 256.,
@@ -215,7 +227,7 @@ pub fn practise(state: &mut State, clips: &BTreeMap<String, Clip>) {
 }
 
 /// How someone of the list fights, before a script says otherwise.
-pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>) -> Fight {
+pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>, skill: usize) -> Fight {
     let figure = |key: &str, or: f32| entry.get(key).and_then(|v| v.split_whitespace().next()?.parse::<f32>().ok()).filter(|n| n.is_finite()).unwrap_or(or);
     let pains = (1..=3).map(|n| format!("BOTH_PAIN{n}")).filter(|c| clips.contains_key(c)).collect();
     Fight {
@@ -231,6 +243,8 @@ pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>) -> Fi
         // The Borg never hurry (assumed).
         charges: state.team != ADAPTS,
         pains,
+        winces: Some(by_skill::winces(state, skill)),
+        turns: by_skill::turns(skill),
         shield: (state.team == ADAPTS).then(shield),
         ..Fight::default()
     }
@@ -255,9 +269,9 @@ fn stance(behaviour: &str, team: &str) -> Option<Stance> {
 }
 
 /// Put a weapon in someone's hand, or take away what is there.
-pub fn give(state: &mut State, name: &str, single: bool, tables: &Tables) {
+pub fn give(state: &mut State, name: &str, single: bool, tables: &Tables, skill: usize) {
     let def = tables.weapons.iter().find(|d| d.name == name);
-    let arm = def.and_then(|def| arm(def, single));
+    let arm = def.and_then(|def| arm(def, single, state, skill));
     state.holds = def.map(|d| d.name.clone()).unwrap_or_default();
     if let Some(fight) = &mut state.fight {
         // Those with a stinging weapon hold it steadily.
@@ -324,13 +338,13 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
         Some(figure) => (figure.state.team.clone(), figure.state.enemy_team.clone()),
         None => (world.ents[at].key(fighters::PLAYER_TEAM).unwrap_or_default().to_owned(), world.ents[at].key(fighters::PLAYER_AGAINST).unwrap_or_default().to_owned()),
     });
-    let tables = super::weapons::tables(world);
+    let (tables, skill) = (super::weapons::tables(world), super::skill::of(world));
     let flags = world.ents[id].key("spawnflags").and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(0.) as u32;
     let Some(figure) = &mut world.ents[id].figure else { return false };
     let state = &mut figure.state;
     if key == "SET_WEAPON" {
         if let Some(tables) = tables {
-            give(state, &weapon_named(text), flags & SINGLE != 0, &tables);
+            give(state, &weapon_named(text), flags & SINGLE != 0, &tables, skill);
         }
         figure.body = None;
         return true;

@@ -150,7 +150,7 @@ units each way. The box doesn't turn with the model. Spawn flags:
 One with `health` (487) can be harmed. Harm sets off `paintarget` and runs `painscript`. When the health is
 gone, or something uses it without flag 64, it breaks: `target` goes off, `splashDamage` is done within
 `splashRadius`, the sound is heard, and it shows the model whose name ends in `_d1` (40 in the packs) or
-goes. `deathscript` runs only if it stays. A use runs `usescript`; a broken one answers nothing.
+goes. `deathscript` runs only if it stays. A use of a `func_usable` runs `usescript`; a broken one answers nothing. A character answers the use key as said under Characters.
 
 **Stations** (`misc_model_*`, 0x2006bf30) all stop the player, and still do when broken. Harm ends two:
 the Borg distribution node (40 health, with a broken version) and the plasma tank (1 health, which goes).
@@ -394,14 +394,31 @@ without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
 **Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
 put where it was going.
 
-Not done yet: looking at something, crouching, the beam they arrive in (flag 32 leaves
-it out), waiting to come until unseen (2048), and answering the use key.
+### What scripts ask of them
+
+Read from the game's program without running it (`efgamex86.dll`), except where marked assumed:
+
+- **Looking** (`SET_LOOK_TARGET`, `arena/script/looking.rs`): the head turns to the thing named, no further than
+  `headyawrange*` and `headpitchrange*` (80 and 45 degrees), until told `NULL` or `none`. `SET_VIEWTARGET`
+  turns the whole character once. How fast a head turns (240 degrees a second) and the eye height are
+  **assumed**.
+- **Crouching and being moved** (`SET_CROUCHED`, `SET_FORWARDMOVE`): the crouched clips of its legs, where
+  they have them; forward or back at walking or running speed until told 0. Models without crouched clips
+  stay as they are. A crouch height set by a script is not done.
+- **The beam** (`ef1/arriving.rs`): one a spawner brings, without spawn flag 32, arrives with the sound and
+  motes of the side it plays for. The original also lays a glow over the model and fades some sides in,
+  which is not done; the motes' number and size are **assumed**, as is that those there from the start show
+  none.
+- **Waiting until unseen** (spawn flag 2048, `arena/script/unseen.rs`): it comes only when the player is not
+  within 128 units and the spot is not in view (80 degrees to a side, 64 up or down, with a clear line).
+- **The use key** (`ef1/asked.rs`): a character a script has made usable (`SET_PLAYER_USABLE`) runs its
+  `usescript` when used from 64 units. A friendly one may say a line first in the original; that is not done.
 
 ## Fights
 
 The fighting itself is shared code (`src/arena/script/fighters.rs`); what each character brings to it is the game's
-(`src/games/ef1/fighting.rs`), from `NPCs.cfg` and from the game's program, read without running it. The figures are those of the middle
-level of skill, whichever level the player chose.
+(`src/games/ef1/fighting.rs`), from `NPCs.cfg` and from the game's program, read without running it. The figures below are those of the
+middle skill; what the skill changes is under "By skill".
 
 **Sides.** A character has a `playerteam` and an `enemyteam`. Two of different sides fight if either is against the other's
 (**assumed**); one of no side is left alone. The player is of `starfleet`, so the crew never attack the player. The crew
@@ -427,7 +444,7 @@ time. `aggression` (3) of 4 is how often one attacks when it could. No one fires
 | Scavengers, Malon | Scavenger rifle, three shots at a time; with flag 2 one |
 | Klingons, Hirogen | Scavenger rifle, with flag 1 a blade; the Hirogen alpha a tetrion disruptor |
 | Chaotica's | Desperados, paladins and guards their own; others a scavenger rifle, with flag 1 a blade |
-| Dreadnought | Warrior robots blows, hunter-seekers rockets, scout robots a welding beam |
+| Dreadnought | Warrior robots blows, hunter-seekers rockets, scout robots a welder's bolts |
 | Forge | Harvesters and biohulks blows, reavers and the avatar shots |
 | Parasites, stasis, species 8472 | A leap of acid; blows, with flag 2 shots; blows |
 
@@ -440,11 +457,47 @@ time. `aggression` (3) of 4 is how often one attacks when it could. No one fires
 | Phaser | 1, half of the time | 2, after 5 to 20 | 1,024 |
 | Compression rifle | 12 (**assumed**) | 1 | 1,024 |
 | Desperado's, paladin's | 6; 8 at speed 700 | 2 | 1,024 |
-| Blows and blades | 3 (blades **assumed**) | 1 | 64 |
+| Blows and blades | 3; species 8472 10, a warrior robot 30 | 1 | 64 |
+| Robot's rocket | 10, and 8 within 64; speed 325 | 1 | 1,024 |
+| Robot's welder | 8, speed 650 | 1.5 | 1,024 |
 | Parasite | 6 and 4 round about | 1 | 512 |
 | Reaver, avatar | 10 and 8; 12 and 5 | 1 | 1,024; 512 |
 
 What the crew's heavier weapons do in their hands is **assumed**, and so is which clip goes with which weapon.
+
+**By skill** (`src/games/ef1/by_skill.rs`). A character is armed for the skill the player chose when it comes in, so a
+skill changed in the middle of a level counts for those who come later (**assumed**). Easy, medium, and hard, read from
+efgamex86.dll at the functions named:
+
+| What | Easy | Medium | Hard | Read at |
+|---|---|---|---|---|
+| Scavenger rifle, guard's gun: harm | 3 | 7 | 9 | `0x20084530` |
+| the pause after three shots | 1.5 s | 1 s | 0.5 s | `0x20091990` |
+| Robot's welder: harm | 4 | 8 | 10 | `0x20087a80` |
+| its speed; the pause after a bolt | 500; 2 s | 650; 1.5 s | 800; 1 s | `0x20087a80`, `0x20092410` |
+| Robot's rocket: speed | 250 | 325 | 400 | `0x20087d40` |
+| Paladin's gun: harm | 4 | 8 | 12 | `0x200891e0` |
+| Desperado's gun: harm | 3 | 6 | 9 | `0x20089320` |
+| Klingon and Chaotica's blades | 1 | 3 | 5 | `0x200890c0` |
+| Borg assimilator, drill | 1 | 1 | 5 | `0x200877b0` |
+| Blow of species 8472 | 7 | 10 | 14 | `0x20053900` |
+| Blow of a warrior robot | 10 | 30 | 50 | `0x20054dd0` |
+| Other blows (read for one kind, taken for the harvester; **assumed** for the rest) | 1 | 3 | 5 | `0x2004fb60` |
+| A bolt of the Forge's turret | 2 | 5 | 8 | `0x2007ff70` |
+| How often a hit of up to 50 stops one for a moment | 75% | 35% | 5% | `0x20099960` |
+| How often one fighting another turns on the player who hurts it | 10% | 50% | 100% | `0x20099d70` |
+| Added to the run of Borg and species 8472 | 0 | 25 | 50 | `0x20056b20` |
+| Added to the run of stasis creatures and warrior robots | 0 | 20 | 40 | `0x20056b20` |
+
+A hit of more than 50 always stops one. Exceptions, alike at every skill: the crew are stopped by a quarter of the smaller
+hits, the Hirogen (but not the alpha) by every one, and the Forge (but not Vohrsoth) by none; robots other than the warrior are
+stopped only by hits of more than 50, half as often as the table has it for smaller ones.
+
+Aim, reactions, sight, hearing and aggression are the same at every skill: none of the functions found that use them asks
+for it. Neither do the Borg weapon, the taser, the Forge's own shots, the parasites', the crew's weapons and the
+dreadnought's turrets. The rocket goes after its shooter's enemy, looking anew every tenth of a second; how sharply it
+turns is **assumed**, and its straying and aiming ahead are left out. How long a hit stops one (0.5 s, and not again for
+1.5 s) is **assumed**.
 
 **The Borg adapt.** After ten hits by one of the player's weapons, on all Borg of the level together, that weapon does
 nothing to them any more. The infinity modulator is the exception: every other weapon's shot is counted by one function
@@ -459,7 +512,7 @@ own side).
 where there is none (**assumed**).
 
 Not done: taking cover at `point_combat`, following a leader in formation, being removed out of sight (`BS_REMOVE`),
-figures by level of skill, and spreading round the player.
+spreading round the player, and medics, who in the game heal 12, 8 or 4 by skill.
 
 ## Its app
 
