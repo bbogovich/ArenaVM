@@ -41,6 +41,8 @@ pub struct Args {
     /// Drop a player into every map and let them land, with no window.
     pub walk_check: bool,
     pub script_check: bool,
+    /// Read every level script of a game that has a machine of its own for them.
+    pub level_script_check: bool,
     pub save_check: bool,
     pub fight_check: Option<String>,
     pub visit_check: Option<String>,
@@ -69,6 +71,7 @@ fn parse() -> Result<Option<Args>> {
             "--arena-check" => parsed.check = true,
             "--arena-walk-check" => parsed.walk_check = true,
             "--arena-script-check" => parsed.script_check = true,
+            "--arena-level-script-check" => parsed.level_script_check = true,
             "--arena-save-check" => parsed.save_check = true,
             "--arena-fight-check" => parsed.fight_check = args.next().map(|v| v.to_string()),
             "--arena-path-check" => parsed.path_check = args.next(),
@@ -177,6 +180,10 @@ pub fn command() -> Result<bool> {
     }
     if args.script_check {
         return script::check(&mut assets).map(|_| true);
+    }
+    if args.level_script_check {
+        let scripts = profile.rules.level_scripts.context("this game has no level scripts of its own kind")?;
+        return (scripts.check)(&mut assets).map(|_| true);
     }
     if args.walk_check {
         return viewer::walk_check(&mut assets).map(|_| true);

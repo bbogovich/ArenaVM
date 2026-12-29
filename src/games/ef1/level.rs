@@ -1,0 +1,922 @@
+//! A level as its scripts work it: what starts them, what each command does to the level, and what
+//! the map's `target_*` things do when set off. Whatever goes off in a level of this game comes
+//! here first (`World::stage`), and only movers go on to the shared code.
+//!
+//! The meaning of the entities' keys was read from the game's program without running it, and from
+//! its maps; what that left open is marked assumed.
+use super::characters::{self, undone};
+use super::ibi::{self, path_of, Op, Script, Shot};
+use super::icarus::{Act, Host, Machine, Value};
+use crate::arena::script::quake::Quake;
+use crate::arena::script::world::{sound_length, sound_path, World};
+use crate::assets::Assets;
+use crate::games::LevelScripts;
+use macroquad::prelude::{vec3, Vec3};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
+pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check: ibi::census };
+
+/// The class a trigger worked with the use key is given: in the maps that is only a flag.
+pub const USED_TRIGGER: &str = "trigger_button";
+/// Where a trigger's own flags are kept: the shared code reads others into `spawnflags`.
+const FLAGS: &str = "$flags";
+/// Left out at medium skill, which is assumed: the game's skill isn't asked for yet.
+const NOT_MEDIUM: u32 = 512;
+/// A place in the map is this far above the player's feet.
+const ORIGIN_ABOVE_FEET: f32 = 24.;
+/// Things set off in one tick, in case they set each other off for ever.
+const MOST_FIRED: usize = 512;
+
+/// What a saved game keeps.
+#[derive(Default, Serialize, Deserialize)]
+struct Kept {
+    machine: Machine,
+    /// The player's start has gone off.
+    begun: bool,
+    later: Vec<(f32, Later)>,
+    /// When something set off again and again next answers.
+    ready: BTreeMap<usize, f32>,
+    /// Characters whose spawn script has run.
+    spawned: BTreeSet<usize>,
+    camera: Camera,
+    locked: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+enum Later {
+    /// Its targets go off.
+    Targets(usize),
+    /// A script starts on an entity.
+    Script(usize, String),
+}
+
+/// The camera the scripts work.
+#[derive(Default, Serialize, Deserialize)]
+struct Camera {
+    on: bool,
+    origin: Glide,
+    angles: Glide,
+    /// In `x`.
+    fov: Glide,
+    /// The group kept in view, and how many degrees a second it turns after them, 0 for at once.
+    follow: Option<(String, f32)>,
+}
+
+/// Something going evenly from one value to another.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+struct Glide {
+    from: Vec3,
+    to: Vec3,
+    start: f32,
+    time: f32,
+}
+
+impl Glide {
+    fn at(&self, now: f32) -> Vec3 {
+        if self.time > 0. { self.from.lerp(self.to, ((now - self.start) / self.time).clamp(0., 1.)) } else { self.to }
+    }
+    fn go(&mut self, to: Vec3, now: f32, time: f32) {
+        *self = Self { from: self.at(now), to, start: now, time };
+    }
+}
+
+#[derive(Default)]
+struct Level {
+    kept: Kept,
+    /// The scripts read so far, nothing for one that isn't there.
+    scripts: BTreeMap<String, Option<Rc<Script>>>,
+    /// Entities by the names scripts call them.
+    names: BTreeMap<String, Vec<usize>>,
+    said: BTreeSet<String>,
+}
+
+/// The level the machine runs in.
+struct Scene<'a> {
+    world: &'a mut World,
+    assets: &'a mut Assets,
+    level: &'a mut Level,
+    trace: bool,
+}
+
+fn number(world: &World, id: usize, key: &str) -> Option<f32> {
+    world.ents[id].key(key).and_then(|v| v.trim().parse().ok()).filter(|n: &f32| n.is_finite())
+}
+fn flags(world: &World, id: usize) -> u32 {
+    number(world, id, FLAGS).or_else(|| number(world, id, "spawnflags")).unwrap_or(0.) as u32
+}
+/// A key naming something, unless it names nothing.
+fn named(world: &World, id: usize, key: &str) -> Option<String> {
+    world.ents[id].key(key).map(str::trim).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("null")).map(str::to_owned)
+}
+/// Which way a tag or a start faces, as pitch, yaw and roll.
+fn facing(world: &World, id: usize) -> Vec3 {
+    world.ents[id].key("angles").and_then(crate::bsp::vector).unwrap_or_else(|| vec3(0., number(world, id, "angle").unwrap_or(0.), 0.))
+}
+
+fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
+    let mut names = BTreeMap::<String, Vec<usize>>::new();
+    // One the map gives for scripts counts before one its triggers use.
+    for key in ["script_targetname", "npc_targetname", "targetname"] {
+        for id in 0..world.ents.len() {
+            if let Some(name) = named(world, id, key) {
+                names.entry(name.to_ascii_lowercase()).or_default().push(id);
+            }
+        }
+    }
+    names
+}
+
+fn start(world: &mut World, _: &mut Assets) {
+    let mut level = Level { names: names(world), ..Level::default() };
+    for id in 0..world.ents.len() {
+        let class = world.ents[id].class.to_ascii_lowercase();
+        let flags = flags(world, id);
+        let has = |flag: u32| flags & flag != 0;
+        if class.starts_with("target_") || class.starts_with("trigger_") || class.starts_with("func_") {
+            if has(NOT_MEDIUM) {
+                world.ents[id].removed = true;
+                continue;
+            }
+        }
+        let wait = number(world, id, "wait");
+        let e = &mut world.ents[id];
+        match class.as_str() {
+            "trigger_once" | "trigger_multiple" => {
+                e.put_key(FLAGS, &flags.to_string());
+                // The shared code takes flag 1 for a trigger that nothing touches.
+                e.put_key("spawnflags", "0");
+                // Off until something turns it on (assumed).
+                e.triggerable &= !has(128);
+                if has(4) {
+                    e.class = USED_TRIGGER.into();
+                }
+                if wait.is_some_and(|w| w < 0.) {
+                    e.only_once();
+                }
+            }
+            "target_scriptrunner" => e.triggerable &= !has(128),
+            "target_speaker" if has(1) => loop_sound(world, id, true),
+            _ => {}
+        }
+        if let Some(script) = named(world, id, "spawnscript") {
+            // A character with a name comes when it is called.
+            if !characters::is(world, id) || world.ents[id].name.is_empty() {
+                level.kept.spawned.insert(id);
+                level.kept.later.push((0., Later::Script(id, script)));
+            }
+        }
+    }
+    world.stage.state = Some(Box::new(level));
+}
+
+fn save(world: &World) -> Option<serde_json::Value> {
+    let level = world.stage.state.as_ref()?.downcast_ref::<Level>()?;
+    serde_json::to_value(&level.kept).ok()
+}
+
+fn restore(world: &mut World, state: &serde_json::Value) {
+    match serde_json::from_value::<Kept>(state.clone()) {
+        Ok(kept) => {
+            world.stage.fired.clear();
+            world.frozen |= kept.locked;
+            let level = Level { kept, names: names(world), ..Level::default() };
+            world.stage.state = Some(Box::new(level));
+        }
+        Err(error) => eprintln!("the save's level scripts can't be read: {error}"),
+    }
+}
+
+fn tick(world: &mut World, assets: &mut Assets, _: f32) {
+    let Some(mut state) = world.stage.state.take() else { return };
+    if let Some(level) = state.downcast_mut::<Level>() {
+        let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
+        let mut machine = std::mem::take(&mut level.kept.machine);
+        let mut scene = Scene { world, assets, level, trace };
+        scene.run(&mut machine);
+        scene.show();
+        level.kept.machine = machine;
+    }
+    world.stage.state = Some(state);
+}
+
+/// Turn the sound something plays round and round on or off.
+fn loop_sound(world: &mut World, id: usize, on: bool) {
+    match named(world, id, "noise").filter(|_| on) {
+        Some(noise) => {
+            world.loops.insert(id, sound_path(&noise));
+        }
+        None => {
+            world.loops.remove(&id);
+        }
+    }
+}
+
+impl Scene<'_> {
+    fn run(&mut self, machine: &mut Machine) {
+        // The first tick puts the player where he is.
+        if !self.level.kept.begun && self.world.time > 0. {
+            self.level.kept.begun = true;
+            self.begin(machine);
+        }
+        let now = self.world.time;
+        let (due, later) = std::mem::take(&mut self.level.kept.later).into_iter().partition(|(time, _)| *time <= now);
+        self.level.kept.later = later;
+        for (_, what) in due {
+            match what {
+                Later::Targets(id) => self.world.fire_plainly(id),
+                Later::Script(id, name) => self.start(machine, id, &name),
+            }
+        }
+        let mut left = MOST_FIRED;
+        self.set_off_all(machine, &mut left);
+        machine.step(self);
+        // What the scripts set off goes off in the same tick, and what that starts begins in it.
+        if !self.world.stage.fired.is_empty() {
+            self.set_off_all(machine, &mut left);
+            machine.step(self);
+        }
+    }
+
+    fn set_off_all(&mut self, machine: &mut Machine, left: &mut usize) {
+        while !self.world.stage.fired.is_empty() {
+            for id in std::mem::take(&mut self.world.stage.fired) {
+                if *left == 0 {
+                    self.say("something in the map sets itself off for ever".into());
+                    self.world.stage.fired.clear();
+                    return;
+                }
+                *left -= 1;
+                self.set_off(machine, id);
+            }
+        }
+    }
+
+    /// The start the player came in at does what it says: the one he stands at, or else, as he may
+    /// have been put elsewhere, the map's own.
+    fn begin(&mut self, machine: &mut Machine) {
+        let feet = self.world.ents[self.world.player].origin;
+        let starts = self.world.ents.iter().enumerate().filter(|(_, e)| e.class == "info_player_start" && !e.removed);
+        let near = |e: &crate::arena::script::world::Ent| (e.origin - feet).length();
+        let starts: Vec<(usize, f32, String)> = starts.map(|(id, e)| (id, near(e), e.name.clone())).collect();
+        let at = starts.iter().filter(|s| s.1 < 64.).min_by(|a, b| a.1.total_cmp(&b.1)).or_else(|| starts.iter().min_by(|a, b| a.2.cmp(&b.2)));
+        let Some(&(id, ..)) = at else { return };
+        let player = self.world.player;
+        if let Some(script) = named(self.world, id, "usescript") {
+            self.start(machine, player, &script);
+        }
+        let target = self.world.ents[id].target().to_owned();
+        self.world.fire_named(&target, Some(player));
+    }
+
+    fn start(&mut self, machine: &mut Machine, id: usize, name: &str) {
+        if self.trace {
+            println!("script {:8.2} {} starts {name}", self.world.time, self.called(id));
+        }
+        if !machine.start(self, id, name) {
+            self.wrong(id, format!("there is no script {name}"));
+        }
+    }
+
+    fn called(&self, id: usize) -> String {
+        if id == self.world.player {
+            return "player".into();
+        }
+        ["script_targetname", "npc_targetname", "targetname"].iter().find_map(|key| named(self.world, id, key)).unwrap_or_else(|| format!("{} #{id}", self.world.ents[id].class))
+    }
+
+    fn say(&mut self, what: String) {
+        if self.level.said.insert(what.clone()) {
+            println!("level script: {what}");
+        }
+    }
+
+    /// Its targets, now or after a while.
+    fn pass_on(&mut self, id: usize, delay: f32) {
+        if delay > 0. {
+            self.level.kept.later.push((self.world.time + delay, Later::Targets(id)));
+        } else {
+            self.world.fire_plainly(id);
+        }
+    }
+
+    /// Whether it answers now, and if so when it next will.
+    fn answers(&mut self, id: usize, wait: f32) -> bool {
+        let now = self.world.time;
+        let ready = self.level.kept.ready.entry(id).or_insert(0.);
+        if now < *ready {
+            return false;
+        }
+        *ready = now + wait.max(0.);
+        true
+    }
+
+    fn set_off(&mut self, machine: &mut Machine, id: usize) {
+        if self.world.ents[id].removed {
+            return;
+        }
+        let class = self.world.ents[id].class.to_ascii_lowercase();
+        let by = self.world.ents[id].activator().unwrap_or(self.world.player);
+        let key = |world: &World, key| number(world, id, key);
+        let (wait, delay) = (key(self.world, "wait"), key(self.world, "delay").unwrap_or(0.));
+        let script = named(self.world, id, "usescript");
+        let flags = flags(self.world, id);
+        if self.trace {
+            println!("script {:8.2} {} ({class}) goes off", self.world.time, self.called(id));
+        }
+        if class == "target_scriptrunner" {
+            let count = key(self.world, "count").unwrap_or(1.);
+            if count == 0. || !self.answers(id, wait.unwrap_or(0.)) {
+                return;
+            }
+            if count > 0. {
+                self.world.ents[id].put_key("count", &(count - 1.).to_string());
+                // None left is another matter than none said.
+            }
+            if let Some(script) = script {
+                let who = if flags & 1 != 0 { by } else { id };
+                if delay > 0. {
+                    self.level.kept.later.push((self.world.time + delay, Later::Script(who, script)));
+                } else {
+                    self.start(machine, who, &script);
+                }
+            }
+            return;
+        }
+        if characters::is(self.world, id) && self.level.kept.spawned.insert(id) {
+            characters::act(self.world, id, "spawn", &Value::Number(0.));
+            if let Some(script) = named(self.world, id, "spawnscript") {
+                self.start(machine, id, &script);
+            }
+            return;
+        }
+        if let Some(script) = script {
+            self.start(machine, id, &script);
+        }
+        match class.as_str() {
+            "trigger_once" | "trigger_multiple" | USED_TRIGGER => {
+                if delay > 0. && self.world.ents[id].goes_once() {
+                    // It answers nobody while its targets wait.
+                    self.world.ents[id].triggerable = false;
+                }
+                self.pass_on(id, delay);
+            }
+            "target_relay" => {
+                if wait.is_some_and(|w| w < 0.) {
+                    // Once only.
+                    if self.answers(id, f32::MAX) {
+                        self.pass_on(id, delay);
+                    }
+                } else if self.answers(id, wait.unwrap_or(0.)) {
+                    self.pass_on(id, delay);
+                }
+            }
+            "target_delay" => {
+                let some = key(self.world, "random").unwrap_or(0.) * (self.random() * 2. - 1.);
+                let time = wait.or(key(self.world, "delay")).unwrap_or(1.) + some;
+                self.pass_on(id, time.max(0.001));
+            }
+            "target_counter" => {
+                let count = key(self.world, "count").unwrap_or(2.) - 1.;
+                self.world.ents[id].put_key("count", &count.to_string());
+                if count == 0. {
+                    self.pass_on(id, delay);
+                }
+            }
+            "target_activate" | "target_deactivate" => {
+                for other in self.world.named(&self.world.ents[id].target().to_owned()) {
+                    self.world.ents[other].triggerable = class == "target_activate";
+                }
+            }
+            "target_level_change" => {
+                if let Some(map) = named(self.world, id, "mapname") {
+                    let spot = self.world.ents[id].target().to_owned();
+                    self.world.next_level = Some(if spot.is_empty() { map } else { format!("{map}${spot}") });
+                }
+            }
+            "target_speaker" => {
+                if flags & 3 != 0 {
+                    let on = self.world.loops.contains_key(&id);
+                    loop_sound(self.world, id, !on);
+                } else if let Some(noise) = named(self.world, id, "noise") {
+                    // Heard everywhere, or where whoever set it off is.
+                    let from = if flags & 4 != 0 { self.world.player } else if flags & 8 != 0 { by } else { id };
+                    let origin = self.world.ents[from].origin;
+                    self.world.say_sound(sound_path(&noise), origin, false);
+                } else {
+                    undone(self.world, "target_speaker with a set of sounds".into());
+                }
+            }
+            "target_change_parm" => {
+                // They are given to whoever set it off (assumed).
+                for n in 1..=16 {
+                    let parm = format!("parm{n}");
+                    if let Some(value) = named(self.world, id, &parm) {
+                        self.world.ents[by].put_key(&parm, &value);
+                    }
+                }
+                self.pass_on(id, 0.);
+            }
+            "target_teleporter" => {
+                let to = self.world.named(&self.world.ents[id].target().to_owned()).first().copied();
+                if let Some(to) = to.filter(|_| by == self.world.player) {
+                    let turned = facing(self.world, to);
+                    self.put(by, Some(self.world.ents[to].origin), Some(turned), 0.);
+                }
+            }
+            other => {
+                if other.starts_with("target_") {
+                    undone(self.world, other.to_owned());
+                }
+                self.world.fire_plainly(id);
+            }
+        }
+    }
+
+    /// Put an entity somewhere, or take it there in some seconds. Says when it is there.
+    fn put(&mut self, id: usize, to: Option<Vec3>, angles: Option<Vec3>, seconds: f32) -> f32 {
+        if id == self.world.player {
+            if let Some(to) = to {
+                self.world.player_warp = Some(to - Vec3::Z * ORIGIN_ABOVE_FEET);
+            }
+            if let Some(angles) = angles {
+                self.world.player_turn = Some((angles.x, angles.y));
+            }
+            return 0.;
+        }
+        if self.world.ents[id].class == "func_door" {
+            // The shared doors keep their own place.
+            undone(self.world, "a door moved by a script".into());
+        } else {
+            self.world.send(id, to, angles, seconds);
+        }
+        self.world.time + seconds.max(0.)
+    }
+
+    fn set(&mut self, me: usize, key: &str, value: Value) -> f32 {
+        let now = self.world.time;
+        let text = value.text();
+        let yes = matches!(text.to_ascii_lowercase().as_str(), "true" | "1");
+        let player = me == self.world.player;
+        match key {
+            "SET_ORIGIN" | "SET_ANGLES" => match value.vector() {
+                Some(v) if key == "SET_ORIGIN" => return self.put(me, Some(v), None, 0.),
+                Some(v) => return self.put(me, None, Some(v), 0.),
+                None => self.wrong(me, format!("{key} is given {text}")),
+            },
+            "SET_COPY_ORIGIN" => match self.find(&text, me) {
+                Some(other) => {
+                    let (at, turned) = (self.place(other), facing(self.world, other));
+                    self.put(me, Some(at), Some(turned), 0.);
+                }
+                None => self.wrong(me, format!("no {text} to stand where it does")),
+            },
+            "SET_SOLID" if !player && !characters::is(self.world, me) => {
+                self.world.ents[me].solid = yes;
+                self.world.collision_dirty = true;
+            }
+            "SET_INVISIBLE" if !player && !characters::is(self.world, me) => self.world.ents[me].hidden = yes,
+            "SET_PLAYER_LOCKED" => {
+                self.level.kept.locked = yes;
+                self.hold();
+            }
+            "SET_HEALTH" if player => self.world.player_health = value.number(),
+            "SET_COUNT" | "SET_PARM1" | "SET_PARM2" | "SET_PARM3" | "SET_PARM4" | "SET_PARM5" | "SET_PARM6" | "SET_PARM7" | "SET_PARM8" | "SET_WAIT" | "SET_TARGET" | "SET_TARGET2" | "SET_CAMERA_GROUP" => {
+                let name = key["SET_".len()..].to_ascii_lowercase().replace('_', "");
+                let more = text.strip_prefix('+').and_then(|n| n.trim().parse::<f32>().ok());
+                let text = match more {
+                    Some(more) => (number(self.world, me, &name).unwrap_or(0.) + more).to_string(),
+                    None if text.eq_ignore_ascii_case("null") => String::new(),
+                    None => text,
+                };
+                self.world.ents[me].put_key(&name, &text);
+            }
+            // The scripts it runs when used, hurt, killed...
+            _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
+                self.world.ents[me].put_key(&key["SET_".len()..].to_ascii_lowercase(), &text);
+            }
+            _ if characters::is(self.world, me) => return now + characters::act(self.world, me, key, &value),
+            _ => undone(self.world, format!("set {key}")),
+        }
+        now
+    }
+
+    /// Where the scripts take something to be.
+    fn place(&self, id: usize) -> Vec3 {
+        let up = if id == self.world.player { ORIGIN_ABOVE_FEET } else { 0. };
+        self.world.ents[id].origin + Vec3::Z * up
+    }
+
+    /// Nobody plays while a scene does, or while held.
+    fn hold(&mut self) {
+        self.world.frozen = self.level.kept.locked || self.level.kept.camera.on;
+    }
+
+    fn camera(&mut self, me: usize, shot: Shot, words: &[Value]) -> f32 {
+        let now = self.world.time;
+        let seconds = |at: usize| words.get(at).map_or(0., |w| w.number() / 1000.).max(0.);
+        let vector = |at: usize| words.get(at).and_then(Value::vector).unwrap_or(Vec3::ZERO);
+        let camera = &mut self.level.kept.camera;
+        match shot {
+            Shot::Enable | Shot::Disable => {
+                camera.on = shot == Shot::Enable;
+                if camera.on {
+                    camera.fov = Glide { to: Vec3::splat(80.), ..Glide::default() };
+                    camera.follow = None;
+                } else {
+                    self.world.look_from(None);
+                }
+                self.world.cinematic = shot == Shot::Enable;
+                self.hold();
+            }
+            Shot::Move => {
+                camera.origin.go(vector(0), now, seconds(1));
+                return now + seconds(1);
+            }
+            Shot::Zoom => {
+                camera.fov.go(Vec3::splat(words[0].number().clamp(1., 160.)), now, seconds(1));
+                return now + seconds(1);
+            }
+            Shot::Pan => {
+                camera.follow = None;
+                let (from, way) = (camera.angles.at(now), vector(1));
+                let turn = |from: f32, to: f32, way: f32| {
+                    let short = (to - from + 180.).rem_euclid(360.) - 180.;
+                    // The way round it is told to go (assumed: the sign is all that counts).
+                    from + if way > 0. { (to - from).rem_euclid(360.) } else if way < 0. { -(from - to).rem_euclid(360.) } else { short }
+                };
+                let to = vector(0);
+                camera.angles.go(vec3(turn(from.x, to.x, way.x), turn(from.y, to.y, way.y), turn(from.z, to.z, way.z)), now, seconds(2));
+                return now + seconds(2);
+            }
+            Shot::Follow => {
+                let at_once = words[2].number() != 0.;
+                camera.follow = Some((words[0].text().to_ascii_lowercase(), words[1].number()));
+                if at_once {
+                    self.follow(f32::MAX);
+                }
+            }
+            Shot::Fade => {
+                let (from, to) = (words[1].number(), words[3].number());
+                // What fades to nothing keeps the colour it had.
+                let colour = if to > 0. { vector(2) } else { vector(0) };
+                self.world.fade_over(colour, from, to, seconds(4));
+                return now + seconds(4);
+            }
+            Shot::Shake => {
+                // Felt everywhere and at full strength throughout, so many degrees either way (assumed).
+                let quake = Quake { from: None, at: Vec3::ZERO, start: now, duration: seconds(1), magnitude: words[0].number() / 2., distance: 0., abrupt: (true, true) };
+                self.world.start_quake(quake);
+                self.world.camera_shakes = true;
+            }
+            // Let go of, there is nothing to let go of yet.
+            Shot::Track if words[0].text().eq_ignore_ascii_case("none") => {}
+            Shot::Distance if words[0].number() == 0. => {}
+            Shot::Path | Shot::Track | Shot::Distance => undone(self.world, format!("camera {}", format!("{shot:?}").to_lowercase())),
+        }
+        now
+    }
+
+    /// Turn towards the group in view by no more than so many degrees.
+    fn follow(&mut self, most: f32) {
+        let Some((group, _)) = &self.level.kept.camera.follow else { return };
+        let world = &*self.world;
+        let members: Vec<Vec3> = (0..world.ents.len()).filter(|&id| !world.ents[id].removed && world.ents[id].key("cameragroup").is_some_and(|g| g.eq_ignore_ascii_case(group))).map(|id| self.place(id)).collect();
+        if members.is_empty() {
+            return;
+        }
+        let now = self.world.time;
+        let camera = &mut self.level.kept.camera;
+        let to = members.iter().sum::<Vec3>() / members.len() as f32 - camera.origin.at(now);
+        let angles = camera.angles.at(now);
+        let wanted = vec3(-to.z.atan2(to.truncate().length()).to_degrees(), to.y.atan2(to.x).to_degrees(), 0.);
+        let turn = |from: f32, to: f32| from + ((to - from + 180.).rem_euclid(360.) - 180.).clamp(-most, most);
+        camera.angles = Glide { to: vec3(turn(angles.x, wanted.x), turn(angles.y, wanted.y), 0.), ..Glide::default() };
+    }
+
+    /// Show the level through the scripts' camera, as far as it has got.
+    fn show(&mut self) {
+        if !self.level.kept.camera.on {
+            return;
+        }
+        if let Some((_, speed)) = self.level.kept.camera.follow {
+            // Degrees a second (assumed), counted at the rate the game's own logic runs.
+            self.follow(if speed > 0. { speed / 20. } else { f32::MAX });
+        }
+        let (now, camera) = (self.world.time, &self.level.kept.camera);
+        self.world.look_from(Some((camera.origin.at(now), camera.angles.at(now), camera.fov.at(now).x)));
+    }
+
+    fn sound(&mut self, me: usize, channel: &str, path: &str) -> f32 {
+        let path = sound_path(path);
+        let stem = path.rsplit_once('.').map_or(path.as_str(), |(stem, _)| stem).to_owned();
+        let found = [path.clone(), format!("{stem}.mp3"), format!("{stem}.wav")].into_iter().find_map(|p| Some((self.assets.read(&p).ok()?, p)));
+        let Some((bytes, path)) = found else {
+            self.wrong(me, format!("there is no sound {path}"));
+            return self.world.time;
+        };
+        let voice = channel.to_ascii_uppercase().starts_with("CHAN_VOICE");
+        let origin = self.place(me);
+        self.world.say_sound(path, origin, voice);
+        // Only a voice is waited for: the rest is over as it begins.
+        self.world.time + if voice { sound_length(&bytes).unwrap_or(0.) } else { 0. }
+    }
+}
+
+impl Host for Scene<'_> {
+    fn now(&self) -> f32 {
+        self.world.time
+    }
+    fn script(&mut self, name: &str) -> Option<Rc<Script>> {
+        let path = path_of(name);
+        if let Some(script) = self.level.scripts.get(&path) {
+            return script.clone();
+        }
+        let script = match self.assets.read(&path).ok().map(|bytes| Script::read(&bytes)) {
+            Some(Ok(script)) => Some(Rc::new(script)),
+            Some(Err(error)) => {
+                self.say(format!("{path} can't be read: {error:#}"));
+                None
+            }
+            None => None,
+        };
+        self.level.scripts.insert(path, script.clone());
+        script
+    }
+    fn find(&mut self, name: &str, me: usize) -> Option<usize> {
+        let name = name.trim().to_ascii_lowercase();
+        match name.as_str() {
+            "munro" | "player" => Some(self.world.player),
+            "self" => Some(me),
+            _ => self.level.names.get(&name)?.iter().copied().find(|&id| !self.world.ents[id].removed),
+        }
+    }
+    fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3> {
+        let tag = self.world.ents.iter().position(|e| e.class == "ref_tag" && e.name.eq_ignore_ascii_case(name.trim()))?;
+        Some(if angles { facing(self.world, tag) } else { self.world.ents[tag].origin })
+    }
+    fn get(&mut self, me: usize, name: &str) -> Option<Value> {
+        let name = name.to_ascii_uppercase();
+        let player = me == self.world.player;
+        match name.as_str() {
+            "SET_HEALTH" if player => Some(Value::Number(self.world.player_health)),
+            "SET_ORIGIN" => Some(Value::Vector(self.place(me))),
+            "SET_ANGLES" if player => {
+                let look = self.world.player_look;
+                Some(Value::Vector(vec3(-look.z.atan2(look.truncate().length()).to_degrees(), look.y.atan2(look.x).to_degrees(), 0.)))
+            }
+            // What was never set is empty, as a string and as a number.
+            _ => {
+                let key = name.strip_prefix("SET_")?.to_ascii_lowercase().replace('_', "");
+                let known = key.starts_with("parm") || matches!(key.as_str(), "count" | "health" | "wait" | "target" | "usescript");
+                known.then(|| Value::Text(self.world.ents[me].key(&key).unwrap_or_default().to_owned()))
+            }
+        }
+    }
+    fn random(&mut self) -> f32 {
+        macroquad::rand::gen_range(0., 1.)
+    }
+    fn act(&mut self, me: usize, act: Act) -> f32 {
+        let now = self.world.time;
+        match act {
+            Act::Sound { channel, path } => return self.sound(me, &channel, &path),
+            Act::Move { to, angles, time } => return self.put(me, Some(to), angles, time),
+            Act::Rotate { angles, time } => return self.put(me, None, Some(angles), time),
+            Act::Set { key, value } => return self.set(me, &key, value),
+            Act::Print(text) => self.world.centerprint = Some((text, now + 4.)),
+            Act::Use(name) => {
+                let mut found = self.world.named(&name);
+                if found.is_empty() {
+                    found.extend(self.find(&name, me).filter(|&id| id != self.world.player));
+                }
+                if found.is_empty() {
+                    self.wrong(me, format!("there is no {name} to use"));
+                }
+                for id in found {
+                    self.world.set_off_by(id, me);
+                }
+            }
+            Act::Kill(name) | Act::Remove(name) if self.find(&name, me).is_none() => self.wrong(me, format!("there is no {name} to be rid of")),
+            Act::Kill(name) => {
+                if let Some(id) = self.find(&name, me) {
+                    characters::act(self.world, id, "kill", &Value::Number(0.));
+                }
+            }
+            Act::Remove(name) => {
+                if let Some(id) = self.find(&name, me).filter(|&id| id != self.world.player) {
+                    self.world.ents[id].removed = true;
+                    self.world.loops.remove(&id);
+                    self.world.collision_dirty = true;
+                }
+            }
+            Act::Camera(shot, words) => return self.camera(me, shot, &words),
+            Act::Play { kind, .. } => undone(self.world, format!("play {kind}")),
+        }
+        now
+    }
+    fn wrong(&mut self, me: usize, what: String) {
+        let who = self.called(me);
+        self.say(format!("{who}: {what}"));
+    }
+    fn trace(&mut self, me: usize, op: &Op) {
+        if self.trace {
+            println!("script {:8.2} {} {} {op:?}", self.world.time, self.called(me), op.name());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
+    use super::*;
+    use crate::arena::script::savestate;
+    use crate::arena::script::world::Event;
+    use crate::bsp::Bsp;
+
+    /// A level of entities (each `key value` pairs) and scripts, with one 2-second line to say.
+    struct Play {
+        world: World,
+        assets: Assets,
+        feet: Vec3,
+    }
+    fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)]) -> Assets {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut pack = zip::ZipWriter::new(std::fs::File::create(dir.join("pak0.pk3")).unwrap());
+        let mut line = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+        line.extend([100u32, 100].iter().flat_map(|n| n.to_le_bytes()));
+        line.extend(*b"\x01\0\x08\0data");
+        line.extend(200u32.to_le_bytes());
+        line.extend([128u8; 200]);
+        let files = scripts.iter().map(|(name, blocks)| (path_of(name), bytes(blocks))).chain([("sound/voice/line.wav".to_owned(), line)]);
+        for (path, data) in files {
+            pack.start_file(path, zip::write::FileOptions::default()).unwrap();
+            pack.write_all(&data).unwrap();
+        }
+        pack.finish().unwrap();
+        let assets = Assets::open(&dir).unwrap();
+        // The pack stays open, so its name may go.
+        let _ = std::fs::remove_dir_all(&dir);
+        assets
+    }
+    fn world(entities: &[&[(&str, &str)]]) -> World {
+        let entities = entities.iter().map(|keys| keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()).collect();
+        World::new_by(&Bsp { entities, ..Bsp::two_boxes() }, &super::super::RULES)
+    }
+    impl Play {
+        fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
+            let mut play = Self { world: world(entities), assets: folder(name, scripts), feet: vec3(1000., 0., 0.) };
+            start(&mut play.world, &mut play.assets);
+            play
+        }
+        fn go(&mut self, seconds: f32) {
+            for _ in 0..(seconds * 20.).round() as usize {
+                tick(&mut self.world, &mut self.assets, 0.05);
+                self.world.tick(0.05, self.feet, false);
+            }
+        }
+        fn find(&self, name: &str) -> usize {
+            self.world.named(name)[0]
+        }
+    }
+    const START: &[(&str, &str)] = &[("classname", "info_player_start"), ("origin", "0 0 0"), ("target", "first")];
+    const RUNNER: &[(&str, &str)] = &[("classname", "target_scriptrunner"), ("targetname", "first"), ("usescript", "a")];
+
+    /// TC-2 (R-EF-004.C2): the start's target runs a script, once, and one of the map's own comes first.
+    #[test]
+    fn a_level_begins_with_its_scripts() {
+        let world = [&[("classname", "worldspawn"), ("spawnscript", "setup")][..], START, RUNNER, &[("classname", "func_static"), ("targetname", "plate"), ("origin", "0 0 9")], &[("classname", "ref_tag"), ("targetname", "low"), ("origin", "0 0 -50")]];
+        let setup = vec![affect("plate", 56.), (21, vec![word(49), text("low"), number(54.), number(500.)]), end()];
+        let mut play = Play::new("begins", &world, &[("setup", setup), ("a", vec![say(29, &["hello"])])]);
+        play.go(0.3);
+        assert_eq!(play.world.centerprint.as_ref().map(|p| p.0.as_str()), Some("hello"));
+        let plate = play.find("plate");
+        assert!((-49. ..9.).contains(&play.world.ents[plate].origin.z));
+        play.world.centerprint = None;
+        play.go(1.);
+        assert_eq!(play.world.ents[plate].origin.z, -50.);
+        play.world.fire_named("first", None);
+        play.go(0.2);
+        assert_eq!(play.world.centerprint, None, "a runner without a count runs once");
+    }
+
+    /// TC-2 (C2, C3): a script moves the player, fades the screen, opens a way and speaks; what
+    /// waits for the line waits as long as it lasts, though nobody is there to say it.
+    #[test]
+    fn a_scene_does_what_its_script_says() {
+        let world = [
+            START,
+            RUNNER,
+            &[("classname", "NPC_Tuvok"), ("npc_targetname", "tuvok"), ("targetname", "later")][..],
+            &[("classname", "ref_tag"), ("targetname", "here"), ("origin", "10 20 30"), ("angle", "90")],
+            &[("classname", "func_usable"), ("targetname", "field")],
+            &[("classname", "func_usable"), ("targetname", "bridge"), ("spawnflags", "1")],
+        ];
+        let script = vec![
+            affect("munro", 56.),
+            (26, vec![text("SET_ORIGIN"), word(49), text("here"), number(54.)]),
+            (26, vec![text("SET_ANGLES"), word(49), text("here"), number(53.)]),
+            end(),
+            affect("tuvok", 56.),
+            say(41, &["line"]),
+            say(20, &["CHAN_VOICE", "sound/voice/line.wav"]),
+            end(),
+            say(42, &["line"]),
+            say(23, &["line"]),
+            say(26, &["SET_BEHAVIOR_STATE", "BS_WALK"]),
+            say(30, &["field"]),
+            say(30, &["bridge"]),
+            end(),
+        ];
+        let mut play = Play::new("scene", &world, &[("a", script)]);
+        let (field, bridge) = (play.find("field"), play.find("bridge"));
+        assert!(!play.world.ents[field].hidden && play.world.ents[bridge].hidden);
+        play.go(1.5);
+        assert_eq!(play.world.player_warp, Some(vec3(10., 20., 6.)));
+        assert_eq!(play.world.player_turn, Some((0., 90.)));
+        assert!(play.world.events.iter().any(|e| matches!(e, Event::Dialog(path, _) if path == "sound/voice/line.wav")));
+        assert!(!play.world.ents[field].hidden, "the line isn't over");
+        play.go(1.);
+        assert!(play.world.ents[field].hidden && !play.world.ents[bridge].hidden);
+        assert_eq!(play.world.deferred.get("character SET_BEHAVIOR_STATE"), Some(&1));
+    }
+
+    /// TC-2 (C3): the camera shows a scene, goes where it is told, and gives the player back.
+    #[test]
+    fn a_camera_shows_a_scene_and_lets_go() {
+        let camera = |id: f32, more: Vec<made::Member>| (35, [vec![number(id)], more].concat());
+        let to = |x: f32| vec![word(14), number(x), number(0.), number(0.)];
+        let script = vec![
+            camera(62., vec![]),
+            camera(59., [to(100.), vec![number(0.)]].concat()),
+            camera(57., [vec![word(14), number(0.), number(350.), number(0.)], to(0.), vec![number(0.)]].concat()),
+            camera(59., [to(200.), vec![number(1000.)]].concat()),
+            camera(64., vec![number(2.), number(3000.)]),
+            camera(60., [to(0.), vec![number(0.)], to(0.), vec![number(1.), number(1000.)]].concat()),
+            wait(1500.),
+            camera(63., vec![]),
+        ];
+        let mut play = Play::new("camera", &[START, RUNNER], &[("a", script)]);
+        play.go(0.6);
+        let view = play.world.view().unwrap();
+        assert!((110. ..190.).contains(&view.position.x), "{:?}", view.position);
+        assert!((view.yaw.to_degrees().rem_euclid(360.) - 350.).abs() < 0.1);
+        assert!(play.world.camera_shakes && play.world.quakes.len() == 1);
+        assert!(play.world.frozen && play.world.fade().is_some_and(|(dark, _)| (0.1..0.9).contains(&dark)));
+        play.go(1.5);
+        assert!(play.world.view().is_none() && !play.world.frozen);
+    }
+
+    /// TC-2 (C2): what triggers set off passes on through relays, counters and switches.
+    #[test]
+    fn what_goes_off_passes_it_on() {
+        let world = [
+            &[("classname", "target_relay"), ("targetname", "go"), ("target", "count")][..],
+            &[("classname", "target_counter"), ("targetname", "count"), ("count", "2"), ("target", "wait")],
+            &[("classname", "target_delay"), ("targetname", "wait"), ("wait", "0.5"), ("target", "end")],
+            &[("classname", "target_activate"), ("targetname", "wait"), ("target", "off")],
+            &[("classname", "trigger_multiple"), ("targetname", "off"), ("spawnflags", "129")],
+            &[("classname", "target_level_change"), ("targetname", "end"), ("mapname", "borg1"), ("target", "lift")],
+            &[("classname", "target_level_change"), ("targetname", "wait"), ("mapname", "hard"), ("spawnflags", "512")],
+        ];
+        let mut play = Play::new("passes", &world, &[]);
+        let off = play.find("off");
+        assert!(!play.world.ents[off].triggerable);
+        for _ in 0..2 {
+            assert!(!play.world.ents[off].triggerable && play.world.next_level.is_none());
+            play.world.fire_named("go", None);
+            play.go(0.1);
+        }
+        assert!(play.world.ents[off].triggerable && play.world.next_level.is_none());
+        play.go(0.6);
+        assert_eq!(play.world.next_level.as_deref(), Some("borg1$lift"));
+    }
+
+    /// TC-2 (C2): a level saved in the middle of a script goes on from there.
+    #[test]
+    fn a_level_saved_in_the_middle_of_a_script_goes_on() {
+        let entities = [START, RUNNER, &[("classname", "func_static"), ("targetname", "plate"), ("origin", "0 0 0")][..], &[("classname", "target_scriptrunner"), ("targetname", "late"), ("usescript", "b"), ("delay", "2")]];
+        let script = || vec![say(30, &["late"]), say(26, &["SET_PLAYER_LOCKED", "true"]), affect("plate", 56.), wait(500.), (21, vec![word(14), number(0.), number(0.), number(80.), number(1000.)]), end(), wait(1200.), say(29, &["there"])];
+        let scripts = [("a", script()), ("b", vec![say(26, &["SET_PLAYER_LOCKED", "false"])])];
+        let mut play = Play::new("saved", &entities, &scripts);
+        play.go(1.);
+        let kept = serde_json::to_string(&savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
+        let save: savestate::Save = serde_json::from_str(&kept).unwrap();
+        let mut back = Play::new("restored", &entities, &scripts);
+        savestate::apply(&save, &mut back.world, None, &mut back.assets);
+        assert!(back.world.frozen);
+        for play in [&mut play, &mut back] {
+            let plate = play.find("plate");
+            assert!(play.world.centerprint.is_none());
+            play.go(0.4);
+            assert!(play.world.centerprint.is_some());
+            play.go(0.5);
+            assert_eq!(play.world.ents[plate].origin.z, 80.);
+            assert!(play.world.frozen);
+            play.go(0.5);
+            assert!(!play.world.frozen);
+        }
+    }
+}
