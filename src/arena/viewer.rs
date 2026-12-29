@@ -20,6 +20,7 @@ mod notices;
 mod player;
 mod report;
 mod saves;
+mod startfilm;
 mod startup;
 mod step;
 mod weapon_bar;
