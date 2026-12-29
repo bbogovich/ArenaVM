@@ -44,13 +44,13 @@ mod tests {
     use macroquad::prelude::{vec3, Vec3};
 
     /// TC-2 (R-EF-009.C1): one sent somewhere is there at once; while another stands there they
-    /// wait, and what comes after waits with them.
+    /// wait, and what waits for them waits too.
     #[test]
     fn someone_is_there_at_once_unless_another_is() {
         let guard = &[("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "guard"), ("origin", "300 0 24")][..];
         let other = &[("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "other"), ("origin", "100 0 24")][..];
         let dest = (26, vec![text("SET_TELEPORT_DEST"), word(14), number(100.), number(0.), number(24.)]);
-        let script = vec![affect("guard", 56.), dest, say(29, &["there"]), end()];
+        let script = vec![affect("guard", 56.), say(41, &["go"]), dest, end(), say(42, &["go"]), say(23, &["go"]), say(29, &["there"]), end()];
         let mut play = Play::with("jumps", &[START, RUNNER, guard, other], &[("a", script)], &[("ext_data/npcs.cfg", "security\n{\n playerteam starfleet\n}\n")]);
         let (one, other) = (play.find("guard"), play.find("other"));
         play.go(1.);
