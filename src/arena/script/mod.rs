@@ -236,13 +236,20 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
     let (mut good, mut bad, mut bytes) = (0, 0, 0usize);
     for name in &maps {
         let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)?;
-        let (mut world, vm) = start_level(assets, &map, name);
-        let Some(mut vm) = vm else { continue };
+        let (mut world, mut vm) = start_level(assets, &map, name);
+        if vm.is_none() && world.rules.level_scripts.is_none() {
+            continue;
+        }
         let solid = crate::collision::World::from_bsp(&map).ok();
         let (feet, _) = world.arrive("").unwrap_or_else(|| map.spawn());
-        let run = |vm: &mut Vm, world: &mut World, assets: &mut Assets, steps: usize| {
+        let run = |vm: &mut Option<Vm>, world: &mut World, assets: &mut Assets, steps: usize| {
             for _ in 0..steps {
-                step(vm, world, assets, 0.05);
+                if let Some(vm) = vm {
+                    step(vm, world, assets, 0.05);
+                }
+                if let Some(scripts) = world.rules.level_scripts {
+                    (scripts.tick)(world, assets, 0.05);
+                }
                 world.tick(0.05, feet, false);
                 acting::tick(world, assets, solid.as_ref(), feet, 0.05);
                 world.new_bodies.clear();
@@ -253,17 +260,16 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
             }
         };
         run(&mut vm, &mut world, assets, 400);
-        let save = savestate::capture(&world, Some(&vm), name, feet, 0., 0., Vec::new());
+        let save = savestate::capture(&world, vm.as_ref(), name, feet, 0., 0., Vec::new());
         let text = serde_json::to_string(&save)?;
         bytes = bytes.max(text.len());
         let back: savestate::Save = serde_json::from_str(&text).map_err(|e| {
             let at = e.column().saturating_sub(120);
             anyhow::anyhow!("{name}: {e}: {}", &text[at..(at + 160).min(text.len())])
         })?;
-        let (mut fresh, fresh_vm) = start_level(assets, &map, name);
-        let Some(mut fresh_vm) = fresh_vm else { continue };
-        savestate::apply(&back, &mut fresh, Some(&mut fresh_vm), assets);
-        let mut lost = savestate::differences((&world, Some(&vm)), (&fresh, Some(&fresh_vm)))?;
+        let (mut fresh, mut fresh_vm) = start_level(assets, &map, name);
+        savestate::apply(&back, &mut fresh, fresh_vm.as_mut(), assets);
+        let mut lost = savestate::differences((&world, vm.as_ref()), (&fresh, fresh_vm.as_ref()))?;
         run(&mut fresh_vm, &mut fresh, assets, 1);
         lost.extend(savestate::empty_hands(&world, &fresh));
         if lost.is_empty() {
