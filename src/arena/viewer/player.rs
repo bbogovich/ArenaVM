@@ -116,7 +116,8 @@ impl Game {
         let forward = self.camera.forward();
         let right = forward.cross(Vec3::Z).normalize_or_zero();
         let axis = |plus, minus| is_key_down(plus) as i32 as f32 - is_key_down(minus) as i32 as f32;
-        if is_key_pressed(KeyCode::V) {
+        // (A scene run fast takes many steps in a frame, and the key would count in each.)
+        if is_key_pressed(KeyCode::V) && !self.level.world.hurrying {
             self.flying = !self.flying;
             if !self.flying {
                 // Land where the camera is, if there is room; otherwise stay in the air.
