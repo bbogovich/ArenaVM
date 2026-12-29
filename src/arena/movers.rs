@@ -224,6 +224,14 @@ impl Door {
         }
         None
     }
+    /// Something it can't go past: it goes back from where it was, at `was`. Nothing for one a
+    /// script is taking somewhere.
+    pub fn back_off(&mut self, was: f32) {
+        if self.glide.is_none() {
+            self.state = if self.position > was { State::Closing } else { State::Opening };
+            self.position = was;
+        }
+    }
     pub fn moving(&self) -> bool {
         self.glide.is_some() || matches!(self.state, State::Opening | State::Closing)
     }

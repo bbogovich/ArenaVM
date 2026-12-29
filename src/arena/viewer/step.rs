@@ -1,5 +1,7 @@
 //! Stepping the world: Use and the tricorder, the weapons, the scripts and characters, lifts and doors.
 use crate::arena::approach::Visitor;
+use crate::arena::movers::State;
+use crate::arena::script::riding;
 use super::level::{apply_collision, dress_new_bodies};
 use super::{Frame, Game, Lean};
 use crate::arena::drive::Controls;
@@ -199,6 +201,8 @@ impl Game {
                     player.feet += carried;
                 }
             }
+            // Characters too: told before the solid world catches up, carried after.
+            let riders = riding::on_movers(&self.level.world, &self.level.scene.world, &places);
             dress_new_bodies(&mut self.level, &mut self.assets);
             let viewer = self.level.world.view().map_or(self.camera.position, |v| v.position);
             // Characters find their footing on where things stand now: a lift that moved this
@@ -217,6 +221,7 @@ impl Game {
                     }
                 }
             }
+            riding::carry(&mut self.level.world, &self.level.scene.world, &riders);
             let cluster = self.level.scene.map.visibility.cluster(viewer, &self.level.scene.map.planes);
             crate::arena::script::fx::look(&mut self.level.world, |min, max| self.level.scene.map.visibility.bounds(cluster, min, max));
             crate::arena::script::acting::tick(&mut self.level.world, &mut self.assets, Some(&self.level.scene.world), viewer, world_dt);
@@ -235,6 +240,9 @@ impl Game {
         let mut changed = false;
         // How far the floor under the player goes this frame, to take them with it.
         let mut ride = Vec3::ZERO;
+        // Characters aboard whatever moves, and doors it has to go back from.
+        let mut rides = vec![];
+        let mut stopped = vec![];
         // A door with a volume of its own answers whoever touches it: the player and characters.
         let mut visitors = vec![];
         let mut struck = vec![];
@@ -291,6 +299,9 @@ impl Game {
             };
             let was = door.offset();
             let under = door.carries && body.is_some_and(|feet| door.under(feet, crate::games::active().half_width));
+            let moving = door.carries && door.moving();
+            let riders = if moving { riding::aboard(&self.level.world, &self.level.scene.world, |feet, half| door.under(feet, half)) } else { vec![] };
+            let (at, shape) = (door.position, moving.then(|| door.shape()));
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 self.audio.world_effect_at(&sound, center);
             }
@@ -300,14 +311,40 @@ impl Game {
             }
             self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO || door.turned());
             changed |= door.offset() != was;
+            let by = door.offset() - was;
             if under && ride == Vec3::ZERO {
-                ride = door.offset() - was;
+                ride = by;
+            }
+            if let Some(shape) = shape.filter(|_| by != Vec3::ZERO) {
+                // Shutting on someone is `meet`'s, which harms them too.
+                if by.z < 0. && door.state == State::Opening && riding::comes_down_on(&self.level.world, &shape, &door.shape(), &riders) {
+                    stopped.push((slot, at));
+                }
+                if !riders.is_empty() {
+                    rides.push((slot, at, by, riders));
+                }
             }
         }
         for (who, amount) in struck {
             self.level.world.hurt_at(who, amount, None, "crush", None);
         }
         if changed || self.level.world.collision_dirty {
+            apply_collision(&mut self.level);
+        }
+        // One aboard two leaves of a lift goes once.
+        let mut taken = vec![];
+        for (slot, at, by, mut riders) in rides {
+            riders.retain(|r| !taken.contains(&r.id()));
+            taken.extend(riders.iter().map(riding::Rider::id));
+            riders.iter_mut().for_each(|r| r.by = by);
+            if riding::carry(&mut self.level.world, &self.level.scene.world, &riders) {
+                stopped.push((slot, at));
+            }
+        }
+        if !stopped.is_empty() {
+            for (slot, at) in stopped {
+                self.level.movers.doors[slot].back_off(at);
+            }
             apply_collision(&mut self.level);
         }
         let mut carried = body;

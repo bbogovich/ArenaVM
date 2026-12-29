@@ -1163,7 +1163,7 @@ impl World {
         self.carried_as(before, feet, crate::games::active().half_width - 3.)
     }
     /// The same for a body whose base reaches `out` to each side.
-    fn carried_as(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, out: f32) -> Vec3 {
+    pub(super) fn carried_as(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, out: f32) -> Vec3 {
         // The centre of the feet and four points round them, as a body stands on its whole base.
         let base = [vec2(0., 0.), vec2(out, 0.), vec2(-out, 0.), vec2(0., out), vec2(0., -out)];
         for &(id, was, faced) in before {

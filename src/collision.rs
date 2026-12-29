@@ -775,6 +775,10 @@ impl World {
     pub fn for_characters(&self, on: bool) {
         self.passes.set(if on { PLAYER_CLIP } else { MONSTER_CLIP });
     }
+    /// Whether player clips are letting what moves through.
+    pub fn passes_characters(&self) -> bool {
+        self.passes.get() == PLAYER_CLIP
+    }
     /// Scripted actors use solid and monster-clip, not Alice's player-only clips.
     pub fn actor_world(map: &Bsp) -> Result<Self> {
         let world = Self::from_bsp_mask(map, 1 | MONSTER_CLIP, rules())?;
