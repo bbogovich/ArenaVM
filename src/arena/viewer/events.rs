@@ -125,6 +125,8 @@ impl Game {
             if self.level.world.time - since > 2. && !self.ui.open() {
                 if let Some(menu) = self.level.world.rules.screens.failure {
                     self.ui.push(&mut self.assets, menu);
+                } else if self.may_begin_again() {
+                    self.notice = Some(("Use: go back to the last saved game".to_owned(), self.level.world.time + 1.));
                 }
             }
         }

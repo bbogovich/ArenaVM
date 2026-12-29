@@ -117,6 +117,8 @@ struct Travel {
     arrive_at: String,
     carry: Option<Carry>,
     dead_since: Option<f32>,
+    /// The player has asked to begin again after losing, in a game with no screen for that.
+    again: bool,
     last_save: String,
     /// A drive's `save` step, taken where saves are made.
     drive_save: Option<String>,

@@ -15,8 +15,10 @@ use macroquad::prelude::Vec3;
 use std::collections::BTreeMap;
 
 /// The player's side, and the side of those who adapt to weapons.
-const PLAYERS: &str = "starfleet";
+pub const PLAYERS: &str = "starfleet";
 const ADAPTS: &str = "borg";
+/// A map's flag on a character: its rifle fires single shots.
+pub const SINGLE: u32 = 2;
 /// Borg take this many hits from one of the player's weapons, all of them together, and then no more.
 const ADAPTED_AFTER: u32 = 10;
 const SHIELD_SOUND: &str = "sound/enemies/borg/borgshield.wav";
@@ -143,7 +145,7 @@ pub fn rounds(tables: &Tables) -> Vec<(String, Round)> {
 }
 
 /// What a weapon is to a character of a side: none for what harms nobody.
-pub fn arm(def: &Def, state: &State, single: bool, clips: &BTreeMap<String, Clip>) -> Option<Arm> {
+pub fn arm(def: &Def, single: bool) -> Option<Arm> {
     let name = def.name.as_str();
     let ray = |damage, chance| Attack::Ray { damage, chance, stray: 0. };
     let attack = match name {
@@ -186,17 +188,23 @@ pub fn arm(def: &Def, state: &State, single: bool, clips: &BTreeMap<String, Clip
         "melee" => "sound/enemies/harvester/stab1.wav".to_owned(),
         _ => def.shots[0].flash_sound.clone(),
     };
-    // Which clip goes with which weapon is assumed: the first there is.
+    Some(Arm { name: name.to_owned(), attack, range, burst, between: 0.1, pause, sound, clips: Vec::new(), ready: None })
+}
+/// Give what is in someone's hand the clips it is used with, from those its body has. Which clip
+/// goes with which weapon is assumed: the first there is.
+pub fn practise(state: &mut State, clips: &BTreeMap<String, Clip>) {
+    let steady = state.team != ADAPTS;
+    let Some(arm) = state.fight.as_mut().and_then(|f| f.arm.as_mut()) else { return };
+    let blow = matches!(arm.attack, Attack::Blow { .. });
     let some = |stems: [&str; 2]| {
         let of = |stem: &str| (1..=5).map(|n| format!("{stem}{n}")).filter(|c| clips.contains_key(c)).collect::<Vec<_>>();
         stems.into_iter().map(of).find(|c| !c.is_empty()).unwrap_or_default()
     };
-    let mut shown = some(if blow { ["BOTH_MELEE", "BOTH_ATTACK"] } else { ["BOTH_ATTACK", "BOTH_MELEE"] });
+    arm.clips = some(if blow { ["BOTH_MELEE", "BOTH_ATTACK"] } else { ["BOTH_ATTACK", "BOTH_MELEE"] });
     if !blow {
-        shown.truncate(1);
+        arm.clips.truncate(1);
     }
-    let ready = Some(some(["TORSO_WEAPONREADY", "TORSO_WEAPONIDLE"])).filter(|_| !blow && state.team != ADAPTS).and_then(|c| c.into_iter().next());
-    Some(Arm { name: name.to_owned(), attack, range, burst, between: 0.1, pause, sound, clips: shown, ready })
+    arm.ready = some(["TORSO_WEAPONREADY", "TORSO_WEAPONIDLE"]).into_iter().next().filter(|_| !blow && steady);
 }
 
 /// How someone of the list fights, before a script says otherwise.
@@ -240,9 +248,9 @@ fn stance(behaviour: &str, team: &str) -> Option<Stance> {
 }
 
 /// Put a weapon in someone's hand, or take away what is there.
-pub fn give(state: &mut State, name: &str, single: bool, tables: &Tables, clips: &BTreeMap<String, Clip>) {
+pub fn give(state: &mut State, name: &str, single: bool, tables: &Tables) {
     let def = tables.weapons.iter().find(|d| d.name == name);
-    let arm = def.and_then(|def| arm(def, state, single, clips));
+    let arm = def.and_then(|def| arm(def, single));
     state.holds = def.map(|d| d.name.clone()).unwrap_or_default();
     if let Some(fight) = &mut state.fight {
         // Those with a stinging weapon hold it steadily.
@@ -259,6 +267,18 @@ pub fn enlist(world: &mut World) {
     let player = world.player;
     if world.ents[player].key(fighters::PLAYER_TEAM).is_none() {
         world.ents[player].put_key(fighters::PLAYER_TEAM, PLAYERS);
+    }
+}
+/// A script set anew is there to be started again.
+pub fn waits(world: &mut World, id: usize, key: &str) {
+    let what = match key {
+        "SET_AWAKESCRIPT" => Told::Woken,
+        "SET_ANGERSCRIPT" => Told::Angered,
+        "SET_ATTACKSCRIPT" => Told::Attacks,
+        _ => return,
+    };
+    if let Some(fight) = world.ents[id].figure.as_mut().and_then(|f| f.state.fight.as_mut()) {
+        fight.mind.tell_again(what);
     }
 }
 /// What a script says of the player in a fight. False if it is something else.
@@ -279,10 +299,6 @@ fn yes(text: &str) -> bool {
 
 /// What a script says of how a character fights. False if it is something else.
 pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> bool {
-    if key == "SET_CLEAR_BORG_ADAPT" {
-        world.stage.adapted.clear();
-        return true;
-    }
     let now = world.time;
     let enemy = match text.trim().to_ascii_lowercase().as_str() {
         _ if key != "SET_ENEMY" => None,
@@ -302,9 +318,8 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
     let Some(figure) = &mut world.ents[id].figure else { return false };
     let state = &mut figure.state;
     if key == "SET_WEAPON" {
-        let clips = figure.body.as_ref().map(|b| b.clips.clone()).unwrap_or_default();
         if let Some(tables) = tables {
-            give(state, &weapon_named(text), flags & 2 != 0, &tables, &clips);
+            give(state, &weapon_named(text), flags & SINGLE != 0, &tables);
         }
         figure.body = None;
         return true;
@@ -347,7 +362,7 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
                 }
             }
         }
-        "ADAPTED" => fight.shield = yes.then(|| Shield { after: 0, sound: SHIELD_SOUND.into() }),
+        "ADAPTED" => fight.shield = yes.then(|| Shield { after: ADAPTED_AFTER, sound: SHIELD_SOUND.into() }),
         _ => return false,
     }
     true

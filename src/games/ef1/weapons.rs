@@ -234,6 +234,9 @@ pub fn equip(world: &mut World, tables: Tables) -> Rc<Tables> {
             world.rounds.insert(key, Some(round));
         }
     }
+    for (key, round) in super::fighting::rounds(&tables) {
+        world.rounds.insert(key, Some(round));
+    }
     let tables = Rc::new(tables);
     world.arms.tables = Some(tables.clone());
     tables

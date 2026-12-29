@@ -5,7 +5,7 @@ use super::{facing, flags, named, number, Later, Level, Scene, NOT_MEDIUM};
 use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
-use crate::games::ef1::characters;
+use crate::games::ef1::{characters, fighting};
 use crate::games::ef1::icarus::Machine;
 use crate::games::ef1::people::{kinds, NOT_SOLID};
 
@@ -122,12 +122,14 @@ impl Scene<'_> {
             let e = &mut self.world.ents[id];
             let Some(figure) = e.figure.as_mut().filter(|_| !e.removed) else { continue };
             if figure.body.is_none() {
-                figure.body = Some(self.level.cast.body(self.assets, &figure.state));
+                let body = self.level.cast.body(self.assets, &figure.state);
+                fighting::practise(&mut figure.state, &body.clips);
+                figure.body = Some(body);
             }
         }
         let (world, now) = (&*self.world, self.world.time);
         self.level.kept.walking.retain(|&id| {
-            let on = !world.ents[id].removed && world.ents[id].figure.as_ref().is_some_and(|f| f.state.walk.is_some());
+            let on = !world.ents[id].removed && world.ents[id].figure.as_ref().is_some_and(|f| f.state.walk.as_ref().is_some_and(|w| w.pursuit.is_none()));
             if !on {
                 machine.arrived(id, now);
             }

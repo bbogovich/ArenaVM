@@ -22,6 +22,9 @@ impl Game {
             self.checks.use_at = None;
         }
         let using = !paused && (self.ui.bindings.pressed(&self.hands.input, "+use") || scripted_use || driven.use_pressed);
+        if using && self.may_begin_again() {
+            self.travel.again = true;
+        }
         self.checks.trace(&self.level, feet);
         (world_dt, feet, using)
     }

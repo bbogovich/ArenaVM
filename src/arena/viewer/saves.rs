@@ -169,6 +169,12 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::
 }
 
 impl Game {
+    /// Whether the player has lost, a moment ago, in a game that has no screen of its own for it.
+    pub(super) fn may_begin_again(&self) -> bool {
+        let world = &self.level.world;
+        world.rules.level_scripts.is_some() && world.rules.screens.failure.is_none() && self.travel.dead_since.is_some_and(|since| world.time - since > 2.)
+    }
+
     /// The quick keys, then the save and the load asked for.
     pub(super) async fn save_and_load(&mut self, paused: bool, mut save_named: Option<String>, mut load_named: Option<String>) -> Result<()> {
         if self.ui.bindings.pressed(&self.hands.input, "ui_quicksave") && !paused {
@@ -176,6 +182,14 @@ impl Game {
         }
         if self.ui.bindings.pressed(&self.hands.input, "ui_quickload") && !paused {
             load_named = Some("quick".to_owned());
+        }
+        if std::mem::take(&mut self.travel.again) {
+            // The last save of this run, or the level from its beginning when there is none.
+            if crate::arena::script::savestate::list().contains(&self.travel.last_save) {
+                load_named = Some(self.travel.last_save.clone());
+            } else {
+                self.travel.pending = Some(self.index);
+            }
         }
         if let Some(name) = save_named {
             if crate::arena::script::savestate::blocked(&self.level.world) {

@@ -158,6 +158,10 @@ impl Mind {
             (self.enemy, self.sees, self.noticed, self.last_seen, self.left) = (enemy, false, now, now, 0);
         }
     }
+    /// It has something else in its hand.
+    pub fn disarm(&mut self) {
+        (self.left, self.blow) = (0, None);
+    }
     /// Let something be told of it once more.
     pub fn tell_again(&mut self, what: Told) {
         self.told.retain(|t| *t != what);
@@ -335,7 +339,8 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
     }
     let aim = enemy.low.lerp(enemy.high, 0.6).with_x(enemy.middle().x).with_y(enemy.middle().y);
     let far = e.origin.distance(enemy.middle().with_z(enemy.low.z + ABOVE_FEET));
-    if mind.sees && !sent {
+    // On its way where a script sends it, it shoots only if it is to fight.
+    if mind.sees && (!sent || fight.stance != Stance::Quiet) {
         state.facing = Some(yaw_of(aim - eye));
     }
     let arm = arm.as_ref()?;

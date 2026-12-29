@@ -5,6 +5,8 @@
 //! without running it; what that left open is marked assumed.
 use crate::arena::script::figures::{Body, Manner, State};
 use crate::assets::Assets;
+use super::fighting;
+use super::weapons::{read_tables, Tables};
 use crate::parts::{clips, Assembly, Clip, Model, Part, Skin};
 use anyhow::{Context, Result};
 use macroquad::prelude::*;
@@ -16,7 +18,8 @@ pub const NOT_SOLID: u32 = 0x40;
 pub const NOT_DROPPED: u32 = 0x80;
 
 /// A list's entries by name in small letters, each its keys in small letters.
-type Entries = BTreeMap<String, BTreeMap<String, String>>;
+type Entries = BTreeMap<String, Entry>;
+pub type Entry = BTreeMap<String, String>;
 
 /// `name { key value … }` blocks, one key to a line, with both kinds of comment.
 fn entries(text: &str) -> Entries {
@@ -114,6 +117,7 @@ fn health(class: &str, flags: u32, roll: f32) -> f32 {
 pub struct Cast {
     lists: Option<(Entries, Entries)>,
     models: BTreeMap<String, Option<Rc<Model>>>,
+    arms: Option<Rc<Tables>>,
     clips: BTreeMap<String, Rc<BTreeMap<String, Clip>>>,
     /// What was found missing, each said once.
     missing: BTreeSet<String>,
@@ -176,14 +180,20 @@ impl Cast {
             die: first(&["BOTH_DEATH1", "BOTH_DEATH2"]),
         };
         let text = |key: &str| entry.get(key).cloned().unwrap_or_default();
-        Some(State {
+        let team = fighting::team(&text("playerteam"));
+        let enemy_team = match fighting::team(&text("enemyteam")) {
+            // The list says nothing of whom they are against (assumed).
+            none if none.is_empty() && team == "parasite" => fighting::PLAYERS.to_owned(),
+            other => other,
+        };
+        let mut state = State {
             kind: kind.to_ascii_lowercase(),
             half_width: figure("width", 15.),
             height: figure("height", 56.),
             health,
             max_health: health,
-            team: text("playerteam"),
-            enemy_team: text("enemyteam"),
+            team,
+            enemy_team,
             scale: scale / 100.,
             worn: entry.get("bolton").into_iter().cloned().collect(),
             manner,
@@ -192,7 +202,15 @@ impl Cast {
             walk_speed: figure("walkspeed", 150.),
             run_speed: figure("runspeed", 300.),
             ..State::default()
-        })
+        };
+        state.fight = Some(Box::new(fighting::fight(&entry, &state, &clips)));
+        let holds = fighting::carries(&state, class, flags);
+        fighting::give(&mut state, holds, flags & fighting::SINGLE != 0, &self.arms(assets));
+        fighting::practise(&mut state, &clips);
+        Some(state)
+    }
+    fn arms(&mut self, assets: &mut Assets) -> Rc<Tables> {
+        self.arms.get_or_insert_with(|| Rc::new(read_tables(assets))).clone()
     }
 
     /// The clips in the legs' folder, or the torso's for one without legs.
@@ -242,7 +260,19 @@ impl Cast {
         for name in &state.worn {
             self.hang(assets, &mut assembly, &at, name, state);
         }
-        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), held: None, clips, made: Rc::default() }
+        let held = at[1].and_then(|torso| self.held(assets, &mut assembly, torso, state));
+        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), held, clips, made: Rc::default() }
+    }
+    /// Put its weapon in its hand, if that is one that shows.
+    fn held(&mut self, assets: &mut Assets, assembly: &mut Assembly, torso: usize, state: &State) -> Option<usize> {
+        let model = self.arms(assets).weapons.iter().find(|d| d.name == state.holds).map(|d| d.model.clone())?;
+        if model.is_empty() || model.contains("noweap") {
+            return None;
+        }
+        let model = self.model(assets, &model)?;
+        let mut part = Part::new(model, Skin::default());
+        part.scale = state.scale;
+        self.attached(assembly, torso, "tag_weapon", part, &state.kind)
     }
     fn attached(&mut self, assembly: &mut Assembly, on: usize, tag: &str, part: Part, kind: &str) -> Option<usize> {
         match assembly.attach(on, tag, part) {
@@ -265,7 +295,7 @@ impl Cast {
             return self.miss(format!("nothing called {name} to hang on anyone"));
         };
         let figure = |key: &str, or: f32| entry.get(key).and_then(|v| v.parse::<f32>().ok()).filter(|n| n.is_finite()).unwrap_or(or);
-        // The others are weapons in the hand, which nobody holds yet.
+        // The others hang on the weapon in the hand, which none of the list does.
         let Some(on) = at.get(figure("targetmodel", 0.) as usize).copied().flatten() else { return };
         let Some(model) = entry.get("modelname").and_then(|n| self.model(assets, &n.to_ascii_lowercase())) else { return };
         let mut part = Part::new(model, Skin::default());
