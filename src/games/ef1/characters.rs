@@ -47,6 +47,27 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
             return Some(0.);
         }
         "SET_NAVGOAL" => return walk(world, id, &text),
+        "SET_LOOK_TARGET" | "SET_VIEWTARGET" => {
+            let at = match text.trim().to_ascii_lowercase().as_str() {
+                "" | "null" | "none" => None,
+                "munro" | "player" => Some(world.player),
+                name => Some(world.named(name).into_iter().find(|&at| at != id && !world.ents[at].removed)?),
+            };
+            let from = world.ents[id].origin;
+            let towards = at.map(|at| world.ents[at].origin - from);
+            let state = &mut world.ents[id].figure.as_mut()?.state;
+            // One turns the head for as long as it is told to; the other the whole figure, once.
+            if key == "SET_LOOK_TARGET" {
+                state.look = at;
+            } else if let Some(towards) = towards.filter(|_| !state.dead) {
+                state.turning = Some(towards.y.atan2(towards.x).to_degrees());
+            }
+            return Some(0.);
+        }
+        "SET_PLAYER_USABLE" => {
+            world.ents[id].put_key(super::asked::USABLE, if yes { "1" } else { "0" });
+            return Some(0.);
+        }
         "SET_SQUADNAME" => {
             // Who joins somebody's squad goes with them. The player's bears his name.
             let leader = match text.trim().to_ascii_lowercase().as_str() {
@@ -103,6 +124,8 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
         "SET_YAWSPEED" => state.yaw_speed = number.max(0.),
         "SET_WIDTH" => state.half_width = number.max(1.),
         "SET_HEIGHT" => state.height = number.max(1.),
+        "SET_CROUCHED" => state.crouch(yes, now),
+        "SET_FORWARDMOVE" => state.drive = number,
         "SET_WALKING" => state.runs = !yes,
         "SET_RUNNING" => state.runs = yes,
         "SET_BEHAVIOR_STATE" => {

@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn someone(w: &mut World, at: Vec3) -> usize {
-        let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into() };
+        let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into(), crouch: Default::default() };
         let state = State { half_width: 16., height: 56., health: 100., max_health: 100., scale: 1., manner, ..State::default() };
         w.add_named(Ent { origin: at, solid: true, triggerable: true, figure: Some(Figure::new(state)), ..Ent::default() })
     }

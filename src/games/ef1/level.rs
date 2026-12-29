@@ -109,6 +109,8 @@ enum Later {
     Halt(usize),
     /// A character comes.
     Character(usize),
+    /// One that waits to be unseen looks again.
+    Unseen(usize),
 }
 
 #[derive(Default)]
@@ -329,6 +331,7 @@ impl Scene<'_> {
                 Later::Script(id, name) => self.start(machine, id, &name),
                 Later::Halt(id) => self.halt(id),
                 Later::Character(id) => self.bring(machine, id),
+                Later::Unseen(id) => self.look_again(machine, id),
             }
         }
         self.look_after(machine);
@@ -947,6 +950,9 @@ mod fights;
 #[path = "going_tests.rs"]
 mod going_tests;
 
+#[cfg(test)]
+#[path = "asked_tests.rs"]
+mod asked_tests;
 #[cfg(test)]
 mod tests {
     use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};

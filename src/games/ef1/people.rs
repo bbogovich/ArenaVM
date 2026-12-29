@@ -178,6 +178,7 @@ impl Cast {
             walk: first(&["BOTH_WALK1", "BOTH_WALK2", "BOTH_RUN1", "BOTH_FLY_IDLE1", "BOTH_STAND1"]),
             run: first(&["BOTH_RUN1", "BOTH_RUN2", "BOTH_WALK1", "BOTH_FLY_IDLE1", "BOTH_STAND1"]),
             die: first(&["BOTH_DEATH1", "BOTH_DEATH2"]),
+            crouch: ["BOTH_CROUCH1", "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_UNCROUCH1"].map(|clip| if clips.contains_key(clip) { clip.to_owned() } else { String::new() }),
         };
         let text = |key: &str| entry.get(key).cloned().unwrap_or_default();
         let team = fighting::team(&text("playerteam"));
@@ -201,6 +202,10 @@ impl Cast {
             yaw_speed: figure("yawspeed", 50.),
             walk_speed: figure("walkspeed", 150.),
             run_speed: figure("runspeed", 300.),
+            // Where the list says nothing, as much lower as the player crouches (assumed).
+            crouch_height: figure("crouchheight", figure("height", 56.) * 40. / 56.),
+            // The original's own figures where the list says nothing.
+            neck: Some([figure("headyawrangeleft", 80.), figure("headyawrangeright", 80.), figure("headpitchrangeup", 45.), figure("headpitchrangedown", 45.)]),
             ..State::default()
         };
         state.fight = Some(Box::new(fighting::fight(&entry, &state, &clips)));
@@ -261,7 +266,7 @@ impl Cast {
             self.hang(assets, &mut assembly, &at, name, state);
         }
         let held = at[1].and_then(|torso| self.held(assets, &mut assembly, torso, state));
-        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), held, clips, made: Rc::default() }
+        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), head: at[2], held, clips, made: Rc::default() }
     }
     /// Put its weapon in its hand, if that is one that shows.
     fn held(&mut self, assets: &mut Assets, assembly: &mut Assembly, torso: usize, state: &State) -> Option<usize> {
