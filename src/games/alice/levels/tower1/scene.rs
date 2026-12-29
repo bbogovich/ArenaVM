@@ -1,53 +1,19 @@
 use super::*;
-use crate::skeletal::{Animation, Definition, Skeleton};
-use crate::games::alice::{cinematic::Track, fortress::spline::Spline, level::{
-        scene::{SceneRunner, SceneState},
-        spec::{EndSpec, SceneSpec, ShotSpec},
-    }, npc::Puppet};
+use crate::games::alice::{fortress::spline::Spline, level::spec::{SceneSpec, ShotSpec}};
 const CAT: &[&str] = &["sit_idle1", "sit_talk3", "sit_smile_open"];
 pub(super) fn spec() -> SceneSpec {
-    SceneSpec {
-        id: INTRO,
-        version: 1,
-        duration: 3600.,
-        shots: &[ShotSpec {
+    arrival::spec(
+        INTRO,
+        &[ShotSpec {
             start: 0.,
             track: "tower1_p1",
             offset: 0.,
             hold: 3600.,
         }],
-        cues: &[],
-        end: EndSpec {
-            landing: None,
-            exit: None,
-        },
-    }
+    )
 }
-#[derive(Clone, Serialize, Deserialize)]
-pub(super) struct Intro {
-    pub clock: SceneState,
-    pub skip: Option<f32>,
-    pub dialogue_done: bool,
-}
-impl Intro {
-    pub fn new() -> Self {
-        Self {
-            clock: SceneState::new(&spec()),
-            skip: None,
-            dialogue_done: false,
-        }
-    }
-    pub fn validate(&self) -> Result<()> {
-        self.clock.validate(&spec())?;
-        ensure!(
-            !self.clock.finished && self.clock.line < 1,
-            "Invalid Tower scene"
-        );
-        if let Some(t) = self.skip {
-            state::clock("Tower skip", t, 0.5)?;
-        }
-        Ok(())
-    }
+pub(super) fn intro() -> arrival::Intro {
+    arrival::Intro::new(&spec())
 }
 pub(super) struct Data {
     pub yaw: f32,
@@ -58,34 +24,12 @@ pub(super) struct Data {
 }
 impl Data {
     pub fn load(a: &mut Assets, map: &Bsp) -> Result<Self> {
-        let e = map
-            .entities
-            .iter()
-            .find(|e| e.get("targetname").is_some_and(|s| s == "cat_pos1"))
-            .context("Missing Tower Cat marker")?;
-        let cat = Transform {
-            translation: crate::bsp::vector(&e["origin"]).context("Bad Cat position")?,
-            rotation: Quat::from_rotation_z(
-                e.get("angle")
-                    .and_then(|s| s.parse::<f32>().ok())
-                    .unwrap_or(0.)
-                    .to_radians(),
-            ),
-        };
-        let d = Definition::load(a, "models/c_cheshire.tik")?;
-        let rig = Skeleton::parse(&a.read(&format!("{}/{}", d.path, d.model))?)?;
-        let mut lengths = vec![];
-        for n in CAT {
-            let c = Animation::parse(
-                &a.read(&format!("{}/{}", d.path, d.animations[*n]))?,
-                rig.bones.len(),
-            )?;
-            lengths.push(c.duration());
-        }
+        let loaded = arrival::load(a, map, "tower1_p1", CAT)?;
+        let lengths = loaded.lengths;
         Ok(Self {
-            yaw: interaction::spawn(map, None).1,
-            camera: Spline::camera_track(Track::load(a, "tower1_p1")?.controls().collect()),
-            cat,
+            yaw: loaded.yaw,
+            camera: loaded.camera,
+            cat: loaded.cat,
             idle: lengths[0],
             talk: lengths[1],
         })
@@ -96,96 +40,44 @@ impl Data {
 }
 impl Tower {
     pub(super) fn advance_intro(&mut self, dt: f32, w: &World, p: &mut Player) -> Result<()> {
-        let Some(s) = &mut self.saved.scene else {
-            return Ok(());
-        };
-        if s.clock.home.is_none() {
-            p.script_facing = self.data.yaw;
-        }
-        {
-            let mut r = SceneRunner {
-                spec: &spec(),
-                state: &mut s.clock,
-            };
-            r.capture(p);
-            r.advance(dt);
-        }
-        p.velocity = Vec3::ZERO;
-        p.script_motion = 1;
-        p.cancel_climb();
-        p.release_rope();
-        let done = if let Some(t) = &mut s.skip {
-            *t = (*t + dt).min(0.5);
-            *t >= 0.5
-        } else {
-            s.clock.time >= self.data.fade_at() + 1.
-        };
-        if done {
-            SceneRunner {
-                spec: &spec(),
-                state: &mut s.clock,
-            }
-            .finish_at_home(w, p)?;
-            self.saved.cat_tail = if s.skip.is_none() { 1. } else { 0. };
-            self.saved.scene = None;
+        let fade_at = self.data.fade_at();
+        let ended = arrival::advance(
+            &mut self.saved.scene,
+            &spec(),
+            self.data.yaw,
+            dt,
+            w,
+            p,
+            |s| s.clock.time >= fade_at + 1.,
+        )?;
+        if let Some(skipped) = ended {
+            self.saved.cat_tail = if skipped { 0. } else { 1. };
             self.saved.arrived = true;
             self.saved.fade = 0.5;
-            p.script_motion = 0;
         }
         Ok(())
     }
     pub(super) fn intro_fade(&self) -> Option<(Color, f32)> {
-        let Some(s) = &self.saved.scene else {
-            return (self.saved.fade > 0.).then_some((WHITE, self.saved.fade / 0.5));
-        };
-        if let Some(t) = s.skip {
-            return Some((WHITE, t / 0.5));
-        }
-        if s.clock.time < 2. {
-            Some((BLACK, 1. - s.clock.time / 2.))
-        } else {
-            Some((
-                WHITE,
-                ((s.clock.time - self.data.fade_at() - 0.5) / 0.5).clamp(0., 1.),
-            ))
-        }
+        arrival::fade(self.saved.scene.as_ref(), self.saved.fade, self.data.fade_at())
     }
     fn cat_alpha(&self) -> f32 {
-        self.saved
-            .scene
-            .as_ref()
-            .map_or(self.saved.cat_tail / 2., |s| {
-                ((s.clock.time - 4.5) / 2.).clamp(0., 1.)
-                    * (1. - (s.clock.time - self.data.fade_at()) / 2.).clamp(0., 1.)
-            })
+        self.saved.scene.as_ref().map_or(self.saved.cat_tail / 2., |s| {
+            arrival::cat_alpha(s.clock.time, 4.5, self.data.fade_at())
+        })
     }
     pub(super) fn sounds(&self, clocks: &mut Vec<crate::audio::world::Clock>) {
-        use crate::audio::world::Clock;
-        if let Some(s) = &self.saved.scene {
-            if s.skip.is_none() {
-                clocks.push(Clock {
-                    key: "tower1.cat.appear",
-                    time: s.clock.time,
-                    period: None,
-                    origin: self.data.cat.translation,
-                    cues: &[(4.5, "sound/character/cheshire_cat/appear.wav")],
-                });
-                if s.clock.time >= self.data.fade_at() {
-                    clocks.push(Clock {
-                        key: "tower1.cat.leave",
-                        time: s.clock.time - self.data.fade_at(),
-                        period: None,
-                        origin: self.data.cat.translation,
-                        cues: &[(0., "sound/character/cheshire_cat/disappear.wav")],
-                    });
-                }
-            }
-        }
+        arrival::cat_sounds(
+            self.saved.scene.as_ref(),
+            ["tower1.cat.appear", "tower1.cat.leave"],
+            self.data.cat.translation,
+            &[(4.5, "sound/character/cheshire_cat/appear.wav")],
+            self.data.fade_at(),
+            clocks,
+        );
     }
 }
 pub(super) struct Art {
-    cat: Puppet,
-    alice: Puppet,
+    cast: arrival::Cast,
     faces: super::faces::Art,
 }
 impl Art {
@@ -193,15 +85,13 @@ impl Art {
         let m = crate::texture::read_materials(a)?;
         Ok(Self {
             faces: super::faces::Art::load(a, &m)?,
-            cat: Puppet::load(a, "c_cheshire", CAT, &m)?,
-            alice: Puppet::load(a, "alice", &["idle_stand"], &m)?,
+            cast: arrival::Cast::load(a, CAT, &m)?,
         })
     }
 }
 impl LevelArt for Art {
     fn story_pose(&mut self, s: &Story) {
-        self.cat.mouth(s.mouth(&["cat_actor1"]));
-        self.cat.mouth_angle(45.);
+        self.cast.story_pose(s);
     }
     fn draw(
         &mut self,
@@ -214,8 +104,8 @@ impl LevelArt for Art {
         self.faces.draw(t, bright);
         let Some(s) = &t.saved.scene else {
             if t.saved.cat_tail > 0. {
-                self.cat.atmosphere(atmo, camera);
-                self.cat.draw_afterimage(
+                self.cast.cat.atmosphere(atmo, camera);
+                self.cast.cat.draw_afterimage(
                     "sit_smile_open",
                     2.5 - t.saved.cat_tail,
                     t.data.cat,
@@ -224,25 +114,9 @@ impl LevelArt for Art {
             }
             return;
         };
-        if let Some(home) = s.clock.home {
-            self.alice.atmosphere(atmo, camera);
-            self.alice
-                .draw("idle_stand", s.clock.time, true, home, 1., bright);
-            let mut watch = crate::games::alice::facial::Watch::default();
-            watch.update(
-                10.,
-                Some(
-                    t.data.cat.rotation.conjugate()
-                        * (home.translation + Vec3::Z * 56. - t.data.cat.translation),
-                ),
-            );
-            self.cat.watch(watch);
-        }
-        let alpha = t.cat_alpha();
-        if alpha <= 0. {
-            return;
-        }
-        let (clip, time, looping) = if s.clock.time < 4.5 + t.data.idle {
+        self.cast
+            .draw_alice(s, t.data.cat, 56., atmo, camera, bright);
+        let pose = if s.clock.time < 4.5 + t.data.idle {
             ("sit_idle1", (s.clock.time - 4.5).max(0.), true)
         } else if s.clock.time < 4.5 + t.data.idle + t.data.talk {
             ("sit_talk3", s.clock.time - 4.5 - t.data.idle, false)
@@ -253,12 +127,8 @@ impl LevelArt for Art {
                 true,
             )
         };
-        self.cat.atmosphere(atmo, camera);
-        if alpha >= 0.999 {
-            self.cat.draw(clip, time, looping, t.data.cat, 1., bright);
-        } else {
-            self.cat.draw_afterimage(clip, time, t.data.cat, alpha);
-        }
+        self.cast
+            .draw_cat(pose, t.data.cat, t.cat_alpha(), atmo, camera, bright);
     }
     fn effects(
         &mut self,
@@ -270,7 +140,7 @@ impl LevelArt for Art {
             .effects(l.downcast_ref::<Tower>().unwrap(), camera, atmo);
     }
     fn handoff_pose(&self) -> Option<&crate::games::alice::cinematic::ActorPose> {
-        self.alice.handoff_pose()
+        self.cast.handoff_pose()
     }
     fn as_any(&self) -> &dyn Any {
         self
