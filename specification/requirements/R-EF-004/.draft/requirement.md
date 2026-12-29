@@ -1,0 +1,49 @@
+---
+id: R-EF-004
+title: Elite Force's level scripts run
+status: active
+version: 0.11.4
+rev: 11
+page: HOME
+slot: requirements
+order: 70
+hash: c022ac72140a
+source: [F-EF-2]
+requires: [R-EF-001]
+---
+
+C1: Compiled ICARUS scripts (`.ibi`) MUST be read, and every command in the data identified.
+C2: A level's start, use and trigger scripts MUST run in their order, with waits, tasks and signals.
+C3: Doors, movers, sounds and cameras MUST follow the scripts; a command not yet done MUST be reported once and skipped.
+C4: What a script asks of a character MUST NOT hold the script up while the character can't do it.
+C5: A level saved in the middle of a script MUST go on from there when loaded.
+C6: A scene's camera MUST go along the track, keep the distance and fly the recorded flight its script names, and a thing given a recorded flight MUST move and turn as recorded.
+C7: A map's doors, sounds, triggers and usable brushes MUST do what their entity keys say: a team's doors move together with their sound set, sound sets and groups play, a one-way trigger answers only from its side, and a usable brush the map gives to the hand or to hits answers them.
+C8: Objectives, tactical notes and mission text MUST show as the scripts set them, and objectives MUST be kept in a saved game and between levels.
+C9: The music, a script set for later and the slowing of time MUST follow the scripts.
+C10: What a map's entity flags leave out on the skill being played MUST be absent, a script asking for the skill MUST be told it, and a level change or a saved game MUST keep it, a save without one meaning medium.
+C11: A door that nothing else opens (none of its team named or shot open, and none left to the player's Use) MUST open for the player or a character who walks up to it, through one volume round the whole team, and a locked one MUST stay shut.
+C12: A door's speed, wait, damage and flags, one that starts open among them, MUST be this game's.
+C13: A door opened on approach that shuts on someone MUST harm them by its damage and open again, unless its flags make it a crusher.
+C14: A door a script turns MUST turn about its own point, solid where it is drawn.
+C15: A door MUST fire its `target` as it starts to open from shut, its `opentarget` as it gets open and its `closetarget` as it gets shut; only the first door of a team has a `target` that counts.
+C16: A trigger with a `target2` MUST fire it once nobody has touched it for `speed` seconds, 1 if unset, and do nothing more until then.
+C17: A door with a `delay` MUST wait that many whole seconds, the team's first door's, after it is last called before it opens from shut.
+C18: Skipping a scene shown by a script's camera MUST run it fast and unheard until the camera is given back, leaving the player, characters, movers, objectives and any level change as the unskipped scene would.
+C19: A door MUST slide by the size of its model's bounds as the engine holds them, a unit wider each way, along its direction,
+  less its `lip`, whatever of it is solid; less than nothing takes it the other way.
+C20: A door, lift or thing a script moves MUST take along the player and the characters, living or dead, who stand on it.
+C21: A character who can't be taken along MUST stay where they were, not put into a wall or floor, and a door or lift that
+  goes by itself and would go into a living one MUST go back.
+C22: A stasis door MUST fade away over a second when set off, let people, sight and sound through while open, and fade back,
+  solid at once, when nobody is near it; one nothing names MUST open for whoever comes up to it.
+C23: A stasis door that names another as its second target MUST keep it away, and once opened MUST go for good and leave the
+  opening to it.
+C24: A platform MUST start down, go up when stepped on or used and come down a second after it is left, or stay where a use
+  puts it if its flag says so, and MUST turn back from and harm whoever is in its way.
+C25: A train MUST go from corner to corner at the speeds, with the waits and the targets the corners name, and stop at one that
+  names no next.
+C26: A timer MUST fire its targets at its wait, give or take its random part, and be turned on and off by a use.
+C27: Bobbing, turning and swinging brushes MUST move by their keys, and take along whoever stands on them.
+C28: A saved game MUST keep where each of these is in what it does, and a script that moves one MUST have it to itself.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load.

@@ -49,6 +49,7 @@ against `arenavm` at `7f62fbd` (0.9.7); a commit or version named on a page says
 | Fading | 5, 6 | 0.8.2, `1473278` | [fading](fading.md) |
 | Branching dialogue | 6, 7 | `ad04fa1`, saved since `33c204b` | [branching-dialogue](branching-dialogue.md) |
 | Compiled level scripts | 9 | #9 | [compiled-level-scripts](compiled-level-scripts.md) |
+| Brushes that move by themselves (stasis doors, platforms, trains, timers) | 9 | #93 | [moving-brushes](moving-brushes.md) |
 | Script cameras | 5 | 0.6.0, `4650e3f` | [script-cameras](script-cameras.md) |
 | Performance and draw batching | 1, 7 | `c5d0a79`, `8c969d5`, `daac0ba` | [performance](performance.md) |
 | Skies and sky cameras | 1, 5 | `481551e` | [skies](skies.md) |
