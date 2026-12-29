@@ -50,6 +50,8 @@ pub struct Widget {
     pub shadow: [f32; 4],
     /// Colours an image is drawn in: normally, under the pointer, and pressed.
     pub tint: Option<[f32; 4]>,
+    /// A picture for a button's round end, square, hanging off its left side and coloured as it.
+    pub lead: String,
     pub hover_tint: Option<[f32; 4]>,
     pub armed_tint: Option<[f32; 4]>,
     /// A level thread a button starts, as the credits' way back to the menu does.
@@ -623,7 +625,13 @@ impl Ui {
         if let Some(found) = self.fonts.get(name) {
             return found.clone();
         }
-        let font = (|| {
+        let own = crate::games::active().rules.letters.and_then(|letters| letters(name, assets)).and_then(|l| {
+            let image = crate::texture::decode(assets, &l.picture).ok()?;
+            let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
+            texture.set_filter(FilterMode::Linear);
+            Some(Rc::new(Font { texture, height: l.height, index: l.index, glyphs: l.glyphs }))
+        });
+        let font = own.or_else(|| {
             let bytes = assets.read(&format!("fonts/{name}.ritualfont")).ok()?;
             let (height, index, glyphs) = parse_font(&String::from_utf8_lossy(&bytes))?;
             let folder = crate::games::active().rules.files.font_pictures?;
@@ -631,7 +639,7 @@ impl Ui {
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
             Some(Rc::new(Font { texture, height, index, glyphs }))
-        })();
+        });
         self.fonts.insert(name.to_owned(), font.clone());
         font
     }
@@ -639,6 +647,11 @@ impl Ui {
         let key = name.to_ascii_lowercase();
         if let Some(found) = self.menus.get(&key) {
             return found.clone();
+        }
+        if let Some(built) = crate::games::active().rules.built_menus.and_then(|build| build(&key, assets)) {
+            let built = Some(Rc::new(built));
+            self.menus.insert(key, built.clone());
+            return built;
         }
         let path = [format!("ui/menu_{key}.urc"), format!("ui/{key}.urc")]
             .into_iter()
@@ -1125,6 +1138,12 @@ impl Ui {
             } else {
                 &w.shader
             };
+            if !w.lead.is_empty() {
+                if let Some(texture) = self.image(assets, &w.lead.clone()) {
+                    let colour = Color::new(tint[0], tint[1], tint[2], tint[3]);
+                    draw_texture_ex(&texture, x - 8. * sx, y, colour, DrawTextureParams { dest_size: Some(vec2(18. * sx, height)), ..Default::default() });
+                }
+            }
             if !shader.is_empty() {
                 if let Some(texture) = self.image(assets, &shader.clone()) {
                     let colour = Color::new(tint[0], tint[1], tint[2], tint[3]);
@@ -1145,7 +1164,8 @@ impl Ui {
                                 );
                             }
                         }
-                        None => draw_texture_ex(&texture, x, y, colour, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() }),
+                        // A width or height below nothing turns the picture over where it stands.
+                        None => draw_texture_ex(&texture, x, y, colour, DrawTextureParams { dest_size: Some(vec2(width.abs(), height.abs())), flip_x: width < 0., flip_y: height < 0., ..Default::default() }),
                     }
                 }
             }

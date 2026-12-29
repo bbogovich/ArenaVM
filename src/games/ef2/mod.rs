@@ -31,6 +31,8 @@ pub const RULES: Rules = Rules {
     fonts: Some((menus::FONT, menus::SMALL_FONT)),
     click_sound: Some(menus::CLICK_SOUND),
     add_to_menu: Some(menus::add),
+    built_menus: None,
+    letters: None,
     dissolving: Some(dissolving),
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),

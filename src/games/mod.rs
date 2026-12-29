@@ -58,6 +58,10 @@ pub struct Rules {
     pub click_sound: Option<&'static str>,
     /// What ArenaVM adds to one of the game's screens, where that screen has room for it.
     pub add_to_menu: Option<fn(&mut Menu)>,
+    /// Screens built from the data for a game whose own have no files, by name.
+    pub built_menus: Option<fn(&str, &mut Assets) -> Option<Menu>>,
+    /// Letters of the game's own, by the font name a widget gives.
+    pub letters: Option<fn(&str, &mut Assets) -> Option<Letters>>,
     /// The effect that dissolves whoever a harm of this kind kills.
     pub dissolving: Option<fn(&str) -> Option<&'static str>>,
     pub bleeding: Option<&'static Bleeding>,
@@ -102,7 +106,16 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, built_menus: None, letters: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+}
+
+/// A sheet of letters: its picture, the line's height, which glyph each byte has (less than nothing
+/// for none) and where each is on the sheet (left, top, width, height).
+pub struct Letters {
+    pub picture: String,
+    pub height: f32,
+    pub index: Vec<i32>,
+    pub glyphs: Vec<[f32; 4]>,
 }
 
 /// A game's New Game choices, offered above and after the list of its maps.
@@ -499,8 +512,11 @@ mod tests {
     fn elite_force_declares_only_its_own() {
         assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
         assert_eq!(ef1::RULES.collision.ladder_contents, 0x80);
-        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
+        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, built_menus: None, letters: None, screens: Rules::NONE.screens, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
+        // Its menu is its own, built from its data; of the screens others name it has a menu in play and saves.
+        let screens = Screens { pause_menu: None, saves: None, ..*ef1::RULES.screens };
+        assert_eq!(format!("{screens:?}"), format!("{:?}", Screens::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];
         assert!(slugs.iter().enumerate().all(|(i, slug)| !slugs[..i].contains(slug)));

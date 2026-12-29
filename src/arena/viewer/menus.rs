@@ -76,7 +76,7 @@ pub(super) async fn main_menu(
     ui.stack.clear();
     ui.clear_focus();
     if !ui.push(assets, MAIN_MENU) {
-        return choose_start(assets, &mut ui.settings, maps, None).await.map_or(MenuChoice::Quit, MenuChoice::Map);
+        return choose_start(assets, &mut ui.settings, maps, None, false).await.map_or(MenuChoice::Quit, MenuChoice::Map);
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
@@ -114,6 +114,16 @@ pub(super) async fn main_menu(
                     }
                 }
                 "quit" => return MenuChoice::Quit,
+                // A screen's way to the list of maps; `Escape` on it comes back.
+                "maps" => {
+                    // The key or click that asked for it is still down in this frame.
+                    next_frame().await;
+                    if let Some(found) = choose_start(assets, &mut ui.settings, maps, None, true).await {
+                        ui.stack.clear();
+                        return MenuChoice::Map(found);
+                    }
+                    ui.clear_focus();
+                }
                 _ => {}
             }
         }
@@ -138,7 +148,7 @@ pub(super) async fn main_menu(
 /// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name. A counted run
 /// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of. The
 /// first `heads` rows are not maps.
-pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>) -> Option<usize> {
+pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>, back: bool) -> Option<usize> {
     let mut frames = 0;
     let mut selected = start;
     let mut filter = String::new();
@@ -152,6 +162,9 @@ pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look
         }
         if is_key_pressed(KeyCode::Backspace) {
             filter.pop();
+        }
+        if back && is_key_pressed(KeyCode::Escape) {
+            return None;
         }
         let shown = maps
             .iter()
