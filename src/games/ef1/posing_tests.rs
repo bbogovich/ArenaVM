@@ -189,3 +189,12 @@ fn forget(value: &mut serde_json::Value, keys: &[&str]) -> usize {
         _ => 0,
     }
 }
+
+/// TC-19 (R-EF-004.C18, C34): a scene that is skipped still waits for its clips, and ends.
+#[test]
+fn a_skipped_scene_gets_past_its_clips() {
+    let camera = |id: f32| -> Block { (35, vec![number(id)]) };
+    let mut play = ann("skipped", &[camera(62.), set("BOTH", "WAVE"), set("UPPER", "SWAY"), hold("LOWER", 1500.)]);
+    let found = over(&mut play, |play, _| assert!(play.world.skip_scene() && play.world.hurrying));
+    assert!(is(found, 1.5), "{found:?}");
+}
