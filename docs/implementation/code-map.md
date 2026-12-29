@@ -73,6 +73,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
 | `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
+| `games::ef1::posing` | `src/games/ef1/posing.rs` | How long a script waits for an animation it asked for (issue #104) |
 | `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
 | `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; what isn't done is counted (issues #9, #42) |
 | `games::ef1::people` | `src/games/ef1/people.rs` | Who a map's characters are, from the game's lists: size, health, parts, clips; the census of them ([feature](features/elite-force-characters.md)) |

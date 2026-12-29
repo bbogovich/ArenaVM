@@ -184,7 +184,8 @@ flowchart LR
 | `--map voy16`, stand at 1061 1250, then at 1141 1250 | `cargo2doors` open, then shut, and `sparkies` goes off as they arrive shut |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | `src/games/ef1/posing_tests.rs` | Pass: each rule of what is waited for |
-| The [survey of the scripts](../testing.md#survey-of-elite-forces-scripts), before and after a change | No script stops where it went on before |
+| The [survey of the scripts](../testing.md#survey-of-elite-forces-scripts), before and after a change | No script stops where it went on before, but `voy1/seven` and `voy2/crew1_working` stay at a hold below 0 that nothing ends, as in the game's program |
+| `--map voy2`, its first scenes, with `ARENAVM_TRACE_SCRIPTS=1` | `garren` starts `BOTH_CONSOLE2` again every 3.3 s, its clip's 33 frames at 10 a second |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
 | The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |
