@@ -69,6 +69,8 @@ pub struct Rules {
     pub guard: Option<Guard>,
     /// Armour that learns what it is hit with.
     pub adaptive: Option<&'static Adaptive>,
+    /// What comes from the eye of a character that a script gives a beam.
+    pub eye_beam: Option<&'static crate::arena::script::fx::beaming::EyeBeam>,
     /// The frame round what the player looks at, and the radar.
     pub display: Option<&'static crate::arena::script::display::Display>,
     /// What the mixer is told about the game's sounds.
@@ -106,7 +108,7 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, built_menus: None, letters: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, built_menus: None, letters: None, dissolving: None, bleeding: None, guard: None, adaptive: None, eye_beam: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
 }
 
 /// A sheet of letters: its picture, the line's height, which glyph each byte has (less than nothing
@@ -213,6 +215,10 @@ pub struct Screens {
     /// The loading screen; one for part of a map's name adds `-<part>`.
     pub loading: Option<&'static str>,
     pub saves: Option<&'static SaveScreens>,
+    /// Its screens have video and sound pages, which change ArenaVM's own settings.
+    pub options: bool,
+    /// The letters its lists of saves and maps are drawn in, where they have the signs.
+    pub list_letters: Option<&'static str>,
 }
 
 /// The screens that list the saved games, and the words their own buttons send.
@@ -230,7 +236,7 @@ pub struct SaveScreens {
 }
 
 impl Screens {
-    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, saves: None };
+    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, saves: None, options: false, list_letters: None };
 }
 
 /// Classes of map entities and items that a game has beyond the family's common ones.
@@ -520,10 +526,10 @@ mod tests {
     fn elite_force_declares_only_its_own() {
         assert_eq!(ef1::RULES.classes.toggled, ["func_usable", "func_wall"]);
         assert_eq!(ef1::RULES.collision.ladder_contents, 0x80);
-        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, built_menus: None, letters: None, screens: Rules::NONE.screens, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
+        let ours = Rules { keys: &[], eye_beam: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, built_menus: None, letters: None, screens: Rules::NONE.screens, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         // Its menu is its own, built from its data; of the screens others name it has a menu in play and saves.
-        let screens = Screens { pause_menu: None, saves: None, ..*ef1::RULES.screens };
+        let screens = Screens { pause_menu: None, saves: None, options: false, list_letters: None, ..*ef1::RULES.screens };
         assert_eq!(format!("{screens:?}"), format!("{:?}", Screens::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

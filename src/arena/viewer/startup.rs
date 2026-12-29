@@ -49,6 +49,8 @@ impl Game {
         let arrive_at = args.map.as_ref().and_then(|m| m.split_once('$')).map(|(_, s)| s.to_owned()).unwrap_or_default();
         let mut ui = crate::arena::ui::Ui::load(&mut assets);
         let mut audio = crate::audio::Audio::new(args.no_audio || args.frames.is_some(), None);
+        crate::arena::options::at_start();
+        crate::arena::options::sync(&mut ui, &mut audio.settings);
         let mut start_save = None;
         // `ARENAVM_LOAD=<save>` starts from a saved game (`auto`, `quick`, a slot), for checks.
         let loaded = std::env::var("ARENAVM_LOAD").ok().and_then(|name| load_save(&maps, name.trim()).ok());
@@ -63,11 +65,11 @@ impl Game {
             Some(index) => index,
             None => match opening(args.frames, ui.menu(&mut assets, MAIN_MENU).is_some()) {
                 Opening::FirstMap => 0,
-                Opening::ListFor(frames) => match choose_start(&mut assets, &mut ui.settings, &maps, Some((frames, args.capture.as_deref())), false).await {
+                Opening::ListFor(frames) => match choose_start(&mut assets, &mut ui, &maps, Some((frames, args.capture.as_deref())), false, None).await {
                     Some(index) => index,
                     None => return Ok(None),
                 },
-                Opening::Menu => match main_menu(&mut ui, &mut assets, &audio, &maps, &mut hooks, args.capture.as_deref()).await {
+                Opening::Menu => match main_menu(&mut ui, &mut assets, &mut audio, &maps, &mut hooks, args.capture.as_deref()).await {
                     MenuChoice::Quit => return Ok(None),
                     MenuChoice::Map(index) => index,
                     MenuChoice::Load(index, save) => {

@@ -9,6 +9,7 @@ pub mod gltf;
 pub mod models;
 pub mod movers;
 pub mod teleports;
+pub mod options;
 pub mod radar;
 pub mod rows;
 pub mod script;

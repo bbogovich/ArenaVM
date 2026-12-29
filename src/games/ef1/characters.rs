@@ -123,6 +123,8 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
         "SET_YAWSPEED" => state.yaw_speed = number.max(0.),
         "SET_WIDTH" => state.half_width = number.max(1.),
         "SET_HEIGHT" => state.height = number.max(1.),
+        "SET_CROUCHHEIGHT" => state.crouch_height = number.max(1.),
+        "SET_BEAM" => state.beam = yes,
         "SET_CROUCHED" => state.crouch(yes, now),
         "SET_FORWARDMOVE" => state.drive = number,
         "SET_WALKING" => state.runs = !yes,

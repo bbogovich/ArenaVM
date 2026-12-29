@@ -37,6 +37,11 @@ pub fn may_take_pointer() -> bool {
     !wanted()
 }
 
+/// Whether the screen is the run's to fill.
+pub fn may_take_screen() -> bool {
+    !wanted()
+}
+
 /// Hold the pointer for mouse look, or let it go.
 pub fn grab_pointer(grab: bool) {
     unless(wanted(), || {

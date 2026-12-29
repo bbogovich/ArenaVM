@@ -984,10 +984,15 @@ impl World {
         for (index, e) in self.ents.iter().enumerate() {
             let Some(beam) = &e.beam else { continue };
             let t = beam.strength(self.time);
-            if e.actor.is_none() || e.removed || t <= 0. {
+            let at = match &e.figure {
+                Some(figure) if !e.hidden => super::figures::drawn_at(e, figure),
+                _ if e.actor.is_some() => e.origin,
+                _ => continue,
+            };
+            if e.removed || t <= 0. {
                 continue;
             }
-            out.push((PLACED_BASE + index, e.origin, e.rotation, beam.shader.clone(), t));
+            out.push((PLACED_BASE + index, at, e.rotation, beam.shader.clone(), t));
         }
         out
     }

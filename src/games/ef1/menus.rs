@@ -2,6 +2,8 @@
 //! run). Here the same screens are built as the shared menu's widgets, from the data's pictures,
 //! letters and button texts, on the 640x480 page. Places, sizes and colours of the buttons and the
 //! frame are the program's; where the titles and the other pages' contents stand is assumed.
+use crate::arena::options;
+use super::credits::Section;
 use crate::arena::ui::{Menu, Widget};
 use crate::assets::Assets;
 use crate::games::{SaveScreens, Skill};
@@ -38,20 +40,32 @@ const LOAD: (usize, &str) = (20, "LOAD");
 const SAVE: (usize, &str) = (21, "SAVE");
 const DELETE: (usize, &str) = (22, "DELETE");
 const MAIN_MENU: (usize, &str) = (60, "MAIN MENU");
+const VIDEO: (usize, &str) = (61, "VIDEO");
 const CONTROLS: (usize, &str) = (62, "CONTROLS");
+const SOUND: (usize, &str) = (63, "SOUND");
+const VIDEO_OPTIONS: (usize, &str) = (80, "VIDEO OPTIONS");
+const VIDEO_MODE: (usize, &str) = (83, "VIDEO MODE");
+const FULL_SCREEN: (usize, &str) = (85, "FULL SCREEN");
 const YES: (usize, &str) = (78, "YES");
 const NO: (usize, &str) = (79, "NO");
 const MOUSE_SPEED: (usize, &str) = (127, "MOUSE SPEED");
 const INVERT_MOUSE: (usize, &str) = (128, "INVERT MOUSE");
 const ALWAYS_RUN: (usize, &str) = (133, "ALWAYS RUN");
+const EFFECTS_VOLUME: (usize, &str) = (140, "EFFECTS VOLUME");
+const MUSIC_VOLUME: (usize, &str) = (141, "MUSIC VOLUME");
 const RESUME_GAME: (usize, &str) = (145, "RESUME GAME");
 const CONFIGURE: (usize, &str) = (170, "CONFIGURE");
+/// The credits' five buttons, in the order of the groups.
+const GROUPS: [(usize, &str); 5] = [(177, "RAVEN SOFTWARE"), (178, "ACTIVISION"), (179, "ADDITIONAL CREDITS"), (180, "VOICE TALENTS"), (181, "SPECIAL THANKS")];
+/// The line of the strings file, from none, that says "CREDITS".
+const CREDITS_AT: usize = 280;
 
 /// The words on the screens, read from the data.
 #[derive(Default)]
 pub struct Words {
     buttons: Vec<String>,
     title: String,
+    credits: String,
 }
 
 impl Words {
@@ -65,6 +79,7 @@ impl Words {
         Self {
             buttons: buttons.lines().filter_map(first_quoted).collect(),
             title: strings.lines().filter_map(first_quoted).find(|l| l.contains("MAIN MENU") && l.contains(':')).unwrap_or_else(|| "ELITE FORCE : MAIN MENU".into()),
+            credits: strings.lines().filter_map(first_quoted).nth(CREDITS_AT).filter(|w| !w.is_empty()).unwrap_or_else(|| "CREDITS".into()),
         }
     }
 
@@ -79,19 +94,22 @@ pub struct Parts {
     pub skills: Vec<Skill>,
     /// The campaign's first level, when the data has it.
     pub first_map: Option<&'static str>,
+    /// The credits' groups of sections; none when the data has none.
+    pub credits: Vec<Vec<Section>>,
 }
 
 /// The screen of this name, for the shared menu.
 pub fn menu(name: &str, assets: &mut Assets) -> Option<Menu> {
-    if !NAMES.contains(&name) {
+    let credits = name.starts_with("credits");
+    if !NAMES.contains(&name) && !credits {
         return None;
     }
     let first = super::skill::NEW_GAME.first_map;
-    let parts = Parts { words: Words::read(assets), skills: (super::skill::NEW_GAME.skills)(assets), first_map: assets.contains(&format!("maps/{first}.bsp")).then_some(first) };
+    let parts = Parts { words: Words::read(assets), skills: (super::skill::NEW_GAME.skills)(assets), first_map: assets.contains(&format!("maps/{first}.bsp")).then_some(first), credits: if credits || name == "main" { super::credits::read(assets) } else { Vec::new() } };
     build(name, &parts)
 }
 
-const NAMES: &[&str] = &["main", IN_PLAY, "skill", SAVES.load, SAVES.save, SAVES.delete, "settings", "movement", "weapons"];
+const NAMES: &[&str] = &["main", IN_PLAY, "skill", SAVES.load, SAVES.save, SAVES.delete, "settings", "video", "sound", "movement", "weapons"];
 
 pub fn build(name: &str, parts: &Parts) -> Option<Menu> {
     let words = &parts.words;
@@ -107,6 +125,9 @@ pub fn build(name: &str, parts: &Parts) -> Option<Menu> {
             }
             page.button((129., 86.), words.get(LOAD_GAME), "pushmenu loadgame");
             page.button((129., 109.), words.get(CONFIGURE), "pushmenu settings");
+            if !parts.credits.is_empty() {
+                page.button((305., 86.), words.credits.clone(), "pushmenu credits");
+            }
             page.button((305., 109.), words.get(EXIT_PROGRAM), "quit");
             // ArenaVM's own, for testing.
             page.coloured((481., 86.), "MAP LIST".into(), "maps", DARK_GOLD, GOLD);
@@ -152,10 +173,59 @@ pub fn build(name: &str, parts: &Parts) -> Option<Menu> {
             page.title(&words.get(CONFIGURE));
             page.tick([200., 150., 240., 16.], words.get(INVERT_MOUSE), "m_invert_pitch");
             page.tick([200., 182., 240., 16.], words.get(ALWAYS_RUN), "cl_run");
-            page.text([200., 214., 140., 16.], words.get(MOUSE_SPEED), "medium", CREAM, Place::Left);
-            page.0.widgets.push(Widget { kind: "slider".into(), rect: [350., 214., 120., 16.], fg: GOLD, cvar: "sensitivity".into(), range: Some((1., 15.)), ..Widget::default() });
-            page.button((255., 260.), words.get(CONTROLS), "pushmenu movement");
+            // The bar stands under its name, in the buttons' column, where Down and Up reach it.
+            page.text([200., 210., 240., 16.], words.get(MOUSE_SPEED), "medium", CREAM, Place::Centre);
+            page.slider([260., 232., 120., 14.], "sensitivity", (1., 15.), 1.);
+            page.button((255., 260.), words.get(VIDEO), "pushmenu video");
+            page.button((255., 288.), words.get(SOUND), "pushmenu sound");
+            page.button((255., 316.), words.get(CONTROLS), "pushmenu movement");
             page.back((481., 430.));
+        }
+        "video" => {
+            page.title(&words.get(VIDEO_OPTIONS));
+            page.tick([200., 160., 240., 16.], words.get(FULL_SCREEN), options::FULLSCREEN);
+            page.text([200., 202., 140., 16.], words.get(VIDEO_MODE), "medium", CREAM, Place::Left);
+            page.sizes([350., 200., 130., 18.]);
+            page.back((481., 430.));
+        }
+        "sound" => {
+            page.title(&words.get(SOUND));
+            for (top, label, setting) in [(160., EFFECTS_VOLUME, options::EFFECTS), (200., MUSIC_VOLUME, options::MUSIC)] {
+                page.text([180., top, 170., 16.], words.get(label), "medium", CREAM, Place::Left);
+                page.slider([360., top, 130., 16.], setting, (0., 1.), 0.1);
+            }
+            page.tick([180., 240., 240., 16.], "MUTE ALL SOUND".into(), options::MUTE);
+            page.back((481., 430.));
+        }
+        "credits" => {
+            page.title(&words.credits);
+            page.frame();
+            for (at, group) in GROUPS.iter().enumerate().take(parts.credits.len()) {
+                page.button((223., 208. + 36. * at as f32), words.get(*group), &format!("pushmenu credits{at}_0"));
+            }
+            page.back((129., 430.));
+        }
+        _ if name.starts_with("credits") => {
+            let (group, at) = name.strip_prefix("credits")?.split_once('_')?;
+            let (group, at) = (group.parse::<usize>().ok()?, at.parse::<usize>().ok()?);
+            let sections = parts.credits.get(group)?;
+            let section = sections.get(at)?;
+            page.title(&words.get(*GROUPS.get(group)?));
+            page.text([40., 52., 560., 16.], section.heading.clone(), "medium", ORANGE, Place::Left);
+            for (row, [name, did, more]) in section.rows.iter().enumerate() {
+                let top = 76. + 12.5 * row as f32;
+                page.text([40., top, 190., 13.], name.clone(), "tiny", WHITE, Place::Left);
+                // A third column carries on what the second says.
+                let did = if more.is_empty() { did.clone() } else { format!("{did} {more}") };
+                page.text([236., top, 400., 13.], did, "tiny", CREAM, Place::Left);
+            }
+            if at > 0 {
+                page.button((129., 440.), "PREVIOUS".into(), &format!("transitionmenu credits{group}_{}", at - 1));
+            }
+            if at + 1 < sections.len() {
+                page.button((305., 440.), "NEXT".into(), &format!("transitionmenu credits{group}_{}", at + 1));
+            }
+            page.back((481., 440.));
         }
         "movement" | "weapons" => {
             let weapons = name == "weapons";
@@ -272,6 +342,17 @@ impl Page {
         self.0.widgets.push(Widget { kind: "checkbox".into(), rect, title, font: "medium".into(), fg: CREAM, hover_fg: Some(WHITE), cvar: cvar.into(), click_sound: CLICK.into(), ..Widget::default() });
     }
 
+    /// A bar that is dragged with the mouse, or moved a step at a time by the keys and controller.
+    fn slider(&mut self, rect: [f32; 4], setting: &str, range: (f32, f32), step: f32) {
+        self.0.widgets.push(Widget { kind: "slider".into(), rect, fg: GOLD, cvar: setting.into(), range: Some(range), step, ..Widget::default() });
+    }
+
+    /// A button that shows the window's size and takes the next one when pressed.
+    fn sizes(&mut self, [x, y, width, height]: [f32; 4]) {
+        let choices = crate::preferences::SIZES.iter().enumerate().map(|(at, (w, h))| (format!("{w} X {h}"), format!("set {} {at}", options::WINDOW_SIZE))).collect();
+        self.0.widgets.push(Widget { kind: "switchbox".into(), rect: [x, y, width, height], bg: VIOLET, hover_bg: Some(LIGHT_VIOLET), font: "tiny".into(), fg: BLACK, center_x: true, center_y: true, choices, click_sound: CLICK.into(), ..Widget::default() });
+    }
+
     fn table(&mut self, rows: Vec<(String, String)>) {
         self.0.widgets.push(Widget { rect: [60., 80., 520., 330.], font: "tiny".into(), fg: CREAM, rows, item_height: 17., ..Widget::default() });
         // Said while a key is waited for; the table shows it then.
@@ -326,7 +407,12 @@ mod tests {
     fn parts() -> Parts {
         let skill = |name: &str, skill, health| Skill { name: name.into(), note: format!("for {name}"), skill, health };
         let skills = vec![skill("SOFT", 0, 200.), skill("ONE", 0, 100.), skill("TWO", 1, 100.), skill("THREE", 2, 100.)];
-        Parts { words: Words::default(), skills, first_map: Some("borg1") }
+        Parts { words: Words::default(), skills, first_map: Some("borg1"), credits: credits() }
+    }
+
+    fn credits() -> Vec<Vec<Section>> {
+        let section = |heading: &str| Section { heading: heading.into(), rows: vec![["A".into(), "did".into(), "more".into()]; 28] };
+        (0..5).map(|_| vec![section("ONE"), section("TWO")]).collect()
     }
 
     fn commands(menu: &Menu) -> Vec<&str> {
@@ -345,7 +431,7 @@ mod tests {
     #[test]
     fn new_game_asks_the_skill_and_starts_the_campaign() {
         let main = build("main", &parts()).unwrap();
-        assert_eq!(commands(&main), ["pushmenu skill", "pushmenu loadgame", "pushmenu settings", "quit", "maps"]);
+        assert_eq!(commands(&main), ["pushmenu skill", "pushmenu loadgame", "pushmenu settings", "pushmenu credits", "quit", "maps"]);
         let skill = build("skill", &parts()).unwrap();
         let chosen = [(0, 200), (0, 100), (1, 100), (2, 100)].map(|(skill, health)| format!("set skill {skill};set handicap {health};map borg1"));
         assert_eq!(commands(&skill), [&chosen[0], &chosen[1], &chosen[2], &chosen[3], "popmenu"]);
@@ -366,21 +452,61 @@ mod tests {
     /// TC-5 (R-EF-009.C1): no button leads nowhere, and every screen has a way back.
     #[test]
     fn no_button_is_dead() {
-        for name in NAMES {
+        let pages = (0..5).flat_map(|g| (0..2).map(move |s| format!("credits{g}_{s}")));
+        let all = NAMES.iter().map(|n| (*n).to_owned()).chain(["credits".to_owned()]).chain(pages).collect::<Vec<_>>();
+        for name in &all {
             let menu = build(name, &parts()).unwrap();
             assert_eq!(&menu.name, name);
             for command in commands(&menu).iter().flat_map(|c| c.split(';')) {
                 let mut words = command.split(' ');
                 match words.next().unwrap() {
-                    "pushmenu" | "transitionmenu" => assert!(NAMES.contains(&words.next().unwrap()), "{command}"),
+                    "pushmenu" | "transitionmenu" => assert!(all.iter().any(|n| Some(n.as_str()) == words.clone().next()), "{command}"),
                     other => assert!(["popmenu", "quit", "maps", "set", "map", "disconnect", SAVES.pick, SAVES.erase].contains(&other), "{command}"),
                 }
             }
-            if !["main", IN_PLAY].contains(name) {
+            if !["main", IN_PLAY].contains(&name.as_str()) {
                 assert!(commands(&menu).iter().any(|c| c.contains("popmenu")), "{name}");
             }
         }
-        assert!(build("credits", &parts()).is_none());
+        assert!(build("credits5_0", &parts()).is_none() && build("credits0_2", &parts()).is_none());
+    }
+
+    /// TC-6 (R-EF-009.C10): video and sound are under Configure, on the settings the engine reads.
+    #[test]
+    fn video_and_sound_are_under_configure() {
+        let settings = build("settings", &parts()).unwrap();
+        assert_eq!(commands(&settings), ["pushmenu video", "pushmenu sound", "pushmenu movement", "popmenu"]);
+        let setting = |name: &str| build(name, &parts()).unwrap().widgets.iter().filter(|w| !w.cvar.is_empty()).map(|w| (w.cvar.clone(), w.step > 0.)).collect::<Vec<_>>();
+        assert_eq!(setting("sound"), [(options::EFFECTS.to_owned(), true), (options::MUSIC.to_owned(), true), (options::MUTE.to_owned(), false)]);
+        assert_eq!(setting("video"), [(options::FULLSCREEN.to_owned(), false)]);
+        let video = build("video", &parts()).unwrap();
+        let sizes = video.widgets.iter().find(|w| w.kind == "switchbox").unwrap();
+        assert_eq!(sizes.choices.len(), crate::preferences::SIZES.len());
+        assert_eq!(sizes.choices[3], ("1280 X 720".to_owned(), "set arenavm_windowsize 3".to_owned()));
+    }
+
+    /// TC-6 (R-EF-009.C10): Down and Up reach the mouse's bar, which stands in the buttons' column.
+    #[test]
+    fn the_mouse_bar_is_in_the_column_the_keys_walk() {
+        let settings = build("settings", &parts()).unwrap();
+        let centre = |w: &Widget| w.rect[0] + w.rect[2] * 0.5;
+        let video = settings.widgets.iter().find(|w| w.commands.first().is_some_and(|c| c == "pushmenu video")).unwrap();
+        let bar = settings.widgets.iter().find(|w| w.kind == "slider").unwrap();
+        assert!((centre(bar) - centre(video)).abs() < 1., "{} and {}", centre(bar), centre(video));
+    }
+
+    /// TC-6 (R-EF-009.C10): the credits list every section of every group; without them, no button.
+    #[test]
+    fn the_credits_are_listed_by_group_and_section() {
+        let page = build("credits", &parts()).unwrap();
+        assert_eq!(commands(&page), ["pushmenu credits0_0", "pushmenu credits1_0", "pushmenu credits2_0", "pushmenu credits3_0", "pushmenu credits4_0", "popmenu"]);
+        let first = build("credits2_0", &parts()).unwrap();
+        assert_eq!(commands(&first), ["transitionmenu credits2_1", "popmenu"]);
+        assert!(first.widgets.iter().any(|w| w.title == "ONE") && first.widgets.iter().filter(|w| w.title == "did more").count() == 28);
+        assert!(first.widgets.iter().all(|w| w.rect[1] + w.rect[3] <= 480.), "all on the page");
+        assert_eq!(commands(&build("credits2_1", &parts()).unwrap()), ["transitionmenu credits2_0", "popmenu"]);
+        let without = Parts { credits: Vec::new(), ..parts() };
+        assert!(!commands(&build("main", &without).unwrap()).contains(&"pushmenu credits"));
     }
 
     #[test]
@@ -398,5 +524,6 @@ mod tests {
         let words = Words::of("// x\r\n\"NEUES SPIEL\"\t\"d\"\r\n\"LADEN\" \"d\"\r\n", "\"A\"\r\n\"ELITE FORCE : MAIN MENU\"\r\n");
         assert_eq!((words.get(NEW_GAME), words.get(LOAD_GAME), words.get(CONFIGURE)), ("NEUES SPIEL".into(), "LADEN".into(), "CONFIGURE".into()));
         assert_eq!(words.title, "ELITE FORCE : MAIN MENU");
+        assert_eq!(words.credits, "CREDITS");
     }
 }

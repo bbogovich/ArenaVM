@@ -162,6 +162,11 @@ impl Cast {
         model
     }
 
+    /// The rank the list gives one of a kind, if any.
+    pub fn rank(&mut self, assets: &mut Assets, kind: &str) -> String {
+        self.lists(assets).0.get(&kind.to_ascii_lowercase()).and_then(|keys| keys.get("rank")).cloned().unwrap_or_default()
+    }
+
     /// Someone of a kind as a map's entity gives them, or none if the kind isn't listed.
     pub fn state(&mut self, assets: &mut Assets, kind: &str, class: &str, flags: u32, given: Option<f32>, roll: f32) -> Option<State> {
         let Some(entry) = self.lists(assets).0.get(&kind.to_ascii_lowercase()).cloned() else {

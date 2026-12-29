@@ -33,6 +33,7 @@ pub const RULES: Rules = Rules {
     add_to_menu: Some(menus::add),
     built_menus: None,
     letters: None,
+    eye_beam: None,
     dissolving: Some(dissolving),
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),

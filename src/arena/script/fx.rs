@@ -9,6 +9,7 @@ use macroquad::prelude::*;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub mod beaming;
 pub mod wreck;
 
 #[derive(Default)]
@@ -149,6 +150,9 @@ pub struct TransportBeam {
     /// How long it takes to gather, and then to clear.
     gathers: f32,
     clears: f32,
+    /// At full strength from its beginning to its end.
+    #[serde(default)]
+    steady: bool,
 }
 
 impl TransportBeam {
@@ -156,6 +160,9 @@ impl TransportBeam {
     /// second.
     pub fn strength(&self, now: f32) -> f32 {
         let t = now - self.begun;
+        if self.steady {
+            return if t < self.gathers + self.clears { 1. } else { 0. };
+        }
         let up = if self.gathers > 0. { t / self.gathers } else { 1. };
         let down = if self.clears > 0. { (self.gathers + self.clears - t) / self.clears } else { 0. };
         up.min(down).clamp(0., 1.)
@@ -193,7 +200,7 @@ pub fn display_effect(world: &mut World, assets: &mut Assets, id: usize, what: &
         return;
     }
     let shader = def.text("ShaderName").or(clips.effect_shader).unwrap_or_default().to_ascii_lowercase();
-    e.beam = Some(TransportBeam { shader, begun: now, gathers, clears });
+    e.beam = Some(TransportBeam { shader, begun: now, gathers, clears, steady: false });
     // The sparkle comes at the bone `EffectPosName` gives; `centroid` is the middle.
     let e = &world.ents[id];
     let bone = def.text("EffectPosName").and_then(|name| e.actor.as_ref()?.bone(name));
@@ -1206,6 +1213,9 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
         if p.dies <= now {
             return false;
         }
+        if p.born > now {
+            return true;
+        }
         if let Some((owner, local)) = p.link {
             let Some(base) = owner_frame(world, owner, None) else { return false };
             p.at = base.at + base.axes * local;
@@ -1238,6 +1248,9 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
 
 impl Particle {
     fn draw(&self, now: f32, out: &mut Vec<Draw>) {
+        if self.born > now {
+            return;
+        }
         let age = now - self.born;
         let life = (self.dies - self.born).max(0.001);
         let mut alpha = self.alpha;
