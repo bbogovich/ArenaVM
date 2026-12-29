@@ -3,6 +3,7 @@
 //! is all that is asked of one who hasn't come yet.
 use super::fighting;
 use super::icarus::Value;
+use crate::arena::script::fighters::Stance;
 use crate::arena::script::figures::{self, Hold, Playing, ABOVE_FEET};
 use crate::arena::script::world::World;
 use macroquad::prelude::Vec3;
@@ -46,6 +47,21 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
             return Some(0.);
         }
         "SET_NAVGOAL" => return walk(world, id, &text),
+        "SET_SQUADNAME" => {
+            // Who joins somebody's squad goes with them. The player's bears his name.
+            let leader = match text.trim().to_ascii_lowercase().as_str() {
+                "" | "null" | "none" => None,
+                "munro" | "player" => Some(world.player),
+                name => world.named(name).into_iter().find(|&at| at != id),
+            };
+            let state = &mut world.ents[id].figure.as_mut()?.state;
+            state.follows = leader;
+            // They help them fight, from where they stand.
+            if let Some(fight) = state.fight.as_mut().filter(|f| leader.is_some() && f.stance == Stance::Quiet) {
+                fight.stance = Stance::Stands;
+            }
+            return Some(0.);
+        }
         _ => {}
     }
     let fights = fighting::set(world, id, key, &text, number);
@@ -90,6 +106,10 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
         "SET_WALKING" => state.runs = !yes,
         "SET_RUNNING" => state.runs = yes,
         "SET_BEHAVIOR_STATE" => {
+            // Told to do something of its own, it follows nobody any more (assumed).
+            if !matches!(text.to_ascii_uppercase().as_str(), "BS_DEFAULT" | "BS_FORMATION" | "BS_FOLLOW_LEADER") {
+                state.follows = None;
+            }
             // How it goes where it is sent.
             match text.to_ascii_uppercase().as_str() {
                 "BS_WALK" => state.runs = false,
@@ -139,5 +159,34 @@ pub fn undone(world: &mut World, what: String) {
     *count += 1;
     if *count == 1 {
         println!("level script: not done yet: {what}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::script::fighters::Fight;
+    use crate::arena::script::figures::{Figure, State};
+    use crate::arena::script::world::Ent;
+    use crate::bsp::Bsp;
+
+    /// TC-4 (R-EF-009.C4): who joins the player's squad follows him and fights beside him, until
+    /// told to leave it or to do something else.
+    #[test]
+    fn who_joins_the_squad_follows() {
+        let mut world = World::new(&Bsp::two_boxes());
+        let state = State { fight: Some(Box::new(Fight { stance: Stance::Quiet, ..Fight::default() })), ..State::default() };
+        let mut member = Ent::default();
+        member.figure = Some(Figure::new(state));
+        let id = world.add_named(member);
+        let mut told = |key: &str, text: &str| {
+            act(&mut world, id, key, &Value::Text(text.into()));
+            let state = &world.ents[id].figure.as_ref().unwrap().state;
+            (state.follows == Some(world.player), state.follows.is_none(), state.fight.as_ref().unwrap().stance)
+        };
+        assert_eq!(told("SET_SQUADNAME", "munro"), (true, false, Stance::Stands));
+        assert!(told("SET_SQUADNAME", "NULL").1);
+        assert!(told("SET_SQUADNAME", "Munro").0);
+        assert!(told("SET_BEHAVIOR_STATE", "BS_WALK").1);
     }
 }

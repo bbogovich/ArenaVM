@@ -145,7 +145,7 @@ use std::path::PathBuf;
 
 /// How Alice's solids were built when her levels' routes were recorded and checked. Her moves are
 /// repeated to the last bit, so the smallest of these counts.
-const COLLISION: collision::Rules = collision::Rules { curves_two_sided: true, flagged_curves_open: true, grazing_stops: true, no_monster_clips: true, rope_class: Some("func_rope"), accelerator_class: Some("trigger_accelerate") };
+const COLLISION: collision::Rules = collision::Rules { curves_two_sided: true, flagged_curves_open: true, grazing_stops: true, no_monster_clips: true, rope_class: Some("func_rope"), accelerator_class: Some("trigger_accelerate"), ..collision::Rules::NONE };
 
 /// What the engine has to know about Alice.
 pub const LISTING: crate::setup::Listing = crate::setup::Listing { slug: "alice", name: "American McGee's Alice", playable: "single player", sale: crate::setup::Sale::NotSold("Not sold on its own today"), download: true, check: Some(data_setup::accept) };

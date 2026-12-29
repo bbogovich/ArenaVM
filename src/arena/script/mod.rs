@@ -8,6 +8,7 @@ pub mod fighters;
 pub mod figures;
 pub mod fixtures;
 pub mod flare;
+pub mod following;
 pub mod fx;
 pub mod homing;
 pub mod ground;
@@ -700,7 +701,7 @@ pub fn path_check(assets: &mut Assets, spec: &str) -> Result<()> {
         jumped |= jump;
         let push = frame < pushing;
         if climbing {
-            player.ladder = world.on_ladder(player.feet, profile.body).then_some(if push { 150. } else { 0. });
+            player.ladder = (world.on_ladder(player.feet, profile.body) || solid.on_ladder(player.feet, profile.body)).then_some(if push { 150. } else { 0. });
             if !push && let_go.is_none() {
                 let_go = Some(player.feet.z);
             }

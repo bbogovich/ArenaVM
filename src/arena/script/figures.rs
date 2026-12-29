@@ -135,6 +135,9 @@ pub struct State {
     /// How it fights, for one that does.
     #[serde(default)]
     pub fight: Option<Box<super::fighters::Fight>>,
+    /// Whom it goes with wherever they go, when it has nothing else to do.
+    #[serde(default)]
+    pub follows: Option<usize>,
     /// Where it keeps its face to for now, whatever way it goes.
     #[serde(skip)]
     pub facing: Option<f32>,

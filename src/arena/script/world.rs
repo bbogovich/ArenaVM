@@ -1441,15 +1441,10 @@ impl World {
 
     /// A ladder the body is against, if any.
     pub fn on_ladder(&self, feet: Vec3, height: f32) -> bool {
-        let center = feet + Vec3::Z * height * 0.5;
-        // A little beyond the body: its rungs may stand out in front of the trigger.
-        let near = crate::games::active().half_width + 5.;
         self.ents.iter().any(|e| {
             self.rules.classes.ladders.contains(&e.class.as_str())
                 && !e.removed
-                && e.volume.is_some_and(|(min, max)| {
-                    center.x >= min.x - near && center.x <= max.x + near && center.y >= min.y - near && center.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
-                })
+                && e.volume.is_some_and(|(min, max)| crate::collision::at_ladder(min, max, feet, height))
         })
     }
     /// The player changing weapon, by the next or previous key (`by`) or a slot: not while in a

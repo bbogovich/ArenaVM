@@ -183,7 +183,7 @@ impl Game {
                 player.velocity = (-flat * 120.).extend(80.);
             }
             self.stance.ladder_release = (self.stance.ladder_release - dt).max(0.);
-            player.ladder = if !frozen && self.stance.ladder_release <= 0. && self.level.world.on_ladder(player.feet, height) {
+            player.ladder = if !frozen && self.stance.ladder_release <= 0. && (self.level.world.on_ladder(player.feet, height) || solid.on_ladder(player.feet, height)) {
                 let up = if self.camera.pitch > -0.35 { push.signum() } else { -push.signum() };
                 Some(if push.abs() > 0.2 { up * LADDER_SPEED } else { 0. })
             } else {

@@ -337,7 +337,7 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
     if enemy.is_none() {
         mind.take(None, now);
         (mind.blow, mind.planned) = (None, None);
-        if state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
+        if state.follows.is_none() && state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
             state.walk = None;
         }
         if let Some((at, until)) = mind.wary {

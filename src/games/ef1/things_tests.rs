@@ -238,3 +238,32 @@ fn a_trigger_fires_its_second_target_once_left_alone() {
     play.go(0.1);
     assert!(!play.world.ents[on].hidden);
 }
+
+/// TC-4 (R-EF-009.C6): a brush that breaks goes when its health is spent or something sets it off,
+/// sets its targets off once, and stays gone in a saved game.
+#[test]
+fn a_breakable_brush_breaks_by_hits_and_by_its_name() {
+    let pane = &[("classname", "func_breakable"), ("targetname", "pane"), ("model", "*1"), ("health", "10"), ("target", "field")][..];
+    let grate = &[("classname", "func_breakable"), ("targetname", "grate"), ("model", "*1"), ("spawnflags", "1"), ("health", "10")][..];
+    let kept = &[("classname", "func_breakable"), ("targetname", "kept"), ("model", "*1"), ("spawnflags", "64"), ("health", "10")][..];
+    let field = &[("classname", "func_usable"), ("targetname", "field")][..];
+    let all = [START, pane, grate, kept, field];
+    let mut play = Play::new("shatters", &all, &[]);
+    let [pane, grate, kept, field] = ["pane", "grate", "kept", "field"].map(|n| play.find(n));
+    play.go(0.1);
+    let gone = |play: &Play, id: usize| (play.world.ents[id].removed, play.world.ents[id].solid);
+    for (hit, broke) in [(6., (false, true)), (6., (true, false))] {
+        play.world.stage.struck.push((pane, hit));
+        play.go(0.1);
+        assert_eq!(gone(&play, pane), broke);
+        assert_eq!(play.world.ents[field].hidden, broke.0, "its target goes off as it breaks");
+    }
+    assert!(play.world.ents[grate].durability.is_none(), "flag 1: no hit counts");
+    play.world.fire_named("grate", None);
+    play.world.fire_named("kept", None);
+    play.go(0.1);
+    assert_eq!((gone(&play, grate), gone(&play, kept)), ((true, false), (false, true)));
+    play.world.stage.struck.push((kept, 10.));
+    play.go(0.1);
+    assert_eq!(gone(&play, kept), (true, false), "flag 64: hits break it all the same");
+}
