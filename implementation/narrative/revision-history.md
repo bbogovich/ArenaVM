@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #85 | A climber isn't held between two faces of a curved wall that nearly agree (R-EF2-009). Updated: ladders, collision and movement, testing, code map |
 | 2026-12-29 | `arenavm` with issue #42 | Elite Force's characters stand where the maps put them, and scripts bring, direct and remove them (R-EF-006). Added: Elite Force's characters. Updated: compiled level scripts, testing, code map, status |
 | 2026-12-28 | `arenavm` with issue #43 | Elite Force's weapons, items, stations and display (R-EF-007, SCR-EF-01). Added: Elite Force's weapons. Updated: per-game profiles, arsenal, testing, code map |
 | 2026-12-28 | `arenavm` with issue #41 | Elite Force's player moves with the game's own figures and can crouch; a crouched speed in the profile; flying speed comes from the running speed (R-EF-005). Updated: per-game profiles, game profiles, testing |
