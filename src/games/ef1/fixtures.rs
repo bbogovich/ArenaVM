@@ -32,10 +32,10 @@ const REACH: f32 = 64.;
 const BREAKS: &str = "sound/weapons/explosions/cargoexplode.wav";
 
 /// A key, in whatever case the map has it.
-fn key<'a>(e: &'a Keys, name: &str) -> Option<&'a str> {
+pub(super) fn key<'a>(e: &'a Keys, name: &str) -> Option<&'a str> {
     e.get(name).or_else(|| e.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
 }
-fn number(e: &Keys, name: &str) -> f32 {
+pub(super) fn number(e: &Keys, name: &str) -> f32 {
     key(e, name).and_then(|v| v.trim().parse().ok()).unwrap_or(0.)
 }
 fn flags(e: &Keys) -> u32 {
@@ -81,6 +81,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 blast,
                 sound: (flags & QUIET == 0).then_some(BREAKS),
                 turret: None,
+                wreck: Some(super::wreck::broken(e, (max - min).max_element() * 0.5, flags & QUIET != 0)),
             };
             (fixture.solid || by_hand || fixture.changes()).then_some(fixture)
         }
@@ -101,12 +102,13 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                     f if f & 2 != 0 => "sound/weapons/explosions/explode4.wav",
                     _ => "sound/weapons/explosions/explode1.wav",
                 }),
+                wreck: Some(super::wreck::barrel()),
                 ..Default::default()
             })
         }
         _ => {
             // The stations stand in the way whatever becomes of them. Of two, harm makes an end;
-            // the tanks have no broken version. What is heard then is not known.
+            // the tanks have no broken version.
             class.strip_prefix("misc_model_")?;
             let (min, max) = sized(e, 15.);
             let or = |or| Some(some(number(e, "health")).unwrap_or(or));
@@ -115,7 +117,10 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 "misc_model_plasma_filter" => (or(1.), true),
                 _ => (None, false),
             };
-            Some(Fixture { min, max, solid: true, health, goes, stays_solid: true, empties: used_up(&class).is_some(), ..Default::default() })
+            let quiet = flags & QUIET != 0;
+            let wreck = health.map(|_| super::wreck::broken(e, (max - min).max_element() * 0.5, quiet));
+            let sound = health.filter(|_| !quiet).map(|_| BREAKS);
+            Some(Fixture { min, max, solid: true, health, goes, stays_solid: true, empties: used_up(&class).is_some(), sound, wreck, ..Default::default() })
         }
     }
 }

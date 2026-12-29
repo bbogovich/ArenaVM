@@ -411,6 +411,8 @@ pub struct World {
     pub spawn_requests: Vec<usize>,
     /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
     pub(super) bursts: Vec<(String, Vec3)>,
+    /// What has broken and not yet given off its pieces, with where (`fx::wreck`).
+    pub(super) wrecks: Vec<(Vec3, std::rc::Rc<super::fx::wreck::Wreck>)>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
     pub adaption: super::adaption::Adaption,
     pub(crate) shields: Vec<super::adaption::Shield>,

@@ -119,6 +119,7 @@ pub(super) fn fixture(e: &Keys) -> Fixture {
         stays_solid: true,
         blast: Some((splash, radius)),
         sound: Some("sound/weapons/explosions/explode11.wav"),
+        wreck: Some(super::wreck::turret(e, (max - min).max_element() * 0.5)),
         turret: Some(Box::new(t)),
         ..Fixture::default()
     }
