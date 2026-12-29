@@ -740,7 +740,9 @@ impl Drive {
                 let front = (e.rotation * Vec3::X).truncate().normalize_or_zero();
                 let toward = (feet.truncate() - at).normalize_or_zero();
                 let sides = if gives.by_touch { vec![toward] } else { vec![front, front.perp(), -front.perp(), -front] };
-                let by = sides.into_iter().map(|side| at + side * 44.).find(|&by| by.distance(feet.truncate()) < 320. && walkable(seen, feet, by))?;
+                // One that is walked into may be wider than it is deep: seen to from a step further off.
+                let off = if gives.by_touch { 60. } else { 44. };
+                let by = sides.into_iter().map(|side| at + side * off).find(|&by| by.distance(feet.truncate()) < 320. && walkable(seen, feet, by))?;
                 Some((by.distance(feet.truncate()), id, if gives.by_touch { at } else { by }))
             };
             let found = world.ents.iter().enumerate().filter_map(near).min_by(|a, b| a.0.total_cmp(&b.0));
