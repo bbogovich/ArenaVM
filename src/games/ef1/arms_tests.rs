@@ -174,8 +174,11 @@ fn a_target_gives_and_a_hidden_item_waits() {
     items::prepare(&mut w, &t, None);
     step(&mut w, &mut a, false, 0.016);
     assert!(!w.ents[gun].removed && !w.ents[hidden].removed);
+    // What goes off passes through the level's scripts first.
+    (crate::games::ef1::level::SCRIPTS.start)(&mut w, &mut a);
     w.fire(giver);
     w.fire(hidden);
+    (crate::games::ef1::level::SCRIPTS.tick)(&mut w, &mut a, 0.016);
     step(&mut w, &mut a, false, 0.016);
     assert!(w.ents[gun].removed && w.ents[hidden].removed);
     assert_eq!((held(&w, 2), w.arsenal.weapon().unwrap().name.as_str()), (125, "stasis"));
