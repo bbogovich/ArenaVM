@@ -1,5 +1,5 @@
 //! What goes by itself in a level: stasis doors, platforms, trains, bobbing, turning and swinging
-//! brushes, and timers (R-EF-004.C22 to C28).
+//! brushes, and timers (R-EF-004.C25 to C31).
 use super::super::ibi::made::{affect, end, number, say, text, wait, word};
 use super::tests::{Play, RUNNER, START};
 use crate::arena::script::savestate;
