@@ -47,7 +47,7 @@ fn is(found: Option<f32>, wanted: f32) -> bool {
     found.is_some_and(|f| (f - wanted).abs() < 0.16)
 }
 
-/// TC-19 (R-EF-004.C34): a clip is waited for to its end, one that goes round once through, one the
+/// TC-20 (R-EF-004.C35): a clip is waited for to its end, one that goes round once through, one the
 /// model lacks not at all; and a task is over when the longest of what it began is.
 #[test]
 fn a_clip_is_waited_for_once_through() {
@@ -68,7 +68,7 @@ fn a_clip_is_waited_for_once_through() {
     }
 }
 
-/// TC-19 (R-EF-004.C34): a hold is waited for instead of its clip, a negative one until something
+/// TC-20 (R-EF-004.C35): a hold is waited for instead of its clip, a negative one until something
 /// else is played, and one of nothing isn't.
 #[test]
 fn a_hold_is_waited_for_instead_of_its_clip() {
@@ -87,7 +87,7 @@ fn a_hold_is_waited_for_instead_of_its_clip() {
     }
 }
 
-/// TC-19 (R-EF-004.C34): whoever dies, is taken away or is given something else to play holds no
+/// TC-20 (R-EF-004.C35): whoever dies, is taken away or is given something else to play holds no
 /// script up, however long it was to wait.
 #[test]
 fn nobody_who_does_something_else_holds_a_script_up() {
@@ -122,7 +122,7 @@ fn nobody_who_does_something_else_holds_a_script_up() {
     assert!(is(over(&mut play, |_, _| {}), 0.));
 }
 
-/// TC-19 (R-EF-004.C34): one whose model is being made anew is waited for all the same, but not for
+/// TC-20 (R-EF-004.C35): one whose model is being made anew is waited for all the same, but not for
 /// ever if it never comes.
 #[test]
 fn a_model_that_is_missing_holds_nobody_up_for_long() {
@@ -150,7 +150,7 @@ fn a_model_that_is_missing_holds_nobody_up_for_long() {
     assert!(!poses.waits(&play.world, id, asked));
 }
 
-/// TC-19 (R-EF-004.C5, C34): saved while a script waits for a clip or a hold, it waits for the rest
+/// TC-20 (R-EF-004.C5, C35): saved while a script waits for a clip or a hold, it waits for the rest
 /// of it when loaded; a save from before scripts waited goes on at once.
 #[test]
 fn a_save_keeps_what_is_waited_for() {
@@ -190,7 +190,7 @@ fn forget(value: &mut serde_json::Value, keys: &[&str]) -> usize {
     }
 }
 
-/// TC-19 (R-EF-004.C18, C34): a scene that is skipped still waits for its clips, and ends.
+/// TC-20 (R-EF-004.C18, C35): a scene that is skipped still waits for its clips, and ends.
 #[test]
 fn a_skipped_scene_gets_past_its_clips() {
     let camera = |id: f32| -> Block { (35, vec![number(id)]) };
