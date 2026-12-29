@@ -352,8 +352,12 @@ Followed from the exits (`target_level_change`, and scripts that load a map) in 
 `borg1`: 45 levels, ending at `voy20`. The opening mission is `borg1`, `borg2` and `holodeck`, whose last scene
 loads `voy1`.
 
-`scripts/drives/ef/borg1.drive` plays `borg1` from its start to its exit into `borg2` (2026-12-29). The levels after it
-have no whole route yet.
+`scripts/drives/ef/opening-mission.drive` plays that mission in one go, from `borg1`'s start to `voy1` (2026-12-29), with
+what the player carries kept from level to level. The levels from `voy1` on have no route yet.
+
+Two things about `borg2` that a player can trip over: the last hall's lower bridge has a gap no one can cross, so the way is
+the lift up to the upper bridge and the bridge's own lift down; and the trigger that runs `common/endlevel` only shows a
+text, the exit is the next one, at 1728 -1676.
 
 ## Characters
 
