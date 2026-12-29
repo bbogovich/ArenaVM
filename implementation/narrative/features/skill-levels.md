@@ -81,10 +81,11 @@ settings](menus-settings.md).
 
 Since #58 the first Elite Force asks for the skill and plays the maps on it.
 
-**What.** New Game on its [main menu](menus-settings.md) leads to a page of three skills and starts `borg1` (SCR-EF-04). Its
+**What.** New Game on its [main menu](menus-settings.md) leads to a page of four skills and starts `borg1` (SCR-EF-04). Its
 list of maps, reached from the menu's MAP LIST, still has "New Game" first, and every row picked there leads to
-"Choose the skill" (SCR-EF-02). Three skills, with the names and notes of
-`ext_data/sp_buttontext.dat`. An entity whose spawn flags leave it out on the skill is absent,
+"Choose the skill" (SCR-EF-02). Four choices, with the names and notes of
+`ext_data/sp_buttontext.dat`: since #78 "EASY, FOR CADETS" first, the first skill with the health
+and armour limit at 200, then the three skills. An entity whose spawn flags leave it out on the skill is absent,
 scripts asking for `SET_SKILL` are told it (0, 1 or 2), a level change keeps it, and a save holds it.
 Elite Force II's skill is as above, untouched.
 
@@ -94,14 +95,19 @@ such a game always holds the running game's skill: a level change loads the next
 (`Difficulty::for_skill`), and loading a save sets it from the save first (`keep_skill`; a save
 without one is medium). The loaded map's `difficulty` is what the world, the placed models
 (`Scene::load_for`) and the game's `skill::of` read. An entity left out is marked removed as it is
-added. Developer jumps from the backquote list and `--map` ask nothing; `--map` plays on the
+added. The limit is the setting `handicap` (default 100), set with `skill` by the choice, put in
+`World::handicap` as a level loads and kept in a save (`Save::handicap`; none means 100).
+`skill::max_health` is the one place the game's rules ask it: no more than 100 above the first skill.
+A level loaded with nothing brought starts at the limit (`weapons::start`), a level change carries the
+health as it was, stations fill health and armour to the limit and the display's bars are full at it
+(the display's part **assumed**). Developer jumps from the backquote list and `--map` ask nothing; `--map` plays on the
 setting.
 
 **Where.**
 
 | File | Symbols |
 |---|---|
-| `src/games/ef1/skill.rs` | `NEW_GAME`, `of` (the one place to ask the skill), `census` |
+| `src/games/ef1/skill.rs` | `NEW_GAME`, `of`, `max_health` (the one place to ask the skill and the limit), `census` |
 | `src/games/mod.rs` | `Rules::new_game`, `NewGame`, `Skill` |
 | `src/arena/viewer/newgame.rs` | `choose_start`, `ask_skill`, `keep_skill`, `SKILL` |
 | `src/bsp.rs` | `Difficulty::for_skill`, `Difficulty::skill` |
@@ -111,15 +117,19 @@ setting.
 
 **Why.** The bits are those the maps and the game's library use: an entity stays unless its spawn
 flags have the bit 8 + skill. The names are paired with skills 0, 1, 2 by their order in the data
-(**assumed**). The data also has "EASY, FOR CADETS", the first skill with 200 health; it isn't
-offered. Damage and aim don't change with the skill here (#44).
+(**assumed**). The program's screen sets `g_spskill` and `handicap` to 0 and 200 for the cadet's
+choice, then 0, 1 and 2 with 100 (`efuix86.dll`), and the game limits health by them
+(`efgamex86.dll` `ClientUserinfoChanged`); both read, not run. The original also starts a player with
+armour equal to the limit, which ArenaVM doesn't do on any skill. Damage and aim don't change with the skill here (#44).
 
 **How to test.**
 
 | Test | Expect |
 |---|---|
 | `cargo test --release a_skill_leaves_its_own_out_and_is_told_and_kept` | Passes (`src/games/ef1/level.rs`) |
+| `cargo test --release cadet` | Passes: the four choices, the limit, a station filling to 200 |
+| `ARENAVM_SKILL=0 ARENAVM_HANDICAP=200` with `--map borg1` and `--frames` | The end line has health 200 |
 | `cargo test --release new_game_is_listed_above_the_maps_and_starts_the_first an_old_save_is_a_medium_one` (one at a time) | Pass (`viewer/newgame.rs`) |
 | `--arena-level-script-check` on the game's data | `600 of 63576 entities of 104 maps are left out on easy, 357 on medium, 164 on hard` |
-| `ARENAVM_CHOOSE=new` with `--frames` and `--capture` | The three skills for `borg1`, no level loaded |
+| `ARENAVM_CHOOSE=new` with `--frames` and `--capture` | The four choices for `borg1`, no level loaded |
 | `ARENAVM_SKILL=0` and `=2` on `_holodeck_proton`, `--view-from "-1100 -2800 10 180 -8"` | A guard is absent on easy and there on hard |

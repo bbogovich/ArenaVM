@@ -93,7 +93,7 @@ Since `33c204b` the New Game screen's skill level (the setting `skill`, default 
 
 Since #97 it opens, after its start film, on its own main menu (SCR-EF-04, SCR-EF-05).
 
-**What.** NEW GAME (then the skill, which starts `borg1`), LOAD GAME, CONFIGURE and EXIT PROGRAM, and
+**What.** NEW GAME (then one of four skills, which starts `borg1`), LOAD GAME, CONFIGURE and EXIT PROGRAM, and
 ArenaVM's MAP LIST, from which Escape comes back. Esc in play opens RESUME GAME, SAVE GAME, LOAD GAME,
 CONFIGURE, MAIN MENU and QUIT GAME over the level. Saves can be deleted after a question. CONFIGURE has
 Invert Mouse, Always Run, Mouse Speed and the controls, a page of movement and one of weapons. Holomatch
