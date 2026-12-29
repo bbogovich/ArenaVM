@@ -106,7 +106,8 @@ flowchart TD
 | Hand test: `--map m1l1a-borg_sphere`, Esc during the opening | The opening ends and play starts; Esc again opens the game menu |
 | `scripts/check.sh` | Passes |
 | `cargo test skipping`, `cargo test hurry` | R-EF-004's TC-8: a hurried scene ends as the unskipped one does |
-@@FIG@@
+| `ARENAVM_SEED=7 ARENAVM_DRIVE="level borg1; wait 2; skip; free 400; wait 4; report 1500" arenavm --data <BaseEF> --map borg1 --frames 30000`, and again without `skip` | The 115 s scene is over in under three seconds, at 60 frames in 2.2 s at the slowest (#84). Both reports have the player, his health, the objectives and the eight characters alike; a patrolling borg is 3 units further on. No sound or line of the skipped part is played |
+| The same with `voy5` | The 184 s scene is over in under three seconds, and the reports agree, but for Foster, who walks a round without end and is elsewhere on it: the scene ends half a second later in its own time |
 
 `e212c35` ("Skip scenes that give a skipthread, with Esc or
 the drive's skip") was checked with the `m1l1a` drive and the gate; after 0.8.8.

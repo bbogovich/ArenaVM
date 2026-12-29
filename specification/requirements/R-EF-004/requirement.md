@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.10.17
-rev: 6
+version: pending
+rev: 7
 page: HOME
 slot: requirements
 order: 70
-hash: c7aee6fb7368
+hash: 5aa0e3b320c8
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -25,4 +25,5 @@ C10: What a map's entity flags leave out on the skill being played MUST be absen
 C11: A door that nothing else opens (none of its team named or shot open, and none left to the player's Use) MUST open for the player or a character who walks up to it, through one volume round the whole team, and a locked one MUST stay shut.
 C12: A door's speed, wait, damage and flags, one that starts open among them, MUST be this game's.
 C13: A door opened on approach that shuts on someone MUST harm them by its damage and open again, unless its flags make it a crusher.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
+C14: Skipping a scene shown by a script's camera MUST run it fast and unheard until the camera is given back, leaving the player, characters, movers, objectives and any level change as the unskipped scene would.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one.
