@@ -301,6 +301,9 @@ pub struct Save {
     pub letterbox: (f32, f32, f32, f32),
     #[serde(default)]
     pub centerprint: Option<(String, f32)>,
+    /// What a game's own level scripts keep.
+    #[serde(default)]
+    pub level_scripts: Option<serde_json::Value>,
     pub vm: Option<VmState>,
     pub ents: Vec<EntState>,
     pub doors: Vec<(f32, u8, f32, bool, bool)>,
@@ -480,6 +483,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         group_threads: world.group_threads.clone(),
         adaption: world.adaption.clone(),
         broken: world.broken.clone(),
+        level_scripts: world.rules.level_scripts.and_then(|scripts| (scripts.save)(world)),
         vm: vm.map(Vm::snapshot),
         ents,
         doors,
@@ -723,6 +727,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.collision_dirty = true;
     if let (Some(vm), Some(state)) = (vm, &save.vm) {
         vm.restore(state.clone());
+    }
+    if let (Some(scripts), Some(state)) = (world.rules.level_scripts, &save.level_scripts) {
+        (scripts.restore)(world, state);
     }
 }
 

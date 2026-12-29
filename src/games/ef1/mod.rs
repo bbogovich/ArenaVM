@@ -1,7 +1,10 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
-//! explored; its models, level scripts and rules are not run yet, so it declares only its keys
-//! and where its maps begin.
+//! explored; its level scripts run (`level`); its characters and rules don't yet.
+pub mod characters;
 pub mod controls;
+pub mod ibi;
+pub mod icarus;
+pub mod level;
 pub mod start;
 use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};
 use crate::assets::Assets;
@@ -15,12 +18,12 @@ pub const PROFILE: Profile = Profile { id: GameId::EliteForce, slug: "ef", label
 /// Its row in the set-up window.
 pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voyager \u{2013} Elite Force", playable: "maps only so far", sale: Sale::Shop("https://www.gog.com/en/game/star_trek_voyager_elite_force"), download: false, check: None };
 
-/// Its keys, and where a map opened from the list begins: what the shared code does without a rule
+/// Its keys, its level scripts, and where a map opened from the list begins: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), classes: &CLASSES, ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), level_scripts: Some(&level::SCRIPTS), classes: &CLASSES, ..Rules::NONE };
 
-/// A `func_usable` is a brush that is there or not.
-const CLASSES: Classes = Classes { toggled: &["func_usable"], ..Classes::NONE };
+/// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
+const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {
