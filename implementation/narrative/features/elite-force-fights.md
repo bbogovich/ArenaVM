@@ -73,7 +73,6 @@ flowchart LR
 - **Beside the actors of the skeletal games, not in them.** Those fight through state machines in their
   data, which this game doesn't have. Noise, aim points, rounds and harm are the shared ones; Elite Force II's
   actors keep their own path unchanged.
-
 - **One choice of a place per tick.** It shares the turn with the plan of a pursuit, so a room full of fighters
   costs no more than one trace of a few places at a time.
 
@@ -84,4 +83,5 @@ Medics who heal, and the kneeling of the foremost behind cover.
 ## Checked by
 
 Unit tests in `fighters_tests.rs`, `fighting_tests.rs`, `by_skill_tests.rs`, `fights_tests.rs`, `cover_tests.rs`,
-`spreading_tests.rs`, `leaving.rs` and `leaders.rs`; the drives `fight-*.drive` and `cover.drive` in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom, and from which place.
+`spreading_tests.rs`, `leaving.rs` and `leaders.rs`; the drives `fight-*.drive` and `cover.drive`
+in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom, and from which place.

@@ -2,7 +2,7 @@
 id: R-EF-008.CR-2
 target: R-EF-008
 kind: correction
-version: pending
+version: 0.11.12
 date: 2026-12-29
 issue: "#81"
 summary: "as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6)"

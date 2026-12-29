@@ -6,7 +6,7 @@ The first Elite Force's characters notice whom their side is against, go after t
 they carry, feel pain and die. The player dies too, and goes back to the last save. Sides, senses,
 weapons and their figures, with what is assumed, are in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-008 (issue #44).
+Items: R-EF-008 (issues #44, #81).
 
 ## How
 
@@ -38,7 +38,12 @@ flowchart LR
    `ext_data/weapons.dat#<name>/foe`.
 6. **What is told.** `Told` things reach the game through `World::stage`, and `level.rs` starts the script.
 7. **Shields.** `World::stage.adapted` counts hits by weapon for the whole level. Weapons in `Shield::never` never teach it: the infinity modulator, for the Borg (#45).
-8. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
+8. **The skill.** `by_skill.rs` holds every figure that differs by skill, a row of three each. `Cast::skill` is the
+   level's skill as a character comes in; its arm, `Winces` (how often pain stops it), `Fight::turns` (how often it turns on
+   the player) and run speed are set by it then. Weapons whose shots differ have a `Round` for each skill, the middle one
+   under the old name, so older saves still find theirs. `by_skill::arm_turrets` does the same for the level's turrets.
+9. **A shot that goes after someone** has `Round::pursues`: `homing::pursue` turns it toward its shooter's enemy.
+10. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
 
 ## Where
 
@@ -46,6 +51,8 @@ flowchart LR
 |---|---|
 | `src/arena/script/fighters.rs` | `Fight`, `Mind`, `Arm`, `Attack`, `Shield`, `Stance`, `hostile`, `tick`, `look`, `pursue`, `act`, `hear`, `harm`, `report` |
 | `src/games/ef1/fighting.rs` | `carries`, `arm`, `round`, `fight`, `stance`, `give`, `set`, `set_player` |
+| `src/games/ef1/by_skill.rs` | `harm`, `speed`, `pause`, `winces`, `turns`, `hurry`, `arm_turrets` |
+| `src/arena/script/homing.rs` | `pursue` |
 | `src/games/ef1/level.rs` | what is told, to scripts |
 | `src/arena/viewer/saves.rs` | `may_begin_again` |
 
@@ -57,10 +64,9 @@ flowchart LR
 
 ## Not done
 
-Cover at `point_combat`, leaders and formations, `BS_REMOVE`, figures by level of skill (they are the
-middle level's at every level), and attackers spreading round the player: they queue behind each other.
+Cover at `point_combat`, leaders and formations, `BS_REMOVE`, medics who heal, and attackers spreading round the player: they queue behind each other.
 
 ## Checked by
 
-Unit tests in `fighters_tests.rs`, `fighting_tests.rs` and `fights_tests.rs`; the drives `fight-*.drive`
+Unit tests in `fighters_tests.rs`, `fighting_tests.rs`, `by_skill_tests.rs` and `fights_tests.rs`; the drives `fight-*.drive`
 in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom.
