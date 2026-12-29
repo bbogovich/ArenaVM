@@ -343,6 +343,19 @@ impl Movers {
         }
         found
     }
+    /// The doors a use counts as facing: those it faced, and, where one of them stands open and may
+    /// be shut, the open leaves linked to it, so a doorway shuts as one (gamex86.dll `0x101c19a4`
+    /// hands a use of any leaf to the first). A team's doors are left to what made the team.
+    pub fn faced_with(&self, faced: &[bool]) -> Vec<bool> {
+        let shuts = |d: &Door| matches!(d.state, State::Open { .. }) && !(d.locked || d.auto || d.elsewhere);
+        let mut with = faced.to_vec();
+        for (door, _) in self.doors.iter().zip(faced).filter(|(d, &f)| f && d.team.is_none() && shuts(d)) {
+            for i in self.linked(door.model) {
+                with[i] |= shuts(&self.doors[i]);
+            }
+        }
+        with
+    }
     /// Told to open, with the doors linked to it. One that stands open starts its wait over
     /// (gamex86.dll `0x101c11b8`), so a door opened just before it would shut doesn't.
     pub fn open(&mut self, model: usize) {
@@ -505,6 +518,27 @@ mod tests {
         m.doors[1].state = State::Open { remaining: -1. };
         m.close(1);
         assert_eq!((m.doors[0].state, m.doors[1].state, m.doors[1].requested), (State::Closed, State::Closing, false));
+    }
+    /// TC (R-EF2-010): Use on one leaf of an open doorway shuts both; other doors as before.
+    #[test]
+    fn use_shuts_every_leaf_of_an_open_doorway() {
+        let leaf = |model: usize, x: f32| Door { model, auto: false, wait: -1., state: State::Open { remaining: -1. }, min: vec3(x, 0., 0.), max: vec3(x + 10., 4., 90.), ..door() };
+        let used = |doors: Vec<Door>, faced: &[bool]| {
+            let mut m = Movers { doors, teleports: vec![], level_exits: vec![] };
+            let faced = m.faced_with(faced);
+            m.doors.iter_mut().zip(faced).for_each(|(d, f)| { d.used(f); });
+            m.doors.iter().map(|d| d.state == State::Closing).collect::<Vec<_>>()
+        };
+        assert_eq!(used(vec![leaf(1, 0.), leaf(2, 10.), leaf(3, 40.)], &[true, false, false]), [true, true, false]);
+        assert_eq!(used(vec![leaf(1, 0.), leaf(2, 10.)], &[false, false]), [false, false], "neither faced");
+        assert_eq!(used(vec![leaf(1, 0.)], &[true]), [true], "one leaf");
+        assert_eq!(used(vec![leaf(1, 0.), Door { alone: true, ..leaf(2, 10.) }], &[true, false]), [true, false]);
+        let team = |m, x| Door { team: Some("t".into()), alone: true, ..leaf(m, x) };
+        assert_eq!(used(vec![team(1, 0.), team(2, 10.)], &[true, false]), [true, false], "a team's doors are its game's affair");
+        assert_eq!(used(vec![Door { locked: true, ..leaf(1, 0.) }, leaf(2, 10.)], &[true, false]), [false, false], "a locked leaf faced");
+        // One a script holds somewhere stands as closed, and Use doesn't send it anywhere.
+        let held = Door { state: State::Closed, locked: true, ..leaf(2, 10.) };
+        assert_eq!(used(vec![leaf(1, 0.), held], &[true, false]), [true, false]);
     }
     #[test]
     fn use_opens_only_plain_doors() {

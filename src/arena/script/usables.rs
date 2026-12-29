@@ -44,7 +44,7 @@ impl World {
     /// The box round its brushes, where it stands now.
     pub fn bounds_of(&self, id: usize) -> Option<(Vec3, Vec3)> {
         let e = self.ents.get(id)?;
-        e.volume.or_else(|| e.model.and_then(|m| self.model_bounds.get(m)).map(|(low, high)| (e.origin + *low, e.origin + *high)))
+        e.volume.or_else(|| self.box_at(id, e.origin))
     }
     /// What firing does to a toggled brush, whoever fires it.
     pub(super) fn use_toggled(&mut self, id: usize) {
