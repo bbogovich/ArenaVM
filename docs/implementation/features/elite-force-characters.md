@@ -4,10 +4,10 @@
 
 The people and creatures of the first Elite Force's maps stand where the maps put them, whole and
 solid, moved by their own clips. The levels' scripts bring them, turn them, animate them, send them
-somewhere and take them away. They don't fight yet (issue #44). Which figures are the game's and
+somewhere and take them away. How they fight is in [Elite Force's fights](elite-force-fights.md). Which figures are the game's and
 which are assumed is in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-006 (issue #42).
+Items: R-EF-006 (issues #42, #68).
 
 ## How
 
@@ -38,6 +38,9 @@ flowchart LR
 6. **Harm.** A figure's box is among those shots and blasts look for, and `World::hurt_at` reaches
    `figures::hurt`: it loses health, and at none plays its dying clip and is solid no more.
 
+7. **What it holds** is a model at the torso's `tag_weapon`, named by `State::holds`. A script that
+   gives another weapon drops the body, which is made again with the new one.
+
 ## Where
 
 | File | Symbols |
@@ -53,10 +56,8 @@ flowchart LR
 - **Not the actors of the skeletal games.** Those are held by their models' definitions and state
   machines, which this game doesn't have. What is common is reached at the same places: the tick,
   the boxes that block the player, harm, and the save.
-- **Places for the fight** (issue #44): `State::team`, `enemy_team` and `health`, `figures::hurt`, and
-  `State::go` with a goal of its own.
 
 ## Not done
 
-Weapons in hands, looking at something, crouching, being pushed along by a script, the beam a
+Looking at something, crouching, being pushed along by a script, the beam a
 character arrives in, waiting to come until unseen, and a character answering the use key.
