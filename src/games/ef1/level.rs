@@ -28,7 +28,7 @@ use camera::{Camera, Glide};
 pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check };
 
 fn check(assets: &mut Assets) -> anyhow::Result<()> {
-    let people = super::people::census(assets)?;
+    let people = format!("{}; {}", super::skill::census(assets)?, super::people::census(assets)?);
     // Last, where the checks look for it.
     println!("{}; {people}", ibi::census(assets)?);
     Ok(())
@@ -40,8 +40,6 @@ pub const USED_TRIGGER: &str = "trigger_button";
 const FLAGS: &str = "$flags";
 /// On a hurt trigger that is off.
 const OFF: &str = "$off";
-/// Left out at medium skill, which is assumed: the game's skill isn't asked for yet.
-const NOT_MEDIUM: u32 = 512;
 /// A place in the map is this far above the player's feet.
 const ORIGIN_ABOVE_FEET: f32 = 24.;
 /// Things set off in one tick, in case they set each other off for ever.
@@ -146,15 +144,13 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
 fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
     for id in 0..world.ents.len() {
+        // Left out on this skill.
+        if world.ents[id].removed {
+            continue;
+        }
         let class = world.ents[id].class.to_ascii_lowercase();
         let flags = flags(world, id);
         let has = |flag: u32| flags & flag != 0;
-        if class.starts_with("target_") || class.starts_with("trigger_") || class.starts_with("func_") {
-            if has(NOT_MEDIUM) {
-                world.ents[id].removed = true;
-                continue;
-            }
-        }
         let wait = number(world, id, "wait");
         let way = way_of(world, id);
         let e = &mut world.ents[id];
@@ -760,6 +756,7 @@ impl Host for Scene<'_> {
         let player = me == self.world.player;
         match name.as_str() {
             "SET_HEALTH" if player => Some(Value::Number(self.world.player_health)),
+            "SET_SKILL" => Some(Value::Number(super::skill::of(self.world) as f32)),
             "SET_ORIGIN" => Some(Value::Vector(self.place(me))),
             "SET_ANGLES" if player => {
                 let look = self.world.player_look;
@@ -1108,5 +1105,31 @@ mod tests {
             play.go(0.1);
         }
         assert_eq!(people(&play.world).len(), 3, "two come and no more");
+    }
+
+    /// TC (R-EF-004): on each skill what its flags leave out isn't there, whatever it is, scripts
+    /// are told the skill, and a save keeps it.
+    #[test]
+    fn a_skill_leaves_its_own_out_and_is_told_and_kept() {
+        use crate::bsp::Difficulty;
+        let flagged = ["256", "512", "1024"].map(|flag| [("classname", "NPC_Kind"), ("npc_type", "madeup"), ("origin", "300 0 24"), ("spawnflags", flag)]);
+        let others = ["func_static", "misc_model_breakable", "item_hypo", "target_relay"];
+        let others = others.map(|class| [("classname", class), ("targetname", class), ("origin", "0 99 9"), ("spawnflags", "256")]);
+        let entities = [&flagged[0][..], &flagged[1], &flagged[2], &others[0], &others[1], &others[2], &others[3]];
+        let entities: Vec<_> = entities.iter().map(|keys| keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()).collect();
+        let map = Bsp { entities, ..Bsp::two_boxes() };
+        for (skill, difficulty) in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard].into_iter().enumerate() {
+            let mut world = World::new_by(&Bsp { difficulty, entities: map.entities.clone(), ..Bsp::two_boxes() }, &super::super::RULES);
+            let gone: Vec<bool> = (0..7).map(|id| world.ents[id].removed).collect();
+            let easy = skill == 0;
+            assert_eq!(gone, [skill == 0, skill == 1, skill == 2, easy, easy, easy, easy], "skill {skill}");
+            assert_eq!(super::super::skill::of(&world), skill);
+            let player = world.player;
+            let mut assets = folder("skill", &[], &[]);
+            let told = Scene { world: &mut world, assets: &mut assets, level: &mut Level::default(), trace: false }.get(player, "SET_SKILL");
+            assert!(matches!(told, Some(Value::Number(n)) if n == skill as f32));
+            let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
+            assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().skill, Some(skill as f32));
+        }
     }
 }
