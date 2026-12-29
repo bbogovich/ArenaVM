@@ -47,6 +47,7 @@ impl Game {
             self.ui.huds.push(screens.item.to_owned());
         }
         if targeted(world) {
+            self.ui.start_moves(screens.targeted);
             self.ui.huds.push(screens.targeted.to_owned());
         }
         if world.notices.objective_sign {
