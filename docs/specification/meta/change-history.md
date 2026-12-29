@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.14 | 2026-12-29 | `HOME` | Elite Force: what scripts ask of characters: look, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | `HOME` | Elite Force: the game's own main menu and settings screens (#97) |
 | 0.11.12 | 2026-12-29 | `HOME` | Elite Force's enemies fight by the skill the player chose (#81) |
 | 0.11.11 | 2026-12-29 | `HOME` | What breaks apart bursts where it is seen (#95) |
