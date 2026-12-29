@@ -1571,6 +1571,16 @@ pub fn pickup_of(assets: &mut Assets, path: &str) -> Option<(Pickup, String)> {
     Some((pickup, sound.trim_matches('"').to_owned()))
 }
 
+/// An item's name and picture, by its model as a map or script names it.
+pub fn label_of(assets: &mut Assets, model: &str) -> (String, String) {
+    let model = model.replace('\\', "/").to_ascii_lowercase();
+    let path = if model.starts_with("models/") { model } else { format!("models/{model}") };
+    let Ok(text) = crate::arena::models::expand(assets, &path) else { return Default::default() };
+    let found = sections(&text);
+    let server = |key: &str| found.server.iter().rev().find(|(c, _)| c.eq_ignore_ascii_case(key)).and_then(|(_, a)| a.first()).map(|v| v.trim_matches('"').to_owned()).unwrap_or_default();
+    (server("name"), server("iconname").to_ascii_lowercase())
+}
+
 /// A wall terminal, `classname Dispenser` in its definition: so much health, armour or ammunition
 /// (`dispenser_type ammo`, of the pool its `dispenser_subtype` names), given at a rate while the
 /// player uses it. With `dispenser_instant` one press runs it until the player is full or it's
@@ -1667,6 +1677,7 @@ pub fn tick_pickups(world: &mut World, assets: &mut Assets) {
         if e.removed || e.hidden || e.origin.distance(feet) > 52. {
             continue;
         }
+        let what = pickup.clone();
         let taken = match pickup {
             Pickup::Ammo(name, amount) => {
                 let pool = world.arsenal.ammo.entry(name).or_default();
@@ -1700,6 +1711,7 @@ pub fn tick_pickups(world: &mut World, assets: &mut Assets) {
             }
         };
         if taken {
+            super::notices::taken(world, assets, id, &what);
             world.ents[id].removed = true;
             if !sound.is_empty() {
                 world.events.push(Event::Sound(super::world::sound_path(&sound), feet));

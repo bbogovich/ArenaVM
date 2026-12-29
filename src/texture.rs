@@ -86,6 +86,8 @@ pub fn resolve(
         .chain(std::iter::once(key.as_str()))
     {
         let candidate = candidate.trim_start_matches('/');
+        // A shader may name the language-neutral folder; such files answer to the plain name.
+        let candidate = candidate.strip_prefix("localization/").unwrap_or(candidate);
         let stem = candidate
             .rsplit_once('.')
             .map(|(s, _)| s)

@@ -11,6 +11,7 @@ pub mod fx;
 pub mod ground;
 pub mod lights;
 pub mod noise;
+pub mod notices;
 pub mod objectives;
 pub mod platforms;
 pub mod quake;
