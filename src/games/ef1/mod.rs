@@ -14,6 +14,7 @@ pub mod items;
 pub mod level;
 pub mod people;
 pub mod placed;
+pub mod skill;
 pub mod sounds;
 pub mod start;
 pub mod usable;
@@ -33,7 +34,7 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 /// Its keys, its level scripts, its placed models, its weapons, items and display, and where a map
 /// opened from the list begins: what the shared code does without a rule is what this game gets for
 /// the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), ..Rules::NONE };
 
 /// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
 const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };

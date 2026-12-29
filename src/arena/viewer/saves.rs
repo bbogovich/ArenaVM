@@ -224,7 +224,8 @@ impl Game {
     pub(super) async fn enter_save(&mut self, found: usize, save: &Save) -> Result<()> {
         self.index = found;
         show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await;
-        self.level = load_level(&mut self.assets, &self.maps[self.index])?;
+        super::newgame::keep_skill(&mut self.ui.settings, save);
+        self.level = load_level(&mut self.assets, &self.maps[self.index], self.ui.settings.number(super::newgame::SKILL))?;
         self.audio.load(&mut self.assets, &self.maps[self.index], &self.level.scene.map);
         restore(&mut self.level, &mut self.assets, save, &mut self.camera);
         self.travel.kept.clone_from(&save.kept);

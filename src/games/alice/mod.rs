@@ -55,6 +55,7 @@ pub mod cards;
 pub mod chapters;
 pub mod character;
 pub mod cheshire;
+pub mod checks;
 pub mod chess;
 pub mod cinematic;
 pub mod clockwork;
@@ -137,10 +138,9 @@ pub mod weapon_rules;
 pub mod weapons;
 pub mod wildlife;
 
-use crate::{audio, collision, input, preferences, render, texture};
+use crate::collision;
 use anyhow::{bail, Context, Result};
 use crate::assets::Assets;
-use crate::bsp::Bsp;
 use std::path::PathBuf;
 
 /// How Alice's solids were built when her levels' routes were recorded and checked. Her moves are
@@ -228,11 +228,11 @@ pub fn run() -> Result<()> {
         shelf_preview: false,
     };
     let mut args = std::env::args().skip(1);
-    let mut mode = "view";
+    let mut chosen: Option<&'static checks::Check> = None;
     let mut registry = registry_check::Args::default();
     let mut chain = campaign_chain::Args::default();
     let mut level_check: Option<&'static levels::Check> = None;
-    let mut movie_name = String::new();
+    let mut movie = String::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--difficulty" => {
@@ -252,16 +252,6 @@ pub fn run() -> Result<()> {
             }
             "--entry" => o.entry = Some(args.next().context("--entry requires a named entrance")?),
             "--new-game" => o.new_game = true,
-            "--save-check-write" => mode = "save-write",
-            "--save-check-read" => mode = "save-read",
-            "--save-legacy-check" => mode = "save-legacy",
-            "--registry-check" => mode = "registry",
-            "--campaign-legs-check" => mode = "campaign-legs",
-            "--campaign-route-check" => mode = "campaign-route",
-            "--campaign-playtest" => mode = "campaign-playtest",
-            "--campaign-graph-check" => mode = "campaign-graph",
-            "--campaign-save-chain-write" => mode = "campaign-save-chain-write",
-            "--campaign-save-chain-read" => mode = "campaign-save-chain-read",
             "--campaign-from" => {
                 chain.from = Some(
                     args.next()
@@ -285,7 +275,6 @@ pub fn run() -> Result<()> {
             "--campaign-log" => {
                 chain.log = Some(args.next().context("--campaign-log requires a file name")?)
             }
-            "--route-difficulty-check" => mode = "route-difficulty",
             "--registry-baseline" => {
                 registry.baseline = Some(
                     args.next()
@@ -300,7 +289,6 @@ pub fn run() -> Result<()> {
                         .into(),
                 )
             }
-            "--save-preview-check" => mode = "save-preview",
             "--data" => o.data = args.next().context("--data requires a base folder")?.into(),
             "--map" => {
                 o.map = args.next().context("--map requires a map name")?;
@@ -329,172 +317,28 @@ pub fn run() -> Result<()> {
                 }
                 o.frames = Some(n);
             }
-            "--presentation-check" => mode = "presentation",
-            "--presentation-render" => mode = "presentation-render",
-            "--facial-check" => mode = "facial",
-            "--animation-check" => mode = "animations",
-            "--animation-runtime-check" => mode = "animation-runtime",
-            "--animation-runtime-render" => mode = "animation-runtime-render",
-            "--decorations-check" => mode = "decorations",
-            "--decorations-render-check" => mode = "decorations-render",
-            "--animation-render" => mode = "animation-render",
-            "--facial-render" => mode = "facial-render",
-            "--list" => mode = "list",
-            "--duchess-render" => mode = "duchess-render",
-            "--duchess-check" => mode = "duchess",
-            "--inspect" => mode = "inspect",
-            "--validate-all" => mode = "validate",
-            "--physics-check" => mode = "physics",
             "--fly" => o.fly = true,
             "--no-audio" => o.no_audio = true,
-            "--audio-check" => mode = "audio",
-            "--character-check" => mode = "character",
-            "--hud-check" => mode = "hud",
-            "--loadout-check" => mode = "loadout",
-            "--camera-check" => mode = "camera",
-            "--npc-check" => mode = "npc",
-            "--npc-placement-check" => mode = "npc-placement",
-            "--npc-placement-render-check" => mode = "npc-placement-render",
-            "--combat-check" => mode = "combat",
-            "--ant-check" => mode = "ant",
-            "--magma-render-check" => mode = "magma-render",
-            "--magma-save-write" => mode = "magma-save-write",
-            "--magma-save-read" => mode = "magma-save-read",
-            "--burrow-render-check" => mode = "burrow-render",
-            "--burrow-save-write" => mode = "burrow-save-write",
-            "--burrow-save-read" => mode = "burrow-save-read",
             "--larva-preview" => {
                 o.larva_preview = true;
                 o.map = "centipede1".into();
             }
-            "--snark-render-check" => mode = "snark-render",
-            "--snark-save-write" => mode = "snark-save-write",
-            "--snark-save-read" => mode = "snark-save-read",
-            "--resident-check" => mode = "resident",
-            "--wildlife-check" => mode = "wildlife",
-            "--wildlife-save-write" => mode = "wildlife-save-write",
-            "--wildlife-save-read" => mode = "wildlife-save-read",
-            "--wildlife-render-check" => mode = "wildlife-render",
-            "--resident-render-check" => mode = "resident-render",
-            "--resident-save-write" => mode = "resident-save-write",
-            "--resident-save-read" => mode = "resident-save-read",
-            "--clock-check" => mode = "clock",
-            "--clock-render-check" => mode = "clock-render",
-            "--clock-save-write" => mode = "clock-save-write",
-            "--clock-save-read" => mode = "clock-save-read",
-            "--imp-check" => mode = "imp",
-            "--imp-render-check" => mode = "imp-render",
-            "--imp-save-write" => mode = "imp-save-write",
-            "--imp-save-read" => mode = "imp-save-read",
-            "--chess-check" => mode = "chess",
-            "--chess-render-check" => mode = "chess-render",
-            "--chess-save-write" => mode = "chess-save-write",
-            "--chess-save-read" => mode = "chess-save-read",
-            "--ant-render-check" => mode = "ant-render",
-            "--ant-save-write" => mode = "ant-save-write",
-            "--ant-save-read" => mode = "ant-save-read",
             "--npc-preview" => o.npc_preview = true,
             "--combat-preview" => o.combat_preview = true,
             "--hud-preview" => o.hud_preview = true,
             "--weapon-preview" => o.weapon_preview = true,
-            "--weapon-check" => mode = "weapon",
-            "--blade-cards-check" => mode = "blade-cards",
-            "--blade-cards-render-check" => mode = "blade-cards-render",
-            "--heavy-check" => mode = "heavy",
-            "--heavy-render-check" => mode = "heavy-render",
-            "--ice-jacks-check" => mode = "ice-jacks",
-            "--ice-jacks-render-check" => mode = "ice-jacks-render",
-            "--mallet-jack-check" => mode = "mallet-jack",
-            "--mallet-jack-render-check" => mode = "mallet-jack-render",
-            "--weapon-input-check" => mode = "weapon-input",
-            "--world-check" => mode = "world",
-            "--school-check" => mode = "school",
-            "--footing-check" => mode = "footing",
             "--shelf-preview" => o.shelf_preview = true,
-            "--story-check" => mode = "story",
-            "--cheshire-check" => mode = "cheshire",
-            "--cheshire-render-check" => mode = "cheshire-render",
-            "--console-check" => mode = "console",
-            "--gym-check" => mode = "gym",
             "--story-preview" => {
                 o.story_preview = Some(args.next().context("--story-preview needs an event name")?)
             }
-            "--school-return-render-check" => mode = "school-return-render",
-            "--school-return-chain-check" => mode = "school-return-chain",
-            "--school-return-check" => mode = "school-return",
-            "--school-route-check" => mode = "school-route",
-            "--school-secret-check" => mode = "school-secret",
-            "--fortress-render-check" => mode = "fortress-render",
-            "--fortress-route-check" => mode = "fortress-route",
-            "--fortress-cinematic-check" => mode = "fortress-cinematic",
-            "--movie-check" => mode = "movie",
-            "--movie" => {
-                movie_name = args.next().context("--movie needs opening or ending")?;
+            flag if flag == checks::MOVIE.flag => {
+                movie = args.next().context("--movie needs opening or ending")?;
                 anyhow::ensure!(
-                    matches!(movie_name.as_str(), "opening" | "ending"),
+                    matches!(movie.as_str(), "opening" | "ending"),
                     "--movie needs opening or ending"
                 );
-                mode = "story-movie";
+                chosen = Some(&checks::MOVIE);
             }
-            "--fortress-cinematic-render-check" => mode = "fortress-cinematic-render",
-            "--beyond-route-check" => mode = "beyond-route",
-            "--beyond-check" => mode = "beyond",
-            "--pool-check" => mode = "pool",
-            "--potears1-save-write" => mode = "potears1-save-write",
-            "--potears1-save-read" => mode = "potears1-save-read",
-            "--potears1-route-check" => mode = "potears1-route",
-            "--potears1-skip-route-check" => mode = "potears1-skip-route",
-            "--potears1-render-check" => mode = "potears1-render",
-            "--pool-render-check" => mode = "pool-render",
-            "--beyond-render-check" => mode = "beyond-render",
-            "--village-route-check" => mode = "village-route",
-            "--village-cinematic-check" => mode = "village-cinematic",
-            "--village-cinematic-render-check" => mode = "village-cinematic-render",
-            "--village-gesture-render-check" => mode = "village-gesture-render",
-            "--visibility-check" => mode = "visibility-check",
-            "--village-machinery-check" => mode = "village-machinery",
-            "--village-machinery-render-check" => mode = "village-machinery-render",
-            "--progression-render-check" => mode = "progression-render",
-            "--progression-check" => mode = "progression",
-            "--event-check" => mode = "events",
-            "--friendly-check" => mode = "friendly",
-            "--opening-audit-check" => mode = "opening-audit",
-            "--opening-dialogue-check" => mode = "opening-dialogue",
-            "--dice-watch-render-check" => mode = "dice-watch-render",
-            "--dice-check" => mode = "dice",
-            "--ladybug-check" => mode = "ladybug",
-            "--pandemonium-route-check" => mode = "pandemonium-route",
-            "--pandemonium-skip-route-check" => mode = "pandemonium-skip-route",
-            "--cinematic-check" => mode = "cinematic",
-            "--pandemonium-check" => mode = "pandemonium",
-            "--pandemonium-render-check" => mode = "pandemonium-render",
-            "--pandemonium-machinery-render-check" => mode = "pandemonium-machinery-render",
-            "--ladybug-render-check" => mode = "ladybug-render",
-            "--dice-render-check" => mode = "dice-render",
-            "--school2-render-check" => mode = "school2-render",
-            "--school2-check" => mode = "school2",
-            "--school2-route-check" => mode = "school2-route",
-            "--school-render-check" => mode = "school-render",
-            "--swim-check" => mode = "swim",
-            "--swim-render-check" => mode = "swim-render",
-            "--items-check" => mode = "items",
-            "--loot-render-check" => mode = "loot-render",
-            "--traversal-check" => mode = "traversal",
-            "--ledge-check" => mode = "ledge",
-            "--ledge-render-check" => mode = "ledge-render",
-            "--targeting-render-check" => mode = "targeting-render",
-            "--render-check" => mode = "render",
-            "--fidelity-check" => mode = "fidelity",
-            "--fidelity-render-check" => mode = "fidelity-render",
-            "--water-render-check" => mode = "water-render",
-            "--render-fx-check" => mode = "render-fx",
-            "--billboard-check" => mode = "billboard",
-            "--sky-performance-check" => mode = "sky-performance",
-            "--fidelity-corpus-check" => mode = "fidelity-corpus",
-            "--level-swap-check" => mode = "level-swap",
-            "--death-retry-check" => mode = "death-retry",
-            "--audio-test" => mode = "audio-test",
-            "--audio-regression-test" => mode = "audio-regression-test",
             "--audio-capture" => {
                 o.audio_capture = Some(
                     args.next()
@@ -536,9 +380,10 @@ pub fn run() -> Result<()> {
                 return Ok(());
             }
             // Flags a registered visit contributes (`--<id>-check`, `--<id>-route-check`, ...).
-            _ => match levels::find_check(&arg) {
-                Some(check) => level_check = Some(check),
-                None => bail!("Unknown option: {arg}; use --help"),
+            _ => match (checks::find(&arg), levels::find_check(&arg)) {
+                (Some(check), _) => chosen = Some(check),
+                (None, Some(check)) => level_check = Some(check),
+                (None, None) => bail!("Unknown option: {arg}; use --help"),
             },
         }
     }
@@ -546,14 +391,9 @@ pub fn run() -> Result<()> {
         bail!("--capture requires --frames");
     }
     let mut assets = Assets::open(&o.data)?;
-    if mode == "campaign-playtest" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = campaign_playtest::run(&mut assets, chain, o.difficulty).await {
-                eprintln!("Full campaign playtest failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
+    let request = checks::Request { options: o, chain, registry, movie };
+    if let Some(check) = chosen.filter(|c| checks::among(checks::OVER_LEVELS, c)) {
+        return check.start(assets, request);
     }
     if let Some(check) = level_check {
         return match check.run {
@@ -569,829 +409,24 @@ pub fn run() -> Result<()> {
             }
         };
     }
-    if mode == "blade-cards" {
-        return weapons::check::check(&mut assets);
+    if let Some(check) = chosen.filter(|c| checks::among(checks::PLAIN, c)) {
+        return check.start(assets, request);
     }
-    if mode == "heavy" {
-        return weapons::heavy_check::check(&mut assets);
-    }
-    if mode == "ice-jacks" {
-        return weapons::ice_jacks_check::check(&mut assets);
-    }
-    if mode == "mallet-jack" {
-        return weapons::mallet_jack_check::check(&mut assets);
-    }
-    if mode == "weapon-input" {
-        return weapons::check_actions(&mut assets);
-    }
-    if mode == "camera" {
-        return camera::check(&mut assets);
-    }
-    if mode == "duchess" {
-        return duchess_check::check(&mut assets);
-    }
-    if mode == "progression" {
-        return progression_check::check(&mut assets);
-    }
-    if mode == "village-cinematic" {
-        return village::cinema::check(&mut assets);
-    }
-    if mode == "fortress-cinematic" {
-        return fortress::check::check(&mut assets);
-    }
-    if mode == "movie" {
-        return movies::check(&mut assets);
-    }
-    if mode == "village-machinery" {
-        return village::check(&mut assets);
-    }
-    if mode == "opening-dialogue" {
-        return npc::opening_check::dialogue(&mut assets);
-    }
-    if mode == "friendly" {
-        return interaction::friendly::check::check(&mut assets);
-    }
-    if mode == "events" {
-        return event_check::check(&mut assets);
-    }
-    if mode == "dice" {
-        return dice::check(&mut assets);
-    }
-    if mode == "save-legacy" {
-        return save_legacy_check::check(&mut assets);
-    }
-    if mode == "registry" {
-        return registry_check::check(&mut assets, &registry);
-    }
-    if mode == "campaign-legs" {
-        return campaign_route::check(&mut assets, o.difficulty, true);
-    }
-    if mode == "route-difficulty" {
-        return campaign_route::difficulty_check(&mut assets);
-    }
-    if mode == "campaign-route" {
-        return campaign_chain::check(&mut assets, o.difficulty, &chain);
-    }
-    if mode == "campaign-graph" {
-        return campaign_chain::graph_check(&mut assets);
-    }
-    if mode == "cinematic" {
-        return pandemonium::cinema::check(&mut assets);
-    }
-    if mode == "items" {
-        return powerups::check(&mut assets);
-    }
-    if mode == "traversal" {
-        return traversal_check::check(&mut assets);
-    }
-    if mode == "ledge" {
-        return ledge_check::check(&mut assets);
-    }
-    if mode == "targeting-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = targeting::render_check(&mut assets).await {
-                eprintln!("Aim marker render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "ledge-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = ledge_check::render_check(&mut assets).await {
-                eprintln!("Ledge render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "pandemonium" {
-        return pandemonium::check(&mut assets);
-    }
-    if mode == "pandemonium-route" || mode == "pandemonium-skip-route" {
-        return pandemonium_route::check(&mut assets, mode == "pandemonium-skip-route");
-    }
-    if mode == "ladybug" {
-        return ladybug::check(&mut assets);
-    }
-    if mode == "story" {
-        return story::check(&mut assets);
-    }
-    if mode == "cheshire" {
-        return cheshire::check::assets(&mut assets);
-    }
-    if mode == "gym" {
-        return gym::check(&mut assets);
-    }
-    if mode == "school" {
-        return school::check(&mut assets);
-    }
-    if mode == "footing" {
-        return school::check_footing(&mut assets);
-    }
-    if mode == "school-return-chain" {
-        return school_return_route::chain(&mut assets);
-    }
-    if mode == "school-return" {
-        return school_return_route::check(&mut assets);
-    }
-    if mode == "school-route" {
-        return school_route::check(&mut assets, false);
-    }
-    if mode == "beyond" {
-        return beyond_check::check(&mut assets);
-    }
-    if mode == "pool" {
-        return pool_check::check(&mut assets);
-    }
-    if mode == "potears1-route" || mode == "potears1-skip-route" {
-        return pool::route::check(&mut assets, mode == "potears1-skip-route", false);
-    }
-    if matches!(
-        mode,
-        "potears1-render" | "potears1-save-write" | "potears1-save-read"
-    ) {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            let result = if mode == "potears1-render" {
-                pool::route::render(&mut assets).await
-            } else {
-                pool::save_check::run(&mut assets, mode == "potears1-save-write").await
-            };
-            if let Err(e) = result {
-                eprintln!("Pool route failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "beyond-route" {
-        return beyond_route::check(&mut assets);
-    }
-    if mode == "fortress-route" {
-        return fortress_route::check(&mut assets);
-    }
-    if mode == "village-route" {
-        return village_route::check(&mut assets);
-    }
-    if mode == "school-secret" {
-        return school_route::check(&mut assets, true);
-    }
-    if mode == "school2" {
-        return school2::check(&mut assets);
-    }
-    if mode == "school2-route" {
-        return school2_route::check(&mut assets);
-    }
+    let o = &request.options;
     if o.audio_capture.is_some() && (o.frames.is_none() || o.no_audio) {
         bail!("--audio-capture requires --frames and enabled audio");
     }
-    if mode == "audio" {
-        return audio_check::all(&mut assets);
+    if let Some(check) = chosen.filter(|c| checks::among(checks::CAPTURE_RULED, c)) {
+        return check.start(assets, request);
     }
-    if mode == "presentation" {
-        power_pose::check(&mut assets)?;
-        return facial::check(&mut assets);
-    }
-    if mode == "facial" {
-        return facial::check(&mut assets);
-    }
-    if mode == "animation-runtime" {
-        character::check_movement(&mut assets)?;
-        return dismember::check(&mut assets);
-    }
-    if mode == "animation-runtime-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            let result = async {
-                character::render_movement(&mut assets).await?;
-                dismember::render_check(&mut assets).await?;
-                Ok::<_, anyhow::Error>(())
-            }
-            .await;
-            if let Err(e) = result {
-                eprintln!("Animation runtime failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "animations" {
-        acting::check(&mut assets)?;
-        ambient_animation::check(&mut assets)?;
-        return npc::check(&mut assets);
-    }
-    if mode == "decorations" {
-        return map_props::check(&mut assets);
-    }
-    if mode == "character" {
-        return skeleton::check(&mut assets);
-    }
-    if mode == "hud" {
-        return inventory::check(&mut assets);
-    }
-    if mode == "loadout" {
-        return campaign::check(&mut assets);
-    }
-    if mode == "npc" {
-        return npc::check(&mut assets);
-    }
-    if mode == "npc-placement" {
-        return npc::check_placement(&mut assets);
-    }
-    if mode == "ant" {
-        return npc::ant_check::check(&mut assets);
-    }
-    if matches!(mode, "wildlife-save-write" | "wildlife-save-read") {
-        return npc::wildlife_check::fresh(&mut assets, mode == "wildlife-save-read");
-    }
-    if mode == "wildlife" {
-        return npc::wildlife_check::check(&mut assets);
-    }
-    if mode == "wildlife-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::wildlife_check::native(&mut assets).await {
-                eprintln!("Creature check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "resident" {
-        return npc::resident_check::check(&mut assets);
-    }
-    if matches!(
-        mode,
-        "resident-render"
-            | "resident-save-write"
-            | "resident-save-read"
-            | "magma-render"
-            | "magma-save-write"
-            | "magma-save-read"
-            | "burrow-render"
-            | "burrow-save-write"
-            | "burrow-save-read"
-            | "snark-render"
-            | "snark-save-write"
-            | "snark-save-read"
-    ) {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::resident_check::native(&mut assets, mode).await {
-                eprintln!("Resident check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "clock" {
-        return npc::clock_check::check(&mut assets);
-    }
-    if matches!(
-        mode,
-        "clock-render" | "clock-save-write" | "clock-save-read"
-    ) {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::clock_check::native(&mut assets, mode).await {
-                eprintln!("Clockwork check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "imp" {
-        return npc::imp_check::check(&mut assets);
-    }
-    if matches!(mode, "imp-render" | "imp-save-write" | "imp-save-read") {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::imp_check::native(&mut assets, mode).await {
-                eprintln!("Fire Imp check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "chess" {
-        return npc::chess_check::check(&mut assets);
-    }
-    if matches!(
-        mode,
-        "chess-render" | "chess-save-write" | "chess-save-read"
-    ) {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::chess_check::native(&mut assets, mode).await {
-                eprintln!("Chess check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if matches!(mode, "ant-render" | "ant-save-write" | "ant-save-read") {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::ant_check::native(&mut assets, mode).await {
-                eprintln!("Ant check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "combat" {
-        return npc::check_combat(&mut assets);
-    }
-    if mode == "blade-cards-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = weapons::check::render(&mut assets).await {
-                eprintln!("Blade/Cards render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "dice-watch-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = weapons::dice_watch_check::render(&mut assets).await {
-                eprintln!("Dice/Watch render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "heavy-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = weapons::heavy_check::render(&mut assets).await {
-                eprintln!("Staff/Blunderbuss render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "swim-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = water_art::check(&mut assets).await {
-                eprintln!("Swimming presentation check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "ice-jacks-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = weapons::ice_jacks_check::render(&mut assets).await {
-                eprintln!("Ice/Jacks render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "mallet-jack-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = weapons::mallet_jack_check::render(&mut assets).await {
-                eprintln!("Mallet/Jackbomb render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "weapon" {
-        return weapons::check(&mut assets);
-    }
-    if mode == "audio-test" {
-        return audio_check::test_output(&mut assets, &o.map);
-    }
-    if mode == "audio-regression-test" {
-        return audio_check::output(&mut assets);
-    }
-    if mode == "world" {
-        return interaction::check(&mut assets);
-    }
-    if mode == "fidelity" {
-        return sky_check::check(&mut assets);
-    }
-    if mode == "swim" {
-        return swim_check::check(&mut assets);
-    }
-    let maps = assets.maps();
-    if mode == "save-preview" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = save_preview::check(&mut assets).await {
-                eprintln!("Save preview check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "animation-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = character::render_animations(&mut assets).await {
-                eprintln!("Animation render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "presentation-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = character::render_presentation(&mut assets).await {
-                eprintln!("Presentation render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "facial-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = facial::render(&mut assets).await {
-                eprintln!("Facial render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "village-gesture-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = village::cinema::gnome3::render(&mut assets).await {
-                eprintln!("Village gesture check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "opening-audit" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::opening_check::check(&mut assets).await {
-                eprintln!("Opening audit failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "npc-placement-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = npc::render_placement(&mut assets).await {
-                eprintln!("Actor placement render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "duchess-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = duchess_check::render(&mut assets).await {
-                eprintln!("Duchess render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "console" {
-        return console::gameplay::check(&mut assets);
-    }
-    if mode == "pandemonium-machinery-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = pandemonium_render::check_machinery(&mut assets).await {
-                eprintln!("Pandemonium machinery render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "beyond-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = beyond_render::check(&mut assets).await {
-                eprintln!("Beyond render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "pool-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = pool_check::render(&mut assets).await {
-                eprintln!("Pool render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "fortress-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = fortress_check::fortress_check(&mut assets).await {
-                eprintln!("Fortress render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "pandemonium-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = pandemonium_render::check(&mut assets).await {
-                eprintln!("Pandemonium render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "ladybug-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = ladybug::render_check(&mut assets).await {
-                eprintln!("Ladybug render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "dice-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = dice::render_check(&mut assets).await {
-                eprintln!("Dice render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if matches!(
-        mode,
-        "campaign-save-chain-write" | "campaign-save-chain-read"
-    ) {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) =
-                campaign_chain::save_chain_check(&mut assets, mode == "campaign-save-chain-write")
-                    .await
-            {
-                eprintln!("Campaign save chain failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if matches!(mode, "save-write" | "save-read") {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = save_check::check(&mut assets, mode == "save-write").await {
-                eprintln!("Save check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "visibility-check" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            let result = async {
-                character::check_visibility(&mut assets).await?;
-                viewer::check_level_entry(&mut assets, &o).await?;
-                village::cinema::check(&mut assets)?;
-                village::cinema::visibility::check(&mut assets).await?;
-                village::cinema::render_check(&mut assets).await?;
-                fortress::check::check(&mut assets)?;
-                pandemonium::cinema::check(&mut assets)?;
-                fortress::check::render_check(&mut assets).await?;
-                pandemonium_render::check_cast(&mut assets).await?;
-                school_return::render_check(&mut assets).await?;
-                duchess_check::render(&mut assets).await?;
-                // Registered visits add their own fixtures after the legacy list.
-                for fixture in levels::visibility() {
-                    println!("Visibility fixture {}", fixture.name);
-                    (fixture.run)(&mut assets).await?;
-                }
-                Ok::<_, anyhow::Error>(())
-            }
-            .await;
-            if let Err(e) = result {
-                eprintln!("Visibility regression failed: {e:#}");
-                std::process::exit(1);
-            }
-            println!("PASS automated actor visibility suite");
-        });
-        return Ok(());
-    }
-    if mode == "cheshire-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = cheshire::check::render(&mut assets).await {
-                eprintln!("Cheshire render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "village-cinematic-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = village::cinema::render_check(&mut assets).await {
-                eprintln!("Village cinema render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "story-movie" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            let result = async {
-                macroquad::prelude::prevent_quit();
-                let ui = ui::Ui::load(&mut assets)?;
-                let mut audio = audio::Audio::new(o.no_audio, o.audio_capture.clone());
-                let mut input = input::Input::default();
-                let preferences = preferences::Preferences::load();
-                movies::play(
-                    &mut assets,
-                    &mut audio,
-                    &ui,
-                    &mut input,
-                    &preferences,
-                    &movie_name,
-                )
-                .await
-            }
-            .await;
-            if let Err(e) = result {
-                eprintln!("Movie playback failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "fortress-cinematic-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = fortress::check::render_check(&mut assets).await {
-                eprintln!("Fortress cinema render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "village-machinery-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = village::machinery_render::check(&mut assets).await {
-                eprintln!("Village machinery render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "progression-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = progression_render::check(&mut assets).await {
-                eprintln!("Progression render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "school2-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = school2::check_render(&mut assets).await {
-                eprintln!("School two render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "school-return-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = school_return::render_check(&mut assets).await {
-                eprintln!("Return render failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "school-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = school::check_render(&mut assets).await {
-                eprintln!("School render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "death-retry" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = recovery::retry_check::check(&mut assets).await {
-                eprintln!("Death retry check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "level-swap" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = viewer::check_level_swaps(&mut assets, &o).await {
-                eprintln!("Level swap check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if matches!(
-        mode,
-        "fidelity-render"
-            | "water-render"
-            | "fidelity-corpus"
-            | "decorations-render"
-            | "render-fx"
-            | "billboard"
-            | "sky-performance"
-    ) {
-        let mut config = crate::platform::config();
-        if mode == "sky-performance" {
-            config.miniquad_conf.platform.swap_interval = Some(0);
-        }
-        macroquad::Window::from_config(config, async move {
-            let result = if mode == "sky-performance" {
-                sky_performance_check::check(&mut assets).await
-            } else if mode == "water-render" {
-                water_check::check(&mut assets).await
-            } else if mode == "billboard" {
-                billboard_check::check(&mut assets).await
-            } else if mode == "render-fx" {
-                transparency_check::check(&mut assets).await
-            } else if mode == "decorations-render" {
-                decoration_check::check_decorations(&mut assets).await
-            } else if mode == "fidelity-corpus" {
-                sky_check::corpus_check(&mut assets).await
-            } else {
-                sky_check::render_check(&mut assets).await
-            };
-            if let Err(e) = result {
-                eprintln!("Fidelity render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "render" {
-        macroquad::Window::from_config(crate::platform::config(), async {
-            if let Err(e) = render::check_depth().await {
-                eprintln!("Render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "loot-render" {
-        macroquad::Window::from_config(crate::platform::config(), async move {
-            if let Err(e) = loot_art::check(&mut assets).await {
-                eprintln!("Dropped item render check failed: {e:#}");
-                std::process::exit(1);
-            }
-        });
-        return Ok(());
-    }
-    if mode == "list" {
-        for map in maps {
-            println!("{map}");
-        }
-        return Ok(());
-    }
-    if mode == "validate" {
-        let mut vertices = 0;
-        let mut surfaces = 0;
-        for name in &maps {
-            let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
-                .with_context(|| name.clone())?;
-            let world =
-                collision::World::from_bsp(&map).with_context(|| format!("Collision in {name}"))?;
-            for surface in &map.surfaces {
-                if [1, 2, 3].contains(&surface.kind) {
-                    let (v, i) = map.triangulate(surface);
-                    anyhow::ensure!(
-                        i.iter().all(|&i| (i as usize) < v.len()),
-                        "Invalid generated index in {name}"
-                    );
-                }
-            }
-            println!(
-                "OK {name:16} {:6} vertices {:5} surfaces {:4} entities | {} solid brushes, {} patch facets",
-                map.vertices.len(),
-                map.surfaces.len(),
-                map.entities.len(),world.brush_count,world.patch_count
-            );
-            vertices += map.vertices.len();
-            surfaces += map.surfaces.len();
-        }
-        let textures = assets
-            .names()
-            .filter(|n| n.ends_with(".ftx"))
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
-        for name in &textures {
-            texture::decode_ftx(&assets.read(name)?).with_context(|| name.to_owned())?;
-        }
-        let materials = texture::read_materials(&mut assets)?;
-        println!(
-            "PASS: {} maps, {vertices} vertices, {surfaces} surfaces, {} FTX images, {} materials.",
-            maps.len(),
-            textures.len(),
-            materials.len()
-        );
-        return Ok(());
-    }
-    if !maps.contains(&o.map) {
+    if !assets.maps().contains(&o.map) {
         bail!("Unknown map '{}'; use --list", o.map);
     }
-    if mode == "physics" {
-        let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", o.map))?)?;
-        return movement_check::check_map(&map);
+    // What is left of the table needs the map.
+    if let Some(check) = chosen {
+        return check.start(assets, request);
     }
-    if mode == "inspect" {
-        let map = Bsp::parse(&assets.read(&format!("maps/{}.bsp", o.map))?)?;
-        println!("Map: {}\nFormat: FAKK 42\nArchives: {}\nVertices: {}\nSurfaces: {} (world: {})\nEntities: {}\nLightmaps: {}\nSpawn: {:?}",o.map,assets.pack_count(),map.vertices.len(),map.surfaces.len(),map.world_surfaces.len(),map.entities.len(),map.lightmaps.len()/49152,map.spawn());
-        return Ok(());
-    }
+    let o = request.options;
     macroquad::Window::from_config(crate::platform::config(), async move {
         if let Err(e) = viewer::run(assets, o).await {
             eprintln!("Viewer failed: {e:#}");

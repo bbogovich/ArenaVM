@@ -73,6 +73,9 @@ pub struct Rules {
     pub drawing: &'static crate::render::Drawing,
     /// What its solids do differently.
     pub collision: &'static crate::collision::Rules,
+    /// What starting a game asks, in a game with no screens of its own for it. With it, the maps'
+    /// spawn flags leave entities out by skill.
+    pub new_game: Option<&'static NewGame>,
     /// The data files and objects the shared code reads by name.
     pub files: &'static Files,
     /// The menus and HUD screens it shows by name.
@@ -97,7 +100,22 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+}
+
+/// A game's New Game choices, offered above and after the list of its maps.
+#[derive(Debug)]
+pub struct NewGame {
+    /// The campaign's first level.
+    pub first_map: &'static str,
+    /// The skills, easiest first, as the game names them.
+    pub skills: fn(&mut crate::assets::Assets) -> Vec<Skill>,
+}
+
+pub struct Skill {
+    pub name: String,
+    /// Who it is meant for.
+    pub note: String,
 }
 
 /// What a game's own level scripts are reached through. While a level has them, whatever is set off
@@ -475,7 +493,7 @@ mod tests {
     #[test]
     fn elite_force_declares_only_its_own() {
         assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
-        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, ..ef1::RULES };
+        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

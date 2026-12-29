@@ -1,5 +1,6 @@
 //! The menus: the main menu, the list of maps, a controller on a screen, and what screens ask for.
 use super::checks::Presses;
+use super::newgame::choose_start;
 use super::saves::{load_save, save_screen};
 use super::Game;
 use crate::arena::script::savestate::Save;
@@ -75,7 +76,7 @@ pub(super) async fn main_menu(
     ui.stack.clear();
     ui.clear_focus();
     if !ui.push(assets, MAIN_MENU) {
-        return choose_map(maps, 0, None).await.map_or(MenuChoice::Quit, MenuChoice::Map);
+        return choose_start(assets, &mut ui.settings, maps, None).await.map_or(MenuChoice::Quit, MenuChoice::Map);
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
@@ -135,8 +136,9 @@ pub(super) async fn main_menu(
 }
 
 /// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name. A counted run
-/// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of.
-pub(super) async fn choose_map(maps: &[String], start: usize, look: Option<(u64, Option<&std::path::Path>)>) -> Option<usize> {
+/// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of. The
+/// first `heads` rows are not maps.
+pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>) -> Option<usize> {
     let mut frames = 0;
     let mut selected = start;
     let mut filter = String::new();
@@ -193,7 +195,7 @@ pub(super) async fn choose_map(maps: &[String], start: usize, look: Option<(u64,
             if let Some(Err(error)) = capture.map(crate::render::save_capture) {
                 eprintln!("Capture: {error:#}");
             }
-            println!("At the end: the list of {} maps, no level loaded", maps.len());
+            println!("At the end: the list of {} maps, no level loaded", maps.len() - heads);
             return None;
         }
         next_frame().await;
