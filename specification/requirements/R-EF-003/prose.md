@@ -29,3 +29,9 @@ use them. Assumed: the flags, the health without a key, and the number, size and
 A turret's shot is drawn from the images the game's program names for its make: sprites made anew each frame and a tail
 back along its flight. They were read without running it. Assumed: how sizes and brightness that the program picks at
 random spread between frames.
+
+A `misc_model_stasis_control_switch` answers the player's hand once, unless spawn flag 1 leaves it to be set off by
+name. Menders (`ambient_etherian_fixits`) are fireflies that rest about their place, fly to what is broken within 1,024
+units and in sight, and make it whole after a second and a half; that sets off its `target2`. Fireflies on a path
+(`ambient_etherian_fliers`) set off their `target2` when shot. All read from the game's program without running
+it. Assumed: how the lights look and move, and that fireflies leave alone a player who shoots at them.

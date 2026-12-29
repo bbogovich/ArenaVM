@@ -181,6 +181,9 @@ in any full-screen app. Cmd+Tab works in both.
 
 **Verification.** It fails when: `--arena-walk-check` lists, with no cause of its own written down, a map for lack of room at every start, for a player who ends away from where play begins, or for leaving the map.
 
+**As built.** A `func_usable` and a `func_wall` are brushes that are there or not: spawn flag 1 starts one away, and a
+use turns it over (read from the game's program without running it).
+
 ---
 
 ### R-EF-003 — Elite Force's models draw
@@ -218,6 +221,12 @@ use them. Assumed: the flags, the health without a key, and the number, size and
 A turret's shot is drawn from the images the game's program names for its make: sprites made anew each frame and a tail
 back along its flight. They were read without running it. Assumed: how sizes and brightness that the program picks at
 random spread between frames.
+
+A `misc_model_stasis_control_switch` answers the player's hand once, unless spawn flag 1 leaves it to be set off by
+name. Menders (`ambient_etherian_fixits`) are fireflies that rest about their place, fly to what is broken within 1,024
+units and in sight, and make it whole after a second and a half; that sets off its `target2`. Fireflies on a path
+(`ambient_etherian_fliers`) set off their `target2` when shot. All read from the game's program without running
+it. Assumed: how the lights look and move, and that fireflies leave alone a player who shoots at them.
 
 ---
 
@@ -546,9 +555,12 @@ training level is played over and over; the recorded routes with ladders and Ali
 
 **Requirement.** Enemies see, move, fight and die.
 
-**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by; the combat points are places to shoot from and to take cover (#80).
+**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by; the combat points, which are places to take cover, are not used yet (#80).
 
 **Verification.** It fails when an enemy in plain sight does nothing.
+
+**As built.** A spawner that has brought its last character sets off its `target`, and that character's death sets off
+the spawner's `closetarget` in place of its own target (read from the game's program without running it).
 
 ---
 
@@ -603,6 +615,11 @@ falls and how it bounces are **assumed**.
 
 C7 to C9 were found missing by playing the first levels, and are written as built. That a squad member
 stops following when told to do something else, and the health of a brush that names none (10), are assumed.
+
+**As built, from voy1 on (#98).** A ladder is climbed only while the middle of the body is in it (C7), so one can
+crawl off its side. A `ref_tag` with a target faces it, which is how most cameras of the scenes are aimed. A character sent
+to a place at once waits while someone stands there. Read from the game's program without running it, except that a companion
+steps out of the player's way, and how, which is assumed.
 
 ---
 
