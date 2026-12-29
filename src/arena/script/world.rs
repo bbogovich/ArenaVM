@@ -1091,9 +1091,7 @@ impl World {
     pub(super) fn break_apart(&mut self, id: usize) {
         let e = &self.ents[id];
         if let Some(effect) = e.key("doexplosion").filter(|f| !f.is_empty()) {
-            let middle = e.model.and_then(|m| self.model_bounds.get(m)).map_or(Vec3::ZERO, |(lo, hi)| (*lo + *hi) * 0.5);
-            // A brush model's bounds are about its origin (none: the world's).
-            let at = e.origin + middle;
+            let at = self.box_at(id, e.origin).map_or(e.origin, |(lo, hi)| (lo + hi) * 0.5);
             self.bursts.push((effect.replace('\\', "/"), at));
         }
         self.ents[id].removed = true;
@@ -2752,6 +2750,23 @@ pub(in crate::arena::script) mod tests {
         assert!(!get("clip").solid && !get("clip").hidden);
         assert!(get("light").hidden && get("light").solid);
         assert!(get("wall").solid && !get("wall").hidden);
+    }
+    /// Issue #95: the map gives a brush's bounds where it is drawn, its origin already in them.
+    #[test]
+    fn a_brush_breaks_where_it_is_drawn() {
+        let mut map = Bsp::two_boxes();
+        map.entities = vec![[("classname", "func_explodeobject"), ("targetname", "wall"), ("model", "*1"), ("origin", "1000 0 0"), ("doexplosion", "fx/bang.tik")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into()];
+        map.place_by_format(b"EF2!");
+        let mut w = World::new(&map);
+        let wall = w.all_named("wall")[0];
+        w.break_apart(wall);
+        assert_eq!(w.bursts, [("fx/bang.tik".to_owned(), vec3(1032., 0., 48.))], "where the map put it");
+        w.bursts.clear();
+        w.ents[wall].origin.y += 200.;
+        w.break_apart(wall);
+        assert_eq!(w.bursts[0].1, vec3(1032., 200., 48.), "where a script has taken it since");
     }
     #[test]
     fn spawn_flag_1_starts_script_objects_and_models_not_solid() {
