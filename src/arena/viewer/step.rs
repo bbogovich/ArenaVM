@@ -129,10 +129,10 @@ impl Game {
                 self.checks.switch_at = None;
                 self.level.world.arsenal.cycle(1);
             }
-            if self.ui.bindings.pressed(&self.hands.input, "nextinv") {
+            if self.ui.bindings.pressed(&self.hands.input, "nextinv") || self.checks.hooks.pressed("nextinv") {
                 self.level.world.player_switch_weapon(1, None);
             }
-            if self.ui.bindings.pressed(&self.hands.input, "previnv") {
+            if self.ui.bindings.pressed(&self.hands.input, "previnv") || self.checks.hooks.pressed("previnv") {
                 self.level.world.player_switch_weapon(-1, None);
             }
             for slot in 0..6 {

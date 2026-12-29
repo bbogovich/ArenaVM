@@ -17,6 +17,7 @@ pub const DISPLAY: Display = Display {
     radar_on: "ui_radarmode",
     radar_view: "ui_radarviewmode",
     notices: Some(&NOTICES),
+    bar: Some(&super::inventory::BAR),
 };
 
 const NOTICES: Screens = Screens {
