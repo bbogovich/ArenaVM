@@ -52,6 +52,20 @@ pub(crate) fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -
         .then(|| (step - Vec3::Z * (height + 2.) * down.fraction, step_velocity))
 }
 
+/// Where a tick's move in the air ends when it starts from up to `height` higher and comes back down
+/// by as much: on the edge it reached, or a little nearer to it.
+fn step_over(world: &World, start: Vec3, velocity: Vec3, height: f32) -> Option<(Vec3, Vec3)> {
+    let up = world.body_trace(start, start + Vec3::Z * height);
+    if up.start_solid || up.all_solid || up.fraction <= 0. {
+        return None;
+    }
+    let height = height * up.fraction;
+    let (step, velocity) = slide(world, start + Vec3::Z * height, velocity, FIXED_DT);
+    let down = world.body_trace(step, step - Vec3::Z * height);
+    let into = if down.fraction < 1. { velocity.dot(down.normal).min(0.) } else { 0. };
+    (!down.start_solid).then(|| (step - Vec3::Z * height * down.fraction, velocity - down.normal * into))
+}
+
 /// In the air a player steps up once they no longer rise, or while there is ground a step's height
 /// below them: that is how a jump reaches a ledge a little higher than it carries (read in Elite
 /// Force's game library, at 0x20014dc0).
@@ -590,9 +604,12 @@ impl Player {
         let steps = was_ground || (profile.steps_in_air && !held && steps_from_the_air(world, start, velocity));
         if steps && horizontal.length_squared() > 0.1 {
             for &height in profile.steps {
-                let Some((step, step_velocity)) = step_up(world, start, velocity, height) else { continue };
+                let raised = if was_ground { step_up(world, start, velocity, height) } else { step_over(world, start, velocity, height) };
+                let Some((step, step_velocity)) = raised else { continue };
+                // Off the ground a push gains only a hundredth of a unit in a tick, and that must count.
+                let gain = if was_ground { 0.0001 } else { 0.000001 };
                 if (step - start).truncate().length_squared()
-                    > (next - start).truncate().length_squared() + 0.0001
+                    > (next - start).truncate().length_squared() + gain
                 {
                     next = step;
                     next_velocity = step_velocity;
@@ -1016,8 +1033,14 @@ mod tests {
         assert!(steps_from_the_air(&world, beside(31.), Vec3::ZERO), "at its height");
         // Then onto a ledge the jump alone falls short of, and onto none higher than a step.
         let falling = vec3(100., 0., -10.);
-        assert!(step_up(&world, beside(31.), falling, 18.).is_some_and(|(at, _)| (at.z - 48.).abs() < 0.1 && at.x > 35.2));
-        assert!(step_up(&world, beside(28.), falling, 18.).is_none_or(|(at, _)| at.x < 35.1));
+        assert!(step_over(&world, beside(31.), falling, 18.).is_some_and(|(at, _)| (at.z - 48.).abs() < 0.1 && at.x > 35.2));
+        assert!(step_over(&world, beside(28.), falling, 18.).is_none_or(|(at, _)| at.x < 35.1));
+        // Pressed against it, pushes too small to reach the edge at once add up.
+        let mut at = vec3(34.95, 0., 40.);
+        for _ in 0..12 {
+            at = step_over(&world, at, vec3(1.3, 0., 0.), 18.).expect("nothing in the way").0;
+        }
+        assert!((at.z - 48.).abs() < 0.1, "at {at}");
     }
     #[test]
     fn climbs_low_step_but_cannot_climb_high_wall() {
