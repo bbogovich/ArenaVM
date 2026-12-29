@@ -449,8 +449,8 @@ VStack(alignment: .leading, spacing: 10) {
 
 **Purpose.**
 
-Shown by the first Elite Force where a level's script plays one of the game's films. No hint names the key that skips it, as with
-scenes. A film that can't be read is not shown, and the level goes on.
+Shown by the first Elite Force as a player starts it, and where a level's script plays one of the game's films. No hint names the key that skips it, as with
+scenes. A film that can't be read is not shown, and the game goes on.
 
 **Mockup.** _To draw._
 
@@ -464,12 +464,12 @@ scenes. A film that can't be read is not shown, and the level goes on.
 
 | Element | Content source | Behaviour |
 |---|---|---|
-| picture | the film a level's script plays | as large as the window allows in its own shape, black around it |
+| picture | the film the game shows as it starts, or a level's script plays | as large as the window allows in its own shape, black around it |
 
 **Entry and exit.**
 
-- entry: a level's script plays a film
-- the film's end → the level goes on where it stood
+- entry: a level's script plays a film, or the game starts (before its menu or list of maps)
+- the film's end → the level goes on where it stood; after the start film, the menu or list of maps
 - Escape or the controller's Start, once 1.2 seconds have passed → the same, at once
 
 ### SCR-GEN-01 List of maps { #scr-gen-01 }

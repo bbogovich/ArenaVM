@@ -4,11 +4,12 @@
 
 Where a level's script of the first Elite Force plays a film (`SET_VIDEO_PLAY`), it is shown: the level stands still, the film's
 pictures and sound play, with a second's fade from or to black if the script asks for one, and the level goes on. Esc or a
-controller's Start ends it. The films are in the Bink format, which ArenaVM reads with a decoder of its own.
+controller's Start ends it. The game's own start film (`eflogo`) is shown the same way as a player starts it, before the list of
+maps. The films are in the Bink format, which ArenaVM reads with a decoder of its own.
 
 Alice's two films (RoQ, with their sound in a file beside them) are shown by the same player, with her own skip, pause and hints.
 
-Items: R-EF-004 (C22 to C24), SCR-EF-03.
+Items: R-EF-004 (C22 to C26), SCR-EF-03.
 
 ## How
 
@@ -28,6 +29,23 @@ Items: R-EF-004 (C22 to C24), SCR-EF-03.
 
 The original reads the fades at the same moment, stands still the same way and has the same times: `efgamex86.dll` 0x200a526e (the
 command), `stvoy.exe` 0x403cd0 (playing), 0x4037b5 and 0x403801 (fades), 0x4035c0 (the 1200 ms). Which key skips is assumed.
+
+### At the start
+
+`Rules::start_film` names a game's start film (only the first Elite Force has one). `Game::start` shows it through
+`startfilm::show` before the menu or list of maps: for a player's start, not for a run with `--map`, `--frames` or a saved game to
+load, unless `ARENAVM_FILMS=1` asks. It is once per run, since going back to the menu does not start the game again. It has the
+skip of any film, no fades, and one that can't be read leaves a line in the log.
+
+The original adds `cinematic eflogo` as it starts when it is given no command (`stvoy.exe` 0x412d71). New Game only loads the first
+map (`efuix86.dll` 0x40015e0d), and no menu plays a film; `video/intro` is asked for by the script `voy1/intro2`, so it shows by the
+way above.
+
+### Fades that last
+
+`SET_VIDEO_FADE_IN` and `SET_VIDEO_FADE_OUT` hold until a script asks otherwise: `change_level` carries `Stage::film_fades` to the
+next level, a level come back to included, and a saved game keeps them (`Save::film_fades`; none in an older save). The original
+keeps them in two settings of the engine, `cl_VidFadeUp` and `cl_VidFadeDown`; that its saved games hold them is assumed.
 
 ### The format
 
@@ -81,7 +99,9 @@ asked for is bounded; lists can't grow past the size of their row; a moved block
 | Either format, in step with its sound: `Pictures`, `Showing` | `src/cinema.rs` |
 | RoQ | `src/movie.rs` |
 | The film a script asks for | `src/arena/script/stage.rs`, `src/games/ef1/level.rs` |
-| Showing it in a level | `src/arena/viewer/films.rs` |
+| Showing it in a level, frame by frame | `src/arena/viewer/films.rs` |
+| The start film | `src/arena/viewer/startfilm.rs`, `src/games/mod.rs`, `src/games/ef1/mod.rs` |
+| Fades kept | `src/arena/viewer/level.rs`, `src/arena/script/savestate.rs` |
 | Alice's films | `src/games/alice/movies.rs` |
 
 ## Why
@@ -103,5 +123,4 @@ asked for is bounded; lists can't grow past the size of their row; a moved block
 
 ## Known gaps
 
-The film the original shows as it starts (`eflogo`) is not played. Fades are not kept over a level change or a saved game. The
-half-size copies (`_lo`) are not used.
+The half-size copies (`_lo`) are not used.

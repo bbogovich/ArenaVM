@@ -61,8 +61,13 @@ As built (#70), the 21 films of the game's data are shown where the scripts ask 
 format (Bink, the one version and size range these films have). The larger picture of the two the data has of each is used. The
 game stands still meanwhile, as in the original, and its sounds are silent. Of the two sound tracks `st_04` has, the first is played (assumed).
 Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 seconds are the original's. A fade set just after
-the film in the same step of a script counts for it. The film the original shows as it starts, and fades kept over a level change or a saved game, are not done.
-How the game plays its films is read from its programs, not seen in the game.
+the film in the same step of a script counts for it. How the game plays its films is read from its programs, not seen in the game.
+
+As built (#94), a player's start of the first Elite Force shows `video/eflogo` before the list of maps, as the original does when
+it is given no command to carry out. New Game has no film of its own in the original: it goes to the first map, and `video/intro`
+is asked for by a script of `voy1`, which #70 covers. The fades are the two settings the original keeps for the whole session, so
+they hold over a change of level; that its saved games hold them is assumed. `ARENAVM_FILMS=1` shows the start film in a run that
+would not.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
