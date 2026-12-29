@@ -169,8 +169,26 @@ loses an enemy it can't see, and five seconds on turns back. It has `health` or 
 
 **Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret aims only
 at the player and characters, harm to its base counts, its Forge shot harms 3 and leaves 24 units ahead of the
-head; one whose `_d1` model the packs lack shows nothing once broken. The explosion
-and the pieces that fly off (`_c1` models) are not drawn, and a used-up station is under *Weapons, items and stations*.
+head; one whose `_d1` model the packs lack shows nothing once broken. A used-up station is under
+*Weapons, items and stations*.
+
+**What breaking shows** (`src/games/ef1/wreck.rs`; the general part, for any game, is
+`src/arena/script/fx/wreck.rs`). A breakable, a distribution node, a plasma tank, a barrel or a turret that
+breaks throws pieces and explodes. The pieces rise and spread, fall, bounce off the world and are gone after
+two seconds; they stop neither the player nor shots, and no more than 3,000 particles are live at once.
+Where the thing's own model has a piece (its name ending in `_c1`) that is thrown, else chunks from
+`models/chunks/`, chosen by the `material` key: 1 glass, 2 none (sparks only), 3 generic without a sound,
+4 Borg, 5 stasis without a sound, 6 glass and generic, anything else generic. The explosion is the game's
+ball (`models/weaphits/explosion.md3`, wearing `surfaceexplosion`), sparks and smoke; flag 2048 leaves it
+out, and the chunks are thrown all the same. A turret throws eight faster chunks besides. A distribution node
+or plasma tank is heard as it goes (`cargoexplode`).
+
+`target3` is not built: the game fires it only when something uses a breakable already broken, and no map
+sets it. A turret's shot is still a plain orange disc: which picture the game draws for it was not worked
+out. Breakable brushes throw no pieces yet.
+
+**Assumed** of what breaking shows: the number, size, speed and life of pieces, sparks and smoke; that a
+barrel only explodes; how a turret's extra chunks fly.
 
 ## Weapons, items and stations
 
@@ -310,7 +328,16 @@ Scripts also set what the player is told (`src/games/ef1/level/mission.rs`):
 (`0x200a35e4`). ArenaVM runs the scene fast in the same way, on Esc or a controller's Start, but still waits for the voices, in the
 fast time, so that everyone ends where the unskipped scene leaves them; and it plays no other sound of the skipped part either.
 
-Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
+**Films.** `SET_VIDEO_PLAY` shows `video/<name>.bik` while the game stands still (`0x200a526e` in `efgamex86.dll`; the player
+is `0x403cd0` in `stvoy.exe`), and ends any skipping of the scene. `SET_VIDEO_FADE_IN` and `SET_VIDEO_FADE_OUT` say whether it
+comes from black, a second long on its first picture and unheard (`0x4037b5`), and goes to it, a second on its last (`0x403801`).
+They count as they stand when the frame's commands are done, so one set just after the film is asked for counts too (`forge5`).
+A key skips a film once 1.2 s have passed (`0x4035c0`); in ArenaVM it is Esc or a controller's Start. A film that can't be read
+is passed over. The 42 films are Bink (`BIKi`), 512 by 384 at 15 pictures a second, with half-size copies (`_lo`) that ArenaVM
+doesn't use. `st_04` has two sound tracks; the first is played (**assumed**). The fades aren't kept over a level change or in a
+save, as the original's are. The film before the main menu (`eflogo`) isn't shown.
+
+Not done, each printed once when a script asks for it: console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.
 
 ### The order of the levels

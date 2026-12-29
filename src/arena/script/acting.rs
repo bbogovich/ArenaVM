@@ -128,6 +128,7 @@ fn tick_all(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     for (effect, at) in std::mem::take(&mut world.bursts) {
         super::fx::burst(world, assets, &effect, at, Vec3::Z);
     }
+    super::fx::wreck::tick(world, assets);
     for shield in std::mem::take(&mut world.shields) {
         super::fx::shield(world, shield);
     }

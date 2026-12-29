@@ -19,6 +19,7 @@ pub mod objectives;
 pub mod platforms;
 pub mod quake;
 pub mod remains;
+pub mod riding;
 pub mod savestate;
 pub mod stage;
 pub mod talk;

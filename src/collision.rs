@@ -785,6 +785,10 @@ impl World {
     pub fn for_characters(&self, on: bool) {
         self.passes.set(if on { PLAYER_CLIP } else { MONSTER_CLIP });
     }
+    /// Whether player clips are letting what moves through.
+    pub fn passes_characters(&self) -> bool {
+        self.passes.get() == PLAYER_CLIP
+    }
     /// Scripted actors use solid and monster-clip, not Alice's player-only clips.
     pub fn actor_world(map: &Bsp) -> Result<Self> {
         let world = Self::from_bsp_mask(map, 1 | MONSTER_CLIP, rules())?;
@@ -1293,6 +1297,11 @@ impl World {
             hull.planes.push(p);
         }
         self.liquids.push((contents, hull));
+    }
+    /// Cuts one of a fixture's boxes down by more planes.
+    #[cfg(test)]
+    pub fn fixture_planes(&mut self, hull: usize, planes: impl IntoIterator<Item = Plane>) {
+        self.hulls[hull].planes.extend(planes);
     }
     #[cfg(test)]
     pub fn ramp_fixture() -> Self {

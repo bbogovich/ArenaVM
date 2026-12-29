@@ -323,7 +323,7 @@ fn turn(e: &mut Ent, state: &mut State, dt: f32) {
 }
 
 /// Sweep its box, by the entity's place.
-fn sweep(solid: &Solid, state: &State, from: Vec3, to: Vec3, less: f32) -> Trace {
+pub(super) fn sweep(solid: &Solid, state: &State, from: Vec3, to: Vec3, less: f32) -> Trace {
     let half = vec3(state.half_width, state.half_width, (state.height - less).max(2.) * 0.5);
     let middle = Vec3::Z * (half.z + less - ABOVE_FEET);
     solid.sweep(from + middle, to + middle, half)

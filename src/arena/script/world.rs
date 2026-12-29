@@ -411,6 +411,8 @@ pub struct World {
     pub spawn_requests: Vec<usize>,
     /// Explosions a brush made as it broke (`doexplosion`), with where: played by the actors' tick.
     pub(super) bursts: Vec<(String, Vec3)>,
+    /// What has broken and not yet given off its pieces, with where (`fx::wreck`).
+    pub(super) wrecks: Vec<(Vec3, std::rc::Rc<super::fx::wreck::Wreck>)>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
     pub adaption: super::adaption::Adaption,
     pub(crate) shields: Vec<super::adaption::Shield>,
@@ -1163,7 +1165,7 @@ impl World {
         self.carried_as(before, feet, crate::games::active().half_width - 3.)
     }
     /// The same for a body whose base reaches `out` to each side.
-    fn carried_as(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, out: f32) -> Vec3 {
+    pub(super) fn carried_as(&self, before: &[(usize, Vec3, Quat)], feet: Vec3, out: f32) -> Vec3 {
         // The centre of the feet and four points round them, as a body stands on its whole base.
         let base = [vec2(0., 0.), vec2(out, 0.), vec2(-out, 0.), vec2(0., out), vec2(0., -out)];
         for &(id, was, faced) in before {

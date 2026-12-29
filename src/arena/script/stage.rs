@@ -22,6 +22,10 @@ pub struct Stage {
     pub told: Vec<(usize, super::fighters::Told)>,
     /// How often each of the player's weapons has hit those who adapt to them.
     pub adapted: std::collections::BTreeMap<String, u32>,
+    /// The file of a film to be shown now, the game standing still for it.
+    pub film: Option<String>,
+    /// Whether films fade in from black, and out to it.
+    pub film_fades: [bool; 2],
 }
 
 /// The key of a trigger's facing, as three numbers.
