@@ -7,7 +7,8 @@ Raven's additions.
 
 It has its own profile and app, which opens on a list of its maps. The maps load and can be walked or
 flown through with the game's weapons in hand. Their level scripts run and their characters fight;
-a playable campaign is planned for Phase 9
+of the campaign, `borg1` plays from its
+start to its exit; the rest is Phase 9
 (1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
 
 | Part | State | How it was checked |
@@ -348,6 +349,9 @@ loading a game, the closing credits, the colours of texts, and doors turned by a
 Followed from the exits (`target_level_change`, and scripts that load a map) in the data, from the game's first map
 `borg1`: 45 levels, ending at `voy20`. The opening mission is `borg1`, `borg2` and `holodeck`, whose last scene
 loads `voy1`.
+
+`scripts/drives/ef/borg1.drive` plays `borg1` from its start to its exit into `borg2` (2026-12-29). The levels after it
+have no whole route yet.
 
 ## Characters
 
