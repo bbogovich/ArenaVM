@@ -99,7 +99,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
-| `setup` | `src/setup.rs` | The configured data folder and the writing of private settings files. | — |
+| `setup` | `src/setup.rs` | The configured data folder, the writing of private settings files, each game's set-up listing and the folder check behind the set-up window. | — |
 | `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | yes (rules) |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
 | `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | — |
@@ -170,7 +170,7 @@ are from each module's own header comment.
 | `magma` (+ `magma/`) | Magma Man combat from supplied clip/cue data. |
 | `menu` (+ `menu/`) | Original archive menu art/layouts, with a small, explicit Rust action router. |
 | `movies` | Plays her movies and checks them (`--movie-check`); the RoQ reader is the shared `movie`. |
-| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. |
+| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. Under `npc/`: `placement` (spawns from a map's entities), `loading` (a model's definition and clips), `model` (the posed mesh and its drawing), `puppet` (script-owned actors), `actor` (one placed character), `cast`, `cast_load`, `cast_save`, `cast_draw` (the running cast and its saves), `rigs` (what each kind of enemy asks of a model), `checks`; the other files serve one kind of enemy or its check. |
 | `pandemonium` (+ `pandemonium/`) | Reviewed Pandemonium traversal. |
 | `pandemonium_render` | Staged visual checks, separate from the normal-start movement proof. |
 | `pandemonium_route` | Live normal-start input route; authored cinematic transfers are counted explicitly. |
@@ -219,7 +219,7 @@ are from each module's own header comment.
 |---|---|
 | `build.rs` | Compiles the macOS Objective-C shim; Windows stack size |
 | `macos/shim/lg_platform.m` | Objective-C platform shim |
-| `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
+| `macos/SetupHelper/` | The set-up window for every game (Swift) |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders and runs its stages ([testing](testing.md#the-gate)) |
 | `tools/alice_checks.py`, `tools/alice_hashes.py` | Alice's checks as the gate runs them, and the before-and-after comparison of the registry hashes ([testing](testing.md#alices-checks-and-the-alice-stage)) |

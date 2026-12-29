@@ -45,25 +45,25 @@ Card("The game's own question, over the dimmed load or save screen (frame drawn 
 
 **Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01), [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** draft
 
-**Purpose.** The one question a first run can ask.
+**Purpose.** Setup's folder button.
 
 **Mockup.** _To draw._
 
 **States.**
 
-- shown: a packaged app holds no game and remembers no folder that exists, and was opened with no arguments
-- cancelled: the app ends, saying "No game folder was chosen." on the error output
+- shown: over setup (SCR-GEN-04)
+- cancelled: setup stays as it was
 
 **Elements.**
 
 | Element | Content source | Behaviour |
 |---|---|---|
-| prompt | fixed | "Choose the folder you copied your game discs into", in macOS's folder chooser |
+| prompt | fixed | "Choose the folder you copied your game into, or a .7z or .zip archive of it.", in macOS's file chooser |
 
 **Entry and exit.**
 
-- entry: opening the app, before its window
-- choosing a folder → remembered, and the game starts
+- entry: setup's folder button (SCR-GEN-04 E6)
+- choosing a folder → setup says what it holds (SCR-GEN-04 S2 or S3); choosing an archive → Alice's set-up imports it first
 
 ### SCR-EF2-01 Additions to the Controls screen { #scr-ef2-01 }
 
@@ -400,9 +400,9 @@ VStack(alignment: .leading) {
 
 ### SCR-GEN-04 Setup { #scr-gen-04 }
 
-**Kind:** — · **Use cases:** [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** stub
+**Kind:** — · **Use cases:** [UC-GEN-01](use-cases.md#uc-gen-01), [UC-GEN-05](use-cases.md#uc-gen-05) · **Status:** draft
 
-**Purpose.** It replaces the bare folder chooser (DLG-GEN-01), which this window opens for its folder button.
+**Purpose.** It replaces the bare folder chooser (DLG-GEN-01), which this window opens for its folder button. Built as `macos/SetupHelper`; the rows, the download question and the verdict on a folder come from the engine.
 
 **Mockup.**
 
@@ -413,17 +413,26 @@ VStack(alignment: .leading, spacing: 14) {
   Text("ArenaVM plays games from your own copy. It holds none itself.").foregroundStyle(.secondary).id("E2").ref("F-GEN-5.C1")
   VStack(alignment: .leading, spacing: 10) {
     HStack {
-      Text("Star Trek: Elite Force II")
+      VStack(alignment: .leading) {
+        Text("Star Trek: Elite Force II")
+        Text("single player, still experimental").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Button("Buy at GOG…").id("E4").ref("F-GEN-5.AC1")
     }
     HStack {
-      Text("Star Trek: Voyager – Elite Force (maps only so far)")
+      VStack(alignment: .leading) {
+        Text("Star Trek: Voyager – Elite Force")
+        Text("maps only so far").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Button("Buy at GOG…")
     }
     HStack {
-      Text("American McGee's Alice")
+      VStack(alignment: .leading) {
+        Text("American McGee's Alice")
+        Text("single player").font(.caption).foregroundStyle(.secondary)
+      }
       Spacer()
       Text("Not sold on its own today").foregroundStyle(.secondary).id("E5").ref("F-GEN-5.C2")
       Button("Download…")
@@ -458,14 +467,18 @@ VStack(alignment: .leading, spacing: 14) {
 | game row | one for each supported game | the game's name, how much of it can be played, and where to get it |
 | shop button | the game's shop page | "Buy at GOG…", on the games that are on sale |
 | not on sale | fixed | Alice's row: she isn't sold on its own today; "Download…" opens the question about being entitled to a copy |
-| folder button | macOS's folder chooser | "Choose Folder…", for a game already on this Mac |
+| folder button | macOS's folder chooser | "Choose Folder…", for a game already on this Mac (DLG-GEN-01) |
 | message | the last choice's result | which game was found and where, or why the folder can't be used |
 | buttons | fixed | "Quit" and "Play"; Play is off until a usable game is chosen |
+| language | the chosen data's languages | a picker and "Apply Language", only for Alice data holding more than one language |
+| progress | a download or import under way | what is being done, how far along, and "Cancel" |
 
 **Entry and exit.**
 
 - entry: opening an app with no game inside that remembers no folder that exists, or with Option held
 - E4 → the shop's page opens in the browser; the window stays
-- E6, or a folder dropped on the window → S2 or S3
+- E6, or a folder dropped on the window → S2 or S3; an archive chosen or dropped is imported by Alice's set-up first (E10)
+- E5 "Download…" → a macOS alert with Alice's question; "Don't Download" (the default) and "I'm Entitled, Download"
+- E9 "Apply Language" → the language is changed, as a copy when the data is outside the app's folder
 - E8 Play → the folder is remembered and the game starts
 - E8 Quit → the app ends
