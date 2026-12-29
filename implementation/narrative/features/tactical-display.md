@@ -51,6 +51,28 @@ opened. `viewer/level.rs` shows `sublevelLoading` between maps of one `level` of
 A shader image under `localization/` is looked for by its plain name (`texture::resolve`). Which screens stay unshown
 and why is in MENUS.md.
 
+## Weapon bar and the targeted warning
+
+Since issue #72 a change of weapon puts up the game's selection bar for two seconds (SCR-EF2-04 E12).
+`games/ef2/inventory.rs` (`BAR`) gives the sizes and times; `script/weapon_bar.rs` reads
+`global/inventory.scr` and lays the bar out; `viewer/weapon_bar.rs` draws it. `player_switch_weapon`
+starts it (`notices.bar`). Changing weapon is as before.
+
+Since issue #73 `targetedhud` is up while an enemy takes aim at the player (SCR-EF2-05).
+`script/targeted.rs` asks each living character's brain (`Brain::takes_aim_at`): a `SnipeEnemy`
+torso behaviour still aiming, or what `setenemytargeted` said, with the player as its enemy.
+It is derived each frame, so death, a new state and a level change take it down by themselves.
+
+- **From static reading**: the bar's places, the two seconds, when the warning goes up and down.
+- **Assumed**: `showonlyifvalid`; the column always drawn; the column's offset is right, not seen running.
+- **Open**: the disassembly (`0x1004651c`) shows the sniper's aim following a visible enemy even after the
+  second argument's time, where `brain.rs` holds it; not changed here.
+
+| Test | Expect |
+|---|---|
+| `cargo test --release weapon_bar` | The list is read and laid out |
+| `cargo test --release the_player_is_warned` | The warning comes and goes with the aim |
+
 ## Why
 
 - **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning.

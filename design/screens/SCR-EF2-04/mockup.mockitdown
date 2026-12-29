@@ -26,6 +26,11 @@ VStack(spacing: 14) {
   HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); HStack { Text("[  thing  ]"); Text("Its description") }.foregroundStyle(.cyan).id("E4") }
   ProgressView(value: 0.4).id("E5")
   Text("A spoken line, captioned while it plays.").id("E3")
+  VStack(spacing: 4) {
+    Text("[other weapon of the group]")
+    HStack(spacing: 8) { Text("1"); Text("[ weapon in hand ]").padding(6).border(.orange); Text("3  4  5  6") }
+  }
+  .id("E12")
   Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")
 }
 .padding(16)
