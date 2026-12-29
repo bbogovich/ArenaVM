@@ -74,6 +74,14 @@ what is missing (R-EF-006, #42): 122 of 125 are whole, and the other three hang 
 `level.rs` cover standing, walking round a wall, harm, the lists, and characters that are called, sent
 somewhere and saved.
 
+### Survey of Elite Force's scripts
+
+`src/games/ef1/survey_tests.rs` opens every map, sets off its triggers and scripts one after another and writes down each command that
+ran, how often and when first, and what still waits at the end (issue #104). It takes minutes, so the gate leaves it out:
+`ARENAVM_SURVEY=<BaseEF> ARENAVM_SURVEY_OUT=<file> cargo test --release survey_of_scripts -- --ignored`. `ARENAVM_SURVEY_MAPS` names a few maps,
+`ARENAVM_SURVEY_SEED` changes the random choices and `ARENAVM_SURVEY_SAVES=<seconds>` saves and loads every so often. Compare
+the union of a few seeds before a change with the same after it.
+
 ### Alice's checks and the `alice` stage
 
 `tools/alice_checks.py` holds four lists of Alice checks: quick (83, headless, run with the everyday

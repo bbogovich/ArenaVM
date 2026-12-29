@@ -63,7 +63,19 @@ one only holds it for its wait.
    in the saved game.
 5. **Characters.** `characters::act` is the only way to [them](elite-force-characters.md). A walk lasts until the character is there
    (`Machine::arrived`); what isn't done yet counts as over at once, so no script hangs. A character's lines are heard, and waited for as
-   long as they last.
+   long as they last. Setting an animation never holds a script up; waiting for the task it was set in does (issue #104). `posing.rs`
+   notes what was asked of legs and torso, and `Poses::waits` works out from the character as it is whether that is still going on:
+
+    | Asked | Over |
+    |---|---|
+    | A clip | When it has gone once through, also one that goes round |
+    | A clip and then a hold (`SET_ANIM_HOLDTIME_…`) | When the hold is over, shorter or longer than the clip |
+    | A hold below 0 | When another clip is played there |
+    | A clip the model lacks; anything of one who is dead or gone | At once |
+    | Any | As soon as another clip plays on that part: a new one asked for, crouching, a death |
+
+    So nothing has to be told of a wait's end, and none can be forgotten. A script that runs 256 commands in a tick
+    without waiting stops there until the next, and until it waits it is left out of the trace.
 6. **The camera.** `level/camera.rs` keeps where it is, which way it is turned and how wide it sees, and moves it a little each frame:
     - *Move, pan, zoom* go evenly from one value to the next in the time given. A move takes the camera off its track or flight;
       a pan ends the following.
@@ -105,7 +117,8 @@ flowchart LR
 | File | Symbols |
 |---|---|
 | `src/games/ef1/ibi.rs` | `Script`, `Op`, `Shot`, `path_of`, `census` |
-| `src/games/ef1/icarus.rs` | `Machine`, `Host`, `Act`, `Value` |
+| `src/games/ef1/icarus.rs` | `Machine`, `Host`, `Act`, `Value`; `Host::begun`, `pending` |
+| `src/games/ef1/posing.rs` | `Poses`: `asked`, `waits` |
 | `src/games/ef1/level.rs` | `SCRIPTS`, `Scene`, `USED_TRIGGER` |
 | `src/games/ef1/level/ways.rs` | `door_targets`, `doors`, `awaits`, `quiet`, `second_targets` |
 | `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
@@ -154,6 +167,7 @@ flowchart LR
 - A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
 - A facing trigger and a use by hand are for the player only; nobody else is asked which way they face.
 - The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
+- An animation's hold of 0 is over at once. A character without its model is waited for a second at most.
 - One script names a `set` key by asking for its value; the key itself is meant.
 
 ## How to test
@@ -169,6 +183,8 @@ flowchart LR
 | `--map voy14`, walk from 1540 1192 to the quarters doors | `identify` goes off as they start to open |
 | `--map voy16`, stand at 1061 1250, then at 1141 1250 | `cargo2doors` open, then shut, and `sparkies` goes off as they arrive shut |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
+| `src/games/ef1/posing_tests.rs` | Pass: each rule of what is waited for |
+| The [survey of the scripts](../testing.md#survey-of-elite-forces-scripts), before and after a change | No script stops where it went on before |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
 | The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |
