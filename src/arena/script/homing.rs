@@ -96,6 +96,18 @@ pub fn steer(world: &World, solid: Option<&Solid>, homing: &Homing, shot: &mut F
     shot.velocity = way * speed;
 }
 
+/// Turn toward whoever the character that shot it is fighting now, if it is time to.
+pub fn pursue(world: &World, every: f32, shot: &mut Flying) {
+    if world.time < *shot.seek.next.get_or_insert(world.time + every) {
+        return;
+    }
+    shot.seek.next = Some(world.time + every);
+    let enemy = world.ents.get(shot.owner).and_then(|e| e.figure.as_ref()?.state.fight.as_ref()?.mind.enemy);
+    let Some(at) = enemy.and_then(|id| super::fighters::foe(world, id)).map(|foe| foe.middle()) else { return };
+    let heading = shot.velocity.normalize_or_zero();
+    shot.velocity = turned(heading, (at - shot.at).normalize_or(heading)) * shot.velocity.length();
+}
+
 #[cfg(test)]
 mod tests {
     //! TC-6 (R-EF-007): a seeking projectile.

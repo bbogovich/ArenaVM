@@ -115,6 +115,8 @@ fn health(class: &str, flags: u32, roll: f32) -> f32 {
 /// The game's people, read when first asked for.
 #[derive(Default)]
 pub struct Cast {
+    /// The skill they are to fight at.
+    pub skill: usize,
     lists: Option<(Entries, Entries)>,
     models: BTreeMap<String, Option<Rc<Model>>>,
     arms: Option<Rc<Tables>>,
@@ -203,9 +205,10 @@ impl Cast {
             run_speed: figure("runspeed", 300.),
             ..State::default()
         };
-        state.fight = Some(Box::new(fighting::fight(&entry, &state, &clips)));
+        state.fight = Some(Box::new(fighting::fight(&entry, &state, &clips, self.skill)));
         let holds = fighting::carries(&state, class, flags);
-        fighting::give(&mut state, holds, flags & fighting::SINGLE != 0, &self.arms(assets));
+        fighting::give(&mut state, holds, flags & fighting::SINGLE != 0, &self.arms(assets), self.skill);
+        state.run_speed += super::by_skill::hurry(&state, self.skill);
         fighting::practise(&mut state, &clips);
         Some(state)
     }

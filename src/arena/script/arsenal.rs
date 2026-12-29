@@ -204,6 +204,8 @@ pub struct Round {
     /// goes off as from then on: the explosion its `onground` clip names, its blast and radius.
     pub settles: f32,
     pub on_ground: Option<(String, f32, f32)>,
+    /// It turns toward whoever a character that shot it fights, every so many seconds.
+    pub pursues: Option<f32>,
     /// It looks for someone ahead and turns toward them.
     pub homing: Option<super::homing::Homing>,
     /// What it is drawn as in flight, when its game says (`shot_look`).
@@ -1484,6 +1486,9 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
         }
         if let Some(homing) = shot.round.homing {
             super::homing::steer(world, solid, &homing, shot);
+        }
+        if let Some(every) = shot.round.pursues {
+            super::homing::pursue(world, every, shot);
         }
         let falls = shot.round.gravity * pull * dt;
         let step = (shot.velocity - Vec3::Z * falls * 0.5) * dt;
