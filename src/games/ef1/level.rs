@@ -97,6 +97,9 @@ struct Kept {
     /// What goes by itself; none in a save from before any did.
     #[serde(default)]
     going: Option<going::All>,
+    /// The animations scripts wait for.
+    #[serde(default)]
+    poses: super::posing::Poses,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -127,6 +130,8 @@ struct Level {
     /// The sound sets, once they have been read.
     sets: Option<Rc<Sets>>,
     cast: super::people::Cast,
+    /// What the command just run began, for the machine to ask after.
+    begun: Option<u32>,
 }
 
 /// The level the machine runs in.
@@ -801,6 +806,7 @@ impl Scene<'_> {
                 if seconds >= characters::UNTIL_THERE {
                     self.level.kept.walking.insert(me);
                 }
+                self.level.begun = self.level.kept.poses.asked(self.world, me, key, value.number());
                 return now + seconds;
             }
             _ => undone(self.world, format!("set {key}")),
@@ -931,12 +937,20 @@ impl Host for Scene<'_> {
         }
         now
     }
+    fn begun(&mut self) -> Option<u32> {
+        self.level.begun.take()
+    }
+    fn pending(&self, me: usize, begun: u32) -> bool {
+        self.level.kept.poses.waits(self.world, me, begun)
+    }
     fn wrong(&mut self, me: usize, what: String) {
         let who = self.called(me);
         self.say(format!("{who}: {what}"));
     }
-    fn trace(&mut self, me: usize, op: &Op) {
-        if self.trace {
+    fn trace(&mut self, me: usize, op: &Op, on: bool) {
+        #[cfg(test)]
+        survey_tests::seen(op, self.world.time);
+        if self.trace && !on {
             println!("script {:8.2} {} {} {op:?}", self.world.time, self.called(me), op.name());
         }
     }
@@ -955,6 +969,12 @@ mod going_tests;
 #[cfg(test)]
 #[path = "asked_tests.rs"]
 mod asked_tests;
+#[cfg(test)]
+#[path = "posing_tests.rs"]
+mod posing_tests;
+#[cfg(test)]
+#[path = "survey_tests.rs"]
+mod survey_tests;
 #[cfg(test)]
 mod tests {
     use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
