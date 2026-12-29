@@ -154,6 +154,30 @@ fn one_comes_round_a_wall_to_strike() {
     assert!(world.player_health < 100. && state(&world, id).walk.is_none());
 }
 
+/// C2: two whom the map puts inside each other still both come.
+#[test]
+fn two_in_each_other_come_apart() {
+    let (mut world, solid) = place(vec3(-100., -300., 0.));
+    let club = || Some(arm(Attack::Blow { damage: 0. }, 64.));
+    let two = [vec3(-400., -300., 24.), vec3(-379., -279., 24.)].map(|at| put(&mut world, at, someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: club(), ..fight() })));
+    go(&mut world, &solid, 4.);
+    for id in two {
+        let far = world.ents[id].origin.distance(vec3(-100., -300., 24.));
+        assert!(far < 110., "{far}");
+    }
+}
+
+/// C2: a friend standing in a passage doesn't keep one from coming.
+#[test]
+fn one_squeezes_past_a_friend_in_its_way() {
+    let (mut world, solid) = place(vec3(-100., -300., 0.));
+    put(&mut world, vec3(-350., -300., 24.), someone("red", "blue", Fight { arm: None, sight: 1., ..fight() }));
+    let club = arm(Attack::Blow { damage: 0. }, 64.);
+    let id = put(&mut world, vec3(-400., -300., 24.), someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: Some(club), ..fight() }));
+    go(&mut world, &solid, 4.);
+    assert!(world.ents[id].origin.x > -180., "{}", world.ents[id].origin);
+}
+
 /// C3: those of the player's side who fight shoot the enemy, and win.
 #[test]
 fn a_friend_fights_beside_the_player() {

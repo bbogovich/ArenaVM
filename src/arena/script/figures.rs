@@ -29,6 +29,8 @@ const PATIENCE: f32 = 3.;
 /// One going after somebody gives up sooner, and looks again later; and tries fewer points, as it
 /// may look often (assumed).
 const IMPATIENCE: f32 = 0.6;
+/// How near its goal one in pursuit waits behind the others rather than squeeze past them.
+const CROWD: f32 = 160.;
 const TRIED_IN_PURSUIT: usize = 80;
 /// Points one route tries before it is given up, how far apart two may be, and how many near ones
 /// each looks at (assumed).
@@ -376,9 +378,12 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
         left = 0.;
         state.turning = Some(ahead.y.atan2(ahead.x).to_degrees());
         let to = e.origin + step.extend(0.);
-        let full = walk.pursuit.is_some() && others.iter().any(|&(id, at, half_width)| {
+        // Held up by another away from the goal, it squeezes past (assumed): one may stand guard in a passage.
+        let squeezes = e.origin.distance(walk.goal) > CROWD;
+        let full = walk.pursuit.is_some() && !(squeezes && walk.held_up >= IMPATIENCE) && others.iter().any(|&(id, at, half_width)| {
             let off = |from: Vec3| (from - at).truncate().length();
-            id != me && (to.z - at.z).abs() < state.height && off(to) < state.half_width + half_width && off(to) < off(e.origin)
+            // Two that already stand in each other may part whichever way they go.
+            id != me && (to.z - at.z).abs() < state.height && off(to) < state.half_width + half_width && off(e.origin) >= state.half_width + half_width
         });
         let clear = !full && !(e.solid && crowds(e.origin, to, player)) && solid.is_none_or(|s| {
             let trace = sweep(s, state, e.origin, to, STEP);
@@ -389,7 +394,7 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
             e.origin = to;
         } else {
             walk.held_up += dt;
-            if walk.pursuit.is_some() && walk.held_up >= IMPATIENCE {
+            if walk.pursuit.is_some() && walk.held_up >= IMPATIENCE && !(full && squeezes) {
                 return;
             }
             if walk.held_up >= PATIENCE {
