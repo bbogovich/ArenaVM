@@ -26,7 +26,8 @@ impl Game {
                     if self.checks.trace_sound {
                         println!("dialog  {:7.2} {path} at {:.0} {:.0} {:.0}", self.level.world.time, origin.x, origin.y, origin.z);
                     }
-                    self.screen.subtitles.show(&mut self.assets, &path, self.level.world.time);
+                    let speaker = self.notice_screens().and_then(|_| crate::arena::script::notices::speaker_at(&self.level.world, origin));
+                    self.screen.subtitles.show(&mut self.assets, &path, self.level.world.time, speaker);
                     // Scripts often say a line twice, for the face and for the sound.
                     if self.sounds.last_voice.0 != path || self.level.world.time - self.sounds.last_voice.1 > 0.25 {
                         self.audio.speak_over(&mut self.assets, &path);

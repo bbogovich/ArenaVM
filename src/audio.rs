@@ -225,6 +225,11 @@ pub(crate) fn music_cues(text: &str) -> Result<BTreeMap<String, Music>> {
     }
     Ok(cues)
 }
+/// A piece named by its file rather than by a mood, for a game that lists no moods: it goes round
+/// and round. Two files are an opening, heard once, and what goes round after it.
+fn track(name: &str) -> Option<Music> {
+    name.contains('/').then(|| Music { path: name.to_owned(), volume: 1., fade: 1., looping: true })
+}
 #[cfg(test)]
 fn music_spec(text: &str) -> Result<Option<Music>> {
     Ok(music_cues(text)?.remove("normal"))
@@ -1209,7 +1214,7 @@ impl Audio {
         }
     }
     pub fn mood(&mut self, assets: &mut Assets, name: &str) -> Result<()> {
-        let Some(cue) = self.cues.get(name).cloned() else {
+        let Some(cue) = self.cues.get(name).cloned().or_else(|| track(name)) else {
             return Ok(());
         };
         if self
@@ -1222,9 +1227,14 @@ impl Audio {
         let Some(playback) = &self.playback else {
             return Ok(());
         };
-        let bytes = assets.read(&cue.path)?;
+        let (opening, rest) = cue.path.split_once(' ').filter(|_| !self.cues.contains_key(name)).map_or((None, cue.path.as_str()), |(a, b)| (Some(a), b));
+        let opening = opening.map(|path| assets.read(path)).transpose()?;
+        let bytes = assets.read(rest)?;
         let sink = playback.sink();
         sink.set_volume(0.);
+        if let Some(opening) = opening {
+            sink.append(Decoder::new(Cursor::new(opening))?);
+        }
         if cue.looping {
             sink.append(Decoder::new_looped(Cursor::new(bytes))?);
         } else {

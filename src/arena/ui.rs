@@ -22,6 +22,8 @@ pub struct Widget {
     pub hover_commands: Vec<String>,
     pub hover_exit: Vec<String>,
     pub stat: String,
+    /// A pull-down's choices: the words of each and the command that takes it.
+    pub choices: Vec<(String, String)>,
     pub max_stat: String,
     /// The words the game sends for it (`playerstatconfigstring`), as the name on the health bar.
     pub words_of: String,
@@ -295,6 +297,11 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "rendermodelangles" => widget.view.angles = triple(&value),
             "rendermodelanimation" => widget.view.animation = value.to_ascii_lowercase(),
             "rendermodelfov" => widget.view.fov = (number(&parts, 1), number(&parts, 2)),
+            // A pull-down's choices: `option "words" "command" value` of its box, and
+            // `addpopup "menu" "words" command "command"` of the arrow beside it.
+            "option" => widget.choices.push((value, parts.get(2).cloned().unwrap_or_default())),
+            "addpopup" => widget.choices.push((parts.get(2).cloned().unwrap_or_default(), parts.get(4).cloned().unwrap_or_default())),
+            "menushader" => widget.shader = parts.get(2).cloned().unwrap_or_default().to_ascii_lowercase(),
             // A widget's own show command runs with its screen's.
             "showcommand" => menu.on_show.push(value),
             "cvarvisibility" => widget.shown_if = Condition::read(&parts),
@@ -453,6 +460,14 @@ pub struct Ui {
     pub(super) models: BTreeMap<String, Option<super::ui_model::Shown>>,
     /// What the radar shows.
     pub radar: super::radar::Radar,
+    /// Words the game gives a screen's widgets to say, by the stat or name they read, and pictures
+    /// by stat; the model whose head a speaker's screen shows.
+    pub words: BTreeMap<String, String>,
+    /// How far through the words being said, from 0 to 1: a console too small for them shows the
+    /// page reached.
+    pub said: f32,
+    pub pictures: BTreeMap<String, String>,
+    pub head: Option<String>,
 }
 
 /// Settings the menus change, by their cvar names, saved to `<home>/<game>/settings.cfg`.
@@ -468,7 +483,7 @@ pub struct Settings {
 const SECRETS_TAKEN: &str = "arenavm_secretstaken";
 
 /// What the game starts with when a setting has never been changed.
-const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1"), ("arenavm_puzzles", "1"), ("skill", "1")];
+const SETTING_DEFAULTS: &[(&str, &str)] = &[("m_invert_pitch", "0"), ("sensitivity", "5"), ("cl_run", "1"), ("cg_crosshair", "1"), ("m_filter", "0"), ("arenavm_overlay", "1"), ("arenavm_puzzles", "1"), ("skill", "1"), ("ui_dialogdisplaymode", "1"), ("ui_radarviewmode", "0")];
 
 impl Settings {
     pub fn load() -> Self {
@@ -1086,6 +1101,17 @@ impl Ui {
             if w.kind == "radardialog" {
                 self.draw_radar(assets, w, (x, y, width, height));
             }
+            if w.kind == "dialoghead" {
+                if let Some(model) = self.head.clone() {
+                    self.draw_head(assets, &model, (x, y, width, height));
+                }
+            }
+            if let Some(picture) = self.pictures.get(&w.stat).cloned() {
+                if let Some(texture) = self.image(assets, &picture) {
+                    draw_texture_ex(&texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(width, height)), ..Default::default() });
+                }
+                continue;
+            }
             let pressing = inside && is_mouse_button_down(MouseButton::Left);
             let shader = if pressing && !w.pressed_shader.is_empty() {
                 &w.pressed_shader
@@ -1148,7 +1174,11 @@ impl Ui {
                 }
                 continue;
             }
-            let text = if w.words_of == "bossnameindex" {
+            let text = if let Some(words) = self.words.get(&w.words_of).or_else(|| self.words.get(&w.name)) {
+                words.clone()
+            } else if let Some(at) = self.chosen(w).filter(|_| w.kind == "switchbox") {
+                w.choices[at].0.clone()
+            } else if w.words_of == "bossnameindex" {
                 stats.boss_name.clone()
             } else if w.words_of == "radarstring" {
                 self.radar.words()
@@ -1203,6 +1233,10 @@ impl Ui {
     fn choose(&mut self, menu: &Menu, index: usize) {
         let w = &menu.widgets[index];
         self.commands.extend(w.commands.iter().cloned());
+        // A click on a pull-down takes the next of its choices: the list itself isn't opened.
+        if let Some(at) = self.chosen(w) {
+            self.commands.push(w.choices[(at + 1) % w.choices.len()].1.clone());
+        }
         if !w.server_thread.is_empty() {
             self.commands.push(format!("serverthreadtorun {}", w.server_thread));
         }
@@ -1277,6 +1311,27 @@ impl Ui {
         self.draw_block(assets, &label, &text, (x + side + 4., y, width - side - 4., height), fg);
     }
     /// A slider: a track with a mark at the setting's place in its range. Dragging moves it.
+    /// Which of a pull-down's choices its setting has now; the first where it has none of them.
+    fn chosen(&self, w: &Widget) -> Option<usize> {
+        let held = |command: &String| {
+            let c = words(command);
+            c.len() == 3 && self.settings.get(&c[1].to_ascii_lowercase()) == c[2]
+        };
+        (!w.choices.is_empty()).then(|| w.choices.iter().position(|c| held(&c.1)).unwrap_or(0))
+    }
+    fn draw_head(&mut self, assets: &mut Assets, model: &str, rect: (f32, f32, f32, f32)) {
+        let path = model.replace('\\', "/").to_ascii_lowercase();
+        let path = if path.starts_with("models/") { path } else { format!("models/{path}") };
+        let view = super::ui_model::View { model: path.clone(), ..Default::default() };
+        let key = format!("head:{path}");
+        if !self.models.contains_key(&key) {
+            let shown = super::ui_model::Shown::load(assets, &view, &self.specs);
+            self.models.insert(key.clone(), shown);
+        }
+        if let Some(shown) = self.models.get_mut(&key).and_then(Option::as_mut) {
+            shown.draw_head(clock(), rect);
+        }
+    }
     fn draw_slider(&mut self, w: &Widget, index: usize, (x, y, width, height): (f32, f32, f32, f32), inside: bool, fg: [f32; 4]) {
         let (lo, hi) = w.range.unwrap_or((0., 1.));
         let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
@@ -1310,6 +1365,9 @@ impl Ui {
         }
         while lines.last().is_some_and(String::is_empty) {
             lines.pop();
+        }
+        if w.kind == "dialogtextconsole" && line > 0. {
+            lines = lines[page_of(lines.len(), (height / line) as usize, self.said)].to_vec();
         }
         let total = line * lines.len() as f32;
         let top = if w.center_y { y + (height - total) * 0.5 } else { y };
@@ -1581,7 +1639,7 @@ fn picks_row(saves: &crate::games::SaveScreens, command: &[String]) -> bool {
 
 /// Whether a widget answers the pointer: buttons, settings and anything that runs something.
 fn interactive(w: &Widget) -> bool {
-    !w.commands.is_empty() || !w.server_thread.is_empty() || w.stay_pressed || (!w.cvar.is_empty() && matches!(w.kind.as_str(), "checkbox" | "slider"))
+    !w.commands.is_empty() || !w.choices.is_empty() || !w.server_thread.is_empty() || w.stay_pressed || (!w.cvar.is_empty() && matches!(w.kind.as_str(), "checkbox" | "slider"))
 }
 
 /// Where a moving widget is, some seconds after it started from a place: its own rectangle when its
@@ -1634,9 +1692,39 @@ fn nearest(here: Vec2, others: &[(usize, Vec2)], dx: f32, dy: f32) -> Option<usi
         .map(|(i, _)| i)
 }
 
+/// The lines on show, of `count` in a box that holds `fit`, when `through` of them have been
+/// reached.
+fn page_of(count: usize, fit: usize, through: f32) -> std::ops::Range<usize> {
+    let fit = fit.max(1);
+    let reached = ((through.clamp(0., 1.) * count as f32) as usize).min(count.saturating_sub(1));
+    let first = reached / fit * fit;
+    first..(first + fit).min(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_console_too_small_shows_the_page_reached() {
+        assert_eq!(page_of(3, 5, 0.9), 0..3);
+        assert_eq!(page_of(7, 5, 0.), 0..5);
+        assert_eq!(page_of(7, 5, 0.8), 5..7);
+        assert_eq!(page_of(7, 5, 1.), 5..7);
+        assert_eq!(page_of(0, 5, 0.), 0..0);
+    }
+
+    #[test]
+    fn a_click_on_a_pull_down_takes_the_next_choice() {
+        let text = "menu \"o\" 640 480 NONE 0\nresource\nSwitchBox\n{\nlinkcvar \"ui_radarviewmode\"\noption \"$$TopDown$$\" \"set ui_radarviewmode 2\" 2\noption \"$$Tilt$$\" \"set ui_radarviewmode 1\" 1\noption \"$$FreeLook$$\" \"set ui_radarviewmode 0\" 0\n}\n";
+        let menu = parse(text, &mut |_| None);
+        let mut ui = Ui::default();
+        ui.settings.set("ui_radarviewmode", "0");
+        ui.choose(&menu, 0);
+        ui.settings.set("ui_radarviewmode", "2");
+        ui.choose(&menu, 0);
+        assert_eq!(ui.commands, ["set ui_radarviewmode 2", "set ui_radarviewmode 1"]);
+    }
 
     #[test]
     fn widgets_test_settings_and_count_secrets_once() {

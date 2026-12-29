@@ -13,6 +13,7 @@ mod hud;
 mod input;
 mod level;
 mod menus;
+mod notices;
 mod player;
 mod report;
 mod saves;

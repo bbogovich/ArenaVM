@@ -2,6 +2,7 @@
 use super::menus::menu_sounds;
 use super::saves::save_screen;
 use super::{Frame, Game};
+use crate::arena::script::notices::Speech;
 use crate::assets::Assets;
 use macroquad::prelude::*;
 
@@ -9,10 +10,11 @@ use macroquad::prelude::*;
 #[derive(Default)]
 pub(super) struct Subtitles {
     lines: Option<std::collections::BTreeMap<String, String>>,
-    shown: Vec<(String, f32)>,
+    /// Each line's words, when they go and who says them, if a game's screens want to know.
+    shown: Vec<(String, f32, Option<usize>, f32)>,
 }
 impl Subtitles {
-    pub(super) fn show(&mut self, assets: &mut Assets, path: &str, now: f32) {
+    pub(super) fn show(&mut self, assets: &mut Assets, path: &str, now: f32, speaker: Option<usize>) {
         let lines = self.lines.get_or_insert_with(|| {
             let mut all = std::collections::BTreeMap::new();
             let files = assets.names().filter(|n| n.ends_with(".dlg")).map(str::to_owned).collect::<Vec<_>>();
@@ -25,18 +27,23 @@ impl Subtitles {
         });
         if let Some(text) = lines.get(path) {
             let length = assets.read(path).ok().and_then(|b| crate::arena::script::world::sound_length(&b)).unwrap_or(3.);
-            self.shown.retain(|(t, _)| t != text);
-            self.shown.push((text.clone(), now + length.max(1.5)));
+            self.shown.retain(|(t, ..)| t != text);
+            self.shown.push((text.clone(), now + length.max(1.5), speaker, now));
         }
     }
     pub(super) fn clear(&mut self) {
         self.shown.clear();
     }
-    pub(super) fn draw(&mut self, now: f32) {
+    /// The line said last, of those still on, its speaker and how far through it is.
+    pub(super) fn latest(&self, now: f32) -> Option<(String, Option<usize>, f32)> {
+        self.shown.iter().rev().find(|s| s.1 > now).map(|s| (s.0.clone(), s.2, (now - s.3) / (s.1 - s.3).max(0.01)))
+    }
+    /// Caption the lines whose speakers `wanted` says are to be captioned.
+    pub(super) fn draw(&mut self, now: f32, wanted: impl Fn(Option<usize>) -> bool) {
         self.shown.retain(|s| s.1 > now);
         let limit = screen_width() * 0.8;
         let mut rows = Vec::new();
-        for (text, _) in &self.shown {
+        for (text, ..) in self.shown.iter().filter(|s| wanted(s.2)) {
             rows.extend(wrap(text, limit, |line| measure_text(line, None, 24, 1.).width));
         }
         // Above the status panels, which take the bottom of the screen.
@@ -146,6 +153,7 @@ impl Game {
                 self.ui.huds.extend(screens.zoom.map(str::to_owned));
             }
             self.show_display(view);
+            self.show_notices();
         }
         let arsenal = &self.level.world.arsenal;
         let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
@@ -192,10 +200,10 @@ impl Game {
         }
         // Objectives: told when they change, listed while Tab is down.
         let now = self.level.world.time;
-        if std::mem::take(&mut self.level.world.objectives.news) {
+        if std::mem::take(&mut self.level.world.objectives.news) && self.notice_screens().is_none() {
             self.notice = Some(("Objectives updated  (Tab)".to_owned(), now + 4.));
         }
-        if self.ui.bindings.held(&self.hands.input, "+objectives_score") && !paused {
+        if (self.ui.bindings.held(&self.hands.input, "+objectives_score") || self.checks.hooks.held("+objectives_score")) && !paused {
             let mut y = 90.;
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0., 0., 0., 0.55));
             self.ui.draw_line(&mut self.assets, "Objectives", 60., 60., WHITE);
@@ -203,8 +211,12 @@ impl Game {
                 let mark = if o.failed { "[failed] " } else if o.complete { "[done] " } else { "" };
                 let line = format!("{mark}{}", self.ui.say(&o.text));
                 let colour = if o.complete { Color::new(0.5, 0.9, 0.5, 1.) } else if o.failed { Color::new(1., 0.4, 0.4, 1.) } else { WHITE };
-                self.ui.draw_line(&mut self.assets, &line, 60., y, colour);
-                y += 22.;
+                let room = screen_width() * (1. - 120. / 640.);
+                for row in self.ui.wrap(&mut self.assets, "", &line, room) {
+                    self.ui.draw_line(&mut self.assets, &row, 60., y, colour);
+                    y += 18.;
+                }
+                y += 4.;
             }
         }
         if let Some((text, _)) = self.level.world.centerprint.as_ref().filter(|m| now < m.1) {
@@ -225,7 +237,14 @@ impl Game {
         // conversation's question), so spoken lines aren't captioned over it as well. They keep
         // their time and show again if they outlast it.
         if !self.ui.stack.iter().any(|m| self.ui.scripted.contains(&m.name) && !self.ui.played.contains(&m.name)) {
-            self.screen.subtitles.draw(self.level.world.time);
+            // A scene hides the game's screens, so its lines are captioned unless all are off.
+            let mut lines = std::mem::take(&mut self.screen.subtitles);
+            lines.draw(self.level.world.time, |speaker| match self.speech_of(speaker) {
+                Speech::Captions => true,
+                Speech::Screens(_) => in_scene,
+                Speech::Hidden => in_scene && self.speech_of(None) != Speech::Hidden,
+            });
+            self.screen.subtitles = lines;
         }
     }
 }
