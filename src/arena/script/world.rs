@@ -374,6 +374,7 @@ pub struct World {
     pub deferred: BTreeMap<String, u32>,
     pub missing_targets: u32,
     pub centerprint: Option<(String, f32)>,
+    pub notices: super::notices::State,
     pub(super) model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
     /// Bodies by definition, as characters come and go.
     pub rigs: BTreeMap<String, Option<std::rc::Rc<crate::arena::actors::rig::Rig>>>,

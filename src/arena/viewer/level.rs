@@ -65,10 +65,15 @@ pub(super) fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
 /// Show the level's loading screen for a frame, while it loads.
 pub(super) async fn show_loading(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, map: &str) {
     if let Some(screen) = ui.loading_screen(assets, map) {
-        clear_background(BLACK);
-        ui.draw_screen(assets, &screen);
-        next_frame().await;
+        show_screen(ui, assets, &screen).await;
     }
+}
+
+/// Show a screen alone for a frame, before something that takes a while.
+async fn show_screen(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, screen: &crate::arena::ui::Menu) {
+    clear_background(BLACK);
+    ui.draw_screen(assets, screen);
+    next_frame().await;
 }
 
 /// Seed the random numbers afresh, for scripts and all else. The original does so at each level's
@@ -170,10 +175,14 @@ impl Game {
             } else {
                 self.travel.kept.clear();
             }
+            let within = self.within_level(self.index, next);
             self.index = next;
             let held = self.travel.carry.take();
             let spot = std::mem::take(&mut self.travel.arrive_at);
-            show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await;
+            match within.and_then(|name| self.ui.menu(&mut self.assets, name)) {
+                Some(screen) => show_screen(&mut self.ui, &mut self.assets, &screen).await,
+                None => show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await,
+            }
             self.level = load_level(&mut self.assets, &if spot.is_empty() { self.maps[self.index].clone() } else { format!("{}${spot}", self.maps[self.index]) })?;
             if let Some(save) = self.travel.kept.remove(&self.maps[self.index]) {
                 return_to(&mut self.level, &mut self.assets, &save, &mut self.camera);

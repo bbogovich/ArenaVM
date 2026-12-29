@@ -16,6 +16,9 @@ pub struct Objectives {
     /// Something changed; the player should be told.
     #[serde(skip)]
     pub news: bool,
+    /// One has been newly shown, which is what the game's own screens announce.
+    #[serde(skip)]
+    pub fresh: bool,
 }
 
 /// The objectives named under one level's block, as words the string table may still replace.
@@ -76,6 +79,7 @@ impl Objectives {
         if let Some(o) = self.find(name) {
             o.shown = on;
             self.news |= on;
+            self.fresh |= on;
         }
     }
     pub fn complete(&mut self, name: &str, on: bool) {
@@ -108,7 +112,7 @@ mod tests {
 
     #[test]
     fn scripts_change_them_by_name_and_it_is_news() {
-        let mut o = Objectives { list: parse_list(LIST, "m1"), news: false };
+        let mut o = Objectives { list: parse_list(LIST, "m1"), news: false, fresh: false };
         o.show("FINDCREW", true);
         assert!(o.list[0].shown && o.news);
         o.news = false;

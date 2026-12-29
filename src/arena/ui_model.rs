@@ -52,6 +52,15 @@ enum Shape {
     Mesh(Vec<Vec<Vec<Vec3>>>, f32),
 }
 
+/// The middle of a standing figure's head: of the points within a head's height of the highest.
+fn head_of(points: &[Vec3]) -> Option<Vec3> {
+    let top = points.iter().map(|p| p.z).reduce(f32::max)?;
+    let head = points.iter().filter(|p| p.z > top - 12.);
+    let count = head.clone().count() as f32;
+    let middle = head.copied().sum::<Vec3>() / count;
+    Some(vec3(middle.x, middle.y, top - 7.))
+}
+
 /// A surface's stages with their images, from its shader or else the plain image it names.
 pub(super) fn stages(assets: &mut Assets, specs: &BTreeMap<String, MaterialSpec>, dir: &str, skin: &str) -> Vec<(Texture2D, Stage)> {
     match specs.get(skin).or_else(|| specs.get(&format!("{dir}/{skin}"))) {
@@ -138,6 +147,20 @@ impl Shown {
         let fovy = if view.fov.1 > 0. { view.fov.1 } else { DEFAULT_FOV };
         self.draw_turned(now, rect, (fovy, rect.2 / rect.3), view.offset + view.rotate_offset, Mat3::from_quat(turn));
     }
+    /// Its head alone, face on, filling the rectangle: what stands highest, seen from ahead of it.
+    pub fn draw_head(&mut self, now: f64, rect: (f32, f32, f32, f32)) {
+        let points = match &self.shape {
+            Shape::Skeletal(actor) => actor.live.iter().flat_map(|part| part.borrow().positions.clone()).collect::<Vec<_>>(),
+            Shape::Mesh(frames, _) => frames.iter().flat_map(|f| f.first().cloned().unwrap_or_default()).collect(),
+        };
+        let head = head_of(&points).unwrap_or(Vec3::ZERO);
+        // So many units fill the height.
+        const HEIGHT: f32 = 20.;
+        const FOV: f32 = 30.;
+        let distance = HEIGHT / (2. * (FOV.to_radians() / 2.).tan());
+        let turn = Mat3::from_rotation_z(std::f32::consts::PI);
+        self.draw_turned(now, rect, (FOV, rect.2 / rect.3), vec3(distance, 0., 0.) - turn * head, turn);
+    }
     /// Draw it standing at `middle` before the camera, turned by `turn`, seen `fovy` degrees high and
     /// `aspect` times as wide.
     pub fn draw_turned(&mut self, now: f64, (x, y, width, height): (f32, f32, f32, f32), (fovy, aspect): (f32, f32), middle: Vec3, turn: Mat3) {
@@ -197,5 +220,17 @@ impl Shown {
             }
         }
         set_default_camera();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_head_is_the_top_of_the_figure() {
+        let figure = [vec3(0., 30., 40.), vec3(2., -2., 96.), vec3(2., 2., 86.)];
+        assert_eq!(head_of(&figure), Some(vec3(2., 0., 89.)));
+        assert_eq!(head_of(&[]), None);
     }
 }
