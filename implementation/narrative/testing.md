@@ -65,7 +65,8 @@ read its commit message on the code branch.
 
 Elite Force's weapons have a census of the real tables, which the gate doesn't run:
 `ARENAVM_EF_DATA=<BaseEF> cargo test real_tables -- --ignored`. The drive
-`scripts/drives/ef/firing-range.drive` fires, restocks and picks up in play (R-EF-007, #43).
+`scripts/drives/ef/firing-range.drive` fires and restocks in play, and `armoury.drive` beside it
+takes weapons off a rack by touch (R-EF-007, #43).
 
 ### Alice's checks and the `alice` stage
 

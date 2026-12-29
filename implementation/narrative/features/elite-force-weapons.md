@@ -53,4 +53,4 @@ The photon burst's second shot flies straight, there is no zoom, and a used-up s
 
 Unit tests in `src/games/ef1/arms_tests.rs`, `hand.rs` and `controls.rs`; the census
 `the_real_tables_name_what_the_data_has`, which needs the game's data (`ARENAVM_EF_DATA`); the
-drive `scripts/drives/ef/firing-range.drive`.
+drives `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/`.
