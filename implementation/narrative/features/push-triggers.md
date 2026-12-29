@@ -21,7 +21,8 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
   since `715578e` those blown off the ground keep their speed past the trigger.
 - **The whole body** of a character is what a push trigger feels, not its middle (`7bdbadc`).
 - **Breakable brushes** break when fired, or when shot past their `health`: they go, stop being
-  solid, and their `doexplosion` effect plays at their middle. Their debris models and `dmg` aren't done.
+  solid, and their `doexplosion` effect plays at their middle, wherever the brush then stands (R-EF2-011, #95;
+  before, one with an `origin` burst at twice its distance from the level's zero point). Their debris models and `dmg` aren't done.
 - **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
@@ -52,7 +53,8 @@ the drive keeps east of them.
    meets a floor (normal z above 0.7) or, hitting a wall, falls from there. `thrown` isn't saved.
 4. **Breaking.** `World::fire` on a brush whose `breaks_when_fired` is true calls
    `World::break_apart`: the entity is removed, collision is rebuilt, and its `doexplosion` is
-   queued in `World::bursts`, which `tick_all` plays through `fx::burst`. A shot that takes a
+   queued in `World::bursts` at the middle of `World::box_at` (a brush's bounds are in the level's own
+   coordinates, not about its origin), which `tick_all` plays through `fx::burst`. A shot that takes a
    breakable brush's health fires it the same way.
 5. **Characters' touch.** `World::tick` tests touch triggers that answer to characters
    against each walker's origin within 15 units (the player's half width is now 22).

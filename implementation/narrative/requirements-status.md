@@ -20,7 +20,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #24 |
 
-## Implemented (24)
+## Implemented (25)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -42,6 +42,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF2-008 | The game's own screens tell what has happened | 0.10.15 | 0.10.15 | 2026-12-29 | #60 |
 | R-EF2-009 | A climber isn't held by a curved wall | 0.11.3 | 0.11.3 | 2026-12-29 | #85 |
 | R-EF2-010 | A character sent somewhere stops there | 0.11.10 | 0.11.10 | 2026-12-29 | #92 |
+| R-EF2-011 | What breaks apart bursts where it is seen | 0.11.11 | 0.11.11 | 2026-12-29 | #95 |
 | R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-29 | #64 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-005 | A game is played from the player's own copy | 0.10.3 | 0.10.3 | 2026-12-29 | #59 |

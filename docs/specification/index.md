@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.10
+spec_version: 0.11.11
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -564,6 +564,22 @@ from both saved games and over its whole route.
 
 ---
 
+### R-EF2-011 — What breaks apart bursts where it is seen
+
+**Requires:** R-EF2-002
+
+**Requirement.** A wall or door that is blown apart bursts where the player sees it.
+
+**Rationale.** A brush's bounds are given in the level's own coordinates. The engine took them as measured from the brush's origin and
+added the origin again, so the burst played at about twice the distance from the level's zero point, often outside the level (issue
+#95). All 127 breakable brushes of the game's maps have an origin.
+
+**Example.** A brush with its middle at (1032, 0, 48) and its origin at (1000, 0, 0) burst at (2032, 0, 48).
+
+**Verification.** A unit test breaks a brush with an origin where the map has it and again after it moved.
+
+---
+
 ### R-EF-009 — Elite Force's campaign is played through
 
 **Requires:** R-EF-004, R-EF-008
@@ -902,6 +918,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.11 | 2026-12-29 | New R-EF2-011: What breaks apart bursts where it is seen |
 | 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
@@ -955,6 +972,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
