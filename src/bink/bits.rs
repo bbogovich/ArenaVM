@@ -56,11 +56,6 @@ impl<'a> Bits<'a> {
         self.at = self.at.next_multiple_of(32);
     }
 
-    /// The byte the next bit is in.
-    pub fn byte(&self) -> usize {
-        self.at / 8
-    }
-
     /// Bits not read yet.
     pub fn left(&self) -> usize {
         (self.data.len() * 8).saturating_sub(self.at)

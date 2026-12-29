@@ -38,6 +38,8 @@ pub struct Film {
 
 /// No film's side is longer.
 const LARGEST: usize = 2048;
+/// Nor does one last longer, in seconds: its sound is held in memory whole.
+const LONGEST: usize = 1200;
 
 fn word(data: &[u8], at: usize) -> Result<u32> {
     let bytes = data.get(at..).and_then(|rest| rest.first_chunk()).context("the film is cut off")?;
@@ -58,6 +60,7 @@ impl Film {
         ensure!(tracks <= 16, "a film of {tracks} sound tracks");
         let table = 44 + 12 * tracks;
         ensure!(frames > 0 && frames < data.len() / 4, "a film of {frames} pictures");
+        ensure!(frames as u64 * per as u64 <= LONGEST as u64 * rate as u64, "a film of {frames} pictures");
         let tracks = (0..tracks)
             .map(|n| {
                 let value = word(&data, 44 + 4 * (tracks + n))?;
@@ -158,3 +161,8 @@ fn rgb(bright: u8, blue: u8, red: u8) -> [u8; 3] {
     [bright + 409 * red, bright - 100 * blue - 208 * red, bright + 516 * blue]
         .map(|value| (value >> 8).clamp(0, 255) as u8)
 }
+
+#[cfg(test)]
+pub mod made;
+#[cfg(test)]
+mod tests;

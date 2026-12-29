@@ -1,5 +1,5 @@
 //! Alice's two movies, the opening and the ending: how they play, and their check.
-use crate::{assets::Assets, audio::Audio, input::Input, movie::Video, preferences::Preferences};
+use crate::{assets::Assets, audio::Audio, cinema::{Pictures, Showing}, input::Input, movie::Video, preferences::Preferences};
 use super::ui::Ui;
 use anyhow::{ensure, Result};
 use macroquad::prelude::*;
@@ -14,13 +14,10 @@ pub async fn play(
     name: &str,
 ) -> Result<bool> {
     ensure!(matches!(name, "opening" | "ending"), "Unknown story movie");
-    let mut video = Video::new(assets.read(&format!("video/{name}.roq"))?)?;
-    video.next()?;
-    let texture = Texture2D::from_rgba8(video.width, video.height, video.pixels());
-    texture.set_filter(FilterMode::Linear);
+    let pictures = Pictures::open(assets.read(&format!("video/{name}.roq"))?)?;
     audio.update(0., Vec3::ZERO, 0., true, true);
     let soundtrack = audio.movie_sound(assets, &format!("video/{name}.mp3"))?;
-    let mut elapsed = 0_f64;
+    let mut film = Showing::new(pictures, soundtrack)?;
     let mut paused = false;
     let mut skip = super::cinematic::Skip::default();
     input.suppress();
@@ -33,22 +30,12 @@ pub async fn play(
             paused = true;
         }
         if is_quit_requested() {
-            if let Some(s) = &soundtrack {
-                s.stop();
-            }
             return Ok(false);
         }
         if focused && (input.ui(KeyCode::P) || input.pad_pressed("Start")) {
             paused = !paused;
         }
         let active = focused && !paused;
-        if let Some(s) = &soundtrack {
-            if active {
-                s.play();
-            } else {
-                s.pause();
-            }
-        }
         let dt = get_frame_time().clamp(0., 0.1);
         if skip.update(
             Some("story-movie"),
@@ -58,39 +45,10 @@ pub async fn play(
         ) {
             break;
         }
-        if active {
-            elapsed += dt as f64;
-            if let Some(s) = soundtrack.as_ref().filter(|s| !s.empty()) {
-                elapsed = s.get_pos().as_secs_f64();
-            }
-            let wanted = (elapsed * video.fps as f64) as usize + 1;
-            if wanted > video.frames {
-                break;
-            }
-            let before = video.decoded;
-            while video.decoded < wanted {
-                video.next()?;
-            }
-            if video.decoded != before {
-                texture.update_from_bytes(video.width as u32, video.height as u32, video.pixels());
-            }
+        if !film.go_on(active, dt)? {
+            break;
         }
-        clear_background(BLACK);
-        gl_use_default_material();
-        set_default_camera();
-        let scale =
-            (screen_width() / video.width as f32).min(screen_height() / video.height as f32);
-        let size = vec2(video.width as f32, video.height as f32) * scale;
-        draw_texture_ex(
-            &texture,
-            (screen_width() - size.x) * 0.5,
-            (screen_height() - size.y) * 0.5,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(size),
-                ..Default::default()
-            },
-        );
+        film.draw(1.);
         skip.draw(ui, if input.using_pad { "A" } else { "Enter" });
         if !active {
             ui.paused(if input.using_pad {
@@ -101,9 +59,7 @@ pub async fn play(
         }
         next_frame().await;
     }
-    if let Some(s) = &soundtrack {
-        s.stop();
-    }
+    drop(film);
     input.suppress();
     next_frame().await;
     Ok(true)
