@@ -1328,8 +1328,13 @@ impl Scene {
         self.stats.draws += context.stats.draws;
     }
     pub fn load(assets: &mut Assets, name: &str) -> Result<Self> {
-        let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
+        Self::load_for(assets, name, Default::default())
+    }
+    /// The map as it is played at this difficulty.
+    pub fn load_for(assets: &mut Assets, name: &str, difficulty: crate::bsp::Difficulty) -> Result<Self> {
+        let mut map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp"))?)
             .with_context(|| format!("Loading {name}"))?;
+        map.difficulty = difficulty;
         let world = World::from_bsp(&map)?;
         Self::from_parts(assets, name, map, world)
     }

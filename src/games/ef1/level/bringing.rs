@@ -1,7 +1,7 @@
 //! How characters come into a level. One without a name is there from the start; one with a name is
 //! where such characters come from, and each time it is set off brings one, called by its
 //! `npc_targetname`, until its `count` is used up.
-use super::{facing, flags, named, number, Later, Level, Scene, NOT_MEDIUM};
+use super::{facing, flags, named, number, Later, Level, Scene};
 use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
@@ -32,9 +32,7 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
 
 /// Before the level begins: those who are there from the start.
 pub(super) fn first(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
-    if flags(world, id) & NOT_MEDIUM != 0 {
-        world.ents[id].removed = true;
-    } else if world.ents[id].name.is_empty() {
+    if world.ents[id].name.is_empty() {
         match number(world, id, "delay").filter(|d| *d > 0.) {
             Some(delay) => level.kept.later.push((delay, Later::Character(id))),
             None => {
