@@ -3,11 +3,11 @@ id: R-EF-004
 title: Elite Force's level scripts run
 status: active
 version: pending
-rev: 15
+rev: 16
 page: HOME
 slot: requirements
 order: 70
-hash: 7d799b9963e4
+hash: c3ec25b8fb83
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -52,6 +52,9 @@ C30: A train MUST go from corner to corner at the speeds, with the waits and the
 C31: A timer MUST fire its targets at its wait, give or take its random part, and be turned on and off by a use.
 C32: Bobbing, turning and swinging brushes MUST move by their keys, and take along whoever stands on them.
 C33: A saved game MUST keep where each of these is in what it does, and a script that moves one MUST have it to itself.
-C34: A script that sets an animation in a task and waits for the task MUST go on when the clip has gone once through, or its
+C34: Where the data's button texts have the cadet's choice, the choice of skill MUST offer it first: the first skill with the
+  player's health and armour limit at 200 instead of 100, held through level changes and saved games, a save without a limit
+  meaning 100.
+C35: A script that sets an animation in a task and waits for the task MUST go on when the clip has gone once through, or its
   hold has run out, and MUST NOT be held up by one who lacks the clip, dies, is removed or plays something else.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end.
+V1: A script of the game's data can't be read, or the cadet's choice isn't offered, or gives no higher limit, or loses it over a level change or a saved game, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end.
