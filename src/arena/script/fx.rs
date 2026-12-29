@@ -9,6 +9,7 @@ use macroquad::prelude::*;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub mod debris;
 pub mod beaming;
 pub mod wreck;
 

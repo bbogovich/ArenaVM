@@ -419,6 +419,8 @@ pub struct World {
     pub(super) bursts: Vec<(String, Vec3)>,
     /// What has broken and not yet given off its pieces, with where (`fx::wreck`).
     pub(super) wrecks: Vec<(Vec3, std::rc::Rc<super::fx::wreck::Wreck>)>,
+    /// What breaking brushes have still to throw (`fx::debris`).
+    pub(super) debris: Vec<super::fx::debris::Debris>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
     pub adaption: super::adaption::Adaption,
     pub(crate) shields: Vec<super::adaption::Shield>,
@@ -1097,12 +1099,15 @@ impl World {
     }
 
     /// A brush that breaks: it is gone, solid no more, and its `doexplosion` effect plays at
-    /// its middle. Its debris, `dmg` and earthquake aren't done.
+    /// its middle, and it throws what its game says it does. Its `dmg` and earthquake aren't done.
     pub(super) fn break_apart(&mut self, id: usize) {
         let e = &self.ents[id];
         if let Some(effect) = e.key("doexplosion").filter(|f| !f.is_empty()) {
             let at = self.box_at(id, e.origin).map_or(e.origin, |(lo, hi)| (lo + hi) * 0.5);
             self.bursts.push((effect.replace('\\', "/"), at));
+        }
+        if let Some(debris) = self.rules.debris.zip(self.bounds_of(id)).and_then(|(thrown, bounds)| thrown(&self.ents[id].keys, bounds)) {
+            self.debris.push(debris);
         }
         self.ents[id].removed = true;
         self.collision_dirty = true;
