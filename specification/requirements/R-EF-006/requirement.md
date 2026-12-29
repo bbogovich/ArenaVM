@@ -2,12 +2,12 @@
 id: R-EF-006
 title: Elite Force's characters stand where the maps put them
 status: active
-version: 0.11.14
-rev: 3
+version: pending
+rev: 4
 page: HOME
 slot: requirements
 order: 90
-hash: 774fba7a8de8
+hash: d41cfffa75e5
 source: [F-EF-2]
 requires: [R-EF-003]
 ---
@@ -22,4 +22,9 @@ C7: A character a script makes crouch, or move forward or back, MUST do so.
 C8: A character brought into a level MUST be seen to arrive by the beam of its side, unless its spawn flag 32 leaves it out.
 C9: A character with spawn flag 2048 MUST NOT appear while the player is near the spot or sees it.
 C10: The use key on a character that a script has made usable MUST run its use script.
+C11: A usable character of the player's side MUST be told a line by him first, and its use script run half a second later or once he has done talking; one of another side, or one who is talking, MUST be run at once.
+C12: A character that comes by the Federation's transporter MUST glow for 4 seconds and be seen itself for the last 2 of them; one a script beams down MUST glow as long, be seen for the first 2, and then be gone.
+C13: Each event a script sets off on a character or thing (`SET_EVENT`) MUST be shown where that is, or reported once by name if it isn't known.
+C14: A character MUST give off the beam of its eye from when a script gives it that (`SET_BEAM`) until a script takes it, as far as the first solid thing in its way.
+C15: A character MUST be as high while crouched as a script says (`SET_CROUCHHEIGHT`).
 V1: A placed character is missing, or stands without its parts, its skin or an animation.
