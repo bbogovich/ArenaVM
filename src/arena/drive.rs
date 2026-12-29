@@ -685,14 +685,15 @@ impl Drive {
     /// Whether an enemy in sight is worth stopping for.
     fn fights(&mut self, dt: f32, seen: &Seen, reach: f32) -> bool {
         let Some(id) = seen.world.foe_in_sight(seen.solid, seen.eye, reach, &self.spared) else { return false };
-        let health = seen.world.ents[id].actor.as_ref().map_or(0., |a| a.health);
+        let foe = &seen.world.ents[id];
+        let health = foe.actor.as_ref().map(|a| a.health).or(foe.figure.as_ref().map(|f| f.state.health)).unwrap_or(0.);
         let still = match self.foe {
             Some((foe, was, still)) if foe == id && was == health => still + dt,
             _ => 0.,
         };
         self.foe = Some((id, health, still));
         if still > 8. {
-            println!("drive: no harm done to {} in 8 s, left be", seen.world.ents[id].name);
+            println!("drive: no harm done to {} ({}) at {:.0} in 8 s, left be", foe.name, foe.class, foe.origin);
             self.spared.push(id);
         }
         true
