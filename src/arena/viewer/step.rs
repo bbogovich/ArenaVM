@@ -228,13 +228,15 @@ impl Game {
         let body = self.level.player.as_ref().filter(|_| !self.flying).map(|p| p.feet);
         let listener = self.camera.position;
         let mut changed = false;
+        // Whoever comes to one door of a team comes to all of it.
+        let approached: Vec<String> = self.level.movers.doors.iter().filter(|d| d.team.is_some() && (near(listener, d.min, d.max, 96.) || self.level.world.walker_near(d.min, d.max))).filter_map(|d| d.team.clone()).collect();
         for (slot, door) in self.level.movers.doors.iter_mut().enumerate() {
             if self.level.world.door(door.model).is_some_and(|e| e.removed) {
                 self.level.world.areas.set_open(slot, true);
                 continue;
             }
             let center = (door.min + door.max) * 0.5;
-            let close = near(listener, door.min, door.max, 96.) || self.level.world.walker_near(door.min, door.max);
+            let close = near(listener, door.min, door.max, 96.) || self.level.world.walker_near(door.min, door.max) || door.team.as_ref().is_some_and(|t| approached.contains(t));
             if using && close {
                 if let Some(noise) = &door.noise {
                     self.audio.world_effect_at(noise, center);
@@ -256,12 +258,12 @@ impl Game {
                     .translated(door.offset())
                     .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, player_slice(PLAYER_HALF.z))
             });
-            let was = door.position;
+            let was = door.offset();
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 self.audio.world_effect_at(&sound, center);
             }
-            self.level.world.areas.set_open(slot, door.position > 0.);
-            changed |= door.position != was;
+            self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO);
+            changed |= door.offset() != was;
         }
         if changed || self.level.world.collision_dirty {
             apply_collision(&mut self.level);

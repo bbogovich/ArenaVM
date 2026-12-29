@@ -4,6 +4,7 @@
 pub mod characters;
 pub mod controls;
 pub mod display;
+pub mod doors;
 pub mod fixtures;
 pub mod hand;
 pub mod ibi;
@@ -12,7 +13,9 @@ pub mod items;
 pub mod level;
 pub mod people;
 pub mod placed;
+pub mod sounds;
 pub mod start;
+pub mod usable;
 pub mod weapons;
 use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};
 use crate::{arena::script::arms::Arms, assets::Assets, render::Drawing};

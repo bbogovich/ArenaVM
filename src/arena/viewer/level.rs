@@ -91,7 +91,10 @@ pub(super) fn seed_random(level: &mut Level) {
 pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let (name, spot) = name.split_once('$').unwrap_or((name, ""));
     let scene = load(assets, name)?;
-    let movers = Movers::load(&scene.map)?;
+    let mut movers = Movers::load(&scene.map)?;
+    if let Some(scripts) = crate::games::active().rules.level_scripts {
+        (scripts.movers)(&scene.map, &mut movers, assets);
+    }
     let (mut world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
     world.areas = crate::arena::script::noise::Areas::new(&scene.map, movers.doors.iter().map(|d| (d.min, d.max)));
     let arrival = world.arrive(spot).unwrap_or_else(|| scene.map.spawn());

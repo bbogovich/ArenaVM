@@ -1,10 +1,11 @@
 //! Brush things that are there or not (`Classes::toggled`): solid and drawn while there, neither
 //! once used away, and back at the next use. Spawn flag 1 starts one away; flag 8 keeps one as it
 //! is, so that using it only sets off what it targets. The flags are read from the maps, which set
-//! flag 1 on one of each pair of brushes that swap places; flag 8's meaning is assumed.
+//! flag 1 on one of each pair of brushes that swap places, and from the game's program.
 
 use super::world::World;
 use crate::games::Classes;
+use macroquad::prelude::Vec3;
 use std::collections::BTreeMap;
 
 const STARTS_AWAY: u32 = 1;
@@ -29,6 +30,17 @@ impl World {
             e.hidden = !there;
             self.collision_dirty = true;
         }
+    }
+    /// How far along a line an entity's brushes are first met, if they are.
+    pub fn met(&self, id: usize, from: Vec3, to: Vec3) -> Option<f32> {
+        let shape = self.ents.get(id)?.solid_shape()?;
+        Some(shape.trace(from, to, Vec3::ZERO).fraction).filter(|&far| far < 1.)
+    }
+    /// Where an entity sounds from: the middle of its brushes, if it is made of some.
+    pub fn sounds_from(&self, id: usize) -> Vec3 {
+        let Some(e) = self.ents.get(id) else { return Vec3::ZERO };
+        let middle = e.model.and_then(|m| self.model_bounds.get(m)).map_or(Vec3::ZERO, |(low, high)| (*low + *high) * 0.5);
+        e.origin + middle
     }
     /// What firing does to a toggled brush, whoever fires it.
     pub(super) fn use_toggled(&mut self, id: usize) {

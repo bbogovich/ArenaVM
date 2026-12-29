@@ -23,6 +23,7 @@ pub(super) fn capture(level: &Level, map: &str, camera: &Camera, flying: bool) -
     let doors = level.movers.doors.iter().map(|d| (d.position, d.state_code(), d.state_remaining(), d.locked, d.requested)).collect();
     let mut save = crate::arena::script::savestate::capture(&level.world, level.vm.as_ref(), map, feet, camera.yaw, camera.pitch, doors);
     save.door_settings = level.movers.doors.iter().map(|d| (d.wait, d.noise.clone())).collect();
+    save.door_moves = level.movers.doors.iter().map(|d| d.glide.map_or(d.moved, |g| g.to).to_array()).collect();
     save
 }
 
@@ -77,6 +78,9 @@ pub(super) fn restore(level: &mut Level, assets: &mut Assets, save: &crate::aren
         door.set_state(state.1, state.2);
         door.locked = state.3;
         door.requested = state.4;
+    }
+    for (door, moved) in level.movers.doors.iter_mut().zip(&save.door_moves) {
+        (door.moved, door.glide) = (Vec3::from_array(*moved), None);
     }
     for (door, (wait, noise)) in level.movers.doors.iter_mut().zip(&save.door_settings) {
         door.wait = *wait;

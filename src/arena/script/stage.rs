@@ -10,9 +10,19 @@ pub struct Stage {
     pub state: Option<Box<dyn std::any::Any>>,
     /// What has been set off since it last looked, in that order.
     pub fired: Vec<usize>,
+    /// The player pressed Use since it last looked.
+    pub pressed: bool,
+    /// What the machine counts the hits on, and how hard each was (`Ent::count_hits`).
+    pub struck: Vec<(usize, f32)>,
     /// The fixtures harmed since then, and whether that broke each.
     pub harmed: Vec<(usize, bool)>,
 }
+
+/// The key of a trigger's facing, as three numbers.
+pub const FACES: &str = "$faces";
+
+/// The key of a thing whose hits are the level scripts' to count.
+pub(in crate::arena::script) const STRUCK: &str = "$struck";
 
 impl Ent {
     pub fn target(&self) -> &str {
@@ -29,12 +39,27 @@ impl Ent {
             self.target = value.to_ascii_lowercase();
         }
     }
+    pub fn drop_key(&mut self, name: &str) {
+        self.keys.retain(|k, _| !k.eq_ignore_ascii_case(name));
+    }
     /// It goes off only one time more.
     pub fn only_once(&mut self) {
         self.once = true;
     }
     pub fn goes_once(&self) -> bool {
         self.once
+    }
+    /// Seconds between one going off and the next, for whoever stands in it.
+    pub fn repeats_every(&mut self, seconds: f32) {
+        self.delay = seconds;
+    }
+    /// Be something shots find, their hits put in `Stage::struck`, or with nothing no longer.
+    pub fn count_hits(&mut self, health: Option<f32>) {
+        self.durability = health;
+        match health {
+            Some(_) => self.keys.insert(STRUCK.into(), "1".into()),
+            None => self.keys.remove(STRUCK),
+        };
     }
 }
 

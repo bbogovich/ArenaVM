@@ -27,6 +27,14 @@ pub struct Door {
     pub max: Vec3,
     pub sound_move: Option<String>,
     pub sound_stop: Option<String>,
+    /// Heard for as long as it moves, in a game that has such a sound.
+    pub sound_loop: Option<String>,
+    /// Doors that share one open and close together, whether or not they touch.
+    pub team: Option<String>,
+    /// Where a script has taken it, from where the map put it.
+    pub moved: Vec3,
+    /// On its way there.
+    pub glide: Option<Glide>,
     /// What it sounds when someone uses it (`noise`, set by scripts: m3l1b's locked doors).
     pub noise: Option<String>,
     /// Opens when someone comes near. Otherwise it waits for a trigger, a script or the use key.
@@ -41,6 +49,15 @@ pub struct Door {
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
     pub collider: Collider,
+}
+
+/// A move a script has a door make, and how long of it is left.
+#[derive(Clone, Copy, Debug)]
+pub struct Glide {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub time: f32,
+    pub left: f32,
 }
 
 /// `spawnflags` bit on doors that open as someone approaches. Inferred: most doors have it,
@@ -136,10 +153,26 @@ impl Door {
         }
     }
     pub fn offset(&self) -> Vec3 {
-        self.direction * self.position
+        self.moved + self.direction * self.position
+    }
+    /// Taken somewhere by a script, shut, in some seconds or at once.
+    pub fn shift(&mut self, to: Vec3, seconds: f32) {
+        let from = self.offset();
+        (self.position, self.state, self.requested) = (0., State::Closed, false);
+        self.moved = if seconds > 0. { from } else { to };
+        self.glide = (seconds > 0.).then_some(Glide { from, to, time: seconds, left: seconds });
     }
     /// Advance one step. Returns the sound to start at this moment, if any.
     pub fn tick(&mut self, dt: f32, wanted: bool, blocked: bool) -> Option<&str> {
+        if let Some(glide) = &mut self.glide {
+            glide.left = (glide.left - dt).max(0.);
+            self.moved = glide.to.lerp(glide.from, glide.left / glide.time);
+            if glide.left > 0. {
+                return None;
+            }
+            self.glide = None;
+            return self.sound_stop.as_deref();
+        }
         match self.state {
             State::Closed => {
                 if wanted {
@@ -179,7 +212,7 @@ impl Door {
         None
     }
     pub fn moving(&self) -> bool {
-        matches!(self.state, State::Opening | State::Closing)
+        self.glide.is_some() || matches!(self.state, State::Opening | State::Closing)
     }
 }
 
@@ -228,6 +261,10 @@ impl Movers {
                         max,
                         sound_move: e.get("sound_move").cloned(),
                         sound_stop: e.get("sound_stop").cloned(),
+                        sound_loop: None,
+                        team: None,
+                        moved: Vec3::ZERO,
+                        glide: None,
                         auto: flags & DOOR_AUTO_OPEN != 0,
                         elsewhere: flags & DOOR_ELSEWHERE != 0,
                         locked: e.contains_key("lock"),
@@ -272,6 +309,9 @@ impl Movers {
     /// in turn. Often only one leaf of a doorway has a name for its panel to open (m7l2a).
     pub fn linked(&self, model: usize) -> Vec<usize> {
         let Some(first) = self.doors.iter().position(|d| d.model == model) else { return vec![] };
+        if let Some(team) = &self.doors[first].team {
+            return (0..self.doors.len()).filter(|&i| self.doors[i].team.as_ref() == Some(team)).collect();
+        }
         let mut found = vec![first];
         let mut next = 0;
         while next < found.len() {
@@ -282,7 +322,7 @@ impl Movers {
             }
             for (i, other) in self.doors.iter().enumerate() {
                 let touching = other.min.cmple(door.max + Vec3::ONE).all() && other.max.cmpge(door.min - Vec3::ONE).all();
-                if touching && !other.alone && !found.contains(&i) {
+                if touching && !other.alone && other.team.is_none() && !found.contains(&i) {
                     found.push(i);
                 }
             }
@@ -375,6 +415,10 @@ mod tests {
             max: Vec3::ONE,
             sound_move: Some("move".into()),
             sound_stop: Some("stop".into()),
+            sound_loop: None,
+            team: None,
+            moved: Vec3::ZERO,
+            glide: None,
             auto: true,
             elsewhere: false,
             locked: false,
@@ -477,6 +521,19 @@ mod tests {
         assert_eq!(d.state, State::Closing);
         d.tick(0.1, false, true);
         assert_eq!(d.state, State::Opening);
+    }
+    /// TC-2 (R-EF-004.C3): a script takes a door where it says, and it says when it gets there.
+    #[test]
+    fn a_script_moves_a_door() {
+        let mut d = door();
+        d.shift(vec3(0., 0., 20.), 1.);
+        assert!(d.moving());
+        assert_eq!(d.tick(0.5, true, false), None, "nothing opens it on the way");
+        assert_eq!((d.offset(), d.state), (vec3(0., 0., 10.), State::Closed));
+        assert_eq!(d.tick(0.6, false, false), Some("stop"));
+        assert_eq!((d.offset(), d.moving()), (vec3(0., 0., 20.), false));
+        d.shift(Vec3::ZERO, 0.);
+        assert_eq!(d.offset(), Vec3::ZERO);
     }
     #[test]
     fn a_negative_wait_stays_open() {
