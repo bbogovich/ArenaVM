@@ -18,13 +18,18 @@ up. Jump lets go and pushes the player back off the ladder.
 3. Jumping while on a ladder lets go for 0.4 s and gives a push of 120 back and 80 up.
 4. `Player::tick`: on a ladder in the air, horizontal speed is the wished speed (no drift);
    vertical speed is the climb speed; no gravity while held.
-5. Ladder volumes don't fire like other triggers (`World::tick` skips `trigger_ladder`).
+5. Since #45 a map's own brush can be a ladder too, where the game names the contents its ladders
+   have (`Rules::ladder_contents` in `src/collision.rs`; the first Elite Force's `common/ladder` is
+   0x80). Nothing about it is solid, so the map keeps its boxes apart (`World::ladders`), and
+   the game loop asks for either kind. Everything from step 2 on is the same.
+6. Ladder volumes don't fire like other triggers (`World::tick` skips `trigger_ladder`).
 
 ## Where
 
 | File | Symbols |
 |---|---|
 | `src/arena/script/world.rs` | `World::on_ladder` |
+| `src/collision.rs` | `Rules::ladder_contents`, `at_ladder`, `World::on_ladder` for a map's own brushes |
 | `src/arena/viewer/player.rs` | Ladder handling in `run`, `LADDER_SPEED`, `ladder_release` |
 | `src/movement.rs` | `Player::ladder`, ladder branches in `Player::tick` |
 | `src/arena/script/mod.rs` | `path_check` `climb` mode |
@@ -44,4 +49,5 @@ up. Jump lets go and pushes the player back off the ladder.
 | `ARENAVM_TRACE=volumes arenavm --data <discs> --arena-path-check "<map> x y z dx dy walk"` | Lists ladders, to pick a start |
 | `arenavm --data <discs> --arena-path-check "<map> x y z dx dy climb 3"` | "let go of the ladder at Z; two seconds later at Z" with the same height: held |
 | Unit test `a_ladder_is_found_only_when_the_body_is_against_it` (in `src/arena/script/acting/moving_tests.rs`) | Within reach yes; too far off or above the top no |
+| Unit test `a_maps_ladder_brush_is_climbed_only_in_a_game_that_names_its_contents` (in `src/collision.rs`) | A brush with those contents is climbed in that game and in no other |
 | `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | Both ladders climbed by `climb` steps in the real loop |
