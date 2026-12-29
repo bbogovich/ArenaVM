@@ -155,6 +155,14 @@ impl Machine {
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
     }
+    /// Someone sent off has got there, or won't: what waited for that is over.
+    pub fn arrived(&mut self, me: usize, now: f32) {
+        for task in self.runners.get_mut(&me).into_iter().flat_map(|r| r.tasks.values_mut()) {
+            if task.until > super::characters::UNTIL_THERE / 2. {
+                task.until = now;
+            }
+        }
+    }
     /// How many entities have commands left.
     pub fn running(&self) -> usize {
         self.runners.values().filter(|r| !r.frames.is_empty()).count()
@@ -396,7 +404,7 @@ impl Machine {
                         Value::Text(text) => *text = value.text(),
                         Value::Vector(vector) => *vector = value.vector().unwrap_or(*vector),
                     },
-                    None => act = Some(Act::Set { key: key.to_ascii_uppercase(), value }),
+                    None => act = Some(Act::Set { key: full_name(key), value }),
                 }
             }
             Op::Sound(channel, path) => act = Some(Act::Sound { channel: channel.clone(), path: self.value(host, me, path)?.text() }),
@@ -446,6 +454,29 @@ impl Machine {
             host.wrong(me, format!("{} calls itself without end", frame.script));
         }
     }
+}
+
+/// The one name a key is known by. Scripts may leave `SET_` off, and shorten a few further.
+pub fn full_name(key: &str) -> String {
+    let key = key.to_ascii_uppercase();
+    if key.starts_with("SET_") {
+        return key;
+    }
+    let name = match key.as_str() {
+        "BSTATE" | "BEHAVIORSTATE" => "BEHAVIOR_STATE",
+        "DEFAULTBSTATE" => "DEFAULT_BSTATE",
+        "TEMPBEHAVIOR" => "TEMP_BSTATE",
+        "DESIREDYAW" => "DYAW",
+        "DESIREDPITCH" => "DPITCH",
+        "CAMERAGROUP" => "CAMERA_GROUP",
+        "PLAYERWIDTH" => "PLAYER_WIDTH",
+        "PLAYERTEAM" => "PLAYER_TEAM",
+        "ENEMYTEAM" => "ENEMY_TEAM",
+        "COPYORIGIN" => "COPY_ORIGIN",
+        "LOOKTARGET" => "LOOK_TARGET",
+        name => name,
+    };
+    format!("SET_{name}")
 }
 
 #[cfg(test)]
@@ -513,6 +544,15 @@ mod tests {
         assert!(machine.start(&mut level, 0, "a"));
         go(&mut machine, &mut level, seconds);
         level
+    }
+    /// Scripts name many keys without their `SET_`.
+    #[test]
+    fn a_key_has_one_name_however_a_script_writes_it() {
+        for (short, full) in [("navgoal", "SET_NAVGOAL"), ("bState", "SET_BEHAVIOR_STATE"), ("desiredYaw", "SET_DYAW"), ("set_health", "SET_HEALTH"), ("anim_both", "SET_ANIM_BOTH")] {
+            assert_eq!(full_name(short), full);
+        }
+        let level = run(&[say(26, &["navgoal", "there"])], 0.5);
+        assert!(level.log[0].contains("SET_NAVGOAL"), "{:?}", level.log);
     }
     fn print(what: &str) -> super::super::ibi::made::Block {
         say(29, &[what])

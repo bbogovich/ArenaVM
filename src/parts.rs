@@ -186,6 +186,8 @@ pub struct Joint {
     pub tag: String,
     /// A turn of the part about the tag, as a head looks round.
     pub turn: Quat,
+    /// How far it is moved from the tag, along the tag's own axes.
+    pub offset: Vec3,
 }
 #[derive(Clone)]
 pub struct Part {
@@ -215,7 +217,7 @@ impl Assembly {
     pub fn attach(&mut self, parent: usize, tag: &str, mut part: Part) -> Result<usize> {
         let on = &self.parts.get(parent).context("No such part")?.model;
         ensure!(on.tags.iter().any(|t| t.eq_ignore_ascii_case(tag)), "{} has no tag {tag}", on.name);
-        part.joint = Some(Joint { parent, tag: tag.to_owned(), turn: Quat::IDENTITY });
+        part.joint = Some(Joint { parent, tag: tag.to_owned(), turn: Quat::IDENTITY, offset: Vec3::ZERO });
         self.parts.push(part);
         Ok(self.parts.len() - 1)
     }
@@ -228,7 +230,7 @@ impl Assembly {
                 Some(joint) => out.get(joint.parent).copied().flatten().and_then(|at| {
                     let parent = &self.parts[joint.parent];
                     let tag = parent.model.tag(&joint.tag, parent.pose)?;
-                    Some(Transform { rotation: (at.rotation * tag.rotation * joint.turn).normalize(), translation: at.point(tag.translation * parent.scale) })
+                    Some(Transform { rotation: (at.rotation * tag.rotation * joint.turn).normalize(), translation: at.point(tag.translation * parent.scale + tag.rotation * joint.offset) })
                 }),
             };
             out.push(place);
@@ -341,4 +343,4 @@ impl Model {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

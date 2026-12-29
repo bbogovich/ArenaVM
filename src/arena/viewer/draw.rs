@@ -86,6 +86,7 @@ impl Game {
         set_camera(&view);
         let movers = &self.level.movers;
         let mut transforms = self.level.world.transforms(&|model| movers.slide(model));
+        self.level.show_figures(&mut self.assets, &view);
         let hand = if scene_view.is_none() { self.level.show_hand(&mut self.assets, &view) } else { None };
         let in_hand = hand.is_some();
         hand.into_iter().for_each(|hand| super::hand::among(&mut transforms, hand));

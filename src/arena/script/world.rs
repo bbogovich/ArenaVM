@@ -123,6 +123,8 @@ pub struct Ent {
     pub(super) move_ended: Option<(f32, f32)>,
     pub(super) collider: Option<Collider>,
     pub actor: Option<Box<crate::arena::actors::Actor>>,
+    /// A character made of rigid parts.
+    pub figure: Option<Box<super::figures::Figure>>,
     pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
     pub(super) on_end: String,
     /// How see-through scripts have made it: now, and where it's heading.
@@ -871,6 +873,10 @@ impl World {
                 out.push((id, e.origin, e.rotation));
                 continue;
             }
+            if let Some(figure) = &e.figure {
+                out.push((id, super::figures::drawn_at(e, figure), e.rotation));
+                continue;
+            }
             let slide = e.model.map_or(Vec3::ZERO, door_offset);
             out.push((id, e.origin - e.rotation * e.start_origin + slide, e.rotation));
         }
@@ -931,7 +937,7 @@ impl World {
         if e.view_mode.as_ref().is_some_and(|m| m.as_str() != self.shown_view_mode() && !self.view_mode_defs.get(m).is_some_and(|d| d.shown_outside)) {
             return None;
         }
-        if e.actor.is_some() {
+        if e.actor.is_some() || e.figure.is_some() {
             return Some(PLACED_BASE + index);
         }
         match (e.model, e.map_index) {

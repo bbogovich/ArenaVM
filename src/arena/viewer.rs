@@ -7,6 +7,7 @@
 mod checks;
 mod draw;
 mod events;
+mod figures;
 mod hand;
 mod hud;
 mod input;

@@ -101,6 +101,8 @@ pub struct EntState {
     pub removed: bool,
     pub triggerable: bool,
     #[serde(default)]
+    pub figure: Option<Box<super::figures::State>>,
+    #[serde(default)]
     pub touches_triggers: bool,
     #[serde(default)]
     pub light: super::world::Lamp,
@@ -361,6 +363,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 pending: e.pending,
                 pending_speed: e.pending_speed,
                 follow: e.follow,
+                figure: e.figure.as_ref().map(|f| Box::new(f.state.clone())),
                 spin: e.spin,
                 platform: e.platform.clone(),
                 bound: e.bound,
@@ -598,6 +601,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.pending = state.pending;
         e.pending_speed = state.pending_speed;
         e.follow = state.follow;
+        e.figure = state.figure.as_deref().cloned().map(super::figures::Figure::new);
         e.spin = state.spin;
         // A save from before platforms moved has it at rest, as its map gives it.
         if state.platform.is_some() {

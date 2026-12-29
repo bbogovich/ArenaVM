@@ -723,6 +723,14 @@ pub fn tokens(s: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// The entities of an `IBSP` 46 map alone, for a check that reads many maps.
+pub fn entities_of(data: &[u8]) -> Result<Vec<BTreeMap<String, String>>> {
+    let word = |at: usize| Some(u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?) as usize);
+    let (start, len) = (word(8).context("Map cut short")?, word(12).context("Map cut short")?);
+    let text = data.get(start..start.saturating_add(len)).context("Entities outside the map")?;
+    parse_entities(String::from_utf8_lossy(text).trim_end_matches('\0'))
+}
+
 fn parse_entities(s: &str) -> Result<Vec<BTreeMap<String, String>>> {
     let t = tokens(s)?;
     let mut i = 0;

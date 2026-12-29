@@ -6,7 +6,7 @@
 //! its maps; what that left open is marked assumed.
 use super::characters::{self, undone};
 use super::ibi::{self, path_of, Op, Script};
-use super::icarus::{Act, Host, Machine, Value};
+use super::icarus::{full_name, Act, Host, Machine, Value};
 use crate::arena::script::fixtures::Version;
 use crate::arena::script::world::{sound_length, sound_path, World};
 use crate::assets::Assets;
@@ -15,12 +15,19 @@ use macroquad::prelude::{vec3, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
-
+mod bringing;
 mod camera;
 mod flight;
 use camera::{Camera, Glide};
 
-pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check: ibi::census };
+pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check };
+
+fn check(assets: &mut Assets) -> anyhow::Result<()> {
+    let people = super::people::census(assets)?;
+    // Last, where the checks look for it.
+    println!("{}; {people}", ibi::census(assets)?);
+    Ok(())
+}
 
 /// The class a trigger worked with the use key is given: in the maps that is only a flag.
 pub const USED_TRIGGER: &str = "trigger_button";
@@ -42,8 +49,11 @@ struct Kept {
     later: Vec<(f32, Later)>,
     /// When something set off again and again next answers.
     ready: BTreeMap<usize, f32>,
-    /// Characters whose spawn script has run.
+    /// Characters who have come.
     spawned: BTreeSet<usize>,
+    /// Those on their way somewhere.
+    #[serde(default)]
+    walking: BTreeSet<usize>,
     camera: Camera,
     /// Things a recorded flight is played on.
     #[serde(default)]
@@ -62,6 +72,8 @@ enum Later {
     Targets(usize),
     /// A script starts on an entity.
     Script(usize, String),
+    /// A character comes.
+    Character(usize),
 }
 
 #[derive(Default)]
@@ -74,6 +86,7 @@ struct Level {
     /// Entities by the names scripts call them.
     names: BTreeMap<String, Vec<usize>>,
     said: BTreeSet<String>,
+    cast: super::people::Cast,
 }
 
 /// The level the machine runs in.
@@ -112,7 +125,7 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     names
 }
 
-fn start(world: &mut World, _: &mut Assets) {
+fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
     for id in 0..world.ents.len() {
         let class = world.ents[id].class.to_ascii_lowercase();
@@ -144,12 +157,10 @@ fn start(world: &mut World, _: &mut Assets) {
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
         }
-        if let Some(script) = named(world, id, "spawnscript") {
-            // A character with a name comes when it is called.
-            if !characters::is(world, id) || world.ents[id].name.is_empty() {
-                level.kept.spawned.insert(id);
-                level.kept.later.push((0., Later::Script(id, script)));
-            }
+        if characters::is(world, id) {
+            bringing::first(world, assets, &mut level, id);
+        } else if let Some(script) = named(world, id, "spawnscript") {
+            level.kept.later.push((0., Later::Script(id, script)));
         }
     }
     world.stage.state = Some(Box::new(level));
@@ -168,7 +179,12 @@ fn restore(world: &mut World, state: &serde_json::Value) {
         Ok(mut kept) => {
             (world.stage.fired, world.stage.harmed) = (std::mem::take(&mut kept.fired), std::mem::take(&mut kept.harmed));
             world.frozen |= kept.locked;
-            let level = Level { kept, names: names(world), ..Level::default() };
+            let mut names = names(world);
+            // Those who came are called before where they came from, as when they did.
+            for called in names.values_mut() {
+                called.sort_by_key(|id| !kept.spawned.contains(id));
+            }
+            let level = Level { kept, names, ..Level::default() };
             world.stage.state = Some(Box::new(level));
         }
         Err(error) => eprintln!("the save's level scripts can't be read: {error}"),
@@ -215,8 +231,10 @@ impl Scene<'_> {
             match what {
                 Later::Targets(id) => self.world.fire_plainly(id),
                 Later::Script(id, name) => self.start(machine, id, &name),
+                Later::Character(id) => self.bring(machine, id),
             }
         }
+        self.look_after(machine);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
         }
@@ -348,10 +366,11 @@ impl Scene<'_> {
             }
             return;
         }
-        if characters::is(self.world, id) && self.level.kept.spawned.insert(id) {
-            characters::act(self.world, id, "spawn", &Value::Number(0.));
-            if let Some(script) = named(self.world, id, "spawnscript") {
-                self.start(machine, id, &script);
+        if self.to_come(id) {
+            if delay > 0. {
+                self.level.kept.later.push((self.world.time + delay, Later::Character(id)));
+            } else {
+                self.bring(machine, id);
             }
             return;
         }
@@ -456,6 +475,12 @@ impl Scene<'_> {
             // The shared doors keep their own place.
             undone(self.world, "a door moved by a script".into());
         } else {
+            if let Some(figure) = &mut self.world.ents[id].figure {
+                figure.state.turning = None;
+                if to.is_some() {
+                    figure.state.walk = None;
+                }
+            }
             self.world.send(id, to, angles, seconds);
         }
         self.world.time + seconds.max(0.)
@@ -503,7 +528,13 @@ impl Scene<'_> {
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
                 self.world.ents[me].put_key(&key["SET_".len()..].to_ascii_lowercase(), &text);
             }
-            _ if characters::is(self.world, me) => return now + characters::act(self.world, me, key, &value),
+            _ if characters::is(self.world, me) => {
+                let seconds = characters::act(self.world, me, key, &value);
+                if seconds >= characters::UNTIL_THERE {
+                    self.level.kept.walking.insert(me);
+                }
+                return now + seconds;
+            }
             _ => undone(self.world, format!("set {key}")),
         }
         now
@@ -569,7 +600,7 @@ impl Host for Scene<'_> {
         Some(if angles { facing(self.world, tag) } else { self.world.ents[tag].origin })
     }
     fn get(&mut self, me: usize, name: &str) -> Option<Value> {
-        let name = name.to_ascii_uppercase();
+        let name = full_name(name);
         let player = me == self.world.player;
         match name.as_str() {
             "SET_HEALTH" if player => Some(Value::Number(self.world.player_health)),
@@ -652,7 +683,7 @@ mod tests {
         pub assets: Assets,
         pub feet: Vec3,
     }
-    fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)]) -> Assets {
+    fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)], texts: &[(&str, &str)]) -> Assets {
         use std::io::Write;
         let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -663,6 +694,7 @@ mod tests {
         line.extend(200u32.to_le_bytes());
         line.extend([128u8; 200]);
         let files = scripts.iter().map(|(name, blocks)| (path_of(name), bytes(blocks))).chain([("sound/voice/line.wav".to_owned(), line), ("real_scripts/made/fly.rof".to_owned(), flight::made())]);
+        let files = files.chain(texts.iter().map(|(name, text)| (name.to_string(), text.as_bytes().to_vec())));
         for (path, data) in files {
             pack.start_file(path, zip::write::FileOptions::default()).unwrap();
             pack.write_all(&data).unwrap();
@@ -679,7 +711,10 @@ mod tests {
     }
     impl Play {
         pub fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
-            let mut play = Self { world: world(entities), assets: folder(name, scripts), feet: vec3(1000., 0., 0.) };
+            Self::with(name, entities, scripts, &[])
+        }
+        pub fn with(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)], texts: &[(&str, &str)]) -> Self {
+            let mut play = Self { world: world(entities), assets: folder(name, scripts, texts), feet: vec3(1000., 0., 0.) };
             start(&mut play.world, &mut play.assets);
             play
         }
@@ -687,6 +722,7 @@ mod tests {
             for _ in 0..(seconds * 20.).round() as usize {
                 tick(&mut self.world, &mut self.assets, 0.05);
                 self.world.tick(0.05, self.feet, false);
+                crate::arena::script::figures::tick(&mut self.world, None, 0.05);
             }
         }
         pub fn find(&self, name: &str) -> usize {
@@ -863,5 +899,50 @@ mod tests {
             play.go(0.5);
             assert!(!play.world.frozen);
         }
+    }
+
+    /// TC-2 (R-EF-006.C1, C2, C3): who has no name is there from the start as the list has them; who
+    /// has one comes when called, as often as told, and goes where the script sends them.
+    #[test]
+    fn characters_come_when_they_are_called() {
+        let list = "MadeUp\n{\n height 60\n playerteam TEAM_A\n}\n";
+        let entities = [
+            START,
+            RUNNER,
+            &[("classname", "NPC_Kind"), ("npc_type", "madeup"), ("origin", "300 0 24"), ("angle", "90"), ("health", "7")][..],
+            &[("classname", "NPC_Kind"), ("npc_type", "madeup"), ("origin", "300 99 24"), ("spawnflags", "512")],
+            &[("classname", "NPC_Kind"), ("npc_type", "madeup"), ("origin", "-200 0 24"), ("targetname", "call"), ("npc_targetname", "ann"), ("count", "2"), ("spawnscript", "b")],
+            &[("classname", "waypoint"), ("targetname", "there"), ("origin", "-200 200 24")],
+        ];
+        let sent = vec![affect("ann", 56.), say(41, &["go"]), say(26, &["navgoal", "there"]), end(), say(42, &["go"]), say(23, &["go"]), say(29, &["there"]), end()];
+        let scripts = [("a", vec![say(30, &["call"]), wait(200.), sent[0].clone()].into_iter().chain(sent[1..].iter().cloned()).collect()), ("b", vec![say(26, &["SET_HEALTH", "55"])])];
+        let mut play = Play::with("called", &entities, &scripts, &[("ext_data/npcs.cfg", list)]);
+        let people = |world: &World| world.ents.iter().enumerate().filter(|(_, e)| e.figure.is_some() && !e.removed).map(|(id, _)| id).collect::<Vec<_>>();
+        let there = people(&play.world);
+        assert_eq!(there.len(), 1, "one waits to be called, and one is for another skill");
+        let e = &play.world.ents[there[0]];
+        let state = &e.figure.as_ref().unwrap().state;
+        assert_eq!((state.health, state.height, state.team.as_str()), (7., 60., "TEAM_A"));
+        assert!((e.rotation * Vec3::X).y > 0.99);
+        play.go(1.);
+        let ann = play.find("ann");
+        assert_eq!(people(&play.world).len(), 2);
+        assert_eq!(play.world.ents[ann].figure.as_ref().unwrap().state.health, 55.);
+        assert!(play.world.ents[ann].origin.y > 50. && play.world.centerprint.is_none(), "on the way");
+        play.go(1.5);
+        assert!(play.world.ents[ann].origin.y > 190. && play.world.centerprint.is_some());
+        // A saved game keeps her, and still calls her before where she came from.
+        let kept = serde_json::to_string(&savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
+        let mut back = Play::with("called-back", &entities, &scripts, &[("ext_data/npcs.cfg", list)]);
+        savestate::apply(&serde_json::from_str(&kept).unwrap(), &mut back.world, None, &mut back.assets);
+        back.go(0.1);
+        assert_eq!(people(&back.world).len(), 2);
+        assert_eq!(back.world.ents[ann].origin, play.world.ents[ann].origin);
+        assert_eq!(back.world.stage.state.as_ref().and_then(|s| s.downcast_ref::<Level>()).unwrap().names["ann"][0], ann);
+        for _ in 0..2 {
+            play.world.fire_named("call", None);
+            play.go(0.1);
+        }
+        assert_eq!(people(&play.world).len(), 3, "two come and no more");
     }
 }

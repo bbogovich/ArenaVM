@@ -16,11 +16,12 @@ a playable campaign is planned for Phase 9
 | Footing | The player stands where the map begins and walks on all 104 | `--arena-walk-check` (in the gate, which fails below 104), 2026-12-28 |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
-| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters are not placed yet | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
+| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
 | Things that stop, break or are used | Placed models with a box stop the player and shots; those that can break or be used do, and show the version the data has ([below](#placed-models)) | Unit tests; `breakables.drive` in `scripts/drives/ef/`; captures |
 | Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
-| Level scripts | All 1,918 read and run; what they ask of characters is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
+| Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them; they don't fight ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of six levels, 2026-12-29 |
+| Level scripts | All 1,918 read and run; what they ask that isn't done is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |
 
 ## Where a map begins
@@ -245,6 +246,8 @@ without running it, and from its maps):
 
 - `spawnscript` runs as the level begins, or for a character with a name when it is first used; `usescript` whenever it is used. `script_targetname`
   and `npc_targetname` are the names scripts call entities by, before `targetname`.
+- `set` knows many keys with and without `SET_`, and some by a shorter name: `navgoal` is `SET_NAVGOAL`, `bState` is
+  `SET_BEHAVIOR_STATE`, `desiredYaw` is `SET_DYAW` (`icarus::full_name`).
 - `target_scriptrunner` runs its `usescript` as many times as `count` says (once unless told, -1 for ever), no sooner than `wait`
   seconds after the last, `delay` seconds late; on whoever set it off with spawn flag 1.
 - `trigger_multiple` and `trigger_once`: flag 4 needs the use key; flag 128 is off until a `target_activate` (**assumed**).
@@ -252,13 +255,35 @@ without running it, and from its maps):
 - `target_level_change` goes to `mapname`, at the start named `target`.
 - Spawn flags 256, 512 and 1024 leave an entity out on easy, medium and hard. Medium is **assumed** throughout.
 
-Characters come later. Until then a walk to a place, and a pose held for a time, count as one second (**assumed**) and everything else
-asked of a character as over at once, so a script never hangs on one; the first of each kind is printed. Characters' lines are heard, and scripts
-wait for them as long as they last. `ARENAVM_TRACE_SCRIPTS=1` prints each command as it runs.
+What scripts ask of [characters](#characters) that isn't done counts as over at once, so a script never hangs on it; the first of each
+kind is printed. Characters' lines are heard, and scripts wait for them as long as they last. `ARENAVM_TRACE_SCRIPTS=1` prints each
+command as it runs.
 
-Not done yet, each printed once when a script asks for it: doors moved by a script, a camera
-led along a path or kept at a distance from what it follows, objectives and mission text, text looked up
+Not done yet, each printed once when a script asks for it: doors moved by a script, objectives and mission text, text looked up
 by a key, timescale, films, music tracks, sound sets, and a delay counter's second target.
+
+## Characters
+
+`ext_data/NPCs.cfg` and the `*.npc` files beside it list the kinds: models and skins of legs, torso and head, what hangs on
+them (`boltons.cfg`), size, speeds and sides. The clips are in the `animation.cfg` of the legs' folder. Read from the game's program
+without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
+
+- An entity's class names a kind, or several to pick from; `npc_type` names another, except for those who are always
+  themselves (Kim, the Doctor and so on).
+- No list gives health. It is the entity's `health`, or by class: a borg 30 to 45, a parasite or head robot 25, a stasis creature 40
+  (60 for the shooting kind), species 8472 50, a harvester 60, a war robot 300 (the boss 1,500), the hirogen alpha 8, the
+  Vohrsoth 10,000, anyone else 100.
+- What the lists leave out: scale 100, Munro's head, a hazard suit, walking 150 and running 300 units a second.
+- One without a name is there from the start. One with a name brings another like it each time it is set off, called by its
+  `npc_targetname`: `count` times (once unless told, -1 for ever), `delay` seconds later. If someone stands there it tries again
+  every `wait` seconds (0.5); a negative `wait` fires `target3` and gives up.
+- Spawn flag 64 makes one not solid, 128 leaves it where it is in the air.
+
+**Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
+put where it was going.
+
+Not done yet: fighting and senses, weapons in hands, looking at something, crouching, the beam they arrive in (flag 32 leaves
+it out), waiting to come until unseen (2048), and answering the use key.
 
 ## Its app
 

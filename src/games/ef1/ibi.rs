@@ -317,7 +317,7 @@ pub fn path_of(name: &str) -> String {
 
 /// Read every script and count what they use, for `--arena-level-script-check`: an error when one
 /// can't be read whole.
-pub fn census(assets: &mut Assets) -> Result<()> {
+pub fn census(assets: &mut Assets) -> Result<String> {
     let names: Vec<String> = assets.names().filter(|n| n.starts_with("real_scripts/") && n.ends_with(".ibi")).map(str::to_owned).collect();
     let (mut commands, mut keys) = (BTreeMap::<String, usize>::new(), BTreeMap::<String, usize>::new());
     let (mut read, mut failed) = (0, Vec::new());
@@ -355,10 +355,8 @@ pub fn census(assets: &mut Assets) -> Result<()> {
     for line in &failed {
         println!("  {line}");
     }
-    // Last, where the checks look for it.
-    println!("{read} of {} level scripts read whole, {} commands", names.len(), commands.values().sum::<usize>());
     ensure!(failed.is_empty() && read > 0, "{} level scripts can't be read", failed.len());
-    Ok(())
+    Ok(format!("{read} of {} level scripts read whole, {} commands", names.len(), commands.values().sum::<usize>()))
 }
 
 /// Made-up scripts for tests.
