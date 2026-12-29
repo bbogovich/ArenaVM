@@ -26,7 +26,7 @@
 //! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
-//! | `skip` | Skip the scene, as Esc does, once its script has given a `skipthread` (waits up to 60 s) |
+//! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
 //! | `level name` | Wait until that level has loaded (at most 300 s). Reached early, the steps before it are passed over |
 //! | `report [n]` | Print the debug dump's first n lines (12) |
@@ -593,7 +593,7 @@ impl Drive {
                 there || over
             }
             Step::Skip => {
-                if !seen.world.skip_thread.is_empty() && (seen.world.cinematic || seen.world.frozen) {
+                if seen.world.can_skip() {
                     out.skip = true;
                     true
                 } else if self.elapsed > 60. {
