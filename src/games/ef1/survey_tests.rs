@@ -47,8 +47,66 @@ fn collect(world: &World, found: &mut Found) {
     }
 }
 
-fn survey(assets: &mut Assets, name: &str, seed: u64, (saves, apart): (Option<f32>, f32), out: &mut impl Write) {
-    macroquad::rand::srand(seed);
+/// The dice of one step, the same whatever came before it.
+fn throw(seed: u64, nth: u64) {
+    macroquad::rand::srand((seed << 32 | nth).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    macroquad::rand::rand();
+}
+
+/// The level read back from a save of it as it is now.
+fn read_back(world: &World, assets: &mut Assets, map: &Bsp, name: &str, feet: Vec3) -> World {
+    let save = serde_json::to_string(&savestate::capture(world, None, name, feet, 0., 0., Vec::new())).unwrap();
+    let (mut fresh, _) = start_level(assets, map, name);
+    savestate::apply(&serde_json::from_str(&save).unwrap(), &mut fresh, None, assets);
+    fresh
+}
+
+fn step(world: &mut World, assets: &mut Assets, solid: Option<&crate::collision::World>, feet: Vec3) {
+    for unseen in world.watched.values_mut() {
+        *unseen = false;
+    }
+    tick(world, assets, STEP);
+    world.tick(STEP, feet, false);
+    acting::tick(world, assets, solid, feet, STEP);
+    world.new_bodies.clear();
+    world.new_props.clear();
+    world.events.clear();
+    world.collision_dirty = false;
+    world.next_level = None;
+    world.stage.film = None;
+    world.player_health = 100.;
+}
+
+/// What a level and the same read back do differently, from one save to the next.
+struct Twin {
+    world: World,
+    since: f32,
+    ran: [Found; 2],
+}
+impl Twin {
+    fn tell(self, name: &str, world: &World, out: &mut impl Write) {
+        let [was, now] = &self.ran;
+        let mut told = Vec::new();
+        for (what, a, b) in [("LOST", was, now), ("NEW", now, was)] {
+            for ((path, at), one) in a {
+                let other = b.get(&(path.clone(), *at));
+                if other.is_none_or(|o| o.0 < one.0 || what == "LOST" && (o.1 - one.1).abs() > 0.5) {
+                    told.push((one.1, format!("{what}\t{path}\t{at}\t{}x@{:.2}\t{}\t{}", one.0, one.1, other.map_or("never".into(), |o| format!("{}x@{:.2}", o.0, o.1)), one.3)));
+                }
+            }
+        }
+        told.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, line) in &told {
+            writeln!(out, "{name}\t{:.2}\t{line}", self.since).unwrap();
+        }
+        for line in savestate::differences((world, None), (&self.world, None)).unwrap() {
+            writeln!(out, "{name}\t{:.2}\tSTATE\t{line}", self.since).unwrap();
+        }
+    }
+}
+
+fn survey(assets: &mut Assets, name: &str, seed: u64, (saves, apart, twins): (Option<f32>, f32, Option<f32>), out: &mut impl Write) {
+    throw(seed, 0);
     RUN.with(|run| run.borrow_mut().clear());
     let map = Bsp::parse(&assets.read(&format!("maps/{name}.bsp")).unwrap()).unwrap();
     let (mut world, _) = start_level(assets, &map, name);
@@ -59,34 +117,43 @@ fn survey(assets: &mut Assets, name: &str, seed: u64, (saves, apart): (Option<f3
         .collect();
     let (mut next, mut found) = (0, Found::new());
     let end = 5. + apart * triggers.len() as f32 + AFTER;
-    let mut saved = saves;
+    let (mut saved, mut twinned) = (saves, twins);
+    let (mut nth, mut twin) = (0, None::<Twin>);
     while world.time < end {
-        if world.time >= 5. + apart * next as f32 && next < triggers.len() {
-            let player = world.player;
-            world.set_off_by(triggers[next], player);
-            next += 1;
-        }
+        nth += 1;
         if saved.is_some_and(|at| world.time >= at) {
             saved = saves.map(|every| world.time + every);
             collect(&world, &mut found);
-            let save = serde_json::to_string(&savestate::capture(&world, None, name, feet, 0., 0., Vec::new())).unwrap();
-            let (mut fresh, _) = start_level(assets, &map, name);
-            savestate::apply(&serde_json::from_str(&save).unwrap(), &mut fresh, None, assets);
-            world = fresh;
+            throw(seed, 0);
+            world = read_back(&world, assets, &map, name, feet);
         }
-        for unseen in world.watched.values_mut() {
-            *unseen = false;
+        if twinned.is_some_and(|at| world.time >= at) {
+            twinned = twins.map(|every| world.time + every);
+            if let Some(twin) = twin.take() {
+                twin.tell(name, &world, out);
+            }
+            throw(seed, 0);
+            twin = Some(Twin { world: read_back(&world, assets, &map, name, feet), since: world.time, ran: Default::default() });
         }
-        tick(&mut world, assets, STEP);
-        world.tick(STEP, feet, false);
-        acting::tick(&mut world, assets, solid.as_ref(), feet, STEP);
-        world.new_bodies.clear();
-        world.new_props.clear();
-        world.events.clear();
-        world.collision_dirty = false;
-        world.next_level = None;
-        world.stage.film = None;
-        world.player_health = 100.;
+        let due = triggers.get(next).copied().filter(|_| world.time >= 5. + apart * next as f32);
+        next += due.is_some() as usize;
+        let mut play = |world: &mut World| {
+            throw(seed, nth);
+            if let Some(trigger) = due {
+                world.set_off_by(trigger, world.player);
+            }
+            step(world, assets, solid.as_ref(), feet);
+        };
+        play(&mut world);
+        if let Some(twin) = &mut twin {
+            collect(&world, &mut twin.ran[0]);
+            play(&mut twin.world);
+            collect(&twin.world, &mut twin.ran[1]);
+        }
+    }
+    if let Some(twin) = twin.take() {
+        twin.tell(name, &world, out);
+        return;
     }
     collect(&world, &mut found);
     for ((path, at), (count, first, last, op)) in &found {
@@ -112,11 +179,12 @@ fn survey_of_scripts() {
     let wanted = var("ARENAVM_SURVEY_MAPS");
     let seed = var("ARENAVM_SURVEY_SEED").and_then(|s| s.parse().ok()).unwrap_or(1);
     let saves = var("ARENAVM_SURVEY_SAVES").and_then(|s| s.parse().ok());
+    let twins = var("ARENAVM_SURVEY_TWINS").and_then(|s| s.parse().ok());
     let apart = var("ARENAVM_SURVEY_APART").and_then(|s| s.parse().ok()).unwrap_or(APART);
     for name in crate::arena::maps(&assets) {
         if wanted.as_ref().is_none_or(|w| w.split(',').any(|w| w.eq_ignore_ascii_case(&name))) {
             let began = std::time::Instant::now();
-            survey(&mut assets, &name, seed, (saves, apart), &mut out);
+            survey(&mut assets, &name, seed, (saves, apart, twins), &mut out);
             eprintln!("{name} {:.0} s", began.elapsed().as_secs_f32());
         }
     }
