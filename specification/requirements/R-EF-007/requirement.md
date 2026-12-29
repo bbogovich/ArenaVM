@@ -2,13 +2,15 @@
 id: R-EF-007
 title: Elite Force's player is equipped
 status: active
-version: 0.10.8
-rev: 2
+version: pending
+rev: 3
 page: HOME
 slot: requirements
 order: 100
-hash: b4636a778502
+hash: 99b012bdd03c
 source: [F-EF-2]
+design: [SCR-EF-01.E8]
+reverse_engineered: true
 requires: [R-EF-003, R-EF-005]
 ---
 
@@ -20,4 +22,11 @@ C5: The consoles that give health and energy MUST work with Use, a little at a t
 C6: A map opened from the list MUST give the player what the campaign would by then, or a set written down as assumed.
 C7: What has been taken and what a console has left MUST be kept in a saved game.
 C8: A weapon with nothing to fire MUST say so with its sound and give way to one that can.
+C9: The photon burst's second shot MUST look for a living character ahead of it, turn toward the one
+  it finds, and go on unguided once that one is dead.
+C10: `+zoom` held MUST close the view in to no nearer than 5 degrees under the game's scope, released
+  MUST keep the view as close as it came, and pressed again MUST leave it.
+C11: A console that has nothing left MUST show its used-up model, where the game has one.
+C12: A level script's `SET_ARMOR` and `SET_WEAPON` MUST set the player's armour and the weapon in
+  their hands.
 V1: The player can't fire, or runs out with nothing to restock from where the map has it.

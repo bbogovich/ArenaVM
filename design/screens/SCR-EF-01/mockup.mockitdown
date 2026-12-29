@@ -1,6 +1,14 @@
 // Elite Force's display in play; the game's own pictures stand where the bars and figures are
 VStack(spacing: 14) {
   Text("(the view)")
+  HStack {
+    VStack { Text("|"); Text("- |"); Text("|") }
+    Spacer()
+    Text("(scope: dark rim)")
+    Spacer()
+    VStack(alignment: .trailing) { Text("34881"); Text("| -"); Text("|") }
+  }
+  .id("E8")
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
