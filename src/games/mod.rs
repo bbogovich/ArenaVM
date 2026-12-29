@@ -249,10 +249,13 @@ pub struct Classes {
     pub secret_items: &'static [&'static str],
     /// The armour that makes its wearer guard himself.
     pub shield_armor: Option<&'static str>,
+    /// Where a teleporter's destination says where a body's origin goes and which way it faces:
+    /// how far that is above the feet.
+    pub teleport_origin: Option<f32>,
 }
 
 impl Classes {
-    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], toggled: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None };
+    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], toggled: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None, teleport_origin: None };
 }
 
 /// Animation names. Where several are listed, the first a body has is played. Pairs are for a

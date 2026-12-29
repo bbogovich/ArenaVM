@@ -76,9 +76,11 @@ pub struct Rules {
     pub accelerator_class: Option<&'static str>,
     /// The contents of a brush that can be climbed, where ladders are brushes of the map.
     pub ladder_contents: i32,
+    /// A ladder is climbed only while the middle of the body is in its volume, not beside it.
+    pub ladders_by_middle: bool,
 }
 impl Rules {
-    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false, rope_class: None, accelerator_class: None, ladder_contents: 0 };
+    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false, rope_class: None, accelerator_class: None, ladder_contents: 0, ladders_by_middle: false };
     /// How much nearer to a face a move may come and still pass along it.
     fn graze(&self) -> f32 {
         if self.grazing_stops { 0. } else { 1e-3 }
@@ -90,8 +92,14 @@ impl Rules {
 }
 /// Whether a body with these feet is against a ladder's volume.
 pub fn at_ladder(min: Vec3, max: Vec3, feet: Vec3, height: f32) -> bool {
+    within_ladder(min, max, feet, height, ladder_reach(rules(), crate::games::active().half_width))
+}
+/// How far beside a ladder's volume the middle of a body can be and still climb it.
+fn ladder_reach(rules: &Rules, half_width: f32) -> f32 {
     // A little beyond the body: its rungs may stand out in front of the volume.
-    let near = crate::games::active().half_width + 5.;
+    if rules.ladders_by_middle { 0. } else { half_width + 5. }
+}
+fn within_ladder(min: Vec3, max: Vec3, feet: Vec3, height: f32, near: f32) -> bool {
     feet.x >= min.x - near && feet.x <= max.x + near && feet.y >= min.y - near && feet.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
 }
 /// The running game's.
@@ -1954,6 +1962,19 @@ mod tests {
         assert!(!world.on_ladder(vec3(-60., 20., 0.), 56.), "too far off");
         assert!(!world.on_ladder(vec3(-15., 20., 301.), 56.), "above its top");
         assert!(!World::from_bsp_by(&map, &Rules::NONE).unwrap().on_ladder(vec3(-15., 20., 0.), 56.), "another game");
+    }
+    // TC-4 (R-EF-009.C7)
+    #[test]
+    fn beside_a_ladder_is_on_it_only_where_the_game_says_so() {
+        static MIDDLE: Rules = Rules { ladders_by_middle: true, ..Rules::NONE };
+        let (min, max) = (vec3(-1740., 2704., -16.), vec3(-1698., 2746., 176.));
+        let on = |rules: &Rules, feet| within_ladder(min, max, feet, 40., ladder_reach(rules, 12.));
+        // On the ledge beside its top, going into a crawlway.
+        assert!(!on(&MIDDLE, vec3(-1686., 2756., 156.)));
+        assert!(on(&Rules::NONE, vec3(-1686., 2756., 156.)));
+        // Climbing it.
+        assert!(on(&MIDDLE, vec3(-1704., 2725., 60.)));
+        assert!(!on(&MIDDLE, vec3(-1704., 2725., 177.)));
     }
     #[test]
     fn patch_triangle_has_both_sides_and_bounds() {

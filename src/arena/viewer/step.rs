@@ -2,6 +2,7 @@
 use crate::arena::approach::Visitor;
 use crate::arena::movers::State;
 use crate::arena::script::riding;
+use crate::arena::teleports;
 use super::level::{apply_collision, dress_new_bodies};
 use super::{Frame, Game, Lean};
 use crate::arena::drive::Controls;
@@ -362,15 +363,13 @@ impl Game {
     /// The map's own teleporters and level exits.
     pub(super) fn touch_triggers(&mut self, body: Option<Vec3>) {
         if let Some(feet) = body {
-            if let Some((_, _, destination)) = self.level
-                .movers
-                .teleports
-                .iter()
-                .find(|(min, max, _)| near(feet + Vec3::Z * 28., *min, *max, 0.))
-            {
+            if let Some((to, yaw)) = teleports::taken(&self.level.movers.teleports, &self.level.world, feet) {
                 if let Some(player) = &mut self.level.player {
-                    player.feet = *destination + Vec3::Z;
+                    player.feet = to;
                     player.velocity = Vec3::ZERO;
+                }
+                if let Some(yaw) = yaw {
+                    self.level.world.player_turn = Some((0., yaw));
                 }
             }
             let exit = self.level

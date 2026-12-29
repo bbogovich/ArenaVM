@@ -44,11 +44,13 @@ pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::p
 
 /// Its ladders are brushes of the map with these contents, not entities (read from the maps:
 /// the shader `common/ladder` and no other has the bit).
-const COLLISION: crate::collision::Rules = crate::collision::Rules { ladder_contents: 0x80, ..crate::collision::Rules::NONE };
+/// The middle of the body has to be in the ladder's brush, at the feet and half the eye's height
+/// (efgamex86.dll `0x20013100`).
+const COLLISION: crate::collision::Rules = crate::collision::Rules { ladder_contents: 0x80, ladders_by_middle: true, ..crate::collision::Rules::NONE };
 
 /// A `func_usable` and a `func_wall` are brushes that are there or not (`efgamex86.dll`
 /// `0x200825a0`, `0x2006ff70`: flag 1 starts one away and a use turns it over), and some triggers wait to be used.
-const CLASSES: Classes = Classes { toggled: &["func_usable", "func_wall"], used: &[level::USED_TRIGGER], ..Classes::NONE };
+const CLASSES: Classes = Classes { toggled: &["func_usable", "func_wall"], used: &[level::USED_TRIGGER], teleport_origin: Some(level::ORIGIN_ABOVE_FEET), ..Classes::NONE };
 
 /// The models that stand in its maps.
 const DRAWING: Drawing = Drawing { placements: Some(placed::load), ..Drawing::NONE };

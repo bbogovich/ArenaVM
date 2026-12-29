@@ -239,7 +239,7 @@ impl Door {
 
 pub struct Movers {
     pub doors: Vec<Door>,
-    pub teleports: Vec<(Vec3, Vec3, Vec3)>,
+    pub teleports: Vec<super::teleports::Teleport>,
     pub level_exits: Vec<(Vec3, Vec3, String)>,
 }
 
@@ -304,16 +304,7 @@ impl Movers {
                     }
                 }
                 "trigger_teleport" => {
-                    let destination = e
-                        .get("target")
-                        .and_then(|target| {
-                            map.entities.iter().find(|d| d.get("targetname") == Some(target))
-                        })
-                        .and_then(|d| d.get("origin"))
-                        .and_then(|o| crate::bsp::vector(o));
-                    if let Some(destination) = destination {
-                        result.teleports.push((min, max, destination));
-                    }
+                    result.teleports.extend(super::teleports::Teleport::read(&map.entities, e, index, (min, max)));
                 }
                 _ => {}
             }

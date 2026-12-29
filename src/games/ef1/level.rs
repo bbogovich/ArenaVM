@@ -28,6 +28,7 @@ mod camera;
 mod films;
 mod flight;
 mod going;
+mod jumping;
 mod mission;
 #[cfg(test)]
 mod skipping;
@@ -51,7 +52,7 @@ const FLAGS: &str = "$flags";
 /// On a hurt trigger that is off.
 const OFF: &str = "$off";
 /// A place in the map is this far above the player's feet.
-const ORIGIN_ABOVE_FEET: f32 = 24.;
+pub const ORIGIN_ABOVE_FEET: f32 = 24.;
 /// Things set off in one tick, in case they set each other off for ever.
 const MOST_FIRED: usize = 512;
 
@@ -69,6 +70,9 @@ struct Kept {
     /// Those on their way somewhere.
     #[serde(default)]
     walking: BTreeSet<usize>,
+    /// Those waiting for a place to be free, to be there at once.
+    #[serde(default)]
+    jumping: BTreeMap<usize, Vec3>,
     camera: Camera,
     /// Things a recorded flight is played on.
     #[serde(default)]
@@ -226,7 +230,7 @@ fn start(world: &mut World, assets: &mut Assets) {
                 }
             }
             "func_door" => door_targets(e, &mut teams),
-            "target_scriptrunner" => e.triggerable &= !has(128),
+            "target_scriptrunner" | "trigger_teleport" => e.triggerable &= !has(128),
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
         }
@@ -349,6 +353,7 @@ impl Scene<'_> {
             }
         }
         self.look_after(machine);
+        self.jump_waiting(machine);
         self.go_on(dt);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
@@ -772,6 +777,10 @@ impl Scene<'_> {
             "SET_ORIGIN" | "SET_ANGLES" => match value.vector() {
                 Some(v) if key == "SET_ORIGIN" => return self.put(me, Some(v), None, 0.),
                 Some(v) => return self.put(me, None, Some(v), 0.),
+                None => self.wrong(me, format!("{key} is given {text}")),
+            },
+            "SET_TELEPORT_DEST" => match value.vector() {
+                Some(to) => return self.jump(me, to),
                 None => self.wrong(me, format!("{key} is given {text}")),
             },
             "SET_COPY_ORIGIN" => match self.find(&text, me) {
