@@ -231,7 +231,7 @@ test (`#[path]`), because they need its private parts.
 | Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
 | MD3 and MDR models, their skins and tags | `src/parts.rs`; drawn by `src/render/parts.rs` in the light `src/light_grid.rs` reads |
 | Texture formats | `src/texture.rs`, `src/dds.rs` |
-| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
+| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render/surfaces.rs` |
 | Game loop | Alice keeps Looking Glass's; everything else is `src/arena/` |
 | Level scripts | `src/arena/script/` (language, VM, and the world they act on) |
 
