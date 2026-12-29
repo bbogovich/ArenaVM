@@ -570,7 +570,7 @@ impl Scene<'_> {
             train.left = number(self.world, to, "wait").unwrap_or(0.).max(0.);
             if train.left > 0. && !train.fresh {
                 self.stands(id);
-            } else if train.fresh {
+            } else if train.fresh && train.left <= 0. {
                 self.sets_off(id);
             }
             train.fresh = false;

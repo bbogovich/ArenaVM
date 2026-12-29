@@ -1,5 +1,5 @@
 //! What goes by itself in a level: stasis doors, platforms, trains, bobbing, turning and swinging
-//! brushes, and timers (R-EF-004.C22 to C25).
+//! brushes, and timers (R-EF-004.C22 to C28).
 use super::super::ibi::made::{affect, end, number, say, text, wait, word};
 use super::tests::{Play, RUNNER, START};
 use crate::arena::script::savestate;
@@ -231,16 +231,16 @@ fn a_timer_goes_off_again_and_again_until_it_is_used() {
 
 #[test]
 fn a_bobbing_brush_goes_up_and_down_and_stands_when_used() {
-    let bobs: Keys = &[("classname", "func_bobbing"), ("model", "*0"), ("speed", "4"), ("height", "10"), ("targetname", "bob"), ("origin", "0 0 -50")];
+    let bobs: Keys = &[("classname", "func_bobbing"), ("model", "*0"), ("speed", "4"), ("height", "10"), ("targetname", "bob")];
     let mut play = Play::new("bobs", &[START, bobs], &[]);
     let id = play.find("bob");
-    play.feet = vec3(0., 0., -50.);
+    play.feet = Vec3::ZERO;
     ride(&mut play, 1.);
     let z = play.world.ents[id].origin.z;
-    assert!((z + 40.).abs() < 0.3, "{z}");
+    assert!((z - 10.).abs() < 0.3, "{z}");
     assert!((play.feet.z - z).abs() < 1.5, "{}", play.feet);
     ride(&mut play, 2.);
-    assert!((play.world.ents[id].origin.z + 60.).abs() < 0.3);
+    assert!((play.world.ents[id].origin.z + 10.).abs() < 0.3);
     play.world.fire_named("bob", None);
     play.go(0.1);
     let stands = play.world.ents[id].origin;
