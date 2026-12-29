@@ -511,8 +511,24 @@ own side).
 **The player's death.** Two seconds after it, the use key goes back to the last saved game, or begins the level again
 where there is none (**assumed**).
 
-Not done: taking cover at `point_combat`, following a leader in formation, being removed out of sight (`BS_REMOVE`),
-spreading round the player, and medics, who in the game heal 12, 8 or 4 by skill.
+**Places for a fight.** Klingons, Hirogen (not the alpha), Malon, scavengers and Chaotica's people (not Satan's robot) use the
+maps' 544 `point_combat` entities, unless they hold a blade or are to stand where they are. Every 4 to 6 seconds one that sees its enemy
+goes to the nearest free one within 512 units from where it can shoot; one time in six, if no more than one friend is hiding,
+to one the enemy can't see, for 3 to 4.5 seconds. One that is hurt hides too if it is the foremost of its friends, else one time in
+17. A place nearer the enemy than 128 units, or in their direction, isn't gone to, nor one with flag 8, which is kept for an
+ambush (only `borg5` has some). No two have the same place. When the enemy is out of sight, one waits 2 to 4 seconds and then one at
+a time goes after them. That one badly hurt (under 35 % of its health) gets away once is **assumed**; the program lets
+the foremost kneel, which isn't shown.
+
+**Spreading.** Those who go after the same enemy come from different sides, where there is room (**assumed** altogether).
+
+**Leaders.** `SET_LEADER` names one; under `BS_FORMATION` and `BS_FOLLOW_LEADER` a character goes where its leader goes,
+`SET_FOLLOWDIST` away (96 for the second unless told). It walks nearer from there on, and runs from a third beyond it. A
+leader who dies is followed no longer (**assumed**). `BS_REMOVE` takes a character out of the level once the player can't see
+the part of the map it is in, and sets off its `target3`; that a scene's camera counts as the player's eye is **assumed**.
+No script uses `BS_POINT_COMBAT`.
+
+Not done: medics, who in the game heal 12, 8 or 4 by skill.
 
 ## Its app
 
