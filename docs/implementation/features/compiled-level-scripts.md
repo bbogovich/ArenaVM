@@ -23,6 +23,7 @@ it:
 | Flag 16 on such a door | Within that volume, only for one within 72 units of the team's middle who is going at it, or within 32 |
 | `func_door` `angle`, `lip` (8) | It travels its model's size along the direction, a unit wider each way as the engine holds model bounds (`ef1/doors.rs`), less `lip`, whatever of it is solid; less than nothing takes it the other way |
 | A player standing on a `func_door` | Moved with it, unless that would put them inside something (`Door::carries`, `Door::under`, `work_doors`) |
+| A character standing on a `func_door`, or on what a script moves | Moved with it, living or dead, unless the world is in the way ([lifts](lifts.md)) |
 | `func_door` `speed`, `wait`, `dmg`; flags 1, 4, 8, 32 | 400; 2 s (0 is 2, below 0 stays open); 2; starts open; harms on and doesn't reopen; stays open; locked |
 | A door on approach shutting on someone | `dmg` harm, and it opens again unless flag 4 |
 | A script's `move` on a door | The door glides there over the script's time, with the same sounds |

@@ -25,6 +25,12 @@ rates.
    stops. In a game that says so (Elite Force, since #86: `Door::carries`), the player on one
    (`Door::under`) is moved by what it moved in the frame, unless the world would then hold them
    (`work_doors`). Elite Force II's and Alice's movers don't take riders.
+   Elite Force's characters (since #88: `script::riding`) ride the same way, on a door
+   (`work_doors`) and on what a script moves (`tick_world`), living or dead: who is on it is asked
+   before it moves. One the world would then hold goes only up or down, or stays. A door going by
+   itself goes back (`Door::back_off`) from a living one it couldn't carry up, or one under it as
+   it comes down to open; a script's mover goes on. Scripts' `World::carry_riders` is for the other
+   games' characters only, and they are unchanged.
 5. Since `3947729` `World::tick` also moves characters standing on what moved
    (`World::carry_riders`, through `carried`), and a `moveto` given again while a move is under
    way is measured from where that move ends, so the lift doesn't go past its stop
@@ -37,6 +43,7 @@ rates.
 | `src/arena/script/world.rs` | `World::solid_places`, `World::carried`; `World::carry_riders` for characters (since `3947729`) |
 | `src/arena/viewer/step.rs` | The carry step in `run` |
 | `src/collision.rs` | `Collider::translated`, `Collider::contains` |
+| `src/arena/script/riding.rs` | `aboard`, `on_movers`, `carry`, `comes_down_on` (Elite Force's characters) |
 
 ## Why
 
@@ -54,6 +61,8 @@ rates.
 | Test | Expect |
 |---|---|
 | `ARENAVM_TELEPORT="1 x y z" ARENAVM_USE=2 ARENAVM_TRACE_FEET=1 arenavm --data <discs> --map ent-training1 --frames 1000` (on the lift, its button pressed) | The printed feet rise with the lift, `ground` throughout |
+| The tests of `src/arena/script/riding.rs` | Several on a lift, a dead one, on and off a moving one, under a ceiling, under a descending lift |
+| Start `borg5`, or `forgeboss`, with Elite Force's data | The squad rides down with the player; Munro rides the shaft lift up |
 | `arenavm --data <discs> --arena-visit-check ent-training1` | Reaches its exit (part of the gate) |
 
 `ARENAVM_USE` and `ARENAVM_TRACE_FEET` were added with this fix to reproduce such runs. No unit

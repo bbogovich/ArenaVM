@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.11.1
-rev: 10
+version: 0.11.4
+rev: 11
 page: HOME
 slot: requirements
 order: 70
-hash: d437ff5f5654
+hash: c022ac72140a
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -32,5 +32,7 @@ C17: A door with a `delay` MUST wait that many whole seconds, the team's first d
 C18: Skipping a scene shown by a script's camera MUST run it fast and unheard until the camera is given back, leaving the player, characters, movers, objectives and any level change as the unskipped scene would.
 C19: A door MUST slide by the size of its model's bounds as the engine holds them, a unit wider each way, along its direction,
   less its `lip`, whatever of it is solid; less than nothing takes it the other way.
-C20: A door or lift MUST take along the player who stands on it.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it.
+C20: A door, lift or thing a script moves MUST take along the player and the characters, living or dead, who stand on it.
+C21: A character who can't be taken along MUST stay where they were, not put into a wall or floor, and a door or lift that
+  goes by itself and would go into a living one MUST go back.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one.
