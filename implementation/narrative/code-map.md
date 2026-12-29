@@ -54,6 +54,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::platforms` | `src/arena/script/platforms.rs` | Tipping and sinking platforms ([platforms](features/platforms.md)) |
 | `arena::script::quake` | `src/arena/script/quake.rs` | Earthquakes and blasts ([blasts](features/blasts-quakes.md)) |
 | `arena::script::remains` | `src/arena/script/remains.rs` | What becomes of the dead ([remains](features/remains.md)) |
+| `arena::script::riding` | `src/arena/script/riding.rs` | Characters riding lifts, doors and what scripts move ([feature](features/lifts.md)) |
 | `arena::script::talk` | `src/arena/script/talk.rs` | Answers to Use, and remarks ([talk](features/talk.md)) |
 | `arena::script::weather` | `src/arena/script/weather.rs` | Rain and snow ([weather](features/weather.md)) |
 | `arena::script::objectives` | `src/arena/script/objectives.rs` | Objectives from `global/objectiveslist.txt` |
