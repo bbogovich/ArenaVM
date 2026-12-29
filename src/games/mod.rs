@@ -357,6 +357,8 @@ pub struct Profile {
     pub crouch_jump: f32,
     /// How high the player steps up onto something in the way, each height tried in turn.
     pub steps: &'static [f32],
+    /// Whether a player in the air, no longer rising or with ground a step below, steps up too.
+    pub steps_in_air: bool,
     /// Height of the player's body standing and crouched. Equal means no crouching.
     pub body: f32,
     pub crouched_body: f32,
@@ -387,7 +389,7 @@ const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
 /// Stock-format data of no game known here has no rules of its own. It is given Elite Force II's keys, the only
 /// defaults there are to walk with.
 const Q3_RULES: Rules = Rules { keys: ef2::controls::DEFAULTS, ..Rules::NONE };
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., crouch_speed: 160., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., crouch_speed: 160., jump_speed: 270., crouch_jump: 0., steps: &[18.], steps_in_air: false, body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {

@@ -52,6 +52,15 @@ pub(crate) fn step_up(world: &World, start: Vec3, velocity: Vec3, height: f32) -
         .then(|| (step - Vec3::Z * (height + 2.) * down.fraction, step_velocity))
 }
 
+/// In the air a player steps up once they no longer rise, or while there is ground a step's height
+/// below them: that is how a jump reaches a ledge a little higher than it carries (read in Elite
+/// Force's game library, at 0x20014dc0).
+fn steps_from_the_air(world: &World, feet: Vec3, velocity: Vec3) -> bool {
+    const BELOW: f32 = 18.;
+    let ground = world.body_trace(feet, feet - Vec3::Z * BELOW);
+    velocity.z <= 0. || (ground.fraction < 1. && ground.normal.z >= GROUND_Z)
+}
+
 /// The speed asked for on the ground: a crouch has its own, walking or running.
 fn ground_speed(profile: &crate::games::Profile, crouched: bool, run: bool) -> f32 {
     match (crouched, run) {
@@ -577,8 +586,10 @@ impl Player {
         let start = self.feet;
         let velocity = self.velocity;
         let (mut next, mut next_velocity) = slide(world, start, velocity, FIXED_DT);
-        if was_ground && horizontal.length_squared() > 0.1 {
-            for &height in crate::games::active().steps {
+        let profile = crate::games::active();
+        let steps = was_ground || (profile.steps_in_air && !held && steps_from_the_air(world, start, velocity));
+        if steps && horizontal.length_squared() > 0.1 {
+            for &height in profile.steps {
                 let Some((step, step_velocity)) = step_up(world, start, velocity, height) else { continue };
                 if (step - start).truncate().length_squared()
                     > (next - start).truncate().length_squared() + 0.0001
@@ -991,6 +1002,22 @@ mod tests {
         }
         assert!(p.feet.x < 85. && p.feet.x > 84.);
         assert!(p.feet.y > 150.);
+    }
+    // TC-4 (R-EF-009.C7)
+    #[test]
+    fn a_jump_steps_up_at_its_height_and_not_while_it_rises() {
+        let world = World::fixture(&[
+            (vec3(-1000., -1000., -100.), vec3(1000., 1000., 0.)),
+            (vec3(50., -100., 0.), vec3(500., 100., 48.)),
+        ]);
+        let beside = |z| vec3(34.9, 0., z);
+        assert!(!steps_from_the_air(&world, beside(25.), vec3(0., 0., 60.)), "rising, the ground too far below");
+        assert!(steps_from_the_air(&world, beside(10.), vec3(0., 0., 60.)), "the ground a step below");
+        assert!(steps_from_the_air(&world, beside(31.), Vec3::ZERO), "at its height");
+        // Then onto a ledge the jump alone falls short of, and onto none higher than a step.
+        let falling = vec3(100., 0., -10.);
+        assert!(step_up(&world, beside(31.), falling, 18.).is_some_and(|(at, _)| (at.z - 48.).abs() < 0.1 && at.x > 35.2));
+        assert!(step_up(&world, beside(28.), falling, 18.).is_none_or(|(at, _)| at.x < 35.1));
     }
     #[test]
     fn climbs_low_step_but_cannot_climb_high_wall() {
