@@ -71,7 +71,7 @@ Since `7bdbadc` route searches remember node pairs with no way between them.
     else in macroquad changed.
 4. **Culling moving-vertex surfaces.** `Deform::reach(size)` gives how far a deform can move a
    vertex: a wave's base plus amplitude; `move`'s vector length times that; a bulge's height; a
-   sprite's own size (the diagonal of its bounds); 0 for normal-only waves. `draw_batch` widens
+   sprite's own size (the diagonal of its bounds); 0 for normal-only waves. `draw_batch` (in `select_indices`) widens
    the batch's bounds, and each part's bounds, by the sum of its deforms' reach before the
    frustum test, and in a sky pass widens the world-space bounds used for the visibility test.
    `can_cull` no longer excludes deformed batches; only batches with a `motion` skip culling.
@@ -94,7 +94,7 @@ flowchart TD
 
 | File | Symbols |
 |---|---|
-| `src/render.rs` | `DrawStats::draws`, `DrawStats::cluster`; the widened bounds (`widen`) and `can_cull` in `draw_batch`; stats summed in `Scene::draw` |
+| `src/render.rs`, `src/render/batch_draw.rs`, `frame.rs` | `DrawStats::draws`, `DrawStats::cluster`; the widened bounds (`widen`) and `can_cull` in `select_indices`; stats summed in `Scene::draw` |
 | `src/materials.rs` | `Deform::reach` |
 | `src/arena/viewer/report.rs`, `src/arena/viewer/draw.rs` | `frame_ms`, `trace_frame` and the `frame …` line in `run`; `Facts::frame_ms`; the header line of `state_report` |
 | `vendor/macroquad/src/quad_gl.rs` | `FlushBuffers`, `QuadGl::flush_buffers`, `frame_flushes`, `flush_indices`; `QuadGl::draw` |

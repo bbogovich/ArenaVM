@@ -85,7 +85,7 @@ their readers:
 | Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
 | MD3 and MDR models | `src/parts.rs` (since issue #8) |
 | Texture formats | `src/texture.rs`, `src/dds.rs` |
-| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
+| Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render/surfaces.rs` |
 | Game loop | Alice: Looking Glass's; others: `src/arena/` |
 | Level scripts | `src/arena/script/`; the first Elite Force: `src/games/ef1/` ([compiled level scripts](../features/compiled-level-scripts.md)) |
 

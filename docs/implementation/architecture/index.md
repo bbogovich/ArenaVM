@@ -92,7 +92,7 @@ sequenceDiagram
 | Asset VFS and pk3 mounting | [assets](assets.md) | `src/assets.rs` | A-GEN-002 |
 | Game profiles | [game profiles](game-profiles.md) | `src/games/mod.rs` | A-GEN-001, A-EF2-001, A-EF-001 |
 | BSP formats | [bsp](bsp.md) | `src/bsp.rs` | A-GEN-002 |
-| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render_fx.rs`, `vendor/macroquad/` | A-GEN-003 |
+| Materials and rendering | [rendering](rendering.md) | `src/materials.rs`, `src/texture.rs`, `src/dds.rs`, `src/render.rs`, `src/render/`, `src/render_fx.rs`, `vendor/macroquad/` | A-GEN-003 |
 | Collision and movement | [collision and movement](collision-movement.md) | `src/collision.rs`, `src/movement.rs` | A-GEN-004 |
 | Models | [models](models.md) | `src/arena/models.rs`, `src/skeletal.rs`, `src/tan.rs`, `src/arena/actors/rig.rs`, `src/arena/gameplay.rs` | A-GEN-002, A-GEN-007 |
 | Actors | [actors](actors.md) | `src/arena/actors/`, `src/arena/script/acting.rs`, `src/arena/script/brain.rs` | A-GEN-007 |
