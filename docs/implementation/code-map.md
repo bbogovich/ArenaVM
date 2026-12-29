@@ -78,6 +78,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::fighters` | `src/arena/script/fighters.rs` | Characters of rigid parts who fight: senses, sides, pursuit, attacks, shields, what is told to scripts |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
+| `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |

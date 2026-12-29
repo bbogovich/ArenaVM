@@ -40,6 +40,8 @@ it:
 | `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
 | `func_breakable` | Breaks by hits that use up its `health` (none given: 10), or by being set off, and is gone: its targets go off, and it does `splashdamage` within `splashradius`. Flag 1: hits do nothing to it. Flag 64: being set off does nothing to it. What the flags mean, the 10 and which sound it makes are assumed |
 
+Stasis doors, platforms, trains, timers and brushes that bob, turn or swing: [brushes that move by themselves](moving-brushes.md).
+
 The five brushes the maps mark for the player's hand (flag 128) name neither a target nor a script, so a press on
 one only holds it for its wait.
 

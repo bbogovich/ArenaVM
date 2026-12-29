@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.6
+spec_version: 0.11.7
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -287,6 +287,14 @@ is asked for by a script of `voy1`, which #70 covers. The fades are the two sett
 they hold over a change of level; that its saved games hold them is assumed. `ARENAVM_FILMS=1` shows the start film in a run that
 would not.
 
+As built (#93), stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work, in the maps for several
+players too. All were solid and drawn before, and did nothing. What each key does, and its value when unset, is read from the game's
+library, not seen in the game. A stasis door looks every 2 s whether anyone is within 128 units of its middle before it comes back.
+Its `wait` and `angle` aren't read by the game either. Platforms go 200 units a second and harm by 2 unless keyed; trains 100;
+a bob takes 4 s and is 32 units; a turning brush does 100 degrees a second; a swing is 30 degrees either way, slower the longer the
+brush. Assumed: a train waits, without harm, for one in its way; a bobbing brush harms by its `dmg` and goes on; turning and swinging
+ones harm nobody. `dn4`'s one platform is named, and nothing in the map or its scripts names it, so it stays down, out of sight below the floor.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
@@ -294,6 +302,7 @@ shuts or is left alone, when a delayed door opens at once, when a door meant to 
 another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
 lift goes on into a living one.
 It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
+It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
 
 ---
 
@@ -858,6 +867,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
@@ -907,6 +917,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |

@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.7 | 2026-12-29 | `HOME` | Elite Force's stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work (#93) |
 | 0.11.6 | 2026-12-29 | `HOME` | As built: the start film before the list of maps, film fades kept (#94) |
 | 0.11.5 | 2026-12-29 | `HOME` | Films a level's script plays are shown (#70) |
 | 0.11.4 | 2026-12-29 | `HOME` | Elite Force's characters go with the lifts, doors and things a script moves that they stand on; one who can't be taken stays clear of walls and floor |
