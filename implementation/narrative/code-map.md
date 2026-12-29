@@ -71,6 +71,8 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
 | `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; what isn't done is counted (issues #9, #42) |
 | `games::ef1::people` | `src/games/ef1/people.rs` | Who a map's characters are, from the game's lists: size, health, parts, clips; the census of them ([feature](features/elite-force-characters.md)) |
+| `arena::script::fighters` | `src/arena/script/fighters.rs` | Characters of rigid parts who fight: senses, sides, pursuit, attacks, shields, what is told to scripts |
+| `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |

@@ -1,0 +1,66 @@
+# Elite Force's fights
+
+## What
+
+The first Elite Force's characters notice whom their side is against, go after them, attack with what
+they carry, feel pain and die. The player dies too, and goes back to the last save. Sides, senses,
+weapons and their figures, with what is assumed, are in the engine's `docs/games/ef/README.md`.
+
+Items: R-EF-008 (issue #44).
+
+## How
+
+```mermaid
+flowchart LR
+    L["NPCs.cfg, map flags,<br/>level scripts"] -->|fighting::fight, give, set| F["State::fight"]
+    N["shots, steps, blasts"] -->|fighters::hear| F
+    F -->|fighters::tick| T{"each figure"}
+    T -->|look| E["its enemy"]
+    T -->|pursue| W["Walk, by waypoints"]
+    T -->|act| H["World::hurt_at, or a Round"]
+    H -->|harm| F
+    T -->|Told| S["anger, attack, pain<br/>and death scripts"]
+```
+
+1. **A `Fight`** on a figure's `State` is what the game gives it: senses, aim, aggression, stance, weapon
+   (`Arm`), shield. Its `Mind` is what it is at just now. Both go into a saved game, so the dead stay
+   dead and a chase goes on. A figure without one is only scenery.
+2. **Looking.** Each looks round every 0.15 s for the nearest foe within reach, angle and sight. A noise adds
+   to its alarm; enough of it, or being hit, makes an enemy of who made it.
+3. **Stance.** `Quiet` ones look for nobody, `Stands` fights from where it is, `Chases` goes after its enemy.
+   The game maps the scripts' behaviour states to these three.
+4. **Pursuit** is a `Walk` marked as one: it tries fewer waypoints, gives up sooner, and never jumps to its goal.
+   One plan is made per tick for the whole level, which keeps many chasers cheap. A walk a script asked
+   for is left alone. Waypoints the map joins (`target` to `target4`) count as joined without a trace
+   (`figures::ways`). Only one nearer the goal holds another up. That one squeezes past, except within
+   160 units of the goal (`CROWD`), where it waits its turn.
+5. **Attacking.** A ray or a blow ends in `World::hurt_at`; a shot is a `Round` of the shared arsenal under
+   `ext_data/weapons.dat#<name>/foe`.
+6. **What is told.** `Told` things reach the game through `World::stage`, and `level.rs` starts the script.
+7. **Shields.** `World::stage.adapted` counts hits by weapon for the whole level.
+8. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
+
+## Where
+
+| File | Symbols |
+|---|---|
+| `src/arena/script/fighters.rs` | `Fight`, `Mind`, `Arm`, `Attack`, `Shield`, `Stance`, `hostile`, `tick`, `look`, `pursue`, `act`, `hear`, `harm`, `report` |
+| `src/games/ef1/fighting.rs` | `carries`, `arm`, `round`, `fight`, `stance`, `give`, `set`, `set_player` |
+| `src/games/ef1/level.rs` | what is told, to scripts |
+| `src/arena/viewer/saves.rs` | `may_begin_again` |
+
+## Why
+
+- **Beside the actors of the skeletal games, not in them.** Those fight through state machines in their
+  data, which this game doesn't have. Noise, aim points, rounds and harm are the shared ones; Elite Force II's
+  actors keep their own path unchanged.
+
+## Not done
+
+Cover at `point_combat`, leaders and formations, `BS_REMOVE`, figures by level of skill (they are the
+middle level's at every level), and attackers spreading round the player: they queue behind each other.
+
+## Checked by
+
+Unit tests in `fighters_tests.rs`, `fighting_tests.rs` and `fights_tests.rs`; the drives `fight-*.drive`
+in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom.

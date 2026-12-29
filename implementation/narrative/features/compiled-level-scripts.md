@@ -148,7 +148,7 @@ flowchart LR
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
 | The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |
-| The same with a drive to 785 -730 150 and `use` in `holodeck` | Its cuts, then at 53 s the track that keeps 64 units off two characters. It stands still until they can walk (#42); only a unit test shows it moving |
+| The same with a drive to 785 -730 150 and `use` in `holodeck` | Its cuts, then at 53 s the track that keeps 64 units off two characters. Since the characters walk it moves with them, from x 299 to 706 between 63 and 71 s of play |
 | `borg1` played on, holding `+objectives_score` | Its scroll text, `music/borg1.mp3`, then its objectives and notes listed |
 | A script run from a saved game (a `Script` added to `level_scripts.later`): `borg1/objective`, `borg3/timescaler` and `gomunro`, `_brig/poormunro`, `common/endlevel`, `voy13/telsiafindmunro`; into the trigger on `forge3` | Objective done; time 0.1 and back, `loss.mp3` then `elite10`; the failure and new-area texts; the delayed script set and called off; the message |
 | `save` in a drive on `voy5`'s track or in `dn4`'s flight, then `ARENAVM_LOAD` | The camera goes on from where it was: at the same moments it is within a unit of the unbroken run |

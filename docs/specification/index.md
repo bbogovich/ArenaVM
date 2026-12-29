@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.17
+spec_version: 0.10.19
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -444,6 +444,9 @@ comes from the game's files and static reading of the original program; MENUS.md
 
 **Verification.** It fails when a weapon can't be fired or restocked.
 
+The times and distances of the seeking shot, and how fast and how far the scope closes, are read from the
+game's program. That the seeking shot's sideways step is taken level is assumed.
+
 ---
 
 ### R-EF-008 — Elite Force's enemies fight
@@ -452,7 +455,7 @@ comes from the game's files and static reading of the original program; MENUS.md
 
 **Requirement.** Enemies see, move, fight and die.
 
-**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by.
+**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by; the combat points, which are places to take cover, are not used yet (#80).
 
 **Verification.** It fails when an enemy in plain sight does nothing.
 
@@ -768,6 +771,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
+| 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
 | 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
@@ -785,7 +790,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -806,6 +811,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
+| 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
 | 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
 | 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
@@ -822,7 +829,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |

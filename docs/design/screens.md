@@ -321,7 +321,7 @@ VStack {
 
 **Kind:** — · **Use cases:** — · **Status:** draft
 
-**Purpose.** The game's own display, drawn from its pictures at the places its program puts them on a page 640 by 480. Where E4 goes and how long it stays, and how fast S1 flashes, are assumed. E6 and E7 are ArenaVM's own marks, not the game's screens (#57).
+**Purpose.** The game's own display, drawn from its pictures at the places its program puts them on a page 640 by 480. Where E4 goes and how long it stays, and how fast S1 flashes, are assumed. E6 and E7 are ArenaVM's own marks, not the game's screens (#57). The scan lines and the scrolling of E8's bars are not reproduced.
 
 **Mockup.**
 
@@ -329,6 +329,14 @@ VStack {
 // Elite Force's display in play; the game's own pictures stand where the bars and figures are
 VStack(spacing: 14) {
   Text("(the view)")
+  HStack {
+    VStack { Text("|"); Text("- |"); Text("|") }
+    Spacer()
+    Text("(scope: dark rim)")
+    Spacer()
+    VStack(alignment: .trailing) { Text("34881"); Text("| -"); Text("|") }
+  }
+  .id("E8")
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
@@ -357,6 +365,7 @@ VStack(spacing: 14) {
 - health under 25: E1 is red and flashes
 - a weapon that needs no ammunition: E3 is hidden
 - scene or menu: the display is hidden
+- zoomed: E8 shows and the view is narrower
 
 **Elements.**
 
@@ -369,12 +378,14 @@ VStack(spacing: 14) {
 | weapon in hand | the weapon held, with its movement for a shot and for being taken out | in front of the view, behind the display |
 | objectives | the level's shown objectives and tactical notes | while Tab is held: the view darkened, "Objectives", a row each, long ones wrapped, "[done]" in green or "[failed]" in red before those that are |
 | mission text | what a script says to read | centred over the view: a short notice for a few seconds, a long one rolling up a few lines at a time during its scene |
+| scope | the game's dark rim, its two gauges with their scrolling bars, a mark on each that draws to the middle as the view closes, and the figure it reads | over the view while zoomed, under the figures of E1 to E3 |
 
 **Entry and exit.**
 
 - entry: playing a level
 - the weapon keys or the wheel → another weapon comes out and E4 shows
 - Tab or Back held → E6; released → gone
+- the zoom key held → the view closes in under E8 (S4); released → it stays; pressed again → it leaves
 
 ### SCR-EF-02 Choose the skill { #scr-ef-02 }
 

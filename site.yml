@@ -98,6 +98,7 @@ nav:
           - "Pickups": implementation/features/pickups.md
           - "Elite Force's weapons, items and display": implementation/features/elite-force-weapons.md
           - "Elite Force's characters": implementation/features/elite-force-characters.md
+          - "Elite Force's fights": implementation/features/elite-force-fights.md
           - "Dispensers": implementation/features/dispensers.md
           - "Lifts and riders": implementation/features/lifts.md
           - "Characters on lifts": implementation/features/characters-on-lifts.md
