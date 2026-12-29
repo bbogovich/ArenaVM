@@ -336,6 +336,62 @@ VStack(spacing: 14) {
 - the weapon keys or the wheel → another weapon comes out and E4 shows
 - Tab or Back held → E6; released → gone
 
+### SCR-EF-02 Choose the skill { #scr-ef-02 }
+
+**Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02) · **Status:** stub
+
+**Purpose.**
+
+Shown by the first Elite Force between its list of maps and the level: the skill decides which of a map's entities are there.
+The names are the game's; which of them goes with which of the three skills is read from their order (assumed).
+The game's own menu also offers "EASY, FOR CADETS", the first skill with more health; it is not offered here.
+
+**Mockup.**
+
+```mockitdown
+// Choose the skill
+VStack(alignment: .leading, spacing: 10) {
+  Text("Choose the skill").font(.title).id("E1").ref("F-EF-1.C1")
+  Text("For map_one. Up/Down or wheel, Enter to start, Escape to go back").foregroundStyle(.secondary).id("E2")
+  VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading) {
+      Text("NORMAL")
+      Text("FOR BRIDGE CREW").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
+      Text("CHALLENGING (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
+      Text("FOR SEASONED OFFICERS").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
+      Text("DIFFICULT")
+      Text("ONLY FOR THE MOST EXPERIENCED VETERANS").foregroundStyle(.secondary)
+    }
+  }
+  .id("E3")
+}
+.padding(24)
+```
+
+**States.**
+
+- populated: three skills, one of them selected
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| heading | fixed | "Choose the skill" |
+| hint | fixed, with the map picked | "For <map>. Up/Down or wheel, Enter to start, Escape to go back" |
+| skills | the names and notes of the game's own button texts, "Easy", "Medium", "Hard" where the data has none | three rows, easiest first, each a name with its note under it |
+| selected skill | the skill played or chosen last, at first the second | its name in yellow, the others light grey |
+
+**Entry and exit.**
+
+- entry: a row picked on the list of maps (SCR-GEN-01) in a game that asks for the skill
+- Up, Down or the wheel → the selection moves and stops at both ends
+- Enter or a click on a row → the map loads on that skill (SCR-GEN-02)
+- Escape or Backspace → back to the list of maps
+
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 
 **Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
@@ -350,6 +406,7 @@ VStack(alignment: .leading, spacing: 10) {
   Text("ArenaVM: choose a map").font(.title).id("E1").ref("F-EF-1.C1")
   Text("Up/Down or wheel, Enter to open, type to filter: ").foregroundStyle(.secondary).id("E2")
   VStack(alignment: .leading, spacing: 6) {
+    Text("New Game (first Elite Force)")
     Text("folder/map_one")
     Text("folder/map_two (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
     Text("map_three")
@@ -362,7 +419,7 @@ VStack(alignment: .leading, spacing: 10) {
 
 **States.**
 
-- populated: every map, the first selected; opened from a map, that map is selected
+- populated: every map, the first row selected; opened from a map, that map is selected
 - filtered: only names containing the typed text; if the selected one drops out, the first that remains is selected
 - nothing matches: an empty list, and Enter does nothing
 
@@ -372,14 +429,14 @@ VStack(alignment: .leading, spacing: 10) {
 |---|---|---|
 | heading | fixed | "ArenaVM: choose a map" |
 | hint and filter | typed text | "Up/Down or wheel, Enter to open, type to filter: " followed by what has been typed; letters are taken as lower case, Backspace removes one |
-| map list | every map in the data, those in folders with their path | one name a row, as many as fit, scrolled to keep the selected one near the middle; a click opens a row |
+| map list | in a game that asks for the skill and has its campaign's first map, "New Game" first; then every map in the data, those in folders with their path | one name a row, as many as fit, scrolled to keep the selected one near the middle; a click opens a row |
 | selected map | selection | drawn in yellow, the others in light grey |
 
 **Entry and exit.**
 
 - entry: start-up on data with no main menu and no `--map`; backquote in developer mode
 - Up, Down or the wheel → the selection moves and stops at both ends
-- Enter or a click → the map loads (SCR-GEN-02)
+- Enter or a click → the map loads (SCR-GEN-02); in a game that asks for the skill, the skill is asked first (SCR-EF-02), "New Game" standing for the campaign's first map; from the backquote key no skill is asked
 - there is no way back without opening a map; closing the window ends the app
 
 ### SCR-GEN-02 Map view and developer line { #scr-gen-02 }

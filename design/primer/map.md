@@ -13,11 +13,12 @@ FL-GEN-03 | flows | active | 0.0.1 r0 | - | Exploring a map
 FL-GEN-04 | flows | active | 0.0.1 r0 | - | Exporting and checking
 FL-GEN-05 | flows | active | 0.1.0 r0 | - | Setting up a first game
 SCR-EF-01 | screens | active | 0.1.7 r1 | - | The display in play
+SCR-EF-02 | screens | active | 0.1.9 r0 | - | Choose the skill
 SCR-EF2-01 | screens | active | 0.0.1 r0 | - | Additions to the Controls screen
 SCR-EF2-02 | screens | active | 0.0.1 r0 | - | Additions to the Game Options screen
 SCR-EF2-03 | screens | active | 0.1.3 r2 | - | Saved games on the load and save screens
 SCR-EF2-04 | screens | active | 0.1.8 r3 | - | ArenaVM's marks over the game in play
-SCR-GEN-01 | screens | active | 0.0.1 r0 | - | List of maps
+SCR-GEN-01 | screens | active | 0.1.9 r1 | - | List of maps
 SCR-GEN-02 | screens | active | 0.0.1 r0 | - | Map view and developer line
 SCR-GEN-03 | screens | active | 0.0.1 r0 | - | State of play overlay
 SCR-GEN-04 | screens | active | 0.1.4 r1 | - | Setup
@@ -25,7 +26,7 @@ UC-EF2-01 | usecases | active | 0.0.1 r0 | - | Change the settings ArenaVM adds 
 UC-EF2-02 | usecases | active | 0.1.3 r3 | - | Save and go on later
 UC-EF2-03 | usecases | active | 0.0.1 r0 | - | Follow what a level asks of the player
 UC-GEN-01 | usecases | active | 0.1.4 r1 | - | Start a packaged app on your own copy of a game
-UC-GEN-02 | usecases | active | 0.0.1 r0 | - | Open a map from the list of maps
+UC-GEN-02 | usecases | active | 0.1.9 r1 | - | Open a map from the list of maps
 UC-GEN-03 | usecases | active | 0.0.1 r0 | - | Walk or fly through a map and look into what it is doing
 UC-GEN-04 | usecases | active | 0.0.1 r0 | - | Export a game's content and check its data from the command line
 UC-GEN-05 | usecases | active | 0.1.0 r0 | - | Get a game and set it up

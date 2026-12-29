@@ -1,6 +1,6 @@
 # Skill levels
 
-Items: R-EF2-003 (C2).
+Items: R-EF2-003 (C2), R-EF-001 (C4), R-EF-004 (C10).
 
 ## What
 
@@ -76,3 +76,49 @@ flowchart LR
 `33c204b` was checked with the unit test and the gate. Related: [gameplay
 database](gameplay-database.md), [falling damage](falling-damage.md), [menus and
 settings](menus-settings.md).
+
+## The first Elite Force
+
+Since #58 the first Elite Force asks for the skill and plays the maps on it.
+
+**What.** In its list of maps "New Game" is first and starts `borg1`; every row picked there leads to
+"Choose the skill" (SCR-EF-02). Three skills, with the names and notes of
+`ext_data/sp_buttontext.dat`. An entity whose spawn flags leave it out on the skill is absent,
+scripts asking for `SET_SKILL` are told it (0, 1 or 2), a level change keeps it, and a save holds it.
+Elite Force II's skill is as above, untouched.
+
+**How.** `Rules::new_game` (none for other games) names the first map and reads the skills.
+`viewer/newgame.rs` adds the row and the screen and puts the choice in the setting `skill`, which in
+such a game always holds the running game's skill: a level change loads the next map for it
+(`Difficulty::for_skill`), and loading a save sets it from the save first (`keep_skill`; a save
+without one is medium). The loaded map's `difficulty` is what the world, the placed models
+(`Scene::load_for`) and the game's `skill::of` read. An entity left out is marked removed as it is
+added. Developer jumps from the backquote list and `--map` ask nothing; `--map` plays on the
+setting.
+
+**Where.**
+
+| File | Symbols |
+|---|---|
+| `src/games/ef1/skill.rs` | `NEW_GAME`, `of` (the one place to ask the skill), `census` |
+| `src/games/mod.rs` | `Rules::new_game`, `NewGame`, `Skill` |
+| `src/arena/viewer/newgame.rs` | `choose_start`, `ask_skill`, `keep_skill`, `SKILL` |
+| `src/bsp.rs` | `Difficulty::for_skill`, `Difficulty::skill` |
+| `src/arena/script/world.rs` | entities left out marked `removed` |
+| `src/arena/script/savestate.rs` | `Save::skill` |
+| `src/games/ef1/level.rs` | `SET_SKILL` |
+
+**Why.** The bits are those the maps and the game's library use: an entity stays unless its spawn
+flags have the bit 8 + skill. The names are paired with skills 0, 1, 2 by their order in the data
+(**assumed**). The data also has "EASY, FOR CADETS", the first skill with 200 health; it isn't
+offered. Damage and aim don't change with the skill here (#44).
+
+**How to test.**
+
+| Test | Expect |
+|---|---|
+| `cargo test --release a_skill_leaves_its_own_out_and_is_told_and_kept` | Passes (`src/games/ef1/level.rs`) |
+| `cargo test --release new_game_is_listed_above_the_maps_and_starts_the_first an_old_save_is_a_medium_one` (one at a time) | Pass (`viewer/newgame.rs`) |
+| `--arena-level-script-check` on the game's data | `600 of 63576 entities of 104 maps are left out on easy, 357 on medium, 164 on hard` |
+| `ARENAVM_CHOOSE=new` with `--frames` and `--capture` | The three skills for `borg1`, no level loaded |
+| `ARENAVM_SKILL=0` and `=2` on `_holodeck_proton`, `--view-from "-1100 -2800 10 180 -8"` | A guard is absent on easy and there on hard |

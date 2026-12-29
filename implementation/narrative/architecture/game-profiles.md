@@ -95,6 +95,9 @@ Drawing, sound and solids ask the profile's rules instead (`Rules::drawing`, `Ru
 and `movement.rs` read body height and speeds from the profile. No shared file names a game; the
 gate fails when one does ([testing](../testing.md#shared-code-names-no-game)).
 
+`Rules::new_game` (since #58) is declared by the first Elite Force alone: the campaign's first map and how to read the skills'
+names ([skill levels](../features/skill-levels.md#the-first-elite-force)).
+
 Since issue #34 her level, model and weapon values are declared from `src/games/alice/` too: her
 control list (`controls::BINDINGS`, `Rules::commands`), her emitter rules (`emitters.rs`), the
 pickup burst (`pickup_burst.rs`), the sky rules of her maps (`skies.rs`), the croquet ball's lights

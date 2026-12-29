@@ -117,7 +117,7 @@ flowchart LR
 
 ## Assumed
 
-- Medium skill: entities not meant for it are left out.
+- A map opened without a choice plays on medium (the skill asked for: [skill levels](skill-levels.md#the-first-elite-force)).
 - There is one delayed script for the whole level.
 - A text stays a few seconds, a scrolling one moves a line every 1.5 s; which failure has which words.
 - Spawn flag 128 keeps a trigger off until something turns it on.
