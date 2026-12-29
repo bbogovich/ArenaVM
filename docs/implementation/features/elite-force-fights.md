@@ -37,7 +37,7 @@ flowchart LR
 5. **Attacking.** A ray or a blow ends in `World::hurt_at`; a shot is a `Round` of the shared arsenal under
    `ext_data/weapons.dat#<name>/foe`.
 6. **What is told.** `Told` things reach the game through `World::stage`, and `level.rs` starts the script.
-7. **Shields.** `World::stage.adapted` counts hits by weapon for the whole level.
+7. **Shields.** `World::stage.adapted` counts hits by weapon for the whole level. Weapons in `Shield::never` never teach it: the infinity modulator, for the Borg (#45).
 8. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
 
 ## Where

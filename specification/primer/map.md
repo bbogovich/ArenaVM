@@ -27,7 +27,7 @@ R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves
 R-EF-006 | requirements | active | 0.10.18 r2 | HOME | Elite Force's characters stand where the maps put them
 R-EF-007 | requirements | active | 0.10.19 r3 | HOME | Elite Force's player is equipped
 R-EF-008 | requirements | active | 0.10.18 r1 | HOME | Elite Force's enemies fight
-R-EF-009 | requirements | active | 0.10.0 r0 | HOME | Elite Force's campaign is played through
+R-EF-009 | requirements | active | 0.11.8 r1 | HOME | Elite Force's campaign is played through
 R-EF-010 | requirements | active | 0.11.0 r0 | HOME | Elite Force's turrets aim and fire
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable
 R-EF2-002 | requirements | active | 0.3.2 r1 | HOME | Remaining Elite Force II gaps are closed
