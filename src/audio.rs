@@ -602,6 +602,8 @@ pub struct Audio {
     pub(crate) emitters: Vec<Emitter>,
     pub(crate) effects: Vec<Effect>,
     pending: Vec<Request>,
+    /// No effect asked for is played.
+    pub hushed: bool,
     pub(crate) missing: BTreeSet<String>,
     cache_samples: usize,
     pub(crate) retiring: Vec<FadingMusic>,
@@ -656,6 +658,7 @@ impl Audio {
             emitters: Vec::new(),
             effects: Vec::new(),
             pending: Vec::new(),
+            hushed: false,
             missing: BTreeSet::new(),
             cache_samples: 0,
             retiring: Vec::new(),
@@ -1004,7 +1007,7 @@ impl Audio {
     }
     fn queue(&mut self, path: &str, origin: Option<Vec3>, volume: f32) {
         let volume = volume * level_of(sounds().levels, path).unwrap_or(1.);
-        if self.playback.is_some() && self.pending.len() < 128 && !path.is_empty() {
+        if self.playback.is_some() && !self.hushed && self.pending.len() < 128 && !path.is_empty() {
             self.pending.push(Request {
                 path: path.replace('\\', "/").to_lowercase(),
                 origin,

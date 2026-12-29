@@ -58,7 +58,7 @@ impl Game {
                 }
             } else if self.level.world.skip_scene() {
                 // Esc in a scene that can be skipped skips it (assumed: the original's key isn't
-                // in the data).
+                // in the data; one game of the family takes its use button).
             } else if !self.level.world.rules.screens.pause_menu.is_some_and(|menu| self.ui.push(&mut self.assets, menu)) {
                 self.hands.captured = !self.hands.captured;
             }
