@@ -74,9 +74,11 @@ pub struct Rules {
     pub rope_class: Option<&'static str>,
     /// The entity class of a volume that adds speed for as long as something is inside it.
     pub accelerator_class: Option<&'static str>,
+    /// The contents of a brush that can be climbed, where ladders are brushes of the map.
+    pub ladder_contents: i32,
 }
 impl Rules {
-    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false, rope_class: None, accelerator_class: None };
+    pub const NONE: Self = Self { curves_two_sided: false, flagged_curves_open: false, grazing_stops: false, no_monster_clips: false, rope_class: None, accelerator_class: None, ladder_contents: 0 };
     /// How much nearer to a face a move may come and still pass along it.
     fn graze(&self) -> f32 {
         if self.grazing_stops { 0. } else { 1e-3 }
@@ -85,6 +87,12 @@ impl Rules {
     fn solid_curve(&self, shader: &crate::bsp::Shader, mask: i32) -> bool {
         shader.contents & mask != 0 && !(self.flagged_curves_open && shader.flags & NONSOLID != 0)
     }
+}
+/// Whether a body with these feet is against a ladder's volume.
+pub fn at_ladder(min: Vec3, max: Vec3, feet: Vec3, height: f32) -> bool {
+    // A little beyond the body: its rungs may stand out in front of the volume.
+    let near = crate::games::active().half_width + 5.;
+    feet.x >= min.x - near && feet.x <= max.x + near && feet.y >= min.y - near && feet.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
 }
 /// The running game's.
 fn rules() -> &'static Rules {
@@ -745,6 +753,8 @@ pub struct World {
     camera_obstacles: Vec<Collider>,
     liquids: Vec<(i32, Hull)>,
     dynamic_liquids: Vec<Liquid>,
+    /// The map's brushes that can be climbed (`Rules::ladder_contents`).
+    ladders: Vec<Bounds>,
     hulls: Vec<Hull>,
     /// Hulls that stop bodies but not shots: player and monster clips with no solid contents.
     clip_only: Vec<bool>,
@@ -790,10 +800,11 @@ impl World {
         let mut clip_only = Vec::new();
         let mut blocks = Vec::new();
         let mut liquids = Vec::new();
+        let mut ladders = Vec::new();
         for index in map.world_brushes.clone() {
             let brush = &map.brushes[index];
             let contents = map.shaders[brush.shader].contents;
-            if contents & (mask | LIQUID_MASK) == 0 {
+            if contents & (mask | LIQUID_MASK | rules.ladder_contents) == 0 {
                 continue;
             }
             let planes = map.side_planes[brush.sides.clone()]
@@ -814,6 +825,9 @@ impl World {
                 one_sided: false,
                 corners: Vec::new(),
             };
+            if contents & rules.ladder_contents != 0 {
+                ladders.push(hull.bounds);
+            }
             if contents & LIQUID_MASK != 0 {
                 liquids.push((contents & LIQUID_MASK, hull.clone()));
             }
@@ -867,6 +881,7 @@ impl World {
             camera_obstacles: Vec::new(),
             liquids,
             dynamic_liquids: Vec::new(),
+            ladders,
             hulls,
             tree,
             graze: rules.graze(),
@@ -1136,6 +1151,10 @@ impl World {
                 }
             })
     }
+    /// Whether a body with these feet is against one of the map's own ladders.
+    pub fn on_ladder(&self, feet: Vec3, height: f32) -> bool {
+        self.ladders.iter().any(|b| at_ladder(b.min, b.max, feet, height))
+    }
     pub fn liquid_count(&self) -> usize {
         self.liquids.len()
     }
@@ -1257,6 +1276,7 @@ impl World {
             camera_obstacles: Vec::new(),
             liquids: Vec::new(),
             dynamic_liquids: Vec::new(),
+            ladders: Vec::new(),
             traversal: Default::default(),
             brush_count: hulls.len(),
             patch_count: 0,
@@ -1909,6 +1929,31 @@ mod tests {
         let out = World::from_bsp_by(&map, &Rules { no_monster_clips: true, ..Rules::NONE }).unwrap();
         assert_eq!(out.patch_count, 0);
         assert!(World::actor_world(&map).unwrap().patch_count > 0, "characters keep them in either");
+    }
+    // TC-4 (R-EF-009.C7)
+    #[test]
+    fn a_maps_ladder_brush_is_climbed_only_in_a_game_that_names_its_contents() {
+        static LADDERS: Rules = Rules { ladder_contents: 0x80, ..Rules::NONE };
+        let mut map = curved_map(0, 1);
+        // A thin box from the floor to 300.
+        let (min, max) = (vec3(0., 0., 0.), vec3(10., 40., 300.));
+        let first = map.planes.len();
+        for (axis, side) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().flat_map(|a| [(a, 1.), (a, -1.)]) {
+            let normal = axis * side;
+            map.planes.push(crate::bsp::Plane { normal, distance: normal.dot(if side > 0. { max } else { min }) });
+        }
+        let sides = map.side_planes.len()..map.side_planes.len() + 6;
+        map.side_planes.extend(first..first + 6);
+        map.shaders.push(crate::bsp::Shader { name: "ladder".into(), flags: 0, contents: 0x80 });
+        let brush = map.brushes.len();
+        map.brushes.push(crate::bsp::MapBrush { sides, shader: map.shaders.len() - 1 });
+        map.world_brushes = brush..brush + 1;
+        let world = World::from_bsp_by(&map, &LADDERS).unwrap();
+        assert_eq!(world.brush_count, 0, "it stops nobody");
+        assert!(world.on_ladder(vec3(-15., 20., 0.), 56.), "within reach");
+        assert!(!world.on_ladder(vec3(-60., 20., 0.), 56.), "too far off");
+        assert!(!world.on_ladder(vec3(-15., 20., 301.), 56.), "above its top");
+        assert!(!World::from_bsp_by(&map, &Rules::NONE).unwrap().on_ladder(vec3(-15., 20., 0.), 56.), "another game");
     }
     #[test]
     fn patch_triangle_has_both_sides_and_bounds() {

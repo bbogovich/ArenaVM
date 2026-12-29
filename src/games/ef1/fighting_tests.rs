@@ -54,7 +54,7 @@ fn one_sees_and_aims_as_the_list_says() {
     assert_eq!((borg.across, borg.up, borg.sight, borg.hearing, borg.error), (90., 45., 1024., 1024., 1.));
     assert_eq!((borg.reaction, borg.stance, borg.charges), (0.1, Stance::Chases, false));
     assert_eq!(borg.pains, ["BOTH_PAIN1", "BOTH_PAIN3"]);
-    assert_eq!(borg.shield.map(|s| s.after), Some(10));
+    assert_eq!(borg.shield, Some(Shield { after: 10, sound: SHIELD_SOUND.into(), never: vec!["imod".into()] }));
     let crew = fight(&Entry::new(), &of("starfleet", "security"), &clips(&[]));
     assert_eq!((crew.stance, crew.error, crew.shield), (Stance::Quiet, 3., None));
 }

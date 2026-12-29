@@ -498,7 +498,8 @@ mod tests {
     #[test]
     fn elite_force_declares_only_its_own() {
         assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
-        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, ..ef1::RULES };
+        assert_eq!(ef1::RULES.collision.ladder_contents, 0x80);
+        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

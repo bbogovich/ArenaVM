@@ -519,6 +519,10 @@ impl Scene<'_> {
             }
             return;
         }
+        if class == "func_breakable" {
+            super::breakable::set_off(self.world, id, by);
+            return;
+        }
         // Gone off, a trigger with a `target2` does nothing more until that has been fired.
         if self.level.kept.awaiting.contains_key(&id) {
             return;
@@ -779,6 +783,8 @@ impl Scene<'_> {
                 };
                 self.world.ents[me].put_key(&name, &text);
             }
+            // The squad's members follow as soon as they join it.
+            "SET_CREATEFORMATION" => {}
             _ if mission::takes(key) => self.mission(me, key, &text),
             // The scripts it runs when used, hurt, killed...
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {

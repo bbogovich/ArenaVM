@@ -15,7 +15,7 @@
 //! | `crouch s` | Hold crouch for s seconds |
 //! | `jump` | Press jump once |
 //! | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
-//! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
+//! | `fire s [2] [crouch] [at x y z]` | Hold fire (or the alternate fire) for s seconds, crouching if asked, at that point if one is given, whoever else is near |
 //! | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
@@ -23,7 +23,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
@@ -52,7 +52,8 @@ enum Step {
     Leap(Vec2, bool),
     Shoot(Vec<String>, f32),
     Fell(Vec<String>, f32),
-    Fire(f32, u8, bool, bool),
+    /// For so long, with which fire, crouching, at nothing in particular, at this point.
+    Fire(f32, u8, bool, bool, Option<Vec3>),
     Dodge(f32),
     Wary(f32),
     Weapon(usize),
@@ -528,7 +529,12 @@ impl Drive {
                 out.fire = (!left.is_empty()).then_some(0);
                 over || left.is_empty()
             }
-            Step::Fire(s, mode, crouch, blind) => {
+            Step::Fire(s, mode, crouch, blind, at) => {
+                if let Some(at) = at {
+                    let to = *at - seen.eye;
+                    out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                    out.holds_view = true;
+                }
                 out.fire = Some(*mode);
                 out.fire_blind = *blind;
                 out.crouch = *crouch;
@@ -573,7 +579,7 @@ impl Drive {
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
             Step::Until(name, at, r) => {
-                let mut named = seen.world.ents.iter().filter(|e| !e.removed && e.name == *name).peekable();
+                let mut named = seen.world.ents.iter().filter(|e| !e.removed && called(&e.name, e.model, name)).peekable();
                 let missing = named.peek().is_none();
                 let there = named.any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 self.was_on |= !there;
@@ -679,14 +685,15 @@ impl Drive {
     /// Whether an enemy in sight is worth stopping for.
     fn fights(&mut self, dt: f32, seen: &Seen, reach: f32) -> bool {
         let Some(id) = seen.world.foe_in_sight(seen.solid, seen.eye, reach, &self.spared) else { return false };
-        let health = seen.world.ents[id].actor.as_ref().map_or(0., |a| a.health);
+        let foe = &seen.world.ents[id];
+        let health = foe.actor.as_ref().map(|a| a.health).or(foe.figure.as_ref().map(|f| f.state.health)).unwrap_or(0.);
         let still = match self.foe {
             Some((foe, was, still)) if foe == id && was == health => still + dt,
             _ => 0.,
         };
         self.foe = Some((id, health, still));
         if still > 8. {
-            println!("drive: no harm done to {} in 8 s, left be", seen.world.ents[id].name);
+            println!("drive: no harm done to {} ({}) at {:.0} in 8 s, left be", foe.name, foe.class, foe.origin);
             self.spared.push(id);
         }
         true
@@ -976,7 +983,10 @@ fn parse(line: &str) -> Option<Step> {
             let names = names.iter().map(|n| n.trim_start_matches('$').to_lowercase()).collect();
             if words[0] == "fell" { Step::Fell(names, seconds) } else { Step::Shoot(names, seconds) }
         }
-        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), words.contains(&"blind")),
+        "fire" => {
+            let at = words.iter().position(|w| *w == "at").and_then(|i| point(i + 1));
+            Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), at.is_some() || words.contains(&"blind"), at)
+        }
         "wary" => Step::Wary(n(1).unwrap_or(1500.)),
         "dodge" => Step::Dodge(n(1).unwrap_or(64.)),
         "weapon" => Step::Weapon(n(1)? as usize),
@@ -995,6 +1005,14 @@ fn parse(line: &str) -> Option<Step> {
         "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
     })
+}
+
+/// Whether a route's name for a thing is its own: its targetname, or the brush model it is.
+fn called(own: &str, model: Option<usize>, name: &str) -> bool {
+    match name.strip_prefix('*') {
+        Some(number) => model.is_some() && number.parse().ok() == model,
+        None => own == name,
+    }
 }
 
 /// When, within two seconds, and where a thing thrown so comes down to that height.
@@ -1189,6 +1207,12 @@ mod tests {
     }
 
     #[test]
+    fn a_thing_without_a_name_goes_by_its_brush_model() {
+        assert!(called("lift", Some(4), "lift") && called("", Some(4), "*4"));
+        assert!(!called("", Some(4), "*5") && !called("", None, "*4") && !called("", None, "*x") && !called("lift", Some(4), "door"));
+    }
+
+    #[test]
     fn a_fight_step_reads_what_ends_it() {
         assert!(matches!(parse("fight $Tube_Door 1 2 3 8"), Some(Step::Fight(name, at, r)) if name == "tube_door" && at == Vec3::new(1., 2., 3.) && r == 8.));
         assert!(parse("fight door").is_none());
@@ -1209,6 +1233,8 @@ mod tests {
     #[test]
     fn a_shoot_step_reads_its_names_and_time() {
         assert!(matches!(parse("shoot $Weapons engines 90"), Some(Step::Shoot(names, s)) if names == ["weapons", "engines"] && s == 90.));
+        assert!(matches!(parse("fire 2 at 1 2 3"), Some(Step::Fire(2., 0, false, true, Some(at))) if at == Vec3::new(1., 2., 3.)));
+        assert!(matches!(parse("fire 2 2 crouch"), Some(Step::Fire(2., 1, true, false, None))));
         assert!(matches!(parse("shoot node2"), Some(Step::Shoot(names, s)) if names == ["node2"] && s == 60.));
         assert!(parse("shoot 90").is_none() && parse("shoot").is_none());
         assert!(matches!(parse("fell $Guard1 guard2 20"), Some(Step::Fell(names, s)) if names == ["guard1", "guard2"] && s == 20.));

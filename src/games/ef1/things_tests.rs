@@ -238,3 +238,54 @@ fn a_trigger_fires_its_second_target_once_left_alone() {
     play.go(0.1);
     assert!(!play.world.ents[on].hidden);
 }
+
+/// TC-4 (R-EF-009.C9): a brush that breaks goes when its health is spent or something sets it off,
+/// sets its targets off once, and stays gone in a saved game.
+#[test]
+fn a_breakable_brush_breaks_by_hits_and_by_its_name() {
+    let pane = &[("classname", "func_breakable"), ("targetname", "pane"), ("model", "*1"), ("health", "10"), ("target", "field")][..];
+    let grate = &[("classname", "func_breakable"), ("targetname", "grate"), ("model", "*1"), ("spawnflags", "1"), ("health", "10")][..];
+    let kept = &[("classname", "func_breakable"), ("targetname", "kept"), ("model", "*1"), ("spawnflags", "64"), ("health", "10")][..];
+    let field = &[("classname", "func_usable"), ("targetname", "field")][..];
+    let all = [START, pane, grate, kept, field];
+    let mut play = Play::new("shatters", &all, &[]);
+    let [pane, grate, kept, field] = ["pane", "grate", "kept", "field"].map(|n| play.find(n));
+    play.go(0.1);
+    let gone = |play: &Play, id: usize| (play.world.ents[id].removed, play.world.ents[id].solid);
+    for (hit, broke) in [(6., (false, true)), (6., (true, false))] {
+        play.world.stage.struck.push((pane, hit));
+        play.go(0.1);
+        assert_eq!(gone(&play, pane), broke);
+        assert_eq!(play.world.ents[field].hidden, broke.0, "its target goes off as it breaks");
+    }
+    assert!(play.world.ents[grate].durability.is_none(), "flag 1: no hit counts");
+    play.world.fire_named("grate", None);
+    play.world.fire_named("kept", None);
+    play.go(0.1);
+    assert_eq!((gone(&play, grate), gone(&play, kept)), ((true, false), (false, true)));
+    play.world.stage.struck.push((kept, 10.));
+    play.go(0.1);
+    assert_eq!(gone(&play, kept), (true, false), "flag 64: hits break it all the same");
+}
+
+/// TC-1 (R-EF-009.C1, C2): from the level New Game starts, each level's exits name levels the data
+/// has, and lead to the last. Side ways, to the brig and the holodeck programs, begin with `_`.
+#[test]
+#[ignore = "Requires ARENAVM_EF_DATA pointing to the user's Elite Force BaseEF folder"]
+fn every_exit_leads_on_to_the_last_level() {
+    let mut assets = crate::assets::Assets::open(std::path::Path::new(&std::env::var("ARENAVM_EF_DATA").unwrap())).unwrap();
+    let mut order = Vec::new();
+    let mut next = vec![super::super::skill::NEW_GAME.first_map.to_owned()];
+    while let Some(name) = next.pop() {
+        if order.contains(&name) {
+            continue;
+        }
+        let bytes = assets.read(&format!("maps/{name}.bsp")).unwrap_or_else(|_| panic!("{name}, after {order:?}"));
+        let level = crate::bsp::Bsp::parse(&bytes).unwrap();
+        order.push(name);
+        let exits = level.entities.iter().filter(|e| e.get("classname").is_some_and(|c| c == "target_level_change"));
+        next.extend(exits.filter_map(|e| e.get("mapname")).map(|n| n.to_ascii_lowercase()).filter(|n| !n.starts_with('_') && n != "brig"));
+    }
+    println!("{order:?}");
+    assert_eq!((order.len(), order[3].as_str(), order.last().map(String::as_str)), (45, "voy1", Some("voy20")));
+}
