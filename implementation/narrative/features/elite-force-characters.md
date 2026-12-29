@@ -60,6 +60,7 @@ flowchart LR
     | species 8472, the Forge; `EV_8472_BEAM_OUT` | it fades in or out in half a second (the original tints it instead) |
     | `EV_DISINTEGRATE` | a layer of 2 s (its shader is **presumed**) |
 
+    Each event also has the short name the original's table gives it (`beamdown`, `borgteleport`, …).
     What draws them is shared and names no game: `script/fx/beaming.rs` (`puff`, `shaft`, `glow`, `appear`).
     A glow is a `TransportBeam` that is steady, and `World::beams` gives those of figures too.
 10. **The Borg's eye** (`SET_BEAM`). `beaming::eyes` draws, each frame, a flickering red line from the head's
