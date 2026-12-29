@@ -173,8 +173,9 @@ pub fn build(name: &str, parts: &Parts) -> Option<Menu> {
             page.title(&words.get(CONFIGURE));
             page.tick([200., 150., 240., 16.], words.get(INVERT_MOUSE), "m_invert_pitch");
             page.tick([200., 182., 240., 16.], words.get(ALWAYS_RUN), "cl_run");
-            page.text([200., 214., 140., 16.], words.get(MOUSE_SPEED), "medium", CREAM, Place::Left);
-            page.slider([350., 214., 120., 16.], "sensitivity", (1., 15.), 1.);
+            // The bar stands under its name, in the buttons' column, where Down and Up reach it.
+            page.text([200., 210., 240., 16.], words.get(MOUSE_SPEED), "medium", CREAM, Place::Centre);
+            page.slider([260., 232., 120., 14.], "sensitivity", (1., 15.), 1.);
             page.button((255., 260.), words.get(VIDEO), "pushmenu video");
             page.button((255., 288.), words.get(SOUND), "pushmenu sound");
             page.button((255., 316.), words.get(CONTROLS), "pushmenu movement");
@@ -482,6 +483,16 @@ mod tests {
         let sizes = video.widgets.iter().find(|w| w.kind == "switchbox").unwrap();
         assert_eq!(sizes.choices.len(), crate::preferences::SIZES.len());
         assert_eq!(sizes.choices[3], ("1280 X 720".to_owned(), "set arenavm_windowsize 3".to_owned()));
+    }
+
+    /// TC-6 (R-EF-009.C10): Down and Up reach the mouse's bar, which stands in the buttons' column.
+    #[test]
+    fn the_mouse_bar_is_in_the_column_the_keys_walk() {
+        let settings = build("settings", &parts()).unwrap();
+        let centre = |w: &Widget| w.rect[0] + w.rect[2] * 0.5;
+        let video = settings.widgets.iter().find(|w| w.commands.first().is_some_and(|c| c == "pushmenu video")).unwrap();
+        let bar = settings.widgets.iter().find(|w| w.kind == "slider").unwrap();
+        assert!((centre(bar) - centre(video)).abs() < 1., "{} and {}", centre(bar), centre(video));
     }
 
     /// TC-6 (R-EF-009.C10): the credits list every section of every group; without them, no button.
