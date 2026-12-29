@@ -40,6 +40,7 @@ pub mod weather;
 pub mod pushes;
 pub mod usables;
 pub mod world;
+pub mod yielding;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use anyhow::{Context, Result};
