@@ -6,23 +6,23 @@ use crate::bsp::Bsp;
 
 const FAR: Vec3 = vec3(-400., -400., 0.);
 
-fn arm(attack: Attack, range: f32) -> Arm {
+pub(in crate::arena::script) fn arm(attack: Attack, range: f32) -> Arm {
     Arm { name: "gun".into(), attack, range, burst: (1, 1), between: 0.1, pause: 0.5, sound: String::new(), clips: Vec::new(), ready: None }
 }
-fn fight() -> Fight {
+pub(in crate::arena::script) fn fight() -> Fight {
     let gun = arm(Attack::Ray { damage: 5., chance: 1., stray: 0. }, 1024.);
     Fight { sight: 1024., across: 60., up: 45., hearing: 1024., vigilance: 0.1, aggression: 4., stance: Stance::Stands, arm: Some(gun), ..Fight::default() }
 }
-fn someone(team: &str, against: &str, fight: Fight) -> State {
+pub(in crate::arena::script) fn someone(team: &str, against: &str, fight: Fight) -> State {
     let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into(), crouch: Default::default() };
     let sides = (team.to_owned(), against.to_owned());
     State { team: sides.0, enemy_team: sides.1, half_width: 16., height: 56., health: 100., max_health: 100., scale: 1., falls: true, yaw_speed: 90., walk_speed: 100., run_speed: 300., manner, fight: Some(Box::new(fight)), ..State::default() }
 }
-fn put(world: &mut World, at: Vec3, state: State) -> usize {
+pub(in crate::arena::script) fn put(world: &mut World, at: Vec3, state: State) -> usize {
     world.add_named(Ent { origin: at, solid: true, figure: Some(Figure::new(state)), ..Ent::default() })
 }
 /// The player of one side, and nobody else.
-fn place(player: Vec3) -> (World, Solid) {
+pub(in crate::arena::script) fn place(player: Vec3) -> (World, Solid) {
     let mut walled = Bsp::two_boxes();
     walled.world_brushes = 0..2;
     let mut world = World::new(&walled);
@@ -31,7 +31,7 @@ fn place(player: Vec3) -> (World, Solid) {
     world.player_health = 100.;
     (world, Solid::from_bsp(&walled).unwrap())
 }
-fn go(world: &mut World, solid: &Solid, seconds: f32) {
+pub(in crate::arena::script) fn go(world: &mut World, solid: &Solid, seconds: f32) {
     let mut assets = Assets::fixture();
     for _ in 0..(seconds * 20.).round() as usize {
         world.time += 0.05;
@@ -40,7 +40,7 @@ fn go(world: &mut World, solid: &Solid, seconds: f32) {
         figures::tick(world, Some(solid), 0.05);
     }
 }
-fn state(world: &World, id: usize) -> &State {
+pub(in crate::arena::script) fn state(world: &World, id: usize) -> &State {
     &world.ents[id].figure.as_ref().unwrap().state
 }
 fn mind(world: &World, id: usize) -> &Mind {

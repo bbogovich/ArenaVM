@@ -3,6 +3,7 @@
 //! doors between two areas keep it out.
 use super::world::World;
 use crate::bsp::{Bsp, Plane};
+use crate::visibility::Visibility;
 use macroquad::prelude::*;
 use std::collections::BTreeSet;
 
@@ -28,6 +29,7 @@ pub struct Areas {
     planes: Vec<Plane>,
     nodes: Vec<(usize, [i32; 2])>,
     leaves: Vec<i32>,
+    visibility: Visibility,
     /// For each door, the areas it stands between, and whether it is open at all.
     doors: Vec<(BTreeSet<i32>, bool)>,
     /// The same for what else shuts a way, by entity.
@@ -37,7 +39,7 @@ pub struct Areas {
 impl Areas {
     pub fn new(map: &Bsp, doors: impl Iterator<Item = (Vec3, Vec3)>) -> Self {
         let (nodes, leaves) = map.visibility.areas();
-        let mut areas = Self { planes: map.planes.clone(), nodes, leaves, ..Self::default() };
+        let mut areas = Self { planes: map.planes.clone(), nodes, leaves, visibility: map.visibility.clone(), ..Self::default() };
         areas.doors = doors.map(|(min, max)| (areas.touched(min - Vec3::ONE, max + Vec3::ONE), false)).collect();
         areas
     }
@@ -97,6 +99,16 @@ impl Areas {
             }
         }
         found
+    }
+    /// Could one at the first point see anything of what is at the other? Yes too where the map
+    /// doesn't say.
+    pub fn may_see(&self, a: Vec3, b: Vec3) -> bool {
+        self.visibility.between(a, b, &self.planes) && self.joined(a, b)
+    }
+    /// Two rooms either side of x = 0, neither seen from the other.
+    #[cfg(test)]
+    pub(super) fn two_rooms() -> Self {
+        Self { planes: vec![Plane { normal: Vec3::X, distance: 0. }], visibility: crate::visibility::tests::two_rooms(), ..Self::default() }
     }
     /// Can a noise get from one point to the other? Yes too where the map doesn't say.
     pub fn joined(&self, a: Vec3, b: Vec3) -> bool {
@@ -188,7 +200,7 @@ mod tests {
             planes: vec![Plane { normal: Vec3::X, distance: 0. }],
             nodes: vec![(0, [-1, -2])],
             leaves: vec![4, 7],
-            ways: Default::default(), doors: Vec::new(),
+            ..Areas::default()
         };
         let sides = areas.touched(vec3(-5., -30., 0.), vec3(5., 30., 90.));
         assert_eq!(sides, BTreeSet::from([4, 7]));

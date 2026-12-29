@@ -141,6 +141,17 @@ pub struct State {
     /// Whom it goes with wherever they go, when it has nothing else to do.
     #[serde(default)]
     pub follows: Option<usize>,
+    /// Who leads it, and whether it goes with them now, as its behaviour says.
+    #[serde(default)]
+    pub leader: Option<usize>,
+    #[serde(default)]
+    pub with_leader: bool,
+    /// How far it lets the one it follows get, if somebody said.
+    #[serde(default)]
+    pub keeps: Option<f32>,
+    /// It is taken away as soon as the player can't see it.
+    #[serde(default)]
+    pub leaves: bool,
     /// Where it keeps its face to for now, whatever way it goes.
     #[serde(skip)]
     pub facing: Option<f32>,
@@ -467,19 +478,19 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
     }
 }
 
+/// Whether one can walk straight from one place to another, with floor all the way.
+pub(super) fn passes(solid: &Solid, state: &State, from: Vec3, to: Vec3) -> bool {
+    let half = vec3(state.half_width, state.half_width, (state.height - STEP).max(2.) * 0.5);
+    let middle = Vec3::Z * (half.z + STEP - ABOVE_FEET);
+    let trace = solid.ledge_trace(from + middle, to + middle, half);
+    !trace.start_solid && trace.fraction >= 1.
+}
+
 /// The way from one place to another past the map's points: the shortest found, straight on when
 /// nothing is in between. Where the map joins two points it is taken at its word. Doors and other
 /// things that move aren't counted as in the way.
 fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, (points, links): (&[Vec3], &[(usize, usize)]), tried: usize) -> Option<Vec<Vec3>> {
-    let clear = |a: Vec3, b: Vec3| {
-        solid.is_none_or(|s| {
-            let less = STEP;
-            let half = vec3(state.half_width, state.half_width, (state.height - less).max(2.) * 0.5);
-            let middle = Vec3::Z * (half.z + less - ABOVE_FEET);
-            let trace = s.ledge_trace(a + middle, b + middle, half);
-            !trace.start_solid && trace.fraction >= 1.
-        })
-    };
+    let clear = |a: Vec3, b: Vec3| solid.is_none_or(|s| passes(s, state, a, b));
     if clear(from, to) {
         return Some(vec![to]);
     }

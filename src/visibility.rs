@@ -3,12 +3,12 @@ use crate::bsp::Plane;
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Node {
     plane: usize,
     children: [i32; 2],
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Leaf {
     cluster: i32,
     area: i32,
@@ -16,7 +16,7 @@ struct Leaf {
     max: Vec3,
     faces: Vec<usize>,
 }
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Visibility {
     nodes: Vec<Node>,
     leaves: Vec<Leaf>,
@@ -158,6 +158,11 @@ impl Visibility {
         }
         Some(visible)
     }
+    /// Whether anything of one point's surroundings may be seen from the other's. Yes where the map
+    /// doesn't say.
+    pub fn between(&self, a: Vec3, b: Vec3, planes: &[Plane]) -> bool {
+        self.cluster(a, planes).zip(self.cluster(b, planes)).is_none_or(|(a, b)| self.sees(a, b))
+    }
     fn sees(&self, from: usize, to: usize) -> bool {
         from == to || self.rows[from * self.stride + to / 8] & (1 << (to % 8)) != 0
     }
@@ -180,9 +185,10 @@ impl Visibility {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    fn two_rooms() -> Visibility {
+    /// Either side of x = 0, neither seen from the other.
+    pub(crate) fn two_rooms() -> Visibility {
         Visibility {
             nodes: vec![Node {
                 plane: 0,
@@ -224,6 +230,8 @@ mod tests {
         assert!(v.bounds(c, vec3(-2., -1., -1.), vec3(2., 1., 1.)));
         assert_eq!(v.cluster(Vec3::X * 50., &planes), None);
         assert!(v.bounds(None, Vec3::splat(-9.), Vec3::splat(-2.)));
+        assert!(v.between(Vec3::X, Vec3::X * 5., &planes) && !v.between(Vec3::X, -Vec3::X, &planes));
+        assert!(v.between(Vec3::X, Vec3::X * 50., &planes));
         let mut cycle = two_rooms();
         cycle.nodes[0].children = [0, 0];
         assert_eq!(cycle.cluster(Vec3::X, &planes), None);
