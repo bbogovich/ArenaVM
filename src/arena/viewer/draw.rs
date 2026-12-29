@@ -55,6 +55,8 @@ impl Game {
         let zoom_time = self.level.world.arsenal.weapon().map_or(0., |w| w.zoom_time);
         let wanted = if zoom > 0. { horizontal(zoom) } else { fov.to_radians() };
         let rate = (self.screen.view_fov.to_radians() - horizontal(10.)).abs() / if zoom_time > 0. { zoom_time } else { 0.2 };
+        // A zoom the game works itself brings the view in as it goes.
+        let rate = if self.level.world.arsenal.sight > 0. { f32::MAX } else { rate };
         self.screen.player_fovy += (wanted - self.screen.player_fovy).clamp(-rate * real_dt, rate * real_dt);
         let fovy = if scene_view.is_some() { horizontal(fov) } else { self.screen.player_fovy };
         let roll = scene_view.map_or(lean_roll + shake.z, |v| if self.level.world.camera_shakes { v.roll + shake.z } else { v.roll });

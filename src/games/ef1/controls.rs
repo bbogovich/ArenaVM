@@ -3,7 +3,7 @@
 /// The keys the game's own `default.cfg` binds (`pak2`'s, which overrides `pak0`'s), for the commands
 /// ArenaVM acts on in a map. That the single-player game starts with that file is assumed. A command
 /// has two places for keys, so `+forward` is without its third, the right mouse button. The file's
-/// zoom, chat and vote commands are left out: there is nothing for them to do yet. So
+/// chat and vote commands are left out: there is nothing for them to do yet. So
 /// are `[` and `]` for the weapons, which ArenaVM keeps for itself; the wheel does the same. The controller's buttons, and the keys of the last three, are ArenaVM's choice (assumed).
 pub const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("+forward", ["W", "Up", ""]),
@@ -25,6 +25,7 @@ pub const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("ui_quickload", ["F9", "", ""]),
     ("+attack", ["Ctrl", "Mouse 1", "RT"]),
     ("+altattack", ["Alt", "", "LT"]),
+    ("+zoom", ["Z", "Mouse 3", "R Stick"]),
     ("weapprev", ["Wheel Up", "", "LB"]),
     ("weapnext", ["Wheel Down", "", "RB"]),
     ("weapon 1", ["1", "", ""]),

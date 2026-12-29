@@ -77,4 +77,26 @@ pub struct Stock {
     pub ammo: (i32, f32),
     /// What has built up towards the next unit of something that refills.
     pub refill: f32,
+    pub zoom: Zoom,
+}
+
+/// A zoom the game works itself, from the `+zoom` command: what it sets the view to is
+/// `Arsenal::sight`.
+#[derive(Default)]
+pub struct Zoom {
+    /// `+zoom` is down now, as the game loop saw it, and was at the last tick.
+    pub held: bool,
+    pub was_held: bool,
+    pub stage: ZoomStage,
+    /// When the stage began, and when its sound last played.
+    pub since: f32,
+    pub sounded: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ZoomStage {
+    #[default]
+    Out,
+    Closing,
+    Held,
 }

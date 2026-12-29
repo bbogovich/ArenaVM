@@ -710,6 +710,11 @@ impl Scene<'_> {
                 self.hold();
             }
             "SET_HEALTH" if player => self.world.player_health = value.number(),
+            "SET_ARMOR" | "SET_WEAPON" if player => {
+                if !super::script_arms::set(self.world, key, &value) {
+                    undone(self.world, format!("set {key} {text}"));
+                }
+            }
             "SET_HEALTH" if self.world.ents[me].class.eq_ignore_ascii_case("func_usable") => self.level.kept.uses.set_health(self.world, me, value.number()),
             "SET_COUNT" | "SET_PARM1" | "SET_PARM2" | "SET_PARM3" | "SET_PARM4" | "SET_PARM5" | "SET_PARM6" | "SET_PARM7" | "SET_PARM8" | "SET_WAIT" | "SET_TARGET" | "SET_TARGET2" | "SET_CAMERA_GROUP" => {
                 let name = key["SET_".len()..].to_ascii_lowercase().replace('_', "");

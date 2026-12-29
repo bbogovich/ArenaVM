@@ -204,6 +204,8 @@ pub struct Round {
     /// goes off as from then on: the explosion its `onground` clip names, its blast and radius.
     pub settles: f32,
     pub on_ground: Option<(String, f32, f32)>,
+    /// It looks for someone ahead and turns toward them.
+    pub homing: Option<super::homing::Homing>,
 }
 
 /// What a projectile bounces off (`bouncetouch`, `bouncetouch all`).
@@ -311,6 +313,7 @@ pub struct Flying {
     health: f32,
     /// Since when it has lain still.
     rests: Option<f32>,
+    pub seek: super::homing::Seek,
 }
 
 #[derive(Default)]
@@ -320,6 +323,9 @@ pub struct Arsenal {
     pub ammo: BTreeMap<String, i32>,
     pub clips: BTreeMap<String, i32>,
     pub armor: f32,
+    /// The field of view of a zoom the game works itself (`Rules::arms`), horizontal across 4:3,
+    /// or 0 for none. The view takes it at once and the look slows with it.
+    pub sight: f32,
     pub no_damage: bool,
     pub immobile: bool,
     /// The hands on screen.
@@ -431,6 +437,9 @@ impl Arsenal {
     /// The field of view the weapon's zoom wants now, horizontal across 4:3, or 0 for none: the
     /// narrower of the aim command's and the zoom stage's.
     pub fn zoom_fov(&self) -> f32 {
+        if self.sight > 0. {
+            return self.sight;
+        }
         let Some(weapon) = self.weapon().filter(|_| !self.holstered && !self.lowering) else { return 0. };
         let aim = if self.aiming { weapon.zoom_fov } else { 0. };
         let mut stage = self.zoom_stage.checked_sub(1).and_then(|s| self.zoom_stages.get(s)).copied().unwrap_or(0.);
@@ -1288,6 +1297,7 @@ fn send(world: &mut World, assets: &mut Assets, path: &str, from: Vec3, directio
         goes_off: Some(time + life),
         told: false,
         rests: None,
+        seek: Default::default(),
     });
 }
 
@@ -1469,6 +1479,9 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
             }
             blasts.push((shot.at, who, shot.damage, shot.round.clone(), shot.owner, None, -Vec3::Z));
             return false;
+        }
+        if let Some(homing) = shot.round.homing {
+            super::homing::steer(world, solid, &homing, shot);
         }
         let falls = shot.round.gravity * pull * dt;
         let step = (shot.velocity - Vec3::Z * falls * 0.5) * dt;
