@@ -93,11 +93,11 @@ Since `33c204b` the New Game screen's skill level (the setting `skill`, default 
 
 Since #97 it opens, after its start film, on its own main menu (SCR-EF-04, SCR-EF-05).
 
-**What.** NEW GAME (then one of four skills, which starts `borg1`), LOAD GAME, CONFIGURE and EXIT PROGRAM, and
+**What.** NEW GAME (then one of four skills, which starts `borg1`), LOAD GAME, CONFIGURE, CREDITS and EXIT PROGRAM, and
 ArenaVM's MAP LIST, from which Escape comes back. Esc in play opens RESUME GAME, SAVE GAME, LOAD GAME,
 CONFIGURE, MAIN MENU and QUIT GAME over the level. Saves can be deleted after a question. CONFIGURE has
-Invert Mouse, Always Run, Mouse Speed and the controls, a page of movement and one of weapons. Holomatch
-and the game's other pages (video, sound, credits) are left out.
+Invert Mouse, Always Run, Mouse Speed, VIDEO, SOUND and the controls, a page of movement and one of weapons.
+Holomatch is left out.
 
 **How.** The original draws these screens in its program, not from interface files, so
 `Rules::built_menus` builds them as the same `Menu` and `Widget` the other games' files are read into,
@@ -119,3 +119,25 @@ a button's end cap (`Widget::lead`), mirrored pictures (a negative size) and the
 
 Since it has a main menu, a counted run (`--frames`) with no map goes to the first map, as in the other
 games with one (before, it showed the list of maps).
+
+### Video, sound and credits (#103)
+
+**What.** VIDEO has a FULL SCREEN mark box and a button that goes through the window sizes; SOUND has bars for
+effects and music volume and ArenaVM's MUTE ALL SOUND (SCR-EF-06). A change is obeyed and saved at once; Left and
+Right move a bar. CREDITS lists the game's five groups, a page to a section (SCR-EF-07). Brightness and voice
+volume are left out: the engine has neither. The lists of saves and of maps are in the game's own letters.
+
+**How.** No second settings store. A game with `Screens::options` has its screens show ArenaVM's own settings
+(`preferences.json`, `audio-settings.txt`) under `arenavm_*` names kept in `Settings::shared`, which is never
+written to `settings.cfg`. `options::sync`, once a frame, takes what a screen changed into those stores, saves
+them and shows the window so; `options::at_start` sets the window as it was left. A run in the background never
+takes the screen. The credits are read while the game runs from the tables in its menu library (`efuix86.dll`,
+read as data, found by their shape) and the strings file; no name or address is kept here, and without them
+there is no CREDITS button.
+
+**Where.** `src/arena/options.rs`, `src/games/ef1/credits.rs`, `src/games/ef1/menus.rs`; `Widget::step`,
+`Settings::shared`, `Ui::draw_listed` and `Ui::draw_row` in `src/arena/ui.rs`; `Screens::options` and
+`Screens::list_letters` in `src/games/mod.rs`.
+
+**How to test.** `cargo test options:: ef1::menus ef1::credits`. Full screen and the loudness of sound can
+only be tried by hand.
