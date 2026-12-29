@@ -11,7 +11,7 @@ use macroquad::prelude::*;
 pub(super) struct Subtitles {
     lines: Option<std::collections::BTreeMap<String, String>>,
     /// Each line's words, when they go and who says them, if a game's screens want to know.
-    shown: Vec<(String, f32, Option<usize>)>,
+    shown: Vec<(String, f32, Option<usize>, f32)>,
 }
 impl Subtitles {
     pub(super) fn show(&mut self, assets: &mut Assets, path: &str, now: f32, speaker: Option<usize>) {
@@ -28,15 +28,15 @@ impl Subtitles {
         if let Some(text) = lines.get(path) {
             let length = assets.read(path).ok().and_then(|b| crate::arena::script::world::sound_length(&b)).unwrap_or(3.);
             self.shown.retain(|(t, ..)| t != text);
-            self.shown.push((text.clone(), now + length.max(1.5), speaker));
+            self.shown.push((text.clone(), now + length.max(1.5), speaker, now));
         }
     }
     pub(super) fn clear(&mut self) {
         self.shown.clear();
     }
-    /// The line said last, of those still on.
-    pub(super) fn latest(&self, now: f32) -> Option<(String, Option<usize>)> {
-        self.shown.iter().rev().find(|s| s.1 > now).map(|s| (s.0.clone(), s.2))
+    /// The line said last, of those still on, its speaker and how far through it is.
+    pub(super) fn latest(&self, now: f32) -> Option<(String, Option<usize>, f32)> {
+        self.shown.iter().rev().find(|s| s.1 > now).map(|s| (s.0.clone(), s.2, (now - s.3) / (s.1 - s.3).max(0.01)))
     }
     /// Caption the lines whose speakers `wanted` says are to be captioned.
     pub(super) fn draw(&mut self, now: f32, wanted: impl Fn(Option<usize>) -> bool) {

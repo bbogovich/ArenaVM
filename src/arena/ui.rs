@@ -463,6 +463,9 @@ pub struct Ui {
     /// Words the game gives a screen's widgets to say, by the stat or name they read, and pictures
     /// by stat; the model whose head a speaker's screen shows.
     pub words: BTreeMap<String, String>,
+    /// How far through the words being said, from 0 to 1: a console too small for them shows the
+    /// page reached.
+    pub said: f32,
     pub pictures: BTreeMap<String, String>,
     pub head: Option<String>,
 }
@@ -1363,6 +1366,9 @@ impl Ui {
         while lines.last().is_some_and(String::is_empty) {
             lines.pop();
         }
+        if w.kind == "dialogtextconsole" && line > 0. {
+            lines = lines[page_of(lines.len(), (height / line) as usize, self.said)].to_vec();
+        }
         let total = line * lines.len() as f32;
         let top = if w.center_y { y + (height - total) * 0.5 } else { y };
         let colour = Color::new(fg[0], fg[1], fg[2], fg[3]);
@@ -1686,9 +1692,27 @@ fn nearest(here: Vec2, others: &[(usize, Vec2)], dx: f32, dy: f32) -> Option<usi
         .map(|(i, _)| i)
 }
 
+/// The lines on show, of `count` in a box that holds `fit`, when `through` of them have been
+/// reached.
+fn page_of(count: usize, fit: usize, through: f32) -> std::ops::Range<usize> {
+    let fit = fit.max(1);
+    let reached = ((through.clamp(0., 1.) * count as f32) as usize).min(count.saturating_sub(1));
+    let first = reached / fit * fit;
+    first..(first + fit).min(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_console_too_small_shows_the_page_reached() {
+        assert_eq!(page_of(3, 5, 0.9), 0..3);
+        assert_eq!(page_of(7, 5, 0.), 0..5);
+        assert_eq!(page_of(7, 5, 0.8), 5..7);
+        assert_eq!(page_of(7, 5, 1.), 5..7);
+        assert_eq!(page_of(0, 5, 0.), 0..0);
+    }
 
     #[test]
     fn widgets_test_settings_and_count_secrets_once() {

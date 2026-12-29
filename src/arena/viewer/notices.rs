@@ -52,7 +52,8 @@ impl Game {
             self.ui.huds.push(screens.objective_words.to_owned());
         }
         // The line said last has the screens.
-        let Some((text, speaker)) = self.screen.subtitles.latest(now) else { return };
+        let Some((text, speaker, through)) = self.screen.subtitles.latest(now) else { return };
+        self.ui.said = through;
         let Speech::Screens(id) = self.speech_of(speaker) else { return };
         self.ui.words.insert(screens.words_widget.to_owned(), text);
         self.ui.huds.push(screens.head_words.to_owned());
