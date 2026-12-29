@@ -36,7 +36,7 @@ flowchart LR
     T --> FO["fogs"]
     T --> EN["entities (text)"]
     T --> VI["visibility (leaves, nodes, PVS)"]
-    SU & MO & EN --> P{"EF2?"}
+    SU & MO & EN --> P{"IBSP or EF2?"}
     P -->|yes| PI["place_inline_models:<br/>shift *N by its entity origin,<br/>copy each moved plane"]
     P -->|no| OUT["Bsp"]
     PI --> OUT
@@ -69,7 +69,7 @@ flowchart TD
 | `Bsp` | The parsed map: models, fogs, shaders, vertices, indices, surfaces, lightmaps, entities, planes, brushes, visibility, world bounds |
 | `Layout`, `VertexLayout` | Where each lump and field is, per format |
 | `FAKK_42`, `EF2_20`, `IBSP_46` | The three layouts |
-| `Bsp::parse` | Parse; for EF2 also `place_inline_models` |
+| `Bsp::parse` | Parse; for `IBSP` and `EF2!` also `place_inline_models` (#48; a `FAKK` map's models stay as stored) |
 | `Bsp::place_inline_models`, `shift_model` | Move `*N` models, their vertices and their brushes' planes by the entity's `origin` |
 | `Bsp::spawn` | Start point: `info_player_start` with the lowest `targetname`, raised 48; else the first vertex raised 64 |
 | `Bsp::triangulate` | Triangles for faces, patches and terrain tiles |

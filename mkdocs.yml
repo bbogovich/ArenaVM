@@ -127,6 +127,7 @@ nav:
           - "Lip-sync, expressions and face morphs": implementation/features/lip-sync.md
           - "Fading": implementation/features/fading.md
           - "Branching dialogue": implementation/features/branching-dialogue.md
+          - "Compiled level scripts": implementation/features/compiled-level-scripts.md
           - "Script cameras": implementation/features/script-cameras.md
           - "Performance and draw batching": implementation/features/performance.md
           - "Skies and sky cameras": implementation/features/skies.md

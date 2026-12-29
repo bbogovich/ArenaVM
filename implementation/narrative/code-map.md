@@ -41,6 +41,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::display` | `src/arena/script/display.rs` | What the player's display shows: `tick`, `blips`, `framed`, issue #47 |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), zoom stages and holstering (since `cda5733`), ammunition pools, clips, projectiles, tricorder view modes and scan, pickups (shields and secrets included), terminals (health, armour, ammunition); `useentity` (since `7f46d71`); `regenammo` (since `cb55b46`); `typeName`, `Arsenal::item_slot`, `work_puzzle` (since `6eead51`) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, quads (view-mode screens), impact marks; numbered sound aliases; `event_sound`, one-shot loopsounds for projectiles and explosions (since `6eead51`) |
+| `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
 | `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
 | `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
@@ -57,6 +58,11 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
+| `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
+| `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
+| `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
+| `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; counted until there are any |
+| `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
@@ -74,7 +80,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
 | `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS); the one place that holds, hides or shows the pointer | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; a declared language folder's aliases | — |
-| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
+| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; an `IBSP` or `EF2!` model with an origin brush placed at its entity's `origin` as the map is read (#48); the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |

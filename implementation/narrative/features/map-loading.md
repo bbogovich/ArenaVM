@@ -14,7 +14,7 @@ included, and the gate checks them. They are viewable; only part of that game is
 1. `Assets::open` finds every `base` folder with `.pk3` files under the given folder (both discs),
    mounts them in file-name order, and aliases `loc/eng/` files to their plain names.
 2. `Bsp::parse` picks the `EF2_20` layout (30 lumps, 48-byte vertices, a second lightmap bank,
-   terrain surfaces) and moves each inline model `*N` from around its entity's `origin` into world
+   terrain surfaces) and, for EF2 as for `IBSP` (#48), moves each inline model `*N` from around its entity's `origin` into world
    space, copying each moved plane.
 3. `texture::read_materials` parses every `.shader` file. EF2's `if`/`endif` blocks take the
    single-texture path (`materials::condition`).
@@ -42,7 +42,8 @@ included, and the gate checks them. They are viewable; only part of that game is
   archives under `Setup/Data/base`.
 - **One layout row per format.** Adding EF2 meant adding one `Layout` entry; everything after the
   parser sees the same `Bsp`.
-- **Inline models moved at parse time.** EF2 stores them relative to their entity, unlike Alice.
+- **Inline models moved at parse time.** EF2 and the first Elite Force (`IBSP`, since #48) store one with an
+  origin brush relative to its entity; Alice's (`FAKK`) stay as stored, her game placing them.
   Doing it in `Bsp::parse` means nothing else has to know. Before 0.8.2 they sat near the map's
   centre: doors out of place, most triggers unreachable.
 - **Single-texture material path.** It is the one the game's authors wrote for hardware without
