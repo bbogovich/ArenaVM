@@ -150,7 +150,7 @@ units each way. The box doesn't turn with the model. Spawn flags:
 One with `health` (487) can be harmed. Harm sets off `paintarget` and runs `painscript`. When the health is
 gone, or something uses it without flag 64, it breaks: `target` goes off, `splashDamage` is done within
 `splashRadius`, the sound is heard, and it shows the model whose name ends in `_d1` (40 in the packs) or
-goes. `deathscript` runs only if it stays. A use runs `usescript`; a broken one answers nothing.
+goes. `deathscript` runs only if it stays. A use of a `func_usable` runs `usescript`; a broken one answers nothing. A character answers the use key as said under Characters.
 
 **Stations** (`misc_model_*`, 0x2006bf30) all stop the player, and still do when broken. Harm ends two:
 the Borg distribution node (40 health, with a broken version) and the plasma tank (1 health, which goes).
@@ -394,8 +394,25 @@ without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
 **Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
 put where it was going.
 
-Not done yet: looking at something, crouching, the beam they arrive in (flag 32 leaves
-it out), waiting to come until unseen (2048), and answering the use key.
+### What scripts ask of them
+
+Read from the game's program without running it (`efgamex86.dll`), except where marked assumed:
+
+- **Looking** (`SET_LOOK_TARGET`, `arena/script/looking.rs`): the head turns to the thing named, no further than
+  `headyawrange*` and `headpitchrange*` (80 and 45 degrees), until told `NULL` or `none`. `SET_VIEWTARGET`
+  turns the whole character once. How fast a head turns (240 degrees a second) and the eye height are
+  **assumed**.
+- **Crouching and being moved** (`SET_CROUCHED`, `SET_FORWARDMOVE`): the crouched clips of its legs, where
+  they have them; forward or back at walking or running speed until told 0. Models without crouched clips
+  stay as they are. A crouch height set by a script is not done.
+- **The beam** (`ef1/arriving.rs`): one a spawner brings, without spawn flag 32, arrives with the sound and
+  motes of the side it plays for. The original also lays a glow over the model and fades some sides in,
+  which is not done; the motes' number and size are **assumed**, as is that those there from the start show
+  none.
+- **Waiting until unseen** (spawn flag 2048, `arena/script/unseen.rs`): it comes only when the player is not
+  within 128 units and the spot is not in view (80 degrees to a side, 64 up or down, with a clear line).
+- **The use key** (`ef1/asked.rs`): a character a script has made usable (`SET_PLAYER_USABLE`) runs its
+  `usescript` when used from 64 units. A friendly one may say a line first in the original; that is not done.
 
 ## Fights
 

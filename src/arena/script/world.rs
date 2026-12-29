@@ -387,6 +387,8 @@ pub struct World {
     /// How often each command not yet implemented was asked for.
     pub unknown: BTreeMap<String, u32>,
     pub deferred: BTreeMap<String, u32>,
+    /// Places a game asks after, by entity: whether the player can see it, or stands by it.
+    pub watched: BTreeMap<usize, bool>,
     pub missing_targets: u32,
     pub centerprint: Option<(String, f32)>,
     pub notices: super::notices::State,

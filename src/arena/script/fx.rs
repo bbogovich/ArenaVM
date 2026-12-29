@@ -943,6 +943,42 @@ fn mark_colored(world: &mut World, shader: &str, radius: f32, at: Vec3, normal: 
     });
 }
 
+/// A mote of light that drifts from `at` for `life` seconds, `size` world units across, fading
+/// over the last half.
+pub fn mote(world: &mut World, shader: &str, at: Vec3, velocity: Vec3, size: f32, life: f32) {
+    let now = world.time;
+    world.fx.particles.push(Particle {
+        shader: shader.to_owned(),
+        at,
+        velocity,
+        accel: Vec3::ZERO,
+        born: now,
+        dies: now + life,
+        scale: size,
+        scale_rate: 0.,
+        scale_updown: false,
+        alpha: 1.,
+        color: Vec3::ONE,
+        fade_after: Some(life * 0.5),
+        fade_in: 0.2,
+        roll: macroquad::rand::gen_range(0., 360.),
+        roll_rate: 0.,
+        piece: None,
+        align: false,
+        angles: Vec3::ZERO,
+        spin: Vec3::ZERO,
+        scale_delay: 0.,
+        due: Vec::new(),
+        facing: None,
+        link: None,
+        bounce: None,
+        marks: 0,
+        mark: None,
+        absolute: true,
+        overlay: false,
+    });
+}
+
 /// The patch of shield that stops a hit on adaptive armour, facing where it came from. Drawn flat
 /// with the shader of one of the three `fx-borg-sheild` models, at about their size (assumed); the
 /// fade is assumed too.

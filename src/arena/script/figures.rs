@@ -16,7 +16,7 @@ use std::{collections::BTreeMap, rc::Rc};
 /// How far an entity's place is over its feet.
 pub const ABOVE_FEET: f32 = 24.;
 /// A rise a walker goes up without stopping.
-const STEP: f32 = 18.;
+pub(super) const STEP: f32 = 18.;
 /// How far down a floor is looked for.
 const DEEPEST: f32 = 4096.;
 /// How fast falling gets faster, in units a second each second.
@@ -61,6 +61,9 @@ pub struct Manner {
     pub walk: String,
     pub run: String,
     pub die: String,
+    /// Down on its heels: going down, staying there, moving there, and getting up again.
+    #[serde(default)]
+    pub crouch: [String; 4],
 }
 /// The places a map has for finding a way, and which of them it joins, by their numbers.
 pub type Ways = (Vec<Vec3>, Vec<(usize, usize)>);
@@ -152,6 +155,23 @@ pub struct State {
     /// Where it keeps its face to for now, whatever way it goes.
     #[serde(skip)]
     pub facing: Option<f32>,
+    /// What its head is turned to.
+    #[serde(default)]
+    pub look: Option<usize>,
+    /// How far its head turns: left, right, up and down, where its game says.
+    #[serde(default)]
+    pub neck: Option<[f32; 4]>,
+    /// The yaw and pitch of its head against its body as they are now.
+    #[serde(default)]
+    pub head: Vec2,
+    #[serde(default)]
+    pub crouched: bool,
+    /// How high it is while crouched.
+    #[serde(default)]
+    pub crouch_height: f32,
+    /// How hard a script pushes it forwards, of 127; back when negative.
+    #[serde(default)]
+    pub drive: f32,
 }
 impl State {
     /// Go somewhere, by way of the map's points if it isn't straight ahead.
@@ -163,7 +183,23 @@ impl State {
         self.walk.as_ref().and_then(|w| w.pursuit).unwrap_or(self.runs)
     }
     pub(super) fn moving(&self) -> bool {
-        self.walk.as_ref().is_some_and(|w| w.route.is_some() && w.held_up == 0.)
+        self.walk.as_ref().is_some_and(|w| w.route.is_some() && w.held_up == 0.) || self.walk.is_none() && self.drive != 0.
+    }
+    /// How high it stands as it is now.
+    pub fn tall(&self) -> f32 {
+        if self.crouched && self.crouch_height > 0. { self.crouch_height.min(self.height) } else { self.height }
+    }
+    /// Crouch it or let it up, going down or getting up as it does.
+    pub fn crouch(&mut self, down: bool, now: f32) {
+        if self.crouched == down || self.dead {
+            return;
+        }
+        self.crouched = down;
+        let clip = &self.manner.crouch[if down { 0 } else { 3 }];
+        if !clip.is_empty() {
+            let once = Playing { clip: clip.clone(), start: now, hold: Hold::Whole };
+            (self.legs, self.torso) = (Some(once.clone()), Some(once));
+        }
     }
     pub fn half(&self) -> Vec3 {
         vec3(self.half_width, self.half_width, self.height * 0.5)
@@ -176,6 +212,8 @@ pub struct Body {
     /// Which of the parts the legs' clips move, and which the torso's.
     pub legs: Vec<usize>,
     pub torso: Vec<usize>,
+    /// The part that looks round.
+    pub head: Option<usize>,
     /// The part that is in its hand.
     pub held: Option<usize>,
     pub clips: Rc<BTreeMap<String, Clip>>,
@@ -204,7 +242,11 @@ impl Figure {
             return (playing.clip.clone(), now - playing.start);
         }
         let manner = &self.state.manner;
-        let clip = if !self.state.moving() { &manner.stand } else if self.state.running() { &manner.run } else { &manner.walk };
+        let mut clip = if !self.state.moving() { &manner.stand } else if self.state.running() { &manner.run } else { &manner.walk };
+        let low = &manner.crouch[if self.state.moving() { 2 } else { 1 }];
+        if self.state.crouched && !low.is_empty() {
+            clip = low;
+        }
         // Those that stand together don't all sway together.
         (clip.clone(), now + id as f32 * 0.37)
     }
@@ -212,6 +254,9 @@ impl Figure {
     pub fn pose(&mut self, now: f32, id: usize) {
         let (legs, torso) = (self.showing(self.state.legs.as_ref(), now, id), self.showing(self.state.torso.as_ref(), now, id));
         let Some(body) = &mut self.body else { return };
+        if let Some(joint) = body.head.and_then(|head| body.assembly.parts[head].joint.as_mut()) {
+            joint.turn = super::looking::turned(self.state.head);
+        }
         for (parts, (clip, time)) in [(&body.legs, legs), (&body.torso, torso)] {
             let pose = body.clips.get(&clip).map_or(Pose::default(), |c| c.pose(time));
             for &part in parts {
@@ -248,7 +293,7 @@ pub(super) fn muzzle(e: &Ent, f: &Figure) -> Option<Vec3> {
 /// The box round someone, for shots and for the player.
 fn bounds(e: &Ent, f: &State) -> (Vec3, Vec3) {
     let low = e.origin - vec3(f.half_width, f.half_width, ABOVE_FEET);
-    (low, low + vec3(f.half_width, f.half_width, f.height * 0.5) * 2.)
+    (low, low + vec3(f.half_width, f.half_width, f.tall() * 0.5) * 2.)
 }
 /// Where a living one can be hit.
 pub fn target(e: &Ent) -> Option<(Vec3, Vec3)> {
@@ -312,13 +357,16 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
         if e.motion.is_none() {
             let state = &mut figure.state;
             walk(e, state, solid, player, (id, &others), dt);
+            super::driven::drive(e, state, solid, player, dt);
             turn(e, state, dt);
-            if let Some(solid) = solid.filter(|_| state.falls || state.walk.is_some()) {
+            if let Some(solid) = solid.filter(|_| state.falls || state.walk.is_some() || state.drive != 0.) {
                 fall(e, state, solid, dt);
             }
         }
         e.figure = Some(figure);
     }
+    super::unseen::tick(world, solid);
+    super::looking::tick(world, dt);
 }
 
 fn turn(e: &mut Ent, state: &mut State, dt: f32) {
@@ -335,7 +383,7 @@ fn turn(e: &mut Ent, state: &mut State, dt: f32) {
 
 /// Sweep its box, by the entity's place.
 pub(super) fn sweep(solid: &Solid, state: &State, from: Vec3, to: Vec3, less: f32) -> Trace {
-    let half = vec3(state.half_width, state.half_width, (state.height - less).max(2.) * 0.5);
+    let half = vec3(state.half_width, state.half_width, (state.tall() - less).max(2.) * 0.5);
     let middle = Vec3::Z * (half.z + less - ABOVE_FEET);
     solid.sweep(from + middle, to + middle, half)
 }
@@ -501,7 +549,7 @@ mod tests {
     use crate::parts::{tests::small_md3, Model, Part, Skin};
 
     fn someone() -> State {
-        let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into() };
+        let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into(), crouch: Default::default() };
         State { half_width: 16., height: 56., health: 100., max_health: 100., scale: 1., falls: true, yaw_speed: 45., walk_speed: 100., run_speed: 300., manner, ..State::default() }
     }
     fn stage(at: Vec3, state: State) -> (World, usize) {
@@ -581,7 +629,7 @@ mod tests {
         assembly.attach(0, "tag_torso", part()).unwrap();
         let clips = Rc::new(BTreeMap::from([("STAND".to_owned(), clip(0, true)), ("WAVE".to_owned(), clip(1, false))]));
         let (mut world, id) = stage(vec3(200., 0., 24.), someone());
-        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], held: None, clips, made: Rc::default() });
+        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], head: None, held: None, clips, made: Rc::default() });
         let solid = Solid::from_bsp(&Bsp::two_boxes()).unwrap();
         let shown = |world: &mut World| {
             let now = world.time;
