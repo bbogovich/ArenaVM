@@ -300,8 +300,8 @@ it out), waiting to come until unseen (2048), and answering the use key.
 ## Fights
 
 The fighting itself is shared code (`src/arena/script/fighters.rs`); what each character brings to it is the game's
-(`src/games/ef1/fighting.rs`), from `NPCs.cfg` and from the game's program, read without running it. Skill is medium throughout
-(**assumed**).
+(`src/games/ef1/fighting.rs`), from `NPCs.cfg` and from the game's program, read without running it. The figures are those of the middle
+level of skill, whichever level the player chose.
 
 **Sides.** A character has a `playerteam` and an `enemyteam`. Two of different sides fight if either is against the other's
 (**assumed**); one of no side is left alone. The player is of `starfleet`, so the crew never attack the player. The crew
@@ -310,6 +310,9 @@ begin quiet, and look for a fight only when a script tells them to (**assumed**)
 **Senses.** `visrange` and `earshot` (1,024 unless listed), `hfov` and `vfov` (75 and 45 degrees to each side), `reactions`
 (3; each is 0.05 s before the first attack), and `vigilance` (0.1), which is how much noise it takes to be sure. An enemy nobody
 has seen for 18 seconds is given up (**assumed**).
+
+**Coming.** They come by the map's waypoints; those joined by `target` to `target4` are joined both ways (**assumed**). One
+held up by a friend squeezes past it, but waits its turn near the player (**assumed**).
 
 **Aim.** Four times a second to once in two seconds the aim strays anew, by up to (6 - `aim`) degrees each way, half of the
 time. `aggression` (3) of 4 is how often one attacks when it could. No one fires through its own side.
@@ -353,7 +356,8 @@ own side).
 **The player's death.** Two seconds after it, the use key goes back to the last saved game, or begins the level again
 where there is none (**assumed**).
 
-Not done: taking cover at `point_combat`, following a leader in formation, and being removed out of sight (`BS_REMOVE`).
+Not done: taking cover at `point_combat`, following a leader in formation, being removed out of sight (`BS_REMOVE`),
+figures by level of skill, and spreading round the player.
 
 ## Its app
 

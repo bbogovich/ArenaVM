@@ -2,8 +2,8 @@
 //! hands (less than in the player's), how far they see and hear, and what level scripts set of it.
 //! The fighting itself is the shared code's (`fighters`).
 //!
-//! The figures were read from the game's program without running it, with its middle level of skill,
-//! which is assumed until the game asks for one; what else is assumed says so.
+//! The figures were read from the game's program without running it, for its middle level of skill,
+//! and hold at every level so far; what is assumed says so.
 use super::people::Entry;
 use super::weapons::{Def, Tables, WEAPONS_FILE};
 use crate::arena::script::arsenal::Round;
