@@ -61,7 +61,7 @@ mod tests {
     use super::*;
     use crate::{bsp::Bsp, games::Rules};
 
-    static CLASSES: Classes = Classes { toggled: &["func_usable"], ..Classes::NONE };
+    static CLASSES: Classes = Classes { toggled: &["func_usable", "func_wall"], ..Classes::NONE };
     static RULES: Rules = Rules { classes: &CLASSES, ..Rules::NONE };
 
     fn world(rules: &'static Rules, class: &str, spawnflags: &str) -> (World, usize) {
@@ -78,8 +78,8 @@ mod tests {
     /// flags say how one starts and whether a use moves it.
     #[test]
     fn a_toggled_brush_is_solid_while_it_is_there() {
-        for (flags, at_first, after_one_use) in [("0", true, false), ("1", false, true), ("8", true, true)] {
-            let (mut w, id) = world(&RULES, "func_usable", flags);
+        for (class, flags, at_first, after_one_use) in [("func_usable", "0", true, false), ("func_usable", "1", false, true), ("func_usable", "8", true, true), ("func_wall", "0", true, false), ("func_wall", "1", false, true)] {
+            let (mut w, id) = world(&RULES, class, flags);
             assert_eq!(w.colliders().len() == 1, at_first, "{flags} at first");
             w.fire(id);
             assert_eq!(w.colliders().len() == 1, after_one_use, "{flags} after a use");
@@ -88,7 +88,7 @@ mod tests {
             assert_eq!(w.colliders().len() == 1, at_first, "{flags} after two");
         }
         // Another game's entity of that name, or another class, is left alone.
-        for (rules, class) in [(&Rules::NONE, "func_usable"), (&RULES, "func_wall")] {
+        for (rules, class) in [(&Rules::NONE, "func_usable"), (&Rules::NONE, "func_wall"), (&RULES, "func_static")] {
             let (mut w, id) = world(rules, class, "1");
             assert_eq!(w.colliders().len(), 1);
             w.fire(id);

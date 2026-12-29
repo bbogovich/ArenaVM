@@ -497,7 +497,7 @@ mod tests {
     /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
     #[test]
     fn elite_force_declares_only_its_own() {
-        assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
+        assert_eq!(ef1::RULES.classes.toggled, ["func_usable", "func_wall"]);
         assert_eq!(ef1::RULES.collision.ladder_contents, 0x80);
         let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));

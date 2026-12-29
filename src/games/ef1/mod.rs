@@ -45,8 +45,9 @@ pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::p
 /// the shader `common/ladder` and no other has the bit).
 const COLLISION: crate::collision::Rules = crate::collision::Rules { ladder_contents: 0x80, ..crate::collision::Rules::NONE };
 
-/// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
-const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };
+/// A `func_usable` and a `func_wall` are brushes that are there or not (`efgamex86.dll`
+/// `0x200825a0`, `0x2006ff70`: flag 1 starts one away and a use turns it over), and some triggers wait to be used.
+const CLASSES: Classes = Classes { toggled: &["func_usable", "func_wall"], used: &[level::USED_TRIGGER], ..Classes::NONE };
 
 /// The models that stand in its maps.
 const DRAWING: Drawing = Drawing { placements: Some(placed::load), ..Drawing::NONE };
