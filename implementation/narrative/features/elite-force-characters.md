@@ -7,7 +7,7 @@ solid, moved by their own clips. The levels' scripts bring them, turn them, anim
 somewhere and take them away. How they fight is in [Elite Force's fights](elite-force-fights.md). Which figures are the game's and
 which are assumed is in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-006 (issues #42, #68).
+Items: R-EF-006 (issues #42, #68, #69, #105).
 
 ## How
 
@@ -47,6 +47,32 @@ flowchart LR
    fights, unless it is 640 behind. A walk a script asks for comes first, and a behaviour a
    script sets (`BS_*`) ends the following. All of these figures are **assumed**.
 
+9. **Coming and going** (`arriving.rs`, figures read in `efgamex86.dll`). One brought in during play without
+   spawn flag 32 arrives in the way of its side, and a script's `SET_EVENT` shows the same on a character
+   or, where the game allows it, on a thing:
+
+    | Who, or which event | What shows |
+    |---|---|
+    | the Federation; `EV_BEAM_UP`, `EV_BEAM_DOWN` | the transporter's sound, four flares that part, and a glow over the body for 4 s. The body is seen for the last 2 s arriving, the first 2 s leaving. After `EV_BEAM_DOWN` anybody but the player is taken away |
+    | the Borg; `EV_BORG_TELEPORT_FX` | flares rushing up and down for a second, round a fading shaft |
+    | scavengers and those who come like them; `EV_SCAV_TELEPORT` | a glow of 1 s; the body is seen all through it (**assumed**) |
+    | stasis creatures; `EV_STASIS_BEAM_IN`, `_OUT` | lights about the body (their look is **assumed**; its wobble isn't done) |
+    | species 8472, the Forge; `EV_8472_BEAM_OUT` | it fades in or out in half a second (the original tints it instead) |
+    | `EV_DISINTEGRATE` | a layer of 2 s (its shader is **presumed**) |
+
+    What draws them is shared and names no game: `script/fx/beaming.rs` (`puff`, `shaft`, `glow`, `appear`).
+    A glow is a `TransportBeam` that is steady, and `World::beams` gives those of figures too.
+10. **The Borg's eye** (`SET_BEAM`). `beaming::eyes` draws, each frame, a flickering red line from the head's
+    `tag_eye`, up to 1024 units to the first solid thing, with a flare at both ends. `Rules::eye_beam`
+    says how it looks. No model of the game's players has the tag, so the head's own place is used (**assumed**).
+    Its flicker takes nothing from the level's random numbers.
+11. **The use key** (`asked.rs`, `level/greeting.rs`). It reaches a living character that a script has made
+    usable. To one of his own side the player first says a line that suits who it is, and the use script runs
+    half a second later, or once he has done talking; a further press within a second is not heeded. One of
+    another side, or one who is talking, answers at once, as does whomever a script uses.
+12. **Looking, crouching, being driven, waiting to be unseen** are in `characters::act`, `figures.rs` and
+    `level/bringing.rs` (issue #69); a script can say how high one is while crouched (`SET_CROUCHHEIGHT`).
+
 ## Where
 
 | File | Symbols |
@@ -56,6 +82,10 @@ flowchart LR
 | `src/games/ef1/people.rs` | `Cast`, `kinds`, `census` |
 | `src/games/ef1/level/bringing.rs` | `first`, `Scene::bring`, `look_after` |
 | `src/arena/script/following.rs` | `tick` |
+| `src/arena/script/fx/beaming.rs` | `puff`, `shaft`, `glow`, `appear`, `EyeBeam`, `eyes` |
+| `src/games/ef1/arriving.rs` | `arrive`, `event`, `EYE` |
+| `src/games/ef1/level/greeting.rs` | `line`, `Scene::hail`, `Scene::answer` |
+| `src/games/ef1/asked.rs` | `by_hand` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `UNTIL_THERE` |
 
 ## Why
@@ -66,5 +96,5 @@ flowchart LR
 
 ## Not done
 
-Looking at something, crouching, being pushed along by a script, the beam a
-character arrives in, waiting to come until unseen, and a character answering the use key.
+The original centres `EV_SCAV_TELEPORT` and `EV_DISINTEGRATE` on the middle of a thing whose origin is the
+map's; here they are at its origin. The stasis creatures' change of size while they arrive.
