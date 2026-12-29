@@ -382,11 +382,11 @@ entries:
   - seq: 43
     issue: 45
     action: implement
-    state: waiting
+    state: in-progress
     run: 2026-12-28T19:19:56Z-unowned-72565767
     queued: 2026-12-28T19:19:56Z
     queued-by: agent:claude
-    started:
+    started: 2026-12-29T10:30:14Z
     finished:
   - seq: 44
     issue: 46
