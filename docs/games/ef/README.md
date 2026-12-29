@@ -12,7 +12,7 @@ flown through. Nothing is playable yet: that is planned for Phase 9
 | Part | State | How it was checked |
 |---|---|---|
 | Maps (`IBSP` v46) | All 104 load and draw, `tour/` decks included | `--arena-check` (in the gate) and `--arena-sweep`, 2026-12-23; about 30 of the pictures looked at |
-| Footing | The player stands where the map begins and walks on 101 of the 104; `borg5`, `dn2` and `dn8` drop them (below) | `--arena-walk-check` (in the gate, which fails below 101) |
+| Footing | The player stands where the map begins and walks on all 104 | `--arena-walk-check` (in the gate, which fails below 104), 2026-12-28 |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
 | Models | MD3 and MDR not implemented, so no characters, weapons or placed props | |
@@ -48,18 +48,17 @@ Where it can't be told:
 - `scav1` and `voy3` start well above any floor, with nothing between, and the player falls to it,
   as the data has it.
 
-Three maps drop the player through something the map puts under them, and the walk check reports them:
-
-- `borg5` starts on a lift platform and `dn2` high above one, both `func_usable`, which is not yet
-  solid in this game.
-- `dn8` starts on a lift, a `func_door` with an origin brush, whose collision is not yet placed at
-  that origin.
+Brush models with an origin brush (lifts, doors, trains, rotating things and many static brushes)
+are stored about their entity's `origin` and are placed there when the map is read, for drawing and
+for collision. A `func_usable` is solid and drawn while it is there: spawn flag 1 starts one away,
+each use turns it over, and flag 8 keeps one as it is (read from the maps; flag 8's meaning is
+assumed). Using one by hand is not run yet.
 
 ## Its profile
 
 Its code is in `src/games/ef1/`; its saves, settings and app are named `ef`. It is told from other
 games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/*.ibi`. It declares its
-keys, where its maps begin and its level scripts, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
+keys, where its maps begin, its level scripts and that a `func_usable` is there or not, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
 The player's figures are the single-player game's own. They were read from its program,

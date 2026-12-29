@@ -20,7 +20,10 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 
 /// Its keys, its level scripts, and where a map opened from the list begins: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), level_scripts: Some(&level::SCRIPTS), classes: &Classes { used: &[level::USED_TRIGGER], ..Classes::NONE }, ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), level_scripts: Some(&level::SCRIPTS), classes: &CLASSES, ..Rules::NONE };
+
+/// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
+const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {

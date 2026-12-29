@@ -10,7 +10,11 @@ fn wish(piece: Piece, d: usize) -> Vec2 {
         Piece::Knight => [Vec2::Y, Vec2::X, -Vec2::Y, -Vec2::X][d],
     }
 }
-fn board_route(r: &mut crate::games::alice::route::Route, piece: Piece, dirs: &[usize]) -> Result<()> {
+fn board_route(
+    r: &mut crate::games::alice::route::Route,
+    piece: Piece,
+    dirs: &[usize],
+) -> Result<()> {
     r.wait_for_cinematic()?;
     for (step, &d) in dirs.iter().enumerate() {
         let before = owner(&mut r.interactions)?
@@ -128,7 +132,8 @@ fn walk_to(r: &mut crate::games::alice::route::Route, goal: Vec3) -> Result<()> 
             run: d.truncate().length() > 25.,
             jump: r.player.ledge.is_some()
                 || (r.player.grounded && d.z > 24. && d.truncate().length() < 330.)
-                || t == 240 || t == 480,
+                || t == 240
+                || t == 480,
             ..Default::default()
         })?;
     }
@@ -155,20 +160,33 @@ pub(crate) fn drive(r: &mut crate::games::alice::route::Route) -> Result<()> {
     }
     if std::env::var_os("LOOKING_GLASS_WCHESS1_RESUME").is_none() {
         for p in GALLERIES {
-            if *p == [-784., -384., 64.] || *p == [-752., -480., 256.] { continue; }
-            println!("GALLERY {p:?} at {:?}, sanity {}", r.player.feet, r.stats.sanity());
+            if *p == [-784., -384., 64.] || *p == [-752., -480., 256.] {
+                continue;
+            }
+            println!(
+                "GALLERY {p:?} at {:?}, sanity {}",
+                r.player.feet,
+                r.stats.sanity()
+            );
             walk_to(r, Vec3::from_array(*p))?;
             if *p == [-736., -512., 64.] {
                 // Wait clear of the cage, board its bottom and stay on the deck.
                 r.walk(vec3(-720., -544., 64.), false)?;
                 for _ in 0..1200 {
-                    if owner(&mut r.interactions)?.saved.elevator.phase == 1 { break; }
+                    if owner(&mut r.interactions)?.saved.elevator.phase == 1 {
+                        break;
+                    }
                     r.tick(Controls::default())?;
                 }
-                ensure!(owner(&mut r.interactions)?.saved.elevator.phase == 1, "Lift did not lower");
+                ensure!(
+                    owner(&mut r.interactions)?.saved.elevator.phase == 1,
+                    "Lift did not lower"
+                );
                 r.walk(vec3(-800., -384., 64.), false)?;
                 for _ in 0..1200 {
-                    if r.player.feet.z > 250. && r.player.grounded { break; }
+                    if r.player.feet.z > 250. && r.player.grounded {
+                        break;
+                    }
                     r.tick(Controls::default())?;
                 }
                 ensure!(r.player.feet.z > 250., "Lift did not carry Alice");
@@ -176,9 +194,31 @@ pub(crate) fn drive(r: &mut crate::games::alice::route::Route) -> Result<()> {
             }
             if *p == [-480., -288., 64.] {
                 // Collect the difficulty-selected supply before the exposed gallery climb.
-                for goal in [vec3(-192., -192., 32.), vec3(64., -288., 32.), vec3(64., -432., 64.)] { r.navigate(goal)?; }
-                for goal in [vec3(64., -464., 64.), vec3(32., -496., 64.), vec3(0., -528., 64.), vec3(-64., -576., 64.), vec3(0., -528., 64.), vec3(32., -496., 64.), vec3(64., -464., 64.)] { r.walk(goal, false)?; }
-                for goal in [vec3(64., -288., 32.), vec3(-192., -192., 32.), Vec3::from_array(*p)] { r.navigate(goal)?; }
+                for goal in [
+                    vec3(-192., -192., 32.),
+                    vec3(64., -288., 32.),
+                    vec3(64., -432., 64.),
+                ] {
+                    r.navigate(goal)?;
+                }
+                for goal in [
+                    vec3(64., -464., 64.),
+                    vec3(32., -496., 64.),
+                    vec3(0., -528., 64.),
+                    vec3(-64., -576., 64.),
+                    vec3(0., -528., 64.),
+                    vec3(32., -496., 64.),
+                    vec3(64., -464., 64.),
+                ] {
+                    r.walk(goal, false)?;
+                }
+                for goal in [
+                    vec3(64., -288., 32.),
+                    vec3(-192., -192., 32.),
+                    Vec3::from_array(*p),
+                ] {
+                    r.navigate(goal)?;
+                }
             }
         }
         close_fight(r, 800.)?;
@@ -237,7 +277,10 @@ pub(crate) fn drive(r: &mut crate::games::alice::route::Route) -> Result<()> {
 }
 fn route_inner(a: &mut Assets, skip: bool) -> Result<()> {
     let mut r = if let Some(path) = std::env::var_os("LOOKING_GLASS_WCHESS1_RESUME") {
-        crate::games::alice::route::Route::resume(a, &serde_json::from_slice(&std::fs::read(path)?)?)?
+        crate::games::alice::route::Route::resume(
+            a,
+            &serde_json::from_slice(&std::fs::read(path)?)?,
+        )?
     } else {
         crate::games::alice::route::Route::new(a, "wchess1", Some("wchess1_start1"))?
     };
@@ -425,8 +468,7 @@ fn close_fight(r: &mut crate::games::alice::route::Route, radius: f32) -> Result
             r.clear(radius)?;
             return Ok(());
         };
-        let retreat = r.actions.selected == 0
-            && r.actions.equipment().1 < 0.1;
+        let retreat = r.actions.selected == 0 && r.actions.equipment().1 < 0.1;
         r.aim_at = Some(target.id);
         let d = (target.center - eye).truncate();
         r.tick(Controls {
@@ -526,35 +568,14 @@ const UPPER: &[[f32; 3]] = &[
     [320., 1240., 416.],
 ];
 pub(super) fn survey(a: &mut Assets) -> Result<()> {
-    use std::io::Write;
-    let map = Bsp::parse(&a.read("maps/wchess1.bsp")?)?;
-    let w = World::from_bsp(&map)?;
-    let mut file = std::io::BufWriter::new(std::fs::File::create(
+    chess_visit::survey(
+        a,
+        "maps/wchess1.bsp",
+        -2816..=4352,
+        -896..=3648,
+        -512..=1024,
         "C:/DEV/McGee/private/wchess1/floors.csv",
-    )?);
-    writeln!(file, "x,y,z")?;
-    let mut count = 0;
-    for x in (-2816..=4352).step_by(32) {
-        for y in (-896..=3648).step_by(32) {
-            let mut heights = BTreeSet::new();
-            for z in (-512..=1024).step_by(64) {
-                let p = vec3(x as f32, y as f32, z as f32 + 0.1);
-                if !w.body_clear(p) {
-                    continue;
-                }
-                let t = w.body_trace(p, p - Vec3::Z * 128.);
-                if !t.start_solid && t.fraction < 1. && t.normal.z > 0.65 {
-                    heights.insert(((p.z - 128. * t.fraction) * 32.).round() as i32);
-                }
-            }
-            for z in heights {
-                writeln!(file, "{x},{y},{}", z as f32 / 32.)?;
-                count += 1;
-            }
-        }
-    }
-    println!("Survey: {count} supported body positions");
-    Ok(())
+    )
 }
 pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
     Box::pin(async move {
@@ -593,34 +614,7 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
             let c = r
                 .scene_camera()
                 .context("Scene ended before render sample")?;
-            for frame in 0..3 {
-                clear_background(BLACK);
-                let view = Camera3D {
-                    position: c.eye,
-                    target: c.target,
-                    up: c.up,
-                    fovy: 75_f32.to_radians(),
-                    z_near: 2.,
-                    z_far: 20000.,
-                    ..Default::default()
-                };
-                set_camera(&view);
-                crate::render_fx::begin_view(&view, r.saved.age, &scene.atmosphere, false);
-                scene.draw(c.eye, r.saved.age, false, false, &r.transforms());
-                art.draw(&r, &scene.atmosphere, c.eye, false);
-                crate::render::depth_read_only(|| {
-                    scene.draw(c.eye, r.saved.age, false, true, &r.transforms())
-                });
-                art.effects(&r, c.eye, &scene.atmosphere);
-                crate::render_fx::finish();
-                set_default_camera();
-                if frame == 2 {
-                    crate::render::save_capture(std::path::Path::new(&format!(
-                        "C:/DEV/McGee/private/wchess1/{name}.png"
-                    )))?;
-                }
-                next_frame().await;
-            }
+            capture(&mut scene, &mut art, &r, c, name).await?;
         }
         for (name, piece) in [
             ("bishop-board", Piece::Bishop),
@@ -642,7 +636,10 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
                 translation: at,
                 rotation: Quat::IDENTITY,
             };
-            let c = crate::games::alice::cinematic::Camera::look(at + vec3(0., -60., 170.), at + Vec3::Z * 12.);
+            let c = crate::games::alice::cinematic::Camera::look(
+                at + vec3(0., -60., 170.),
+                at + Vec3::Z * 12.,
+            );
             capture(&mut scene, &mut art, &r, c, name).await?;
         }
         for raised in [false, true] {
@@ -656,8 +653,10 @@ pub(super) fn render(a: &mut Assets) -> super::super::BoxFuture<'_> {
                 r.saved.knight_gate = true;
             }
             r.rebuild(&scene.map)?;
-            let c =
-                crate::games::alice::cinematic::Camera::look(vec3(3072., 2720., 80.), vec3(2560., 2624., -350.));
+            let c = crate::games::alice::cinematic::Camera::look(
+                vec3(3072., 2720., 80.),
+                vec3(2560., 2624., -350.),
+            );
             capture(
                 &mut scene,
                 &mut art,
@@ -677,33 +676,6 @@ async fn capture(
     c: crate::games::alice::cinematic::Camera,
     name: &str,
 ) -> Result<()> {
-    for frame in 0..3 {
-        clear_background(BLACK);
-        let view = Camera3D {
-            position: c.eye,
-            target: c.target,
-            up: c.up,
-            fovy: 75_f32.to_radians(),
-            z_near: 2.,
-            z_far: 20000.,
-            ..Default::default()
-        };
-        set_camera(&view);
-        crate::render_fx::begin_view(&view, r.saved.age, &scene.atmosphere, false);
-        scene.draw(c.eye, r.saved.age, false, false, &r.transforms());
-        art.draw(r, &scene.atmosphere, c.eye, false);
-        crate::render::depth_read_only(|| {
-            scene.draw(c.eye, r.saved.age, false, true, &r.transforms())
-        });
-        art.effects(r, c.eye, &scene.atmosphere);
-        crate::render_fx::finish();
-        set_default_camera();
-        if frame == 2 {
-            crate::render::save_capture(std::path::Path::new(&format!(
-                "C:/DEV/McGee/private/wchess1/{name}.png"
-            )))?;
-        }
-        next_frame().await;
-    }
-    Ok(())
+    let path = format!("C:/DEV/McGee/private/wchess1/{name}.png");
+    chess_visit::capture(scene, art, r, r.saved.age, c, &path).await
 }

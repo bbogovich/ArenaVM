@@ -21,6 +21,7 @@ pub mod lang;
 pub mod vm;
 pub mod vehicle;
 pub mod weather;
+pub mod usables;
 pub mod world;
 use crate::assets::Assets;
 use crate::bsp::Bsp;

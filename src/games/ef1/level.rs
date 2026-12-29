@@ -157,7 +157,6 @@ fn start(world: &mut World, _: &mut Assets) {
                 }
             }
             "target_scriptrunner" => e.triggerable &= !has(128),
-            "func_usable" if has(1) => (e.hidden, e.solid) = (true, false),
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
         }
@@ -427,12 +426,7 @@ impl Scene<'_> {
                 }
             }
             "func_usable" => {
-                if flags & 8 == 0 {
-                    let e = &mut self.world.ents[id];
-                    e.hidden = !e.hidden;
-                    e.solid = !e.hidden;
-                    self.world.collision_dirty = true;
-                }
+                self.world.use_toggled(id);
                 self.pass_on(id, delay);
             }
             other => {
@@ -773,9 +767,7 @@ mod tests {
     }
     fn world(entities: &[&[(&str, &str)]]) -> World {
         let entities = entities.iter().map(|keys| keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()).collect();
-        let mut world = World::new(&Bsp { entities, ..Bsp::two_boxes() });
-        world.rules = &super::super::RULES;
-        world
+        World::new_by(&Bsp { entities, ..Bsp::two_boxes() }, &super::super::RULES)
     }
     impl Play {
         fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
@@ -844,15 +836,14 @@ mod tests {
         ];
         let mut play = Play::new("scene", &world, &[("a", script)]);
         let (field, bridge) = (play.find("field"), play.find("bridge"));
-        assert!(play.world.ents[field].solid && play.world.ents[bridge].hidden && !play.world.ents[bridge].solid);
+        assert!(!play.world.ents[field].hidden && play.world.ents[bridge].hidden);
         play.go(1.5);
         assert_eq!(play.world.player_warp, Some(vec3(10., 20., 6.)));
         assert_eq!(play.world.player_turn, Some((0., 90.)));
         assert!(play.world.events.iter().any(|e| matches!(e, Event::Dialog(path, _) if path == "sound/voice/line.wav")));
-        assert!(play.world.ents[field].solid, "the line isn't over");
+        assert!(!play.world.ents[field].hidden, "the line isn't over");
         play.go(1.);
-        assert!(play.world.ents[field].hidden && !play.world.ents[field].solid);
-        assert!(play.world.ents[bridge].solid && !play.world.ents[bridge].hidden);
+        assert!(play.world.ents[field].hidden && !play.world.ents[bridge].hidden);
         assert_eq!(play.world.deferred.get("character SET_BEHAVIOR_STATE"), Some(&1));
     }
 

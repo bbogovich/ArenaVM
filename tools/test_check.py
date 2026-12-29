@@ -28,7 +28,7 @@ fn main() {
         std::process::exit(1);
     }
     if flag == "--arena-walk-check" {
-        let good = std::fs::read_to_string(data.join("good")).unwrap_or("101".into());
+        let good = std::fs::read_to_string(data.join("good")).unwrap_or("104".into());
         println!("{good} of 104 maps: player stands and walks");
         return;
     }
@@ -105,8 +105,8 @@ class DataFolders(unittest.TestCase):
         self.data(DEFAULTS["ARENAVM_EF1"])
         code, out = self.gate()
         self.assertEqual(code, 0, out)
-        self.assertIn("ok ef1-walk: 101 of 104 maps", out)
-        (self.top / DEFAULTS["ARENAVM_EF1"] / "good").write_text("100")
+        self.assertIn("ok ef1-walk: 104 of 104 maps", out)
+        (self.top / DEFAULTS["ARENAVM_EF1"] / "good").write_text("103")
         code, out = self.gate()
         self.assertNotEqual(code, 0, out)
         self.assertIn("FAILED ef1-walk", out)
