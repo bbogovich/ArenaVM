@@ -15,7 +15,7 @@ flown through. Nothing is playable yet: that is planned for Phase 9
 | Footing | The player stands where the map begins and walks on all 104 | `--arena-walk-check` (in the gate, which fails below 104), 2026-12-28 |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
-| Models | MD3 and MDR not implemented, so no characters, weapons or placed props | |
+| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters and weapons in play are not placed yet, and placed models are not solid | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
 | Level scripts | All 1,918 read and run; what they ask of characters is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |
 
@@ -58,7 +58,7 @@ assumed). Using one by hand is not run yet.
 
 Its code is in `src/games/ef1/`; its saves, settings and app are named `ef`. It is told from other
 games with `IBSP` maps by the compiled level scripts in its data, `real_scripts/*.ibi`. It declares its
-keys, where its maps begin, its level scripts and that a `func_usable` is there or not, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
+keys, where its maps begin, what stands in them, its level scripts and that a `func_usable` is there or not, and nothing else: none of Elite Force II's names, rules, or collision and drawing differences run
 in it.
 
 The player's figures are the single-player game's own. They were read from its program,
@@ -188,7 +188,7 @@ feasibility study:
 | Area | Elite Force | Elite Force II |
 |---|---|---|
 | Maps | `IBSP` v46 | `EF2!` v20 |
-| Models | MD3 (head, upper and lower parts joined at tags) | TIKI with skeletal SKL/SKAN v4 |
+| Models | MD3 for things and heads, MDR for bodies (head, upper and lower parts joined at tags) | TIKI with skeletal SKL/SKAN v4 |
 | Level scripting | ICARUS, compiled to `.ibi` | `.scr` scripts and `.st` state machines |
 | Single-player game code | Closed native DLL | Inside `EF2.exe` |
 | Multiplayer (Holomatch) | QVM bytecode modules | Native code |

@@ -38,6 +38,9 @@ ALLOWED = {
     "src/arena/script/commands/sound.rs": {"branchdialog": "a script command"},
     "src/arena/script/commands/triggers.rs": {"null": "the script language's word for nothing"},
     "src/arena/script/world.rs": {"branchdialog": "the word that opens a block of the choice file format"},
+    "src/parts.rs": {"animation.cfg": "the clip list the model format's characters come with, in every game that uses it",
+                     "torso_": "how that clip list names the upper body's clips, which its frame numbers go by",
+                     "legs_": "how it names the lower body's"},
     "src/arena/ui.rs": {"null": "the menu language's word for nothing"},
     "src/arena/viewer/menus.rs": {"main": "the menu every such viewer asks for first", "quit": "a menu command word"},
 }

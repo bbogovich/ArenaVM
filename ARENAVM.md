@@ -208,7 +208,7 @@ and stops.
 | `src/` (the files directly in it) | What games share: data files, maps, collision, movement, rendering, sound, input |
 | `src/games/mod.rs` | The profile of each game: what the engine has to know about it |
 | `src/games/alice/` | American McGee's Alice, from Looking Glass: levels, characters, weapons, menus, saves, command line |
-| `src/games/ef1/` | Elite Force: its profile, how its data is recognised and its default keys |
+| `src/games/ef1/` | Elite Force: its profile, how its data is recognised, its default keys, where its maps begin and what stands in them |
 | `src/games/ef2/` | Elite Force II: its profile, default controls, the Borg's adaptive armour and the few file names the data doesn't give |
 | `src/arena/` | The game loop for every game but Alice. It runs what the data says: Ritual's level scripts, AI, weapons and menus, which today means Elite Force II |
 | `src/platform/`, `macos/` | macOS and Windows differences |
@@ -229,6 +229,7 @@ test (`#[path]`), because they need its private parts.
 | Which game the data is | `src/games/mod.rs`, from the map format; for `IBSP` also `is_data` in `src/games/ef1/mod.rs` |
 | Map formats (`FAKK` v42, `EF2!` v20, `IBSP` v46) | The `Layout` table in `src/bsp.rs` |
 | Skeleton and animation versions 2 to 4 | `src/skeletal.rs` |
+| MD3 and MDR models, their skins and tags | `src/parts.rs`; drawn by `src/render/parts.rs` in the light `src/light_grid.rs` reads |
 | Texture formats | `src/texture.rs`, `src/dds.rs` |
 | Material dialect (`if`/`endif`, late lightmap stage) | `src/materials.rs`, `load_layers` in `src/render.rs` |
 | Game loop | Alice keeps Looking Glass's; everything else is `src/arena/` |

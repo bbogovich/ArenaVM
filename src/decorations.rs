@@ -209,6 +209,8 @@ impl Model {
 }
 pub struct Catalog {
     pub placements: Vec<Placement>,
+    /// Those made of rigid parts.
+    pub parts: Vec<crate::parts::Placed>,
     pub baked: usize,
     pub deferred: Vec<(usize, String)>,
 }
@@ -369,7 +371,7 @@ impl Catalog {
         use crate::arena::models;
         let classes = models::class_index(assets)?;
         let mut cache = BTreeMap::<String, Option<Rc<Model>>>::new();
-        let mut result = Self { placements: vec![], baked: 0, deferred: vec![] };
+        let mut result = Self { placements: vec![], parts: vec![], baked: 0, deferred: vec![] };
         let world = Baked::new(map, 0);
         for (id, e) in map.entities.iter().enumerate() {
             let Some(path) = models::entity_model(e, &classes) else { continue };
