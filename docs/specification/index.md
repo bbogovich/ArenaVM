@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.14
+spec_version: 0.10.15
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -403,6 +403,20 @@ the original program.
 
 ---
 
+### R-EF2-008 — The game's own screens tell what has happened
+
+**Requires:** R-GEN-003
+
+**Requirement.** The game tells the player on its own screens what was taken, that there are new objectives and who is speaking,
+and its options screen changes the radar's view.
+
+**Rationale.** The game has these screens and ArenaVM drew none of them (issue #60). Which screen shows what, and for how long,
+comes from the game's files and static reading of the original program; MENUS.md says which screens are not shown and why.
+
+**Verification.** Unit tests hold the timing, the settings and the words; captures of the levels show the screens.
+
+---
+
 ### R-EF-007 — Elite Force's player is equipped
 
 **Requires:** R-EF-003, R-EF-005
@@ -737,6 +751,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
 | 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
@@ -773,6 +788,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
 | 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |

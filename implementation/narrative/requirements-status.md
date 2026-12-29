@@ -4,11 +4,10 @@
 
 Specification .. A requirement is **outdated** when the specification changed it after the version recorded here; `vio-docs ledger diff <ID>` shows the clauses to apply.
 
-## Changes pending (2)
+## Changes pending (1)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.10.3 | 2026-12-28 | #30 |
 | R-GEN-007 | Setup covers every game | 0.4.0 | 0.10.3 | 2026-12-28 | #30 |
 
 ## Partly implemented (4)
@@ -27,7 +26,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (18)
+## Implemented (20)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -35,7 +34,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
 | R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
 | R-EF-003 | Elite Force's models draw | 0.10.10 | 0.10.10 | 2026-12-29 | #50 |
-| R-EF-004 | Elite Force's level scripts run | 0.10.12 | 0.10.12 | 2026-12-29 | #55 |
+| R-EF-004 | Elite Force's level scripts run | 0.10.13 | 0.10.13 | 2026-12-29 | #57 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.11 | 0.10.11 | 2026-12-29 | #42 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.8 | 0.10.8 | 2026-12-28 | #43 |
@@ -44,8 +43,10 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF2-005 | A death thread named too late still runs, once | 0.8.0 | 0.8.0 | 2026-12-28 | #38 |
 | R-EF2-006 | A character the player kept off its place goes there once they move | 0.9.0 | 0.9.0 | 2026-12-28 | #39 |
 | R-EF2-007 | The player's display shows the radar and marks what the player looks at | 0.10.7 | 0.10.7 | 2026-12-28 | #47 |
-| R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #35 |
+| R-EF2-008 | The game's own screens tell what has happened | 0.10.15 | 0.10.15 | 2026-12-29 | #60 |
+| R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-29 | #64 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
+| R-GEN-005 | A game is played from the player's own copy | 0.10.3 | 0.10.3 | 2026-12-29 | #59 |
 | R-GEN-006 | Maps and models are exported | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-GEN-008 | A background run leaves the screen and the pointer alone | 0.5.0 | 0.5.0 | 2026-12-28 | #36 |
 | R-GEN-009 | Full screen belongs to the game | 0.10.2 | 0.10.2 | 2026-12-28 | #40 |

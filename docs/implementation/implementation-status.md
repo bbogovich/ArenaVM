@@ -123,7 +123,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Skill level | Applied since `33c204b`: `SkillLevel-PlayerDamage` scales harm to the player; falls not scaled (**assumed**); scripts read `skill`; nothing else in the data names a skill effect |
 | Shot hit tests | A shot meeting a shootable volume within 48 units past a wall hits it (**assumed**, `425d449`) |
 | Weapon effects | Swipes, beam segments and jitter and `uselasttrace` aren't done; grenades and torpedoes show only their trails |
-| Tricorder | View modes and the scan as before; the [radar and identification frame](features/tactical-display.md) since issue #47; screen skins do nothing |
+| Tricorder | View modes and the scan as before; the [radar and identification frame](features/tactical-display.md) since issue #47; the game's item, objective and speaker screens since issue #60; no weapon selection bar; screen skins do nothing |
 | Terminals | Health, armour and, since `e26a6f3`, ammunition; `dispenser_instant` taken to mean one press runs to full (inferred) |
 | Secrets | Collected and counted since `1bedc2a`; counting across every game is **assumed** (the original's rule is in its executable); `secretsfound` taken to mean `trigger_secret` areas (inferred); the concept-art `Secret` objects are shown nowhere |
 | Gameplay database | `health`, `visiondistance`, the scan's descriptions (`425d449`), `SkillLevel-PlayerDamage` (`33c204b`) and the `Hold` objects for characters' fire (`5940b9d`) are applied, and characters' `fov` since `6423114`; `playerhatemodifier`, pain chances and the weapon objects' own figures aren't. The burst rifle's bullet does 13 by its definition, 15 by the database; which the original uses is open |
