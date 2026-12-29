@@ -65,12 +65,14 @@ fn a_turret_throws_more_and_faster_and_shows_an_explosion() {
 /// bigger ones the longer it is from corner to corner, and explodes only if it does harm.
 #[test]
 fn a_brush_throws_by_its_material_and_size() {
-    use macroquad::prelude::{vec3, Vec3};
+    use macroquad::prelude::vec3;
     let away = vec3(1., 0., 0.);
     let of = |material, diagonal, blast| super::brush(material, diagonal, away, blast);
     let w = of(1, 192., false);
     let c = chunks(&w).unwrap();
-    assert!(c.models[0].contains("glchunks") && w.sound.unwrap().contains("glassbreak"));
+    assert!(c.models[0].contains("glchunks"));
+    // Its breaking is heard from the brush itself.
+    assert_eq!(w.sound, None);
     assert_eq!((c.count, c.size, c.toward), ((6, 9), (0.7, 1.3), away));
     assert!((400. ..=600.).contains(&c.speed) && flashes(&w) == 0);
     let small = of(0, 6.4, true);
@@ -79,5 +81,4 @@ fn a_brush_throws_by_its_material_and_size() {
     assert!(flashes(&small) > 0);
     let sparks = of(2, 64., false);
     assert!(chunks(&sparks).is_none() && sparks.scatter.iter().any(|s| s.shader.contains("spark")));
-    assert_eq!(super::brush(5, 64., Vec3::Z, false).sound, None);
 }

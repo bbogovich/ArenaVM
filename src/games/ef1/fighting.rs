@@ -22,9 +22,16 @@ pub const SINGLE: u32 = 2;
 /// Borg take this many hits from one of the player's weapons, all of them together, and then no more.
 const ADAPTED_AFTER: u32 = 10;
 const SHIELD_SOUND: &str = "sound/enemies/borg/borgshield.wav";
+/// The weapon made to defeat them. Every other one counts its hits on them (efgamex86.dll `0x20083ba0`,
+/// called for each kind of shot with the weapon's number); nothing calls it for this one, number 3.
+const NEVER_LEARNT: &str = "imod";
 /// How far one sees and hears unless its entry says, and how much noise it takes to be sure.
 const SENSES: f32 = 1024.;
 const VIGILANCE: f32 = 0.1;
+
+fn shield() -> Shield {
+    Shield { after: ADAPTED_AFTER, sound: SHIELD_SOUND.into(), never: vec![NEVER_LEARNT.into()] }
+}
 
 /// A side as the lists name it, from what a script or a map calls it.
 pub fn team(name: &str) -> String {
@@ -224,7 +231,7 @@ pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>) -> Fi
         // The Borg never hurry (assumed).
         charges: state.team != ADAPTS,
         pains,
-        shield: (state.team == ADAPTS).then(|| Shield { after: ADAPTED_AFTER, sound: SHIELD_SOUND.into() }),
+        shield: (state.team == ADAPTS).then(shield),
         ..Fight::default()
     }
 }
@@ -366,7 +373,7 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
                 }
             }
         }
-        "ADAPTED" => fight.shield = yes.then(|| Shield { after: ADAPTED_AFTER, sound: SHIELD_SOUND.into() }),
+        "ADAPTED" => fight.shield = yes.then(shield),
         _ => return false,
     }
     true

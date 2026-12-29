@@ -84,10 +84,13 @@ pub struct Arm {
 }
 
 /// What takes no more harm from a weapon of the player's that has hit such as it so often.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shield {
     pub after: u32,
     pub sound: String,
+    /// The weapons it never learns.
+    #[serde(default)]
+    pub never: Vec<String>,
 }
 
 /// How one fights.
@@ -245,9 +248,11 @@ fn fights(world: &World, a: usize, b: usize) -> bool {
 fn together(world: &World, a: usize, b: usize) -> bool {
     side(world, a).zip(side(world, b)).is_some_and(|(a, b)| !a.0.is_empty() && a.0.eq_ignore_ascii_case(b.0))
 }
-/// Whether this is a living character whose side is against the player's.
+/// Whether this is a living character whose side is against the player's, or who is after the player
+/// though its side is told to leave everyone be.
 pub fn against_player(world: &World, id: usize) -> bool {
-    id != world.player && foe(world, id).is_some() && fights(world, id, world.player)
+    let after = |world: &World| world.ents[id].figure.as_ref().and_then(|f| f.state.fight.as_ref()).is_some_and(|f| f.mind.enemy == Some(world.player));
+    id != world.player && foe(world, id).is_some() && (fights(world, id, world.player) || after(world))
 }
 /// The player's body for a shot of a figure's or a turret's; nothing inside when it passes them by,
 /// and nothing at all when it is neither's.
@@ -345,7 +350,7 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
     if enemy.is_none() {
         mind.take(None, now);
         (mind.blow, mind.planned) = (None, None);
-        if state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
+        if state.follows.is_none() && state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
             state.walk = None;
         }
         if let Some((at, until)) = mind.wary {
@@ -643,7 +648,7 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
         if fight.invincible {
             return;
         }
-        if let Some(shield) = fight.shield.as_ref().filter(|_| by_player) {
+        if let Some(shield) = fight.shield.as_ref().filter(|s| by_player && !s.never.iter().any(|m| m == means)) {
             let hits = world.stage.adapted.entry(means.to_owned()).or_default();
             *hits += 1;
             if *hits >= shield.after {

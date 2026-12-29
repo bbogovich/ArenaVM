@@ -1,0 +1,176 @@
+# Elite Force's first level, borg1, from its start to its exit into borg2 (R-EF-009.C2, C3, C4, C6).
+# ARENAVM_DRIVE=@scripts/drives/ef/borg1.drive and ARENAVM_AIM=1 with Elite Force's data and --map borg1;
+# 40,000 frames are enough. The opening scene is skipped. The player can die. The infinity modulator is taken
+# on the way; ammunition is filled up at the wall twice, as the Borg adapt to every other weapon.
+level borg1
+skip
+free 200
+go 0 -336
+go -64 -208
+go -96 -176
+fire 1.5 at -181 -160 48
+wait 2
+wary 10
+go -160 -32
+go -356 -28
+go -600 -28
+go -632 388
+go -568 548
+wait 10
+go -216 560
+wary 10
+go -140 560
+fire 1.5 at -182 672 128
+wait 2
+go -120 464
+go -120 400
+go 0 330
+go 128 426
+go 256 394
+go 512 394
+go 544 426
+go 540 560
+fire 1.5 at 453 592 96
+go 560 700
+go 496 796
+go 400 796
+wait 3
+face 370 880 180
+wait 1
+go 228 928
+go 228 1024
+go 228 1088
+face 290 1088 230
+wait 1
+face 100 1088 250
+wait 1
+wary 10
+go 496 796
+go 560 700
+go 540 600
+go 480 566 jump
+go 430 566
+go 400 550
+climb 376 590 297
+go 376 640
+go 376 780
+go 376 890
+go 380 1040
+go 380 1100
+go 290 1088
+wait 1
+go 200 1088
+wait 2
+fire 2 at 136 1088 270
+wait 3
+go 96 1088
+wait 3
+wary 10
+weapon 1
+go -20 1088
+go -60 1040
+go -98 1052
+wait 0.5
+go -100 1024
+go -204 1024
+wary 250
+wait 1
+go -192 1118
+wait 1
+face -100 1120 -90
+use
+wait 1
+face -100 1120 -90
+use
+wait 3
+wary 0
+go -204 1110
+go -204 1024
+go -150 980
+go -128 880
+go -230 870
+go -245 850
+face -245 817 -84
+hold 8
+wary 400
+go -128 870
+go -128 780
+go -60 720
+go 100 712
+go 170 740
+go 240 800
+go 290 900
+go 300 1000
+go 300 1120
+go 420 1120
+go 512 1120
+go 512 1290
+wary 600
+wait 6
+go 900 1728
+go 970 1728
+face 1012 1728 -110
+use
+wait 6
+go 860 1728
+go 700 1728
+go 610 1728
+wait 2
+face 553 1728 -256
+hold 8
+go 640 1800
+go 600 1830
+go 512 1900
+fire 3 at 512 1958 -280
+go 512 1930
+go 512 2020 crouch
+go 512 2050
+go 400 2050
+go 190 2050
+go 190 1980
+go 200 1860
+go 200 1800
+go 200 1728
+go 318 1728
+wary 0
+go 340 1728
+fire 1 at 474 1727 -334
+wait 10
+wary 600
+go 200 1728
+go 200 1860
+go 200 1900
+climb 200 1930 -300
+go 190 1980
+go 190 2050
+go 500 2050
+go 512 2020 crouch
+go 512 1930 crouch
+go 512 1880
+go 600 1830
+go 610 1728
+face 553 1728 -256
+hold 8
+go 700 1728
+go 860 1728
+go 970 1728
+face 1012 1728 -270
+use
+wait 6
+go 900 1728
+go 700 1728
+go 620 1820
+go 520 1900
+go 512 1990
+go 512 2140
+go 640 2150
+go 688 2140
+face 688 2100 -96
+use
+wait 3
+go 730 2180
+go 800 2190
+go 872 2190
+level borg2
+free 60
+report

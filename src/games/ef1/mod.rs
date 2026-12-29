@@ -39,7 +39,11 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 /// Its keys, its level scripts, its placed models, its weapons, items and display, and where a map
 /// opened from the list begins: what the shared code does without a rule is what this game gets for
 /// the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), collision: &COLLISION, start_film: Some("video/eflogo.bik"), ..Rules::NONE };
+
+/// Its ladders are brushes of the map with these contents, not entities (read from the maps:
+/// the shader `common/ladder` and no other has the bit).
+const COLLISION: crate::collision::Rules = crate::collision::Rules { ladder_contents: 0x80, ..crate::collision::Rules::NONE };
 
 /// A `func_usable` is a brush that is there or not, and some triggers wait to be used.
 const CLASSES: Classes = Classes { toggled: &["func_usable"], used: &[level::USED_TRIGGER], ..Classes::NONE };
@@ -70,6 +74,12 @@ pub fn is_data(assets: &Assets) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// TC-16 (R-EF-004.C25): the film shown as the game starts is its own.
+    #[test]
+    fn the_start_film_is_the_games_own() {
+        assert_eq!(RULES.start_film, Some("video/eflogo.bik"));
+    }
 
     /// TC-1 (R-EF-005.C1, C2): the player's figures are the game's own.
     #[test]

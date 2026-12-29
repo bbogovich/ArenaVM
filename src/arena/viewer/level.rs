@@ -188,6 +188,8 @@ impl Game {
             let within = self.within_level(self.index, next);
             self.index = next;
             let held = self.travel.carry.take();
+            // A film's fades last until the scripts ask otherwise, over a change of level too.
+            let fades = self.level.world.stage.film_fades;
             let spot = std::mem::take(&mut self.travel.arrive_at);
             match within.and_then(|name| self.ui.menu(&mut self.assets, name)) {
                 Some(screen) => show_screen(&mut self.ui, &mut self.assets, &screen).await,
@@ -201,6 +203,7 @@ impl Game {
             if let Some(held) = held {
                 held.apply(&mut self.level.world);
             }
+            self.level.world.stage.film_fades = fades;
             self.audio.load(&mut self.assets, &self.maps[self.index], &self.level.scene.map);
             self.camera = arrival_camera(&self.level);
             self.flying = self.level.player.is_none();

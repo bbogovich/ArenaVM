@@ -146,6 +146,17 @@ fn export_folder() -> std::path::PathBuf {
         .join(crate::games::active().slug)
 }
 
+/// `ARENAVM_CAPTURE_EVERY`: each so many frames, a capture beside the run's own, numbered.
+pub(super) fn capture_every(every: Option<usize>, path: Option<&std::path::Path>, frame: u64) -> Result<()> {
+    if let (Some(every), Some(path)) = (every, path) {
+        if frame % every as u64 == 0 {
+            let stem = path.with_extension("");
+            crate::render::save_capture(&std::path::PathBuf::from(format!("{}-{frame:06}.png", stem.display())))?;
+        }
+    }
+    Ok(())
+}
+
 impl Game {
     /// F1, F2, F6 and, with developer keys on, the list of maps and its neighbours.
     pub(super) async fn developer_keys(&mut self) {
@@ -185,17 +196,17 @@ impl Game {
         }
     }
 
+    /// The capture that ARENAVM_CAPTURE_EVERY asks for of this frame.
+    pub(super) fn capture_now_and_then(&self) -> Result<()> {
+        capture_every(self.checks.capture_every, self.args.capture.as_deref(), self.frames_drawn)
+    }
+
     /// Count the frame; captures, probes, the overlay and dump. Returns whether a scripted run is over.
     pub(super) fn end_frame(&mut self, frame: &Frame, sim_done: std::time::Instant, world_done: std::time::Instant) -> Result<bool> {
         let Frame { start: frame_start, raw_ms, paused, grabbing, .. } = *frame;
         self.frames_drawn += 1;
         let frame = self.frames_drawn;
-        if let (Some(every), Some(path)) = (self.checks.capture_every, &self.args.capture) {
-            if frame % every as u64 == 0 {
-                let stem = path.with_extension("");
-                crate::render::save_capture(&std::path::PathBuf::from(format!("{}-{frame:06}.png", stem.display())))?;
-            }
-        }
+        self.capture_now_and_then()?;
         if is_key_pressed(KeyCode::T) || self.args.frames.is_some_and(|limit| frame >= limit) {
             let dirs = probes(&self.camera);
             for (label, dir) in dirs {

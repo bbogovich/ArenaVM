@@ -116,7 +116,7 @@ pub(super) fn broken(e: &Keys, half: f32, quiet: bool) -> Rc<Wreck> {
 /// go by the length from corner to corner of its brushes. One that does harm round it explodes too.
 /// Material 2 gives only sparks.
 pub(super) fn brush(material_of_it: u32, diagonal: f32, away: Vec3, blast: bool) -> Rc<Wreck> {
-    let (models, sound) = material(material_of_it);
+    let (models, _) = material(material_of_it);
     let size = diagonal / 64.;
     let mut scatter = Vec::new();
     if models.is_empty() {
@@ -130,7 +130,8 @@ pub(super) fn brush(material_of_it: u32, diagonal: f32, away: Vec3, blast: bool)
     if blast {
         scatter.extend(explosion());
     }
-    Rc::new(Wreck { sound, scatter })
+    // Its breaking is heard already (`breakable`).
+    Rc::new(Wreck { sound: None, scatter })
 }
 
 /// A turret throws the usual chunks and eight faster ones, and explodes.

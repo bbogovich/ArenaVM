@@ -1,6 +1,7 @@
 //! The level as a game's own script machine works it (`Rules::level_scripts`): what such a machine
 //! may ask of the entities, the camera and the fade, without knowing how the shared code keeps them.
 use super::world::{turn, Ent, Event, Fade, Motion, World};
+use crate::collision::Collider;
 use macroquad::prelude::Vec3;
 
 /// What a world keeps for those scripts.
@@ -22,6 +23,10 @@ pub struct Stage {
     pub told: Vec<(usize, super::fighters::Told)>,
     /// How often each of the player's weapons has hit those who adapt to them.
     pub adapted: std::collections::BTreeMap<String, u32>,
+    /// The file of a film to be shown now, the game standing still for it.
+    pub film: Option<String>,
+    /// Whether films fade in from black, and out to it.
+    pub film_fades: [bool; 2],
 }
 
 /// The key of a trigger's facing, as three numbers.
@@ -116,6 +121,19 @@ impl World {
             (e.origin, e.rotation) = there;
         }
         self.collision_dirty = true;
+    }
+    /// What an entity fills when it stands at `at`, turned as it is now.
+    pub fn shape_at(&self, id: usize, at: Vec3) -> Option<Collider> {
+        let e = &self.ents[id];
+        Some(e.placed(e.collider.as_ref()?, at))
+    }
+    /// The bounds the map gives an entity's model, when that stands at `at`. They are given for
+    /// where it starts.
+    pub fn box_at(&self, id: usize, at: Vec3) -> Option<(Vec3, Vec3)> {
+        let e = self.ents.get(id)?;
+        let (low, high) = *self.model_bounds.get(e.model?)?;
+        let by = at - e.start_origin;
+        Some((low + by, high + by))
     }
     pub fn map_entity(&self) -> usize {
         self.world_object

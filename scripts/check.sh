@@ -129,6 +129,7 @@ if [ -n "$ef1" ]; then
     start ef1-scripts "^1918 of 1918 level scripts.*; 122 of 125 kinds of characters whole" --data "$ef1" --arena-level-script-check
     # Every map gives footing where it begins (docs/games/ef/README.md).
     start ef1-walk "^104 of 104 maps" --data "$ef1" --arena-walk-check
+    start ef1-saves "" --data "$ef1" --arena-save-check
 else
     echo "Elite Force data not found (ARENAVM_EF1); its checks skipped"
 fi

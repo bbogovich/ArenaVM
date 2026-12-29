@@ -58,6 +58,8 @@ pub struct Ent {
     pub start_origin: Vec3,
     pub model: Option<usize>,
     pub map_index: Option<usize>,
+    /// Whoever stands on it goes round with it as it turns.
+    pub turns_riders: bool,
     pub hidden: bool,
     pub solid: bool,
     pub removed: bool,
@@ -128,7 +130,7 @@ pub struct Ent {
     pub(super) cin: Option<std::rc::Rc<crate::arena::actors::cin::Cin>>,
     pub(super) on_end: String,
     /// How see-through scripts have made it: now, and where it's heading.
-    pub(super) alpha: Option<f32>,
+    pub alpha: Option<f32>,
     pub(super) alpha_fade: Option<(f32, f32, f32, f32)>,
     /// A transporter beam on it: the shader drawn over its body, and when the beam began.
     pub(super) beam: Option<super::fx::TransportBeam>,
@@ -718,7 +720,7 @@ impl Ent {
     /// braces, `rotateZdown`), is turned too; spinning props keep their shape unturned, as
     /// turning it every frame is too slow. A brush starts unturned, so its turn is all the
     /// script's; other unbound things keep their shape as it was made.
-    fn placed(&self, shape: &Collider, at: Vec3) -> Collider {
+    pub(super) fn placed(&self, shape: &Collider, at: Vec3) -> Collider {
         let turnable = self.bound.is_some() || self.model.is_some();
         if !turnable || self.spin != Vec3::ZERO || self.rotation.angle_between(Quat::IDENTITY) < 1e-4 {
             return shape.translated(at - self.start_origin);
@@ -1173,7 +1175,7 @@ impl World {
         for &(id, was, faced) in before {
             let Some(e) = self.ents.get(id) else { continue };
             // One that tips takes them round with it, and its slope meets them at an edge.
-            if e.platform.is_some() && e.rotation != faced && e.solid && !e.removed {
+            if (e.platform.is_some() || e.turns_riders) && e.rotation != faced && e.solid && !e.removed {
                 let Some(shape) = e.collider.as_ref() else { continue };
                 if !super::platforms::rests_on(&shape.placed(e.start_origin, was, faced), feet) {
                     continue;
@@ -1450,15 +1452,10 @@ impl World {
 
     /// A ladder the body is against, if any.
     pub fn on_ladder(&self, feet: Vec3, height: f32) -> bool {
-        let center = feet + Vec3::Z * height * 0.5;
-        // A little beyond the body: its rungs may stand out in front of the trigger.
-        let near = crate::games::active().half_width + 5.;
         self.ents.iter().any(|e| {
             self.rules.classes.ladders.contains(&e.class.as_str())
                 && !e.removed
-                && e.volume.is_some_and(|(min, max)| {
-                    center.x >= min.x - near && center.x <= max.x + near && center.y >= min.y - near && center.y <= max.y + near && feet.z <= max.z && feet.z + height >= min.z
-                })
+                && e.volume.is_some_and(|(min, max)| crate::collision::at_ladder(min, max, feet, height))
         })
     }
     /// The player changing weapon, by the next or previous key (`by`) or a slot: not while in a

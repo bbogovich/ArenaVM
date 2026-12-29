@@ -11,7 +11,6 @@ const UNHARMED: u32 = 1;
 const USE_KEEPS: u32 = 64;
 /// What one takes where the map doesn't say (assumed): many say nothing, and have targets.
 const HEALTH: f32 = 10.;
-const BLAST: &str = "sound/weapons/explosions/cargoexplode.wav";
 /// How far above the feet the game takes a body's place to be.
 const BODY_ORIGIN: f32 = 24.;
 
@@ -63,11 +62,11 @@ pub fn shatter(world: &mut World, id: usize, by: usize) {
     let blast = number(world, id, "splashdamage").zip(number(world, id, "splashradius"));
     if let Some((damage, radius)) = blast {
         world.harms.push(Harm { at, by: None, damage, radius, means: "explosion".into(), flat: false });
-        world.say_sound(BLAST.into(), at, false);
     }
-    if let Some(noise) = noise {
-        world.say_sound(noise, at, false);
-    }
+    // Which sound goes with which material is assumed.
+    let glass = matches!(number(world, id, "material").map(|n| n as u32), Some(1 | 2));
+    let sound = noise.unwrap_or_else(|| if glass { "sound/weapons/explosions/glassbreak1.wav" } else { "sound/weapons/explosions/cargoexplode.wav" }.into());
+    world.say_sound(sound, at, false);
     throw_pieces(world, id, by, blast.is_some());
     if !target.is_empty() {
         world.fire_named(&target, Some(by));

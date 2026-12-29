@@ -7,7 +7,8 @@ Raven's additions.
 
 It has its own profile and app, which opens on a list of its maps. The maps load and can be walked or
 flown through with the game's weapons in hand. Their level scripts run and their characters fight;
-a playable campaign is planned for Phase 9
+of the campaign, `borg1` plays from its
+start to its exit; the rest is Phase 9
 (1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
 
 | Part | State | How it was checked |
@@ -90,6 +91,9 @@ ArenaVM keeps its own ground and air acceleration for every game. The game's are
 speed of 100 (`0x200be1a0` to `0x200be1b0`); they are not used. Characters other than the player have
 their own sizes and speeds in the game, which nothing here reads yet. Nothing has been compared with the
 original game running.
+
+The maps' ladders are brushes with the shader `common/ladder`, whose contents are 0x80 and stop nothing. The player
+climbs against one as in ArenaVM's other games, at 150 units a second (**assumed**).
 
 Flying (V) goes at one and a half times the running speed, 375, and at five times with Shift.
 
@@ -310,6 +314,11 @@ without running it, and from its maps):
   seconds after the last, `delay` seconds late; on whoever set it off with spawn flag 1.
 - `trigger_multiple` and `trigger_once`: flag 4 needs the use key; flag 128 is off until a `target_activate` (**assumed**).
 - `func_usable` comes and goes when used, unless flag 8 keeps it; flag 1 starts it gone.
+- `func_breakable` (`src/games/ef1/breakable.rs`) breaks by hits that use up its `health` (10 where the map gives none), or
+  when it is used, and is gone. Its targets go off, and `splashdamage` is done within `splashradius`. Flag 1: hits don't
+  harm it; flag 64: a use doesn't. The flags are worked out from how the maps use them; they, the 10 and the sounds are **assumed**.
+- `func_stasis_door`, `func_plat`, `func_train`, `func_timer`, `func_bobbing`, `func_rotating` and `func_pendulum` go by their keys
+  (`src/games/ef1/level/going.rs`), until a script moves one: then it is the script's.
 - `target_level_change` goes to `mapname`, at the start named `target`.
 - Spawn flags 256, 512 and 1024 leave an entity out on easy, medium and hard. Medium is **assumed** throughout.
 
@@ -334,8 +343,29 @@ Scripts also set what the player is told (`src/games/ef1/level/mission.rs`):
 (`0x200a35e4`). ArenaVM runs the scene fast in the same way, on Esc or a controller's Start, but still waits for the voices, in the
 fast time, so that everyone ends where the unskipped scene leaves them; and it plays no other sound of the skipped part either.
 
-Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
+**Films.** `SET_VIDEO_PLAY` shows `video/<name>.bik` while the game stands still (`0x200a526e` in `efgamex86.dll`; the player
+is `0x403cd0` in `stvoy.exe`), and ends any skipping of the scene. `SET_VIDEO_FADE_IN` and `SET_VIDEO_FADE_OUT` say whether it
+comes from black, a second long on its first picture and unheard (`0x4037b5`), and goes to it, a second on its last (`0x403801`).
+They count as they stand when the frame's commands are done, so one set just after the film is asked for counts too (`forge5`).
+A key skips a film once 1.2 s have passed (`0x4035c0`); in ArenaVM it is Esc or a controller's Start. A film that can't be read
+is passed over. The 42 films are Bink (`BIKi`), 512 by 384 at 15 pictures a second, with half-size copies (`_lo`) that ArenaVM
+doesn't use. `st_04` has two sound tracks; the first is played (**assumed**). The fades hold until a script asks otherwise, over a
+level change and in a save (the original keeps them in `cl_VidFadeUp` and `cl_VidFadeDown`; that its saves hold them is
+**assumed**). `video/eflogo` is shown as a player starts the game, before the list of maps, as the original adds `cinematic eflogo`
+when started with no command (`0x412d71`); `ARENAVM_FILMS=1` shows it in a checked run. New Game plays no film (it loads the first
+map, `0x40015e0d` in `efuix86.dll`); `video/intro` is asked for by the script `voy1/intro2`.
+
+Not done, each printed once when a script asks for it: console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.
+
+### The order of the levels
+
+Followed from the exits (`target_level_change`, and scripts that load a map) in the data, from the game's first map
+`borg1`: 45 levels, ending at `voy20`. The opening mission is `borg1`, `borg2` and `holodeck`, whose last scene
+loads `voy1`.
+
+`scripts/drives/ef/borg1.drive` plays `borg1` from its start to its exit into `borg2` (2026-12-29). The levels after it
+have no whole route yet.
 
 ## Characters
 
@@ -352,6 +382,8 @@ without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
 - One without a name is there from the start. One with a name brings another like it each time it is set off, called by its
   `npc_targetname`: `count` times (once unless told, -1 for ever), `delay` seconds later. If someone stands there it tries again
   every `wait` seconds (0.5); a negative `wait` fires `target3` and gives up.
+- `SET_SQUADNAME` puts one in the player's squad: they go with the player, stop when near, run when left behind and stay to fight
+  an enemy in sight, until a script gives them another behaviour. Who counts as in the squad and all distances are **assumed**.
 - Spawn flag 64 makes one not solid, 128 leaves it where it is in the air.
 
 **Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
@@ -410,7 +442,8 @@ time. `aggression` (3) of 4 is how often one attacks when it could. No one fires
 What the crew's heavier weapons do in their hands is **assumed**, and so is which clip goes with which weapon.
 
 **The Borg adapt.** After ten hits by one of the player's weapons, on all Borg of the level together, that weapon does
-nothing to them any more. No exception for the infinity modulator was found, so it is no exception here (**assumed**).
+nothing to them any more. The infinity modulator is the exception: every other weapon's shot is counted by one function
+(efgamex86.dll `0x20083ba0`, called with the weapon's number), and the modulator's never calls it.
 Many Borg are told by a script to ignore everyone until one of them is attacked.
 
 **Scripts** of a character run when it is first angered (`angerscript`), attacks (`attackscript`), wakes (`awakescript`), is

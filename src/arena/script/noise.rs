@@ -30,18 +30,31 @@ pub struct Areas {
     leaves: Vec<i32>,
     /// For each door, the areas it stands between, and whether it is open at all.
     doors: Vec<(BTreeSet<i32>, bool)>,
+    /// The same for what else shuts a way, by entity.
+    ways: std::collections::BTreeMap<usize, (BTreeSet<i32>, bool)>,
 }
 
 impl Areas {
     pub fn new(map: &Bsp, doors: impl Iterator<Item = (Vec3, Vec3)>) -> Self {
         let (nodes, leaves) = map.visibility.areas();
-        let mut areas = Self { planes: map.planes.clone(), nodes, leaves, doors: Vec::new() };
+        let mut areas = Self { planes: map.planes.clone(), nodes, leaves, ..Self::default() };
         areas.doors = doors.map(|(min, max)| (areas.touched(min - Vec3::ONE, max + Vec3::ONE), false)).collect();
         areas
     }
     pub fn set_open(&mut self, door: usize, open: bool) {
         if let Some(door) = self.doors.get_mut(door) {
             door.1 = open;
+        }
+    }
+    /// An entity that fills a way opens or shuts it; `place` gives its box, and is asked once.
+    pub fn set_way(&mut self, id: usize, open: bool, place: impl FnOnce() -> (Vec3, Vec3)) {
+        if !self.ways.contains_key(&id) {
+            let (min, max) = place();
+            let sides = self.touched(min - Vec3::ONE, max + Vec3::ONE);
+            self.ways.insert(id, (sides, open));
+        }
+        if let Some(way) = self.ways.get_mut(&id) {
+            way.1 = open;
         }
     }
     /// The area a point is in; none in solid ground or off the map.
@@ -94,7 +107,7 @@ impl Areas {
                 return true;
             }
             let before = reached.len();
-            for (sides, _) in self.doors.iter().filter(|(_, open)| *open) {
+            for (sides, _) in self.doors.iter().chain(self.ways.values()).filter(|(_, open)| *open) {
                 if !sides.is_disjoint(&reached) {
                     reached.extend(sides);
                 }
@@ -175,7 +188,7 @@ mod tests {
             planes: vec![Plane { normal: Vec3::X, distance: 0. }],
             nodes: vec![(0, [-1, -2])],
             leaves: vec![4, 7],
-            doors: Vec::new(),
+            ways: Default::default(), doors: Vec::new(),
         };
         let sides = areas.touched(vec3(-5., -30., 0.), vec3(5., 30., 90.));
         assert_eq!(sides, BTreeSet::from([4, 7]));

@@ -39,8 +39,7 @@ impl World {
     /// Where an entity sounds from: the middle of its brushes, if it is made of some.
     pub fn sounds_from(&self, id: usize) -> Vec3 {
         let Some(e) = self.ents.get(id) else { return Vec3::ZERO };
-        let middle = e.model.and_then(|m| self.model_bounds.get(m)).map_or(Vec3::ZERO, |(low, high)| (*low + *high) * 0.5);
-        e.origin + middle
+        self.box_at(id, e.origin).map_or(e.origin, |(low, high)| (low + high) * 0.5)
     }
     /// The box round its brushes, where it stands now.
     pub fn bounds_of(&self, id: usize) -> Option<(Vec3, Vec3)> {
