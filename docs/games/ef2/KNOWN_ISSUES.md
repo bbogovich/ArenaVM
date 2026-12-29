@@ -567,6 +567,8 @@ Each level note has its own status section with what its staged check showed.
   something it had no way to. Nodes found to have no way between them are now remembered.
 - Fixed (December 2026): push triggers only felt the middle of a body, so bugs dropped onto m5l1b's
   ledges stayed there.
+- Fixed (29 December 2026): a push trigger of m11l3a, m11l3b and m7l2b pushed the player a second time from a
+  place where nothing is drawn, twice as far from the world's origin as the trigger (issue #64).
 - Fixed (25 December 2026): a character blown off the ground by a push trigger stopped in the air where the
   trigger ended, so m5l2c's second basher fell into the trench in about one entrance of three and its
   locked exit stayed shut. Thrown characters also fell too fast, by two rules at once.
