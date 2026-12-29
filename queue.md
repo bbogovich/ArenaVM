@@ -400,12 +400,12 @@ entries:
   - seq: 45
     issue: 47
     action: implement
-    state: in-progress
+    state: done
     run: 2026-12-28T19:26:14Z-unowned-18b15fdd
     queued: 2026-12-28T19:26:14Z
     queued-by: agent:claude
     started: 2026-12-28T22:36:31Z
-    finished:
+    finished: 2026-12-29T01:05:53Z
   - seq: 46
     issue: 48
     action: implement
