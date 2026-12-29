@@ -22,6 +22,7 @@ pub mod breakable;
 mod turrets;
 pub mod usable;
 pub mod weapons;
+mod whereabouts;
 mod wreck;
 pub mod zoom;
 use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};

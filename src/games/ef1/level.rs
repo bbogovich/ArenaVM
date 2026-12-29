@@ -7,6 +7,7 @@
 use super::characters::{self, undone};
 use super::sounds::{Playing, Sets};
 use super::usable::Uses;
+use super::whereabouts;
 use super::ibi::{self, path_of, Op, Script};
 use super::icarus::{full_name, Act, Host, Machine, Value};
 use super::fighting;
@@ -150,6 +151,21 @@ fn facing(world: &World, id: usize) -> Vec3 {
     world.ents[id].key("angles").and_then(crate::bsp::vector).unwrap_or_else(|| vec3(0., number(world, id, "angle").unwrap_or(0.), 0.))
 }
 
+/// A tag with a target faces it, whatever its own angles say.
+fn aim_tags(world: &mut World) {
+    for id in 0..world.ents.len() {
+        if !world.ents[id].class.eq_ignore_ascii_case("ref_tag") {
+            continue;
+        }
+        let Some(target) = named(world, id, "target") else { continue };
+        let at = world.ents.iter().find(|e| e.key("targetname").is_some_and(|n| n.trim().eq_ignore_ascii_case(&target))).map(|e| e.origin);
+        if let Some(way) = at.map(|at| at - world.ents[id].origin) {
+            let (pitch, yaw) = (-way.z.atan2(way.truncate().length()).to_degrees(), way.y.atan2(way.x).to_degrees());
+            world.ents[id].put_key("angles", &format!("{pitch} {yaw} 0"));
+        }
+    }
+}
+
 fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     let mut names = BTreeMap::<String, Vec<usize>>::new();
     // One the map gives for scripts counts before one its triggers use.
@@ -166,6 +182,7 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
 fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
     let mut teams = BTreeSet::new();
+    aim_tags(world);
     for id in 0..world.ents.len() {
         // Left out on this skill.
         if world.ents[id].removed {
@@ -584,6 +601,13 @@ impl Scene<'_> {
                 }
                 self.pass_on(id, delay);
             }
+            whereabouts::RANDOM => {
+                let thrown = self.random();
+                if let Some(other) = whereabouts::chosen(self.world, id, thrown) {
+                    self.world.ents[id].triggerable = flags & 1 == 0;
+                    self.world.set_off_by(other, by);
+                }
+            }
             "trigger_hurt" => {
                 if flags & 2 != 0 {
                     let e = &mut self.world.ents[id];
@@ -869,6 +893,7 @@ impl Host for Scene<'_> {
             "SET_HEALTH" if player => Some(Value::Number(self.world.player_health)),
             "SET_SKILL" => Some(Value::Number(super::skill::of(self.world) as f32)),
             "SET_ORIGIN" => Some(Value::Vector(self.place(me))),
+            "SET_LOCATION" => Some(Value::Text(whereabouts::place(self.world, me, &super::PROFILE, ORIGIN_ABOVE_FEET))),
             "SET_ANGLES" if player => {
                 let look = self.world.player_look;
                 Some(Value::Vector(vec3(-look.z.atan2(look.truncate().length()).to_degrees(), look.y.atan2(look.x).to_degrees(), 0.)))
@@ -1093,6 +1118,21 @@ mod tests {
         assert!(play.world.frozen && play.world.fade().is_some_and(|(dark, _)| (0.1..0.9).contains(&dark)));
         play.go(1.5);
         assert!(play.world.view().is_none() && !play.world.frozen);
+    }
+
+    /// TC-2 (C3): a tag with a target faces it, and one whose target the map lacks keeps its angle.
+    #[test]
+    fn a_tag_faces_its_target() {
+        let world = [
+            START,
+            &[("classname", "ref_tag"), ("targetname", "close"), ("origin", "100 0 0"), ("angle", "10"), ("target", "mark")][..],
+            &[("classname", "info_null"), ("targetname", "mark"), ("origin", "100 50 50")],
+            &[("classname", "ref_tag"), ("targetname", "lone"), ("angle", "10"), ("target", "none")],
+        ];
+        let play = Play::new("tags", &world, &[]);
+        let turned = facing(&play.world, play.find("close"));
+        assert!((turned - vec3(-45., 90., 0.)).length() < 0.01, "{turned:?}");
+        assert_eq!(facing(&play.world, play.find("lone")), vec3(0., 10., 0.));
     }
 
     /// TC-2 (C2): what triggers set off passes on through relays, counters and switches.
