@@ -438,7 +438,7 @@ mod tests {
     fn a_character_turns_and_walks_there() {
         // The slab as part of the world: a wall that doesn't move.
         let mut walled = Bsp::two_boxes();
-        walled.models[0].brushes = 0..2;
+        walled.world_brushes = 0..2;
         let solid = Solid::from_bsp(&walled).unwrap();
         let (mut world, id) = stage(vec3(32., -100., 24.), someone());
         state(&mut world, id).turning = Some(-90.);
