@@ -155,6 +155,14 @@ pub enum Difficulty {
     Nightmare,
 }
 impl Difficulty {
+    /// The difficulty a skill setting stands for: 0 is the easiest.
+    pub fn for_skill(skill: f32) -> Self {
+        match skill.round() as i32 { i32::MIN..=0 => Difficulty::Easy, 1 => Difficulty::Normal, _ => Difficulty::Hard }
+    }
+
+    /// Its number as a skill, what [`Difficulty::for_skill`] takes back.
+    pub fn skill(self) -> f32 { self as u8 as f32 }
+
     /// Whether an entity with these spawn flags is in the map at this skill: the original inhibit
     /// bits, of which Hard and Nightmare share the hard set.
     pub fn allows(self, flags: u32) -> bool {

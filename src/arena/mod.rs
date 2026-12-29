@@ -1,6 +1,7 @@
 //! The game path for everything that isn't Alice. Alice keeps the Looking Glass game code in
 //! `games/alice/`; this module is reached first and hands back when the data is Alice's.
 pub mod actors;
+pub mod approach;
 pub mod drive;
 pub mod extract;
 pub mod gameplay;

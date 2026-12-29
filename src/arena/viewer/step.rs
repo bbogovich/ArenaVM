@@ -1,4 +1,5 @@
 //! Stepping the world: Use and the tricorder, the weapons, the scripts and characters, lifts and doors.
+use crate::arena::approach::Visitor;
 use super::level::{apply_collision, dress_new_bodies};
 use super::{Frame, Game, Lean};
 use crate::arena::drive::Controls;
@@ -129,10 +130,10 @@ impl Game {
                 self.checks.switch_at = None;
                 self.level.world.arsenal.cycle(1);
             }
-            if self.ui.bindings.pressed(&self.hands.input, "nextinv") {
+            if self.ui.bindings.pressed(&self.hands.input, "nextinv") || self.checks.hooks.pressed("nextinv") {
                 self.level.world.player_switch_weapon(1, None);
             }
-            if self.ui.bindings.pressed(&self.hands.input, "previnv") {
+            if self.ui.bindings.pressed(&self.hands.input, "previnv") || self.checks.hooks.pressed("previnv") {
                 self.level.world.player_switch_weapon(-1, None);
             }
             for slot in 0..6 {
@@ -229,6 +230,20 @@ impl Game {
         let body = self.level.player.as_ref().filter(|_| !self.flying).map(|p| p.feet);
         let listener = self.camera.position;
         let mut changed = false;
+        // A door with a volume of its own answers whoever touches it: the player and characters.
+        let mut visitors = vec![];
+        let mut struck = vec![];
+        if self.level.movers.doors.iter().any(|d| d.manner.is_some()) {
+            visitors = self.level.world.visitors();
+            visitors.push(match self.level.player.as_ref().filter(|_| !self.flying) {
+                Some(player) => {
+                    let wide = vec3(crate::games::active().half_width, crate::games::active().half_width, 0.);
+                    let (low, high) = (player.feet - wide, player.feet + wide + Vec3::Z * crate::games::active().body);
+                    Visitor { who: Some(self.level.world.player), low, high, origin: player.feet + Vec3::Z * 24., velocity: Some(player.velocity) }
+                }
+                None => Visitor { who: None, low: listener, high: listener, origin: listener, velocity: None },
+            });
+        }
         // Whoever comes to one door of a team comes to all of it.
         let approached: Vec<String> = self.level.movers.doors.iter().filter(|d| d.team.is_some() && (near(listener, d.min, d.max, 96.) || self.level.world.walker_near(d.min, d.max))).filter_map(|d| d.team.clone()).collect();
         for (slot, door) in self.level.movers.doors.iter_mut().enumerate() {
@@ -250,7 +265,8 @@ impl Game {
                     }
                 }
             }
-            let wanted = door.requested || (door.auto && !door.locked && close);
+            door.called(&visitors);
+            let wanted = door.requested || (door.manner.is_none() && door.auto && !door.locked && close);
             if door.requested && door.position >= door.travel {
                 door.requested = false;
             }
@@ -259,12 +275,22 @@ impl Game {
                     .translated(door.offset())
                     .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, player_slice(PLAYER_HALF.z))
             });
+            let blocked = match door.meet(dt, &visitors) {
+                Some((held, harmed)) => {
+                    struck.extend(harmed);
+                    held
+                }
+                None => blocked,
+            };
             let was = door.offset();
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 self.audio.world_effect_at(&sound, center);
             }
             self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO);
             changed |= door.offset() != was;
+        }
+        for (who, amount) in struck {
+            self.level.world.hurt_at(who, amount, None, "crush", None);
         }
         if changed || self.level.world.collision_dirty {
             apply_collision(&mut self.level);

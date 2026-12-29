@@ -15,7 +15,7 @@ Hover and click sounds play, on the main menu as well as during play.
 | Game menu during play | `menu_ingame_singleplayer.urc` | Works; Esc or Start opens it and pauses the game |
 | Load, save, overwrite, delete | `menu_loadgame.urc`, `menu_savegame.urc` and the prompts | The first two and the question about deleting work, but list saves in ArenaVM's own simple way; saving over a save doesn't ask. See [SAVES.md](SAVES.md) |
 | Controls | `menu_controls.urc` | Works: every command can be rebound. See [CONTROLS.md](CONTROLS.md) |
-| Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The pull-down choices (dialog text, the radar's way of turning, crosshair, data rate) aren't drawn |
+| Game options | `menu_gameoption.urc` (the screen calls itself `gameoptions`) | Works. Checkboxes and the sensitivity slider change the game's settings, saved to `settings.cfg`; sensitivity, Invert Mouse and Always Run take effect. ArenaVM adds a box for the developer overlay. The choices (dialog text, the radar's way of turning, crosshair, data rate) show the one in force; a click takes the next, where the original also opens a list. The radar's way of turning acts on the full radar only (the tricorder in hand). With the keys or a controller the choices are reached by going right from the row above |
 | Video, advanced video, audio | `menu_video.urc`, `menu_advancedvideo.urc`, `menu_audio.urc` | Show, but their settings do nothing |
 | Mission failure | `menu_missionfailure.urc` | Shown two seconds after death or a scripted mission failure; offers reload |
 | Credits | The `credits` level, whose script shows `credits-*.urc` pages one after another | The pages run while the level plays (screens a script opens don't pause the game). The Main Menu button runs the level's own `exitRoutine` (`ServerThreadToRun`). Not hand-tested yet |
@@ -31,19 +31,38 @@ Hover and click sounds play, on the main menu as well as during play.
 | Radar | `radarhud.urc` | Shown top right: the full radar with the tricorder in hand, else the plain one with enemies only |
 | Tricorder view modes, scope, boss | `a_*.urc`, `zoomhud.urc`, `bosshud.urc` | Shown |
 | Timers and warnings scripts open | `m*.urc`, `codehud_*.urc`, `tri_*.urc` | Shown |
-| Item picked up | `itemText.urc` | Never shown; the original's program opens it by name |
-| Power-up in use, inventory | `powerup.urc`, `inventoryhud.urc` | Never shown; the same |
-| A speaker's face | `headhud.urc`, `headtexthud.urc` | Never shown; the same. ArenaVM draws captions itself |
-| Name of who is aimed at | `targetNameHud.urc` | Never shown; the same (multiplayer, assumed) |
-| Turret | `ent-turrethud.urc` | Never shown; nothing found that opens it |
-| "Targeted" | `targeted.urc` | Never shown; nothing found that opens it |
-| Objectives changed | `loc/Eng/ui/objectivenotify.urc`, `objectivenotifytext.urc` | Never shown; ArenaVM writes its own line instead |
-| Loading within a level | `sublevelLoading.urc` | Never shown |
-| Text and printed lines | `texthud.urc`, `sp_console.urc` | Never shown |
+| Item picked up | `itemText.urc` | Shown at the left for two seconds: the thing's picture and "Picked up 10 Shielding" in the game's words, the newest thing only. The file draws the label behind them very faintly |
+| Objectives changed | `loc/Eng/ui/objectivenotify.urc`, `objectivenotifytext.urc` | Shown when a script gives an objective to show (`setobjectiveshow`): the sign stays until the objectives are looked at (Tab), the words fade after two seconds. Elite Force 2 no longer gets ArenaVM's own line |
+| A speaker's face and words | `headhud.urc`, `headtexthud.urc` | Shown while someone speaks, as `ui_dialogdisplaymode` says: 0 neither, 1 (the default) others, 2 the player too; otherwise the line is a caption. A line longer than the box is shown a page at a time, in step with the sound (assumed; how the original's console scrolls isn't known) |
+| Loading within a level | `sublevelLoading.urc` | Shown instead of the mission's screen between maps of one level in `global/leveldefs.txt` (the condition is assumed). ArenaVM draws it over black |
+| Power-up in use | `powerup.urc` | Not shown: it counts a power-up's time down, and only multiplayer maps place power-ups or holdable items |
+| Inventory | `inventoryhud.urc` | Shown for two seconds after a change of weapon: the groups' numbers in a row, the weapon in hand in its frame at full size and, above it, the others of its group (see below) |
+| Name of who is aimed at | `targetNameHud.urc` | Not shown: the original wants `cg_targetedPlayerName` (multiplayer) |
+| Turret | `ent-turrethud.urc` | Not shown: no script, data file, model file or name in the original's programs was found that opens it |
+| "Targeted" | `targeted.urc` | Shown while an enemy takes aim at the player (`SnipeEnemy`, from the start of the aim to the shot, or until it gives it up); `setenemytargeted` puts it up or takes it down |
+| Text and printed lines | `texthud.urc`, `sp_console.urc` | Never shown; the original's program opens them by name |
 | Multiplayer | `mp_*.urc`, `dm_scoreboard.urc` | Not supported |
+
+These screens are hidden with the rest of the display during cutscenes and behind menus. No rule was
+found that hides the display while the view fades, so it stays over a level's black opening, as the radar does (assumed).
 
 The frame round a thing the player looks at (`hud/identification`) isn't a screen file: ArenaVM draws it, with the thing's
 description from the game's database: longer while the tricorder's fire is held on it.
+
+### The weapon selection bar
+
+`ui/inventoryhud.urc` gives the sizes and `global/inventory.scr` the groups and weapons. The places and the
+two seconds are from reading the original's program, not from seeing it run. ArenaVM differs on purpose or
+by what is not known:
+
+- Changing weapon stays immediate. In the original, next and previous only move the highlight and fire takes it.
+- The column is drawn where the program puts it, a little right of the weapon below.
+- Weapons the list marks `showonlyifvalid` are left out until owned; others not owned show as empty (assumed).
+- The column is always drawn; the original has a condition on it that isn't understood (assumed).
+- The slide in from the bottom (`direction from_bottom 0.1`) isn't done.
+
+The "targeted" warning is one screen for all enemies: with two taking aim, it stays while either does (the
+original takes it down when either has shot, as far as its program shows).
 
 ## Commands the screens send
 
@@ -86,4 +105,5 @@ Other commands are accepted and ignored.
 - The skill level scales the harm the player takes (`SkillLevel-PlayerDamage`: Easy 0.5, Normal 1, Hard 3, Very Hard 6)
   and scripts can read it.
 
-Source: `src/arena/ui.rs`, `src/arena/viewer.rs`.
+Source: `src/arena/ui.rs`, `src/arena/viewer.rs`, `src/arena/viewer/notices.rs`, `src/arena/viewer/weapon_bar.rs`,
+`src/arena/script/weapon_bar.rs`, `src/arena/script/targeted.rs`, `src/games/ef2/display.rs`, `src/games/ef2/inventory.rs`.

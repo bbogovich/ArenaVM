@@ -12,6 +12,7 @@ pub mod homing;
 pub mod ground;
 pub mod lights;
 pub mod noise;
+pub mod notices;
 pub mod objectives;
 pub mod platforms;
 pub mod quake;
@@ -19,11 +20,13 @@ pub mod remains;
 pub mod savestate;
 pub mod stage;
 pub mod talk;
+pub mod targeted;
 pub mod brain;
 mod commands;
 mod keys;
 pub mod lang;
 pub mod vm;
+pub mod weapon_bar;
 pub mod vehicle;
 pub mod weather;
 pub mod pushes;
@@ -57,8 +60,8 @@ pub fn start_level(assets: &mut Assets, map: &Bsp, name: &str) -> (World, Option
     world.map_name = name.to_ascii_lowercase();
     // Checks with no player body stand it on the ground; the game loop says where it really is.
     world.player_grounded = true;
-    // Normal, until the game loop says what the player chose.
-    world.skill = 1.;
+    // The one the map was loaded for; a game that asks before each level says again later.
+    world.skill = map.difficulty.skill();
     world.gameplay = std::rc::Rc::new(crate::arena::gameplay::Gameplay::load(assets));
     if let Some(Ok(bytes)) = world.rules.files.view_modes.map(|file| assets.read(file)) {
         world.view_mode_defs = std::rc::Rc::new(world::parse_view_modes(&crate::arena::ui::game_text(&bytes)));

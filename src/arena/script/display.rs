@@ -29,6 +29,10 @@ pub struct Display {
     pub radar: &'static str,
     pub radar_on: &'static str,
     pub radar_view: &'static str,
+    /// Its screens for what happens.
+    pub notices: Option<&'static super::notices::Screens>,
+    /// Its weapon selection bar.
+    pub bar: Option<&'static super::weapon_bar::Bar>,
 }
 
 /// The thing looked at, and how it is shown.
@@ -211,7 +215,7 @@ mod tests {
     use crate::arena::actors::{rig::Rig, Actor};
     use std::rc::Rc;
 
-    const DISPLAY: Display = Display { sight: 3000., range: 1200., study: (600., 1.5), fade: 0.25, typing: 0.6, frame: "frame", objective: "goal", radar: "radar", radar_on: "on", radar_view: "view" };
+    const DISPLAY: Display = Display { sight: 3000., range: 1200., study: (600., 1.5), fade: 0.25, typing: 0.6, frame: "frame", objective: "goal", radar: "radar", radar_on: "on", radar_view: "view", notices: None, bar: None };
     const RULES: crate::games::Rules = crate::games::Rules { display: Some(&DISPLAY), ..crate::games::Rules::NONE };
 
     /// A level with these things, each 32 units across: name, entry, where.

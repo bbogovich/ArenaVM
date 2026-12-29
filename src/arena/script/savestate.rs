@@ -202,6 +202,9 @@ pub struct Save {
     pub pitch: f32,
     pub health: f32,
     pub armor: f32,
+    /// The skill it is played on. Saves made before it was kept have none.
+    #[serde(default)]
+    pub skill: Option<f32>,
     pub weapons: Vec<String>,
     pub current: Option<usize>,
     #[serde(default)]
@@ -450,6 +453,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         pitch,
         health: world.player_health,
         armor: world.arsenal.armor,
+        skill: Some(world.skill),
         weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
         current: world.arsenal.current,
         holstered: world.arsenal.holstered,

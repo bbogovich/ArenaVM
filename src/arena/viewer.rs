@@ -13,11 +13,14 @@ mod hud;
 mod input;
 mod level;
 mod menus;
+mod newgame;
+mod notices;
 mod player;
 mod report;
 mod saves;
 mod startup;
 mod step;
+mod weapon_bar;
 mod sweep;
 
 pub use sweep::walk_check;

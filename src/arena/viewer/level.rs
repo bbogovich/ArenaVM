@@ -1,4 +1,5 @@
 //! Loading a level and changing to another, and what is true of the one being played.
+use super::newgame::SKILL;
 use super::saves::{capture, return_to, write_save};
 use super::{Camera, Game};
 use crate::arena::movers::Movers;
@@ -16,8 +17,11 @@ pub(super) fn arrival_camera(level: &Level) -> Camera {
     Camera { position, yaw, pitch: 0. }
 }
 
-fn load(assets: &mut Assets, name: &str) -> Result<Scene> {
-    let mut scene = Scene::load(assets, name).with_context(|| format!("Loading map {name}"))?;
+/// The map as played on this skill, in a game that asks for one.
+fn load(assets: &mut Assets, name: &str, skill: f32) -> Result<Scene> {
+    let asked = crate::games::active().rules.new_game.is_some();
+    let difficulty = if asked { crate::bsp::Difficulty::for_skill(skill) } else { Default::default() };
+    let mut scene = Scene::load_for(assets, name, difficulty).with_context(|| format!("Loading map {name}"))?;
     crate::arena::script::pushes::take_push_triggers(&mut scene.world);
     Ok(scene)
 }
@@ -68,10 +72,15 @@ pub(super) fn dress_new_bodies(level: &mut Level, assets: &mut Assets) {
 /// Show the level's loading screen for a frame, while it loads.
 pub(super) async fn show_loading(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, map: &str) {
     if let Some(screen) = ui.loading_screen(assets, map) {
-        clear_background(BLACK);
-        ui.draw_screen(assets, &screen);
-        next_frame().await;
+        show_screen(ui, assets, &screen).await;
     }
+}
+
+/// Show a screen alone for a frame, before something that takes a while.
+async fn show_screen(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, screen: &crate::arena::ui::Menu) {
+    clear_background(BLACK);
+    ui.draw_screen(assets, screen);
+    next_frame().await;
 }
 
 /// Seed the random numbers afresh, for scripts and all else. The original does so at each level's
@@ -89,10 +98,10 @@ pub(super) fn seed_random(level: &mut Level) {
 }
 
 /// Load a level for the player to arrive in. `name` may end in `$spot`, the player start to
-/// arrive at.
-pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
+/// arrive at. `skill` counts in a game that asks for one.
+pub(super) fn load_level(assets: &mut Assets, name: &str, skill: f32) -> Result<Level> {
     let (name, spot) = name.split_once('$').unwrap_or((name, ""));
-    let scene = load(assets, name)?;
+    let scene = load(assets, name, skill)?;
     let mut movers = Movers::load(&scene.map)?;
     if let Some(scripts) = crate::games::active().rules.level_scripts {
         (scripts.movers)(&scene.map, &mut movers, assets);
@@ -176,11 +185,15 @@ impl Game {
             } else {
                 self.travel.kept.clear();
             }
+            let within = self.within_level(self.index, next);
             self.index = next;
             let held = self.travel.carry.take();
             let spot = std::mem::take(&mut self.travel.arrive_at);
-            show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await;
-            self.level = load_level(&mut self.assets, &if spot.is_empty() { self.maps[self.index].clone() } else { format!("{}${spot}", self.maps[self.index]) })?;
+            match within.and_then(|name| self.ui.menu(&mut self.assets, name)) {
+                Some(screen) => show_screen(&mut self.ui, &mut self.assets, &screen).await,
+                None => show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await,
+            }
+            self.level = load_level(&mut self.assets, &if spot.is_empty() { self.maps[self.index].clone() } else { format!("{}${spot}", self.maps[self.index]) }, self.ui.settings.number(SKILL))?;
             if let Some(save) = self.travel.kept.remove(&self.maps[self.index]) {
                 return_to(&mut self.level, &mut self.assets, &save, &mut self.camera);
                 println!("Back to {} as it was left", self.maps[self.index]);

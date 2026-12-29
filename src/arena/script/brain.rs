@@ -217,6 +217,9 @@ pub struct Brain {
     result: Option<bool>,
     torso: Option<Running>,
     torso_result: Option<bool>,
+    /// What a script said of the warning that it takes aim (`setenemytargeted`), until its next
+    /// state acts.
+    pub marked: Option<bool>,
     pub enemy: Option<usize>,
     pub vars: BTreeMap<String, f32>,
     /// What `setvar` set, for `CHECK_VAR`: machines set and check words (`"pulledAlarm" , "true"`).
@@ -277,6 +280,16 @@ pub struct Brain {
     pub threshold: Threshold,
     /// What it last saw of each character and until when that holds (`SIGHT_RECHECK`).
     sight: std::cell::RefCell<BTreeMap<usize, (f32, bool)>>,
+}
+
+impl Brain {
+    /// Is `player` its enemy, and it taking aim at them: from the start of a sniper's shot
+    /// (`SnipeEnemy`) until the shot, or until it gives it up (gamex86.dll `0x10046354`,
+    /// `0x1004651c`)?
+    pub(super) fn takes_aim_at(&self, player: usize) -> bool {
+        let aiming = self.torso_result.is_none() && self.torso.as_ref().is_some_and(|t| t.call.name == "snipeenemy");
+        self.enemy == Some(player) && self.marked.unwrap_or(aiming)
+    }
 }
 
 /// Where a `torsoAimAndFireWeapon` volley is.
@@ -751,6 +764,7 @@ impl Context<'_> {
             self.brain.torso_result = None;
             self.brain.behavior = None;
             self.brain.torso = None;
+            self.brain.marked = None;
             self.brain.volley = None;
             self.stop_holding();
             self.actor.turn_speed = None;

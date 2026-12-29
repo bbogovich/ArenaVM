@@ -381,6 +381,7 @@ pub struct World {
     pub deferred: BTreeMap<String, u32>,
     pub missing_targets: u32,
     pub centerprint: Option<(String, f32)>,
+    pub notices: super::notices::State,
     pub(super) model_bounds: std::sync::Arc<Vec<(Vec3, Vec3)>>,
     /// Bodies by definition, as characters come and go.
     pub rigs: BTreeMap<String, Option<std::rc::Rc<crate::arena::actors::rig::Rig>>>,
@@ -737,6 +738,9 @@ impl World {
             lights: super::lights::Lights::new(&map.light_groups.names),
             ..Default::default()
         };
+        if rules.new_game.is_some() {
+            world.skill = map.difficulty.skill();
+        }
         for (index, e) in map.entities.iter().enumerate() {
             world.add_map_entity(map, index, e);
         }
@@ -797,10 +801,13 @@ impl World {
             fov: 75.,
             ..Default::default()
         };
+        let out = !map.difficulty.allows(flag("spawnflags").unwrap_or(0.) as u32);
         if let Some(fixture) = self.rules.fixtures.and_then(|fixture| fixture(e)) {
             ent.fit(fixture);
-            ent.removed = !map.difficulty.allows(flag("spawnflags").unwrap_or(0.) as u32);
+            ent.removed = out;
         }
+        // In a game whose skill is asked for, whatever its flags leave out isn't there.
+        ent.removed |= out && self.rules.new_game.is_some();
         self.add(ent);
     }
     pub(super) fn add(&mut self, mut ent: Ent) -> usize {
@@ -1455,6 +1462,9 @@ impl World {
             Some(slot) if slot < self.arsenal.weapons.len() => self.arsenal.choose(slot),
             Some(_) => {}
             None => self.arsenal.cycle(by),
+        }
+        if !self.arsenal.weapons.is_empty() && !self.arsenal.locked {
+            self.notices.bar = Some((self.time, true));
         }
     }
     /// Get out of the vehicle the player is in: its weapon is put back and the one held before
