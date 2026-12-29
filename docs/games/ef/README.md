@@ -271,6 +271,12 @@ Scripts also set what the player is told (`src/games/ef1/level/mission.rs`):
 - **Time.** `SET_DELAYEDSCRIPT` runs a script after `SET_DELAYSCRIPTTIME`, one for the whole level (**assumed**), and
   `SET_TIMESCALE` slows time.
 
+**Skipping a scene.** While a scene's camera is on (`0x2014b670` in `efgamex86.dll`), a fresh press of bit 4 of the player's buttons
+(probably Use, **assumed**) sets `skippingCinematic` to 1 and `timescale` to 100 (`0x200562cd`); a second press sets both back
+(`0x200562a5`), and so does the camera's end (`0x200562fb`). A voice a script asks for meanwhile is neither played nor waited for
+(`0x200a35e4`). ArenaVM runs the scene fast in the same way, on Esc or a controller's Start, but still waits for the voices, in the
+fast time, so that everyone ends where the unskipped scene leaves them; and it plays no other sound of the skipped part either.
+
 Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.
 
