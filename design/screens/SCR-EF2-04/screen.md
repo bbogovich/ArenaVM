@@ -2,13 +2,13 @@
 id: SCR-EF2-04
 title: ArenaVM's marks over the game in play
 status: active
-version: 0.1.8
-rev: 3
+version: 0.1.10
+rev: 4
 maturity: draft
 area: EF2
 serves: [F-EF2-1, F-EF2-2]
 reverse_engineered: true
-hash: f97208538d32
+hash: 08d4020e44b1
 pins: [definition@0.6.1]
 ---
 
@@ -23,8 +23,9 @@ E8: radar | playing | the game's own radar screen, top right: the full one with 
 E9: item taken | a thing is taken | the game's item screen at the left: its picture and "Picked up …", for two seconds
 E10: objectives sign | a script gives an objective to show | the game's sign until the objectives are looked at, its words for two seconds
 E11: speaker | someone speaks, as the dialog text setting says | the game's screens: the speaker's head top left, the words in their frame at the top, a part at a time if too long for it
+E12: weapon bar | the player changes weapon | the game's selection bar at the bottom for two seconds: the groups' numbers in a row, the weapon in hand in its frame and, above it, the others of its group
 S1: nothing to report: only the game's own HUD is over the view
-S2: scene: the marks of play (crosshair, flash) and the game's screens E9 to E11 are not drawn
+S2: scene: the marks of play (crosshair, flash) the game's screens E9 to E11 and the weapon bar (E12) are not drawn
 S3: between maps of one level: the game's within-level loading screen
 I1: entry: playing a level
 I2: Tab or Back held → E2; released → gone

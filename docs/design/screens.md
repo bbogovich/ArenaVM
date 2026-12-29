@@ -245,6 +245,11 @@ VStack(spacing: 14) {
   HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); HStack { Text("[  thing  ]"); Text("Its description") }.foregroundStyle(.cyan).id("E4") }
   ProgressView(value: 0.4).id("E5")
   Text("A spoken line, captioned while it plays.").id("E3")
+  VStack(spacing: 4) {
+    Text("[other weapon of the group]")
+    HStack(spacing: 8) { Text("1"); Text("[ weapon in hand ]").padding(6).border(.orange); Text("3  4  5  6") }
+  }
+  .id("E12")
   Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")
 }
 .padding(16)
@@ -253,7 +258,7 @@ VStack(spacing: 14) {
 **States.**
 
 - nothing to report: only the game's own HUD is over the view
-- scene: the marks of play (crosshair, flash) and the game's screens E9 to E11 are not drawn
+- scene: the marks of play (crosshair, flash) the game's screens E9 to E11 and the weapon bar (E12) are not drawn
 - between maps of one level: the game's within-level loading screen
 
 **Elements.**
@@ -271,6 +276,7 @@ VStack(spacing: 14) {
 | item taken | a thing is taken | the game's item screen at the left: its picture and "Picked up …", for two seconds |
 | objectives sign | a script gives an objective to show | the game's sign until the objectives are looked at, its words for two seconds |
 | speaker | someone speaks, as the dialog text setting says | the game's screens: the speaker's head top left, the words in their frame at the top, a part at a time if too long for it |
+| weapon bar | the player changes weapon | the game's selection bar at the bottom for two seconds: the groups' numbers in a row, the weapon in hand in its frame and, above it, the others of its group |
 
 **Entry and exit.**
 
