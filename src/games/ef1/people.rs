@@ -290,7 +290,7 @@ fn look(entry: &BTreeMap<String, String>, key: &str, or: &str) -> (String, Strin
 
 /// Look for every kind of character the maps place, for `--arena-level-script-check`, and make each
 /// once: what is missing is said by name.
-pub fn census(assets: &mut Assets) -> Result<()> {
+pub fn census(assets: &mut Assets) -> Result<String> {
     let maps: Vec<String> = assets.names().filter(|n| n.starts_with("maps/") && n.ends_with(".bsp")).map(str::to_owned).collect();
     let mut cast = Cast::default();
     let mut placed = 0;
@@ -321,8 +321,7 @@ pub fn census(assets: &mut Assets) -> Result<()> {
         }
         whole += usize::from(!cast.flawed);
     }
-    println!("{whole} of {} kinds of characters whole, {placed} placed in {} maps", wanted.len(), maps.len());
-    Ok(())
+    Ok(format!("{whole} of {} kinds of characters whole, {placed} placed in {} maps", wanted.len(), maps.len()))
 }
 
 #[cfg(test)]

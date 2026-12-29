@@ -66,6 +66,7 @@ pub mod jlair2;
 
 pub mod hedge1;
 
+mod tower_arrival;
 pub mod tower1;
 
 pub mod hedge2;

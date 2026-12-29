@@ -213,7 +213,7 @@ fn stage_intro(i: &mut Interactions, time: f32) -> Result<()> {
     scene.clock.shot_time = time;
     scene.clock.cast_time = time;
     scene.clock.line_time = time;
-    scene.validate()
+    scene.validate(&scene::spec())
 }
 
 pub(super) const SAVES: &[super::super::SaveCase] = &[

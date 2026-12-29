@@ -3,7 +3,7 @@ mod check;
 mod motion;
 mod route;
 mod scene;
-use super::{state, Check, Registration, Run};
+use super::{state, tower_arrival as arrival, Check, Registration, Run};
 use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player, FIXED_DT}, skeletal::Transform};
 use crate::games::alice::{event::{Condition, Facts}, interaction::{self, Events, Interactions}, level::{LevelArt, LevelController, Respawn, TriggerInfo, Upgrade}, story::{BeatSpec, Story}};
 use anyhow::{ensure, Context, Result};
@@ -16,7 +16,7 @@ struct Saved {
     version: u8,
     clocks: Vec<f64>,
     room: u8,
-    scene: Option<scene::Intro>,
+    scene: Option<arrival::Intro>,
     arrived: bool,
     fade: f32,
     damage: f32,
@@ -48,7 +48,7 @@ impl state::State for Saved {
             "Inconsistent Tower introduction"
         );
         if let Some(s) = &self.scene {
-            s.validate()?;
+            s.validate(&scene::spec())?;
         }
         Ok(())
     }
@@ -72,7 +72,7 @@ impl Tower {
             version: 1,
             clocks: vec![0.; roots.len()],
             room: 1,
-            scene: Some(scene::Intro::new()),
+            scene: Some(scene::intro()),
             arrived: false,
             fade: 0.,
             damage: 0.,
@@ -199,20 +199,13 @@ impl LevelController for Tower {
         self.scripted()
     }
     fn scene_id(&self) -> Option<&'static str> {
-        self.saved
-            .scene
-            .as_ref()
-            .filter(|s| s.skip.is_none())
-            .map(|_| INTRO)
+        arrival::scene_id(&self.saved.scene, INTRO)
     }
     fn allow_cheshire(&self) -> bool {
         !self.scripted()
     }
     fn camera(&self, _: &World) -> Option<crate::games::alice::cinematic::Camera> {
-        self.saved
-            .scene
-            .as_ref()
-            .map(|s| self.data.camera.camera(s.clock.time))
+        arrival::camera(&self.saved.scene, &self.data.camera)
     }
     fn fade(&self) -> Option<(Color, f32)> {
         self.intro_fade()
@@ -221,48 +214,13 @@ impl LevelController for Tower {
         true
     }
     fn prepare_story(&self, story: &mut Story) -> bool {
-        let Some(s) = &self.saved.scene else {
-            return true;
-        };
-        if s.clock.time < 2.5 || s.skip.is_some() {
-            return false;
-        }
-        if !story.busy() && !story.has_seen(INTRO) {
-            story.trigger(INTRO);
-        }
-        true
+        arrival::prepare_story(&self.saved.scene, INTRO, 2.5, story)
     }
     fn sync_story(&mut self, story: &Story) {
-        if let Some(s) = &mut self.saved.scene {
-            s.dialogue_done |= story.has_seen(INTRO);
-            if let Some((line, time)) = story.progress(INTRO) {
-                s.clock.line = line;
-                s.clock.line_time = time;
-            }
-        }
+        arrival::sync_story(&mut self.saved.scene, INTRO, story);
     }
     fn skip(&mut self, _: &Bsp, _: &mut World, p: &mut Player, story: &mut Story) -> Result<bool> {
-        let Some(s) = &mut self.saved.scene else {
-            return Ok(false);
-        };
-        if s.skip.is_some() {
-            return Ok(false);
-        }
-        if s.clock.home.is_none() {
-            p.script_facing = self.data.yaw;
-        }
-        crate::games::alice::level::scene::SceneRunner {
-            spec: &scene::spec(),
-            state: &mut s.clock,
-        }
-        .capture(p);
-        if !story.has_seen(INTRO) {
-            story.trigger(INTRO);
-        }
-        story.finish_sequence(INTRO);
-        s.dialogue_done = true;
-        s.skip = Some(0.);
-        Ok(true)
+        arrival::skip(&mut self.saved.scene, &scene::spec(), self.data.yaw, p, story)
     }
     fn sound_state(
         &self,
@@ -317,7 +275,7 @@ pub static REGISTRATION: Registration = Registration {
     load: |a, m, _, _| Ok(Box::new(Tower::load(a, m)?)),
     art: Some(|a, _, _| Ok(Box::new(scene::Art::load(a)?))),
     owns_submodel: |m, e| m == "tower3" && motion::owned(e),
-    owns_npc: |n, m| n == "cat_actor1" && m == "c_cheshire",
+    owns_npc: arrival::owns_npc,
     target_base: None,
     story_beats: &[BeatSpec::linear(
         "tower3",
