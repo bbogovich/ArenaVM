@@ -123,6 +123,20 @@ fn an_mdr_moves_with_its_bones() {
     assert!(near(m.shapes(Pose { from: 0, to: 1, blend: 0.5 })[0].positions[0], vec3(8., 0., 0.)));
     m.verify().unwrap();
 }
+/// R-EF-003 TC-1 (C2): 18 of the game's bodies have vertices whose normal is no number.
+#[test]
+fn an_mdr_vertex_without_a_normal_is_drawn() {
+    let mut data = small_mdr("tag_head");
+    let first = 104 + 2 * (40 + 2 * 24) + 12 + 168;
+    for i in 0..3 {
+        data[first + i * 4..][..4].copy_from_slice(&f32::NAN.to_le_bytes());
+    }
+    let m = Model::parse(&data, "a.mdr").unwrap();
+    let shape = &m.shapes(Pose::still(0))[0];
+    assert_eq!(shape.normals[0], Vec3::ZERO);
+    assert!(near(shape.normals[1], Vec3::X) && near(shape.positions[1], vec3(4., 0., 0.)));
+    m.verify().unwrap();
+}
 #[test]
 fn a_damaged_model_is_an_error() {
     for whole in [small_md3("tag_a", "a"), small_mdr("tag_a")] {

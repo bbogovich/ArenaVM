@@ -21,6 +21,7 @@ use std::{
     pin::Pin,
 };
 
+mod chess_visit;
 pub mod reservations;
 pub mod state;
 #[cfg(test)]

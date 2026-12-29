@@ -99,7 +99,10 @@ fn read_surface(b: &Bytes, at: usize, bones: usize) -> Result<(Surface, Skinned)
             ensure!(bone < bones, "A vertex without its bone");
             skin.pulls.push(Pull { bone: bone as u16, amount: b.float(p + 4)?, offset: b.vec3(p + 8)? });
         }
-        skin.vertices.push(Vertex { normal: b.vec3(v)?, pulls: first..skin.pulls.len() });
+        // In 18 of the game's files some normals are no number: those vertices get the light that has no side.
+        let normal = b.span(v, 12)?.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<_>>();
+        let normal = Some(Vec3::from_slice(&normal)).filter(|n| n.is_finite()).unwrap_or(Vec3::ZERO);
+        skin.vertices.push(Vertex { normal, pulls: first..skin.pulls.len() });
         v += 24 + count * 20;
     }
     let indices = (0..triangles * 3)

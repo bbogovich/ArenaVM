@@ -45,6 +45,7 @@ pub const CLASSES: Classes = Classes {
     call_volumes: &["trigger_volume_callvolume"],
     ladders: &["trigger_ladder"],
     entry_and_exit: &["trigger_entryandexit"],
+    toggled: &[],
     breaking: &["func_explodeobject", "func_explodingwall"],
     spawn_unseen: &["func_spawnoutofsight"],
     puzzles: &["puzzle_object"],

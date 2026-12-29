@@ -94,8 +94,12 @@ fn fallen_through(map: &crate::bsp::Bsp, from: Vec3, to: Vec3) -> Option<String>
         }
         let index = e.get("model")?.strip_prefix('*')?.parse().ok().filter(|&i: &usize| i < map.models.len())?;
         let shape = crate::collision::Collider::model_and_patches(map, index).ok()?;
-        // A model with an origin brush keeps its brushes about that origin.
-        let at = e.get("origin").and_then(|o| crate::bsp::vector(o)).unwrap_or(Vec3::ZERO);
+        let rules = crate::games::active().rules;
+        if crate::arena::script::usables::starts_away(rules.classes, e) {
+            return None;
+        }
+        // Where a game's brushes stay about their origin, that is where this one stands.
+        let at = e.get("origin").filter(|_| rules.drawing.brushes_about_origin).and_then(|o| crate::bsp::vector(o)).unwrap_or(Vec3::ZERO);
         (shape.translated(at).trace(above, below, vec3(15., 15., 1.)).fraction < 1.).then(|| e.get("classname").cloned().unwrap_or_default())
     })
 }
