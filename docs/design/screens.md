@@ -443,6 +443,35 @@ VStack(alignment: .leading, spacing: 10) {
 - Enter or a click on a row → the map loads on that skill (SCR-GEN-02)
 - Escape or Backspace → back to the list of maps
 
+### SCR-EF-03 A film { #scr-ef-03 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.**
+
+Shown by the first Elite Force where a level's script plays one of the game's films. No hint names the key that skips it, as with
+scenes. A film that can't be read is not shown, and the level goes on.
+
+**Mockup.** _To draw._
+
+**States.**
+
+- from black: the first picture grows bright over a second, without sound, if the script asks for it
+- playing: the pictures and their sound; the level stands still, nothing else is drawn
+- to black: the last picture grows dark over a second, if the script asks for it
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| picture | the film a level's script plays | as large as the window allows in its own shape, black around it |
+
+**Entry and exit.**
+
+- entry: a level's script plays a film
+- the film's end → the level goes on where it stood
+- Escape or the controller's Start, once 1.2 seconds have passed → the same, at once
+
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 
 **Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft

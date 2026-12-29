@@ -57,9 +57,17 @@ it couldn't carry up, or one under it as it comes down to open, who is not harme
 dead it passes. A mover a script is taking somewhere goes on, and may pass through a character it can't take. That the lift goes back
 from under without harm is assumed.
 
+As built (#70), the 21 films of the game's data are shown where the scripts ask for them, by ArenaVM's own reader of their
+format (Bink, the one version and size range these films have). The larger picture of the two the data has of each is used. The
+game stands still meanwhile, as in the original, and its sounds are silent. Of the two sound tracks `st_04` has, the first is played (assumed).
+Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 seconds are the original's. A fade set just after
+the film in the same step of a script counts for it. The film the original shows as it starts, and fades kept over a level change or a saved game, are not done.
+How the game plays its films is read from its programs, not seen in the game.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
 shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
 another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
 lift goes on into a living one.
+It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
