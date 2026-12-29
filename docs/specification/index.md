@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.0
+spec_version: 0.11.1
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -258,10 +258,17 @@ game does so on one of the player's buttons (probably Use, assumed), and neither
 part; here they are waited for, in the fast time, so that the end is the unskipped scene's. Characters on an endless round are
 elsewhere on it, as the scene lasts a fraction of a second longer in its own time. Read from the game's library, not seen in the game.
 
+As built (#86), how far a door or lift goes is measured on its model's bounds, a unit wider each way, not on its solid brushes: a
+lift of which only the floor is solid now travels its whole height. A `lip` longer than the model is a distance below nothing, and
+the door goes the other way: `forge5`'s lift to `t62` starts open 176 units up. A change for this game only; the other games'
+movers still go by their solid parts. Whoever stands on a door or lift is moved with it, unless that would put them inside
+something; before, a lift going up passed through them. Read from the game's library and engine, not seen in the game.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
-shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one.
+shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
+another distance than its model's size asks, or a lift leaves behind whoever stands on it.
 
 ---
 
@@ -806,6 +813,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
@@ -849,6 +857,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |

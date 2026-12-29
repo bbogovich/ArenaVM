@@ -44,7 +44,14 @@ game does so on one of the player's buttons (probably Use, assumed), and neither
 part; here they are waited for, in the fast time, so that the end is the unskipped scene's. Characters on an endless round are
 elsewhere on it, as the scene lasts a fraction of a second longer in its own time. Read from the game's library, not seen in the game.
 
+As built (#86), how far a door or lift goes is measured on its model's bounds, a unit wider each way, not on its solid brushes: a
+lift of which only the floor is solid now travels its whole height. A `lip` longer than the model is a distance below nothing, and
+the door goes the other way: `forge5`'s lift to `t62` starts open 176 units up. A change for this game only; the other games'
+movers still go by their solid parts. Whoever stands on a door or lift is moved with it, unless that would put them inside
+something; before, a lift going up passed through them. Read from the game's library and engine, not seen in the game.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
-shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one.
+shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
+another distance than its model's size asks, or a lift leaves behind whoever stands on it.
