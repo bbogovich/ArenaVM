@@ -65,7 +65,7 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
     | `wait s` | Do nothing for s seconds |
     | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-    | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
+    | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
     | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
     | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
     | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
