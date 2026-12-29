@@ -366,7 +366,8 @@ loads `voy1`. `tools/ef_level_order.py <BaseEF>` prints the order; `voy4` has an
 beside one to `_brig` that is.
 
 `scripts/drives/ef/opening-mission.drive` plays that mission in one go, from `borg1`'s start to `voy1` (2026-12-29), with
-what the player carries kept from level to level. The levels from `voy1` on have no route yet.
+what the player carries kept from level to level. `etherian-mission.drive` plays the next one the same way: `voy1` to `voy5`, `stasis1` to `stasis3`, up to the
+arrival in `voy6`. The levels from there on have no route yet.
 
 Two things about `borg2` that a player can trip over: the last hall's lower bridge has a gap no one can cross, so the way is
 the lift up to the upper bridge and the bridge's own lift down; and the trigger that runs `common/endlevel` only shows a

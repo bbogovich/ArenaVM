@@ -730,13 +730,18 @@ impl Drive {
                 let gives = station(world, id).filter(|s| s.short)?;
                 let called = self.called.get(&id).is_some_and(|&t| (0. ..30.).contains(&(now - t)));
                 let level = (0. ..110.).contains(&(e.origin.z - feet.z));
-                // In front of it, clear of the wall it is on.
+                let there = !called && level && !e.removed && !e.hidden && e.origin.truncate().distance(feet.truncate()) < 364.;
+                if !there {
+                    return None;
+                }
+                // In front of it, clear of the wall it is on. Not every model looks the way its angle says:
+                // then from the side that can be walked to.
                 let at = e.origin.truncate();
-                let front = if gives.by_touch { (feet.truncate() - at).normalize_or_zero() } else { (e.rotation * Vec3::X).truncate().normalize_or_zero() };
-                let by = at + front * 44.;
-                let far = by.distance(feet.truncate());
-                let to = if gives.by_touch { at } else { by };
-                (!called && level && !e.removed && !e.hidden && far < 320. && walkable(seen, feet, by)).then_some((far, id, to))
+                let front = (e.rotation * Vec3::X).truncate().normalize_or_zero();
+                let toward = (feet.truncate() - at).normalize_or_zero();
+                let sides = if gives.by_touch { vec![toward] } else { vec![front, front.perp(), -front.perp(), -front] };
+                let by = sides.into_iter().map(|side| at + side * 44.).find(|&by| by.distance(feet.truncate()) < 320. && walkable(seen, feet, by))?;
+                Some((by.distance(feet.truncate()), id, if gives.by_touch { at } else { by }))
             };
             let found = world.ents.iter().enumerate().filter_map(near).min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, console, to)) = found {
@@ -1081,7 +1086,10 @@ fn wants(world: &crate::arena::script::world::World, d: &crate::arena::script::a
 fn walkable(seen: &Seen, feet: Vec3, to: Vec2) -> bool {
     let way = to - feet.truncate();
     let on = way.normalize_or_zero();
-    (0..(way.length() / 24.).ceil() as usize).all(|i| room(seen, feet + (on * 24. * i as f32).extend(0.), on))
+    (0..(way.length() / 24.).ceil() as usize).all(|i| {
+        let gone = 24. * i as f32;
+        room_for(seen, feet + (on * gone).extend(0.), on, (way.length() - gone).min(24.))
+    })
 }
 
 /// From the nearest of those foes to someone there, if it is within reach and not a storey above or below.
@@ -1118,7 +1126,12 @@ fn lasts(sweep: impl Fn(Vec3, Vec3, crate::collision::Size) -> f32, feet: Vec3, 
 
 /// Whether there is room for the player to step that way, and floor to stand on there that does no harm.
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
-    let to = feet + (way * 24.).extend(0.);
+    room_for(seen, feet, way, 24.)
+}
+
+/// `room`, for a step so long.
+fn room_for(seen: &Seen, feet: Vec3, way: Vec2, step: f32) -> bool {
+    let to = feet + (way * step).extend(0.);
     seen.solid.is_none_or(|solid| {
         let (middle, half) = (Vec3::Z * 57., player_slice(37.));
         let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
