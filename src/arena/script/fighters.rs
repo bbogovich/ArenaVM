@@ -5,6 +5,7 @@
 //!
 //! The rules a figure below doesn't give a source for are assumed.
 use super::arsenal::{self, ray_box};
+use super::cover::{self, Cover};
 use super::figures::{self, Body, Figure, Hold, Playing, State, ABOVE_FEET};
 use super::noise::{Noise, RADIUS};
 use super::world::{Ent, Event, World};
@@ -139,6 +140,9 @@ pub struct Fight {
     pub unseen: bool,
     /// It keeps the enemy it has.
     pub locked: bool,
+    /// It uses the places the map has for a fight.
+    #[serde(default)]
+    pub cover: Option<Cover>,
     pub mind: Mind,
 }
 
@@ -165,6 +169,9 @@ pub struct Mind {
     blow: Option<f32>,
     next_plan: f32,
     planned: Option<(Vec3, Vec3)>,
+    /// Where the one it goes after was when it set out.
+    #[serde(default)]
+    sought: Vec3,
     /// What has been told of it already.
     told: Vec<Told>,
 }
@@ -358,12 +365,15 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
     if now >= fight.mind.next_look {
         look(world, solid, (id, &*state), fight, eye, faces, idle, now);
     }
-    let Fight { mind, arm, .. } = fight;
+    let Fight { mind, arm, cover, .. } = fight;
     // What it is after may be gone since.
     let enemy = mind.enemy.and_then(|enemy| foe(world, enemy));
     if enemy.is_none() {
         mind.take(None, now);
         (mind.blow, mind.planned) = (None, None);
+        if let Some(cover) = cover {
+            cover.leave();
+        }
         if state.follows.is_none() && state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
             state.walk = None;
         }
@@ -389,7 +399,20 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
         state.facing = Some(yaw_of(aim - eye));
     }
     let arm = arm.as_ref()?;
-    pursue(world, id, state, fight.stance, fight.charges, mind, arm, &enemy, far, planned, now);
+    let mut seen_to = false;
+    if let Some(cover) = cover {
+        if fight.stance == Stance::Chases && !matches!(arm.attack, Attack::Blow { .. }) {
+            let facing = cover::Facing { sees: mind.sees, middle: enemy.middle(), head: enemy.middle().with_z(enemy.high.z - 4.), reaches: far <= arm.range, runs: fight.charges };
+            seen_to = cover::step(world, solid, id, state, cover, &facing, planned);
+        } else {
+            cover.leave();
+        }
+    }
+    if seen_to {
+        mind.planned = None;
+    } else {
+        pursue(world, solid, id, state, fight.stance, fight.charges, mind, arm, &enemy, far, planned, now);
+    }
     if let Some(ready) = &arm.ready {
         if state.torso.is_none() {
             state.torso = Some(Playing { clip: ready.clone(), start: now, hold: Hold::Until(now + 1.) });
@@ -539,7 +562,7 @@ fn look(world: &World, solid: Option<&Solid>, (id, state): (usize, &State), figh
 
 /// Go after an enemy it can't see or reach, and stop once it can.
 #[allow(clippy::too_many_arguments)]
-fn pursue(world: &World, id: usize, state: &mut State, stance: Stance, charges: bool, mind: &mut Mind, arm: &Arm, enemy: &Foe, far: f32, planned: &mut bool, now: f32) {
+fn pursue(world: &World, solid: Option<&Solid>, id: usize, state: &mut State, stance: Stance, charges: bool, mind: &mut Mind, arm: &Arm, enemy: &Foe, far: f32, planned: &mut bool, now: f32) {
     let going = state.walk.as_ref().is_some_and(|w| w.pursuit.is_some());
     if stance != Stance::Chases || (state.walk.is_some() && !going) {
         return;
@@ -561,13 +584,15 @@ fn pursue(world: &World, id: usize, state: &mut State, stance: Stance, charges: 
             mind.next_plan = now + PLAN_AGAIN;
             return;
         }
-    } else if going && state.walk.as_ref().is_some_and(|w| w.goal.distance(goal) < 64.) {
+    } else if going && mind.sought.distance(goal) < 64. {
         return;
     }
     *planned = true;
     mind.next_plan = now + PLAN;
     mind.planned = Some((goal, here));
-    state.go(goal, figures::ways(world));
+    mind.sought = goal;
+    let place = super::spreading::place(world, solid, id, state, enemy.id, goal, near).unwrap_or(goal);
+    state.go(place, figures::ways(world));
     if let Some(walk) = &mut state.walk {
         walk.pursuit = Some(charges);
     }
@@ -695,6 +720,9 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
         world.stage.harmed.push((id, false));
         return;
     };
+    if let Some(cover) = &mut fight.cover {
+        cover.hurt = true;
+    }
     let mind = &mut fight.mind;
     let tell = now >= mind.next_told;
     if tell {
@@ -722,4 +750,4 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
 
 #[cfg(test)]
 #[path = "fighters_tests.rs"]
-mod tests;
+pub(super) mod tests;

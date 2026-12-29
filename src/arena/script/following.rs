@@ -1,6 +1,8 @@
 //! Characters who go with somebody: they keep near them, stop while they stand about, hurry when
 //! left behind, and stay where they are for as long as they see an enemy and the one they follow
-//! isn't far. What a script sends them to do comes first. How near and how far is assumed.
+//! isn't far. What a script sends them to do comes first. How near and how far is assumed, but for
+//! one told how far (`State::keeps`): it sets out from there, comes a little nearer than that, and
+//! runs from a third more (Elite Force's program does so).
 use super::figures::{self, ABOVE_FEET};
 use super::world::World;
 use macroquad::prelude::Vec3;
@@ -14,6 +16,9 @@ const HURRIES: f32 = 260.;
 const LEAVES: f32 = 640.;
 /// How far they must have gone on for it to look for the way again.
 const GONE_ON: f32 = 64.;
+/// For one told how far to let them get, how near it comes and from where it runs, of that.
+const COMES: f32 = 0.83;
+const RUNS: f32 = 1.33;
 
 /// Let those who follow somebody set out or stop. Before `figures::tick`, which moves them.
 pub fn tick(world: &mut World) {
@@ -25,15 +30,16 @@ pub fn tick(world: &mut World) {
         let e = &world.ents[id];
         let Some(state) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead && s.follows.is_some()) else { continue };
         let sent = state.walk.as_ref().is_some_and(|w| w.pursuit.is_none());
-        let Some(leader) = state.follows.and_then(|l| world.ents.get(l)).filter(|l| !l.removed && !sent && !e.removed && !e.hidden && e.motion.is_none()) else { continue };
+        let Some(leader) = state.follows.and_then(|l| world.ents.get(l)).filter(|l| !l.removed && !l.figure.as_ref().is_some_and(|f| f.state.dead) && !sent && !e.removed && !e.hidden && e.motion.is_none()) else { continue };
         // A character's place is over its feet, the player's at them.
         let goal = if state.follows == Some(world.player) { leader.origin + Vec3::Z * ABOVE_FEET } else { leader.origin };
         let far = goal.distance(e.origin);
+        let (near, sets_out, hurries) = state.keeps.map_or((NEAR, SETS_OUT, HURRIES), |keeps| (keeps * COMES, keeps, keeps * RUNS));
         let fights = state.fight.as_ref().is_some_and(|f| f.mind.enemy.is_some() && f.mind.sees);
         let on = state.walk.as_ref().map(|w| w.goal);
-        let next = if far <= NEAR || (fights && far < LEAVES) {
+        let next = if far <= near || (fights && far < LEAVES) {
             None
-        } else if on.map_or(far < SETS_OUT, |g| g.distance(goal) < GONE_ON) || looked {
+        } else if on.map_or(far < sets_out, |g| g.distance(goal) < GONE_ON) || looked {
             continue;
         } else {
             Some(goal)
@@ -48,7 +54,7 @@ pub fn tick(world: &mut World) {
             Some((goal, ways)) => {
                 state.go(goal, ways);
                 if let Some(walk) = &mut state.walk {
-                    walk.pursuit = Some(far > HURRIES);
+                    walk.pursuit = Some(far > hurries);
                 }
             }
             None => state.walk = None,

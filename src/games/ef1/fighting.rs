@@ -8,6 +8,7 @@ use super::by_skill::{self, SKILLS};
 use super::people::Entry;
 use super::weapons::{Def, Tables, WEAPONS_FILE};
 use crate::arena::script::arsenal::Round;
+use crate::arena::script::cover::Cover;
 use crate::arena::script::fighters::{self, hostile, Arm, Attack, Fight, Shield, Stance, Told};
 use crate::arena::script::figures::State;
 use crate::arena::script::world::{Ent, World};
@@ -245,9 +246,15 @@ pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>, skill
         pains,
         winces: Some(by_skill::winces(state, skill)),
         turns: by_skill::turns(skill),
+        cover: covers(state).then(Cover::default),
         shield: (state.team == ADAPTS).then(shield),
         ..Fight::default()
     }
+}
+/// Whether one uses a map's combat points (efgamex86.dll `0x20052850`, which these sides' fights
+/// come to; the Hirogen's leader and the robot of the holodeck have ways of their own).
+fn covers(state: &State) -> bool {
+    matches!(state.team.as_str(), "scavengers" | "klingon" | "malon" | "hirogen" | "imperial") && !matches!(state.kind.as_str(), "hirogenalpha" | "satan")
 }
 /// How many degrees off one of this aim (1 to 5) may be.
 fn error(aim: f32) -> f32 {

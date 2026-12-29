@@ -1,0 +1,248 @@
+//! Fighters who use the places a map has for a fight (`point_combat`): one to shoot from, or, hurt or
+//! now and then of its own accord, one the enemy can't see. No two go to the same one, and of those
+//! who fight together only one at a time goes after an enemy they have lost sight of. Which figures
+//! do is the game's to say: it gives a figure's fight a `Cover`.
+//!
+//! The rules and figures were read from Elite Force's program (`0x20052850`, `0x20052cc0`,
+//! `0x200532d0`, `0x20053d40`, `0x20093650`) without running it; what is assumed says so.
+use super::fighters::clear;
+use super::figures::{self, State, ABOVE_FEET};
+use super::world::World;
+use crate::collision::World as Solid;
+use macroquad::prelude::*;
+use macroquad::rand::gen_range;
+use serde::{Deserialize, Serialize};
+
+pub const CLASS: &str = "point_combat";
+/// A map's flag on a place kept for an ambush.
+const AMBUSH: u32 = 8;
+/// How far off a place, and a friend, may be; and how near the enemy a place is none.
+const REACH: f32 = 512.;
+const TOO_NEAR: f32 = 128.;
+/// A place whose direction is this near the enemy's (the cosine) isn't gone to.
+const TOWARD: f32 = 0.75;
+/// Seconds between two moves, seconds down in hiding, and seconds it waits for one it has lost.
+const ROAMS: (f32, f32) = (4., 6.);
+const HIDES: (f32, f32) = (3., 4.5);
+const STICKS: (f32, f32) = (2., 4.);
+/// One move in so many is to hide, if no more than one friend does.
+const HIDES_ONCE_IN: u32 = 6;
+/// One hurt while others are before it hides once in so many times.
+const FLINCHES_ONCE_IN: u32 = 17;
+/// With this much of its health left, one gets away from whoever hurt it, once (assumed).
+const BADLY_HURT: f32 = 0.35;
+/// How near its place one has come to it, and when it looks again after a way that led nowhere (assumed).
+const THERE: f32 = 40.;
+const LOOKS_AGAIN: f32 = 1.5;
+
+/// What one is doing about it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Doing {
+    #[default]
+    Fights,
+    ToHide,
+    Hides,
+    ToShoot,
+    /// It goes after an enemy it can't see.
+    Hunts,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Cover {
+    pub doing: Doing,
+    /// The place it has, or is going to, which is nobody else's.
+    pub point: Option<usize>,
+    /// It has been hurt since it last thought of it.
+    pub hurt: bool,
+    /// It has already got away once.
+    fled: bool,
+    /// The last place it found no way to.
+    avoids: Option<usize>,
+    /// When it moves next, when it has hidden long enough, and until when it waits.
+    roams: f32,
+    until: f32,
+    sticks: f32,
+    /// Where it last saw its enemy.
+    seen_at: Vec3,
+}
+impl Cover {
+    /// Nobody to fight, or something else to do: its place is free again.
+    pub fn leave(&mut self) {
+        (self.doing, self.point) = (Doing::Fights, None);
+    }
+}
+
+/// Whom it fights and how that stands.
+pub(super) struct Facing {
+    pub sees: bool,
+    /// The middle of the enemy, and the top of their head.
+    pub middle: Vec3,
+    pub head: Vec3,
+    /// Its weapon carries so far.
+    pub reaches: bool,
+    /// It runs when it moves.
+    pub runs: bool,
+}
+
+/// What its friends near it are doing.
+#[derive(Default)]
+struct Friends {
+    near: usize,
+    /// Those between it and the enemy.
+    before: usize,
+    hiding: usize,
+    shooting: usize,
+    hunting: bool,
+}
+fn friends(world: &World, here: Vec3, state: &State, enemy: Vec3) -> Friends {
+    let mut found = Friends::default();
+    for e in &world.ents {
+        let Some(other) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead && !e.removed && !e.hidden && !s.team.is_empty() && s.team == state.team) else { continue };
+        if e.origin.distance(here) > REACH {
+            continue;
+        }
+        found.near += 1;
+        let toward = (e.origin - here).normalize_or_zero().dot((enemy - here).normalize_or_zero());
+        found.before += usize::from(toward > 0.707 && e.origin.distance(enemy) < here.distance(enemy));
+        match other.fight.as_ref().and_then(|f| f.cover.as_ref()).map(|c| c.doing) {
+            Some(Doing::ToHide | Doing::Hides) => found.hiding += 1,
+            Some(Doing::ToShoot) => found.shooting += 1,
+            Some(Doing::Hunts) => found.hunting = true,
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether somebody living has this place; one that is thinking just now isn't counted.
+pub(super) fn has_taken(world: &World, point: usize) -> bool {
+    world.ents.iter().filter(|e| !e.removed).filter_map(|e| e.figure.as_ref()).any(|f| !f.state.dead && f.state.fight.as_ref().and_then(|f| f.cover.as_ref()).is_some_and(|c| c.point == Some(point)))
+}
+
+/// The nearest free place to shoot at the enemy from, or to hide from them.
+fn choose(world: &World, solid: Option<&Solid>, here: Vec3, state: &State, cover: &Cover, enemy: &Facing, hide: bool) -> Option<usize> {
+    let toward = (enemy.middle - here).normalize_or_zero();
+    let ambush = |id: usize| world.ents[id].key("spawnflags").and_then(|f| f.trim().parse::<u32>().ok()).unwrap_or(0) & AMBUSH != 0;
+    let mut near: Vec<(f32, usize)> = world.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.class == CLASS).map(|(id, e)| (e.origin.distance(here), id)).filter(|(far, _)| *far <= REACH).collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.into_iter().map(|(_, id)| id).find(|&id| {
+        let at = world.ents[id].origin;
+        let own = cover.point == Some(id) || cover.avoids == Some(id);
+        if own || ambush(id) || at.distance(enemy.middle) < TOO_NEAR || (at - here).normalize_or_zero().dot(toward) >= TOWARD {
+            return false;
+        }
+        if has_taken(world, id) || figures::taken(world, at, state.half_width, state.height) {
+            return false;
+        }
+        let eye = at + Vec3::Z * (state.height * 0.88 - ABOVE_FEET);
+        let shows = clear(solid, eye, enemy.middle) || clear(solid, eye, enemy.head);
+        shows != hide
+    })
+}
+
+/// Set out for a place, if there is one.
+fn goes(world: &World, solid: Option<&Solid>, id: usize, state: &mut State, cover: &mut Cover, enemy: &Facing, hide: bool) -> bool {
+    let here = world.ents[id].origin;
+    let Some(point) = choose(world, solid, here, state, cover, enemy, hide) else { return false };
+    (cover.point, cover.doing) = (Some(point), if hide { Doing::ToHide } else { Doing::ToShoot });
+    state.go(world.ents[point].origin, figures::ways(world));
+    if let Some(walk) = &mut state.walk {
+        walk.pursuit = Some(enemy.runs);
+    }
+    // It doesn't slide along in a clip it was left standing in.
+    state.legs = None;
+    true
+}
+
+/// Let one decide where to fight from. True when it is seen to, and so doesn't go after the enemy.
+pub(super) fn step(world: &World, solid: Option<&Solid>, id: usize, state: &mut State, cover: &mut Cover, enemy: &Facing, planned: &mut bool) -> bool {
+    let (now, here) = (world.time, world.ents[id].origin);
+    if state.walk.as_ref().is_some_and(|w| w.pursuit.is_none()) {
+        // A script sends it somewhere.
+        cover.leave();
+        return false;
+    }
+    if enemy.sees {
+        (cover.seen_at, cover.sticks) = (enemy.middle, now + gen_range(STICKS.0, STICKS.1));
+        if cover.roams == 0. {
+            // Not all at once.
+            cover.roams = now + gen_range(0., ROAMS.0);
+        }
+    } else if cover.seen_at == Vec3::ZERO {
+        // Told of an enemy, or having heard them, it goes to look.
+        cover.seen_at = enemy.middle;
+    }
+    let turn = |state: &mut State, to: Vec3| state.facing = Some((to.y - here.y).atan2(to.x - here.x).to_degrees());
+    if matches!(cover.doing, Doing::ToHide | Doing::ToShoot) {
+        if state.walk.is_some() {
+            if cover.doing == Doing::ToHide {
+                // It turns its back on them.
+                state.facing = None;
+            }
+            return true;
+        }
+        let there = cover.point.is_some_and(|p| (world.ents[p].origin - here).truncate().length() <= THERE);
+        if !there {
+            (cover.avoids, cover.roams) = (cover.point, now + LOOKS_AGAIN);
+            cover.leave();
+        } else if cover.doing == Doing::ToHide {
+            (cover.doing, cover.until) = (Doing::Hides, now + gen_range(HIDES.0, HIDES.1));
+        } else {
+            (cover.doing, cover.roams) = (Doing::Fights, now + gen_range(ROAMS.0, ROAMS.1));
+        }
+    }
+    if cover.doing == Doing::Hides {
+        if now < cover.until {
+            turn(state, cover.seen_at);
+            return true;
+        }
+        (cover.doing, cover.roams) = (Doing::Fights, now + gen_range(STICKS.0, STICKS.1));
+        cover.sticks = now;
+    }
+    // Looking for a place, and for a way there, is for one at a time.
+    if cover.hurt && !*planned {
+        cover.hurt = false;
+        let badly = !cover.fled && state.health < state.max_health * BADLY_HURT;
+        let group = friends(world, here, state, enemy.middle);
+        let foremost = group.near > 0 && group.before == 0 && !(group.shooting > 2 && group.hiding > 2);
+        if badly || foremost || gen_range(0, FLINCHES_ONCE_IN) == 0 {
+            *planned = true;
+            if goes(world, solid, id, state, cover, enemy, true) {
+                cover.fled |= badly;
+                return true;
+            }
+        }
+    }
+    if enemy.sees {
+        if cover.doing == Doing::Hunts {
+            (cover.doing, cover.roams) = (Doing::Fights, now + gen_range(STICKS.0, STICKS.1));
+        }
+        if now >= cover.roams && !*planned {
+            cover.roams = now + gen_range(ROAMS.0, ROAMS.1);
+            *planned = true;
+            let hide = gen_range(0, HIDES_ONCE_IN) == 0 && friends(world, here, state, enemy.middle).hiding <= 1;
+            if goes(world, solid, id, state, cover, enemy, hide) {
+                return true;
+            }
+        }
+        // At its place it stays, if it can hit them from there.
+        return cover.point.is_some() && enemy.reaches;
+    }
+    if cover.doing == Doing::Hunts {
+        return false;
+    }
+    let waits = now < cover.sticks || friends(world, here, state, enemy.middle).hunting;
+    if waits {
+        turn(state, cover.seen_at);
+        if state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
+            state.walk = None;
+        }
+        return true;
+    }
+    cover.leave();
+    cover.doing = Doing::Hunts;
+    false
+}
+
+#[cfg(test)]
+#[path = "cover_tests.rs"]
+mod tests;
