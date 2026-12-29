@@ -17,7 +17,7 @@ use crate::arena::script::world::Event;
 use crate::arena::script::world::{sound_length, sound_path, World};
 use crate::assets::Assets;
 use crate::games::LevelScripts;
-use macroquad::prelude::{vec3, Vec3};
+use macroquad::prelude::{vec3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -25,6 +25,8 @@ mod bringing;
 mod camera;
 mod flight;
 mod mission;
+mod ways;
+use ways::{awaits, door_targets};
 use camera::{Camera, Glide};
 
 pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check };
@@ -77,6 +79,11 @@ struct Kept {
     fired: Vec<usize>,
     #[serde(default)]
     harmed: Vec<(usize, bool)>,
+    #[serde(default)]
+    doors: Vec<(usize, u8)>,
+    /// Triggers with a `target2` that have gone off, and when each is next to fire it.
+    #[serde(default)]
+    awaiting: BTreeMap<usize, f32>,
     #[serde(default)]
     told: Vec<(usize, Told)>,
     /// How often each weapon has hit those who adapt to it.
@@ -150,6 +157,7 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
 
 fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
+    let mut teams = BTreeSet::new();
     for id in 0..world.ents.len() {
         // Left out on this skill.
         if world.ents[id].removed {
@@ -160,6 +168,7 @@ fn start(world: &mut World, assets: &mut Assets) {
         let has = |flag: u32| flags & flag != 0;
         let wait = number(world, id, "wait");
         let way = way_of(world, id);
+        let waits = awaits(world, id);
         let e = &mut world.ents[id];
         match class.as_str() {
             "trigger_hurt" => {
@@ -186,10 +195,12 @@ fn start(world: &mut World, assets: &mut Assets) {
                 if has(4) {
                     e.class = USED_TRIGGER.into();
                 }
-                if wait.is_some_and(|w| w < 0.) {
+                // One with a `target2` takes no notice of `wait`.
+                if wait.is_some_and(|w| w < 0.) && !waits {
                     e.only_once();
                 }
             }
+            "func_door" => door_targets(e, &mut teams),
             "target_scriptrunner" => e.triggerable &= !has(128),
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
@@ -231,6 +242,7 @@ fn save(world: &World) -> Option<serde_json::Value> {
     let mut kept = serde_json::to_value(&level.kept).ok()?;
     kept["fired"] = serde_json::to_value(&world.stage.fired).ok()?;
     kept["harmed"] = serde_json::to_value(&world.stage.harmed).ok()?;
+    kept["doors"] = serde_json::to_value(&world.stage.doors).ok()?;
     kept["told"] = serde_json::to_value(&world.stage.told).ok()?;
     kept["adapted"] = serde_json::to_value(&world.stage.adapted).ok()?;
     Some(kept)
@@ -240,6 +252,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
     match serde_json::from_value::<Kept>(state.clone()) {
         Ok(mut kept) => {
             (world.stage.fired, world.stage.harmed) = (std::mem::take(&mut kept.fired), std::mem::take(&mut kept.harmed));
+            world.stage.doors = std::mem::take(&mut kept.doors);
             (world.stage.told, world.stage.adapted) = (std::mem::take(&mut kept.told), std::mem::take(&mut kept.adapted));
             fighting::enlist(world);
             world.frozen |= kept.locked;
@@ -309,6 +322,8 @@ impl Scene<'_> {
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
         }
+        ways::doors(self.world);
+        ways::second_targets(self.world, &mut self.level.kept.awaiting);
         for (id, what) in std::mem::take(&mut self.world.stage.told) {
             self.told(machine, id, what);
         }
@@ -490,6 +505,10 @@ impl Scene<'_> {
             }
             return;
         }
+        // Gone off, a trigger with a `target2` does nothing more until that has been fired.
+        if self.level.kept.awaiting.contains_key(&id) {
+            return;
+        }
         if let Some(script) = script.filter(|_| class != "target_counter") {
             self.start(machine, id, &script);
         }
@@ -504,6 +523,10 @@ impl Scene<'_> {
                 }
                 mission::message(self.world, id);
                 self.pass_on(id, delay);
+                if ways::awaits(self.world, id) {
+                    let due = self.world.time + delay + ways::quiet(self.world, id);
+                    self.level.kept.awaiting.insert(id, due);
+                }
             }
             "target_print" => mission::message(self.world, id),
             "target_play_music" => self.play_music(id),
@@ -637,8 +660,9 @@ impl Scene<'_> {
                 self.world.events.push(Event::MoveDoor(model, to - e.origin, seconds));
             }
             // A move often carries the angles the door already has, all nought for a brush.
-            if angles.is_some_and(|angles| angles != Vec3::ZERO) {
-                undone(self.world, "a door turned by a script".into());
+            let turned = self.world.ents[id].rotation != Quat::IDENTITY;
+            if let Some(angles) = angles.filter(|&angles| turned || angles != Vec3::ZERO) {
+                self.world.send(id, None, Some(angles), seconds);
             }
         } else {
             if let (Some(to), true) = (to, seconds > 0.) {

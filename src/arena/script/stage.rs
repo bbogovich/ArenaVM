@@ -16,6 +16,8 @@ pub struct Stage {
     pub struck: Vec<(usize, f32)>,
     /// The fixtures and characters harmed since then, and whether that broke or killed each.
     pub harmed: Vec<(usize, bool)>,
+    /// The doors, by model, that have opened or shut since then (`approach::STARTED` and the rest).
+    pub doors: Vec<(usize, u8)>,
     /// What else has come to characters that a script may be waiting for (`fighters`).
     pub told: Vec<(usize, super::fighters::Told)>,
     /// How often each of the player's weapons has hit those who adapt to them.
@@ -52,6 +54,11 @@ impl Ent {
     }
     pub fn goes_once(&self) -> bool {
         self.once
+    }
+    /// Whether someone stands in its volume, or at it for one worked with the use key, as of the
+    /// world's last tick.
+    pub fn touched(&self) -> bool {
+        self.triggerable && self.inside
     }
     /// Seconds between one going off and the next, for whoever stands in it.
     pub fn repeats_every(&mut self, seconds: f32) {

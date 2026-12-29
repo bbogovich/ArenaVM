@@ -250,9 +250,12 @@ impl Game {
         // Whoever comes to one door of a team comes to all of it.
         let approached: Vec<String> = self.level.movers.doors.iter().filter(|d| d.team.is_some() && (near(listener, d.min, d.max, 96.) || self.level.world.walker_near(d.min, d.max))).filter_map(|d| d.team.clone()).collect();
         for (slot, door) in self.level.movers.doors.iter_mut().enumerate() {
-            if self.level.world.door(door.model).is_some_and(|e| e.removed) {
-                self.level.world.areas.set_open(slot, true);
-                continue;
+            if let Some(e) = self.level.world.door(door.model) {
+                if e.removed {
+                    self.level.world.areas.set_open(slot, true);
+                    continue;
+                }
+                changed |= door.turn_to(e.start_origin, e.rotation);
             }
             let center = (door.min + door.max) * 0.5;
             let close = near(listener, door.min, door.max, 96.) || self.level.world.walker_near(door.min, door.max) || door.team.as_ref().is_some_and(|t| approached.contains(t));
@@ -261,7 +264,7 @@ impl Game {
                     self.audio.world_effect_at(noise, center);
                 }
                 let reach = listener + self.camera.forward() * 96.;
-                let faced = door.collider.translated(door.offset()).touches(listener, reach, Vec3::ZERO);
+                let faced = door.shape().touches(listener, reach, Vec3::ZERO);
                 if door.used(faced) == crate::arena::movers::Used::Shut && door.noise.is_none() {
                     if let Some(sound) = crate::games::active().rules.door_shut_sound {
                         self.audio.world_effect_at(sound, center);
@@ -274,8 +277,7 @@ impl Game {
                 door.requested = false;
             }
             let blocked = body.is_some_and(|feet| {
-                door.collider
-                    .translated(door.offset())
+                door.shape()
                     .touches(feet + PLAYER_CENTER, feet + PLAYER_CENTER, player_slice(PLAYER_HALF.z))
             });
             let blocked = match door.meet(dt, &visitors) {
@@ -289,7 +291,11 @@ impl Game {
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 self.audio.world_effect_at(&sound, center);
             }
-            self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO);
+            let done = door.take();
+            if done != 0 {
+                self.level.world.stage.doors.push((door.model, done));
+            }
+            self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO || door.turned());
             changed |= door.offset() != was;
         }
         for (who, amount) in struck {
