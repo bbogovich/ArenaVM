@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.4 | 2026-12-28 | `HOME` | as built (#48): every Elite Force map gives footing; usable brushes are solid while there; origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | `HOME` | One set-up window for every game, as built (#30) |
 | 0.10.2 | 2026-12-28 | `HOME` | Full screen keeps the Dock and menu bar away while the pointer is held, as built (#40) |
 | 0.10.1 | 2026-12-28 | `HOME` | R-EF-002 as built (#7): where an Elite Force map opened from the list begins |
