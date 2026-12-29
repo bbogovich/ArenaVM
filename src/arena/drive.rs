@@ -1,7 +1,8 @@
 //! `ARENAVM_DRIVE`: steps that play a level through the real game loop with no hands on the
 //! controls. Each step is a player's action (walk to a point, press Use, crouch, jump, fire), so
 //! the level's triggers, doors, lifts and puzzles answer as they would to a player. Steps run in
-//! order, separated by `;` or new lines; `@file` reads them from a file. `#` starts a comment.
+//! order, separated by `;` or new lines; `@file` reads them from a file. `#` starts a comment,
+//! unless a number follows it.
 //!
 //! | Step | Does |
 //! |---|---|
@@ -196,7 +197,7 @@ impl Drive {
         };
         let mut steps = Vec::new();
         // A comment runs to the end of its line, `;` in it included.
-        for line in text.lines().flat_map(|l| l.split('#').next().unwrap_or("").split(';')) {
+        for line in text.lines().flat_map(|l| without_comment(l).split(';')) {
             let line = line.trim();
             if line.is_empty() {
                 continue;
@@ -954,6 +955,12 @@ fn threat(at: Vec3, velocity: Vec3, feet: Vec3) -> Option<(f32, Vec2)> {
     Some((time, if off.truncate().dot(across) < 0. { -across } else { across }))
 }
 
+/// A line up to its comment: a `#` with no number right after it, which would name an entity (`#12`).
+fn without_comment(line: &str) -> &str {
+    let starts = |&(at, _): &(usize, &str)| !line[at + 1..].starts_with(|c: char| c.is_ascii_digit());
+    line.match_indices('#').find(starts).map_or(line, |(at, _)| &line[..at])
+}
+
 fn parse(line: &str) -> Option<Step> {
     let words = line.split_whitespace().collect::<Vec<_>>();
     let n = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok());
@@ -1111,6 +1118,13 @@ fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comment_starts_at_a_hash_with_no_number_after_it() {
+        assert_eq!(without_comment("shoot #18 60 # the fireflies"), "shoot #18 60 ");
+        assert_eq!(without_comment("# all of it; and this"), "");
+        assert_eq!(without_comment("wait 1"), "wait 1");
+    }
 
     #[test]
     fn a_doorway_s_frame_is_gone_round_before_turning_for_the_goal() {
