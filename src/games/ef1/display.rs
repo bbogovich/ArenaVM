@@ -25,7 +25,7 @@ const HEALTH_LIT: f32 = 0.1;
 const AMMO_LIT: f32 = 0.2;
 const CHOICE: f32 = 1.4;
 
-const DIGITS: [&str; 10] = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+pub const DIGITS: [&str; 10] = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
 fn piece(image: &str, x: f32, y: f32, w: f32, h: f32, colour: Color) -> Picture {
     let image = if image.is_empty() { String::new() } else { format!("gfx/interface/{image}") };
@@ -56,6 +56,8 @@ fn bar(out: &mut Vec<Picture>, (x, y, length, h): (f32, f32, f32, f32), part: f3
 
 pub fn pictures(world: &World) -> Vec<Picture> {
     let mut out = Vec::new();
+    // The scope lies under the figures.
+    super::zoom::pictures(world, &mut out);
     let now = world.time;
     let health = world.player_health.max(0.);
     let low = health < FULL / 4.;

@@ -408,7 +408,8 @@ pub fn tick(world: &mut World, assets: &mut Assets, moment: &Moment) {
     let now = world.time;
     if world.player_health > 0. {
         items::tick(world, &tables, moment);
-        super::fixtures::tick(world, moment);
+        super::zoom::tick(world);
+    super::fixtures::tick(world, moment);
     }
     if !std::mem::take(&mut world.arms.pulled_now) && world.arms.pulled.take().is_some() && world.clip_loops.remove(&world.player).is_some() {
         let stop = world.arsenal.weapon().and_then(|w| tables.weapons.iter().find(|d| d.name == w.name)).map(|d| d.stop_sound.clone());

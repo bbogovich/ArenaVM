@@ -44,6 +44,7 @@ impl Game {
         }
         crate::arena::script::arsenal::tick_dispensers(&mut self.level.world, using, holding, world_dt);
         if let Some(arms) = self.level.world.rules.arms.filter(|_| !paused) {
+            self.level.world.arms.zoom.held = !self.flying && (self.ui.bindings.held(&self.hands.input, "+zoom") || self.checks.hooks.held("+zoom"));
             (arms.tick)(&mut self.level.world, &mut self.assets, &crate::arena::script::arms::Moment { feet, using, dt: world_dt });
         }
         if let Some(&(at, to)) = self.checks.teleports.last() {

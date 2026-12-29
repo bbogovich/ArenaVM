@@ -320,6 +320,9 @@ pub struct Arsenal {
     pub ammo: BTreeMap<String, i32>,
     pub clips: BTreeMap<String, i32>,
     pub armor: f32,
+    /// The field of view of a zoom the game works itself (`Rules::arms`), horizontal across 4:3,
+    /// or 0 for none. The view takes it at once and the look slows with it.
+    pub sight: f32,
     pub no_damage: bool,
     pub immobile: bool,
     /// The hands on screen.
@@ -431,6 +434,9 @@ impl Arsenal {
     /// The field of view the weapon's zoom wants now, horizontal across 4:3, or 0 for none: the
     /// narrower of the aim command's and the zoom stage's.
     pub fn zoom_fov(&self) -> f32 {
+        if self.sight > 0. {
+            return self.sight;
+        }
         let Some(weapon) = self.weapon().filter(|_| !self.holstered && !self.lowering) else { return 0. };
         let aim = if self.aiming { weapon.zoom_fov } else { 0. };
         let mut stage = self.zoom_stage.checked_sub(1).and_then(|s| self.zoom_stages.get(s)).copied().unwrap_or(0.);
