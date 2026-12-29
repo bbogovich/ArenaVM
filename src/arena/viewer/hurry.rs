@@ -48,7 +48,7 @@ impl Game {
 mod tests {
     use super::*;
 
-    /// TC-8 (R-EF-004.C14): a hundred times as fast as play at most, whatever the frame rate, and
+    /// TC-12 (R-EF-004.C18): a hundred times as fast as play at most, whatever the frame rate, and
     /// always on.
     #[test]
     fn a_hurried_scene_goes_at_most_a_hundred_times_as_fast() {

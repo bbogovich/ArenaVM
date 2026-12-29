@@ -30,6 +30,10 @@ impl Level {
             });
             self.hand = Some(Hand { of, shown });
         }
+        // Looking through the scope, or with nothing in them, the hands are out of sight.
+        if self.world.arsenal.holstered || self.world.arsenal.zoom_fov() > 0. {
+            return None;
+        }
         let (assembly, drawn) = self.hand.as_mut()?.shown.as_mut().filter(|_| self.world.player_health > 0.)?;
         (arms.hold)(&self.world, assembly);
         let ahead = (view.target - view.position).try_normalize()?;

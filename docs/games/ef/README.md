@@ -118,7 +118,8 @@ single-player game starts with this file is assumed.
 | F5, F9, F8 | Quick save, quick load, debug dump (ArenaVM's choice) |
 | Controller | A jump, B crouch, X use, left stick click walk, triggers fire, shoulders change weapon (ArenaVM's choice) |
 
-The file's other commands (zoom, mission information, chat and votes) have no key here, since nothing
+Zoom (the file's `+zoom`) is on Z, the middle mouse button and, on a controller, the right stick's click.
+The file's other commands (mission information, chat and votes) have no key here, since nothing
 acts on them yet; nor has its third key for moving forward, the right mouse button. Its `[` and `]` for the
 weapons are left out as well: ArenaVM keeps those keys for itself.
 
@@ -160,7 +161,7 @@ fire yet.
 
 **Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret's arm and
 head look the way its base is turned; one whose `_d1` model the packs lack shows nothing once broken. The explosion
-and the pieces that fly off (`_c1` models) are not drawn, and how a used-up station looks is not done.
+and the pieces that fly off (`_c1` models) are not drawn, and a used-up station is under *Weapons, items and stations*.
 
 ## Weapons, items and stations
 
@@ -218,8 +219,28 @@ A count on the map replaces what a station holds.
   carried.
 - Armour takes its share of a hit as in Elite Force II.
 
-Not there yet: the photon burst's second shot doesn't seek a target, nothing zooms, and a used-up
-station looks as it did (#54).
+**A used-up station** shows the model the program gives it when its class is made: for the Borg and
+stasis health and ammunition stations the one ending in `_in`, for the crystal stations
+`alien_ammo2_b`, and for the Forge's large ammunition station `power_up_bossoff`. The Forge's,
+Dreadnought's and scavengers' health and energy stations have no second model and look as before.
+The first frame of the model is drawn (**assumed**). A crystal
+station is solid, so a player a unit from it counts as touching it.
+
+**The photon burst's second shot seeks** (0x20086e80). It first looks a tenth of a second after it is
+fired, then five times a second: along its way 1024 units ahead, and 102.4 to either side of that
+point. The first living character it would meet becomes what it is after. It turns at once to one it
+has just found; after that straight to them when they are within about 45 degrees of its way, half
+the way when wider, and an eighth of a turn to their side when they are behind it. When they die it
+goes on for a second and looks again. That the sideways step is level is **assumed**.
+
+**Zoom**, as read from `efgamex86.dll`, is every weapon's. Holding it closes in from 80 degrees to 5, about a
+third of the way at once; letting go keeps the view as it is; pressing it again leaves. The scope's
+rim, gauges, marks and figure are drawn over the view, and the mouse turns as much slower as the view
+is narrower (**assumed**). Not as in the game: its scan lines and scrolling bars stand still or are
+left out, and leaving takes our own 0.2 s, not 0.1.
+
+A level script's `SET_WEAPON` gives a weapon with its ammunition and takes it out, `drop` empties the
+hands, and `SET_ARMOR` sets the armour.
 
 ## Level scripts
 

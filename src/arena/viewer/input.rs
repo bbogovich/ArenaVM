@@ -87,6 +87,10 @@ impl Game {
         let invert = self.ui.settings.on("m_invert_pitch");
         self.hands.look.inverted = invert;
         self.hands.look.sensitivity = (self.ui.settings.number("sensitivity") / 5.).max(0.05);
+        // Zoomed by the game's own scope, looking slows with the field of view, as the program's
+        // does: all of it at 75 degrees.
+        let near = if self.level.world.arsenal.sight > 0. { (self.screen.player_fovy.to_degrees() / 75.).min(1.) } else { 1. };
+        self.hands.look.sensitivity *= near;
         let held_view = (self.camera.yaw, self.camera.pitch);
         self.hands.look.update(self.hands.captured, &mut self.camera.yaw, &mut self.camera.pitch);
         if self.hands.game_paused {
@@ -94,7 +98,7 @@ impl Game {
         }
         if !paused {
             // Radians a second at full stick; the player's sensitivity scales it.
-            let turn = self.hands.input.look(&self.hands.prefs) * dt * vec2(1., if invert { -1. } else { 1. });
+            let turn = self.hands.input.look(&self.hands.prefs) * near * dt * vec2(1., if invert { -1. } else { 1. });
             self.camera.yaw -= turn.x * PAD_YAW;
             self.camera.pitch = (self.camera.pitch + turn.y * PAD_PITCH).clamp(-1.5, 1.5);
             // Turning and looking from the keyboard, at the stick's full speed.

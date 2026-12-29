@@ -1,4 +1,4 @@
-//! The player skips a scene (TC-8, R-EF-004.C14).
+//! The player skips a scene (TC-12, R-EF-004.C18).
 use super::tests::{Play, RUNNER, START};
 use crate::games::ef1::ibi::made::{self, affect, end, number, say, text, wait, word};
 use macroquad::prelude::{vec3, Vec3};

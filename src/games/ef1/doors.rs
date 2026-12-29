@@ -99,7 +99,10 @@ fn apply(map: &Bsp, movers: &mut Movers, sets: &Sets) {
             door.direction = -door.direction;
         }
         let harm = number(e, "dmg").filter(|d| *d != 0.).unwrap_or(HARM);
-        door.manner = Some(Manner::new(None, None, harm, own & CRUSHER != 0));
+        let mut manner = Manner::new(None, None, harm, own & CRUSHER != 0);
+        // The game reads it as a whole number, of seconds, and a team goes by its first door's.
+        manner.delay = key(mates[0], "delay").map_or(0., |d| d.split('.').next().and_then(|d| d.parse::<u32>().ok()).unwrap_or(0) as f32);
+        door.manner = Some(manner);
     }
     volumes(movers, &doors.iter().map(|d| (d.0, flags(d.2))).collect::<Vec<_>>());
 }
@@ -213,6 +216,14 @@ mod tests {
         // One that wants a clearance stays shut and says so.
         let d = &set_up(vec![door("*0", &[("spawnflags", "32")])]).doors[0];
         assert!(d.locked && d.noise.as_deref() == Some(DENIED));
+    }
+
+    /// TC-11 (R-EF-004.C17): `delay` is whole seconds, the team's first door's.
+    #[test]
+    fn a_delay_is_the_first_doors_in_whole_seconds() {
+        let delay = |movers: &Movers| movers.doors.iter().map(|d| d.manner.unwrap().delay).collect::<Vec<_>>();
+        assert_eq!(delay(&set_up(vec![door("*0", &[("team", "bay"), ("delay", "2")]), door("*1", &[("team", "bay")])])), [2., 2.]);
+        assert_eq!(delay(&set_up(vec![door("*0", &[("delay", ".5")])])), [0.]);
     }
 
     /// TC-6: a door that starts open stands there shut to the engine, and opening takes it back
