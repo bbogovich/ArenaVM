@@ -148,6 +148,9 @@ pub struct Ent {
     pub pickup: Option<(super::arsenal::Pickup, String)>,
     /// Drawn by a transform of its own though it has no name.
     pub loose: bool,
+    /// What the game says of a placed model that is more than scenery, and how that looks now.
+    pub fixture: Option<Box<super::fixtures::Fixture>>,
+    pub version: super::fixtures::Version,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
     /// A terminal that hands out health or armour while used.
@@ -747,7 +750,7 @@ impl World {
             .filter(|_| !trigger && class != "func_door")
             .and_then(|i| Collider::model_and_patches(map, i).ok());
         let flag = |key: &str| e.get(key).and_then(|v| v.parse::<f32>().ok());
-        let ent = Ent {
+        let mut ent = Ent {
             name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
             class: class.clone(),
             origin,
@@ -785,6 +788,10 @@ impl World {
             fov: 75.,
             ..Default::default()
         };
+        if let Some(fixture) = self.rules.fixtures.and_then(|fixture| fixture(e)) {
+            ent.fit(fixture);
+            ent.removed = !map.difficulty.allows(flag("spawnflags").unwrap_or(0.) as u32);
+        }
         self.add(ent);
     }
     pub(super) fn add(&mut self, mut ent: Ent) -> usize {
@@ -930,7 +937,7 @@ impl World {
         match (e.model, e.map_index) {
             (Some(model), _) => Some(model),
             (None, None) if e.prop => Some(PLACED_BASE + index),
-            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() || e.loose => Some(PLACED_BASE + index),
+            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() || e.loose => Some(e.version.drawn_as(index)),
             _ => None,
         }
     }
@@ -1333,6 +1340,9 @@ impl World {
     }
     fn fire_one(&mut self, id: usize) {
         if self.rules.arms.is_some_and(|arms| (arms.fired)(self, id)) {
+            return;
+        }
+        if self.use_fixture(id) {
             return;
         }
         let e = &self.ents[id];

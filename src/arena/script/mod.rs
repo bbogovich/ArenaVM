@@ -4,6 +4,7 @@ pub mod acting;
 pub mod arms;
 pub mod arsenal;
 pub mod display;
+pub mod fixtures;
 pub mod flare;
 pub mod fx;
 pub mod ground;

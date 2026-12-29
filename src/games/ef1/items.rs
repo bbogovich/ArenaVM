@@ -2,6 +2,7 @@
 //! `ext_data/items.dat`, and the stations that restore health, armour and ammunition.
 use super::weapons::{add_ammo, blocks, give, heard, held, most, raise_most, Tables, EMPTY_SOUND};
 use crate::arena::script::arms::Moment;
+use crate::arena::script::fixtures::Version;
 use crate::arena::script::arsenal::ray_box;
 use crate::arena::script::lang::Value;
 use crate::arena::script::world::{sound_path, Ent, World};
@@ -254,7 +255,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
     let mut used: Option<(f32, usize, Station)> = None;
     for id in 0..world.ents.len() {
         let e = &world.ents[id];
-        if e.removed {
+        if e.removed || e.version == Version::Broken {
             continue;
         }
         if let Some(station) = station_of(&e.class, flags(e)) {

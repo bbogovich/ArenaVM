@@ -8,6 +8,8 @@ use crate::{
     parts::{Assembly, Model, Part, Placed, Skin},
     skeletal::Transform,
 };
+use super::fixtures;
+use crate::arena::script::{fixtures::Version, world::PLACED_BASE};
 use anyhow::Result;
 use macroquad::prelude::*;
 use std::{collections::BTreeMap, rc::Rc};
@@ -76,11 +78,32 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
         let flags = e.get("spawnflags").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
         let Some(mut origin) = e.get("origin").and_then(|o| vector(o)).filter(|_| map.difficulty.allows(flags)) else { continue };
         let item = list.get(&class);
+        let mut load = |name: &str| {
+            let model = models.entry(name.to_ascii_lowercase()).or_insert_with(|| Model::load(assets, name).map_err(|error| println!("Placed model {name}: {error:#}")).ok());
+            model.clone()
+        };
+        let fixture = fixtures::fixture(e);
+        let changes = fixture.is_some_and(|f| f.changes());
+        let moves = changes || e.contains_key("targetname");
+        for (name, off) in fixtures::models(e, id) {
+            let Some(model) = load(&name) else {
+                out.deferred.push((id, name));
+                continue;
+            };
+            let turn = rotation(e);
+            out.parts.push(Placed {
+                entity: id,
+                assembly: Assembly::single(Part::new(model, Skin::default())),
+                at: Transform { translation: origin + turn * off, rotation: turn },
+                parent: moves.then_some(PLACED_BASE + id),
+                cycles: None,
+            });
+        }
+        if fixtures::names_none(e) {
+            continue;
+        }
         let Some(name) = item.map(|i| i.model.as_str()).or_else(|| model_of(e)) else { continue };
-        let model = models.entry(name.to_ascii_lowercase()).or_insert_with(|| {
-            Model::load(assets, name).map_err(|error| println!("Placed model {name}: {error:#}")).ok()
-        });
-        let Some(model) = model.clone() else {
+        let Some(model) = load(name) else {
             out.deferred.push((id, name.to_owned()));
             continue;
         };
@@ -90,16 +113,21 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
             }
             origin = dropped(world.as_ref().unwrap(), origin, item);
         }
-        let cycles = (class == "misc_model_breakable" && flags & ANIMATED != 0 && model.frames() > 1).then_some(CYCLE);
-        out.parts.push(Placed {
-            entity: id,
-            assembly: Assembly::single(Part::new(model, Skin::default())),
-            at: Transform { translation: origin, rotation: rotation(e) },
-            // Named ones can be hidden and moved by scripts, and items are picked up, so they take a
-            // transform.
-            parent: ((item.is_some() || e.contains_key("targetname")) && !e.get("model").is_some_and(|m| m.starts_with('*'))).then_some(crate::arena::script::world::PLACED_BASE + id),
-            cycles,
-        });
+        let cycles = (class == fixtures::BREAKABLE && flags & ANIMATED != 0 && model.frames() > 1).then_some(CYCLE);
+        let at = Transform { translation: origin, rotation: rotation(e) };
+        // Named ones can be hidden and moved by scripts, items are picked up and some change, so
+        // these take a transform.
+        let own = (item.is_some() || moves) && !e.get("model").is_some_and(|m| m.starts_with('*'));
+        let mut place = |model, version: Version, cycles| {
+            out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent: own.then_some(version.drawn_as(id)), cycles });
+        };
+        place(model, Version::Whole, cycles);
+        // One whose other version the packs lack shows nothing then (assumed).
+        for (version, name) in fixtures::versions(e, name) {
+            if let Some(model) = load(&name) {
+                place(model, version, None);
+            }
+        }
     }
     Ok(out)
 }
