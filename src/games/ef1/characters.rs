@@ -85,7 +85,7 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
         }
         _ => {}
     }
-    let fights = fighting::set(world, id, key, &text, number);
+    let fights = fighting::set(world, id, key, &text, number) | super::leaders::set(world, id, key, &text, number);
     let e = &mut world.ents[id];
     let state = &mut e.figure.as_mut()?.state;
     // The dead do as they are told no more, but may still be hidden.
@@ -111,7 +111,6 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
                     playing.hold = hold;
                 }
             });
-            return Some(number.max(0.) / 1000.);
         }
         "SET_DYAW" => state.turning = Some(number).filter(|_| !state.dead),
         "SET_SOLID" => e.solid = yes && !state.dead,

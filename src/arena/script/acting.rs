@@ -116,6 +116,7 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     super::fighters::tick(world, assets, solid);
     super::following::tick(world);
     super::yielding::tick(world, solid, dt);
+    super::leaving::tick(world, camera);
     super::turrets::tick(world, assets, solid, dt);
     super::figures::tick(world, solid, dt);
     if let Some(solid) = solid {

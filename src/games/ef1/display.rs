@@ -18,7 +18,6 @@ const HEALTH: [Color; 2] = [rgb(0.8, 0.4, 0.2), rgb(0.56, 0.21, 0.03)];
 const ARMOUR: [Color; 2] = [rgb(0.65, 0.56, 0.78), rgb(0.44, 0.34, 0.6)];
 /// By the kind of ammunition: Starfleet's, the crystals' and the phaser's.
 const AMMO: [[Color; 2]; 3] = [[rgb(0.3, 0.63, 0.82), rgb(0.19, 0.29, 0.46)], [rgb(0.82, 0.53, 0.71), rgb(0.57, 0.27, 0.46)], [rgb(1., 0.8, 0.4), rgb(0.61, 0.44, 0.11)]];
-const FULL: f32 = 100.;
 /// How long a rise in health and a change in ammunition light their figures, and how long the
 /// weapons carried are shown after a change (the last assumed).
 const HEALTH_LIT: f32 = 0.1;
@@ -59,13 +58,16 @@ pub fn pictures(world: &World) -> Vec<Picture> {
     super::zoom::pictures(world, &mut out);
     let now = world.time;
     let health = world.player_health.max(0.);
-    let low = health < FULL / 4.;
+    // A bar is full at the player's limit (assumed of the game's display); low is a quarter of the
+    // usual one.
+    let full = super::skill::max_health(world);
+    let low = health < super::skill::HEALTH / 4.;
     let [lit, dark] = if low { [RED, DARK_RED] } else { HEALTH };
     // Low, the figure and the bar flash (how fast is assumed).
     let lit = if low && (now * 4.) as i32 % 2 == 1 { dark } else { lit };
     out.push(piece("healthcap1", 5., 429., 32., 64., dark));
     out.push(piece("ammobar", 64., 429., 6., 25., dark));
-    bar(&mut out, (72., 429., 73., 25.), health / FULL, lit, dark);
+    bar(&mut out, (72., 429., 73., 25.), health / full, lit, dark);
     out.push(piece("healthcap2", 147., 429., 16., 32., dark));
     let raised = world.arms.health.1 > 0. && now - world.arms.health.1 < HEALTH_LIT;
     figure(&mut out, health.ceil() as i32, 23., 425., false, if raised { PALE } else { lit });
@@ -73,7 +75,7 @@ pub fn pictures(world: &World) -> Vec<Picture> {
     let armour = world.arsenal.armor.max(0.);
     out.push(piece("armorcap1", 20., 458., 32., 16., ARMOUR[1]));
     out.push(piece("ammobar", 64., 458., 6., 12., ARMOUR[1]));
-    bar(&mut out, (72., 458., 73., 12.), armour / FULL, ARMOUR[0], ARMOUR[1]);
+    bar(&mut out, (72., 458., 73., 12.), armour / full, ARMOUR[0], ARMOUR[1]);
     out.push(piece("armorcap2", 147., 458., 16., 16., ARMOUR[1]));
     figure(&mut out, armour.ceil() as i32, 44., 458., true, ARMOUR[0]);
 

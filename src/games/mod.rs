@@ -123,7 +123,7 @@ pub struct Letters {
 pub struct NewGame {
     /// The campaign's first level.
     pub first_map: &'static str,
-    /// The skills, easiest first, as the game names them.
+    /// The choices of skill, easiest first, as the game names them.
     pub skills: fn(&mut crate::assets::Assets) -> Vec<Skill>,
 }
 
@@ -131,6 +131,9 @@ pub struct Skill {
     pub name: String,
     /// Who it is meant for.
     pub note: String,
+    /// The skill it plays on, and the health the player may have on it.
+    pub skill: usize,
+    pub health: f32,
 }
 
 /// What a game's own level scripts are reached through. While a level has them, whatever is set off

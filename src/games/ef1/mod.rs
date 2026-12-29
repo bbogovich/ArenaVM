@@ -4,6 +4,7 @@
 pub mod arriving;
 pub mod asked;
 mod by_skill;
+mod leaders;
 pub mod characters;
 pub mod controls;
 pub mod display;
@@ -19,6 +20,7 @@ pub mod level;
 pub mod menus;
 pub mod people;
 pub mod placed;
+pub mod posing;
 pub mod script_arms;
 pub mod skill;
 pub mod sounds;

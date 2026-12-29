@@ -467,6 +467,8 @@ pub struct World {
     pub time_scale: Option<f32>,
     /// The skill level, 0 to 3, which scripts read as the setting `skill`.
     pub skill: f32,
+    /// The health limit the choice of skill set, in a game whose choice sets one.
+    pub handicap: f32,
     /// The player stands on something (`isplayeronground`); the game loop keeps it.
     pub player_grounded: bool,
     /// The way the player looks; the game loop keeps it.
@@ -745,6 +747,7 @@ impl World {
             rules,
             nav: crate::arena::actors::nav::Nav::from_entities(&map.entities),
             player_health: 100.,
+            handicap: 100.,
             letterbox: (0., 0., 0., 0.),
             model_bounds: std::sync::Arc::new(map.models.iter().map(|m| (m.min, m.max)).collect()),
             lights: super::lights::Lights::new(&map.light_groups.names),

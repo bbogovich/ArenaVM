@@ -104,6 +104,9 @@ struct Kept {
     /// What goes by itself; none in a save from before any did.
     #[serde(default)]
     going: Option<going::All>,
+    /// The animations scripts wait for.
+    #[serde(default)]
+    poses: super::posing::Poses,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -134,6 +137,8 @@ struct Level {
     /// The sound sets, once they have been read.
     sets: Option<Rc<Sets>>,
     cast: super::people::Cast,
+    /// What the command just run began, for the machine to ask after.
+    begun: Option<u32>,
 }
 
 /// The level the machine runs in.
@@ -837,6 +842,7 @@ impl Scene<'_> {
                 if seconds >= characters::UNTIL_THERE {
                     self.level.kept.walking.insert(me);
                 }
+                self.level.begun = self.level.kept.poses.asked(self.world, me, key, value.number());
                 return now + seconds;
             }
             _ => undone(self.world, format!("set {key}")),
@@ -968,12 +974,20 @@ impl Host for Scene<'_> {
         }
         now
     }
+    fn begun(&mut self) -> Option<u32> {
+        self.level.begun.take()
+    }
+    fn pending(&self, me: usize, begun: u32) -> bool {
+        self.level.kept.poses.waits(self.world, me, begun)
+    }
     fn wrong(&mut self, me: usize, what: String) {
         let who = self.called(me);
         self.say(format!("{who}: {what}"));
     }
-    fn trace(&mut self, me: usize, op: &Op) {
-        if self.trace {
+    fn trace(&mut self, me: usize, op: &Op, on: bool) {
+        #[cfg(test)]
+        survey_tests::seen(op, self.world.time);
+        if self.trace && !on {
             println!("script {:8.2} {} {} {op:?}", self.world.time, self.called(me), op.name());
         }
     }
@@ -993,6 +1007,12 @@ mod going_tests;
 #[path = "asked_tests.rs"]
 mod asked_tests;
 #[cfg(test)]
+#[path = "posing_tests.rs"]
+mod posing_tests;
+#[cfg(test)]
+#[path = "survey_tests.rs"]
+mod survey_tests;
+#[cfg(test)]
 mod tests {
     use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
     use super::*;
@@ -1008,7 +1028,10 @@ mod tests {
     }
     fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)], texts: &[(&str, &str)]) -> Assets {
         use std::io::Write;
-        let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}", std::process::id()));
+        // Tests run side by side, and two may use the same name.
+        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let nth = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}-{nth}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut pack = zip::ZipWriter::new(std::fs::File::create(dir.join("pak0.pk3")).unwrap());
         let mut line = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
@@ -1307,6 +1330,10 @@ mod tests {
             assert!(matches!(told, Some(Value::Number(n)) if n == skill as f32));
             let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
             assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().skill, Some(skill as f32));
+            // TC-19 (R-EF-004.C34): the limit is kept too, and a save without one has the usual.
+            world.handicap = 200.;
+            let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
+            assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().handicap, Some(200.));
         }
     }
 }
