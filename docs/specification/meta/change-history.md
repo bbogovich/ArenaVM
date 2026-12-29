@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.5 | 2026-12-28 | `HOME` | Elite Force: compiled level scripts are read, run beside the shared scripts and saved mid-script |
 | 0.10.4 | 2026-12-28 | `HOME` | as built (#48): every Elite Force map gives footing; usable brushes are solid while there; origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | `HOME` | One set-up window for every game, as built (#30) |
 | 0.10.2 | 2026-12-28 | `HOME` | Full screen keeps the Dock and menu bar away while the pointer is held, as built (#40) |

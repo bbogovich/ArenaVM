@@ -182,7 +182,7 @@ Grouped from `ARENAVM.md`. "Assumed" and "inferred" values are marked as they ar
 | Exports | No vertex colours; hidden surface variants exported; no Godot `.tscn`; no RoQ export; not checked in Godot |
 | `--no-data` app | Folder chooser untested |
 | Windows | Not compiled or run since the fork |
-| `IBSP` v46 | The first Elite Force's maps load and draw; no models (MD3, MDR), scripts or game rules (`docs/games/ef/README.md`) |
+| `IBSP` v46 | The first Elite Force's maps load and draw, and since issue #9 its [level scripts](features/compiled-level-scripts.md) run; no models (MD3, MDR) or game rules (`docs/games/ef/README.md`) |
 
 Per-game gaps, by what they block, are in `docs/games/ef2/KNOWN_ISSUES.md` on the `arenavm`
 branch.
