@@ -17,6 +17,7 @@ use std::rc::Rc;
 
 mod camera;
 mod flight;
+mod mission;
 use camera::{Camera, Glide};
 
 pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check: ibi::census };
@@ -48,6 +49,8 @@ struct Kept {
     #[serde(default)]
     flights: Vec<(usize, flight::Flight)>,
     locked: bool,
+    #[serde(default)]
+    mission: mission::Mission,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -68,6 +71,7 @@ struct Level {
     /// Entities by the names scripts call them.
     names: BTreeMap<String, Vec<usize>>,
     said: BTreeSet<String>,
+    told: mission::Told,
 }
 
 /// The level the machine runs in.
@@ -146,6 +150,7 @@ fn start(world: &mut World, _: &mut Assets) {
             }
         }
     }
+    level.kept.mission = mission::start(world);
     world.stage.state = Some(Box::new(level));
 }
 
@@ -172,7 +177,9 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
         let mut machine = std::mem::take(&mut level.kept.machine);
         let mut scene = Scene { world, assets, level, trace };
+        scene.recall();
         scene.run(&mut machine);
+        scene.tell(&mut machine);
         scene.fly();
         scene.show();
         level.kept.machine = machine;
@@ -339,8 +346,11 @@ impl Scene<'_> {
                     // It answers nobody while its targets wait.
                     self.world.ents[id].triggerable = false;
                 }
+                mission::message(self.world, id);
                 self.pass_on(id, delay);
             }
+            "target_print" => mission::message(self.world, id),
+            "target_play_music" => self.play_music(id),
             "target_relay" => {
                 if wait.is_some_and(|w| w < 0.) {
                     // Once only.
@@ -471,6 +481,7 @@ impl Scene<'_> {
                 };
                 self.world.ents[me].put_key(&name, &text);
             }
+            _ if mission::takes(key) => self.mission(me, key, &text),
             // The scripts it runs when used, hurt, killed...
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
                 self.world.ents[me].put_key(&key["SET_".len()..].to_ascii_lowercase(), &text);
@@ -568,7 +579,11 @@ impl Host for Scene<'_> {
             Act::Move { to, angles, time } => return self.put(me, Some(to), angles, time),
             Act::Rotate { angles, time } => return self.put(me, None, Some(angles), time),
             Act::Set { key, value } => return self.set(me, &key, value),
-            Act::Print(text) => self.world.centerprint = Some((text, now + 4.)),
+            Act::Print(text) => {
+                if let Some(text) = self.worded(me, &text) {
+                    self.world.centerprint = Some((text, now + 4.));
+                }
+            }
             Act::Use(name) => {
                 let mut found = self.world.named(&name);
                 if found.is_empty() {
@@ -624,7 +639,7 @@ mod tests {
         pub assets: Assets,
         pub feet: Vec3,
     }
-    fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)]) -> Assets {
+    fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)], more: &[(&str, &str)]) -> Assets {
         use std::io::Write;
         let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -635,6 +650,7 @@ mod tests {
         line.extend(200u32.to_le_bytes());
         line.extend([128u8; 200]);
         let files = scripts.iter().map(|(name, blocks)| (path_of(name), bytes(blocks))).chain([("sound/voice/line.wav".to_owned(), line), ("real_scripts/made/fly.rof".to_owned(), flight::made())]);
+        let files = files.chain(more.iter().map(|(path, text)| (path.to_string(), text.as_bytes().to_vec())));
         for (path, data) in files {
             pack.start_file(path, zip::write::FileOptions::default()).unwrap();
             pack.write_all(&data).unwrap();
@@ -651,7 +667,11 @@ mod tests {
     }
     impl Play {
         pub fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
-            let mut play = Self { world: world(entities), assets: folder(name, scripts), feet: vec3(1000., 0., 0.) };
+            Self::with(name, entities, scripts, &[])
+        }
+        /// And with other files of text in its data.
+        pub fn with(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)], files: &[(&str, &str)]) -> Self {
+            let mut play = Self { world: world(entities), assets: folder(name, scripts, files), feet: vec3(1000., 0., 0.) };
             start(&mut play.world, &mut play.assets);
             play
         }
