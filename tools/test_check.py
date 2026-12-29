@@ -72,6 +72,8 @@ class DataFolders(unittest.TestCase):
             "tools/test_check_names.py": PASSING_TEST,
             "tools/test_check.py": PASSING_TEST,
             "tools/test_build_bundle.py": PASSING_TEST,
+            "tools/ef_level_order.py": "",
+            "tools/test_ef_level_order.py": PASSING_TEST,
             "tools/alice_checks.py": (ROOT / "tools/alice_checks.py").read_text(),
         }.items():
             path = cls.repo / name

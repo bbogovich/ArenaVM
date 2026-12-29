@@ -350,7 +350,8 @@ loading a game, the closing credits, the colours of texts, and doors turned by a
 
 Followed from the exits (`target_level_change`, and scripts that load a map) in the data, from the game's first map
 `borg1`: 45 levels, ending at `voy20`. The opening mission is `borg1`, `borg2` and `holodeck`, whose last scene
-loads `voy1`.
+loads `voy1`. `tools/ef_level_order.py <BaseEF>` prints the order; `voy4` has an exit to a map `brig` that isn't in the data,
+beside one to `_brig` that is.
 
 `scripts/drives/ef/opening-mission.drive` plays that mission in one go, from `borg1`'s start to `voy1` (2026-12-29), with
 what the player carries kept from level to level. The levels from `voy1` on have no route yet.
