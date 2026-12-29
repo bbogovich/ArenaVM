@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.5
+spec_version: 0.10.6
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -183,11 +183,17 @@ in any full-screen app. Cmd+Tab works in both.
 
 **Requires:** R-EF-001
 
-**Requirement.** MD3 models placed in a map MUST draw with their skins, at the frame the map asks for.
+**Requirement.** MD3 models placed in a map MUST draw with their skins, at their first frame, or going
+round their frames where the map marks them as animated.
 
 **Rationale.** It serves F-EF-2.
 
 **Verification.** It fails when: a placed model is missing, untextured or apart from where the map puts it.
+
+**As built.** No map names a frame. A `misc_model_breakable` whose spawn flags have 2 and whose model has several
+frames goes round them, ten a second (both assumed from the data). Weapons and ammunition that the game's item list names
+draw too, let down to the floor. A `misc_model` isn't drawn again: the map compiler has built it into the world.
+Placed models take the light the map keeps for things that aren't part of it.
 
 ---
 
@@ -696,6 +702,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
 | 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
 | 0.10.4 | 2026-12-28 | as built (#48): every Elite Force map gives footing; usable brushes are solid while there, and origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
@@ -721,8 +728,9 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
 | 0.10.4 | 2026-12-28 | as built (#48): every Elite Force map gives footing; usable brushes are solid while there, and origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
@@ -747,5 +755,5 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps; New R-EF-003: Elite Force's models draw |
+| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
