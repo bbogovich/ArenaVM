@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.1
+spec_version: 0.11.2
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -204,7 +204,11 @@ A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be 
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
 doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
 R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
-where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
+where, that a barrel set off breaks. What breaks throws
+chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gone after two seconds, and shows the
+game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
+a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
+that a barrel only explodes.
 
 ---
 
@@ -813,6 +817,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
@@ -857,6 +862,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
