@@ -149,6 +149,7 @@ impl World {
         let script_object = self.ents[target].is_script_object();
         let Some(mut actor) = self.ents[target].actor.take() else {
             self.bleed(target, amount, 0., from, means, point);
+            crate::arena::script::figures::hurt(self, target, amount);
             if script_object {
                 // Its scripts read what is left with `gethealth`, and change or remove it. That
                 // the engine never removes it at no health is assumed.
@@ -320,6 +321,9 @@ impl World {
 
     /// The box a shot can hit on something that breaks or reacts.
     pub fn damage_bounds_of(&self, e: &Ent) -> Option<(Vec3, Vec3)> {
+        if let Some(body) = crate::arena::script::figures::target(e) {
+            return Some(body);
+        }
         if e.durability.is_none() && e.on_damage.is_empty() {
             return None;
         }

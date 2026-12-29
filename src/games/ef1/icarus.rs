@@ -155,6 +155,14 @@ impl Machine {
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
     }
+    /// Someone sent off has got there, or won't: what waited for that is over.
+    pub fn arrived(&mut self, me: usize, now: f32) {
+        for task in self.runners.get_mut(&me).into_iter().flat_map(|r| r.tasks.values_mut()) {
+            if task.until > super::characters::UNTIL_THERE / 2. {
+                task.until = now;
+            }
+        }
+    }
     /// How many entities have commands left.
     pub fn running(&self) -> usize {
         self.runners.values().filter(|r| !r.frames.is_empty()).count()

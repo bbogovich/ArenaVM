@@ -129,6 +129,7 @@ pub(in crate::arena::script) fn crowds(from: Vec3, to: Vec3, player: Vec3) -> bo
 impl World {
     /// Boxes for characters near a point. Only people stop a walker; props have their own hulls.
     pub fn body_colliders(&self, near: Vec3) -> Vec<crate::collision::Collider> {
+        let figures = self.ents.iter().filter_map(|e| crate::arena::script::figures::blocks(e, near)).map(|(low, high)| crate::collision::Collider::box_bounds(low, high));
         self.ents
             .iter()
             .filter(|e| e.solid && !e.hidden && !e.removed && e.origin.distance(near) < 256.)
@@ -141,6 +142,7 @@ impl World {
                 !(off.x < reach && off.y < reach && off.z < 80.)
             })
             .map(|e| crate::collision::Collider::box_bounds(e.origin + vec3(-BODY, -BODY, 0.), e.origin + vec3(BODY, BODY, 80.)))
+            .chain(figures)
             .collect()
     }
 
@@ -149,7 +151,7 @@ impl World {
         self.ents.iter().any(|e| {
             !e.removed
                 && !e.hidden
-                && e.actor.as_ref().is_some_and(|a| a.walk.is_some())
+                && (e.actor.as_ref().is_some_and(|a| a.walk.is_some()) || e.figure.as_ref().is_some_and(|f| f.state.walk.is_some()))
                 && crate::arena::movers::near(e.origin, min, max, 96.)
         })
     }

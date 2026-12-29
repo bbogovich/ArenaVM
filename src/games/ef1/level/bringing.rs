@@ -1,0 +1,137 @@
+//! How characters come into a level. One without a name is there from the start; one with a name is
+//! where such characters come from, and each time it is set off brings one, called by its
+//! `npc_targetname`, until its `count` is used up.
+use super::{facing, flags, named, number, Later, Level, Scene, NOT_MEDIUM};
+use crate::arena::script::figures::{self, Figure};
+use crate::arena::script::world::{Ent, World};
+use crate::assets::Assets;
+use crate::games::ef1::characters;
+use crate::games::ef1::icarus::Machine;
+use crate::games::ef1::people::{kinds, NOT_SOLID};
+
+/// How long one waits to come where someone else stands, in seconds, unless it says.
+const AGAIN: f32 = 0.5;
+
+/// Make the character an entity is for, there, from the game's list. One the list doesn't have is
+/// only spoken of.
+fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
+    let roll = || macroquad::rand::gen_range(0., 1.);
+    let (class, flags) = (world.ents[id].class.clone(), flags(world, id));
+    let kinds = kinds(&class, &named(world, id, "npc_type").unwrap_or_default(), flags);
+    let kind = &kinds[((roll() * kinds.len() as f32) as usize).min(kinds.len() - 1)];
+    level.kept.spawned.insert(id);
+    let Some(state) = level.cast.state(assets, kind, &class, flags, number(world, id, "health"), roll()) else { return };
+    let mut figure = Figure::new(state);
+    figure.body = Some(level.cast.body(assets, &figure.state));
+    let turned = facing(world, id);
+    world.send(id, None, Some(turned), 0.);
+    let e = &mut world.ents[id];
+    e.solid = flags & NOT_SOLID == 0;
+    e.figure = Some(figure);
+}
+
+/// Before the level begins: those who are there from the start.
+pub(super) fn first(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
+    if flags(world, id) & NOT_MEDIUM != 0 {
+        world.ents[id].removed = true;
+    } else if world.ents[id].name.is_empty() {
+        match number(world, id, "delay").filter(|d| *d > 0.) {
+            Some(delay) => level.kept.later.push((delay, Later::Character(id))),
+            None => {
+                stand(world, assets, level, id);
+                if let Some(script) = named(world, id, "spawnscript") {
+                    level.kept.later.push((0., Later::Script(id, script)));
+                }
+            }
+        }
+    }
+}
+
+impl Scene<'_> {
+    /// Bring the character an entity is for, or try again in a while if someone is in its place.
+    pub(super) fn bring(&mut self, machine: &mut Machine, id: usize) {
+        if self.world.ents[id].removed {
+            return;
+        }
+        let who = if self.world.ents[id].name.is_empty() {
+            stand(self.world, self.assets, self.level, id);
+            id
+        } else {
+            if figures::taken(self.world, self.world.ents[id].origin, 15., 56.) {
+                let wait = number(self.world, id, "wait").unwrap_or(AGAIN);
+                if wait >= 0. {
+                    self.level.kept.later.push((self.world.time + wait.max(0.05), Later::Character(id)));
+                } else {
+                    let instead = named(self.world, id, "target3").unwrap_or_default().to_ascii_lowercase();
+                    self.world.fire_named(&instead, Some(id));
+                    self.world.ents[id].removed = true;
+                }
+                return;
+            }
+            let count = number(self.world, id, "count").unwrap_or(1.);
+            if count >= 0. {
+                self.world.ents[id].put_key("count", &(count - 1.).to_string());
+                self.world.ents[id].removed = count <= 1.;
+            }
+            let who = self.new_from(id);
+            stand(self.world, self.assets, self.level, who);
+            who
+        };
+        if let Some(script) = named(self.world, who, "spawnscript") {
+            self.start(machine, who, &script);
+        }
+    }
+
+    /// Another entity like this one, called what those it brings are.
+    fn new_from(&mut self, id: usize) -> usize {
+        let from = &self.world.ents[id];
+        let (name, target) = (named(self.world, id, "npc_targetname").unwrap_or_default(), named(self.world, id, "npc_target").unwrap_or_default());
+        let gone = ["targetname", "script_targetname", "npc_targetname", "npc_target", "target", "count", "delay", "wait"];
+        let keys = from.keys.iter().filter(|(k, _)| !gone.iter().any(|g| k.eq_ignore_ascii_case(g))).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let (class, origin, rotation) = (from.class.clone(), from.origin, from.rotation);
+        let mut new = Ent::default();
+        new.name = name.to_ascii_lowercase();
+        new.class = class;
+        (new.origin, new.start_origin, new.rotation) = (origin, origin, rotation);
+        new.triggerable = true;
+        new.keys = keys;
+        new.put_key("target", &target);
+        if !name.is_empty() {
+            new.put_key("targetname", &name);
+            new.put_key("script_targetname", &name);
+        }
+        let who = self.world.add_named(new);
+        if !name.is_empty() {
+            // Before where it came from, and after those who came earlier.
+            let called = self.level.names.entry(name.to_ascii_lowercase()).or_default();
+            let at = called.iter().position(|&other| !self.level.kept.spawned.contains(&other)).unwrap_or(called.len());
+            called.insert(at, who);
+        }
+        who
+    }
+
+    /// Whether a character is yet to come, so that setting it off brings it.
+    pub(super) fn to_come(&self, id: usize) -> bool {
+        characters::is(self.world, id) && !self.level.kept.spawned.contains(&id)
+    }
+
+    /// Give those who have none something to be drawn with, and tell the scripts who has got where
+    /// they were sent.
+    pub(super) fn look_after(&mut self, machine: &mut Machine) {
+        for id in 0..self.world.ents.len() {
+            let e = &mut self.world.ents[id];
+            let Some(figure) = e.figure.as_mut().filter(|_| !e.removed) else { continue };
+            if figure.body.is_none() {
+                figure.body = Some(self.level.cast.body(self.assets, &figure.state));
+            }
+        }
+        let (world, now) = (&*self.world, self.world.time);
+        self.level.kept.walking.retain(|&id| {
+            let on = !world.ents[id].removed && world.ents[id].figure.as_ref().is_some_and(|f| f.state.walk.is_some());
+            if !on {
+                machine.arrived(id, now);
+            }
+            on
+        });
+    }
+}

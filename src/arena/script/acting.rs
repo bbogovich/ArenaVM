@@ -6,7 +6,7 @@ mod cinematics;
 mod clip_events;
 mod commands;
 mod harm;
-mod pushing;
+pub(super) mod pushing;
 mod speaking;
 mod spawning;
 #[cfg(test)]
@@ -113,6 +113,7 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         solid.for_characters(true);
     }
     tick_all(world, assets, solid, camera, dt);
+    super::figures::tick(world, solid, dt);
     if let Some(solid) = solid {
         solid.bodies_off.set(false);
         solid.for_characters(false);

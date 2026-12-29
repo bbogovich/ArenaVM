@@ -1,12 +1,16 @@
-//! What level scripts ask of characters: the one way through which they do. There are no characters
-//! yet, so each thing asked is counted (`World::deferred`) and said once, and over after a time that
-//! lets the script go on.
+//! What level scripts ask of characters: the one way through which they do. What isn't done yet is
+//! counted (`World::deferred`) and said once, and over after a time that lets the script go on; so
+//! is all that is asked of one who hasn't come yet.
 use super::icarus::Value;
+use crate::arena::script::figures::{self, Hold, Playing, ABOVE_FEET};
 use crate::arena::script::world::World;
+use macroquad::prelude::Vec3;
 
-/// How long a walk or a held pose counts as taking, in seconds, while nobody walks or poses
-/// (assumed): long enough for a scene's lines not to fall on top of each other.
+/// How long what isn't done counts as taking, in seconds (assumed): long enough for a scene's lines
+/// not to fall on top of each other.
 const NOMINAL: f32 = 1.;
+/// How long a walk takes: the level says when it is over (`Machine::arrived`).
+pub const UNTIL_THERE: f32 = 1e9;
 
 /// Whether an entity is a character, or what makes one.
 pub fn is(world: &World, id: usize) -> bool {
@@ -14,13 +18,116 @@ pub fn is(world: &World, id: usize) -> bool {
 }
 
 /// Do something with a character: a script's `set` key, or `kill`. Says how many seconds that takes.
-pub fn act(world: &mut World, _id: usize, key: &str, value: &Value) -> f32 {
+pub fn act(world: &mut World, id: usize, key: &str, value: &Value) -> f32 {
+    if let Some(seconds) = done(world, id, key, value) {
+        return seconds;
+    }
     undone(world, format!("character {key}"));
     match key {
         "SET_NAVGOAL" => NOMINAL,
         // -1 holds a pose until told otherwise, which no script waits for.
         "SET_ANIM_HOLDTIME_BOTH" | "SET_ANIM_HOLDTIME_UPPER" | "SET_ANIM_HOLDTIME_LOWER" if value.number() > 0. => NOMINAL,
         _ => 0.,
+    }
+}
+
+/// What can be done, or none.
+fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
+    world.ents[id].figure.as_ref()?;
+    let (now, text, number) = (world.time, value.text(), value.number());
+    let yes = matches!(text.to_ascii_lowercase().as_str(), "true" | "1");
+    match key {
+        "kill" => {
+            figures::hurt(world, id, f32::MAX);
+            return Some(0.);
+        }
+        "SET_HEALTH" if number <= 0. => {
+            figures::hurt(world, id, f32::MAX);
+            return Some(0.);
+        }
+        "SET_NAVGOAL" => return walk(world, id, &text),
+        _ => {}
+    }
+    let e = &mut world.ents[id];
+    let state = &mut e.figure.as_mut()?.state;
+    // The dead do as they are told no more, but may still be hidden.
+    let tracks = |state: &mut figures::State, set: &dyn Fn(&mut Option<Playing>)| {
+        if state.dead {
+            return;
+        }
+        if !key.ends_with("_UPPER") {
+            set(&mut state.legs);
+        }
+        if !key.ends_with("_LOWER") {
+            set(&mut state.torso);
+        }
+    };
+    match key {
+        "SET_ANIM_BOTH" | "SET_ANIM_UPPER" | "SET_ANIM_LOWER" => {
+            tracks(state, &|playing| *playing = Some(Playing { clip: text.to_ascii_uppercase(), start: now, hold: Hold::Whole }));
+        }
+        "SET_ANIM_HOLDTIME_BOTH" | "SET_ANIM_HOLDTIME_UPPER" | "SET_ANIM_HOLDTIME_LOWER" => {
+            let hold = if number < 0. { Hold::Forever } else { Hold::Until(now + number / 1000.) };
+            tracks(state, &|playing| {
+                if let Some(playing) = playing {
+                    playing.hold = hold;
+                }
+            });
+            return Some(number.max(0.) / 1000.);
+        }
+        "SET_DYAW" => state.turning = Some(number).filter(|_| !state.dead),
+        "SET_SOLID" => e.solid = yes && !state.dead,
+        "SET_INVISIBLE" => e.hidden = yes,
+        "SET_HEALTH" => state.health = number,
+        "SET_PLAYER_TEAM" => state.team = text,
+        "SET_ENEMY_TEAM" => state.enemy_team = text,
+        "SET_WALKSPEED" => state.walk_speed = number.max(1.),
+        "SET_RUNSPEED" => state.run_speed = number.max(1.),
+        "SET_YAWSPEED" => state.yaw_speed = number.max(0.),
+        "SET_WIDTH" => state.half_width = number.max(1.),
+        "SET_HEIGHT" => state.height = number.max(1.),
+        "SET_WALKING" => state.runs = !yes,
+        "SET_RUNNING" => state.runs = yes,
+        "SET_BEHAVIOR_STATE" => {
+            // How it goes where it is sent; what else a state means is for fights.
+            match text.to_ascii_uppercase().as_str() {
+                "BS_WALK" => state.runs = false,
+                "BS_RUN" | "BS_RUN_AND_SHOOT" => state.runs = true,
+                _ => {}
+            }
+            return None;
+        }
+        "SET_BOLTON_ON" | "SET_BOLTON_OFF" => {
+            state.worn.retain(|worn| !worn.eq_ignore_ascii_case(&text));
+            if key == "SET_BOLTON_ON" {
+                state.worn.push(text);
+            }
+            e.figure.as_mut()?.body = None;
+        }
+        _ => return None,
+    }
+    Some(0.)
+}
+
+/// Send it to something with a name, by the map's waypoints if need be.
+fn walk(world: &mut World, id: usize, to: &str) -> Option<f32> {
+    let to = to.trim();
+    let goal = match to.to_ascii_lowercase().as_str() {
+        "" | "null" => None,
+        "player" | "munro" => Some(world.ents[world.player].origin + Vec3::Z * ABOVE_FEET),
+        _ => Some(world.named(to).into_iter().find(|&at| at != id && !world.ents[at].removed).map(|at| world.ents[at].origin)?),
+    };
+    let points = world.ents.iter().filter(|e| e.class.starts_with("waypoint")).map(|e| e.origin).collect();
+    let state = &mut world.ents[id].figure.as_mut()?.state;
+    match goal.filter(|_| !state.dead) {
+        Some(goal) => {
+            state.go(goal, points);
+            Some(UNTIL_THERE)
+        }
+        None => {
+            state.walk = None;
+            Some(0.)
+        }
     }
 }
 
