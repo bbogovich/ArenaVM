@@ -195,7 +195,7 @@ impl Game {
         if std::mem::take(&mut self.level.world.objectives.news) {
             self.notice = Some(("Objectives updated  (Tab)".to_owned(), now + 4.));
         }
-        if self.ui.bindings.held(&self.hands.input, "+objectives_score") && !paused {
+        if (self.ui.bindings.held(&self.hands.input, "+objectives_score") || self.checks.hooks.held("+objectives_score")) && !paused {
             let mut y = 90.;
             draw_rectangle(0., 0., screen_width(), screen_height(), Color::new(0., 0., 0., 0.55));
             self.ui.draw_line(&mut self.assets, "Objectives", 60., 60., WHITE);
@@ -203,8 +203,12 @@ impl Game {
                 let mark = if o.failed { "[failed] " } else if o.complete { "[done] " } else { "" };
                 let line = format!("{mark}{}", self.ui.say(&o.text));
                 let colour = if o.complete { Color::new(0.5, 0.9, 0.5, 1.) } else if o.failed { Color::new(1., 0.4, 0.4, 1.) } else { WHITE };
-                self.ui.draw_line(&mut self.assets, &line, 60., y, colour);
-                y += 22.;
+                let room = screen_width() * (1. - 120. / 640.);
+                for row in self.ui.wrap(&mut self.assets, "", &line, room) {
+                    self.ui.draw_line(&mut self.assets, &row, 60., y, colour);
+                    y += 18.;
+                }
+                y += 4.;
             }
         }
         if let Some((text, _)) = self.level.world.centerprint.as_ref().filter(|m| now < m.1) {

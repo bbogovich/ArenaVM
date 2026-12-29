@@ -21,7 +21,7 @@ a playable campaign is planned for Phase 9
 | Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
 | Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them; they don't fight ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of six levels, 2026-12-29 |
-| Level scripts | All 1,918 read and run; what they ask that isn't done is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
+| Level scripts | All 1,918 read and run, with objectives, mission text and music; what they ask that isn't done is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |
 
 ## Where a map begins
@@ -259,8 +259,19 @@ What scripts ask of [characters](#characters) that isn't done counts as over at 
 kind is printed. Characters' lines are heard, and scripts wait for them as long as they last. `ARENAVM_TRACE_SCRIPTS=1` prints each
 command as it runs.
 
-Not done yet, each printed once when a script asks for it: doors moved by a script, objectives and mission text, text looked up
-by a key, timescale, films, music tracks, sound sets, and a delay counter's second target.
+Scripts also set what the player is told (`src/games/ef1/level/mission.rs`):
+
+- **Objectives and tactical notes.** Their words are in `ext_data/objectives.dat` and `tactical.dat`. Holding Tab (the game's
+  `+info`) lists those shown, done and failed. They go with the player from level to level and into a saved game.
+- **Texts.** A text given as `@key` is the level's own, from `real_scripts/<map>/extra.pre`; the failures a mission ends with are in
+  `ext_data/sp_ingametext.dat`. A short one shows in the middle of the screen; a long one rolls up a few lines at a time while its
+  scene lasts. The speed, how long a text stays and which words go with which failure are **assumed**.
+- **Music.** The map's own `music`, a `target_play_music` or a script names a file, or an opening and what loops after it.
+- **Time.** `SET_DELAYEDSCRIPT` runs a script after `SET_DELAYSCRIPTTIME`, one for the whole level (**assumed**), and
+  `SET_TIMESCALE` slows time.
+
+Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
+loading a game, the closing credits, the colours of texts, and doors turned by a script.
 
 ## Characters
 
