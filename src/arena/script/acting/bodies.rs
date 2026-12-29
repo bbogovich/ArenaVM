@@ -361,7 +361,7 @@ mod tests {
     fn the_skin_follows_the_character_scale() {
         let rig = Rc::new(Rig::fixture(&[("idle", 4)]));
         let mut actor = Actor::new(rig, 2.);
-        let handle = Rc::new(std::cell::RefCell::new(actors::LiveSurface { positions: vec![], min: Vec3::ZERO, max: Vec3::ZERO }));
+        let handle = Rc::new(std::cell::RefCell::new(actors::LiveSurface { positions: vec![], colors: vec![], min: Vec3::ZERO, max: Vec3::ZERO }));
         actor.live = vec![handle.clone()];
         actor.skin(None, 0., true);
         let surface = handle.borrow();

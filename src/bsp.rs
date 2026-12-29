@@ -173,6 +173,7 @@ pub struct Bsp {
     pub surfaces: Vec<Surface>,
     pub lightmaps: Vec<u8>,
     pub light_groups: LightGroups,
+    pub light_grid: Option<crate::light_grid::LightGrid>,
     pub entities: Vec<BTreeMap<String, String>>,
     pub world_surfaces: std::ops::Range<usize>,
     pub planes: Vec<Plane>,
@@ -253,6 +254,8 @@ struct Layout {
     models: usize,
     entities: usize,
     visibility: usize,
+    /// The light for things that aren't part of the map, for the games that use it so far.
+    light_grid: Option<usize>,
 }
 const Q3_VERTEX: VertexLayout = VertexLayout { size: 44, normal: 28, light_uv: 20, color: 40 };
 /// Alice (Ritual, 2000).
@@ -260,7 +263,7 @@ const FAKK_42: Layout = Layout {
     table: 12, count: 20, shaders: 0, shader_size: 76, planes: 1, lightmaps: 2, second_lightmaps: None, surfaces: 3,
     surface_size: 108, vertices: 4, vertex: Q3_VERTEX, indices: 5, leaf_faces: 7, leaves: 8,
     nodes: 9, sides: 10, side_material_first: false, brushes: 11, brush_count_first: false, leaf_count_first: false,
-    fogs: Some(12), models: 13, entities: 14, visibility: 15,
+    fogs: Some(12), models: 13, entities: 14, visibility: 15, light_grid: None,
 };
 /// Elite Force II (Ritual, 2003). Worked out from the map files themselves.
 const EF2_20: Layout = Layout {
@@ -268,14 +271,14 @@ const EF2_20: Layout = Layout {
     surface_size: 132, vertices: 6,
     vertex: VertexLayout { size: 48, normal: 20, light_uv: 40, color: 32 },
     indices: 7, leaf_faces: 9, leaves: 10, nodes: 11, sides: 12, side_material_first: true,
-    brushes: 13, brush_count_first: true, leaf_count_first: true, fogs: Some(14), models: 15, entities: 16, visibility: 17,
+    brushes: 13, brush_count_first: true, leaf_count_first: true, fogs: Some(14), models: 15, entities: 16, visibility: 17, light_grid: None,
 };
 /// Stock Quake III Arena and close relatives.
 const IBSP_46: Layout = Layout {
     table: 8, count: 17, shaders: 1, shader_size: 72, planes: 2, lightmaps: 14, second_lightmaps: None, surfaces: 13,
     surface_size: 104, vertices: 10, vertex: Q3_VERTEX, indices: 11, leaf_faces: 5, leaves: 4,
     nodes: 3, sides: 9, side_material_first: false, brushes: 8, brush_count_first: false, leaf_count_first: false,
-    fogs: Some(12), models: 7, entities: 0, visibility: 16,
+    fogs: Some(12), models: 7, entities: 0, visibility: 16, light_grid: Some(15),
 };
 impl Layout {
     fn detect(b: &[u8]) -> Result<Self> {
@@ -559,6 +562,7 @@ impl Bsp {
             surfaces,
             lightmaps,
             light_groups,
+            light_grid: layout.light_grid.and_then(|l| crate::light_grid::LightGrid::parse(lumps[l], world_min, world_max)),
             entities,
             world_surfaces,
             planes,
@@ -796,6 +800,7 @@ mod placing_tests {
                 surfaces: Vec::new(),
                 lightmaps: Vec::new(),
                 light_groups: Default::default(),
+                light_grid: None,
                 entities: vec![],
                 world_surfaces: 0..0,
                 planes,
@@ -835,6 +840,7 @@ mod placing_tests {
                 surfaces: vec![surface(0), surface(1)],
                 lightmaps: vec![],
                 light_groups: Default::default(),
+                light_grid: None,
                 entities: vec![],
                 world_surfaces: 1..2,
                 planes: vec![Plane { normal: Vec3::X, distance: 10. }],
