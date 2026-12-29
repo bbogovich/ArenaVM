@@ -3,6 +3,7 @@
 use super::super::ibi::made::{affect, end, number, text, wait, word};
 use super::super::usable::Uses;
 use super::tests::{Play, RUNNER, START};
+use crate::arena::approach::{OPENED, SHUT, STARTED};
 use crate::arena::script::world::Event;
 use macroquad::prelude::{vec3, Vec3};
 
@@ -171,4 +172,69 @@ fn a_script_gives_a_used_up_brush_its_health_back() {
     play.go(0.1);
     assert!(!play.world.ents[tile].hidden, "it takes hits again");
     assert!(!play.world.deferred.keys().any(|k| k.contains("SET_HEALTH")), "{:?}", play.world.deferred);
+}
+
+/// TC-8 (R-EF-004.C14): a script turns a door about its own point, and back again.
+#[test]
+fn a_script_turns_a_door() {
+    let door = &[("classname", "func_door"), ("model", "*1"), ("targetname", "lid"), ("origin", "5 0 0")][..];
+    let turn = |pitch: f32| vec![affect("lid", 56.), (22, vec![word(14), number(pitch), number(0.), number(0.), number(100.)]), end()];
+    let mut play = Play::new("turn", &[START, door, RUNNER], &[("a", turn(70.))]);
+    let lid = play.find("lid");
+    play.go(0.5);
+    let turned = |play: &Play| play.world.ents[lid].rotation.to_axis_angle().1.to_degrees();
+    assert!((turned(&play) - 70.).abs() < 0.1, "{}", turned(&play));
+    assert_eq!(play.world.ents[lid].origin, vec3(5., 0., 0.));
+    assert!(!play.world.deferred.keys().any(|k| k.contains("turned")));
+    // Back to none, which a move often carries and changes nothing on a door at rest.
+    play.world.send(lid, None, Some(Vec3::ZERO), 0.);
+    assert_eq!(turned(&play), 0.);
+}
+
+/// TC-9 (R-EF-004.C15): firing a door doesn't fire its `target`; starting to open does, and
+/// getting open and shut fire `opentarget` and `closetarget`. Only a team's first `target` counts.
+#[test]
+fn a_door_fires_its_targets_as_it_opens_and_shuts() {
+    let first = &[("classname", "func_door"), ("model", "*0"), ("team", "bay"), ("targetname", "gate"), ("target", "began"), ("opentarget", "opened"), ("closetarget", "shut")][..];
+    let second = &[("classname", "func_door"), ("model", "*1"), ("team", "bay"), ("target", "never")][..];
+    let usable = |name: &'static str| [("classname", "func_usable"), ("targetname", name)];
+    let (began, opened, shut, never) = (usable("began"), usable("opened"), usable("shut"), usable("never"));
+    let mut play = Play::new("doorways", &[START, first, second, &began, &opened, &shut, &never], &[]);
+    let [began, opened, shut, never] = ["began", "opened", "shut", "never"].map(|n| play.find(n));
+    let hidden = |play: &Play| [began, opened, shut, never].map(|id| play.world.ents[id].hidden);
+    play.world.fire_named("gate", None);
+    play.go(0.2);
+    assert_eq!(hidden(&play), [false; 4]);
+    play.world.stage.doors.extend([(0, STARTED), (1, STARTED)]);
+    play.go(0.1);
+    assert_eq!(hidden(&play), [true, false, false, false]);
+    play.world.stage.doors.push((0, OPENED));
+    play.go(0.1);
+    assert_eq!(hidden(&play), [true, true, false, false]);
+    play.world.stage.doors.push((0, SHUT));
+    play.go(0.1);
+    assert_eq!(hidden(&play), [true, true, true, false]);
+}
+
+/// TC-10 (R-EF-004.C16): `target2` is fired once nobody has touched the trigger for `speed`
+/// seconds, 1 if unset; until then the trigger does nothing more.
+#[test]
+fn a_trigger_fires_its_second_target_once_left_alone() {
+    let trigger = &[("classname", "trigger_multiple"), ("model", "*1"), ("target", "on"), ("target2", "off"), ("wait", "-1")][..];
+    let on = &[("classname", "func_usable"), ("targetname", "on")][..];
+    let off = &[("classname", "func_usable"), ("targetname", "off")][..];
+    let mut play = Play::new("second", &[START, trigger, on, off], &[]);
+    let (on, off) = (play.find("on"), play.find("off"));
+    play.feet = INSIDE;
+    play.go(3.);
+    assert!(play.world.ents[on].hidden && !play.world.ents[off].hidden, "stood in, it waits");
+    play.feet = vec3(1000., 0., 0.);
+    play.go(0.8);
+    assert!(!play.world.ents[off].hidden, "not a second yet");
+    play.go(0.4);
+    assert!(play.world.ents[off].hidden);
+    // And it goes off again, whatever its `wait` says.
+    play.feet = INSIDE;
+    play.go(0.1);
+    assert!(!play.world.ents[on].hidden);
 }
