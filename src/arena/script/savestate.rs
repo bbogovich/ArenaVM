@@ -207,6 +207,9 @@ pub struct Save {
     /// The skill it is played on. Saves made before it was kept have none.
     #[serde(default)]
     pub skill: Option<f32>,
+    /// Whether the next film comes up from black and goes down to it, as the scripts last asked.
+    #[serde(default)]
+    pub film_fades: [bool; 2],
     pub weapons: Vec<String>,
     pub current: Option<usize>,
     #[serde(default)]
@@ -457,6 +460,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         health: world.player_health,
         armor: world.arsenal.armor,
         skill: Some(world.skill),
+        film_fades: world.stage.film_fades,
         weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
         current: world.arsenal.current,
         holstered: world.arsenal.holstered,
@@ -526,6 +530,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     world.skip_thread.clone_from(&save.skip_thread);
     world.fade = save.fade;
     world.letterbox = save.letterbox;
+    world.stage.film_fades = save.film_fades;
     world.centerprint.clone_from(&save.centerprint);
     if save.gravity.is_some() {
         world.gravity = save.gravity;
@@ -991,6 +996,23 @@ mod tests {
         let actor = fresh.ents[who].actor.as_ref().unwrap();
         assert_eq!((actor.health, actor.actor_type.as_str()), (40., "enemy"));
         assert_eq!(actor.body.as_ref().unwrap().name, "sit");
+    }
+
+    /// TC-17 (R-EF-004.C26): a film's fades are as they were after a load; a save from before
+    /// they were kept has none.
+    #[test]
+    fn a_films_fades_are_kept_in_a_save() {
+        let mut world = World::default();
+        world.stage.film_fades = [true, false];
+        let text = serde_json::to_string(&capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![])).unwrap();
+        let back: Save = serde_json::from_str(&text).unwrap();
+        let mut fresh = World::default();
+        apply(&back, &mut fresh, None, &mut Assets::fixture());
+        assert_eq!(fresh.stage.film_fades, [true, false]);
+        let mut old: serde_json::Value = serde_json::from_str(&text).unwrap();
+        old.as_object_mut().unwrap().remove("film_fades");
+        let old: Save = serde_json::from_value(old).unwrap();
+        assert_eq!(old.film_fades, [false, false]);
     }
 
     /// One who died with no death thread is still owed it after a load.

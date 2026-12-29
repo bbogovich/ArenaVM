@@ -1,6 +1,11 @@
-//! A film a level's script shows: the game stands still, and goes on where it was after it.
+//! A film shown in place of the game, which stands still and goes on where it was after it.
+use super::checks::Presses;
 use super::Game;
+use crate::assets::Assets;
+use crate::audio::Audio;
 use crate::cinema::{Pictures, Showing};
+use crate::input::Input;
+use crate::preferences::Preferences;
 use anyhow::Result;
 use macroquad::prelude::*;
 
@@ -59,6 +64,50 @@ impl Course {
     }
 }
 
+/// A film being watched, a frame at a time, until it is over or skipped.
+pub(super) struct Viewing {
+    film: Showing,
+    course: Course,
+    paced: Option<std::time::Instant>,
+}
+
+impl Viewing {
+    /// Open the film at `path` and its sound, the game's own sounds stilled.
+    pub(super) fn open(assets: &mut Assets, audio: &mut Audio, path: &str, fades: [bool; 2]) -> Result<Self> {
+        let pictures = Pictures::open(assets.read(path)?)?;
+        let sound = pictures.sound().unwrap_or_else(|error| {
+            println!("Film {path} has no sound that can be played: {error:#}");
+            None
+        });
+        let sound = sound.and_then(|sound| audio.film_sound(sound));
+        let film = Showing::new(pictures, sound)?;
+        audio.update(0., Vec3::ZERO, 0., true, true);
+        Ok(Self { film, course: Course::new(fades), paced: None })
+    }
+
+    /// Draw the next frame; false when the film is over or has been skipped.
+    pub(super) async fn next(&mut self, input: &mut Input, prefs: &Preferences, hooks: &mut Presses) -> Result<bool> {
+        crate::background::pace(&mut self.paced);
+        next_frame().await;
+        let dt = get_frame_time().clamp(0., 0.1);
+        input.update(prefs, crate::platform::window_focused());
+        hooks.advance(dt);
+        input.script(hooks.now());
+        let skip = input.escape() || input.pad_pressed("Start");
+        if skip && self.course.may_skip() {
+            println!("Film skipped at {:.1} s", self.course.seconds);
+            return Ok(false);
+        }
+        let more = self.film.go_on(self.course.plays(), dt)?;
+        if !self.course.go_on(dt, more) {
+            println!("Film over at {:.1} s", self.course.seconds);
+            return Ok(false);
+        }
+        self.film.draw(self.course.light());
+        Ok(true)
+    }
+}
+
 impl Game {
     /// The film a script has asked for, if it has. One that can't be shown is passed over.
     pub(super) async fn show_film(&mut self) {
@@ -71,39 +120,15 @@ impl Game {
     }
 
     async fn play_film(&mut self, path: &str) -> Result<()> {
-        let pictures = Pictures::open(self.assets.read(path)?)?;
-        let sound = pictures.sound().unwrap_or_else(|error| {
-            println!("Film {path} has no sound that can be played: {error:#}");
-            None
-        });
-        let sound = sound.and_then(|sound| self.audio.film_sound(sound));
-        let mut film = Showing::new(pictures, sound)?;
-        let mut course = Course::new(self.level.world.stage.film_fades);
-        self.audio.update(0., Vec3::ZERO, 0., true, true);
+        let mut viewing = Viewing::open(&mut self.assets, &mut self.audio, path, self.level.world.stage.film_fades)?;
         self.hands.look.release();
         self.hands.input.suppress();
-        let mut paced = None;
         let result = loop {
-            crate::background::pace(&mut paced);
-            next_frame().await;
-            let dt = get_frame_time().clamp(0., 0.1);
-            self.hands.input.update(&self.hands.prefs, crate::platform::window_focused());
-            self.checks.hooks.advance(dt);
-            self.hands.input.script(self.checks.hooks.now());
-            let skip = self.hands.input.escape() || self.hands.input.pad_pressed("Start");
-            if skip && course.may_skip() {
-                println!("Film skipped at {:.1} s", course.seconds);
-                break Ok(());
-            }
-            let more = match film.go_on(course.plays(), dt) {
-                Ok(more) => more,
+            match viewing.next(&mut self.hands.input, &self.hands.prefs, &mut self.checks.hooks).await {
+                Ok(true) => {}
+                Ok(false) => break Ok(()),
                 Err(error) => break Err(error),
-            };
-            if !course.go_on(dt, more) {
-                println!("Film over at {:.1} s", course.seconds);
-                break Ok(());
             }
-            film.draw(course.light());
             if self.film_drawn()? {
                 break Ok(());
             }
