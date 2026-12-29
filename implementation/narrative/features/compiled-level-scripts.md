@@ -39,6 +39,16 @@ it:
 | `target_counter` `target2` | Fired by each count but the last |
 | `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
 | `func_breakable` | Breaks by hits that use up its `health` (none given: 10), or by being set off, and is gone: its targets go off, and it does `splashdamage` within `splashradius`. Flag 1: hits do nothing to it. Flag 64: being set off does nothing to it. What the flags mean, the 10 and which sound it makes are assumed |
+| `func_wall` | There or not: flag 1 starts it away, and each use turns it over |
+| `trigger_teleport` | Takes the player to its target while it is on (flag 128 starts it off, a use or a script switches it); they face the way the destination says |
+| `misc_model_stasis_control_switch` | The player's Use sets off its targets, once; with flag 1 only something else can |
+| `misc_model_breakable` without flag 8, once broken | Can be mended: it is whole again, and its `target2` goes off |
+| `ambient_etherian_fixits` | Menders. They rest about their place, fly at `speed` (100) to what is broken within 1,024 units and in sight, and mend it in 1.5 s |
+| `ambient_etherian_fliers` | Fireflies that fly along their path. A shot scatters them, which sets off their `target2` |
+| `target_random` | Uses one of the things its target names, each as likely as the next; with flag 1 only once |
+| `trigger_location` | Does nothing by itself: its `message` is what `SET_LOCATION` answers for a character inside it |
+| `ref_tag` with a `target` | Faces it, whatever its own angles say. Most of the scenes' cameras are aimed so |
+| A spawner's last character | The spawner's `target` goes off as it comes, its `closetarget` as it dies |
 
 Stasis doors, platforms, trains, timers and brushes that bob, turn or swing: [brushes that move by themselves](moving-brushes.md).
 
@@ -63,7 +73,7 @@ one only holds it for its wait.
    in the saved game.
 5. **Characters.** `characters::act` is the only way to [them](elite-force-characters.md). A walk lasts until the character is there
    (`Machine::arrived`); what isn't done yet counts as over at once, so no script hangs. A character's lines are heard, and waited for as
-   long as they last.
+   long as they last. `SET_TELEPORT_DEST` puts one at a place at once; while someone else stands there, they and their script wait.
 6. **The camera.** `level/camera.rs` keeps where it is, which way it is turned and how wide it sees, and moves it a little each frame:
     - *Move, pan, zoom* go evenly from one value to the next in the time given. A move takes the camera off its track or flight;
       a pan ends the following.
@@ -111,6 +121,10 @@ flowchart LR
 | `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
 | `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
 | `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
+| `src/games/ef1/level/jumping.rs` | `Scene::jump`, `jump_waiting` |
+| `src/games/ef1/level/fixits.rs`, `fliers.rs` | `Mends`, `Flies`, `CLASS`, `fixture` |
+| `src/games/ef1/whereabouts.rs` | `place`, `chosen` |
+| `src/arena/teleports.rs` | `Teleport`, `taken` |
 | `src/audio.rs` | `track` |
 | `src/games/ef1/doors.rs` | `setup`, `apply`, `volumes` |
 | `src/arena/approach.rs` | `Manner`, `Visitor`, `Door::called`, `Door::meet`, `Door::shape`, `Door::under`, `turn_to`, `take`, `World::visitors` |
@@ -136,6 +150,7 @@ flowchart LR
 
 ## Assumed
 
+- How menders' and fireflies' lights look and move, and that fireflies leave alone a player who shoots at them.
 - A door's clearance (flag 32) is never held, so it stays shut (only the multiplayer tour's doors carry it).
 - A second target is put off only by a player the trigger would count (its facing and use-button flags); the game
   counts any touching player.
@@ -168,6 +183,7 @@ flowchart LR
 | `--map _holodeck_proton`, `use` facing -x at -3150 -2304, then look away | `target2`: `lift` goes off a second later, and a second after that the lift comes down |
 | `--map voy14`, walk from 1540 1192 to the quarters doors | `identify` goes off as they start to open |
 | `--map voy16`, stand at 1061 1250, then at 1141 1250 | `cargo2doors` open, then shut, and `sparkies` goes off as they arrive shut |
+| Unit tests in `src/arena/teleports.rs`, `src/games/ef1/going_tests.rs`, `whereabouts.rs`, `level/jumping.rs` | Pass |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
