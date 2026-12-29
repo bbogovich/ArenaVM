@@ -287,5 +287,5 @@ fn every_exit_leads_on_to_the_last_level() {
         next.extend(exits.filter_map(|e| e.get("mapname")).map(|n| n.to_ascii_lowercase()).filter(|n| !n.starts_with('_') && n != "brig"));
     }
     println!("{order:?}");
-    assert_eq!((order.len(), order[3].as_str(), order.last().map(String::as_str)), (41, "voy1", Some("voy20")));
+    assert_eq!((order.len(), order[3].as_str(), order.last().map(String::as_str)), (45, "voy1", Some("voy20")));
 }
