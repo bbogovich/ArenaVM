@@ -6,7 +6,7 @@ The first Elite Force's player holds, fires and changes the game's weapons, pick
 place, restocks at consoles, and sees health, armour and ammunition on the game's own display. Which
 figures are the game's and which are assumed is in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-007 (issue #43); SCR-EF-01.
+Items: R-EF-007 (issues #43, #54); SCR-EF-01.
 
 ## How
 
@@ -27,7 +27,8 @@ that declares none keeps the shared behaviour, untouched.
 | `display` | The display is drawn | `display::pictures`, on a page 640 by 480 |
 
 What they build on is shared: the weapons and pools of `Arsenal`, `shoot`, `launch`, `World::blast`
-and harm through `World::hurt_at`.
+and harm through `World::hurt_at`. Two more are shared and any game can use them: `homing::steer`, for a
+round that has a `Round::homing`, and `Picture`s of negative size, which the page draws mirrored.
 
 1. **Tables.** `weapons::read_tables` reads `ext_data/weapons.dat` and `items.dat`. `build` turns a
    weapon into a shared `PlayerWeapon` and its missiles into `Round`s, kept in `World::rounds` under
@@ -45,12 +46,21 @@ and harm through `World::hurt_at`.
 Every shot ends in `World::hurt_at(target, damage, means)`, with the weapon's name as the means, so
 a character that can be hurt is hurt by these weapons with nothing added here.
 
-## Not done
+## Zoom, seeking and used-up consoles
 
-The photon burst's second shot flies straight, there is no zoom, and a used-up station keeps its look.
+5. **Scope.** `zoom::tick` closes `Arsenal::sight`, the field of view the camera takes, while `+zoom`
+   is held, and `zoom::pictures` lays the scope under the display's figures. The scan lines and the
+   scrolling of its bars are not reproduced.
+6. **Seeking.** The photon burst's second round carries a `Homing`: the game's times and distances.
+   `arena/script/homing.rs` looks ahead and to each side with the trace shots use, and turns the round.
+7. **Used-up consoles.** `fixtures::used_up` names each class's empty model as its `Used` version, and
+   `items::drained` sets it when nothing is left. A crystal station is
+   solid, so its touch box is a unit wider than the model.
+8. **Level scripts.** `script_arms::set` answers `SET_ARMOR` and `SET_WEAPON`.
 
 ## Checked by
 
-Unit tests in `src/games/ef1/arms_tests.rs`, `hand.rs` and `controls.rs`; the census
+Unit tests in `src/games/ef1/arms_tests.rs`, `hand.rs`, `controls.rs`, `zoom/tests.rs`,
+`script_arms/tests.rs` and `src/arena/script/homing.rs`; the census
 `the_real_tables_name_what_the_data_has`, which needs the game's data (`ARENAVM_EF_DATA`); the
 drives `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/`.

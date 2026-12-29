@@ -2,9 +2,9 @@
 id: SCR-EF-01
 title: The display in play
 status: active
-version: 0.1.7
-rev: 1
-hash: c518270eac65
+version: 0.1.12
+rev: 2
+hash: 296eff40460f
 maturity: draft
 area: EF
 serves: [F-EF-2]
@@ -19,9 +19,12 @@ E4: weapons carried | an icon each, in the game's order, the one in hand framed 
 E5: weapon in hand | the weapon held, with its movement for a shot and for being taken out | in front of the view, behind the display
 E6: objectives | the level's shown objectives and tactical notes | while Tab is held: the view darkened, "Objectives", a row each, long ones wrapped, "[done]" in green or "[failed]" in red before those that are
 E7: mission text | what a script says to read | centred over the view: a short notice for a few seconds, a long one rolling up a few lines at a time during its scene
+E8: scope | the game's dark rim, its two gauges with their scrolling bars, a mark on each that draws to the middle as the view closes, and the figure it reads | over the view while zoomed, under the figures of E1 to E3
 S1: health under 25: E1 is red and flashes
 S2: a weapon that needs no ammunition: E3 is hidden
 S3: scene or menu: the display is hidden
+S4: zoomed: E8 shows and the view is narrower
 I1: entry: playing a level
 I2: the weapon keys or the wheel → another weapon comes out and E4 shows
 I3: Tab or Back held → E6; released → gone
+I4: the zoom key held → the view closes in under E8 (S4); released → it stays; pressed again → it leaves

@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.18
+spec_version: 0.10.19
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -444,6 +444,9 @@ comes from the game's files and static reading of the original program; MENUS.md
 
 **Verification.** It fails when a weapon can't be fired or restocked.
 
+The times and distances of the seeking shot, and how fast and how far the scope closes, are read from the
+game's program. That the seeking shot's sideways step is taken level is assumed.
+
 ---
 
 ### R-EF-008 — Elite Force's enemies fight
@@ -768,6 +771,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
 | 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
@@ -807,6 +811,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
 | 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |

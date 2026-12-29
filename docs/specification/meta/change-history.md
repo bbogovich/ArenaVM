@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.19 | 2026-12-29 | `HOME` | #54: the seeking photon burst, the scope's zoom, used-up stations, and SET_ARMOR and SET_WEAPON |
 | 0.10.18 | 2026-12-29 | `HOME` | Elite Force's enemies fight, and characters hold their weapons |
 | 0.10.17 | 2026-12-29 | `HOME` | Elite Force's doors open on approach (#71) |
 | 0.10.16 | 2026-12-29 | `HOME` | Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there (#58) |
