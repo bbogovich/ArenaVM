@@ -1,0 +1,13 @@
+# Elite Force's turrets break (R-EF-010): ARENAVM_DRIVE=@scripts/drives/ef/turret-breaks.drive with Elite
+# Force's data and the map dn3. The player shoots the turret until it breaks: its arm and head are
+# gone, its base is left, and it fires no more. Other things in the level may still harm the player.
+free 40
+tp 704 470 -270
+face 704 275 -218
+weapon 1
+wait 0.5
+report 2
+fire 3
+wait 0.6
+face 704 270 -230
+report 2

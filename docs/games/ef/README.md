@@ -155,12 +155,18 @@ the Borg distribution node (40 health, with a broken version) and the plasma tan
 scavengers', and the rest are one of three; flag 1 makes the box small. They have 20 health, and break
 with 100 harm within 200 units, unless the map says otherwise.
 
-**Turrets** (`misc_turret`, 0x20080fa0, 45) are drawn, in three parts: the base 8 units back from the entity's place, the arm on
-it and the head on that; the Forge's with flag 2, else the Dreadnought's. They don't stop anything, aim or
-fire yet.
+**Turrets** (`misc_turret`, 0x20080fa0, 45, in six campaign maps) stand in three parts: the base 8 units back from
+the entity's place, the arm on it and the head on that; the Forge's with flag 2, else the Dreadnought's, each on its
+own side against the player's. Flag 1 starts one off, and use switches it. One looks `radius` units about (512
+without), turns toward an enemy at `speed`×10 degrees every 100 ms (30 a second without), its arm within 60 degrees
+and its head within 90, and first fires a second after noticing. The Dreadnought's fires two barrels in turn every
+0.55 s (speed 1100, harm `dmg` or 5); the Forge's one shot every 0.5 s (speed 500, a splash of 4 within 64). It
+loses an enemy it can't see, and five seconds on turns back. It has `health` or 100, and broken it leaves its base
+(the Forge's its `_d1`), bursts as `splashDamage` and `splashRadius` say (10 within 25) and sets off its targets.
 
-**Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret's arm and
-head look the way its base is turned; one whose `_d1` model the packs lack shows nothing once broken. The explosion
+**Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret aims only
+at the player and characters, harm to its base counts, its Forge shot harms 3 and leaves 24 units ahead of the
+head; one whose `_d1` model the packs lack shows nothing once broken. The explosion
 and the pieces that fly off (`_c1` models) are not drawn, and a used-up station is under *Weapons, items and stations*.
 
 ## Weapons, items and stations
@@ -291,6 +297,12 @@ Scripts also set what the player is told (`src/games/ef1/level/mission.rs`):
 - **Music.** The map's own `music`, a `target_play_music` or a script names a file, or an opening and what loops after it.
 - **Time.** `SET_DELAYEDSCRIPT` runs a script after `SET_DELAYSCRIPTTIME`, one for the whole level (**assumed**), and
   `SET_TIMESCALE` slows time.
+
+**Skipping a scene.** While a scene's camera is on (`0x2014b670` in `efgamex86.dll`), a fresh press of bit 4 of the player's buttons
+(probably Use, **assumed**) sets `skippingCinematic` to 1 and `timescale` to 100 (`0x200562cd`); a second press sets both back
+(`0x200562a5`), and so does the camera's end (`0x200562fb`). A voice a script asks for meanwhile is neither played nor waited for
+(`0x200a35e4`). ArenaVM runs the scene fast in the same way, on Esc or a controller's Start, but still waits for the voices, in the
+fast time, so that everyone ends where the unskipped scene leaves them; and it plays no other sound of the skipped part either.
 
 Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.

@@ -25,11 +25,13 @@ mod bringing;
 mod camera;
 mod flight;
 mod mission;
+#[cfg(test)]
+mod skipping;
 mod ways;
 use ways::{awaits, door_targets};
 use camera::{Camera, Glide};
 
-pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check };
+pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check, hurries_scenes: true };
 
 fn check(assets: &mut Assets) -> anyhow::Result<()> {
     let people = format!("{}; {}", super::skill::census(assets)?, super::people::census(assets)?);

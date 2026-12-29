@@ -9,7 +9,7 @@ use crate::{
     skeletal::Transform,
 };
 use super::fixtures;
-use crate::arena::script::{fixtures::Version, world::PLACED_BASE};
+use crate::arena::script::{fixtures::Version, turrets, world::PLACED_BASE};
 use anyhow::Result;
 use macroquad::prelude::*;
 use std::{collections::BTreeMap, rc::Rc};
@@ -85,19 +85,27 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
         let fixture = fixtures::fixture(e);
         let changes = fixture.is_some_and(|f| f.changes());
         let moves = changes || e.contains_key("targetname");
-        for (name, off) in fixtures::models(e, id) {
+        let turret = super::turrets::is_turret(e);
+        for (nth, (name, off)) in fixtures::models(e, id).into_iter().enumerate() {
             let Some(model) = load(&name) else {
                 out.deferred.push((id, name));
                 continue;
             };
             let turn = rotation(e);
-            out.parts.push(Placed {
-                entity: id,
-                assembly: Assembly::single(Part::new(model, Skin::default())),
-                at: Transform { translation: origin + turn * off, rotation: turn },
-                parent: moves.then_some(PLACED_BASE + id),
-                cycles: None,
-            });
+            let at = Transform { translation: origin + turn * off, rotation: turn };
+            // A turret's arm and head turn by themselves, and go as it breaks.
+            let parent = match nth {
+                1 if turret => Some(PLACED_BASE * turrets::ARM + id),
+                2 if turret => Some(PLACED_BASE * turrets::HEAD + id),
+                _ => moves.then_some(Version::Whole.drawn_as(id)),
+            };
+            let mut place = |model, parent| out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent, cycles: None });
+            place(model, parent);
+            if turret && nth == 0 {
+                if let Some(model) = load(super::turrets::models(e)[3]) {
+                    place(model, Some(Version::Broken.drawn_as(id)));
+                }
+            }
         }
         if fixtures::names_none(e) {
             continue;
