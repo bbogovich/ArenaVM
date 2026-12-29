@@ -26,6 +26,7 @@ mod bringing;
 mod camera;
 #[cfg(test)]
 mod films;
+pub(super) mod fixits;
 pub(super) mod fliers;
 mod flight;
 mod going;
@@ -139,6 +140,7 @@ struct Level {
 struct Scene<'a> {
     world: &'a mut World,
     assets: &'a mut Assets,
+    solid: Option<&'a crate::collision::World>,
     level: &'a mut Level,
     trace: bool,
 }
@@ -308,7 +310,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
     }
 }
 
-fn tick(world: &mut World, assets: &mut Assets, dt: f32) {
+fn tick(world: &mut World, assets: &mut Assets, solid: Option<&crate::collision::World>, dt: f32) {
     let Some(mut state) = world.stage.state.take() else { return };
     if let Some(level) = state.downcast_mut::<Level>() {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
@@ -316,7 +318,7 @@ fn tick(world: &mut World, assets: &mut Assets, dt: f32) {
         level.kept.uses.tick(world);
         let sets = level.sets.get_or_insert_with(|| Rc::new(Sets::load(assets))).clone();
         level.kept.playing.tick(world, &sets);
-        let mut scene = Scene { world, assets, level, trace };
+        let mut scene = Scene { world, assets, solid, level, trace };
         scene.recall();
         scene.run(&mut machine, dt);
         scene.tell(&mut machine);
@@ -1041,7 +1043,7 @@ mod tests {
         }
         pub fn go(&mut self, seconds: f32) {
             for _ in 0..(seconds * 20.).round() as usize {
-                tick(&mut self.world, &mut self.assets, 0.05);
+                tick(&mut self.world, &mut self.assets, None, 0.05);
                 self.world.tick(0.05, self.feet, false);
                 crate::arena::script::figures::tick(&mut self.world, None, 0.05);
             }
@@ -1301,7 +1303,7 @@ mod tests {
             assert_eq!(super::super::skill::of(&world), skill);
             let player = world.player;
             let mut assets = folder("skill", &[], &[]);
-            let told = Scene { world: &mut world, assets: &mut assets, level: &mut Level::default(), trace: false }.get(player, "SET_SKILL");
+            let told = Scene { world: &mut world, assets: &mut assets, solid: None, level: &mut Level::default(), trace: false }.get(player, "SET_SKILL");
             assert!(matches!(told, Some(Value::Number(n)) if n == skill as f32));
             let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
             assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().skill, Some(skill as f32));

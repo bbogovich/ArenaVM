@@ -142,7 +142,7 @@ pub struct LevelScripts {
     /// A level has been read: before anything in it moves.
     pub start: fn(&mut World, &mut Assets),
     /// Once a tick, before the level itself moves on.
-    pub tick: fn(&mut World, &mut Assets, f32),
+    pub tick: fn(&mut World, &mut Assets, Option<&crate::collision::World>, f32),
     /// What a saved game has to keep of them, and that put back into the level just read again.
     pub save: fn(&World) -> Option<serde_json::Value>,
     pub restore: fn(&mut World, &serde_json::Value),

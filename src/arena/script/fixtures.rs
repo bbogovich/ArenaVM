@@ -52,6 +52,8 @@ pub struct Fixture {
     pub wreck: Option<std::rc::Rc<super::fx::wreck::Wreck>>,
     /// What breaking it sets off, where that isn't its target.
     pub sets_off: Option<String>,
+    /// Broken, it can be mended, and this is what that sets off.
+    pub mended: Option<String>,
     /// It has no model, and is seen as lights.
     pub lights: Option<super::shot_look::Lights>,
     /// It is a gun that aims and fires (`super::turrets`).
@@ -165,6 +167,23 @@ impl World {
         if !fixture.goes {
             self.tell_harmed(id, by, true);
         }
+    }
+    /// It is broken, and could be made whole.
+    pub fn can_be_mended(&self, id: usize) -> bool {
+        self.ents.get(id).is_some_and(|e| !e.removed && e.version == Version::Broken && e.fixture.as_ref().is_some_and(|f| f.mended.is_some()))
+    }
+    /// A broken one is as it was, and can be broken again.
+    pub fn mend_fixture(&mut self, id: usize, by: Option<usize>) {
+        if !self.can_be_mended(id) {
+            return;
+        }
+        let e = &mut self.ents[id];
+        let Some(fixture) = e.fixture.clone() else { return };
+        e.version = Version::Whole;
+        e.durability = fixture.health;
+        e.solid = fixture.solid;
+        self.collision_dirty = true;
+        self.fire_named(fixture.mended.as_deref().unwrap_or_default(), by);
     }
     /// The level's own scripts answer for what else follows.
     fn tell_harmed(&mut self, id: usize, by: Option<usize>, broke: bool) {
