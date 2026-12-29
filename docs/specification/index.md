@@ -1,8 +1,8 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.8
+spec_version: 0.10.9
 status: draft
-updated: 2026-12-28
+updated: 2026-12-29
 page_id: HOME
 ---
 
@@ -208,7 +208,12 @@ Placed models take the light the map keeps for things that aren't part of it.
 As built (#9), the scripts run without characters: a character's lines are heard, and what else a script asks of one is counted and
 passed over, a walk or a held pose as one second (assumed). Characters are R-EF-006's.
 
-**Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a script stops
+As built (#56), cameras also go along tracks of the map's corners, keep their distance on them and fly recorded flights (`.rof` files);
+things fly recorded flights too. One flight a script names, `forgeboss/roff/seed_falling1`, isn't in the game's data: it is said
+and passed over.
+
+**Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
+elsewhere than its script says, or a script stops
 for good at a wait or after a load.
 
 ---
@@ -716,6 +721,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.9 | 2026-12-29 | As built (#56): cameras go along tracks, keep their distance and fly recorded flights; a scene can be saved |
 | 0.10.8 | 2026-12-28 | as built (#43): consoles give a little at a time, saves keep what was taken, an empty weapon gives way; as built (#43): four files the tables name are missing from the data |
 | 0.10.7 | 2026-12-28 | New R-EF2-007: The player's display shows the radar and marks what the player looks at |
 | 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
@@ -746,6 +752,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.8 | 2026-12-28 | as built (#43): consoles give a little at a time, saves keep what was taken, an empty weapon gives way; as built (#43): four files the tables name are missing from the data |
 | 0.10.7 | 2026-12-28 | New R-EF2-007: The player's display shows the radar and marks what the player looks at |
 | 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
 | 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
