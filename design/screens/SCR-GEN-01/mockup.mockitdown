@@ -3,6 +3,7 @@ VStack(alignment: .leading, spacing: 10) {
   Text("ArenaVM: choose a map").font(.title).id("E1").ref("F-EF-1.C1")
   Text("Up/Down or wheel, Enter to open, type to filter: ").foregroundStyle(.secondary).id("E2")
   VStack(alignment: .leading, spacing: 6) {
+    Text("New Game (first Elite Force)")
     Text("folder/map_one")
     Text("folder/map_two (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
     Text("map_three")

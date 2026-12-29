@@ -224,6 +224,16 @@ VStack(spacing: 14) {
     Spacer()
     VStack { Image(systemName: "dot.radiowaves.left.and.right"); Text("Resonance beacon") }.id("E8")
   }
+  HStack {
+    VStack { Image(systemName: "person.crop.square"); Text("speaker") }
+    Text("Spoken words, a part at a time").padding(8).border(.orange)
+  }
+  .id("E11")
+  HStack {
+    HStack { Image(systemName: "shield"); Text("Picked up 10 Shielding") }.id("E9")
+    Spacer()
+    HStack { Image(systemName: "list.bullet.clipboard"); Text("Objectives updated") }.id("E10")
+  }
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
@@ -235,6 +245,11 @@ VStack(spacing: 14) {
   HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); HStack { Text("[  thing  ]"); Text("Its description") }.foregroundStyle(.cyan).id("E4") }
   ProgressView(value: 0.4).id("E5")
   Text("A spoken line, captioned while it plays.").id("E3")
+  VStack(spacing: 4) {
+    Text("[other weapon of the group]")
+    HStack(spacing: 8) { Text("1"); Text("[ weapon in hand ]").padding(6).border(.orange); Text("3  4  5  6") }
+  }
+  .id("E12")
   Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")
 }
 .padding(16)
@@ -243,25 +258,64 @@ VStack(spacing: 14) {
 **States.**
 
 - nothing to report: only the game's own HUD is over the view
-- scene: the marks of play (crosshair, flash) are not drawn
+- scene: the marks of play (crosshair, flash) the game's screens E9 to E11 and the weapon bar (E12) are not drawn
+- between maps of one level: the game's within-level loading screen
 
 **Elements.**
 
 | Element | Content source | Behaviour |
 |---|---|---|
-| notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)", or where a debug dump went |
+| notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)" where the game has no objective screens of its own, or where a debug dump went |
 | objectives | the level's shown objectives | while Tab is held: the view darkened, "Objectives", a row each, "[done]" in green or "[failed]" in red before those that are |
-| caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays |
+| caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays; not where the game's own speaker screens show it (E11) |
 | identification frame | the player looks at a thing the game's database shows one for | the game's frame stretched round the thing, in its kind's colour, fading in and out; its description beside it, typed out, longer while the tricorder's fire is held |
 | hold bar | progress of a puzzle solved by holding | a blue bar below the centre |
 | crosshair | a weapon is out and no menu is open | four short white lines at the centre |
 | hit flash | the player is hurt | the view tinted red for a moment |
 | radar | playing | the game's own radar screen, top right: the full one with its frame and the chosen thing's name while the tricorder is in hand, else the plain one from above, with enemies only |
+| item taken | a thing is taken | the game's item screen at the left: its picture and "Picked up …", for two seconds |
+| objectives sign | a script gives an objective to show | the game's sign until the objectives are looked at, its words for two seconds |
+| speaker | someone speaks, as the dialog text setting says | the game's screens: the speaker's head top left, the words in their frame at the top, a part at a time if too long for it |
+| weapon bar | the player changes weapon | the game's selection bar at the bottom for two seconds: the groups' numbers in a row, the weapon in hand in its frame and, above it, the others of its group |
 
 **Entry and exit.**
 
 - entry: playing a level
 - Tab or Back held → E2; released → gone
+
+### SCR-EF2-05 The warning that someone takes aim at the player { #scr-ef2-05 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.** The screen is the game's own; ArenaVM shows it over the view of play. Elite Force II only.
+
+**Mockup.**
+
+```mockitdown
+// The warning that someone takes aim at the player
+VStack {
+  Spacer()
+  Image(systemName: "scope").foregroundStyle(.red).id("E1")
+  Spacer()
+}
+.padding(40)
+```
+
+**States.**
+
+- nobody takes aim: not shown
+- an enemy takes aim at the player (`SnipeEnemy`), or a script says one does (`setenemytargeted`): shown until the shot, until it gives the aim up, or a script takes it down
+- scene or a menu open: not drawn
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| targeted mark | the game's targeted screen (`targeted.urc`) | its mark in the middle of the view, moving round and round, while an enemy takes aim at the player |
+
+**Entry and exit.**
+
+- entry: playing a level
 
 ### SCR-EF-01 The display in play { #scr-ef-01 }
 
@@ -322,6 +376,62 @@ VStack(spacing: 14) {
 - the weapon keys or the wheel → another weapon comes out and E4 shows
 - Tab or Back held → E6; released → gone
 
+### SCR-EF-02 Choose the skill { #scr-ef-02 }
+
+**Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02) · **Status:** stub
+
+**Purpose.**
+
+Shown by the first Elite Force between its list of maps and the level: the skill decides which of a map's entities are there.
+The names are the game's; which of them goes with which of the three skills is read from their order (assumed).
+The game's own menu also offers "EASY, FOR CADETS", the first skill with more health; it is not offered here.
+
+**Mockup.**
+
+```mockitdown
+// Choose the skill
+VStack(alignment: .leading, spacing: 10) {
+  Text("Choose the skill").font(.title).id("E1").ref("F-EF-1.C1")
+  Text("For map_one. Up/Down or wheel, Enter to start, Escape to go back").foregroundStyle(.secondary).id("E2")
+  VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading) {
+      Text("NORMAL")
+      Text("FOR BRIDGE CREW").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
+      Text("CHALLENGING (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
+      Text("FOR SEASONED OFFICERS").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
+      Text("DIFFICULT")
+      Text("ONLY FOR THE MOST EXPERIENCED VETERANS").foregroundStyle(.secondary)
+    }
+  }
+  .id("E3")
+}
+.padding(24)
+```
+
+**States.**
+
+- populated: three skills, one of them selected
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| heading | fixed | "Choose the skill" |
+| hint | fixed, with the map picked | "For <map>. Up/Down or wheel, Enter to start, Escape to go back" |
+| skills | the names and notes of the game's own button texts, "Easy", "Medium", "Hard" where the data has none | three rows, easiest first, each a name with its note under it |
+| selected skill | the skill played or chosen last, at first the second | its name in yellow, the others light grey |
+
+**Entry and exit.**
+
+- entry: a row picked on the list of maps (SCR-GEN-01) in a game that asks for the skill
+- Up, Down or the wheel → the selection moves and stops at both ends
+- Enter or a click on a row → the map loads on that skill (SCR-GEN-02)
+- Escape or Backspace → back to the list of maps
+
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 
 **Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
@@ -336,6 +446,7 @@ VStack(alignment: .leading, spacing: 10) {
   Text("ArenaVM: choose a map").font(.title).id("E1").ref("F-EF-1.C1")
   Text("Up/Down or wheel, Enter to open, type to filter: ").foregroundStyle(.secondary).id("E2")
   VStack(alignment: .leading, spacing: 6) {
+    Text("New Game (first Elite Force)")
     Text("folder/map_one")
     Text("folder/map_two (selected, yellow)").bold().foregroundStyle(.yellow).id("E4")
     Text("map_three")
@@ -348,7 +459,7 @@ VStack(alignment: .leading, spacing: 10) {
 
 **States.**
 
-- populated: every map, the first selected; opened from a map, that map is selected
+- populated: every map, the first row selected; opened from a map, that map is selected
 - filtered: only names containing the typed text; if the selected one drops out, the first that remains is selected
 - nothing matches: an empty list, and Enter does nothing
 
@@ -358,14 +469,14 @@ VStack(alignment: .leading, spacing: 10) {
 |---|---|---|
 | heading | fixed | "ArenaVM: choose a map" |
 | hint and filter | typed text | "Up/Down or wheel, Enter to open, type to filter: " followed by what has been typed; letters are taken as lower case, Backspace removes one |
-| map list | every map in the data, those in folders with their path | one name a row, as many as fit, scrolled to keep the selected one near the middle; a click opens a row |
+| map list | in a game that asks for the skill and has its campaign's first map, "New Game" first; then every map in the data, those in folders with their path | one name a row, as many as fit, scrolled to keep the selected one near the middle; a click opens a row |
 | selected map | selection | drawn in yellow, the others in light grey |
 
 **Entry and exit.**
 
 - entry: start-up on data with no main menu and no `--map`; backquote in developer mode
 - Up, Down or the wheel → the selection moves and stops at both ends
-- Enter or a click → the map loads (SCR-GEN-02)
+- Enter or a click → the map loads (SCR-GEN-02); in a game that asks for the skill, the skill is asked first (SCR-EF-02), "New Game" standing for the campaign's first map; from the backquote key no skill is asked
 - there is no way back without opening a map; closing the window ends the app
 
 ### SCR-GEN-02 Map view and developer line { #scr-gen-02 }

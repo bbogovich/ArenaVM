@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.10.13
-rev: 4
+version: 0.10.17
+rev: 6
 page: HOME
 slot: requirements
 order: 70
-hash: 12adc0ecc82f
+hash: c7aee6fb7368
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -21,4 +21,8 @@ C6: A scene's camera MUST go along the track, keep the distance and fly the reco
 C7: A map's doors, sounds, triggers and usable brushes MUST do what their entity keys say: a team's doors move together with their sound set, sound sets and groups play, a one-way trigger answers only from its side, and a usable brush the map gives to the hand or to hits answers them.
 C8: Objectives, tactical notes and mission text MUST show as the scripts set them, and objectives MUST be kept in a saved game and between levels.
 C9: The music, a script set for later and the slowing of time MUST follow the scripts.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change.
+C10: What a map's entity flags leave out on the skill being played MUST be absent, a script asking for the skill MUST be told it, and a level change or a saved game MUST keep it, a save without one meaning medium.
+C11: A door that nothing else opens (none of its team named or shot open, and none left to the player's Use) MUST open for the player or a character who walks up to it, through one volume round the whole team, and a locked one MUST stay shut.
+C12: A door's speed, wait, damage and flags, one that starts open among them, MUST be this game's.
+C13: A door opened on approach that shuts on someone MUST harm them by its damage and open again, unless its flags make it a crusher.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.

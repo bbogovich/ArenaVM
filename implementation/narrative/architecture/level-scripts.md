@@ -302,6 +302,8 @@ saved; the game loop hands them to the audio each frame ([audio](audio.md#loopin
 
 ### Fades
 
+`cam_fadeout`/`cam_fadein` take the colour's strength as their fifth argument (#75).
+
 `alpha`, `fadein`, `fadeout`, `fade` and `displayeffect TransportIn`/`TransportOut` set an
 entity's opacity (`Ent::alpha`) and where it is heading (`Ent::alpha_fade`); `World::tick` moves
 it on. Below 0.05 the entity is neither drawn (`World::render_id`) nor solid. `World::fades()`

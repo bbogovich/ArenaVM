@@ -24,7 +24,10 @@ and move on the game's B-spline ([paths and path cameras](paths-and-cameras.md))
    `World::view()` gives position, yaw, pitch and the fov at this moment.
 4. **Letterbox and fades.** `letterbox <time>` brings bars to 0.14 of the screen height each
    (**assumed**); `clearletterbox <time>` removes them. `cam_fadeout` and `cam_fadein <time> r g
-   b` darken the screen to a colour and back (`World::fade`).
+   b` darken the screen to a colour and back (`World::fade`). Since issue #75 a fifth argument is
+   the strength the colour goes to (`cam_fadeout`) or comes from (`cam_fadein`), from 0 to 1, 1 if
+   left out; a fade already up starts from where it is. `secret1`'s lightning asks for about 0.1 to
+   0.35. The sixth argument is 0 in every call seen and its meaning is open.
 5. **Framing (game loop).** The script's fov is horizontal, across a 4:3 screen; macroquad's is
    vertical. The loop converts with an aspect of the window's own, capped at 4:3 (`min(4/3)`), and
    clamps the fov to 10–150°. On a 16:9 window the vertical extent is what it was on 4:3, and

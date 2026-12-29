@@ -40,12 +40,48 @@ Before, `missionobjective`, `radardescription` and `ui_radarmode` did nothing, a
 | `src/games/ef2/display.rs` | `DISPLAY`: 1200 and 600 units, 1.5 s, 0.25 s, 0.6 s, the screen's and settings' names |
 | `src/arena/viewer/hud.rs` | `show_display` |
 
+## Screens for what happens
+
+Since issue #60 the game's own screens also tell what was taken, that there are new objectives and who is speaking
+(R-EF2-008, SCR-EF2-04 E9 to E11). `games/ef2/display.rs` (`NOTICES`) names the screens and times;
+`script/notices.rs` holds what has happened (and `speech`, `same_level`); `viewer/notices.rs` (`show_notices`) puts the
+screens up each frame and gives them their words, pictures and the speaker's model, which `Ui` draws (`draw_head`).
+Pull-downs on the options screen show the value in force and take the next on a click (`Ui::chosen`); the list isn't
+opened. `viewer/level.rs` shows `sublevelLoading` between maps of one `level` of `global/leveldefs.txt`.
+A shader image under `localization/` is looked for by its plain name (`texture::resolve`). Which screens stay unshown
+and why is in MENUS.md.
+
+## Weapon bar and the targeted warning
+
+Since issue #72 a change of weapon puts up the game's selection bar for two seconds (SCR-EF2-04 E12).
+`games/ef2/inventory.rs` (`BAR`) gives the sizes and times; `script/weapon_bar.rs` reads
+`global/inventory.scr` and lays the bar out; `viewer/weapon_bar.rs` draws it. `player_switch_weapon`
+starts it (`notices.bar`). Changing weapon is as before.
+
+Since issue #73 `targetedhud` is up while an enemy takes aim at the player (SCR-EF2-05).
+`script/targeted.rs` asks each living character's brain (`Brain::takes_aim_at`): a `SnipeEnemy`
+torso behaviour still aiming, or what `setenemytargeted` said, with the player as its enemy.
+It is derived each frame, so death, a new state and a level change take it down by themselves.
+
+- **From static reading**: the bar's places, the two seconds, when the warning goes up and down.
+- **Assumed**: `showonlyifvalid`; the column always drawn; the column's offset is right, not seen running.
+- **Open**: the disassembly (`0x1004651c`) shows the sniper's aim following a visible enemy even after the
+  second argument's time, where `brain.rs` holds it; not changed here.
+
+| Test | Expect |
+|---|---|
+| `cargo test --release weapon_bar` | The list is read and laid out |
+| `cargo test --release the_player_is_warned` | The warning comes and goes with the aim |
+
 ## Why
 
 - **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning.
   The camera stands twice the file's `range` from the radar's middle, a blip at the radar's reach is `groundmodelboundingsize` from it,
   and the models are drawn at their own size.
-- **Assumed**: the words are white; a character's frame is a box 32 units wide and 80 high; the dead aren't on the radar.
+- **From static reading, for the screens**: two seconds for the item and the objective words; the default dialog text
+  setting (1); the objective sign going when the objectives are opened.
+- **Assumed**: a long line is shown a page at a time; the within-level screen's condition; nothing hides the display
+  during a fade; the words are white; a character's frame is a box 32 units wide and 80 high; the dead aren't on the radar.
 - **Cost**: 0.2 ms a frame in `secret1` with the tricorder in hand (median frame 9.7 ms, as before; two runs of 1300 frames each).
 
 ## How to test

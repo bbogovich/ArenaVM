@@ -154,7 +154,7 @@
 
 | Primary persona | Other actors | Release | Screens | Flow |
 |---|---|---|---|---|
-| All personas | — | — | [SCR-GEN-01](screens.md#scr-gen-01), [SCR-GEN-02](screens.md#scr-gen-02) | [FL-GEN-02](flows.md#fl-gen-02) |
+| All personas | — | — | [SCR-GEN-01](screens.md#scr-gen-01), [SCR-EF-02](screens.md#scr-ef-02), [SCR-GEN-02](screens.md#scr-gen-02) | [FL-GEN-02](flows.md#fl-gen-02) |
 
 **Serves.** [F-EF-1](../definition/index.md#f-ef-1-elite-force-maps-can-be-explored)
 
@@ -170,7 +170,7 @@
 
 1. The list of maps opens (SCR-GEN-01).
 2. The player narrows it by typing and picks a map.
-3. The map is loaded and shown from its player start (SCR-GEN-02).
+3. In the first Elite Force the player picks the skill (SCR-EF-02); the map is loaded and shown from its player start (SCR-GEN-02).
 
 **Alternatives and exceptions.**
 

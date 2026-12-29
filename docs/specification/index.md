@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.14
+spec_version: 0.10.17
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -147,6 +147,10 @@ show goes through it.
 
 **Rationale.** It serves F-EF-1.
 
+As built (#58), the list's first row is "New Game", which starts `borg1`, and every start from the list asks for the skill. The names are
+those of `ext_data/sp_buttontext.dat`, paired with the three skills by their order (assumed). The data's fourth, "EASY, FOR CADETS",
+is not offered. `--map`, a loaded save and the developer list don't ask.
+
 **Verification.** It fails when: the app opens a map unasked, or shares a folder with another game.
 
 ---
@@ -228,9 +232,22 @@ As built (#57), objectives, tactical notes, mission text, a mission's failure, t
 the scripts, and Tab lists the objectives. The films are Bink, which ArenaVM can't decode yet: a script that plays one goes on without
 it. Console commands, loading a game, the closing credits and the colours of texts are said once and passed over.
 
+As built (#58), the skill is asked when a map is started (R-EF-001). The three flags of a map's entities that leave one out apply to
+every entity: placed models, characters and spawners, items and brushes. Over the 104 maps they leave out 600 entities on easy, 357
+on medium and 164 on hard. One level's scripts ask for the skill. How the skill changes damage and aim is not done here (#44).
+
+As built (#71), a door none of whose team has a `targetname` or health, and without spawnflag 128, opens for the player or a walking
+character who touches the volume round its team (120 units each side of the thin way). With spawnflag 16 it opens only for one within
+72 units of its middle who is going at it, or within 32. Speed is 400 and wait 2 s unless keyed (0 is 2, below 0 stays open; spawnflag
+8 stays open), damage 2; spawnflag 1 starts open, 4 crushes, 32 is locked. These are read from the game's library, not seen in the game;
+that spawnflag 32's security clearance is never held is assumed, as is that a name on any door of a team counts for all of it. Opening
+doors aren't held up by anyone, and a door's `delay`, `health`, `target`, `opentarget` and `closetarget` keys are not read. A counter's
+`bouncecount` isn't read by the game either, and no map has a `trigger_hurt` with `wait` below 0. A `trigger_multiple`'s `target2` and a
+door a script turns are still not done.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
 
 ---
 
@@ -400,6 +417,20 @@ shows, in which colour and with which words comes from the game's database; the 
 the original program.
 
 **Verification.** Unit tests hold where blips fall and who gets a frame; captures of the two training levels show both.
+
+---
+
+### R-EF2-008 — The game's own screens tell what has happened
+
+**Requires:** R-GEN-003
+
+**Requirement.** The game tells the player on its own screens what was taken, that there are new objectives and who is speaking,
+and its options screen changes the radar's view.
+
+**Rationale.** The game has these screens and ArenaVM drew none of them (issue #60). Which screen shows what, and for how long,
+comes from the game's files and static reading of the original program; MENUS.md says which screens are not shown and why.
+
+**Verification.** Unit tests hold the timing, the settings and the words; captures of the levels show the screens.
 
 ---
 
@@ -737,6 +768,9 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
+| 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
+| 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
 | 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
@@ -771,8 +805,10 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
+| 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
+| 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
 | 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
@@ -806,5 +842,4 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |

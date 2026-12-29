@@ -1,0 +1,7 @@
+// The warning that someone takes aim at the player
+VStack {
+  Spacer()
+  Image(systemName: "scope").foregroundStyle(.red).id("E1")
+  Spacer()
+}
+.padding(40)
