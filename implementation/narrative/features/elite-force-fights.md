@@ -31,7 +31,9 @@ flowchart LR
    The game maps the scripts' behaviour states to these three.
 4. **Pursuit** is a `Walk` marked as one: it tries fewer waypoints, gives up sooner, and never jumps to its goal.
    One plan is made per tick for the whole level, which keeps many chasers cheap. A walk a script asked
-   for is left alone.
+   for is left alone. Waypoints the map joins (`target` to `target4`) count as joined without a trace
+   (`figures::ways`). One held up by a friend squeezes past, except within 160 units of its goal
+   (`CROWD`), where it waits its turn.
 5. **Attacking.** A ray or a blow ends in `World::hurt_at`; a shot is a `Round` of the shared arsenal under
    `ext_data/weapons.dat#<name>/foe`.
 6. **What is told.** `Told` things reach the game through `World::stage`, and `level.rs` starts the script.
@@ -55,7 +57,8 @@ flowchart LR
 
 ## Not done
 
-Cover at `point_combat`, leaders and formations, `BS_REMOVE`.
+Cover at `point_combat`, leaders and formations, `BS_REMOVE`, figures by level of skill (they are the
+middle level's at every level), and attackers spreading round the player: they queue behind each other.
 
 ## Checked by
 
