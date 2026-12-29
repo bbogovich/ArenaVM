@@ -8,7 +8,7 @@ entities they name. Movers, switches, sounds, cameras, fades, the player and
 [characters](elite-force-characters.md) follow them. What isn't done yet is counted and said once, and the script goes on. This is another language
 than Elite Force II's [level scripts](../architecture/level-scripts.md), and shares no interpreter with them.
 
-Items: R-EF-004; A-EF-001.
+Items: R-EF-004; SCR-EF-01; A-EF-001.
 
 ## Doors, sounds, triggers and usable brushes
 
@@ -63,8 +63,13 @@ one only holds it for its wait.
 7. **Recorded flights.** `level/flight.rs` reads `real_scripts/<name>.rof`: the letters `ROFF`, the version 1 and the number of steps
    (a float), then for each step six floats, how far it moves (x, y, z) and turns (pitch, yaw, roll). There are ten steps a second, and
    it goes evenly between them. `play` flies a thing from where it stands, and the script's task ends with the flight.
-8. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once.
-9. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera with its track or flight, the things in flight and what has been set off. A script goes on in
+8. **What the player is told.** `level/mission.rs` takes the keys for objectives and tactical notes (their words from
+   `ext_data/objectives.dat` and `tactical.dat`), mission text (`@key` from the level's `extra.pre`, failures from
+   `sp_ingametext.dat`), the music, the delayed script and the slowing of time; also the map's `music`, `target_play_music`,
+   `target_print` and a trigger's `message`. It fills the shared objectives, centred text and time scale, and asks for music with an
+   event the audio takes as a file name. An objective's state also goes into the game's variables, which the level change carries.
+9. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once. Films are Bink, which has no decoder.
+10. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera with its track or flight, the things in flight and what has been set off. A script goes on in
    the middle of a wait or a line. A save from before this has none, and its level starts its scripts anew.
 
 ```mermaid
@@ -88,6 +93,8 @@ flowchart LR
 | `src/games/ef1/level.rs` | `SCRIPTS`, `Scene`, `USED_TRIGGER` |
 | `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
 | `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
+| `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
+| `src/audio.rs` | `track` |
 | `src/games/ef1/doors.rs` | `setup` |
 | `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
 | `src/games/ef1/usable.rs` | `Uses`, `prepare` |
@@ -111,6 +118,8 @@ flowchart LR
 ## Assumed
 
 - Medium skill: entities not meant for it are left out.
+- There is one delayed script for the whole level.
+- A text stays a few seconds, a scrolling one moves a line every 1.5 s; which failure has which words.
 - Spawn flag 128 keeps a trigger off until something turns it on.
 - `target_change_parm` gives its values to whoever set it off.
 - A pan's direction counts by its sign.
@@ -132,4 +141,6 @@ flowchart LR
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
 | The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |
 | The same with a drive to 785 -730 150 and `use` in `holodeck` | Its cuts, then at 53 s the track that keeps 64 units off two characters. It stands still until they can walk (#42); only a unit test shows it moving |
+| `borg1` played on, holding `+objectives_score` | Its scroll text, `music/borg1.mp3`, then its objectives and notes listed |
+| A script run from a saved game (a `Script` added to `level_scripts.later`): `borg1/objective`, `borg3/timescaler` and `gomunro`, `_brig/poormunro`, `common/endlevel`, `voy13/telsiafindmunro`; into the trigger on `forge3` | Objective done; time 0.1 and back, `loss.mp3` then `elite10`; the failure and new-area texts; the delayed script set and called off; the message |
 | `save` in a drive on `voy5`'s track or in `dn4`'s flight, then `ARENAVM_LOAD` | The camera goes on from where it was: at the same moments it is within a unit of the unbroken run |

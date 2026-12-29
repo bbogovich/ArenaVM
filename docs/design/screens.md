@@ -267,7 +267,7 @@ VStack(spacing: 14) {
 
 **Kind:** — · **Use cases:** — · **Status:** draft
 
-**Purpose.** The game's own display, drawn from its pictures at the places its program puts them on a page 640 by 480. Where E4 goes and how long it stays, and how fast S1 flashes, are assumed.
+**Purpose.** The game's own display, drawn from its pictures at the places its program puts them on a page 640 by 480. Where E4 goes and how long it stays, and how fast S1 flashes, are assumed. E6 and E7 are ArenaVM's own marks, not the game's screens (#57).
 
 **Mockup.**
 
@@ -275,6 +275,15 @@ VStack(spacing: 14) {
 // Elite Force's display in play; the game's own pictures stand where the bars and figures are
 VStack(spacing: 14) {
   Text("(the view)")
+  Card("Objectives") {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("[done] An objective").foregroundStyle(.green)
+      Text("An objective too long for the width goes on to a second row")
+      Text("[failed] An objective").foregroundStyle(.red)
+    }
+  }
+  .id("E6")
+  Text("A notice or a scrolling text the level's script put up.").id("E7")
   HStack { Spacer(); Text("weapon in hand").id("E5") }
   HStack { Spacer(); Text("[1]"); Text("[ 2 ]").foregroundStyle(.orange); Text("[4]"); Spacer() }.id("E4")
   HStack {
@@ -304,11 +313,14 @@ VStack(spacing: 14) {
 | ammunition | what the weapon held can draw on, a figure and a bar against the most that can be carried | lower right, in the colour of its kind: blue for Starfleet's, pink for the crystals, yellow for the phaser's; the figure lit for a moment as it changes |
 | weapons carried | an icon each, in the game's order, the one in hand framed | a row above the foot of the screen, in the middle, for 1.4 s after a change |
 | weapon in hand | the weapon held, with its movement for a shot and for being taken out | in front of the view, behind the display |
+| objectives | the level's shown objectives and tactical notes | while Tab is held: the view darkened, "Objectives", a row each, long ones wrapped, "[done]" in green or "[failed]" in red before those that are |
+| mission text | what a script says to read | centred over the view: a short notice for a few seconds, a long one rolling up a few lines at a time during its scene |
 
 **Entry and exit.**
 
 - entry: playing a level
 - the weapon keys or the wheel → another weapon comes out and E4 shows
+- Tab or Back held → E6; released → gone
 
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 

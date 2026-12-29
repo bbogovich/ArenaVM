@@ -14,6 +14,10 @@ speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` 
 maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
 brushes marked for the hand name nothing to run.
 
+As built (#57), objectives, tactical notes, mission text, a mission's failure, the music, the delayed script and slowed time follow
+the scripts, and Tab lists the objectives. The films are Bink, which ArenaVM can't decode yet: a script that plays one goes on without
+it. Console commands, loading a game, the closing credits and the colours of texts are said once and passed over.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change.
