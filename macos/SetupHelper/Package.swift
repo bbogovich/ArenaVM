@@ -1,12 +1,12 @@
 // swift-tools-version:6.2
-// Looking Glass Setup: the macOS game-data helper (fork: macOS port).
-// Built by tools/build_macos.py with `xcrun swift build -c release`; no dependencies.
+// ArenaVM Setup: the window that covers every game and takes the folder of the player's copy.
+// Built by tools/build_bundle.py with `xcrun swift build -c release`; no dependencies.
 import PackageDescription
 
 let package = Package(
-    name: "LookingGlassSetup",
+    name: "ArenaVMSetup",
     platforms: [.macOS(.v26)],
     targets: [
-        .executableTarget(name: "LookingGlassSetup", path: "Sources/LookingGlassSetup")
+        .executableTarget(name: "ArenaVMSetup", path: "Sources/ArenaVMSetup")
     ]
 )

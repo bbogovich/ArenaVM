@@ -546,9 +546,26 @@ impl Ui {
     }
     /// Words for a `$$Key$$`, or the text as it is.
     pub fn say(&self, text: &str) -> String {
-        match text.strip_prefix("$$").and_then(|t| t.strip_suffix("$$")) {
-            Some(key) => self.strings.get(&key.to_ascii_lowercase()).cloned().unwrap_or_else(|| key.to_owned()),
-            None => text.to_owned(),
+        // Every `$$Key$$` in the text: a message may name one and go on in plain words.
+        let mut parts = text.split("$$");
+        let mut said = parts.next().unwrap_or_default().to_owned();
+        while let Some(key) = parts.next() {
+            match parts.next() {
+                Some(rest) => {
+                    said.push_str(self.strings.get(&key.to_ascii_lowercase()).map_or(key, String::as_str));
+                    said.push_str(rest);
+                }
+                None => said.extend(["$$", key]),
+            }
+        }
+        said
+    }
+    /// A level's message, centred across the page, a third of the way down (assumed).
+    pub fn centre_print(&mut self, assets: &mut Assets, text: &str) {
+        let (sx, _) = self.page();
+        for (line, words) in self.say(text).replace("\\n", "\n").lines().enumerate() {
+            let width = self.measure(assets, fonts().0, words) / sx;
+            self.draw_line(assets, words, 320. - width * 0.5, 160. + 16. * line as f32, WHITE);
         }
     }
     pub(super) fn image(&mut self, assets: &mut Assets, shader: &str) -> Option<Texture2D> {
@@ -1679,6 +1696,7 @@ mod tests {
         assert_eq!(ui.say("$$NewGame$$"), "New Game");
         assert_eq!(ui.say("plain"), "plain");
         assert_eq!(ui.say("$$Absent$$"), "Absent");
+        assert_eq!(ui.say("$$NewGame$$ now"), "New Game now");
     }
 
     #[test]

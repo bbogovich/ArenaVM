@@ -449,7 +449,10 @@ Each level note has its own status section with what its staged check showed.
 - Left out, as nothing shows in play: `not_allowed_to_kill` (fails the mission when the player kills Krindo, whose
   `killthread` does that already), `scriptSlave_explode` (one point of harm behind m3l1a's secret wall) and
   `setEnemyTargeted` (a targeting look, set on m11l1a's snipers 0.1 s before they die).
-- Not done: puzzle `key`, `max_inactive_time` (DLL_TASKS.md, "Losing an enemy").
+- Fixed (December 2026): `key` did nothing, so m7l1a's viewmode door said nothing when used. It now says
+  what is needed, and takes the tricorder out if held. A level's `centerprint` messages were kept but never
+  drawn; they are now. `newline` only writes to the original's console, and is accepted as such.
+- Not done: `max_inactive_time` (DLL_TASKS.md, "Losing an enemy"). Only weapons count as a held `key` item.
 - Fixed (December 2026): `spawn` given a model's file in place of a kind of entity made an empty entity.
   Seen in captures since: m11l3b's serpent dying, the lurkers round Chell when m3l2's timer runs out, and
   the sparks and explosions of m8l1a's crash. m5l2c's replacement cannons are made (from the trace only).

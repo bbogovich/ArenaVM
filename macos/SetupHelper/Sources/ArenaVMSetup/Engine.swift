@@ -1,4 +1,4 @@
-// Runs the engine's setup commands (src/games/alice/data_setup.rs) and decodes their JSON.
+// Runs the engine's setup commands (src/setup.rs, src/games/alice/data_setup.rs) and decodes their JSON.
 // All the data rules live in the engine; this file only starts it and reads lines.
 import AppKit
 import Foundation
@@ -12,9 +12,27 @@ struct Report: Decodable, Sendable, Equatable {
     var maps: Int
     var problems: [String]
     var warnings: [String]
+}
 
-    static let empty = Report(ok: false, base: nil, managed: false, language: nil, languages: [],
-                              maps: 0, problems: [], warnings: [])
+/// A game's row, as its package declares it.
+struct Game: Decodable, Sendable {
+    var name: String
+    var playable: String
+    var shop: String?
+    var not_sold: String?
+    var download: Bool
+}
+
+struct GameList: Decodable, Sendable {
+    var games: [Game]
+}
+
+/// What a folder holds: the game to say was found, or why the folder can't be used.
+struct Verdict: Decodable, Sendable {
+    var ok: Bool
+    var folder: String?
+    var download: Bool
+    var message: String
 }
 
 struct LanguageInfo: Decodable, Sendable, Hashable {
@@ -23,6 +41,8 @@ struct LanguageInfo: Decodable, Sendable, Hashable {
 }
 
 struct SetupInfo: Decodable, Sendable {
+    var title: String
+    var question: String
     var archive_name: String
     var url: String
     var page: String
@@ -48,35 +68,26 @@ struct EngineError: LocalizedError {
 struct Engine: Sendable {
     let executable: URL
     let home: URL
-    /// The app bundle that contains this helper, when installed (`Looking Glass.app`).
-    let gameApp: URL?
 
     static func locate() throws -> Engine {
         let env = ProcessInfo.processInfo.environment
         let fm = FileManager.default
-        // Installed: Looking Glass.app/Contents/Helpers/Looking Glass Setup.app
+        // Installed: ArenaVM-<game>.app/Contents/Helpers/ArenaVM Setup.app
         let contents = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        let bundledEngine = contents.appendingPathComponent("MacOS/looking-glass")
-        let installed = contents.lastPathComponent == "Contents" && fm.isExecutableFile(atPath: bundledEngine.path)
+        let bundled = contents.appendingPathComponent("MacOS/arenavm")
         let executable: URL
-        if let path = env["LOOKING_GLASS_ENGINE"], !path.isEmpty {
+        if let path = env["ARENAVM_ENGINE"], !path.isEmpty {
             executable = URL(fileURLWithPath: path)
-        } else if installed {
-            executable = bundledEngine
+        } else if contents.lastPathComponent == "Contents" && fm.isExecutableFile(atPath: bundled.path) {
+            executable = bundled
         } else {
-            throw EngineError(message: "Cannot find the game. Set LOOKING_GLASS_ENGINE to target/release/looking-glass when running the helper on its own.")
+            throw EngineError(message: "Cannot find the game. Set ARENAVM_ENGINE to target/release/arenavm when running the window on its own.")
         }
-        // Same folder rule as the engine (src/platform/mod.rs, init_working_dir).
-        let home: URL
-        if let path = env["LOOKING_GLASS_HOME"], !path.isEmpty {
-            home = URL(fileURLWithPath: path, isDirectory: true)
-        } else if executable.path.contains(".app/Contents/MacOS/") {
-            home = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Looking Glass", isDirectory: true)
-        } else {
-            home = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
-        }
+        // The game passes its folder; run on its own, the window uses the current one.
+        let home = URL(fileURLWithPath: env["ARENAVM_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? fm.currentDirectoryPath,
+                       isDirectory: true)
         try fm.createDirectory(at: home.appendingPathComponent("private"), withIntermediateDirectories: true)
-        return Engine(executable: executable, home: home, gameApp: installed ? contents.deletingLastPathComponent() : nil)
+        return Engine(executable: executable, home: home)
     }
 
     var privateFolder: URL { home.appendingPathComponent("private", isDirectory: true) }
@@ -87,7 +98,7 @@ struct Engine: Sendable {
         process.arguments = arguments
         process.currentDirectoryURL = home
         var env = ProcessInfo.processInfo.environment
-        env["LOOKING_GLASS_HOME"] = home.path
+        env["ARENAVM_HOME"] = home.path
         process.environment = env
         let pipe = Pipe()
         process.standardOutput = pipe
@@ -124,18 +135,5 @@ struct Engine: Sendable {
         process.waitUntilExit()
         if let report = final?.report, final?.done == true { return report }
         throw EngineError(message: final?.error ?? "Setup stopped unexpectedly (exit \(process.terminationStatus)).")
-    }
-
-    /// Start the game itself and return immediately.
-    func launchGame() throws {
-        if let app = gameApp {
-            let config = NSWorkspace.OpenConfiguration()
-            config.createsNewApplicationInstance = false
-            NSWorkspace.shared.openApplication(at: app, configuration: config)
-            return
-        }
-        let (process, _) = process([])
-        process.standardOutput = nil
-        try process.run()
     }
 }

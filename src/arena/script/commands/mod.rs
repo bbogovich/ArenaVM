@@ -147,6 +147,8 @@ impl Binding<'_> {
             // take any drop on their way (gamex86.dll refuses more than 33 units, 1,000 with
             // `allowfall`: `0x101172dc`).
             "farplane_fog" | "strictlyfollowpath" | "allowfall" => done,
+            // Only characters answer it in the original; the player, which scripts also tell, doesn't.
+            "turntowardsentity" => done,
             _ => self.other(name),
         }
     }
