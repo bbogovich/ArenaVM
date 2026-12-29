@@ -158,7 +158,7 @@ mod tests {
         movers
     }
 
-    /// TC-2 (R-EF-004.C3): doors of a team move together though they don't touch, and sound by
+    /// TC-2 (R-EF-004.C7): doors of a team move together though they don't touch, and sound by
     /// their set.
     #[test]
     fn doors_of_a_team_move_together_and_sound_by_their_set() {
@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(d.sound_stop.as_deref(), Some("sound/movers/doors/halt.wav"));
     }
 
-    /// TC-7 (R-EF-004.C9): a door nothing else opens has one volume round its whole team, out
+    /// TC-4 (R-EF-004.C10): a door nothing else opens has one volume round its whole team, out
     /// 120 units each side of the thin way; a team any door of which is named has none.
     #[test]
     fn a_door_nothing_else_opens_has_a_volume_round_its_team() {
@@ -193,7 +193,7 @@ mod tests {
         }
     }
 
-    /// TC-8 (R-EF-004.C10): this game's speed, wait and harm, and what its flags mean.
+    /// TC-5 (R-EF-004.C11): this game's speed, wait and harm, and what its flags mean.
     #[test]
     fn speed_wait_and_flags_are_this_games() {
         let d = &set_up(vec![door("*0", &[])]).doors[0];
@@ -215,7 +215,7 @@ mod tests {
         assert!(d.locked && d.noise.as_deref() == Some(DENIED));
     }
 
-    /// TC-8: a door that starts open stands there shut to the engine, and opening takes it back
+    /// TC-5: a door that starts open stands there shut to the engine, and opening takes it back
     /// to where the map drew it.
     #[test]
     fn a_door_that_starts_open_opens_back() {

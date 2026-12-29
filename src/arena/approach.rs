@@ -142,7 +142,7 @@ mod tests {
         Visitor { who: Some(7), low: feet - vec3(12., 12., 0.), high: feet + vec3(12., 12., 56.), origin: feet + Vec3::Z * 24., velocity }
     }
 
-    /// TC-7 (R-EF-004.C9): whoever touches the volume opens the door; nobody outside it does.
+    /// TC-4 (R-EF-004.C10): whoever touches the volume opens the door; nobody outside it does.
     #[test]
     fn whoever_walks_into_the_volume_opens_the_door() {
         let mut d = door(None);
@@ -152,7 +152,7 @@ mod tests {
         assert!(d.requested);
     }
 
-    /// TC-7: a door that asks for heading takes one near it and going at it, or all but in it.
+    /// TC-4: a door that asks for heading takes one near it and going at it, or all but in it.
     #[test]
     fn a_door_that_asks_for_heading_answers_one_who_is_coming() {
         let to = vec3(0., 0., 40.);
@@ -164,7 +164,7 @@ mod tests {
         }
     }
 
-    /// TC-7: a locked door stays shut, and one open stays so while someone is there.
+    /// TC-4: a locked door stays shut, and one open stays so while someone is there.
     #[test]
     fn a_locked_door_stays_shut_and_an_open_one_waits_for_whoever_is_there() {
         let mut d = door(None);
@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(d.state, State::Open { remaining: -1. });
     }
 
-    /// TC-9 (R-EF-004.C11): shutting on someone, it harms them and opens again, unless it is a
+    /// TC-6 (R-EF-004.C12): shutting on someone, it harms them and opens again, unless it is a
     /// crusher, which goes on and harms them again a beat later.
     #[test]
     fn a_door_that_shuts_on_someone_does_what_its_keys_say() {
