@@ -30,6 +30,8 @@ pub struct Screens {
     /// another of the same level.
     pub levels: &'static str,
     pub within_level: &'static str,
+    /// The warning that someone is taking aim at the player.
+    pub targeted: &'static str,
 }
 
 /// Whether two maps are of one level, in a list of `level <name>` lines, each with its

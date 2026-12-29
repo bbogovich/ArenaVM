@@ -1,6 +1,7 @@
 //! The game's own screens for what has happened: what was taken, new objectives, who is speaking.
 use super::Game;
 use crate::arena::script::notices::{Screens, Speech, same_level, speech};
+use crate::arena::script::targeted::targeted;
 
 impl Game {
     pub(super) fn notice_screens(&self) -> Option<&'static Screens> {
@@ -25,7 +26,7 @@ impl Game {
     /// Put up the screens for what has happened, and take down those that are over.
     pub(super) fn show_notices(&mut self) {
         let Some(screens) = self.notice_screens() else { return };
-        let names = [screens.item, screens.objective_sign, screens.objective_words, screens.head, screens.head_words];
+        let names = [screens.item, screens.objective_sign, screens.objective_words, screens.head, screens.head_words, screens.targeted];
         self.ui.huds.retain(|h| !names.contains(&h.as_str()));
         self.ui.words.clear();
         self.ui.pictures.clear();
@@ -44,6 +45,9 @@ impl Game {
             self.ui.pictures.insert(picture.to_owned(), item.picture.clone());
             self.ui.words.insert(words.to_owned(), item.words.clone());
             self.ui.huds.push(screens.item.to_owned());
+        }
+        if targeted(world) {
+            self.ui.huds.push(screens.targeted.to_owned());
         }
         if world.notices.objective_sign {
             self.ui.huds.push(screens.objective_sign.to_owned());

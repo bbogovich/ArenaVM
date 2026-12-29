@@ -348,3 +348,38 @@ fn an_alarm_and_an_alcove_are_nodes_of_their_own_kinds() {
         assert_eq!(master_state(&w, id), expect, "{behavior} at {kind}");
     }
 }
+
+#[test]
+fn the_player_is_warned_while_a_sniper_takes_aim_at_them() {
+    use crate::arena::script::lang::Value;
+    use crate::arena::script::targeted::targeted;
+    use crate::arena::script::vm::Host;
+    let open = Solid::fixture(&[]);
+    let snipe = "state START\n{\n TorsoBehavior SnipeEnemy ( 1.0 , 0.5 )\n states\n {\n DONE : TORSO_BEHAVIOR_DONE\n }\n}\nstate DONE\n{\n states\n {\n }\n}\n";
+    let aiming = || {
+        let (mut w, mut assets) = world();
+        w.player_health = 100.;
+        w.ents[w.player].origin = vec3(500., 0., 0.);
+        let id = cast(&mut w, &mut assets, &[("idle", 4)], "enemy", Some(snipe));
+        let player = w.player;
+        w.ents[id].actor.as_mut().unwrap().brain.as_mut().unwrap().enemy = Some(player);
+        assert!(!targeted(&w), "no aim yet");
+        run(&mut w, &mut assets, Some(&open), 0.5);
+        (w, assets, id)
+    };
+    let (mut w, mut assets, id) = aiming();
+    assert!(targeted(&w), "while it aims");
+    run(&mut w, &mut assets, Some(&open), 1.);
+    assert!(!targeted(&w), "the shot is away");
+
+    // The scripts take it down (`setenemytargeted 0`), and put it up.
+    let (mut w, mut assets, id2) = aiming();
+    assert_eq!(id, id2);
+    for (value, warned) in [(0., false), (1., true)] {
+        let mut binding = crate::arena::script::world::Binding { world: &mut w, assets: &mut assets };
+        binding.command(None, Some(id), "setenemytargeted", &[Value::Float(value)]);
+        assert_eq!(targeted(&w), warned);
+    }
+    w.ents[id].actor.as_mut().unwrap().health = 0.;
+    assert!(!targeted(&w), "a dead sniper aims at nobody");
+}
