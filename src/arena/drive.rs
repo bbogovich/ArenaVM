@@ -15,7 +15,7 @@
 //! | `crouch s` | Hold crouch for s seconds |
 //! | `jump` | Press jump once |
 //! | `leap x y [fire]` | Once on the ground, jump, and steer in the air to come down on the point, holding fire meanwhile if asked (at most 30 s). For low gravity, where a jump goes far |
-//! | `fire s [2] [crouch]` | Hold fire (or the alternate fire) for s seconds, crouching if asked |
+//! | `fire s [2] [crouch] [at x y z]` | Hold fire (or the alternate fire) for s seconds, crouching if asked, at that point if one is given, whoever else is near |
 //! | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
 //! | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
 //! | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
@@ -52,7 +52,8 @@ enum Step {
     Leap(Vec2, bool),
     Shoot(Vec<String>, f32),
     Fell(Vec<String>, f32),
-    Fire(f32, u8, bool, bool),
+    /// For so long, with which fire, crouching, at nothing in particular, at this point.
+    Fire(f32, u8, bool, bool, Option<Vec3>),
     Dodge(f32),
     Wary(f32),
     Weapon(usize),
@@ -528,7 +529,12 @@ impl Drive {
                 out.fire = (!left.is_empty()).then_some(0);
                 over || left.is_empty()
             }
-            Step::Fire(s, mode, crouch, blind) => {
+            Step::Fire(s, mode, crouch, blind, at) => {
+                if let Some(at) = at {
+                    let to = *at - seen.eye;
+                    out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
+                    out.holds_view = true;
+                }
                 out.fire = Some(*mode);
                 out.fire_blind = *blind;
                 out.crouch = *crouch;
@@ -976,7 +982,10 @@ fn parse(line: &str) -> Option<Step> {
             let names = names.iter().map(|n| n.trim_start_matches('$').to_lowercase()).collect();
             if words[0] == "fell" { Step::Fell(names, seconds) } else { Step::Shoot(names, seconds) }
         }
-        "fire" => Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), words.contains(&"blind")),
+        "fire" => {
+            let at = words.iter().position(|w| *w == "at").and_then(|i| point(i + 1));
+            Step::Fire(n(1)?, if n(2) == Some(2.) { 1 } else { 0 }, words.contains(&"crouch"), at.is_some() || words.contains(&"blind"), at)
+        }
         "wary" => Step::Wary(n(1).unwrap_or(1500.)),
         "dodge" => Step::Dodge(n(1).unwrap_or(64.)),
         "weapon" => Step::Weapon(n(1)? as usize),
@@ -1209,6 +1218,8 @@ mod tests {
     #[test]
     fn a_shoot_step_reads_its_names_and_time() {
         assert!(matches!(parse("shoot $Weapons engines 90"), Some(Step::Shoot(names, s)) if names == ["weapons", "engines"] && s == 90.));
+        assert!(matches!(parse("fire 2 at 1 2 3"), Some(Step::Fire(2., 0, false, true, Some(at))) if at == Vec3::new(1., 2., 3.)));
+        assert!(matches!(parse("fire 2 2 crouch"), Some(Step::Fire(2., 1, true, false, None))));
         assert!(matches!(parse("shoot node2"), Some(Step::Shoot(names, s)) if names == ["node2"] && s == 60.));
         assert!(parse("shoot 90").is_none() && parse("shoot").is_none());
         assert!(matches!(parse("fell $Guard1 guard2 20"), Some(Step::Fell(names, s)) if names == ["guard1", "guard2"] && s == 20.));
