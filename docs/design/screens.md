@@ -499,6 +499,7 @@ ZStack(alignment: .topLeading) {
     Text("NEW GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 62)
     Text("LOAD GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 86)
     Text("CONFIGURE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 109)
+    Text("CREDITS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 86)
     Text("EXIT PROGRAM").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 109)
   }.id("E2")
   Text("MAP LIST").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 86).id("E5")
@@ -528,7 +529,7 @@ ZStack(alignment: .topLeading) {
 
 **States.**
 
-- main: NEW GAME, LOAD GAME, CONFIGURE, EXIT PROGRAM, MAP LIST
+- main: NEW GAME, LOAD GAME, CONFIGURE, CREDITS, EXIT PROGRAM, MAP LIST
 - in play: RESUME GAME, SAVE GAME, LOAD GAME, CONFIGURE, MAIN MENU, QUIT GAME, over the stopped level
 - skill: the game's four skill names as buttons (EASY for cadets first), each with its note under it, and BACK
 
@@ -550,6 +551,7 @@ ZStack(alignment: .topLeading) {
 - RESUME GAME, or Escape or Start in S2 → the level goes on
 - MAIN MENU → S1; EXIT PROGRAM and QUIT GAME → the program ends
 - Escape, or the controller's B, in S3 → back to S1
+- CREDITS → SCR-EF-07
 
 ### SCR-EF-05 Load, save and settings in the menu { #scr-ef-05 }
 
@@ -582,7 +584,10 @@ VStack(spacing: 16) {
     VStack(alignment: .leading, spacing: 10) {
       Text("INVERT MOUSE  [ ]")
       Text("ALWAYS RUN  [x]")
-      Text("MOUSE SPEED  ----o-----")
+      Text("MOUSE SPEED")
+      Text("----o-----")
+      Text("VIDEO")
+      Text("SOUND")
       Text("CONTROLS")
     }.foregroundStyle(.white).offset(x: 200, y: 140).id("E4")
       Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
@@ -622,9 +627,9 @@ VStack(spacing: 16) {
 | Element | Content source | Behaviour |
 |---|---|---|
 | title | the menu's page | the game's own words for it, big, at the top |
-| saved games | the saves on disk, newest first | the list ArenaVM draws on every game's screens of saves (SCR-EF2-03) |
+| saved games | the saves on disk, newest first | the list ArenaVM draws on every game's screens of saves (SCR-EF2-03), in this game's small letters where they have every sign of a line |
 | buttons | LOAD or SAVE, DELETE, BACK; YES and NO when deleting | as on SCR-EF-04 |
-| settings | INVERT MOUSE, ALWAYS RUN, MOUSE SPEED and CONTROLS | a mark box, a mark box, a bar to drag, a button |
+| settings | INVERT MOUSE, ALWAYS RUN, MOUSE SPEED, VIDEO, SOUND and CONTROLS | two mark boxes, a bar that is dragged or moved by Left and Right, and buttons to SCR-EF-06 and the keys |
 | keys | the game's commands with their keys and controller inputs | a table in the game's small font, one page of movement and one of weapons; a row picked waits for a key, Escape cancels; the names are ArenaVM's English |
 | page button | to the other page of keys | reads WEAPONS on movement, MOVEMENT on weapons |
 
@@ -633,6 +638,120 @@ VStack(spacing: 16) {
 - entry: LOAD GAME, SAVE GAME or CONFIGURE on SCR-EF-04
 - Enter, a double click or LOAD or SAVE → the save is loaded, or written
 - BACK, Escape or the controller's B → the page before
+- VIDEO, SOUND → SCR-EF-06
+
+### SCR-EF-06 Video and sound in the menu { #scr-ef-06 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.** The video and sound pages of the first Elite Force's menu. The original offers many more settings (brightness, voice volume, detail); ArenaVM has nothing that obeys them, so they are left out. The settings are the ones the other games' menus change, kept in the same files. Where the pages put things is assumed.
+
+**Mockup.**
+
+```mockitdown
+// Video (S1), then sound (S2); 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("VIDEO OPTIONS").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("FULL SCREEN  [ ]").foregroundStyle(.white).offset(x: 200, y: 160).id("E2")
+    Text("VIDEO MODE").foregroundStyle(.white).offset(x: 200, y: 200)
+    Text("1200 X 680").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 350, y: 200).id("E3")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("SOUND").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("EFFECTS VOLUME   -------o---").foregroundStyle(.white).offset(x: 180, y: 160).id("E4")
+    Text("MUSIC VOLUME     -----o-----").foregroundStyle(.white).offset(x: 180, y: 200).id("E5")
+    Text("MUTE ALL SOUND  [ ]").foregroundStyle(.white).offset(x: 180, y: 240).id("E6")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+}
+```
+
+**States.**
+
+- video: E1, E2, E3 and BACK
+- sound: E1, E4, E5, E6 and BACK
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| title | the game's button texts (VIDEO OPTIONS on the video page, SOUND on the sound page) | big, at the top right |
+| full screen | the game's words FULL SCREEN | a mark box; takes and leaves the full screen at once |
+| video mode | the game's words VIDEO MODE | a button showing the window's size; each press takes the next of the sizes ArenaVM's other games offer |
+| effects volume | the game's words EFFECTS VOLUME | a bar from silent to full |
+| music volume | the game's words MUSIC VOLUME | a bar from silent to full |
+| mute | ArenaVM's own "MUTE ALL SOUND" | a mark box |
+
+**Entry and exit.**
+
+- entry: VIDEO or SOUND on CONFIGURE (SCR-EF-05)
+- a change is obeyed at once and kept for the next start
+- a bar is dragged with the mouse, or moved by Left and Right of the keys or the controller while the mark is on it
+- a full screen taken or left outside the menu (Command and Return, the window's green button) is what E2 then shows
+- BACK, Escape or the controller's B → CONFIGURE
+
+### SCR-EF-07 Credits in the menu { #scr-ef-07 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.** The first Elite Force's credits. The names are the data's: the strings file holds the words and the game's menu library (`efuix86.dll`, read as data and never run) says which words make each list. No name is kept in ArenaVM. The order of the five groups follows the game's five button texts, and where things stand is assumed.
+
+**Mockup.**
+
+```mockitdown
+// The groups (S1), then one section (S2); 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CREDITS").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("RAVEN SOFTWARE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 150).id("E2")
+    Text("ACTIVISION").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 190)
+    Text("ADDITIONAL CREDITS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 230)
+    Text("VOICE TALENTS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 270)
+    Text("SPECIAL THANKS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 255, y: 310)
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 440)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("RAVEN SOFTWARE").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("SECTION TITLE").foregroundStyle(.orange).offset(x: 40, y: 52).id("E3")
+    VStack(alignment: .leading, spacing: 0) {
+      Text("First Name            What they did")
+      Text("Second Name           What they did")
+      Text("Third Name            What they did")
+    }.font(.caption).foregroundStyle(.white).offset(x: 40, y: 76).id("E4")
+    Text("PREVIOUS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 440).id("E5")
+    Text("NEXT").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 440)
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 440)
+  }
+}
+```
+
+**States.**
+
+- groups: E1, E2 and BACK
+- section: E1, E3, E4, E5 and BACK
+- no credits in the data: CREDITS is not on the main menu
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| title | the game's word CREDITS on the first page, the group's button text on a group's pages | big, at the top right |
+| group buttons | the game's button texts: RAVEN SOFTWARE, ACTIVISION, ADDITIONAL CREDITS, VOICE TALENTS, SPECIAL THANKS | open the group's first section |
+| heading | the section's own title from the game's strings | over the list |
+| names | the section's rows, read from the data's menu library | two columns in the small letters: the name, then what they did |
+| page buttons | ArenaVM's own "PREVIOUS" and "NEXT" | the group's section before or after; none before the first or after the last |
+
+**Entry and exit.**
+
+- entry: CREDITS on the main menu (SCR-EF-04)
+- a group → its first section; NEXT and PREVIOUS → through the group's sections
+- BACK on a section → S1; BACK on S1, Escape or the controller's B → the page before
 
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 

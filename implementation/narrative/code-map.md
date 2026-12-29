@@ -43,6 +43,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::display` | `src/arena/script/display.rs` | What the player's display shows: `tick`, `blips`, `framed`, issue #47 |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), zoom stages and holstering (since `cda5733`), ammunition pools, clips, projectiles, tricorder view modes and scan, pickups (shields and secrets included), terminals (health, armour, ammunition); `useentity` (since `7f46d71`); `regenammo` (since `cb55b46`); `typeName`, `Arsenal::item_slot`, `work_puzzle` (since `6eead51`) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, quads (view-mode screens), impact marks; numbered sound aliases; `event_sound`, one-shot loopsounds for projectiles and explosions (since `6eead51`) |
+| `arena::script::fx::beaming` | `src/arena/script/fx/beaming.rs` | Coming and going in a beam: sprites and shafts, a steady glow, a body seen from a moment on; beams from eyes (issue #105) |
 | `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
 | `arena::script::fixtures` | `src/arena/script/fixtures.rs` | Placed models with a box that stop the player or shots, break, or change when used, as a game says (`Rules::fixtures`): `Fixture`, `Version`, and what harm and use do ([collision and movement](architecture/collision-movement.md#fixtures), issue #50) |
@@ -74,6 +75,8 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
 | `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
 | `games::ef1::posing` | `src/games/ef1/posing.rs` | How long a script waits for an animation it asked for (issue #104) |
+| `games::ef1::arriving` | `src/games/ef1/arriving.rs` | How each side's characters come and go, what a script's events show, and the Borg's eye (issues #69, #105) |
+| `games::ef1::level::greeting` | `src/games/ef1/level/greeting.rs` | The line the player says to one of his side before he is answered (issue #105) |
 | `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
 | `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; what isn't done is counted (issues #9, #42) |
 | `games::ef1::people` | `src/games/ef1/people.rs` | Who a map's characters are, from the game's lists: size, health, parts, clips; the census of them ([feature](features/elite-force-characters.md)) |

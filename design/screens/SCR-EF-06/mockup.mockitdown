@@ -1,0 +1,19 @@
+// Video (S1), then sound (S2); 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("VIDEO OPTIONS").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("FULL SCREEN  [ ]").foregroundStyle(.white).offset(x: 200, y: 160).id("E2")
+    Text("VIDEO MODE").foregroundStyle(.white).offset(x: 200, y: 200)
+    Text("1200 X 680").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 350, y: 200).id("E3")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("SOUND").font(.title).foregroundStyle(.orange).offset(x: 400, y: 20).id("E1")
+    Text("EFFECTS VOLUME   -------o---").foregroundStyle(.white).offset(x: 180, y: 160).id("E4")
+    Text("MUSIC VOLUME     -----o-----").foregroundStyle(.white).offset(x: 180, y: 200).id("E5")
+    Text("MUTE ALL SOUND  [ ]").foregroundStyle(.white).offset(x: 180, y: 240).id("E6")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+}

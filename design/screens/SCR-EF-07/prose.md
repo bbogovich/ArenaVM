@@ -1,0 +1,1 @@
+The first Elite Force's credits. The names are the data's: the strings file holds the words and the game's menu library (`efuix86.dll`, read as data and never run) says which words make each list. No name is kept in ArenaVM. The order of the five groups follows the game's five button texts, and where things stand is assumed.

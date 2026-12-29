@@ -20,7 +20,10 @@ VStack(spacing: 16) {
     VStack(alignment: .leading, spacing: 10) {
       Text("INVERT MOUSE  [ ]")
       Text("ALWAYS RUN  [x]")
-      Text("MOUSE SPEED  ----o-----")
+      Text("MOUSE SPEED")
+      Text("----o-----")
+      Text("VIDEO")
+      Text("SOUND")
       Text("CONTROLS")
     }.foregroundStyle(.white).offset(x: 200, y: 140).id("E4")
       Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)

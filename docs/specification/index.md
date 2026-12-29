@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.17
+spec_version: 0.11.19
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -925,6 +925,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
+| 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
 | 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
 | 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
 | 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
@@ -985,6 +987,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
+| 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
 | 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
 | 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
