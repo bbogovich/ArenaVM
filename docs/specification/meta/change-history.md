@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.20 | 2026-12-29 | `HOME` | A breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | `HOME` | The first Elite Force's menu offers video, sound and credits pages; a shown setting takes effect at once and holds, and the lists are in the game's letters (#103) |
 | 0.11.18 | 2026-12-29 | `HOME` | Elite Force's scripts turn beams on and off and beam characters in and out with a glow |
 | 0.11.17 | 2026-12-29 | `HOME` | Elite Force's scripts wait for the animations they ask for |

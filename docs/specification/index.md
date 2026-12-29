@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.19
+spec_version: 0.11.20
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -585,6 +585,10 @@ added the origin again, so the burst played at about twice the distance from the
 
 **Verification.** A unit test breaks a brush with an origin where the map has it and again after it moved.
 
+**Pieces.** A map's breaking brush can list piece models in `debrismodel`; the flags add metal or rock pieces, `amount` says how
+many of each and `severity` how hard they are thrown. Nothing was thrown before (issue #102). How long a piece lies, how fast it
+falls and how it bounces are **assumed**.
+
 ---
 
 ### R-EF-009 — Elite Force's campaign is played through
@@ -925,6 +929,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
 | 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
@@ -933,7 +938,6 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |
 | 0.11.12 | 2026-12-29 | as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6) |
-| 0.11.11 | 2026-12-29 | New R-EF2-011: What breaks apart bursts where it is seen |
 | 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
@@ -987,6 +991,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
 | 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
 | 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
@@ -994,7 +999,6 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |
 | 0.11.12 | 2026-12-29 | as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6) |
-| 0.11.11 | 2026-12-29 | New R-EF2-011: What breaks apart bursts where it is seen |
 | 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |

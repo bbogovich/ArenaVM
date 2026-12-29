@@ -7,3 +7,7 @@ added the origin again, so the burst played at about twice the distance from the
 **Example.** A brush with its middle at (1032, 0, 48) and its origin at (1000, 0, 0) burst at (2032, 0, 48).
 
 **Verification.** A unit test breaks a brush with an origin where the map has it and again after it moved.
+
+**Pieces.** A map's breaking brush can list piece models in `debrismodel`; the flags add metal or rock pieces, `amount` says how
+many of each and `severity` how hard they are thrown. Nothing was thrown before (issue #102). How long a piece lies, how fast it
+falls and how it bounces are **assumed**.

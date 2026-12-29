@@ -15,6 +15,10 @@ prints each trigger and door as it goes off, and what set it off (`f0e9d43`).
 
 ## How
 
+A script object with an origin brush touches a trigger where its brush is drawn, moved or not (issue #100): its box comes from
+`World::box_at` (the model's bounds, which are about the entity's origin), as in `usables.rs` `bounds_of`; before, the origin was
+added twice. Test `a_brush_with_an_origin_touches_triggers_where_it_is_drawn` (`world.rs`).
+
 `World::answers_to` reads the flags as `gamex86.dll` `0x1031422c` does, with the constants
 `PLAYERS`, `CHARACTERS` and `SCRIPT_OBJECTS`; `trigger_on` and `harmful_at` serve hurt volumes.
 

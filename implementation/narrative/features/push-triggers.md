@@ -22,7 +22,10 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
 - **The whole body** of a character is what a push trigger feels, not its middle (`7bdbadc`).
 - **Breakable brushes** break when fired, or when shot past their `health`: they go, stop being
   solid, and their `doexplosion` effect plays at their middle, wherever the brush then stands (R-EF2-011, #95;
-  before, one with an `origin` burst at twice its distance from the level's zero point). Their debris models and `dmg` aren't done.
+  before, one with an `origin` burst at twice its distance from the level's zero point). In Elite Force II a brush also throws the pieces its map lists (R-EF2-011, #102): the models of
+  `debrismodel`, plus metal or rock pieces by its `spawnflags`, `amount` of each (2), from within its box and harder the higher
+  `severity` is (`gamex86.dll` `0x101fa9ac`, `0x101fa728`). A piece lies 8 s, fades over 1 s, falls at 800 and bounces at 0.4 of its
+  speed (**assumed**). `dmg`, the repeats over `duration` and the earthquake aren't done, nor the `tagspawn` parts of a piece's effect.
 - **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
@@ -67,6 +70,7 @@ the drive keeps east of them.
 | `src/arena/script/acting/pushing.rs`, `acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
 | `src/arena/actors/mod.rs` | `Actor::thrown` (not saved) |
 | `src/arena/viewer/player.rs` | `run`: the push applied to the player, none in a vehicle |
+| `src/arena/script/fx/debris.rs`, `src/games/ef2/debris.rs` | `Debris`, `throw`, `tick`; `thrown`, reached by `Rules::debris`; tests `pieces_start_in_the_box_and_go_in_time`, `a_brush_throws_what_its_map_lists` |
 | `src/arena/script/pushes.rs`, `src/arena/viewer/level.rs` | `take_push_triggers`, run as a level is loaded; test `a_push_trigger_with_an_origin_acts_once_where_it_is_drawn` |
 
 ## Why
@@ -90,7 +94,6 @@ the drive keeps east of them.
 | `scripts/drives/ef2/m4l1a-attrexian_station.drive` | The bay fight, the decompression (the drive keeps east of the pushers) and the rest of the level to the lift into `m4l1b` (at `35fee47`) |
 | `scripts/check.sh` | Passes (`5e4bff7`) |
 
-Known gaps: the default speed is assumed; breakable brushes' debris and
-`dmg` aren't done; a character's throw isn't saved. See [character clips and
+Known gaps: the default speed is assumed; `dmg` of breakable brushes isn't done; a character's throw isn't saved. See [character clips and
 bodies](character-clips.md), [level scripts](../architecture/level-scripts.md#push-triggers-and-breakable-brushes)
 and [deviations](../deviations/index.md).
