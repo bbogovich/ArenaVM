@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.20
+spec_version: 0.10.21
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -253,10 +253,15 @@ counts any. These rules are read from the game's library, not seen in the game. 
 only the tour's maps have a door with spawnflag 32. The target of `_holodeck_proton`'s lift trigger is the lift; `forge5`'s
 `target2` names nothing in the map.
 
+As built (#84), Esc, a controller's Start or a drive's `skip` runs a scene fast, and once more sets it back to its own speed. The
+game does so on one of the player's buttons (probably Use, assumed), and neither plays nor waits for the voices of the skipped
+part; here they are waited for, in the fast time, so that the end is the unskipped scene's. Characters on an endless round are
+elsewhere on it, as the scene lasts a fraction of a second longer in its own time. Read from the game's library, not seen in the game.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
-shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
+shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one.
 
 ---
 
@@ -780,6 +785,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
 | 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
@@ -821,6 +827,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
 | 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |

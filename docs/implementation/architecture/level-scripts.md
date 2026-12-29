@@ -292,7 +292,8 @@ Since `e212c35`, `skipthread <name>` (no longer in `LATER`) keeps the thread a s
 `World::skip_thread`; `Null` or an empty name clears it. `World::skip_scene` runs it once, and
 only while a scene holds the player (`World::cinematic` or `World::frozen`); the game loop calls it
 for Esc or Start with no menu open (the key **assumed**) and for a drive's `skip` step. It isn't
-saved. Feature page: [scene skipping](../features/scene-skipping.md).
+saved. A game whose rules say `LevelScripts::hurries_scenes` has no skip threads: `World::skip_scene` sets `World::hurrying`,
+and the game loop runs the scene fast until the camera is given back (#84). Feature page: [scene skipping](../features/scene-skipping.md).
 
 ### Sounds
 
@@ -600,7 +601,8 @@ impl World {
     pub fn scan_lines(&self, id: usize) -> Vec<String>;   // Description1..3 string keys
     pub fn set_skill(&mut self, skill: f32);              // 0 easy .. 3 very hard
     pub fn solid_at(&self, points: &[Vec3]) -> Vec<String>;
-    pub fn skip_scene(&mut self) -> bool;                 // false: no skip thread, or no scene (e212c35)
+    pub fn skip_scene(&mut self) -> bool;                 // false: nothing to skip (e212c35, #84)
+    pub fn can_skip(&self) -> bool;
     pub fn shown_view_mode(&self) -> &str;                // night vision, else the tricorder's (7d1539a)
     pub fn full_bright(&self) -> bool;                    // the mode showing has useFullBright
     pub fn toggle_night_vision(&mut self);                // on: the tricorder's mode is cleared
@@ -631,6 +633,7 @@ pub struct World {
     pub skill: f32,                  // 0..3, the setting `skill`
     pub player_damage_scale: Option<f32>,   // SkillLevel-PlayerDamage at that level
     pub skip_thread: String,         // what skipping the scene runs; empty: none (e212c35)
+    pub hurrying: bool,              // the scene is being run fast (#84)
     pub new_props: Vec<usize>,       // models made in play the renderer hasn't built (09d4e3d)
 }
 pub struct Ent {
@@ -690,7 +693,7 @@ pub fn route_check(assets: &mut Assets, spec: &str) -> Result<()>; // "map x0 y0
 | What is the script waiting for, in play? | Caps Lock overlay: the first eight threads; F8 dump: all of them. |
 | A whole group of props should move | A command to a name reaches every entity with it (since 0.8.3), except `get…`, `is…` and once-only commands. |
 | A conversation stalls | Since `ad04fa1` `branchdialog` runs. `Branch dialog <name> isn't in the data` means no `.blg` defines it. In the visit check, look for `chooses n of …`; try another option with `ARENAVM_CHOICE=n`. |
-| Esc doesn't skip a scene | Has the script given a `skipthread` (and not cleared it with `Null`)? Is a scene holding the player (`cinematic` or frozen)? Esc is ignored in a `--frames` run; use the drive's `skip`. |
+| Esc doesn't skip a scene | Has the script given a `skipthread` (and not cleared it with `Null`)? Is a scene holding the player (`cinematic` or frozen)? In Elite Force, is a script's camera on? Esc is ignored in a `--frames` run; use the drive's `skip`. |
 | A spawner's thread retries for ever | `spawnnow` returned `NULL`: no `modelname`, or a model that is neither skeletal nor an item. Paths are read from inside `models/` since `09d4e3d`. |
 | A scene camera frames badly | `ARENAVM_TRACE_VIEW=1` prints its position, angles and fov each frame; compare with the `.cam` file. A camera with `watch` set ignores its angles. |
 | A teammate reaches a console and nothing happens | Is the trigger's `spawnflags` bit 8 set? Since `8f87d91` only then do characters set a touch trigger off; the F8 dump shows its keys. Bit 1 keeps the player out. |

@@ -112,7 +112,7 @@ flowchart LR
 | `src/games/ef1/usable.rs` | `Uses`, `prepare` |
 | `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `undone` |
-| `src/games/mod.rs` | `LevelScripts` (`movers`), `Rules::level_scripts` |
+| `src/games/mod.rs` | `LevelScripts` (`movers`, `hurries_scenes`: [a scene skipped](scene-skipping.md#a-scene-run-fast)), `Rules::level_scripts` |
 | `src/arena/script/stage.rs` | `Stage`; `World::fire_named`, `fire_plainly`, `send`, `look_from`, `fade_over`, `say_sound` |
 | `src/arena/script/savestate.rs` | `Save::level_scripts` |
 
