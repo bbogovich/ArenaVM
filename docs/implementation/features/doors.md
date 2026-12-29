@@ -49,7 +49,11 @@ car.
    unless bit 4 is set and the door has a name, every `func_door` sharing that name
    (`World::all_named`) gets an `Event::OpenDoor` for its model. The game loop's movers open each
    one.
-4. **Bounds from the brushes.** Since `ad05f01` `Movers::load` builds the door's collider first
+4. **Use on an open doorway.** Use shuts every leaf of the open doorway faced, not only the leaf looked at: `Movers::faced_with`
+   marks the other leaves linked to it that can be shut by hand (not locked, not opened on approach, not held elsewhere), as
+   `gamex86.dll` `0x101c19a4` passes a use on any leaf to the team's master (issue #101). A leaf that opens alone, and a game that
+   gives doors teams of their own (Elite Force), are unchanged. Test `use_shuts_every_leaf_of_an_open_doorway` (`movers.rs`).
+5. **Bounds from the brushes.** Since `ad05f01` `Movers::load` builds the door's collider first
    and takes its bounds from `Collider::extent`, falling back to the model's BSP bounds only when
    the collider has none; the approach test (`near`) uses them.
 
