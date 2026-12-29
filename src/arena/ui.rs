@@ -1715,6 +1715,18 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_a_pull_down_takes_the_next_choice() {
+        let text = "menu \"o\" 640 480 NONE 0\nresource\nSwitchBox\n{\nlinkcvar \"ui_radarviewmode\"\noption \"$$TopDown$$\" \"set ui_radarviewmode 2\" 2\noption \"$$Tilt$$\" \"set ui_radarviewmode 1\" 1\noption \"$$FreeLook$$\" \"set ui_radarviewmode 0\" 0\n}\n";
+        let menu = parse(text, &mut |_| None);
+        let mut ui = Ui::default();
+        ui.settings.set("ui_radarviewmode", "0");
+        ui.choose(&menu, 0);
+        ui.settings.set("ui_radarviewmode", "2");
+        ui.choose(&menu, 0);
+        assert_eq!(ui.commands, ["set ui_radarviewmode 2", "set ui_radarviewmode 1"]);
+    }
+
+    #[test]
     fn widgets_test_settings_and_count_secrets_once() {
         let menu = parse("menu \"secrets\" 640 480 NONE 0\nresource\nButton\n{\ncvarcheckdisable g_secretCount 10 <\ncvarvisibility g_secretCount 1 >=\ndisabledfgcolor 0.3 0.3 0.3 0.3\nstuffcommand \"map secret1\"\n}\n", &mut |_| None);
         let w = &menu.widgets[0];
