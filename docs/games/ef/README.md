@@ -6,7 +6,7 @@ Raven's additions.
 ## Status
 
 It has its own profile and app, which opens on a list of its maps. The maps load and can be walked or
-flown through with the game's weapons in hand. There is no one to fight and no level script runs yet:
+flown through with the game's weapons in hand. Their level scripts run and their characters fight;
 a playable campaign is planned for Phase 9
 (1.0.0) in the implementation plan (`ArenaVM/docs/IMPLEMENTATION_PLAN.md`, outside this repository).
 
@@ -20,7 +20,8 @@ a playable campaign is planned for Phase 9
 | Things that stop, break or are used | Placed models with a box stop the player and shots; those that can break or be used do, and show the version the data has ([below](#placed-models)) | Unit tests; `breakables.drive` in `scripts/drives/ef/`; captures |
 | Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
-| Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them; they don't fight ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of six levels, 2026-12-29 |
+| Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of six levels, 2026-12-29 |
+| Fights | Enemies see and hear, come by the waypoints, shoot or strike, feel pain and die; the player dies too, and goes back to the last save ([below](#fights)) | Unit tests; plays of borg2, scav3b and the holodeck's temple with captures looked at, `fight-*.drive` in `scripts/drives/ef/`, 2026-12-29 |
 | Level scripts | All 1,918 read and run, with objectives, mission text and music; what they ask that isn't done is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |
 
@@ -293,8 +294,66 @@ without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
 **Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
 put where it was going.
 
-Not done yet: fighting and senses, weapons in hands, looking at something, crouching, the beam they arrive in (flag 32 leaves
+Not done yet: looking at something, crouching, the beam they arrive in (flag 32 leaves
 it out), waiting to come until unseen (2048), and answering the use key.
+
+## Fights
+
+The fighting itself is shared code (`src/arena/script/fighters.rs`); what each character brings to it is the game's
+(`src/games/ef1/fighting.rs`), from `NPCs.cfg` and from the game's program, read without running it. Skill is medium throughout
+(**assumed**).
+
+**Sides.** A character has a `playerteam` and an `enemyteam`. Two of different sides fight if either is against the other's
+(**assumed**); one of no side is left alone. The player is of `starfleet`, so the crew never attack the player. The crew
+begin quiet, and look for a fight only when a script tells them to (**assumed**); attacked, they defend themselves.
+
+**Senses.** `visrange` and `earshot` (1,024 unless listed), `hfov` and `vfov` (75 and 45 degrees to each side), `reactions`
+(3; each is 0.05 s before the first attack), and `vigilance` (0.1), which is how much noise it takes to be sure. An enemy nobody
+has seen for 18 seconds is given up (**assumed**).
+
+**Aim.** Four times a second to once in two seconds the aim strays anew, by up to (6 - `aim`) degrees each way, half of the
+time. `aggression` (3) of 4 is how often one attacks when it could. No one fires through its own side.
+
+**What they hold** is drawn at the torso's `tag_weapon`. It follows from side, kind and spawn flags, until a `SET_WEAPON`:
+
+| Side | Weapon |
+|---|---|
+| Crew | Flag 2 compression rifle, 4 phaser, 8 tricorder, else nothing |
+| Borg | Flag 4 the Borg weapon, 8 the taser, 16 the drill, else the assimilator |
+| Scavengers, Malon | Scavenger rifle, three shots at a time; with flag 2 one |
+| Klingons, Hirogen | Scavenger rifle, with flag 1 a blade; the Hirogen alpha a tetrion disruptor |
+| Chaotica's | Desperados, paladins and guards their own; others a scavenger rifle, with flag 1 a blade |
+| Dreadnought | Warrior robots blows, hunter-seekers rockets, scout robots a welding beam |
+| Forge | Harvesters and biohulks blows, reavers and the avatar shots |
+| Parasites, stasis, species 8472 | A leap of acid; blows, with flag 2 shots; blows |
+
+| In a character's hands | Harm | Seconds between | Reach |
+|---|---|---|---|
+| Scavenger rifle, guard's gun | 7 a shot, speed 1,500 | 1 (single 1.5) | 1,024 |
+| Borg weapon | 10, speed 500 | 2 | 1,024 |
+| Taser | 5 | 2, after 1 to 7 | 256 |
+| Assimilator, drill | 1 | 5 | 72 |
+| Phaser | 1, half of the time | 2, after 5 to 20 | 1,024 |
+| Compression rifle | 12 (**assumed**) | 1 | 1,024 |
+| Desperado's, paladin's | 6; 8 at speed 700 | 2 | 1,024 |
+| Blows and blades | 3 (blades **assumed**) | 1 | 64 |
+| Parasite | 6 and 4 round about | 1 | 512 |
+| Reaver, avatar | 10 and 8; 12 and 5 | 1 | 1,024; 512 |
+
+What the crew's heavier weapons do in their hands is **assumed**, and so is which clip goes with which weapon.
+
+**The Borg adapt.** After ten hits by one of the player's weapons, on all Borg of the level together, that weapon does
+nothing to them any more. No exception for the infinity modulator was found, so it is no exception here (**assumed**).
+Many Borg are told by a script to ignore everyone until one of them is attacked.
+
+**Scripts** of a character run when it is first angered (`angerscript`), attacks (`attackscript`), wakes (`awakescript`), is
+hurt (`painscript`, and `paintarget` goes off) or dies (`deathscript`; `ffdeathscript` if the player killed one of their
+own side).
+
+**The player's death.** Two seconds after it, the use key goes back to the last saved game, or begins the level again
+where there is none (**assumed**).
+
+Not done: taking cover at `point_combat`, following a leader in formation, and being removed out of sight (`BS_REMOVE`).
 
 ## Its app
 
