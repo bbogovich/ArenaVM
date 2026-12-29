@@ -2,7 +2,7 @@
 id: SCR-EF-04.CR-1
 target: SCR-EF-04
 kind: revision
-version: pending
+version: 0.1.16
 date: 2026-12-29
 issue: "#78"
 summary: The skill page offers four choices, the cadet's first (#78)

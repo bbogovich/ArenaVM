@@ -2,7 +2,7 @@
 id: SCR-EF-04
 title: The main menu
 status: active
-version: pending
+version: 0.1.16
 rev: 1
 maturity: stub
 area: EF

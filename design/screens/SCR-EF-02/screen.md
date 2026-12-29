@@ -2,7 +2,7 @@
 id: SCR-EF-02
 title: Choose the skill
 status: active
-version: pending
+version: 0.1.16
 rev: 2
 maturity: stub
 area: EF
