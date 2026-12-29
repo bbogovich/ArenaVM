@@ -21,6 +21,8 @@ it:
 | `func_door` `soundset` | Its start, move (looped) and stop sounds, from the set of that name in `sound/sound.txt` |
 | `func_door` with no `targetname` or `health` on any of its team, without flag 128 | Opens for the player or a walking character who touches one volume round the team, 120 units out on each side of the thin way, and shuts `wait` seconds after; it waits while someone is there |
 | Flag 16 on such a door | Within that volume, only for one within 72 units of the team's middle who is going at it, or within 32 |
+| `func_door` `angle`, `lip` (8) | It travels its model's size along the direction, a unit wider each way as the engine holds model bounds (`ef1/doors.rs`), less `lip`, whatever of it is solid; less than nothing takes it the other way |
+| A player standing on a `func_door` | Moved with it, unless that would put them inside something (`Door::carries`, `Door::under`, `work_doors`) |
 | `func_door` `speed`, `wait`, `dmg`; flags 1, 4, 8, 32 | 400; 2 s (0 is 2, below 0 stays open); 2; starts open; harms on and doesn't reopen; stays open; locked |
 | A door on approach shutting on someone | `dmg` harm, and it opens again unless flag 4 |
 | A script's `move` on a door | The door glides there over the script's time, with the same sounds |
@@ -107,7 +109,7 @@ flowchart LR
 | `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
 | `src/audio.rs` | `track` |
 | `src/games/ef1/doors.rs` | `setup`, `apply`, `volumes` |
-| `src/arena/approach.rs` | `Manner`, `Visitor`, `Door::called`, `Door::meet`, `Door::shape`, `turn_to`, `take`, `World::visitors` |
+| `src/arena/approach.rs` | `Manner`, `Visitor`, `Door::called`, `Door::meet`, `Door::shape`, `Door::under`, `turn_to`, `take`, `World::visitors` |
 | `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
 | `src/games/ef1/usable.rs` | `Uses`, `prepare` |
 | `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
@@ -155,6 +157,8 @@ flowchart LR
 |---|---|
 | Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs`, `level/`, `things_tests.rs`, `sounds.rs`, `doors.rs`, `src/arena/approach.rs` | Pass |
 | The same data, `--map scav2`, a drive that faces and walks to the doors at 544 40 and 280 392 | They open as the player nears them and let him through |
+| `--map forge5`, stand at 0 1310 -1578 facing +y and `use` | The lift carries the player from -1582 to its stop above |
+| `--map dn6`, `use` the panel at -1095 2180 180 and get on the platform at -1264 1960 | It carries the player down |
 | `--map voy7`, `use` at 397 8 60, then look at 428 -39 106 | The locker lid swings up and the lower door down |
 | `--map _holodeck_proton`, `use` facing -x at -3150 -2304, then look away | `target2`: `lift` goes off a second later, and a second after that the lift comes down |
 | `--map voy14`, walk from 1540 1192 to the quarters doors | `identify` goes off as they start to open |
