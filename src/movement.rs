@@ -770,7 +770,10 @@ fn slide(world: &World, mut position: Vec3, mut velocity: Vec3, dt: f32) -> (Vec
             break;
         }
         remaining *= 1. - hit.fraction;
-        if !normals.iter().any(|n: &Vec3| n.dot(hit.normal) > 0.9999) {
+        // Two faces of a curve can agree to within a hair and still each stop the body: a face is
+        // left out as a repeat only while the velocity doesn't go into it.
+        let known = normals.iter().any(|n: &Vec3| n.dot(hit.normal) > 0.9999);
+        if !known || velocity.dot(hit.normal) < -0.001 {
             normals.push(hit.normal);
         }
         let tangent_stall = hit.fraction <= 0.000001
@@ -1151,3 +1154,6 @@ mod tests {
         assert!(p.feet.x > 84. && p.feet.x < 85. && p.feet.y > 84. && p.feet.y < 85.);
     }
 }
+
+#[cfg(test)]
+mod ladder_tests;
