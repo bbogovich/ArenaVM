@@ -1258,18 +1258,27 @@ impl Audio {
         }
     }
     pub fn movie_sound(&self, assets: &mut Assets, path: &str) -> Result<Option<Sink>> {
-        let Some(playback) = &self.playback else {
+        if self.playback.is_none() {
             return Ok(None);
-        };
-        let sink = playback.sink();
+        }
+        Ok(self.film_sound(Decoder::new(Cursor::new(assets.read(path)?))?))
+    }
+    /// A film's sound, ready to begin when its sink is played; none without sound.
+    pub fn film_sound<S>(&self, sound: S) -> Option<Sink>
+    where
+        S: Source + Send + 'static,
+        S::Item: rodio::Sample + Send,
+        f32: rodio::cpal::FromSample<S::Item>,
+    {
+        let sink = self.playback.as_ref()?.sink();
         sink.pause();
         sink.set_volume(if self.settings.muted {
             0.
         } else {
             self.settings.effects
         });
-        sink.append(Decoder::new(Cursor::new(assets.read(path)?))?);
-        Ok(Some(sink))
+        sink.append(sound);
+        Some(sink)
     }
     /// Menu cues use the existing output/mixer but continue while gameplay is paused.
     pub fn menu_sound(&self, bytes: Arc<[u8]>) -> Result<Option<Sink>> {

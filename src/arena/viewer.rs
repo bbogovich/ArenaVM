@@ -8,6 +8,7 @@ mod checks;
 mod draw;
 mod events;
 mod figures;
+mod films;
 mod hand;
 mod hud;
 mod hurry;
@@ -202,6 +203,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         game.touch_triggers(body);
         game.hurry_scene(&frame, &driven, lean);
         game.developer_keys().await;
+        game.show_film().await;
         game.change_level().await?;
         let shot: Shot = game.shot(&frame, lean, shake);
         let (scripted, zoom) = (shot.scene_view.is_some(), shot.zoom);
