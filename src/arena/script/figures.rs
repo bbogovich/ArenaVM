@@ -153,7 +153,7 @@ pub struct State {
     #[serde(default)]
     pub leaves: bool,
     /// Where it keeps its face to for now, whatever way it goes.
-    #[serde(skip)]
+    #[serde(default)]
     pub facing: Option<f32>,
     /// What its head is turned to.
     #[serde(default)]

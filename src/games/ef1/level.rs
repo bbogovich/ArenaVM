@@ -102,6 +102,10 @@ struct Kept {
     /// How often each weapon has hit those who adapt to it.
     #[serde(default)]
     adapted: BTreeMap<String, u32>,
+    /// Whom scripts mean by each name, in the order they count: only in a saved game, and in none from
+    /// before they were kept.
+    #[serde(default)]
+    names: BTreeMap<String, Vec<usize>>,
     /// What goes by itself; none in a save from before any did.
     #[serde(default)]
     going: Option<going::All>,
@@ -195,7 +199,9 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     // One the map gives for scripts counts before one its triggers use.
     for key in ["script_targetname", "npc_targetname", "targetname"] {
         for id in 0..world.ents.len() {
-            if let Some(name) = named(world, id, key) {
+            // A trigger names whom it is for, not itself.
+            let whose = key == "npc_targetname" && world.ents[id].class.to_ascii_lowercase().starts_with("trigger_");
+            if let Some(name) = named(world, id, key).filter(|_| !whose) {
                 names.entry(name.to_ascii_lowercase()).or_default().push(id);
             }
         }
@@ -304,6 +310,7 @@ fn save(world: &World) -> Option<serde_json::Value> {
     kept["doors"] = serde_json::to_value(&world.stage.doors).ok()?;
     kept["told"] = serde_json::to_value(&world.stage.told).ok()?;
     kept["adapted"] = serde_json::to_value(&world.stage.adapted).ok()?;
+    kept["names"] = serde_json::to_value(&level.names).ok()?;
     Some(kept)
 }
 
@@ -321,8 +328,13 @@ fn restore(world: &mut World, state: &serde_json::Value) {
             super::by_skill::arm_turrets(world);
             world.frozen |= kept.locked;
             kept.uses.restore(world);
-            let mut names = names(world);
-            come_first(&mut names, &kept.spawned);
+            let mut names = std::mem::take(&mut kept.names);
+            if names.is_empty() {
+                names = self::names(world);
+                come_first(&mut names, &kept.spawned);
+            }
+            // Those who wait to be unseen, and not those who did as the level began.
+            world.watched = kept.later.iter().filter_map(|(_, what)| if let Later::Unseen(id) = what { Some((*id, true)) } else { None }).collect();
             let level = Level { kept, names, ..Level::default() };
             world.stage.state = Some(Box::new(level));
         }
@@ -1050,6 +1062,8 @@ mod posing_tests;
 #[cfg(test)]
 #[path = "survey_tests.rs"]
 mod survey_tests;
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod tests {
     use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
