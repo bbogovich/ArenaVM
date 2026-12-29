@@ -18,6 +18,10 @@ As built (#57), objectives, tactical notes, mission text, a mission's failure, t
 the scripts, and Tab lists the objectives. The films are Bink, which ArenaVM can't decode yet: a script that plays one goes on without
 it. Console commands, loading a game, the closing credits and the colours of texts are said once and passed over.
 
+As built (#58), the skill is asked when a map is started (R-EF-001). The three flags of a map's entities that leave one out apply to
+every entity: placed models, characters and spawners, items and brushes. Over the 104 maps they leave out 600 entities on easy, 357
+on medium and 164 on hard. One level's scripts ask for the skill. How the skill changes damage and aim is not done here (#44).
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change.
