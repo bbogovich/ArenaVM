@@ -23,6 +23,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 mod bringing;
 mod camera;
+#[cfg(test)]
+mod films;
 mod flight;
 mod going;
 mod mission;
@@ -731,6 +733,13 @@ impl Scene<'_> {
         let player = me == self.world.player;
         match key {
             _ if player && fighting::set_player(self.world, key, &text) => {}
+            // The film ends any skipping of the scene it is in, as the original's does.
+            "SET_VIDEO_PLAY" => {
+                self.world.stage.film = Some(format!("video/{text}.bik"));
+                self.world.hurrying = false;
+            }
+            "SET_VIDEO_FADE_IN" => self.world.stage.film_fades[0] = yes,
+            "SET_VIDEO_FADE_OUT" => self.world.stage.film_fades[1] = yes,
             "SET_CLEAR_BORG_ADAPT" => self.world.stage.adapted.clear(),
             "SET_ORIGIN" | "SET_ANGLES" => match value.vector() {
                 Some(v) if key == "SET_ORIGIN" => return self.put(me, Some(v), None, 0.),

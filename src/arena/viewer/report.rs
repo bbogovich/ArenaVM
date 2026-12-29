@@ -185,10 +185,8 @@ impl Game {
         }
     }
 
-    /// Count the frame; captures, probes, the overlay and dump. Returns whether a scripted run is over.
-    pub(super) fn end_frame(&mut self, frame: &Frame, sim_done: std::time::Instant, world_done: std::time::Instant) -> Result<bool> {
-        let Frame { start: frame_start, raw_ms, paused, grabbing, .. } = *frame;
-        self.frames_drawn += 1;
+    /// The capture that ARENAVM_CAPTURE_EVERY asks for of this frame.
+    pub(super) fn capture_now_and_then(&self) -> Result<()> {
         let frame = self.frames_drawn;
         if let (Some(every), Some(path)) = (self.checks.capture_every, &self.args.capture) {
             if frame % every as u64 == 0 {
@@ -196,6 +194,15 @@ impl Game {
                 crate::render::save_capture(&std::path::PathBuf::from(format!("{}-{frame:06}.png", stem.display())))?;
             }
         }
+        Ok(())
+    }
+
+    /// Count the frame; captures, probes, the overlay and dump. Returns whether a scripted run is over.
+    pub(super) fn end_frame(&mut self, frame: &Frame, sim_done: std::time::Instant, world_done: std::time::Instant) -> Result<bool> {
+        let Frame { start: frame_start, raw_ms, paused, grabbing, .. } = *frame;
+        self.frames_drawn += 1;
+        let frame = self.frames_drawn;
+        self.capture_now_and_then()?;
         if is_key_pressed(KeyCode::T) || self.args.frames.is_some_and(|limit| frame >= limit) {
             let dirs = probes(&self.camera);
             for (label, dir) in dirs {
