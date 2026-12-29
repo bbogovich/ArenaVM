@@ -153,6 +153,8 @@ pub struct Ent {
     /// What the game says of a placed model that is more than scenery, and how that looks now.
     pub fixture: Option<Box<super::fixtures::Fixture>>,
     pub version: super::fixtures::Version,
+    /// What a fixture that is a turret is doing.
+    pub turret: Option<super::turrets::Aim>,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
     /// A terminal that hands out health or armour while used.
@@ -340,6 +342,8 @@ pub struct World {
     pub cinematic: bool,
     /// The thread a script gave to run if the player skips the scene (`skipthread`).
     pub skip_thread: String,
+    /// The scene is being run fast and unheard, till it gives the camera back or is lost.
+    pub hurrying: bool,
     pub(super) active_camera: Option<usize>,
     pub(super) letterbox: (f32, f32, f32, f32),
     pub(super) fade: Option<Fade>,
@@ -894,6 +898,7 @@ impl World {
             let slide = e.model.map_or(Vec3::ZERO, door_offset);
             out.push((id, e.origin - e.rotation * e.start_origin + slide, e.rotation));
         }
+        self.turret_transforms(&mut out);
         out.sort_by_key(|t| t.0);
         out
     }
@@ -1744,6 +1749,7 @@ impl World {
     pub fn tick(&mut self, dt: f32, feet: Vec3, using: bool) {
         let previous_time = self.time;
         self.time += dt;
+        self.hurrying &= self.cinematic && self.player_health > 0. && !self.mission_failed;
         self.lights.tick(self.time);
         if self.fails_at.is_some_and(|at| self.time >= at) {
             self.fails_at = None;
@@ -2127,11 +2133,25 @@ impl World {
     pub(super) fn take_pending(&mut self, id: usize) -> &mut (Vec3, Vec3) {
         self.ents[id].pending.get_or_insert((Vec3::ZERO, Vec3::ZERO))
     }
-    /// The player skips the scene: its script's skip thread runs, once. False when there is
-    /// nothing to skip.
+    /// Whether a scene is on that the player can skip.
+    pub fn can_skip(&self) -> bool {
+        if self.hurries_scenes() {
+            return self.cinematic;
+        }
+        !self.skip_thread.is_empty() && (self.cinematic || self.frozen)
+    }
+    fn hurries_scenes(&self) -> bool {
+        self.rules.level_scripts.is_some_and(|scripts| scripts.hurries_scenes)
+    }
+    /// The player skips the scene: its script's skip thread runs, once, or it is run fast, and
+    /// asked again goes on as it was. False when there is nothing to skip.
     pub fn skip_scene(&mut self) -> bool {
-        if self.skip_thread.is_empty() || !(self.cinematic || self.frozen) {
+        if !self.can_skip() {
             return false;
+        }
+        if self.hurries_scenes() {
+            self.hurrying = !self.hurrying;
+            return true;
         }
         let thread = std::mem::take(&mut self.skip_thread);
         self.run_thread(&thread);

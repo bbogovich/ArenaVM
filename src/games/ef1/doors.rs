@@ -4,7 +4,7 @@
 //! `0x2006ec20`; spawn `0x2006ef10`).
 use super::sounds::Sets;
 use crate::arena::approach::Manner;
-use crate::arena::movers::Movers;
+use crate::arena::movers::{travel, Movers};
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use macroquad::prelude::*;
@@ -24,6 +24,10 @@ const USABLE: u32 = 128;
 const SPEED: f32 = 400.;
 const WAIT: f32 = 2.;
 const HARM: f32 = 2.;
+const LIP: f32 = 8.;
+/// The engine holds an inline model's bounds this much wider each way than the map gives them
+/// (stvoy.exe `0x40aac1`).
+const SPREAD: f32 = 1.;
 /// How far the volume reaches out on each side of a doorway.
 const OUT: f32 = 120.;
 const DENIED: &str = "sound/voice/computer/misc/secaccreq.wav";
@@ -88,18 +92,34 @@ fn apply(map: &Bsp, movers: &mut Movers, sets: &Sets) {
         };
         // Only a team joins doors here, never touching.
         door.alone = true;
+        door.carries = true;
         door.fired_shut = master & TOGGLE != 0;
         door.locked = master & CLEARANCE != 0;
         door.noise = door.locked.then(|| DENIED.to_owned());
         door.auto = !named && !shootable && master & USABLE == 0;
         door.elsewhere = !door.auto && master & USABLE == 0;
+        // How far it goes is by its model's bounds, as the game measures it (efgamex86.dll
+        // `0x2006e05c`), not by what of it is solid: some lifts are solid only under the feet.
+        if let Some(m) = map.models.get(*model) {
+            let spread = Vec3::splat(SPREAD);
+            let far = travel(m.min - spread, m.max + spread, door.direction, number(e, "lip").unwrap_or(LIP));
+            // A lip longer than the model takes it the other way, as the game lets it: a lift
+            // that starts open stands that far up.
+            if far < 0. {
+                door.direction = -door.direction;
+            }
+            door.travel = far.abs();
+        }
         // Shut, it stands where the map opens it, and opening takes it back.
         if own & START_OPEN != 0 {
             door.moved = door.direction * door.travel;
             door.direction = -door.direction;
         }
         let harm = number(e, "dmg").filter(|d| *d != 0.).unwrap_or(HARM);
-        door.manner = Some(Manner::new(None, None, harm, own & CRUSHER != 0));
+        let mut manner = Manner::new(None, None, harm, own & CRUSHER != 0);
+        // The game reads it as a whole number, of seconds, and a team goes by its first door's.
+        manner.delay = key(mates[0], "delay").map_or(0., |d| d.split('.').next().and_then(|d| d.parse::<u32>().ok()).unwrap_or(0) as f32);
+        door.manner = Some(manner);
     }
     volumes(movers, &doors.iter().map(|d| (d.0, flags(d.2))).collect::<Vec<_>>());
 }
@@ -213,6 +233,53 @@ mod tests {
         // One that wants a clearance stays shut and says so.
         let d = &set_up(vec![door("*0", &[("spawnflags", "32")])]).doors[0];
         assert!(d.locked && d.noise.as_deref() == Some(DENIED));
+    }
+
+    /// TC-13 (R-EF-004.C19): a door goes by the bounds the map gives its model, a unit wider each
+    /// way as the engine holds them, less its `lip`: a lift of which only the floor is solid still
+    /// goes all the way.
+    #[test]
+    fn a_door_slides_by_its_models_bounds_not_its_solid_brushes() {
+        let lift = |more: &[(&str, &str)]| {
+            let mut map = Bsp::two_boxes();
+            // A car 240 tall of which only the lowest 96 are solid.
+            map.models[1].max.z = 240.;
+            let mut e = door("*1", &[("angle", "-2"), ("targetname", "lift")]);
+            e.extend(entity(more));
+            map.entities = vec![e];
+            let mut movers = Movers::load(&map).unwrap();
+            apply(&map, &mut movers, &Sets::default());
+            movers.doors.remove(0)
+        };
+        assert_eq!(lift(&[]).travel, 234.);
+        assert_eq!(lift(&[("lip", "0")]).travel, 242.);
+        let back = lift(&[("lip", "300")]);
+        assert_eq!((back.direction, back.travel), (Vec3::Z, 58.));
+        let open = lift(&[("spawnflags", "1")]);
+        assert_eq!(open.offset(), -Vec3::Z * 234.);
+    }
+
+    /// TC-13 (R-EF-004.C20): a lift is the floor of whoever stands on it, and takes them along.
+    #[test]
+    fn a_lift_is_the_floor_of_whoever_stands_on_it() {
+        let mut map = Bsp::two_boxes();
+        map.entities = vec![door("*1", &[("angle", "-2"), ("targetname", "lift")])];
+        let mut movers = Movers::load(&map).unwrap();
+        apply(&map, &mut movers, &Sets::default());
+        let lift = &movers.doors[0];
+        assert!(lift.carries);
+        let top = vec3((lift.min.x + lift.max.x) * 0.5, (lift.min.y + lift.max.y) * 0.5, lift.max.z);
+        assert!(lift.under(top + Vec3::Z * 0.03, 15.));
+        assert!(!lift.under(top + Vec3::Z * 20., 15.));
+        assert!(!lift.under(top + Vec3::X * 500., 15.));
+    }
+
+    /// TC-11 (R-EF-004.C17): `delay` is whole seconds, the team's first door's.
+    #[test]
+    fn a_delay_is_the_first_doors_in_whole_seconds() {
+        let delay = |movers: &Movers| movers.doors.iter().map(|d| d.manner.unwrap().delay).collect::<Vec<_>>();
+        assert_eq!(delay(&set_up(vec![door("*0", &[("team", "bay"), ("delay", "2")]), door("*1", &[("team", "bay")])])), [2., 2.]);
+        assert_eq!(delay(&set_up(vec![door("*0", &[("delay", ".5")])])), [0.]);
     }
 
     /// TC-6: a door that starts open stands there shut to the engine, and opening takes it back

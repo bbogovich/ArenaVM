@@ -10,6 +10,7 @@ mod events;
 mod figures;
 mod hand;
 mod hud;
+mod hurry;
 mod input;
 mod level;
 mod menus;
@@ -199,6 +200,7 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         let (body, listener) = game.work_doors(&frame, using);
         game.loop_sounds(&frame, listener);
         game.touch_triggers(body);
+        game.hurry_scene(&frame, &driven, lean);
         game.developer_keys().await;
         game.change_level().await?;
         let shot: Shot = game.shot(&frame, lean, shake);

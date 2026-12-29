@@ -48,6 +48,8 @@ pub struct Door {
     pub fired_shut: bool,
     /// Told to open, by a script or the use key; cleared once it starts.
     pub requested: bool,
+    /// Takes whoever stands on it along, in a game that says so.
+    pub carries: bool,
     /// What a game's own rules for approach and harm add, if it has them.
     pub manner: Option<super::approach::Manner>,
     pub collider: Collider,
@@ -177,7 +179,10 @@ impl Door {
         }
         match self.state {
             State::Closed => {
-                if wanted {
+                if self.manner.as_mut().map_or(wanted, |m| m.ready(dt, wanted)) {
+                    if let Some(manner) = &mut self.manner {
+                        manner.note(super::approach::STARTED);
+                    }
                     self.state = State::Opening;
                     return self.sound_move.as_deref();
                 }
@@ -186,6 +191,9 @@ impl Door {
                 self.position = (self.position + self.speed * dt).min(self.travel);
                 if self.position >= self.travel {
                     self.state = State::Open { remaining: self.wait };
+                    if let Some(manner) = &mut self.manner {
+                        manner.note(super::approach::OPENED);
+                    }
                     return self.sound_stop.as_deref();
                 }
             }
@@ -207,6 +215,9 @@ impl Door {
                 self.position = (self.position - self.speed * dt).max(0.);
                 if self.position <= 0. {
                     self.state = State::Closed;
+                    if let Some(manner) = &mut self.manner {
+                        manner.note(super::approach::SHUT);
+                    }
                     return self.sound_stop.as_deref();
                 }
             }
@@ -274,6 +285,7 @@ impl Movers {
                         fired_shut: flags & DOOR_FIRED_SHUT != 0,
                         noise: None,
                         requested: false,
+                        carries: false,
                         manner: None,
                         collider,
                     });
@@ -302,7 +314,7 @@ impl Movers {
     }
     /// The solid shapes, as they stand now, of the doors that are `solid` (told by model).
     pub fn colliders(&self, solid: impl Fn(usize) -> bool) -> Vec<Collider> {
-        self.doors.iter().filter(|d| solid(d.model)).map(|d| d.collider.translated(d.offset())).collect()
+        self.doors.iter().filter(|d| solid(d.model)).map(Door::shape).collect()
     }
     /// How far an inline model's door has slid; zero for anything that isn't a door.
     pub fn slide(&self, model: usize) -> Vec3 {
@@ -428,7 +440,8 @@ mod tests {
             alone: false,
             fired_shut: false,
             noise: None,
-            requested: false, manner: None,
+            requested: false, carries: false,
+            manner: None,
             collider: Collider::fixture(Vec3::ZERO, Vec3::ONE),
         }
     }

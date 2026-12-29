@@ -13,7 +13,7 @@ type Keys = BTreeMap<String, String>;
 
 pub(super) const BREAKABLE: &str = "misc_model_breakable";
 const BARREL: &str = "object_cargo_barrel1";
-const TURRET: &str = "misc_turret";
+pub(super) const TURRET: &str = "misc_turret";
 
 /// A `misc_model_breakable`'s spawn flags.
 const SOLID: u32 = 1;
@@ -55,6 +55,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
     let class = e.get("classname")?.to_ascii_lowercase();
     let flags = flags(e);
     match class.as_str() {
+        TURRET => Some(super::turrets::fixture(e)),
         BREAKABLE => {
             let (min, max) = sized(e, 16.);
             let by_hand = flags & BY_HAND != 0;
@@ -79,6 +80,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 empties: false,
                 blast,
                 sound: (flags & QUIET == 0).then_some(BREAKS),
+                turret: None,
             };
             (fixture.solid || by_hand || fixture.changes()).then_some(fixture)
         }
@@ -172,17 +174,8 @@ pub(super) fn models(e: &Keys, id: usize) -> Vec<(String, Vec3)> {
             };
             vec![(model, Vec3::ZERO)]
         }
-        // The base, the arm on it and the head on that. That all three look the way the map turns
-        // the turret until it aims is assumed.
-        Some(TURRET) => {
-            let base = vec3(0., 0., -8.);
-            let (names, arm, head) = if flags & 2 != 0 {
-                (["forge/turret", "forge/turret_neck", "forge/turret_head"], vec3(14., 0., 4.), vec3(0., 0., 6.))
-            } else {
-                (["dn/gunturret_base", "dn/gunturret_arm", "dn/gunturret_head"], Vec3::ZERO, vec3(18., 0., 12.))
-            };
-            names.map(|name| format!("models/mapobjects/{name}.md3")).into_iter().zip([base, base + arm, base + arm + head]).collect()
-        }
+        // The base, the arm on it and the head on that.
+        Some(TURRET) => super::turrets::models(e)[..3].iter().map(|name| name.to_string()).zip(super::turrets::stands(e)).collect(),
         _ => Vec::new(),
     }
 }

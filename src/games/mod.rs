@@ -133,6 +133,9 @@ pub struct LevelScripts {
     pub restore: fn(&mut World, &serde_json::Value),
     /// Read every script in the data and say what is in them.
     pub check: fn(&mut Assets) -> anyhow::Result<()>,
+    /// A scene is skipped by running it fast till it gives the camera back: the scripts have no
+    /// thread of their own for that.
+    pub hurries_scenes: bool,
 }
 
 /// Of a game's places for the player, the first with room for a body there or a little above, and

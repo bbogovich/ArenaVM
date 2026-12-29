@@ -13,8 +13,16 @@ impl Game {
     /// Play the sounds and dialogue and do what else the last step asked.
     pub(super) fn handle_events(&mut self) {
         let mut fired_doors = Vec::new();
+        // What is run fast to its end is neither heard nor captioned, not even a line begun before.
+        let hurrying = self.level.world.hurrying;
+        if hurrying && !self.audio.hushed {
+            self.audio.stop_over();
+            self.screen.subtitles.clear();
+        }
+        self.audio.hushed = hurrying;
         for event in std::mem::take(&mut self.level.world.events) {
             match event {
+                Event::Sound(..) | Event::Dialog(..) if hurrying => {}
                 Event::Sound(path, origin) => {
                     // ARENAVM_TRACE_SOUND: print each sound effect as it is played.
                     if self.checks.trace_sound {
