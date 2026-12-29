@@ -70,13 +70,13 @@ pub(super) fn menu_sounds(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, au
 /// The game's main menu, with no level behind it. A save that can't be read is said so on the list,
 /// which stays.
 pub(super) async fn main_menu(
-    ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
+    ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &mut crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
 ) -> MenuChoice {
     crate::background::show_pointer(true);
     ui.stack.clear();
     ui.clear_focus();
     if !ui.push(assets, MAIN_MENU) {
-        return choose_start(assets, &mut ui.settings, maps, None, false).await.map_or(MenuChoice::Quit, MenuChoice::Map);
+        return choose_start(assets, ui, maps, None, false, None).await.map_or(MenuChoice::Quit, MenuChoice::Map);
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
@@ -92,6 +92,7 @@ pub(super) async fn main_menu(
         }
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
         menu_sounds(ui, assets, audio);
+        crate::arena::options::sync(ui, &mut audio.settings);
         if let Some((name, false)) = save_screen(ui, assets, &input) {
             match load_save(maps, &name) {
                 Ok((found, save)) => {
@@ -118,7 +119,7 @@ pub(super) async fn main_menu(
                 "maps" => {
                     // The key or click that asked for it is still down in this frame.
                     next_frame().await;
-                    if let Some(found) = choose_start(assets, &mut ui.settings, maps, None, true).await {
+                    if let Some(found) = choose_start(assets, ui, maps, None, true, Some((&mut *hooks, capture))).await {
                         ui.stack.clear();
                         return MenuChoice::Map(found);
                     }
@@ -134,12 +135,7 @@ pub(super) async fn main_menu(
             ui.stack.pop();
             ui.clear_focus();
         }
-        if let Some(path) = capture.filter(|_| hooks.pressed("capture")) {
-            let path = format!("{}-menu-{:05.1}.png", path.with_extension("").display(), hooks.clock());
-            if let Err(error) = crate::render::save_capture(path.as_ref()) {
-                eprintln!("Capture {path}: {error:#}");
-            }
-        }
+        save_pressed(hooks, capture);
         crate::background::pace(&mut paced);
         next_frame().await;
     }
@@ -147,8 +143,8 @@ pub(super) async fn main_menu(
 
 /// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name. A counted run
 /// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of. The
-/// first `heads` rows are not maps.
-pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>, back: bool) -> Option<usize> {
+/// first `heads` rows are not maps. The rows are in the game's letters where it has some for lists.
+pub(super) async fn choose_map(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>, back: bool, mut script: Script<'_>) -> Option<usize> {
     let mut frames = 0;
     let mut selected = start;
     let mut filter = String::new();
@@ -163,7 +159,13 @@ pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look
         if is_key_pressed(KeyCode::Backspace) {
             filter.pop();
         }
-        if back && is_key_pressed(KeyCode::Escape) {
+        // `ARENAVM_PRESS`'s clock runs on here, for `Escape` and `capture`.
+        let mut escape = is_key_pressed(KeyCode::Escape);
+        if let Some((hooks, _)) = script.as_mut() {
+            hooks.advance(get_frame_time().clamp(0., 0.1));
+            escape |= hooks.pressed("Escape");
+        }
+        if back && escape {
             return None;
         }
         let shown = maps
@@ -189,16 +191,17 @@ pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look
             &format!("Up/Down or wheel, Enter to open, type to filter: {filter}"),
             30., 72., 20., GRAY,
         );
-        let rows = ((screen_height() - 110.) / 24.).max(1.) as i32;
+        let pitch = ui.list_pitch(assets).max(24.);
+        let rows = ((screen_height() - 110.) / pitch).max(1.) as i32;
         let first = (at - rows / 2).clamp(0, (shown.len() as i32 - rows).max(0));
         for (row, &i) in shown.iter().skip(first as usize).take(rows as usize).enumerate() {
-            let y = 104. + row as f32 * 24.;
-            let hit = mouse_position().1 > y - 18. && mouse_position().1 <= y + 6.;
+            let y = 104. + row as f32 * pitch;
+            let hit = mouse_position().1 > y - pitch * 0.75 && mouse_position().1 <= y + pitch * 0.25;
             if hit && is_mouse_button_pressed(MouseButton::Left) {
                 return Some(i);
             }
             let colour = if i == selected { YELLOW } else { LIGHTGRAY };
-            draw_text(&maps[i], 42., y, 22., colour);
+            ui.draw_row(assets, &maps[i], 42., y, colour);
         }
         if is_key_pressed(KeyCode::Enter) && !shown.is_empty() {
             return Some(selected);
@@ -211,7 +214,22 @@ pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look
             println!("At the end: the list of {} maps, no level loaded", maps.len() - heads);
             return None;
         }
+        if let Some((hooks, capture)) = script.as_ref() {
+            save_pressed(hooks, *capture);
+        }
         next_frame().await;
+    }
+}
+
+/// `ARENAVM_PRESS` and `--capture`'s file, for a screen the main menu opens.
+pub(super) type Script<'a> = Option<(&'a mut Presses, Option<&'a std::path::Path>)>;
+
+/// The picture a `capture` press asks for in the main menu, with its time in its name.
+fn save_pressed(hooks: &Presses, capture: Option<&std::path::Path>) {
+    let Some(path) = capture.filter(|_| hooks.pressed("capture")) else { return };
+    let path = format!("{}-menu-{:05.1}.png", path.with_extension("").display(), hooks.clock());
+    if let Err(error) = crate::render::save_capture(path.as_ref()) {
+        eprintln!("Capture {path}: {error:#}");
     }
 }
 
@@ -284,7 +302,7 @@ impl Game {
         self.hands.look.release();
         self.audio.silence();
         self.audio.stop_over();
-        match main_menu(&mut self.ui, &mut self.assets, &self.audio, &self.maps, &mut self.checks.hooks, self.args.capture.as_deref()).await {
+        match main_menu(&mut self.ui, &mut self.assets, &mut self.audio, &self.maps, &mut self.checks.hooks, self.args.capture.as_deref()).await {
             MenuChoice::Quit => return Ok(true),
             MenuChoice::Map(found) => self.travel.pending = Some(found),
             MenuChoice::Load(found, save) => self.enter_save(found, &save).await?,

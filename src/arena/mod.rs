@@ -8,6 +8,7 @@ pub mod gameplay;
 pub mod gltf;
 pub mod models;
 pub mod movers;
+pub mod options;
 pub mod radar;
 pub mod rows;
 pub mod script;

@@ -191,6 +191,7 @@ impl Game {
             self.show_weapon_bar();
         }
         menu_sounds(&mut self.ui, &mut self.assets, &self.audio);
+        crate::arena::options::sync(&mut self.ui, &mut self.audio.settings);
         // The save and load screens: the game's frame, listing what's on this computer.
         if let Some((name, saving)) = save_screen(&mut self.ui, &mut self.assets, &self.hands.input) {
             self.ui.commands.push(format!("{} \"{name}\"", if saving { "ui_save" } else { "ui_load" }));

@@ -58,6 +58,8 @@ pub struct Widget {
     pub server_thread: String,
     /// The setting a checkbox or slider shows and changes, and how.
     pub cvar: String,
+    /// How far the keys or a controller move a slider at a time; nothing for the mouse alone.
+    pub step: f32,
     pub checked_shader: String,
     pub unchecked_shader: String,
     pub checked_command: String,
@@ -332,6 +334,22 @@ struct Font {
     height: f32,
     index: Vec<i32>,
     glyphs: Vec<[f32; 4]>,
+    /// Its glyphs are told apart by character (up to U+00FF), not by the byte of the words as held.
+    by_char: bool,
+}
+
+impl Font {
+    fn codes(&self, text: &str) -> Vec<u8> {
+        if self.by_char {
+            text.chars().map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?')).collect()
+        } else {
+            text.bytes().collect()
+        }
+    }
+    fn has(&self, code: u8) -> bool {
+        let glyph = self.index.get(usize::from(code)).copied().unwrap_or(-1);
+        usize::try_from(glyph).ok().is_some_and(|i| self.glyphs.get(i).is_some_and(|g| g[2] > 0.))
+    }
 }
 
 /// A `.ritualfont`: which glyph each character uses, and where each glyph is on the sheet.
@@ -456,6 +474,8 @@ pub struct Ui {
     files: Option<BTreeMap<String, String>>,
     /// The game's settings (`cvars`) that screens show and change, kept between runs.
     pub settings: Settings,
+    /// What `options` keeps between frames, once a game with such screens is running.
+    pub kept: Option<crate::arena::options::Kept>,
     /// A slider being dragged.
     dragging: Option<usize>,
     /// Models shown in `RenderModel` widgets, by definition path.
@@ -479,6 +499,9 @@ pub struct Settings {
     path: Option<std::path::PathBuf>,
     /// What the game itself sets as it goes, over the saved ones and never saved.
     pub passing: BTreeMap<String, String>,
+    /// Settings kept elsewhere, shown and changed here: whoever keeps them puts them here and takes
+    /// what was changed. Never saved with these.
+    pub shared: BTreeMap<String, String>,
 }
 
 /// ArenaVM's own record of which collectibles `g_secretCount` has counted.
@@ -502,6 +525,7 @@ impl Settings {
         let name = name.to_ascii_lowercase();
         self.passing
             .get(&name)
+            .or_else(|| self.shared.get(&name))
             .or_else(|| self.values.get(&name))
             .cloned()
             .or_else(|| SETTING_DEFAULTS.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()))
@@ -531,6 +555,10 @@ impl Settings {
     }
     pub fn set(&mut self, name: &str, value: &str) {
         let name = name.to_ascii_lowercase();
+        if let Some(kept) = self.shared.get_mut(&name) {
+            value.clone_into(kept);
+            return;
+        }
         if self.values.get(&name).map(String::as_str) == Some(value) {
             return;
         }
@@ -629,7 +657,7 @@ impl Ui {
             let image = crate::texture::decode(assets, &l.picture).ok()?;
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
-            Some(Rc::new(Font { texture, height: l.height, index: l.index, glyphs: l.glyphs }))
+            Some(Rc::new(Font { texture, height: l.height, index: l.index, glyphs: l.glyphs, by_char: true }))
         });
         let font = own.or_else(|| {
             let bytes = assets.read(&format!("fonts/{name}.ritualfont")).ok()?;
@@ -638,7 +666,7 @@ impl Ui {
             let image = crate::texture::decode(assets, &format!("{folder}{name}.dds")).ok()?;
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
-            Some(Rc::new(Font { texture, height, index, glyphs }))
+            Some(Rc::new(Font { texture, height, index, glyphs, by_char: false }))
         });
         self.fonts.insert(name.to_owned(), font.clone());
         font
@@ -818,6 +846,13 @@ impl Ui {
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
         let Some(menu) = self.stack.last().cloned() else { return };
+        // Left and Right on a slider move it instead of leaving it.
+        if let Some(w) = self.focus.and_then(|f| menu.widgets.get(f)).filter(|w| dx != 0. && w.kind == "slider" && w.step > 0.) {
+            let (low, high) = w.range.unwrap_or((0., 1.));
+            let value = (self.settings.number(&w.cvar) + w.step * dx.signum()).clamp(low, high);
+            self.settings.set(&w.cvar, &format!("{value:.2}"));
+            return;
+        }
         let (from, mut others) = buttons(&menu, self.focus, &self.disabled, &self.settings);
         others.retain(|(i, _)| !self.idle(&menu.widgets[*i]));
         // Within a table, a move goes cell to cell, and leaves from its edge.
@@ -989,7 +1024,7 @@ impl Ui {
             return (text.len() as f32 * 8., 16.);
         };
         let mut pen = x;
-        for byte in text.bytes() {
+        for byte in font.codes(text) {
             let glyph = font.index.get(byte as usize).copied().unwrap_or(-1);
             let Some(g) = usize::try_from(glyph).ok().and_then(|i| font.glyphs.get(i)) else {
                 pen += font.height * 0.3 * sx;
@@ -1018,12 +1053,50 @@ impl Ui {
         let (sx, _) = self.page();
         let name = if font.is_empty() { fonts().0 } else { font };
         let Some(font) = self.font(assets, name) else { return text.len() as f32 * 8. };
-        text.bytes()
+        font.codes(text)
+            .into_iter()
             .map(|b| {
                 let glyph = font.index.get(b as usize).copied().unwrap_or(-1);
                 usize::try_from(glyph).ok().and_then(|i| font.glyphs.get(i)).map_or(font.height * 0.3 * sx, |g| g[2] * sx)
             })
             .sum()
+    }
+    /// Whether these letters are there and have every sign of the words.
+    pub(super) fn holds(&mut self, assets: &mut Assets, font: &str, text: &str) -> bool {
+        self.font(assets, font).is_some_and(|f| f.codes(text).into_iter().all(|c| c == b' ' || f.has(c)))
+    }
+    /// A line of one of the screens' lists, in the game's own letters where it has some for lists
+    /// and they hold every sign; else as `draw_line` draws it.
+    pub fn draw_listed(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
+        match self.listed(assets, text) {
+            Some(font) => {
+                let (sx, sy) = self.page();
+                self.draw_text_at(assets, font, text, x * sx, y * sy, colour);
+            }
+            None => self.draw_line(assets, text, x, y, colour),
+        }
+    }
+    /// The font of the running game's lists, if it has one that holds these words.
+    fn listed(&mut self, assets: &mut Assets, text: &str) -> Option<&'static str> {
+        crate::games::active().rules.screens.list_letters.filter(|font| self.holds(assets, font, text))
+    }
+    /// How far apart rows of `draw_row` stand; nothing where they are plain.
+    pub(super) fn list_pitch(&mut self, assets: &mut Assets) -> f32 {
+        let Some(font) = crate::games::active().rules.screens.list_letters else { return 0. };
+        let sy = self.page().1;
+        self.font(assets, font).map_or(0., |f| (f.height + 2.) * sy)
+    }
+    /// A row of a list drawn over the whole window, its foot at `y` in the window's own pixels.
+    pub(super) fn draw_row(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
+        match self.listed(assets, text) {
+            Some(font) => {
+                let top = y - self.list_pitch(assets) * 0.7;
+                self.draw_text_at(assets, font, text, x, top, colour);
+            }
+            None => {
+                draw_text(text, x, y, 22., colour);
+            }
+        }
     }
     pub fn draw_line(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
         let (sx, sy) = self.page();
@@ -1252,6 +1325,10 @@ impl Ui {
         if let Some(index) = pointed.filter(|_| clicked || pressed) {
             self.focus = self.focus.filter(|_| menu.widgets[index].kind == "checkbox");
             self.choose(menu, index);
+            // A slider is dragged by the mouse; a key on it mustn't take it to wherever the pointer is.
+            if !clicked {
+                self.dragging = None;
+            }
         }
     }
     /// A widget chosen with a click or a controller: its commands, its sound, and what it changes.
@@ -1371,6 +1448,10 @@ impl Ui {
         draw_line(x, middle, x + width, middle, 2., Color::new(colour.r, colour.g, colour.b, 0.5));
         let mark = x + width * fraction;
         draw_rectangle(mark - 3., y + 2., 6., height - 4., if inside { colour } else { Color::new(colour.r, colour.g, colour.b, 0.8) });
+        // Where the keys move it, it shows that they are on it.
+        if inside && w.step > 0. {
+            draw_rectangle_lines(x - 6., y, width + 12., height, 2., colour);
+        }
     }
     /// A widget's words, broken at `\n` and wrapped to its width, placed as it asks.
     fn draw_block(&mut self, assets: &mut Assets, w: &Widget, text: &str, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
@@ -1785,6 +1866,27 @@ mod tests {
     fn menu() -> Menu {
         let mut read = |p: &str| (p == "a.inc").then(|| "resource\nLabel\n{\nname \"Shared\"\nordernumber 1\nplayerstat health\nstatbar horizontal 0 100\nstatbar_shader \"hud/bar\"\n}\n".to_owned());
         parse(SAMPLE, &mut read)
+    }
+
+    /// TC-6 (R-EF-009.C10): Left and Right move a slider by its step, and pressing it doesn't hand
+    /// it to the pointer.
+    #[test]
+    fn the_keys_move_a_stepped_slider() {
+        let mut ui = Ui::default();
+        let slider = Widget { kind: "slider".into(), rect: [100., 100., 100., 16.], cvar: "volume".into(), range: Some((0., 1.)), step: 0.1, ..Widget::default() };
+        ui.put(Menu { name: "sound".into(), widgets: vec![slider], ..Menu::default() });
+        ui.stack.push(ui.menus["sound"].clone().unwrap());
+        ui.settings.shared.insert("volume".into(), "0.50".into());
+        ui.navigate(0., 1.);
+        ui.navigate(1., 0.);
+        assert_eq!(ui.settings.get("volume"), "0.60");
+        for _ in 0..9 {
+            ui.navigate(-1., 0.);
+        }
+        assert_eq!(ui.settings.get("volume"), "0.00");
+        ui.press();
+        ui.work_pressed();
+        assert_eq!((ui.dragging, ui.settings.get("volume").as_str()), (None, "0.00"));
     }
 
     #[test]

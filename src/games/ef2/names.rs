@@ -26,6 +26,8 @@ pub const SCREENS: Screens = Screens {
     failure: Some("missionfailure"),
     choice: Some(["branchdialog", "branchquestion", "branchoption"]),
     loading: Some("loading"),
+    options: false,
+    list_letters: None,
     saves: Some(&SaveScreens {
         load: "loadgame",
         save: "savegame",

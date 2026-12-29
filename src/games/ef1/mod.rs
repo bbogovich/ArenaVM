@@ -7,6 +7,7 @@ mod by_skill;
 mod leaders;
 pub mod characters;
 pub mod controls;
+pub mod credits;
 pub mod display;
 pub mod doors;
 pub mod fighting;
@@ -49,7 +50,7 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), arms: Some(&ARMS), level_scripts: Some(&level::SCRIPTS), fixtures: Some(fixtures::fixture), classes: &CLASSES, drawing: &DRAWING, new_game: Some(&skill::NEW_GAME), collision: &COLLISION, start_film: Some("video/eflogo.bik"), built_menus: Some(menus::menu), letters: Some(letters::letters), screens: &SCREENS, eye_beam: Some(&arriving::EYE), ..Rules::NONE };
 
 /// Its menu in play, and its screens of saved games.
-const SCREENS: Screens = Screens { pause_menu: Some(menus::IN_PLAY), saves: Some(&menus::SAVES), ..Screens::NONE };
+const SCREENS: Screens = Screens { pause_menu: Some(menus::IN_PLAY), saves: Some(&menus::SAVES), options: true, list_letters: Some("medium"), ..Screens::NONE };
 
 /// Its ladders are brushes of the map with these contents, not entities (read from the maps:
 /// the shader `common/ladder` and no other has the bit).
