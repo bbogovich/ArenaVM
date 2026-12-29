@@ -1,22 +1,21 @@
 # Elite Force's enemies use the places a map has for a fight (R-EF-008, TC-4): Hirogen in the lower hall.
 # ARENAVM_DRIVE=@scripts/drives/ef/cover.drive, ARENAVM_AIM=1 and ARENAVM_SKILL=0 with Elite Force's data
-# and the map scav3b, about 3,000 frames. The player shoots from one spot; the reports name those on
-# their way to a place, at one or hiding, and no place twice.
+# and the map scav3b, about 3,000 frames. A trigger rouses the Hirogen; the player stands, then shoots
+# from one spot. The reports name those on their way to a place, at one or hiding, and no place twice.
 wait 1
-tp -1232 -560 -56
-face -1232 -200 -40
-wait 1
-report 12
+tp -1456 -800 -56
+go -1456 -720
+wait 2
+report 50
+wait 2
+report 50
+wait 2
+report 50
+wait 2
+report 50
 wary 900
+report 50
+wait 2
+report 50
 wait 3
-report 12
-wait 3
-report 12
-wait 3
-report 12
-wait 4
-report 12
-wait 4
-report 12
-wait 6
-report 12
+report 50

@@ -25,6 +25,14 @@ fn fighter(world: &mut World, at: Vec3) -> usize {
 fn cover(world: &World, id: usize) -> &Cover {
     state(world, id).fight.as_ref().unwrap().cover.as_ref().unwrap()
 }
+/// Goes on until something is so: chance decides when.
+fn until(world: &mut World, solid: &Solid, seconds: f32, so: impl Fn(&World) -> bool) {
+    let end = world.time + seconds;
+    while !so(world) {
+        assert!(world.time < end, "{:?}", world.ents.iter().filter_map(|e| e.figure.as_ref()).filter_map(|f| f.state.fight.as_ref()).map(|f| &f.cover).collect::<Vec<_>>());
+        go(world, solid, 0.05);
+    }
+}
 fn chosen(world: &World, solid: &Solid, id: usize, hide: bool) -> Option<usize> {
     let middle = PLAYER + Vec3::Z * 30.;
     let enemy = Facing { sees: true, middle, head: middle + Vec3::Z * 25., reaches: true, runs: true };
@@ -60,17 +68,18 @@ fn one_badly_hurt_gets_away() {
     let (mut world, solid) = place(PLAYER);
     let id = fighter(&mut world, vec3(200., 0., 24.));
     let behind = point(&mut world, BEHIND, "0");
+    // Not of its own accord.
+    world.ents[id].figure.as_mut().unwrap().state.fight.as_mut().unwrap().cover.as_mut().unwrap().roams = 1.;
     go(&mut world, &solid, 0.3);
     assert_eq!(cover(&world, id).point, None);
     let player = world.player;
     world.hurt_at(id, 70., Some(player), "gun", None);
-    go(&mut world, &solid, 2.);
-    assert_eq!((cover(&world, id).doing, cover(&world, id).point), (Doing::Hides, Some(behind)));
+    until(&mut world, &solid, 5., |w| cover(w, id).doing == Doing::Hides);
+    assert_eq!(cover(&world, id).point, Some(behind));
     assert!(world.ents[id].origin.distance(BEHIND) <= THERE, "{}", world.ents[id].origin);
     world.add_named(Ent { class: "waypoint".into(), origin: vec3(200., 0., 24.), ..Ent::default() });
     // Nobody hides for good: it goes after them again.
-    go(&mut world, &solid, 9.);
-    assert!(world.ents[id].origin.distance(BEHIND) > THERE, "{:?} at {}", cover(&world, id), world.ents[id].origin);
+    until(&mut world, &solid, 30., |w| w.ents[id].origin.distance(BEHIND) > THERE);
 }
 
 /// Of its own accord it goes to a place to shoot from, and shoots from there; with nobody left to
@@ -81,12 +90,10 @@ fn one_shoots_from_a_place_and_leaves_it() {
     let id = fighter(&mut world, vec3(200., 0., 24.));
     let open = point(&mut world, OPEN, "0");
     world.player_health = 1e6;
-    go(&mut world, &solid, 8.);
-    assert_eq!(cover(&world, id).point, Some(open));
-    assert!(world.ents[id].origin.distance(OPEN) <= THERE, "{}", world.ents[id].origin);
+    let there = |w: &World| cover(w, id).point == Some(open) && w.ents[id].origin.distance(OPEN) <= THERE;
+    until(&mut world, &solid, 60., there);
     let before = world.player_health;
-    go(&mut world, &solid, 3.);
-    assert!(world.player_health < before);
+    until(&mut world, &solid, 60., |w| w.player_health < before && there(w));
     world.player_health = 0.;
     go(&mut world, &solid, 0.5);
     assert_eq!((cover(&world, id).point, cover(&world, id).doing), (None, Doing::Fights));
@@ -100,11 +107,14 @@ fn no_two_take_one_place() {
     let points = [point(&mut world, OPEN, "0"), point(&mut world, vec3(300., -150., 24.), "0")];
     world.player_health = 1e6;
     let mut had = 0;
-    for _ in 0..400 {
+    for _ in 0..2000 {
         go(&mut world, &solid, 0.05);
         let own = pair.map(|id| cover(&world, id).point);
         assert!(own[0].is_none() || own[0] != own[1]);
         had += usize::from(own.iter().all(|p| p.is_some_and(|p| points.contains(&p))));
+        if had > 20 {
+            break;
+        }
     }
     assert!(had > 20, "{had}");
     let ways = figures::ways(&world);
@@ -124,7 +134,17 @@ fn one_of_them_hunts() {
     for id in pair {
         world.ents[id].figure.as_mut().unwrap().state.fight.as_mut().unwrap().sight = 100.;
     }
-    go(&mut world, &solid, 4.5);
-    let hunting = pair.iter().filter(|id| cover(&world, **id).doing == Doing::Hunts).count();
-    assert_eq!(hunting, 1);
+    let hunting = |world: &World| pair.iter().filter(|id| cover(world, **id).doing == Doing::Hunts).count();
+    until(&mut world, &solid, 10., |w| hunting(w) > 0);
+    assert_eq!(hunting(&world), 1);
+    go(&mut world, &solid, LOOKS_AGAIN - 0.2);
+    assert_eq!(hunting(&world), 1);
+    // The one that finds no way holds the other up no longer.
+    let (hunter, other) = if cover(&world, pair[0]).doing == Doing::Hunts { (pair[0], pair[1]) } else { (pair[1], pair[0]) };
+    let held = |w: &World| friends(w, w.ents[other].origin, state(w, other), w.ents[0].origin).hunting;
+    assert!(held(&world));
+    let its = &mut world.ents[hunter].figure.as_mut().unwrap().state;
+    its.walk = None;
+    its.fight.as_mut().unwrap().cover.as_mut().unwrap().until = 0.;
+    assert!(!held(&world));
 }

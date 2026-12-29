@@ -103,10 +103,12 @@ fn friends(world: &World, here: Vec3, state: &State, enemy: Vec3) -> Friends {
         found.near += 1;
         let toward = (e.origin - here).normalize_or_zero().dot((enemy - here).normalize_or_zero());
         found.before += usize::from(toward > 0.707 && e.origin.distance(enemy) < here.distance(enemy));
-        match other.fight.as_ref().and_then(|f| f.cover.as_ref()).map(|c| c.doing) {
-            Some(Doing::ToHide | Doing::Hides) => found.hiding += 1,
-            Some(Doing::ToShoot) => found.shooting += 1,
-            Some(Doing::Hunts) => found.hunting = true,
+        let Some(cover) = other.fight.as_ref().and_then(|f| f.cover.as_ref()) else { continue };
+        match cover.doing {
+            Doing::ToHide | Doing::Hides => found.hiding += 1,
+            Doing::ToShoot => found.shooting += 1,
+            // One that finds no way there holds nobody up.
+            Doing::Hunts => found.hunting |= other.walk.is_some() || world.time < cover.until,
             _ => {}
         }
     }
@@ -239,7 +241,7 @@ pub(super) fn step(world: &World, solid: Option<&Solid>, id: usize, state: &mut 
         return true;
     }
     cover.leave();
-    cover.doing = Doing::Hunts;
+    (cover.doing, cover.until) = (Doing::Hunts, now + LOOKS_AGAIN);
     false
 }
 
