@@ -24,6 +24,7 @@ mod commands;
 mod keys;
 pub mod lang;
 pub mod vm;
+pub mod weapon_bar;
 pub mod vehicle;
 pub mod weather;
 pub mod pushes;

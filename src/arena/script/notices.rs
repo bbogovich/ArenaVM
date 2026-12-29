@@ -70,6 +70,10 @@ pub struct State {
     pub objective_sign: bool,
     /// Their words are wanted: from when they are first seen, `None` until then.
     pub objective_words: Option<Option<f32>>,
+    /// When the player last changed weapon, while the selection bar shows it, and whether the
+    /// change is still to be heard; and the bar's list of weapons, once read.
+    pub bar: Option<(f32, bool)>,
+    pub bar_list: Option<std::rc::Rc<Vec<super::weapon_bar::Group>>>,
 }
 
 impl State {

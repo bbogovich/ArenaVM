@@ -187,6 +187,9 @@ impl Game {
         } else {
             self.ui.draw(&mut self.assets, &stats);
         }
+        if !in_scene && !self.ui.open() && !self.flying {
+            self.show_weapon_bar();
+        }
         menu_sounds(&mut self.ui, &mut self.assets, &self.audio);
         // The save and load screens: the game's frame, listing what's on this computer.
         if let Some((name, saving)) = save_screen(&mut self.ui, &mut self.assets, &self.hands.input) {

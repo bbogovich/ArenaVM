@@ -3,6 +3,7 @@
 pub mod adapt;
 pub mod controls;
 pub mod display;
+mod inventory;
 mod menus;
 pub mod names;
 use super::{Bleeding, GameId, Profile, Rules, QUAKE3_LANDING};
