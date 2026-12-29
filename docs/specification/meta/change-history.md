@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.10 | 2026-12-29 | `HOME` | Elite Force's placed models are solid, break and are used; turrets and cargo barrels are drawn (#50) |
 | 0.10.9 | 2026-12-29 | `HOME` | Elite Force's scripted cameras go along tracks, keep their distance and fly recorded flights (#56) |
 | 0.10.8 | 2026-12-28 | `HOME` | Elite Force: weapons, items, stations and the game's own health, armour and ammunition display (#43) |
 | 0.10.7 | 2026-12-28 | `HOME` | Elite Force II's radar and identification frame, as built (#47) |
