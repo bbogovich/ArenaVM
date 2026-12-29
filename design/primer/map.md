@@ -18,6 +18,7 @@ SCR-EF2-01 | screens | active | 0.0.1 r0 | - | Additions to the Controls screen
 SCR-EF2-02 | screens | active | 0.0.1 r0 | - | Additions to the Game Options screen
 SCR-EF2-03 | screens | active | 0.1.3 r2 | - | Saved games on the load and save screens
 SCR-EF2-04 | screens | active | 0.1.10 r4 | - | ArenaVM's marks over the game in play
+SCR-EF2-05 | screens | active | 0.1.11 r0 | - | The warning that someone takes aim at the player
 SCR-GEN-01 | screens | active | 0.1.9 r1 | - | List of maps
 SCR-GEN-02 | screens | active | 0.0.1 r0 | - | Map view and developer line
 SCR-GEN-03 | screens | active | 0.0.1 r0 | - | State of play overlay

@@ -283,6 +283,40 @@ VStack(spacing: 14) {
 - entry: playing a level
 - Tab or Back held → E2; released → gone
 
+### SCR-EF2-05 The warning that someone takes aim at the player { #scr-ef2-05 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.** The screen is the game's own; ArenaVM shows it over the view of play. Elite Force II only.
+
+**Mockup.**
+
+```mockitdown
+// The warning that someone takes aim at the player
+VStack {
+  Spacer()
+  Image(systemName: "scope").foregroundStyle(.red).id("E1")
+  Spacer()
+}
+.padding(40)
+```
+
+**States.**
+
+- nobody takes aim: not shown
+- an enemy takes aim at the player (`SnipeEnemy`), or a script says one does (`setenemytargeted`): shown until the shot, until it gives the aim up, or a script takes it down
+- scene or a menu open: not drawn
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| targeted mark | the game's targeted screen (`targeted.urc`) | its mark in the middle of the view, moving round and round, while an enemy takes aim at the player |
+
+**Entry and exit.**
+
+- entry: playing a level
+
 ### SCR-EF-01 The display in play { #scr-ef-01 }
 
 **Kind:** — · **Use cases:** — · **Status:** draft
