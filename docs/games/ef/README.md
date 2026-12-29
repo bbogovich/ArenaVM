@@ -298,6 +298,8 @@ without running it, and from its maps):
   seconds after the last, `delay` seconds late; on whoever set it off with spawn flag 1.
 - `trigger_multiple` and `trigger_once`: flag 4 needs the use key; flag 128 is off until a `target_activate` (**assumed**).
 - `func_usable` comes and goes when used, unless flag 8 keeps it; flag 1 starts it gone.
+- `func_stasis_door`, `func_plat`, `func_train`, `func_timer`, `func_bobbing`, `func_rotating` and `func_pendulum` go by their keys
+  (`src/games/ef1/level/going.rs`), until a script moves one: then it is the script's.
 - `target_level_change` goes to `mapname`, at the start named `target`.
 - Spawn flags 256, 512 and 1024 leave an entity out on easy, medium and hard. Medium is **assumed** throughout.
 
