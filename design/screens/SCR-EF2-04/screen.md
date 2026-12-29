@@ -3,19 +3,19 @@ id: SCR-EF2-04
 title: ArenaVM's marks over the game in play
 status: active
 version: pending
-rev: 1
+rev: 2
 maturity: draft
 area: EF2
 serves: [F-EF2-1, F-EF2-2]
 reverse_engineered: true
-hash: 7627e33c56ee
+hash: 15a7b4340638
 pins: [definition@0.6.1]
 ---
 
 E1: notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)", or where a debug dump went
 E2: objectives | the level's shown objectives | while Tab is held: the view darkened, "Objectives", a row each, "[done]" in green or "[failed]" in red before those that are
 E3: caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays
-E4: identification frame | the player looks at a thing the game's database shows one for | the game's frame stretched round the thing, in its kind's colour, fading in and out; with the tricorder in hand its description beside it, typed out, longer while fire is held
+E4: identification frame | the player looks at a thing the game's database shows one for | the game's frame stretched round the thing, in its kind's colour, fading in and out; its description beside it, typed out, longer while the tricorder's fire is held
 E5: hold bar | progress of a puzzle solved by holding | a blue bar below the centre
 E6: crosshair | a weapon is out and no menu is open | four short white lines at the centre
 E7: hit flash | the player is hurt | the view tinted red for a moment

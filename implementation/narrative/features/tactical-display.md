@@ -13,8 +13,8 @@ training levels tell the player about both.
   characters by their model's archetype, placed things by their own or their definition's (a wall terminal's).
   A thing a script gave the `missionobjective` command shows as an objective at any distance: a gold ring, or an arrow beyond the radar.
 - **Frame.** The first thing with an archetype along the view, before a wall, within 1200 units: always for kinds with
-  `AlwaysShowReticle`, for the others with a scanner in hand. With a scanner its description is typed out beside it; holding
-  fire tells more.
+  `AlwaysShowReticle`, for the others with a scanner in hand. Its description is typed out beside it; holding
+  the scanner's fire tells more.
 
 Before, `missionobjective`, `radardescription` and `ui_radarmode` did nothing, and the scan's text stood at a fixed place.
 
