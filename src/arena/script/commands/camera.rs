@@ -38,8 +38,10 @@ pub(super) fn global(binding: &mut Binding, name: &str, args: &[Value]) -> Optio
         }
         "cam_fadeout" | "cam_fadein" => {
             let colour = vec3(float(args.get(1)), float(args.get(2)), float(args.get(3)));
-            let current = world.fade().map_or(if name == "cam_fadein" { 1. } else { 0. }, |f| f.0);
-            let to = if name == "cam_fadeout" { 1. } else { 0. };
+            // How strong the colour is at its full: the fifth argument.
+            let strength = args.get(4).map_or(1., |v| float(Some(v))).clamp(0., 1.);
+            let current = world.fade().map_or(if name == "cam_fadein" { strength } else { 0. }, |f| f.0);
+            let to = if name == "cam_fadeout" { strength } else { 0. };
             world.fade = Some(Fade { from: current, to, start: world.time, time: float(a), colour });
             done
         }
@@ -207,5 +209,43 @@ mod tests {
         assert!((from(&w).truncate() + first.truncate()).length() < 1., "half way round in 4 s: {}", from(&w));
         w.tick(4., Vec3::ZERO, false);
         assert!((from(&w) - first).length() < 1.);
+    }
+
+    /// The fifth argument of a fade is how strong it is at its darkest: lightning is faint.
+    #[test]
+    fn a_fade_goes_to_and_from_its_strength() {
+        let mut assets = crate::assets::Assets::fixture();
+        let mut w = world();
+        let fade = |w: &mut World, assets: &mut crate::assets::Assets, name: &str, strength: Option<f32>| {
+            let mut args = vec![Value::Float(1.), Value::Float(1.), Value::Float(1.), Value::Float(1.)];
+            args.extend(strength.map(Value::Float));
+            Binding { world: w, assets }.command(None, None, name, &args);
+        };
+        // With nothing faded yet, a fade in starts from its strength.
+        fade(&mut w, &mut assets, "cam_fadein", Some(0.2));
+        assert_eq!(w.fade().unwrap().0, 0.2);
+        w.time += 2.;
+        assert_eq!(w.fade().unwrap().0, 0.);
+        fade(&mut w, &mut assets, "cam_fadeout", Some(0.2));
+        w.time += 0.5;
+        assert!((w.fade().unwrap().0 - 0.1).abs() < 0.001);
+        let save = crate::arena::script::savestate::capture(&w, None, "secret1", Vec3::ZERO, 0., 0., vec![]);
+        let mut loaded = world();
+        crate::arena::script::savestate::apply(&save, &mut loaded, None, &mut assets);
+        loaded.time += 1.;
+        assert_eq!(loaded.fade().unwrap().0, 0.2);
+        w.time += 1.;
+        assert_eq!(w.fade().unwrap().0, 0.2);
+        fade(&mut w, &mut assets, "cam_fadein", Some(0.2));
+        assert_eq!(w.fade().unwrap().0, 0.2);
+        // Without one, a fade is solid, as with a strength of 1.
+        for strength in [Some(1.), None] {
+            let mut w = world();
+            fade(&mut w, &mut assets, "cam_fadein", strength);
+            assert_eq!(w.fade().unwrap().0, 1.);
+            fade(&mut w, &mut assets, "cam_fadeout", strength);
+            w.time += 2.;
+            assert_eq!(w.fade().unwrap().0, 1.);
+        }
     }
 }
