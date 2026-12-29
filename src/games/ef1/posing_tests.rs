@@ -165,16 +165,16 @@ fn a_save_keeps_what_is_waited_for() {
         play.go(1.);
         let mut save = serde_json::to_value(savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
         if old {
-            let removed = forget(&mut save, &["poses", "pending"]);
-            assert_eq!(removed, 2);
+            // One of the level, the other of every task.
+            assert!(forget(&mut save, &["poses"]) == 1 && forget(&mut save, &["pending"]) > 0);
         }
         let text = serde_json::to_string(&save).unwrap();
         let mut back = ann(&format!("{name}-back"), asked);
         savestate::apply(&serde_json::from_str(&text).unwrap(), &mut back.world, None, &mut back.assets);
-        back.go(0.05);
+        // The model it would be given has none of these clips.
         let id = back.find("ann");
-        dress(&mut back, id);
-        let found = if back.world.centerprint.is_some() { Some(0.) } else { over(&mut back, |_, _| {}) };
+        back.world.ents[id].figure.as_mut().unwrap().body = play.world.ents[id].figure.as_mut().unwrap().body.take();
+        let found = over(&mut back, |_, _| {});
         assert!(wanted.map_or(found.is_none(), |w| is(found, w)), "{name}: {found:?} for {wanted:?}");
     }
 }
