@@ -38,9 +38,7 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize, s
     level.kept.spawned.insert(id);
     level.cast.skill = skill::of(world);
     let Some(state) = level.cast.state(assets, kind, &class, flags, number(world, id, "health"), roll()) else { return };
-    if shown && flags & UNANNOUNCED == 0 {
-        arriving::arrive(world, &state.team, world.ents[id].origin);
-    }
+    let team = state.team.clone();
     let mut figure = Figure::new(state);
     figure.body = Some(level.cast.body(assets, &figure.state));
     let turned = facing(world, id);
@@ -48,6 +46,9 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize, s
     let e = &mut world.ents[id];
     e.solid = flags & NOT_SOLID == 0;
     e.figure = Some(figure);
+    if shown && flags & UNANNOUNCED == 0 {
+        arriving::arrive(world, id, &team);
+    }
 }
 
 /// Before the level begins: those who are there from the start.

@@ -23,6 +23,9 @@ pub struct Uses {
     /// Those with flag 8 that have been used, which the player may use from then on.
     used: BTreeSet<usize>,
     health: BTreeMap<usize, f32>,
+    /// The characters just used by hand, for the level to answer.
+    #[serde(skip)]
+    pub hailed: Vec<usize>,
 }
 
 fn number(world: &World, id: usize, key: &str) -> f32 {
@@ -72,7 +75,11 @@ impl Uses {
     pub fn tick(&mut self, world: &mut World) {
         if std::mem::take(&mut world.stage.pressed) {
             if let Some(id) = self.by_hand(world) {
-                world.set_off_by(id, world.player);
+                if world.ents[id].figure.is_some() {
+                    self.hailed.push(id);
+                } else {
+                    world.set_off_by(id, world.player);
+                }
             }
         }
         self.struck(world);

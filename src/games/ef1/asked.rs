@@ -2,10 +2,8 @@
 //! read without running it).
 //!
 //! The use key: the player's hand reaches 64 units along the view, and what it meets first
-//! answers. A character answers with its `usescript` only while it lives and a script has made it
-//! the player's to use (`SET_PLAYER_USABLE`); spawning gives none that. The original has one of the
-//! player's side say a line first and runs the script half a second later; here the script runs at
-//! once, and those who aren't usable say nothing.
+//! answers. A character does only while it lives and a script has made it the player's to use
+//! (`SET_PLAYER_USABLE`); spawning gives none that. How it answers is in `level/greeting.rs`.
 use crate::arena::script::arsenal::ray_box;
 use crate::arena::script::figures;
 use crate::arena::script::world::World;
@@ -20,7 +18,7 @@ pub fn by_hand(world: &World, eye: Vec3, reach: Vec3) -> Option<(usize, f32)> {
     let along = reach - eye;
     let met = |id: usize| {
         let e = &world.ents[id];
-        if e.removed || e.hidden || e.key(USABLE) != Some("1") || e.key("usescript").is_none_or(|s| s.trim().is_empty() || s.trim().eq_ignore_ascii_case("null")) {
+        if e.removed || e.hidden || e.key(USABLE) != Some("1") {
             return None;
         }
         let (low, high) = figures::target(e)?;

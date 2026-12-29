@@ -19,7 +19,8 @@ fn use_from(play: &mut Play, at: Vec3) -> Option<String> {
     play.world.arsenal.forward = Vec3::X;
     play.go(0.05);
     play.world.stage.pressed = true;
-    play.go(0.2);
+    // He says a line first, and is heeded again a second after it.
+    play.go(1.1);
     said(play)
 }
 

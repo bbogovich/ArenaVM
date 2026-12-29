@@ -172,6 +172,9 @@ pub struct State {
     /// How hard a script pushes it forwards, of 127; back when negative.
     #[serde(default)]
     pub drive: f32,
+    /// Its eye gives off the beam its game has for that.
+    #[serde(default)]
+    pub beam: bool,
 }
 impl State {
     /// Go somewhere, by way of the map's points if it isn't straight ahead.

@@ -27,6 +27,7 @@ mod camera;
 mod films;
 mod flight;
 mod going;
+mod greeting;
 mod mission;
 #[cfg(test)]
 mod skipping;
@@ -100,6 +101,11 @@ struct Kept {
     /// The animations scripts wait for.
     #[serde(default)]
     poses: super::posing::Poses,
+    /// Until when each is speaking, and until when one the player has just spoken to minds no other press.
+    #[serde(default)]
+    voices: BTreeMap<usize, f32>,
+    #[serde(default)]
+    hailed: BTreeMap<usize, f32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -114,6 +120,10 @@ enum Later {
     Character(usize),
     /// One that waits to be unseen looks again.
     Unseen(usize),
+    /// One the player spoke to answers.
+    Answer(usize),
+    /// One that has left in a beam is no more.
+    Gone(usize),
 }
 
 #[derive(Default)]
@@ -339,7 +349,12 @@ impl Scene<'_> {
                 Later::Halt(id) => self.halt(id),
                 Later::Character(id) => self.bring(machine, id),
                 Later::Unseen(id) => self.look_again(machine, id),
+                Later::Answer(id) => self.answer(id),
+                Later::Gone(id) => self.be_gone(id),
             }
+        }
+        for id in std::mem::take(&mut self.level.kept.uses.hailed) {
+            self.hail(id);
         }
         self.look_after(machine);
         self.go_on(dt);
@@ -793,6 +808,13 @@ impl Scene<'_> {
                 };
                 self.world.ents[me].put_key(&name, &text);
             }
+            // One yet to come has nothing to show.
+            "SET_EVENT" if self.to_come(me) => {}
+            "SET_EVENT" => match super::arriving::event(self.world, me, &text) {
+                Some(Some(after)) => self.level.kept.later.push((now + after, Later::Gone(me))),
+                Some(None) => {}
+                None => self.wrong(me, format!("no event {text}")),
+            },
             // The squad's members follow as soon as they join it.
             "SET_CREATEFORMATION" => {}
             _ if mission::takes(key) => self.mission(me, key, &text),
@@ -820,6 +842,12 @@ impl Scene<'_> {
         self.world.ents[id].origin + Vec3::Z * up
     }
 
+    fn be_gone(&mut self, id: usize) {
+        self.world.ents[id].removed = true;
+        self.world.loops.remove(&id);
+        self.world.collision_dirty = true;
+    }
+
     /// Nobody plays while a scene does, or while held.
     fn hold(&mut self) {
         self.world.frozen = self.level.kept.locked || self.level.kept.camera.on;
@@ -837,7 +865,11 @@ impl Scene<'_> {
         let origin = self.place(me);
         self.world.say_sound(path, origin, voice);
         // Only a voice is waited for: the rest is over as it begins.
-        self.world.time + if voice { sound_length(&bytes).unwrap_or(0.) } else { 0. }
+        let over = self.world.time + if voice { sound_length(&bytes).unwrap_or(0.) } else { 0. };
+        if voice {
+            self.level.kept.voices.insert(me, over);
+        }
+        over
     }
 }
 
@@ -927,9 +959,7 @@ impl Host for Scene<'_> {
             }
             Act::Remove(name) => {
                 if let Some(id) = self.find(&name, me).filter(|&id| id != self.world.player) {
-                    self.world.ents[id].removed = true;
-                    self.world.loops.remove(&id);
-                    self.world.collision_dirty = true;
+                    self.be_gone(id);
                 }
             }
             Act::Camera(shot, words) => return self.camera(me, shot, &words),
@@ -969,6 +999,9 @@ mod going_tests;
 #[cfg(test)]
 #[path = "asked_tests.rs"]
 mod asked_tests;
+#[cfg(test)]
+#[path = "beams_tests.rs"]
+mod beams_tests;
 #[cfg(test)]
 #[path = "posing_tests.rs"]
 mod posing_tests;

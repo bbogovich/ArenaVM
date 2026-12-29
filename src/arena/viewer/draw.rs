@@ -123,6 +123,8 @@ impl Game {
         for shot in &self.level.world.flying {
             crate::arena::script::shot_look::draw(shot.round.look, shot.at, shot.velocity, &mut effects);
         }
+        let solid = &self.level.scene.world;
+        crate::arena::script::fx::beaming::eyes(&self.level.world, |from, to| solid.shot_sweep(from, to, Vec3::ZERO).fraction, &mut effects);
         self.level.scene.draw_effects(&mut self.assets, eye, facing, self.time, &effects);
         // Transparent surfaces queue up during the pass and are drawn, sorted, here.
         crate::render_fx::finish();
