@@ -396,6 +396,7 @@ VStack(spacing: 14) {
 Shown by the first Elite Force between its list of maps and the level: the skill decides which of a map's entities are there.
 The names are the game's; which of them goes with which of the three skills is read from their order (assumed).
 The game's own menu also offers "EASY, FOR CADETS", the first skill with more health; it is not offered here.
+From the game's main menu the skill is chosen on the menu's own skill page (SCR-EF-04 S3), and this screen is the one the list of maps shows.
 
 **Mockup.**
 
@@ -471,6 +472,145 @@ scenes. A film that can't be read is not shown, and the game goes on.
 - entry: a level's script plays a film, or the game starts (before its menu or list of maps)
 - the film's end → the level goes on where it stood; after the start film, the menu or list of maps
 - Escape or the controller's Start, once 1.2 seconds have passed → the same, at once
+
+### SCR-EF-04 The main menu { #scr-ef-04 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.**
+
+The first Elite Force's own main menu, after its start film and in play, drawn on a 640 by 480 page from the game's pictures, letters and button texts.
+The places, sizes and colours of the buttons and the frame are read from `efuix86.dll`, not run. Where the title stands is assumed.
+Left out, as ArenaVM can't do them: VOYAGER CREW, CREDITS, VIRTUAL VOYAGER, MODS and Holomatch, and the map's clickable places.
+The pictures are not reproduced here: the mockup shows where they go.
+
+**Mockup.**
+
+```mockitdown
+// The main menu, 640 by 480
+ZStack(alignment: .topLeading) {
+  Color.black.frame(width: 640, height: 480)
+  Text("ELITE FORCE : MAIN MENU").font(.title).foregroundStyle(.orange).offset(x: 240, y: 20).id("E1")
+  Group {
+    Text("NEW GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 62)
+    Text("LOAD GAME").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 86)
+    Text("CONFIGURE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 109)
+    Text("EXIT PROGRAM").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 109)
+  }.id("E2")
+  Text("MAP LIST").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 86).id("E5")
+  Rectangle().fill(.orange).frame(width: 47, height: 186).offset(x: 30, y: 203).id("E3")
+  RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.31, green: 0.27, blue: 0.38), lineWidth: 16).frame(width: 366, height: 208).offset(x: 104, y: 192)
+  Text("map of the galaxy").foregroundStyle(.secondary).frame(width: 256, height: 208).border(.gray).offset(x: 168, y: 192).id("E4")
+}
+```
+
+**States.**
+
+- main: NEW GAME, LOAD GAME, CONFIGURE, EXIT PROGRAM, MAP LIST
+- in play: RESUME GAME, SAVE GAME, LOAD GAME, CONFIGURE, MAIN MENU, QUIT GAME, over the stopped level
+- skill: the game's three skill names as buttons, each with its note under it, and BACK
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| title | fixed | the game's own "ELITE FORCE : MAIN MENU" lettering, big, at the top right |
+| buttons | titles from the game's button texts | the game's own bar with its round end, black small letters; the one under the pointer or the controller's mark is lit |
+| frame | the game's own corner and edge pictures | an orange bar at the left, a bracket in violet, red and orange around the map |
+| map | the game's picture of the galaxy | 256 by 256 inside the bracket |
+| map list button | fixed, "MAP LIST", ArenaVM's own | opens the list of maps (SCR-GEN-01), for testing |
+
+**Entry and exit.**
+
+- entry: the start film's end, or MAIN MENU in play (S1); Escape or the controller's Start in play (S2)
+- NEW GAME → S3; a skill there → the campaign's first level on that skill
+- LOAD GAME, SAVE GAME, CONFIGURE → SCR-EF-05
+- RESUME GAME, or Escape or Start in S2 → the level goes on
+- MAIN MENU → S1; EXIT PROGRAM and QUIT GAME → the program ends
+- Escape, or the controller's B, in S3 → back to S1
+
+### SCR-EF-05 Load, save and settings in the menu { #scr-ef-05 }
+
+**Kind:** — · **Use cases:** — · **Status:** stub
+
+**Purpose.** The other pages of the first Elite Force's menu. The original's pages have many more settings; only those ArenaVM obeys are offered. Where these pages put things is assumed, apart from the buttons, which are the main menu's.
+
+**Mockup.**
+
+```mockitdown
+// Load game, and settings, 640 by 480 each
+VStack(spacing: 16) {
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("LOAD GAME").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20).id("E1")
+    VStack(alignment: .leading, spacing: 4) {
+      Text("save002").foregroundStyle(.yellow)
+      Text("save001").foregroundStyle(.white)
+      Text("quick").foregroundStyle(.white)
+    }.offset(x: 60, y: 110).id("E2")
+    Group {
+      Text("LOAD").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 430)
+      Text("DELETE").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 305, y: 430)
+      Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+    }.id("E3")
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CONFIGURE").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20)
+    VStack(alignment: .leading, spacing: 10) {
+      Text("INVERT MOUSE  [ ]")
+      Text("ALWAYS RUN  [x]")
+      Text("MOUSE SPEED  ----o-----")
+      Text("CONTROLS")
+    }.foregroundStyle(.white).offset(x: 200, y: 140).id("E4")
+      Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+  // Delete, then the keys (movement; the weapons page is the same with its own rows)
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("DELETE SAVED GAME?").foregroundStyle(.orange).offset(x: 240, y: 200)
+    Text("YES").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 300)
+    Text("NO").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 381, y: 300)
+  }
+  ZStack(alignment: .topLeading) {
+    Color.black.frame(width: 640, height: 480)
+    Text("CONTROLS").font(.title).foregroundStyle(.orange).offset(x: 440, y: 20)
+    VStack(alignment: .leading, spacing: 2) {
+      Text("COMMAND    PRIMARY    ALTERNATE    CONTROLLER")
+      Text("FORWARD    W    UP    PAD LS UP")
+      Text("JUMP    SPACE    ---    PAD A")
+    }.font(.caption).foregroundStyle(.yellow).offset(x: 60, y: 80).id("E5")
+    Text("WEAPONS").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 129, y: 430).id("E6")
+    Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.65, green: 0.56, blue: 0.78))).offset(x: 481, y: 430)
+  }
+}
+```
+
+**States.**
+
+- load: the saves, LOAD, DELETE, BACK; "No saved games" when there are none
+- save: a new save offered first, SAVE, DELETE, BACK
+- delete: DELETE SAVED GAME?, the save's name, then YES and NO
+- settings: E4 and BACK
+- controls, movement: E5, E6 and BACK
+- controls, weapons: E5, E6 and BACK
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| title | the menu's page | the game's own words for it, big, at the top |
+| saved games | the saves on disk, newest first | the list ArenaVM draws on every game's screens of saves (SCR-EF2-03) |
+| buttons | LOAD or SAVE, DELETE, BACK; YES and NO when deleting | as on SCR-EF-04 |
+| settings | INVERT MOUSE, ALWAYS RUN, MOUSE SPEED and CONTROLS | a mark box, a mark box, a bar to drag, a button |
+| keys | the game's commands with their keys and controller inputs | a table in the game's small font, one page of movement and one of weapons; a row picked waits for a key, Escape cancels; the names are ArenaVM's English |
+| page button | to the other page of keys | reads WEAPONS on movement, MOVEMENT on weapons |
+
+**Entry and exit.**
+
+- entry: LOAD GAME, SAVE GAME or CONFIGURE on SCR-EF-04
+- Enter, a double click or LOAD or SAVE → the save is loaded, or written
+- BACK, Escape or the controller's B → the page before
 
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 

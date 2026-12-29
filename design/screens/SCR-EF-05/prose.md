@@ -1,0 +1,1 @@
+The other pages of the first Elite Force's menu. The original's pages have many more settings; only those ArenaVM obeys are offered. Where these pages put things is assumed, apart from the buttons, which are the main menu's.

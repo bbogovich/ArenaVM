@@ -13,8 +13,10 @@ FL-GEN-03 | flows | active | 0.0.1 r0 | - | Exploring a map
 FL-GEN-04 | flows | active | 0.0.1 r0 | - | Exporting and checking
 FL-GEN-05 | flows | active | 0.1.0 r0 | - | Setting up a first game
 SCR-EF-01 | screens | active | 0.1.12 r2 | - | The display in play
-SCR-EF-02 | screens | active | 0.1.9 r0 | - | Choose the skill
+SCR-EF-02 | screens | active | 0.1.15 r1 | - | Choose the skill
 SCR-EF-03 | screens | active | 0.1.14 r1 | - | A film
+SCR-EF-04 | screens | active | 0.1.15 r0 | - | The main menu
+SCR-EF-05 | screens | active | 0.1.15 r0 | - | Load, save and settings in the menu
 SCR-EF2-01 | screens | active | 0.0.1 r0 | - | Additions to the Controls screen
 SCR-EF2-02 | screens | active | 0.0.1 r0 | - | Additions to the Game Options screen
 SCR-EF2-03 | screens | active | 0.1.3 r2 | - | Saved games on the load and save screens
