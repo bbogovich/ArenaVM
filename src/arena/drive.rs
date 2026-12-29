@@ -729,7 +729,7 @@ impl Drive {
             let near = |(id, e): (usize, &super::script::world::Ent)| {
                 let gives = station(world, id).filter(|s| s.short)?;
                 let called = self.called.get(&id).is_some_and(|&t| (0. ..30.).contains(&(now - t)));
-                let level = (0. ..110.).contains(&(e.origin.z - feet.z));
+                let level = (-16. ..110.).contains(&(e.origin.z - feet.z));
                 let there = !called && level && !e.removed && !e.hidden && e.origin.truncate().distance(feet.truncate()) < 364.;
                 if !there {
                     return None;
