@@ -68,6 +68,11 @@ Elite Force's weapons have a census of the real tables, which the gate doesn't r
 `scripts/drives/ef/firing-range.drive` fires and restocks in play, and `armoury.drive` beside it
 takes weapons off a rack by touch (R-EF-007, #43).
 
+The level script check also makes every kind of character the maps place, once, from the game's lists, and names
+what is missing (R-EF-006, #42). Unit tests in `src/arena/script/figures.rs`, `src/games/ef1/people.rs` and
+`level.rs` cover standing, walking round a wall, harm, the lists, and characters that are called, sent
+somewhere and saved.
+
 ### Alice's checks and the `alice` stage
 
 `tools/alice_checks.py` holds four lists of Alice checks: quick (83, headless, run with the everyday

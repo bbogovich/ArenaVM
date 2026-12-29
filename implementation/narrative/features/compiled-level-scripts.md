@@ -23,8 +23,8 @@ Items: R-EF-004; A-EF-001.
 4. **What goes off.** With `Rules::level_scripts` declared, `World::fire` only notes what goes off (`World::stage`). `level.rs`
    decides what its class does, and hands movers and plain chains of targets back to the shared code (`fire_plainly`).
    At most 512 things go off in a tick.
-5. **Characters.** `characters::act` is the only way to them. A walk to a place and a pose held for a time count as one second
-   (**assumed**), and everything else as over at once, so no script hangs. A character's lines are heard, and waited for as
+5. **Characters.** `characters::act` is the only way to [them](elite-force-characters.md). A walk lasts until the character is there
+   (`Machine::arrived`); what isn't done yet counts as over at once, so no script hangs. A character's lines are heard, and waited for as
    long as they last.
 6. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once.
 7. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera and what has been set off. A script goes on in
@@ -58,7 +58,7 @@ flowchart LR
 
 - **The queue in between.** Shared code fires targets from many places. Noting them and working them off in one place gives the game its own
   classes without naming them in shared code, and keeps a chain that sets itself off from recursing.
-- **One narrow way to characters.** #42 replaces the body of one function.
+- **One narrow way to characters.** Issue #42 put characters behind it and changed no caller.
 - **`start.rs` still reads the opening scripts.** Where a map opened from the list begins is needed before anything runs, by the walk
   check too, so it stays.
 

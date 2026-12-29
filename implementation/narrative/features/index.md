@@ -25,6 +25,7 @@ against `arenavm` at `7f62fbd` (0.9.7); a commit or version named on a page says
 | Character clips and bodies (player and monster clips, player-clip models, the player inside a character, tilted floors) | 4, 6 | `5e4bff7`, `9c18211`, `cb55b46`, `31d1730` | [character-clips](character-clips.md) |
 | Pickups | 7 | 0.8.0, `ff7879c` | [pickups](pickups.md) |
 | Elite Force's weapons, items and display | 9 | issue #43 | [elite-force-weapons](elite-force-weapons.md) |
+| Elite Force's characters | 9 | issue #42 | [elite-force-characters](elite-force-characters.md) |
 | Dispensers (health, armour and ammunition terminals) | 7 | 0.8.4, `e26a6f3` | [dispensers](dispensers.md) |
 | Lifts and riders | 7 | 0.8.5, 0.8.6 | [lifts](lifts.md) |
 | Characters on lifts (riders, call volumes, stepping aside) | 6, 7 | `3947729`, `c8c725d`, `be65fb2`, `bf08712`; riders up to 8 units over a platform since `aa96a4e` | [characters-on-lifts](characters-on-lifts.md) |
