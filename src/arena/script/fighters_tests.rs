@@ -220,7 +220,7 @@ fn harm_heeds_what_the_scripts_say() {
 fn a_weapon_stops_working_on_those_who_adapt() {
     let (mut world, _) = place(FAR);
     let player = world.player;
-    let shield = || Fight { shield: Some(Shield { after: 3, sound: String::new() }), ..fight() };
+    let shield = || Fight { shield: Some(Shield { after: 3, never: vec!["clever".into()], ..Default::default() }), ..fight() };
     let two = [(); 2].map(|_| put(&mut world, vec3(-200., -100., 24.), someone("red", "blue", shield())));
     for hit in 0..5 {
         world.hurt_at(two[hit % 2], 10., Some(player), "gun", None);
@@ -229,4 +229,8 @@ fn a_weapon_stops_working_on_those_who_adapt() {
     assert_eq!(world.stage.told.iter().filter(|t| t.1 == Told::Adapted).count(), 1);
     world.hurt_at(two[0], 10., Some(player), "other", None);
     assert_eq!(state(&world, two[0]).health, 80.);
+    for _ in 0..5 {
+        world.hurt_at(two[0], 10., Some(player), "clever", None);
+    }
+    assert_eq!(state(&world, two[0]).health, 30.);
 }

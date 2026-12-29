@@ -84,10 +84,13 @@ pub struct Arm {
 }
 
 /// What takes no more harm from a weapon of the player's that has hit such as it so often.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shield {
     pub after: u32,
     pub sound: String,
+    /// The weapons it never learns.
+    #[serde(default)]
+    pub never: Vec<String>,
 }
 
 /// How one fights.
@@ -629,7 +632,7 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
         if fight.invincible {
             return;
         }
-        if let Some(shield) = fight.shield.as_ref().filter(|_| by_player) {
+        if let Some(shield) = fight.shield.as_ref().filter(|s| by_player && !s.never.iter().any(|m| m == means)) {
             let hits = world.stage.adapted.entry(means.to_owned()).or_default();
             *hits += 1;
             if *hits >= shield.after {

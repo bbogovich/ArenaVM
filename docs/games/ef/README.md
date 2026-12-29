@@ -421,7 +421,8 @@ time. `aggression` (3) of 4 is how often one attacks when it could. No one fires
 What the crew's heavier weapons do in their hands is **assumed**, and so is which clip goes with which weapon.
 
 **The Borg adapt.** After ten hits by one of the player's weapons, on all Borg of the level together, that weapon does
-nothing to them any more. No exception for the infinity modulator was found, so it is no exception here (**assumed**).
+nothing to them any more. The infinity modulator is the exception: every other weapon's shot is counted by one function
+(efgamex86.dll `0x20083ba0`, called with the weapon's number), and the modulator's never calls it.
 Many Borg are told by a script to ignore everyone until one of them is attacked.
 
 **Scripts** of a character run when it is first angered (`angerscript`), attacks (`attackscript`), wakes (`awakescript`), is
