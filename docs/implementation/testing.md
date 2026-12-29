@@ -80,8 +80,11 @@ somewhere and saved.
 ran, how often and when first, and what still waits at the end (issue #104). It takes minutes, so the gate leaves it out:
 `ARENAVM_SURVEY=<BaseEF> ARENAVM_SURVEY_OUT=<file> cargo test --release survey_of_scripts -- --ignored`. `ARENAVM_SURVEY_MAPS` names a few maps,
 `ARENAVM_SURVEY_SEED` changes the random choices, `ARENAVM_SURVEY_APART=<seconds>` (8 by default) spaces the triggers so that a long scene is not cut into by the next, and `ARENAVM_SURVEY_SAVES=<seconds>` saves and loads every so often. Compare
-the union of a few seeds before a change with the same after it. Random choices differ from run to run, and a run with saves loses a few
-commands against one without, so compare like with like. For issue #104, 131 maps and 3 seeds: 39,229 commands before, 39,169 after, and with the
+the union of a few seeds before a change with the same after it. Since issue #107 the random choices of each step are begun anew from the seed and the
+step's number, so one choice more or less changes nothing later, and a run with saves can be compared with one without. `ARENAVM_SURVEY_TWINS=<seconds>`
+plays a copy, saved and read back every so often, beside the level, and writes only what the two do differently: `LOST` and `NEW` commands, and `STATE` for what
+differs in the end. The survey isn't play: it cuts into long scenes, opens no doors, calls no lifts, and lets anyone set off a trigger
+made for one character. For issue #104, 131 maps and 3 seeds: 39,229 commands before, 39,169 after, and with the
 triggers 120 s apart none lost in the four maps whose long scenes had been cut into.
 
 ### Alice's checks and the `alice` stage

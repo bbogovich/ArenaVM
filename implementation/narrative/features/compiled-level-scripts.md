@@ -99,6 +99,12 @@ one only holds it for its wait.
 9. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once. [Films](films.md) are shown.
 10. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera with its track or flight, the things in flight and what has been set off. A script goes on in
    the middle of a wait or a line. A save from before this has none, and its level starts its scripts anew.
+    Since issue #107 it also holds whom each name means (`Kept::names`, in order, as a script means the first who has come), and
+    who waits to come unseen is told the world again (`World::watched`), so that such a one comes once. For a save
+    without names, `names()` works them out from the map, those who have come first.
+11. **Whom a trigger is for.** 37 triggers in 13 maps have an `NPC_targetname`: the character meant to set it off (**assumed**). `names()`
+    leaves it out for classes that begin with `trigger_`. Taken for the trigger's own name, it had scripts send the trigger instead
+    of the character, and the walk was over at once; after a load the character was sent. The player still sets such a trigger off (#111).
 
 ```mermaid
 flowchart LR
@@ -183,6 +189,7 @@ flowchart LR
 | `--map voy14`, walk from 1540 1192 to the quarters doors | `identify` goes off as they start to open |
 | `--map voy16`, stand at 1061 1250, then at 1141 1250 | `cargo2doors` open, then shut, and `sparkies` goes off as they arrive shut |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
+| `src/games/ef1/level/kept_tests.rs` | Pass: what a save in the middle of a script keeps, and whom a name means |
 | `src/games/ef1/posing_tests.rs` | Pass: each rule of what is waited for |
 | The [survey of the scripts](../testing.md#survey-of-elite-forces-scripts), before and after a change | No script stops where it went on before, but `voy1/seven` and `voy2/crew1_working` stay at a hold below 0 that nothing ends, as in the game's program |
 | `--map voy2`, its first scenes, with `ARENAVM_TRACE_SCRIPTS=1` | `garren` starts `BOTH_CONSOLE2` again every 3.3 s, its clip's 33 frames at 10 a second |

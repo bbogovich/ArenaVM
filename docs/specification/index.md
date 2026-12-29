@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.20
+spec_version: 0.11.21
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -309,6 +309,11 @@ game: the clip once through, also one that goes round; a hold set after it in pl
 played; and nothing for a clip the model lacks. Only a task waited for holds a script up, never the setting itself. Assumed: a hold
 of 0 is over at once; a character without its model is waited for a second at most. A script that goes round without ever waiting
 still stops after 256 commands a tick, and its commands are no longer written down one by one until it waits again.
+
+As built (#107), 37 triggers in 13 maps say with `NPC_targetname` which character they are for (assumed from the data). They were
+called so themselves until then, so that a script's walk for the character went to the trigger and was over at once, but to the
+character after a load. Here the player still sets such a trigger off. A saved game holds who bears each name, in order, and who
+waits to come unseen; one without works both out as before.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
@@ -929,6 +934,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
@@ -991,6 +997,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |
 | 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
