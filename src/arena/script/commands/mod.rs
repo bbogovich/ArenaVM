@@ -31,7 +31,7 @@ const LATER: &[&str] = &[
     "immobilize", "health", "gethealth", "pushable",
     "fuzzyengine", "maxdist", "enablepain", "disablepain",
     // Player, weapons, objectives and menus: Phase 7.
-    "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "missionobjective", "loadobjectives",
+    "setobjectiveshow", "setobjectivecomplete", "setobjectivefailed", "loadobjectives",
     "give", "use", "ammo", "viewmode", "playerdeaththread", "sendclientcommand",
     "allowmusicducking", "dontsaveorientation", "spawneffectname",
     "surface", "rendereffects",

@@ -111,6 +111,10 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
             world.ents[id].keys.insert("archetype".into(), text(a));
             done
         }
+        "missionobjective" => {
+            world.ents[id].keys.insert("missionobjective".into(), if float(a) != 0. { "1" } else { "0" }.into());
+            done
+        }
         "hide" => {
             world.ents[id].hidden = true;
             world.collision_dirty = true;

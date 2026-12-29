@@ -12,7 +12,7 @@ pub(super) struct Shot {
     fovy: f32,
     /// The weapon's zoom, a field of view in degrees; 0 when not zoomed.
     pub(super) zoom: f32,
-    view: Camera3D,
+    pub(super) view: Camera3D,
 }
 
 /// The vertical field of view, in radians, that shows `fov` degrees across a screen of this shape.

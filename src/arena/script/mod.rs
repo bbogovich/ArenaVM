@@ -2,6 +2,7 @@
 pub mod adaption;
 pub mod acting;
 pub mod arsenal;
+pub mod display;
 pub mod flare;
 pub mod fx;
 pub mod ground;
