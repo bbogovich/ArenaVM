@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.10.21
-rev: 9
+version: pending
+rev: 10
 page: HOME
 slot: requirements
 order: 70
-hash: fbf3baf2ece6
+hash: d437ff5f5654
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -30,4 +30,7 @@ C15: A door MUST fire its `target` as it starts to open from shut, its `opentarg
 C16: A trigger with a `target2` MUST fire it once nobody has touched it for `speed` seconds, 1 if unset, and do nothing more until then.
 C17: A door with a `delay` MUST wait that many whole seconds, the team's first door's, after it is last called before it opens from shut.
 C18: Skipping a scene shown by a script's camera MUST run it fast and unheard until the camera is given back, leaving the player, characters, movers, objectives and any level change as the unskipped scene would.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one.
+C19: A door MUST slide by the size of its model's bounds as the engine holds them, a unit wider each way, along its direction,
+  less its `lip`, whatever of it is solid; less than nothing takes it the other way.
+C20: A door or lift MUST take along the player who stands on it.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it.
