@@ -61,7 +61,7 @@ fn a_turret_throws_more_and_faster_and_shows_an_explosion() {
     assert!(w.scatter.iter().any(|s| s.speed == 400.) && flashes(&w) > 0);
 }
 
-/// TC-6 (R-EF-003.C9): a brush throws its material's chunks away from whoever broke it, more and
+/// TC-11 (R-EF-003.C9): a brush throws its material's chunks away from whoever broke it, more and
 /// bigger ones the longer it is from corner to corner, and explodes only if it does harm.
 #[test]
 fn a_brush_throws_by_its_material_and_size() {

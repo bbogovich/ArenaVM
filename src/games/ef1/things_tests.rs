@@ -239,7 +239,7 @@ fn a_trigger_fires_its_second_target_once_left_alone() {
     assert!(!play.world.ents[on].hidden);
 }
 
-/// TC-5 (R-EF-003.C9): a brush that breaks goes when its health is spent or something sets it off,
+/// TC-10 (R-EF-003.C9): a brush that breaks goes when its health is spent or something sets it off,
 /// sets its targets off once, and is heard as its material.
 #[test]
 fn a_breakable_brush_breaks_by_hits_and_by_its_name() {

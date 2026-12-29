@@ -1,4 +1,4 @@
-//! TC-1 to TC-4, TC-6 and TC-7 (R-EF-010): turrets, from made-up entities.
+//! TC-1 to TC-4, TC-6 and TC-7 (R-EF-010), TC-12 (R-EF-003): turrets, from made-up entities.
 use super::*;
 use crate::arena::script::fighters::{PLAYER_AGAINST, PLAYER_TEAM, PLAYER_UNSEEN};
 use crate::arena::script::fixtures::Version;
@@ -153,6 +153,7 @@ fn a_save_keeps_it_broken_or_as_it_stood() {
     assert_eq!(again.shots(), 0);
 }
 
+/// TC-12 (R-EF-003.C10): a turret's shot has the images its game names for that weapon.
 #[test]
 fn its_shot_is_drawn_as_the_games_data_names_it() {
     let mut r = room("", vec3(300., 0., -8.));
