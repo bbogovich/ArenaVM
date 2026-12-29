@@ -45,6 +45,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, quads (view-mode screens), impact marks; numbered sound aliases; `event_sound`, one-shot loopsounds for projectiles and explosions (since `6eead51`) |
 | `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
+| `arena::script::fixtures` | `src/arena/script/fixtures.rs` | Placed models with a box that stop the player or shots, break, or change when used, as a game says (`Rules::fixtures`): `Fixture`, `Version`, and what harm and use do ([collision and movement](architecture/collision-movement.md#fixtures), issue #50) |
 | `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
 | `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
 | `arena::script::lights` | `src/arena/script/lights.rs` | Named light groups that scripts switch ([lights](features/lights.md)) |
@@ -61,15 +62,20 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
 | `arena::script::arms` | `src/arena/script/arms.rs` | `Arms`: the functions a game gives for its own weapons, items and display (issue #43) |
 | `arena::viewer::hand` | `src/arena/viewer/hand.rs` | The weapon in the hand, made of rigid parts (issue #43) |
+| `arena::script::figures` | `src/arena/script/figures.rs` | Characters made of rigid parts: standing, turning, walking, harm, and all a saved game keeps of them (issue #42) |
+| `arena::viewer::figures` | `src/arena/viewer/figures.rs` | Draws them (issue #42) |
 | `games::ef1::weapons`, `items`, `hand`, `display` | `src/games/ef1/` | Elite Force's weapons and items from their tables, its stations, the hand and the display ([feature](features/elite-force-weapons.md)) |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
 | `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
 | `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
-| `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; counted until there are any |
+| `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; what isn't done is counted (issues #9, #42) |
+| `games::ef1::people` | `src/games/ef1/people.rs` | Who a map's characters are, from the game's lists: size, health, parts, clips; the census of them ([feature](features/elite-force-characters.md)) |
+| `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |
+| `games::ef1::fixtures` | `src/games/ef1/fixtures.rs` | Which of its maps' models are fixtures, from their flags; the names of their used and broken versions; the models of turrets and cargo barrels, which name none (issues #50, #51) |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
@@ -246,7 +252,7 @@ are from each module's own header comment.
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py`, `tools/test_build_bundle.py` | ArenaVM app builder, and its test with a stand-in engine, run in the gate ([packaging](build/packaging.md)) |
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
-| `tools/build_macos.py`, `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
+| `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
 | `tools/alice/` | Alice's inspection tools, checks, `ghidra/` scripts and level `launchers/` (moved by `bb6d158`) |
 | `.specitout/sdd.json` | Project manifest (VibeItOut prototype) |
 | `ARENAVM.md` | Status, checks, known gaps |

@@ -4,17 +4,39 @@
 
 The first Elite Force's levels are run by compiled scripts (`real_scripts/**/*.ibi`). ArenaVM reads every one
 and runs them as the level is played: tasks, waits, signals, loops, conditions and random choices, on the
-entities they name. Movers, switches, sounds, cameras, fades and the player follow them. Characters don't exist yet
-(#42), so what a script asks of one is counted and said once, and the script goes on. This is another language
+entities they name. Movers, switches, sounds, cameras, fades, the player and
+[characters](elite-force-characters.md) follow them. What isn't done yet is counted and said once, and the script goes on. This is another language
 than Elite Force II's [level scripts](../architecture/level-scripts.md), and shares no interpreter with them.
 
-Items: R-EF-004; A-EF-001.
+Items: R-EF-004; SCR-EF-01; A-EF-001.
+
+## Doors, sounds, triggers and usable brushes
+
+What the maps' keys ask of these, past the scripts, read from the maps and from the game's program without running
+it:
+
+| Thing | What it does |
+|---|---|
+| `func_door` `team` | Doors of one team open and close together, touching or not |
+| `func_door` `soundset` | Its start, move (looped) and stop sounds, from the set of that name in `sound/sound.txt` |
+| A script's `move` on a door | The door glides there over the script's time, with the same sounds. Turning a door is counted as not done; angles of nought, which a move often carries, are no turn |
+| `soundset` on a trigger or the world | The ambience the player hears from then on |
+| `soundset` on a `target_speaker` | Looped, and waves now and then, within the set's radius |
+| `soundgroup` on a `target_speaker` | One of `sounds` files at random, not again within `wait` |
+| Trigger spawn flag 2 | Only for a player who faces the trigger's `angle` |
+| `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do |
+| `target_counter` `target2` | Fired by each count but the last |
+| `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
+
+The five brushes the maps mark for the player's hand (flag 128) name neither a target nor a script, so a press on
+one only holds it for its wait.
 
 ## How
 
 1. **Reading.** `ibi::Script::read` turns a file's blocks into a flat list of commands (`Op`). An unknown command, or members
    that don't fit it, is an error. `--arena-level-script-check` reads every script of the data and counts the commands and the
-   keys `set` is given; the gate runs it.
+   keys `set` is given, and makes every kind of character the maps place; the gate runs it. A script may write a key
+   without its `SET_`, and shorten a few further (`navgoal`, `bState`): `icarus::full_name` gives the one name used from there on.
 2. **Running.** `icarus::Machine` holds the sequencers, one for each entity that has a script, and their
    tasks, signals and variables. It knows no level: it asks a `Host` for names, values and time, and to do an `Act`.
    Everything it keeps can be saved.
@@ -23,11 +45,31 @@ Items: R-EF-004; A-EF-001.
 4. **What goes off.** With `Rules::level_scripts` declared, `World::fire` only notes what goes off (`World::stage`). `level.rs`
    decides what its class does, and hands movers and plain chains of targets back to the shared code (`fire_plainly`).
    At most 512 things go off in a tick.
-5. **Characters.** `characters::act` is the only way to them. A walk to a place and a pose held for a time count as one second
-   (**assumed**), and everything else as over at once, so no script hangs. A character's lines are heard, and waited for as
+5. **Characters.** `characters::act` is the only way to [them](elite-force-characters.md). A walk lasts until the character is there
+   (`Machine::arrived`); what isn't done yet counts as over at once, so no script hangs. A character's lines are heard, and waited for as
    long as they last.
-6. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once.
-7. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera and what has been set off. A script goes on in
+6. **The camera.** `level/camera.rs` keeps where it is, which way it is turned and how wide it sees, and moves it a little each frame:
+    - *Move, pan, zoom* go evenly from one value to the next in the time given. A move takes the camera off its track or flight;
+      a pan ends the following.
+    - *Track* leads it along `path_corner` entities, each naming the next as its target. It heads for its corner little by little
+      (a tenth of a second is the measure), so it rounds the corners, and looks every tenth of a second whether it is within
+      16 units. A track's speed is in units per tenth of a second, a corner's own `speed` in units a second; a corner's `radius`
+      sets the distance. What else a corner names goes off as the camera passes. At the last corner the camera stays.
+    - *Follow* turns it to the middle of a camera group, at once or little by little: at speed *s* it covers a share
+      of *s*/10 of what is left each second (continuously).
+    - *Distance* counts only on a track with a group followed: the camera is put that far from them, and while they move its
+      speed along the track is raised or lowered to keep it so.
+    - *Path* flies it as recorded. If it follows a group, the flight moves it and the group turns it.
+7. **Recorded flights.** `level/flight.rs` reads `real_scripts/<name>.rof`: the letters `ROFF`, the version 1 and the number of steps
+   (a float), then for each step six floats, how far it moves (x, y, z) and turns (pitch, yaw, roll). There are ten steps a second, and
+   it goes evenly between them. `play` flies a thing from where it stands, and the script's task ends with the flight.
+8. **What the player is told.** `level/mission.rs` takes the keys for objectives and tactical notes (their words from
+   `ext_data/objectives.dat` and `tactical.dat`), mission text (`@key` from the level's `extra.pre`, failures from
+   `sp_ingametext.dat`), the music, the delayed script and the slowing of time; also the map's `music`, `target_play_music`,
+   `target_print` and a trigger's `message`. It fills the shared objectives, centred text and time scale, and asks for music with an
+   event the audio takes as a file name. An objective's state also goes into the game's variables, which the level change carries.
+9. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once. Films are Bink, which has no decoder.
+10. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera with its track or flight, the things in flight and what has been set off. A script goes on in
    the middle of a wait or a line. A save from before this has none, and its level starts its scripts anew.
 
 ```mermaid
@@ -49,8 +91,16 @@ flowchart LR
 | `src/games/ef1/ibi.rs` | `Script`, `Op`, `Shot`, `path_of`, `census` |
 | `src/games/ef1/icarus.rs` | `Machine`, `Host`, `Act`, `Value` |
 | `src/games/ef1/level.rs` | `SCRIPTS`, `Scene`, `USED_TRIGGER` |
+| `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
+| `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
+| `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
+| `src/audio.rs` | `track` |
+| `src/games/ef1/doors.rs` | `setup` |
+| `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
+| `src/games/ef1/usable.rs` | `Uses`, `prepare` |
+| `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `undone` |
-| `src/games/mod.rs` | `LevelScripts`, `Rules::level_scripts` |
+| `src/games/mod.rs` | `LevelScripts` (`movers`), `Rules::level_scripts` |
 | `src/arena/script/stage.rs` | `Stage`; `World::fire_named`, `fire_plainly`, `send`, `look_from`, `fade_over`, `say_sound` |
 | `src/arena/script/savestate.rs` | `Save::level_scripts` |
 
@@ -58,23 +108,39 @@ flowchart LR
 
 - **The queue in between.** Shared code fires targets from many places. Noting them and working them off in one place gives the game its own
   classes without naming them in shared code, and keeps a chain that sets itself off from recursing.
-- **One narrow way to characters.** #42 replaces the body of one function.
+- **One narrow way to characters.** Issue #42 put characters behind it and changed no caller.
+- **Not Elite Force II's camera path.** That one passes through its nodes on a smooth curve, at speeds counted in nodes. This one
+  chases corners with a heading that lags, and its way depends on its speed, so the two share no code.
+- **Small fixed steps.** The heading is worked out in steps of at most a hundredth of a second, so the way hardly depends on the frame rate.
 - **`start.rs` still reads the opening scripts.** Where a map opened from the list begins is needed before anything runs, by the walk
   check too, so it stays.
 
 ## Assumed
 
 - Medium skill: entities not meant for it are left out.
+- There is one delayed script for the whole level.
+- A text stays a few seconds, a scrolling one moves a line every 1.5 s; which failure has which words.
 - Spawn flag 128 keeps a trigger off until something turns it on.
 - `target_change_parm` gives its values to whoever set it off.
-- A camera that follows a group turns at most its speed in degrees a second; a pan's direction counts by its sign.
+- A pan's direction counts by its sign.
+- Characters' eyes are as high as the player's when a camera follows them.
+- Whom a camera follows stands still below 3 units a second; its distance is then left as it is.
+- A flight that turns the camera adds its turns to the way the camera faced.
 - A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
+- A facing trigger and a use by hand are for the player only; nobody else is asked which way they face.
+- The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
 - One script names a `set` key by asking for its value; the key itself is meant.
 
 ## How to test
 
 | Test | Expect |
 |---|---|
-| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs` and `level.rs` | Pass |
-| `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole` and the number of commands |
+| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs`, `level/`, `things_tests.rs`, `sounds.rs`, `doors.rs` | Pass |
+| `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
+| The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
+| The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |
+| The same with a drive to 785 -730 150 and `use` in `holodeck` | Its cuts, then at 53 s the track that keeps 64 units off two characters. It stands still until they can walk (#42); only a unit test shows it moving |
+| `borg1` played on, holding `+objectives_score` | Its scroll text, `music/borg1.mp3`, then its objectives and notes listed |
+| A script run from a saved game (a `Script` added to `level_scripts.later`): `borg1/objective`, `borg3/timescaler` and `gomunro`, `_brig/poormunro`, `common/endlevel`, `voy13/telsiafindmunro`; into the trigger on `forge3` | Objective done; time 0.1 and back, `loss.mp3` then `elite10`; the failure and new-area texts; the delayed script set and called off; the message |
+| `save` in a drive on `voy5`'s track or in `dn4`'s flight, then `ARENAVM_LOAD` | The camera goes on from where it was: at the same moments it is within a unit of the unbroken run |

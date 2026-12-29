@@ -13,7 +13,7 @@ A-GEN-005 | architecture | active | 0.4.2 r1 | HOME | Audio
 A-GEN-006 | architecture | active | 0.4.6 r1 | HOME | Shared game loop of the Quake III family
 A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
 A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor
-A-GEN-009 | architecture | active | 0.6.0 r6 | HOME | Packaging and check tools
+A-GEN-009 | architecture | active | 0.10.14 r7 | HOME | Packaging and check tools
 M-ALICE-001 | model | active | 0.3.2 r0 | HOME | Alice's saves and preferences
 M-GEN-001 | model | active | 0.3.2 r0 | HOME | Saved game of the shared loop
 M-GEN-002 | model | active | 0.3.2 r0 | HOME | Settings and key bindings
@@ -21,10 +21,10 @@ M-GEN-003 | model | active | 0.3.2 r0 | HOME | Remembered data folder
 R-ALICE-001 | requirements | active | 0.3.2 r0 | HOME | Alice runs on her own game code
 R-EF-001 | requirements | active | 0.2.0 r0 | HOME | An Elite Force app opens on its maps
 R-EF-002 | requirements | active | 0.10.4 r3 | HOME | Every Elite Force map gives the player footing
-R-EF-003 | requirements | active | 0.10.6 r1 | HOME | Elite Force's models draw
-R-EF-004 | requirements | active | 0.10.5 r1 | HOME | Elite Force's level scripts run
+R-EF-003 | requirements | active | 0.10.10 r2 | HOME | Elite Force's models draw
+R-EF-004 | requirements | active | 0.10.13 r4 | HOME | Elite Force's level scripts run
 R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
-R-EF-006 | requirements | active | 0.10.0 r0 | HOME | Elite Force's characters stand where the maps put them
+R-EF-006 | requirements | active | 0.10.11 r1 | HOME | Elite Force's characters stand where the maps put them
 R-EF-007 | requirements | active | 0.10.8 r2 | HOME | Elite Force's player is equipped
 R-EF-008 | requirements | active | 0.10.0 r0 | HOME | Elite Force's enemies fight
 R-EF-009 | requirements | active | 0.10.0 r0 | HOME | Elite Force's campaign is played through

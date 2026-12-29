@@ -120,6 +120,26 @@ flowchart TD
     B --> C["World::colliders → set_dynamic"]
 ```
 
+### Fixtures
+
+Since issue #50. A game whose maps say in an entity's keys which models stand in the way, break or
+are used gives `Rules::fixtures`, which turns those keys into a `Fixture`
+(`src/arena/script/fixtures.rs`); the first Elite Force does (`src/games/ef1/fixtures.rs`). Its box
+goes the way of any other solid entity's, through `World::colliders`, and doesn't turn with the model.
+
+| What happens | What a fixture does |
+| --- | --- |
+| A body meets it | Stops, if it is `solid` |
+| A shot meets it | Stops, if it is `solid` or can still be harmed |
+| Harm (`World::hurt_at`) | Takes from its health; at none, it breaks |
+| Use (`World::fire`, or by hand through `fixture_at_hand`) | As `Use` says: sets its targets off like any entity, breaks it, turns it to its used version and back, or nothing |
+| It breaks, once | Its targets go off, its blast and sound follow, and it shows its broken version or goes; it stops being solid unless `stays_solid` |
+
+`Ent::version` says which version shows, and `Version::drawn_as` gives the renderer's id of it. A
+saved game keeps the version with the entity's health and solidity; one written before this has
+every fixture whole. What a level's scripts do besides, on harm and on breaking, the game's own
+script machine reads from `Stage::harmed`.
+
 ### Where a player can shoot from
 
 `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` (`script::sight_check`, since

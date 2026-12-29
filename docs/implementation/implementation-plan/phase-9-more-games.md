@@ -22,6 +22,7 @@ Depends on the data available.
 | `IBSP_46` map layout, implemented from the published format, loads and draws all 104 maps of the first Elite Force (`8a9744c`; brushes a bevel turns inside out and cleared leaf bounds handled, sky boxes drawn) | `src/bsp.rs` |
 | Elite Force's profile (`ef`), its keys and how its data is recognised (issue #6) | `src/games/ef1/` |
 | MD3 and MDR models, and those that stand in Elite Force's maps (issue #8) | `src/parts.rs`, `src/games/ef1/placed.rs` |
+| Elite Force's placed models are solid, break and are used (issue #50); its turrets and cargo barrels are drawn (issue #51) | `src/arena/script/fixtures.rs`, `src/games/ef1/fixtures.rs` |
 | `Quake3Family` profile (`q3`): viewable, not playable | `src/games/mod.rs` |
 | `--game ef` and `--game q3` in the bundle tool | `tools/build_bundle.py` |
 | Elite Force's notes (maps load; nothing is playable) | `docs/games/ef/README.md` on the `arenavm` branch |

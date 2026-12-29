@@ -96,8 +96,10 @@ fix (see [implementation status](../implementation-status.md)).
 
 | Tool | What it makes |
 |---|---|
-| `tools/build_macos.py` | Looking Glass's Alice app (`build/macos/Looking Glass.app`) with the set-up window from `macos/SetupHelper`; it still looks for the old engine name and doesn't build |
 | `tools/package_windows.py` | Looking Glass's Windows package |
 | `tools/package_source.py` | Looking Glass's source archive, with `tools/check_source.py` checking the source boundary |
 
-These are kept from Looking Glass and are not part of the ArenaVM app path.
+These are kept from Looking Glass and are not part of the ArenaVM app path. Its macOS app script,
+`tools/build_macos.py`, was removed (issue #59): it no longer built after the engine was renamed, and
+`tools/build_bundle.py` makes the apps. `macos/icon/make_icon.swift`, which it used for the app's icon,
+is still in the tree with no caller.

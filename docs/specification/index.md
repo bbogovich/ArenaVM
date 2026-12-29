@@ -1,8 +1,8 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.8
+spec_version: 0.10.14
 status: draft
-updated: 2026-12-28
+updated: 2026-12-29
 page_id: HOME
 ---
 
@@ -188,12 +188,19 @@ round their frames where the map marks them as animated.
 
 **Rationale.** It serves F-EF-2.
 
-**Verification.** It fails when: a placed model is missing, untextured or apart from where the map puts it.
+**Verification.** It fails when: a placed model is missing, untextured or apart from where the map puts it; the player or
+a shot goes through one that should be solid; or a broken one looks whole.
 
 **As built.** No map names a frame. A `misc_model_breakable` whose spawn flags have 2 and whose model has several
 frames goes round them, ten a second (both assumed from the data). Weapons and ammunition that the game's item list names
 draw too, let down to the floor. A `misc_model` isn't drawn again: the map compiler has built it into the world.
 Placed models take the light the map keeps for things that aren't part of it.
+
+A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be harmed or used, and what is left of it: its
+version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
+doesn't have. The stations always stand in the way. A turret is drawn in three parts and stops nothing yet. The meanings
+were read from the game's program without running it. Assumed: which of three barrels stands where, that a barrel set off
+breaks, that a turret's arm and head look the way its base is turned. An explosion and flying pieces aren't drawn.
 
 ---
 
@@ -208,8 +215,22 @@ Placed models take the light the map keeps for things that aren't part of it.
 As built (#9), the scripts run without characters: a character's lines are heard, and what else a script asks of one is counted and
 passed over, a walk or a held pose as one second (assumed). Characters are R-EF-006's.
 
-**Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a script stops
-for good at a wait or after a load.
+As built (#56), cameras also go along tracks of the map's corners, keep their distance on them and fly recorded flights (`.rof` files);
+things fly recorded flights too. One flight a script names, `forgeboss/roff/seed_falling1`, isn't in the game's data: it is said
+and passed over.
+
+As built (#55, #63), a door's `team` and `soundset`, a script's move of a door, the sound sets and sound groups of triggers, the world and
+speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` and a `func_usable`'s hand use, wait and health do as the
+maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
+brushes marked for the hand name nothing to run.
+
+As built (#57), objectives, tactical notes, mission text, a mission's failure, the music, the delayed script and slowed time follow
+the scripts, and Tab lists the objectives. The films are Bink, which ArenaVM can't decode yet: a script that plays one goes on without
+it. Console commands, loading a game, the closing credits and the colours of texts are said once and passed over.
+
+**Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
+elsewhere than its script says, or a script stops
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change.
 
 ---
 
@@ -301,7 +322,7 @@ shown and change nothing. No default bindings come with the game's data, so the 
 
 **Requirement.** The people and creatures a map places are there.
 
-**Rationale.** The user's test needs maps with enemies on them (SRC-5). The maps place more than 60 kinds of characters, and the game's data describes them.
+**Rationale.** The user's test needs maps with enemies on them (SRC-5). The maps place more than 60 kinds of characters, and the game's data describes them. The lists say nothing of health: it is the map's, or belongs to the class.
 
 **Verification.** It fails when a placed character is missing or broken.
 
@@ -566,8 +587,8 @@ Elite Force's checks are its maps check and its walk check, which fails when few
 player footing. The app builder makes an app for `ef2`, `ef`, `alice` or `q3`.
 
 The gate runs `tools/test_check_boundaries.py`, `tools/test_check_names.py`, `tools/test_check.py` and
-`tools/test_build_bundle.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
-`package_windows.py` and the Windows setup are inherited from Looking Glass.
+`tools/test_build_bundle.py`; the other Python tests in `tools/` are not part of it. `package_windows.py` and the Windows setup are
+inherited from Looking Glass.
 
 Alice's checks are listed in `tools/alice_checks.py`: a quick headless set in the everyday gate, the slow and windowed
 ones in the `alice` stage, and the ones known to fail, which are not run but counted. `tools/alice_hashes.py` records
@@ -716,6 +737,12 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
+| 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
+| 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
+| 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
+| 0.10.10 | 2026-12-29 | as built (#50): placed models are solid, break and are used, and turrets and cargo barrels are drawn |
+| 0.10.9 | 2026-12-29 | As built (#56): cameras go along tracks, keep their distance and fly recorded flights; a scene can be saved |
 | 0.10.8 | 2026-12-28 | as built (#43): consoles give a little at a time, saves keep what was taken, an empty weapon gives way; as built (#43): four files the tables name are missing from the data |
 | 0.10.7 | 2026-12-28 | New R-EF2-007: The player's display shows the radar and marks what the player looks at |
 | 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
@@ -724,7 +751,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -746,6 +773,12 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
+| 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
+| 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
+| 0.10.10 | 2026-12-29 | as built (#50): placed models are solid, break and are used, and turrets and cargo barrels are drawn |
+| 0.10.9 | 2026-12-29 | As built (#56): cameras go along tracks, keep their distance and fly recorded flights; a scene can be saved |
+| 0.10.8 | 2026-12-28 | as built (#43): consoles give a little at a time, saves keep what was taken, an empty weapon gives way; as built (#43): four files the tables name are missing from the data |
 | 0.10.7 | 2026-12-28 | New R-EF2-007: The player's display shows the radar and marks what the player looks at |
 | 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
 | 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
@@ -753,7 +786,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-006: Elite Force's characters stand where the maps put them; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-008: Elite Force's enemies fight; New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |

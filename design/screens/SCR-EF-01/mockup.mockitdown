@@ -1,6 +1,15 @@
 // Elite Force's display in play; the game's own pictures stand where the bars and figures are
 VStack(spacing: 14) {
   Text("(the view)")
+  Card("Objectives") {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("[done] An objective").foregroundStyle(.green)
+      Text("An objective too long for the width goes on to a second row")
+      Text("[failed] An objective").foregroundStyle(.red)
+    }
+  }
+  .id("E6")
+  Text("A notice or a scrolling text the level's script put up.").id("E7")
   HStack { Spacer(); Text("weapon in hand").id("E5") }
   HStack { Spacer(); Text("[1]"); Text("[ 2 ]").foregroundStyle(.orange); Text("[4]"); Spacer() }.id("E4")
   HStack {

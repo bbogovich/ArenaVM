@@ -12,6 +12,12 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.14 | 2026-12-29 | `HOME` | As built: tools/build_macos.py is removed; build_bundle.py makes the apps |
+| 0.10.13 | 2026-12-29 | `HOME` | Elite Force's objectives, mission text, music, delayed script and slowed time follow the scripts (#57) |
+| 0.10.12 | 2026-12-29 | `HOME` | Elite Force: doors, sounds, triggers and usable brushes do what the maps' keys say (#55, #63) |
+| 0.10.11 | 2026-12-29 | `HOME` | Elite Force's characters: their health is the map's or their class's, and the test cases name what checks them (#42) |
+| 0.10.10 | 2026-12-29 | `HOME` | Elite Force's placed models are solid, break and are used; turrets and cargo barrels are drawn (#50) |
+| 0.10.9 | 2026-12-29 | `HOME` | Elite Force's scripted cameras go along tracks, keep their distance and fly recorded flights (#56) |
 | 0.10.8 | 2026-12-28 | `HOME` | Elite Force: weapons, items, stations and the game's own health, armour and ammunition display (#43) |
 | 0.10.7 | 2026-12-28 | `HOME` | Elite Force II's radar and identification frame, as built (#47) |
 | 0.10.6 | 2026-12-28 | `HOME` | Elite Force: MD3 and MDR models are read; what the maps place is drawn (#8) |
