@@ -64,14 +64,6 @@ Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 
 the film in the same step of a script counts for it. The film the original shows as it starts, and fades kept over a level change or a saved game, are not done.
 How the game plays its films is read from its programs, not seen in the game.
 
-As built (#93), stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work, in the maps for several
-players too. All were solid and drawn before, and did nothing. What each key does, and its value when unset, is read from the game's
-library, not seen in the game. A stasis door looks every 2 s whether anyone is within 128 units of its middle before it comes back.
-Its `wait` and `angle` aren't read by the game either. Platforms go 200 units a second and harm by 2 unless keyed; trains 100;
-a bob takes 4 s and is 32 units; a turning brush does 100 degrees a second; a swing is 30 degrees either way, slower the longer the
-brush. Assumed: a train waits, without harm, for one in its way; a bobbing brush harms by its `dmg` and goes on; turning and swinging
-ones harm nobody. `dn4`'s one platform is named, and nothing in the map or its scripts names it, so it stays down, out of sight below the floor.
-
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
@@ -79,4 +71,3 @@ shuts or is left alone, when a delayed door opens at once, when a door meant to 
 another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
 lift goes on into a living one.
 It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
-It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
