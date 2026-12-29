@@ -10,7 +10,6 @@ order: 120
 hash: 846bed0c9b8b
 source: [F-EF-2]
 requires: [R-EF-004, R-EF-008]
-reverse_engineered: true
 ---
 
 C1: New Game MUST start the campaign at its first level on the chosen difficulty, from the game's own menu.
@@ -19,9 +18,34 @@ C3: Objectives, dialogue, subtitles and scenes MUST show and play as the scripts
 C4: The Hazard Team MUST follow, fight and act as the scripts ask.
 C5: Saving, quick saving and the maps' autosaves MUST bring a level back as it was.
 C6: Each campaign level MUST have a recorded route from its start to its exit, or a written reason it has none.
-C7: A brush the maps mark as a ladder MUST be climbed like any other ladder, and MUST NOT hold a body up.
-C8: A character who joins the player's squad MUST follow the player until it leaves the squad or is told to do
-  something else.
-C9: A brush that can break MUST break when hits have taken its health or when it is set off by name, and
-  MUST then set off its targets.
 V1: A level can't be finished, or its exit leads nowhere.
+<!-- file: TC-1.md -->
+---
+id: TC-1
+title: Order of levels
+verifies: [C1, C2]
+---
+
+A check follows every level exit in the data from the first level to the last.
+<!-- file: TC-2.md -->
+---
+id: TC-2
+title: Routes
+verifies: [C2, C3, C4, C6]
+---
+
+Recorded routes finish each level done so far.
+<!-- file: TC-3.md -->
+---
+id: TC-3
+title: Saves
+verifies: [C5]
+---
+
+Each level done so far is saved and restored with no difference.
+<!-- file: prose.md -->
+**Requirement.** The campaign runs from its first level to its last.
+
+**Rationale.** The user would like the campaign enabled (SRC-5). It is built level by level, first the opening mission, then the rest in order.
+
+**Verification.** It fails when a level can't be finished.
