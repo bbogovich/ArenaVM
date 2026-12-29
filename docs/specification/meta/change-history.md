@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.8 | 2026-12-28 | `HOME` | Elite Force: weapons, items, stations and the game's own health, armour and ammunition display (#43) |
 | 0.10.7 | 2026-12-28 | `HOME` | Elite Force II's radar and identification frame, as built (#47) |
 | 0.10.6 | 2026-12-28 | `HOME` | Elite Force: MD3 and MDR models are read; what the maps place is drawn (#8) |
 | 0.10.5 | 2026-12-28 | `HOME` | Elite Force: compiled level scripts are read, run beside the shared scripts and saved mid-script |

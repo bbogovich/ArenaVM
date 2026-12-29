@@ -8,6 +8,9 @@ explosions show and sound like (since `17f8def` and `b03b4dd`).
 
 **Items.** Realizes A-GEN-007 (weapons, items and the gameplay database).
 
+A game whose weapons are not described by definitions does this work itself, through `Rules::arms`
+([Elite Force's weapons](../features/elite-force-weapons.md)).
+
 ## Architecture Overview
 
 ### Weapons

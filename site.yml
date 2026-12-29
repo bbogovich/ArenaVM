@@ -96,6 +96,7 @@ nav:
           - "Push triggers and breakable brushes": implementation/features/push-triggers.md
           - "Character clips and bodies": implementation/features/character-clips.md
           - "Pickups": implementation/features/pickups.md
+          - "Elite Force's weapons, items and display": implementation/features/elite-force-weapons.md
           - "Dispensers": implementation/features/dispensers.md
           - "Lifts and riders": implementation/features/lifts.md
           - "Characters on lifts": implementation/features/characters-on-lifts.md

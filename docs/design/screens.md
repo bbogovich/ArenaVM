@@ -263,6 +263,53 @@ VStack(spacing: 14) {
 - entry: playing a level
 - Tab or Back held → E2; released → gone
 
+### SCR-EF-01 The display in play { #scr-ef-01 }
+
+**Kind:** — · **Use cases:** — · **Status:** draft
+
+**Purpose.** The game's own display, drawn from its pictures at the places its program puts them on a page 640 by 480. Where E4 goes and how long it stays, and how fast S1 flashes, are assumed.
+
+**Mockup.**
+
+```mockitdown
+// Elite Force's display in play; the game's own pictures stand where the bars and figures are
+VStack(spacing: 14) {
+  Text("(the view)")
+  HStack { Spacer(); Text("weapon in hand").id("E5") }
+  HStack { Spacer(); Text("[1]"); Text("[ 2 ]").foregroundStyle(.orange); Text("[4]"); Spacer() }.id("E4")
+  HStack {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack { Text("87").foregroundStyle(.orange); ProgressView(value: 0.87) }.id("E1")
+      HStack { Text("40").foregroundStyle(.purple); ProgressView(value: 0.4) }.id("E2")
+    }
+    Spacer()
+    HStack { ProgressView(value: 0.5); Text("64").foregroundStyle(.blue) }.id("E3")
+  }
+}
+.padding(16)
+```
+
+**States.**
+
+- health under 25: E1 is red and flashes
+- a weapon that needs no ammunition: E3 is hidden
+- scene or menu: the display is hidden
+
+**Elements.**
+
+| Element | Content source | Behaviour |
+|---|---|---|
+| health | the player's health, a figure and a bar, 100 when full | lower left, in the game's own pictures and orange; lit for a moment as it rises |
+| armour | the player's armour, a small figure and a bar, 100 when full | under E1, in violet |
+| ammunition | what the weapon held can draw on, a figure and a bar against the most that can be carried | lower right, in the colour of its kind: blue for Starfleet's, pink for the crystals, yellow for the phaser's; the figure lit for a moment as it changes |
+| weapons carried | an icon each, in the game's order, the one in hand framed | a row above the foot of the screen, in the middle, for 1.4 s after a change |
+| weapon in hand | the weapon held, with its movement for a shot and for being taken out | in front of the view, behind the display |
+
+**Entry and exit.**
+
+- entry: playing a level
+- the weapon keys or the wheel → another weapon comes out and E4 shows
+
 ### SCR-GEN-01 List of maps { #scr-gen-01 }
 
 **Kind:** — · **Use cases:** [UC-GEN-02](use-cases.md#uc-gen-02), [UC-GEN-03](use-cases.md#uc-gen-03) · **Status:** draft
