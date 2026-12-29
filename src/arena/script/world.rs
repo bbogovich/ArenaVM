@@ -80,8 +80,8 @@ pub struct Ent {
     pub(super) inside: bool,
     /// Who last set this trigger off (`getlastactivatingentity`).
     pub(super) activator: Option<usize>,
-    pub(super) vars: BTreeMap<String, Value>,
-    pub(super) keys: BTreeMap<String, String>,
+    pub(crate) vars: BTreeMap<String, Value>,
+    pub(crate) keys: BTreeMap<String, String>,
     pub(super) move_time: f32,
     /// A move asked for and not yet started: the offset, and the turn as pitch, yaw and roll
     /// in degrees added to the entity's own angles.
@@ -146,6 +146,8 @@ pub struct Ent {
     /// How it goes up when its health runs out, for a model that explodes (`classname ExplodeObject`).
     pub explosive: Option<super::quake::Explosive>,
     pub pickup: Option<(super::arsenal::Pickup, String)>,
+    /// Drawn by a transform of its own though it has no name.
+    pub loose: bool,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
     /// A terminal that hands out health or armour while used.
@@ -406,6 +408,8 @@ pub struct World {
     pub broken: std::collections::BTreeSet<String>,
     pub deaths: Vec<(usize, Option<String>)>,
     pub arsenal: super::arsenal::Arsenal,
+    /// What a game with weapons of its own kind keeps (`Rules::arms`).
+    pub arms: super::arms::Stock,
     pub objectives: super::objectives::Objectives,
     pub flying: Vec<super::arsenal::Flying>,
     /// Noises not yet heard, when each who fires may next be heard, and what keeps noise out.
@@ -806,7 +810,7 @@ impl World {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name.get(&key)?.iter().copied().find(|&i| !self.ents[i].removed)
     }
-    pub(super) fn all_named(&self, name: &str) -> Vec<usize> {
+    pub(crate) fn all_named(&self, name: &str) -> Vec<usize> {
         let key = name.trim_start_matches('$').to_ascii_lowercase();
         self.by_name
             .get(&key)
@@ -926,7 +930,7 @@ impl World {
         match (e.model, e.map_index) {
             (Some(model), _) => Some(model),
             (None, None) if e.prop => Some(PLACED_BASE + index),
-            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() => Some(PLACED_BASE + index),
+            (None, Some(index)) if !e.name.is_empty() || e.pickup.is_some() || e.loose => Some(PLACED_BASE + index),
             _ => None,
         }
     }
@@ -1328,6 +1332,9 @@ impl World {
         self.firing.pop();
     }
     fn fire_one(&mut self, id: usize) {
+        if self.rules.arms.is_some_and(|arms| (arms.fired)(self, id)) {
+            return;
+        }
         let e = &self.ents[id];
         let thread = e.thread.clone();
         let target = e.target.clone();

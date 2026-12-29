@@ -24,6 +24,8 @@ pub struct Mode {
     /// Bullets in each shot (`bulletcount`): the field assault rifle's nine.
     pub bullets: u32,
     pub damage: f32,
+    /// Each shot may do up to this much more, by chance.
+    pub extra: f32,
     pub regen: f32,
     pub means: String,
     pub melee: bool,
@@ -85,6 +87,9 @@ pub struct PlayerWeapon {
 /// Parse a weapon's `modeset` lines. Numbers not given are zero, as the game's data gives what it
 /// needs; a mode with no fire type does not fire.
 pub fn read_weapon(assets: &mut Assets, path: &str) -> Option<PlayerWeapon> {
+    if let Some(arms) = crate::games::active().rules.arms {
+        return (arms.weapon)(assets, path);
+    }
     let text = crate::arena::models::expand(assets, path).ok()?;
     let found = sections(&text);
     let mut weapon = PlayerWeapon { path: path.to_owned(), ..PlayerWeapon::default() };
@@ -191,6 +196,8 @@ pub struct Round {
     /// What is left of its speed after each bounce (`bouncefactor`), 0 for all of it.
     pub bounce: f32,
     pub bounce_sound: String,
+    /// What is heard where it goes off, beside its explosion's own.
+    pub hit_sound: String,
     /// The player's second fire sets it off (`triggerdetonate`).
     pub triggered: bool,
     /// How long it lies still before it counts as on the ground (`minOnGroundTime`), and what it
@@ -794,6 +801,9 @@ pub fn pull_trigger(world: &mut World, assets: &mut Assets, solid: Option<&Solid
     if world.arsenal.holstered {
         return;
     }
+    if let Some(arms) = world.rules.arms {
+        return (arms.fire)(world, assets, solid, mode);
+    }
     if world.arsenal.firing.is_some() || world.arsenal.charging.is_some() || world.time < world.arsenal.ready_at {
         return;
     }
@@ -1115,7 +1125,10 @@ pub fn shoot(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, name
         Some("mode3") => 2,
         _ => world.arsenal.mode,
     };
-    let mode = weapon.modes[index].clone();
+    let mut mode = weapon.modes[index].clone();
+    if mode.extra > 0. {
+        mode.damage += macroquad::rand::gen_range(0., mode.extra);
+    }
     world.shot_noise(world.player);
     if mode.loopfire && index < 2 {
         if !world.arsenal.can_pay(&mode) {
@@ -1505,6 +1518,9 @@ pub fn tick_flying(world: &mut World, assets: &mut Assets, solid: Option<&Solid>
             world.hurt_at(target, damage, Some(owner), &round.means, Some(at));
         }
         world.make_noise(at, None);
+        if !round.hit_sound.is_empty() {
+            world.events.push(Event::Sound(round.hit_sound.clone(), at));
+        }
         // What the explosion's definition plays as it starts: its sound and effects.
         if !round.explosion.is_empty() {
             super::fx::burst(world, assets, &round.explosion, at, normal);

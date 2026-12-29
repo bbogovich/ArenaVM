@@ -933,6 +933,18 @@ impl Ui {
             }
         }
     }
+    /// Pictures of a game's own display, stretched over the screen as its page is.
+    pub fn draw_pictures(&mut self, assets: &mut Assets, pictures: &[crate::arena::script::arms::Picture]) {
+        let (sx, sy) = self.page();
+        for p in pictures {
+            if p.image.is_empty() {
+                draw_rectangle(p.x * sx, p.y * sy, p.w * sx, p.h * sy, p.colour);
+            } else if let Some(texture) = self.image(assets, &p.image) {
+                let params = DrawTextureParams { dest_size: Some(vec2(p.w * sx, p.h * sy)), ..Default::default() };
+                draw_texture_ex(&texture, p.x * sx, p.y * sy, p.colour, params);
+            }
+        }
+    }
     pub(super) fn page(&self) -> (f32, f32) {
         (screen_width() / 640., screen_height() / 480.)
     }

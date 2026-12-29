@@ -43,6 +43,9 @@ impl Game {
             crate::arena::script::arsenal::work_puzzle(&mut self.level.world, &mut self.assets, Some(&self.level.scene.world), holding);
         }
         crate::arena::script::arsenal::tick_dispensers(&mut self.level.world, using, holding, world_dt);
+        if let Some(arms) = self.level.world.rules.arms.filter(|_| !paused) {
+            (arms.tick)(&mut self.level.world, &mut self.assets, &crate::arena::script::arms::Moment { feet, using, dt: world_dt });
+        }
         if let Some(&(at, to)) = self.checks.teleports.last() {
             if self.level.world.time >= at {
                 self.checks.teleports.pop();
@@ -106,12 +109,19 @@ impl Game {
         if self.checks.god && self.level.world.player_health > 0. {
             self.level.world.player_health = 100.;
         }
+        let arms = self.level.world.rules.arms;
+        let [first, second] = arms.map_or(["+attackleft", "+attackright"], |arms| arms.trigger);
         if fighting {
+            for command in arms.map_or(&[][..], |arms| arms.commands) {
+                if self.ui.bindings.pressed(&self.hands.input, command) {
+                    (arms.unwrap().command)(&mut self.level.world, command);
+                }
+            }
             if !self.ui.played.is_empty() {
                 // The clicks are the puzzle's.
-            } else if self.ui.bindings.held(&self.hands.input, "+attackleft") || held == Some(0) || driven_fire == Some(0) {
+            } else if self.ui.bindings.held(&self.hands.input, first) || held == Some(0) || driven_fire == Some(0) {
                 crate::arena::script::arsenal::pull_trigger(&mut self.level.world, &mut self.assets, Some(&self.level.scene.world), 0);
-            } else if self.ui.bindings.held(&self.hands.input, "+attackright") || held == Some(1) || driven_fire == Some(1) {
+            } else if self.ui.bindings.held(&self.hands.input, second) || held == Some(1) || driven_fire == Some(1) {
                 crate::arena::script::arsenal::pull_trigger(&mut self.level.world, &mut self.assets, Some(&self.level.scene.world), 1);
             }
             if self.checks.switch_at.is_some_and(|t| self.level.world.time >= t) {

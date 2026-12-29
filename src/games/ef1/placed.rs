@@ -18,14 +18,14 @@ const CYCLE: f32 = 10.;
 /// several, 108 have it and 81 don't.
 const ANIMATED: u32 = 2;
 /// An item with this one hangs where it is, as in the stock format's game (assumed).
-const SUSPENDED: u32 = 1;
+pub(super) const SUSPENDED: u32 = 1;
 
 /// What the game's item list says about one that can lie on the floor.
 #[derive(Debug, PartialEq)]
-struct Item {
-    model: String,
-    min: Vec3,
-    max: Vec3,
+pub(super) struct Item {
+    pub model: String,
+    pub min: Vec3,
+    pub max: Vec3,
 }
 /// `ext_data/items.dat`: blocks of a key and a value a line, by class name in lower case.
 fn items(text: &str) -> Result<BTreeMap<String, Item>> {
@@ -95,15 +95,16 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
             entity: id,
             assembly: Assembly::single(Part::new(model, Skin::default())),
             at: Transform { translation: origin, rotation: rotation(e) },
-            // Named ones can be hidden and moved by scripts, so they take a transform.
-            parent: (e.contains_key("targetname") && !e.get("model").is_some_and(|m| m.starts_with('*'))).then_some(crate::arena::script::world::PLACED_BASE + id),
+            // Named ones can be hidden and moved by scripts, and items are picked up, so they take a
+            // transform.
+            parent: ((item.is_some() || e.contains_key("targetname")) && !e.get("model").is_some_and(|m| m.starts_with('*'))).then_some(crate::arena::script::world::PLACED_BASE + id),
             cycles,
         });
     }
     Ok(out)
 }
 /// Where an item let go at `from` comes to lie; where it is if there is no floor or no room.
-fn dropped(world: &World, from: Vec3, item: &Item) -> Vec3 {
+pub(super) fn dropped(world: &World, from: Vec3, item: &Item) -> Vec3 {
     let (middle, half) = ((item.min + item.max) * 0.5, (item.max - item.min) * 0.5);
     let start = from + middle;
     let trace = world.sweep(start, start - Vec3::Z * 4096., half);

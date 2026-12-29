@@ -29,6 +29,7 @@ pub(super) struct Level {
     pub(super) player: Option<Player>,
     /// Where the player arrived: eye position and facing.
     pub(super) arrival: (Vec3, f32),
+    pub(super) hand: Option<super::hand::Hand>,
 }
 
 pub(super) fn apply_collision(level: &mut Level) {
@@ -93,7 +94,7 @@ pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     let (mut world, vm) = crate::arena::script::start_level(assets, &scene.map, name);
     world.areas = crate::arena::script::noise::Areas::new(&scene.map, movers.doors.iter().map(|d| (d.min, d.max)));
     let arrival = world.arrive(spot).unwrap_or_else(|| scene.map.spawn());
-    let mut level = Level { scene, movers, world, vm, player: None, arrival };
+    let mut level = Level { scene, movers, world, vm, player: None, arrival, hand: None };
     apply_collision(&mut level);
     // A game that says where a map opened from the list begins is asked, unless a start was named.
     if let Some(starts) = crate::games::active().rules.starts.filter(|_| spot.is_empty()) {
@@ -102,6 +103,9 @@ pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
     }
     let (eye, _) = level.arrival;
     level.player = Player::spawn(&level.scene.world, eye);
+    if let Some(arms) = level.world.rules.arms {
+        (arms.start)(&mut level.world, assets, &level.scene.world);
+    }
     seed_random(&mut level);
     dress_new_bodies(&mut level, assets);
     // Stood up for the first picture, but with no thoughts yet: the level's script says who is a
@@ -132,6 +136,11 @@ impl Carry {
     pub(super) fn apply(self, world: &mut World) {
         world.player_health = self.health.max(1.);
         world.arsenal.armor = self.armor;
+        // What a game gives one who brings nothing isn't for one who brings something.
+        if world.rules.arms.is_some() {
+            world.arsenal.weapons.clear();
+            world.arsenal.ammo.clear();
+        }
         // What the new level's script already gave stays, on top of what's carried.
         let given = std::mem::replace(&mut world.arsenal.weapons, self.weapons);
         for weapon in given {

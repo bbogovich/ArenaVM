@@ -3,8 +3,8 @@
 /// The keys the game's own `default.cfg` binds (`pak2`'s, which overrides `pak0`'s), for the commands
 /// ArenaVM acts on in a map. That the single-player game starts with that file is assumed. A command
 /// has two places for keys, so `+forward` is without its third, the right mouse button. The file's
-/// weapon, zoom, information, chat and vote commands are left out: there is nothing for them to do
-/// yet. The controller's buttons, and the keys of the last three, are ArenaVM's choice (assumed).
+/// zoom, information, chat and vote commands are left out: there is nothing for them to do yet. So
+/// are `[` and `]` for the weapons, which ArenaVM keeps for itself; the wheel does the same. The controller's buttons, and the keys of the last three, are ArenaVM's choice (assumed).
 pub const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("+forward", ["W", "Up", ""]),
     ("+back", ["S", "Down", ""]),
@@ -21,9 +21,28 @@ pub const DEFAULTS: &[(&str, [&str; 3])] = &[
     ("centerview", ["End", "", ""]),
     ("ui_quicksave", ["F5", "", ""]),
     ("ui_quickload", ["F9", "", ""]),
+    ("+attack", ["Ctrl", "Mouse 1", "RT"]),
+    ("+altattack", ["Alt", "", "LT"]),
+    ("weapprev", ["Wheel Up", "", "LB"]),
+    ("weapnext", ["Wheel Down", "", "RB"]),
+    ("weapon 1", ["1", "", ""]),
+    ("weapon 2", ["2", "", ""]),
+    ("weapon 3", ["3", "", ""]),
+    ("weapon 4", ["4", "", ""]),
+    ("weapon 5", ["5", "", ""]),
+    ("weapon 6", ["6", "", ""]),
+    ("weapon 7", ["7", "", ""]),
+    ("weapon 8", ["8", "", ""]),
+    ("weapon 9", ["9", "", ""]),
+    ("weapon 10", ["-", "", ""]),
+    ("weapon 11", ["=", "", ""]),
+    ("weapon 12", ["H", "", ""]),
     // Write the state of play to a text file, for debugging.
     ("arenavm_dump", ["F8", "", ""]),
 ];
+
+/// Those of them that choose a weapon.
+pub const WEAPONS: &[&str] = &["weapprev", "weapnext", "weapon 1", "weapon 2", "weapon 3", "weapon 4", "weapon 5", "weapon 6", "weapon 7", "weapon 8", "weapon 9", "weapon 10", "weapon 11", "weapon 12"];
 
 #[cfg(test)]
 mod tests {

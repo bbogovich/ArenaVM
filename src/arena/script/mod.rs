@@ -1,6 +1,7 @@
 //! Running a game's own level scripts.
 pub mod adaption;
 pub mod acting;
+pub mod arms;
 pub mod arsenal;
 pub mod display;
 pub mod flare;

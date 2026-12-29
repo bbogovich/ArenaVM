@@ -88,12 +88,14 @@ pub struct Rules {
     /// The places a map opened from the list may put the player, the best first, each an eye
     /// position and a facing. Without it the player is at the map's default start.
     pub starts: Option<fn(&mut Assets, &Bsp) -> Vec<(Vec3, f32)>>,
+    /// Its weapons, items and display, where they aren't in definitions the shared code reads.
+    pub arms: Option<&'static crate::arena::script::arms::Arms>,
     /// A machine of its own that runs the level's scripts and answers for what is set off.
     pub level_scripts: Option<&'static LevelScripts>,
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, level_scripts: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, dissolving: None, bleeding: None, guard: None, adaptive: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
 }
 
 /// What a game's own level scripts are reached through. While a level has them, whatever is set off
@@ -469,7 +471,7 @@ mod tests {
     #[test]
     fn elite_force_declares_only_its_own() {
         assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
-        let ours = Rules { keys: &[], starts: None, level_scripts: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, ..ef1::RULES };
+        let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];

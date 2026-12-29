@@ -426,7 +426,7 @@ impl Scene<'_> {
                 }
             }
             other => {
-                if other.starts_with("target_") {
+                if other.starts_with("target_") && other != "target_give" {
                     undone(self.world, other.to_owned());
                 }
                 self.world.fire_plainly(id);

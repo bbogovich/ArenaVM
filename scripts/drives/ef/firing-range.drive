@@ -1,0 +1,46 @@
+# Elite Force's weapons in play (R-EF-007, TC-2), on a map whose data puts weapons and consoles
+# close together: ARENAVM_DRIVE=@scripts/drives/ef/firing-range.drive with Elite Force's data and the map
+# _holodeck_camelot. Fires the rifle both ways, restocks at the energy console and the health
+# console (which gives armour to a player in full health), and fires four more weapons, which the
+# map's own level script gives at the start. For weapons taken by touch, see armoury.drive.
+wait 2
+report
+face -344 -448 80
+fire 2
+fire 1 2
+report
+go -344 -260
+face -344 -210 56
+use
+wait 3
+report
+go -344 -640
+face -344 -686 56
+use
+wait 5
+report
+tp 660 -30 40
+wait 1
+go 720 8
+go 720 -64
+go 616 -64
+go 616 -136
+report
+face 616 400 60
+weapon 1
+wait 1
+fire 1
+weapon 3
+wait 1
+fire 1
+fire 1 2
+weapon 4
+wait 1
+fire 1
+fire 1 2
+weapon 5
+wait 1
+fire 1
+fire 1 2
+wait 3
+report
