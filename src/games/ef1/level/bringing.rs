@@ -1,20 +1,36 @@
 //! How characters come into a level. One without a name is there from the start; one with a name is
 //! where such characters come from, and each time it is set off brings one, called by its
 //! `npc_targetname`, until its `count` is used up.
+//!
+//! One with spawn flag 2048 comes only unseen: a second after it is asked for, and every second
+//! after, until the player is neither within 128 units of the place nor facing it with nothing
+//! between (`efgamex86.dll` `0x2009c890`, read without running it). One brought during play without flag 32 is
+//! seen to arrive (`games::ef1::arriving`).
 use super::{facing, flags, named, number, Later, Level, Scene};
 use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
-use crate::games::ef1::{characters, fighting, skill};
+use crate::games::ef1::{arriving, characters, fighting, skill};
 use crate::games::ef1::icarus::Machine;
 use crate::games::ef1::people::{kinds, NOT_SOLID};
 
 /// How long one waits to come where someone else stands, in seconds, unless it says.
 const AGAIN: f32 = 0.5;
+/// Spawn flags: no beam shows it arriving; it waits until the player isn't looking.
+const UNANNOUNCED: u32 = 32;
+const UNSEEN: u32 = 2048;
+/// How often one waiting looks again, in seconds.
+const LOOKS: f32 = 1.;
+
+fn wait_unseen(world: &mut World, level: &mut Level, id: usize) {
+    if world.watched.insert(id, true).is_none() {
+        level.kept.later.push((world.time + LOOKS, Later::Unseen(id)));
+    }
+}
 
 /// Make the character an entity is for, there, from the game's list. One the list doesn't have is
-/// only spoken of.
-fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
+/// only spoken of. `shown` says its coming may be seen.
+fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize, shown: bool) {
     let roll = || macroquad::rand::gen_range(0., 1.);
     let (class, flags) = (world.ents[id].class.clone(), flags(world, id));
     let kinds = kinds(&class, &named(world, id, "npc_type").unwrap_or_default(), flags);
@@ -22,6 +38,9 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
     level.kept.spawned.insert(id);
     level.cast.skill = skill::of(world);
     let Some(state) = level.cast.state(assets, kind, &class, flags, number(world, id, "health"), roll()) else { return };
+    if shown && flags & UNANNOUNCED == 0 {
+        arriving::arrive(world, &state.team, world.ents[id].origin);
+    }
     let mut figure = Figure::new(state);
     figure.body = Some(level.cast.body(assets, &figure.state));
     let turned = facing(world, id);
@@ -39,8 +58,10 @@ pub(super) fn first(world: &mut World, assets: &mut Assets, level: &mut Level, i
         }
         match number(world, id, "delay").filter(|d| *d > 0.) {
             Some(delay) => level.kept.later.push((delay, Later::Character(id))),
+            None if flags(world, id) & UNSEEN != 0 => wait_unseen(world, level, id),
             None => {
-                stand(world, assets, level, id);
+                // What happens as the level is made is over before the player sees it (assumed).
+                stand(world, assets, level, id, false);
                 if let Some(script) = named(world, id, "spawnscript") {
                     level.kept.later.push((0., Later::Script(id, script)));
                 }
@@ -50,13 +71,36 @@ pub(super) fn first(world: &mut World, assets: &mut Assets, level: &mut Level, i
 }
 
 impl Scene<'_> {
-    /// Bring the character an entity is for, or try again in a while if someone is in its place.
+    /// Bring the character an entity is for, once it may be seen to come.
     pub(super) fn bring(&mut self, machine: &mut Machine, id: usize) {
         if self.world.ents[id].removed {
             return;
         }
+        if flags(self.world, id) & UNSEEN != 0 {
+            wait_unseen(self.world, self.level, id);
+        } else {
+            self.come(machine, id);
+        }
+    }
+
+    /// One that waits to be unseen looks again, and comes if it is.
+    pub(super) fn look_again(&mut self, machine: &mut Machine, id: usize) {
+        // A game read back has not been told yet, and so is as good as seen.
+        if !self.world.ents[id].removed && self.world.watched.get(&id) != Some(&false) {
+            self.world.watched.insert(id, true);
+            self.level.kept.later.push((self.world.time + LOOKS, Later::Unseen(id)));
+            return;
+        }
+        self.world.watched.remove(&id);
+        if !self.world.ents[id].removed {
+            self.come(machine, id);
+        }
+    }
+
+    /// Bring it now, or try again in a while if someone is in its place.
+    fn come(&mut self, machine: &mut Machine, id: usize) {
         let who = if self.world.ents[id].name.is_empty() {
-            stand(self.world, self.assets, self.level, id);
+            stand(self.world, self.assets, self.level, id, true);
             id
         } else {
             if figures::taken(self.world, self.world.ents[id].origin, 15., 56.) {
@@ -76,7 +120,7 @@ impl Scene<'_> {
                 self.world.ents[id].removed = count <= 1.;
             }
             let who = self.new_from(id);
-            stand(self.world, self.assets, self.level, who);
+            stand(self.world, self.assets, self.level, who, true);
             who
         };
         if let Some(script) = named(self.world, who, "spawnscript") {

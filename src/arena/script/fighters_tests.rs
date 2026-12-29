@@ -14,7 +14,7 @@ fn fight() -> Fight {
     Fight { sight: 1024., across: 60., up: 45., hearing: 1024., vigilance: 0.1, aggression: 4., stance: Stance::Stands, arm: Some(gun), ..Fight::default() }
 }
 fn someone(team: &str, against: &str, fight: Fight) -> State {
-    let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into() };
+    let manner = Manner { stand: "STAND".into(), walk: "WALK".into(), run: "RUN".into(), die: "DIE".into(), crouch: Default::default() };
     let sides = (team.to_owned(), against.to_owned());
     State { team: sides.0, enemy_team: sides.1, half_width: 16., height: 56., health: 100., max_health: 100., scale: 1., falls: true, yaw_speed: 90., walk_speed: 100., run_speed: 300., manner, fight: Some(Box::new(fight)), ..State::default() }
 }
