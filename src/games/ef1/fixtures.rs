@@ -58,6 +58,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
     let flags = flags(e);
     match class.as_str() {
         TURRET => Some(super::turrets::fixture(e)),
+        super::level::fliers::CLASS => Some(super::level::fliers::fixture(e)),
         BREAKABLE => {
             let (min, max) = sized(e, 16.);
             let by_hand = flags & BY_HAND != 0;
@@ -83,6 +84,8 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 blast,
                 sound: (flags & QUIET == 0).then_some(BREAKS),
                 turret: None,
+                sets_off: None,
+                lights: None,
                 answers: None,
                 wreck: Some(super::wreck::broken(e, (max - min).max_element() * 0.5, flags & QUIET != 0)),
             };

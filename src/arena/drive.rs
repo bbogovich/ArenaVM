@@ -5,7 +5,7 @@
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes, or a teleporter on the way puts the player elsewhere |
 //! | `face x y z` | Turn to look at the point |
 //! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
@@ -23,7 +23,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12`, or by its number among the entities of the map, `#12`; this holds for `shoot`, `fell` and `fight` too |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
@@ -173,6 +173,8 @@ pub struct Drive {
     tracking: Option<String>,
 }
 
+/// Further in one frame than anyone runs or falls: a teleporter's doing.
+const ELSEWHERE: f32 = 100.;
 /// How near an enemy stops a wary player's `hold`.
 const STRUCK: f32 = 200.;
 /// How near an enemy can strike: a lurker's or chewer's swing reaches 192 units, and both have width.
@@ -339,7 +341,7 @@ impl Drive {
                     self.held += dt;
                     // A point too close to a wall for the body to stand on: beside it will do.
                     let beside = self.held > 1. && to.length() < crate::games::active().half_width + 8.;
-                    if to.length() < 20. || beside || (*until_scene && (seen.frozen || *seen.map != *self.began_in)) {
+                    if to.length() < 20. || beside || (*until_scene && (seen.frozen || *seen.map != *self.began_in || self.feet_before.is_some_and(|b| b.distance(feet) > ELSEWHERE))) {
                         true
                     } else if self.free > 30. {
                         println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
@@ -478,7 +480,7 @@ impl Drive {
                 let standing = |names: &'_ [String]| {
                     names
                         .iter()
-                        .filter_map(|name| Some((name.clone(), world.ents.iter().position(|e| !e.removed && e.name == *name)?)))
+                        .filter_map(|name| Some((name.clone(), find(world, name).next()?)))
                         .filter(|&(_, id)| life(id).is_none_or(|l| l > 0.))
                         .collect::<Vec<_>>()
                 };
@@ -493,7 +495,8 @@ impl Drive {
                 out.fire_blind = true;
                 out.holds_view = true;
                 let mut shown = left.iter().chain(&others).filter(|(_, id)| !world.ents[*id].hidden).filter_map(|&(ref name, id)| {
-                    let to = world.aim_centre(name)?.0 - seen.eye;
+                    let middle = if name.starts_with('#') { world.damage_bounds_of(&world.ents[id]).map(|(a, b)| (a + b) * 0.5) } else { world.aim_centre(name).map(|c| c.0) };
+                    let to = middle? - seen.eye;
                     let (yaw, pitch) = (to.y.atan2(to.x), to.z.atan2(to.truncate().length()));
                     let (yaw, pitch) = world.vehicle.as_ref().map_or((yaw, pitch), |v| v.clamp_view(yaw, pitch));
                     let ahead = Vec3::new(yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), pitch.sin());
@@ -520,8 +523,12 @@ impl Drive {
                 over || left.is_empty()
             }
             Step::Fell(names, s) => {
-                let lives = |e: &super::script::world::Ent| !e.removed && e.actor.as_ref().map(|a| a.health).or(e.durability).is_none_or(|l| l > 0.);
-                let left = seen.world.ents.iter().filter(|e| names.contains(&e.name) && lives(e)).map(|e| &e.name).collect::<Vec<_>>();
+                let world = seen.world;
+                let lives = |e: &super::script::world::Ent| match &e.figure {
+                    Some(f) => !f.state.dead && !e.hidden,
+                    None => e.actor.as_ref().map(|a| a.health).or(e.durability).is_none_or(|l| l > 0.),
+                };
+                let left = names.iter().filter(|name| find(world, name).any(|id| lives(&world.ents[id]))).collect::<Vec<_>>();
                 let over = self.elapsed > *s;
                 if over && !left.is_empty() {
                     println!("drive: still standing after {s} s: {left:?}");
@@ -579,7 +586,7 @@ impl Drive {
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
             Step::Until(name, at, r) => {
-                let mut named = seen.world.ents.iter().filter(|e| !e.removed && called(&e.name, e.model, name)).peekable();
+                let mut named = find(seen.world, name).map(|id| &seen.world.ents[id]).peekable();
                 let missing = named.peek().is_none();
                 let there = named.any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 self.was_on |= !there;
@@ -591,7 +598,7 @@ impl Drive {
             }
             Step::Fight(name, at, r) => {
                 out.fire = Some(0);
-                let there = seen.world.ents.iter().any(|e| !e.removed && !e.hidden && e.name == *name && e.origin.distance(*at) <= *r);
+                let there = find(seen.world, name).map(|id| &seen.world.ents[id]).any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 let over = self.elapsed > 120.;
                 if over && !there {
                     println!("drive: '{name}' didn't come in 120 s of fighting");
@@ -1005,6 +1012,15 @@ fn parse(line: &str) -> Option<Step> {
         "thread" => Step::Thread(words.get(1)?.to_string()),
         _ => return None,
     })
+}
+
+/// The things there that a route means by a name: what they are called, in whatever case, or go by
+/// besides; or the one that has none, by its number among the map's entities (`#12`) or its model's.
+fn find<'a>(world: &'a super::script::world::World, name: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let number = name.strip_prefix('#').map(|n| n.parse::<usize>().ok());
+    let also = world.all_named(name);
+    let ids = world.ents.iter().enumerate();
+    ids.filter(move |(id, e)| !e.removed && number.map_or_else(|| called(&e.name, e.model, name) || also.contains(id), |n| n.is_some() && e.map_index == n)).map(|(id, _)| id)
 }
 
 /// Whether a route's name for a thing is its own: its targetname, or the brush model it is.

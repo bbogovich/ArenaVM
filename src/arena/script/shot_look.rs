@@ -14,6 +14,37 @@ pub enum Part {
     Tail { shader: &'static str, length: f32, width: (f32, f32), alpha: f32 },
 }
 
+/// A handful of lights that keep near one place, each going its own round there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lights {
+    pub each: &'static [Part],
+    pub count: usize,
+    /// How far they stray, and how many seconds a round of the slowest takes.
+    pub stray: f32,
+    pub round: f32,
+}
+impl Lights {
+    /// Where one of them is, from the middle, at a time.
+    pub fn at(&self, nth: usize, time: f32) -> Vec3 {
+        let turn = |often: f32| ((time / self.round.max(0.01)) * often + nth as f32 / self.count.max(1) as f32) * std::f32::consts::TAU;
+        Vec3::new(turn(1.).cos(), (turn(1.3) + nth as f32).sin(), (turn(1.7) + 2. * nth as f32).cos() * 0.7) * self.stray
+    }
+    pub fn draw(&self, middle: Vec3, time: f32, out: &mut Vec<Draw>) {
+        for nth in 0..self.count {
+            draw(self.each, middle + self.at(nth, time), Vec3::ZERO, out);
+        }
+    }
+}
+
+/// Everything in the level that is seen as lights.
+pub fn lights(world: &super::world::World, out: &mut Vec<Draw>) {
+    for e in world.ents.iter().filter(|e| !e.removed && !e.hidden) {
+        if let Some(lights) = e.fixture.as_ref().and_then(|f| f.lights) {
+            lights.draw(e.origin, world.time, out);
+        }
+    }
+}
+
 fn between((low, high): (f32, f32)) -> f32 {
     if high > low { gen_range(low, high) } else { low }
 }
@@ -44,6 +75,21 @@ pub fn draw(parts: &[Part], at: Vec3, velocity: Vec3, out: &mut Vec<Draw>) {
 mod tests {
     use super::*;
     use macroquad::math::vec3;
+
+    /// TC-4 (R-EF-003.C4): lights stay near their middle, apart from each other, and move.
+    #[test]
+    fn lights_go_round_near_their_middle() {
+        const EACH: &[Part] = &[Part::Sprite { shader: "glow", radius: (4., 4.), alpha: (1., 1.), tint: [1.; 3], rolls: false }];
+        let lights = Lights { each: EACH, count: 6, stray: 20., round: 3. };
+        let mut out = Vec::new();
+        lights.draw(vec3(100., 0., 0.), 1., &mut out);
+        assert_eq!(out.len(), 6);
+        for n in 0..6 {
+            assert!(lights.at(n, 1.).abs().max_element() <= 20.);
+            assert!(lights.at(n, 1.).distance(lights.at(n, 1.2)) > 1.);
+            assert!((0..n).all(|m| lights.at(n, 1.).distance(lights.at(m, 1.)) > 1.));
+        }
+    }
 
     #[test]
     fn a_shot_is_drawn_as_its_sprites_and_tail() {

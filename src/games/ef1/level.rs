@@ -26,6 +26,7 @@ mod bringing;
 mod camera;
 #[cfg(test)]
 mod films;
+pub(super) mod fliers;
 mod flight;
 mod going;
 mod jumping;

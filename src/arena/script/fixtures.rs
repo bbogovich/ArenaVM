@@ -50,6 +50,10 @@ pub struct Fixture {
     pub answers: Option<&'static str>,
     /// What flies off it and shows where it was as it breaks.
     pub wreck: Option<std::rc::Rc<super::fx::wreck::Wreck>>,
+    /// What breaking it sets off, where that isn't its target.
+    pub sets_off: Option<String>,
+    /// It has no model, and is seen as lights.
+    pub lights: Option<super::shot_look::Lights>,
     /// It is a gun that aims and fires (`super::turrets`).
     pub turret: Option<Box<super::turrets::Turret>>,
 }
@@ -145,7 +149,7 @@ impl World {
         e.durability = e.durability.map(|_| 0.);
         e.solid &= fixture.stays_solid;
         e.removed = fixture.goes;
-        let (at, target) = (e.origin, e.target.clone());
+        let (at, target) = (e.origin, fixture.sets_off.clone().unwrap_or_else(|| e.target.clone()));
         self.collision_dirty = true;
         self.fire_named(&target, by);
         if let Some((damage, radius)) = fixture.blast {
@@ -197,6 +201,7 @@ mod tests {
             "post" => Fixture { health: Some(30.), stays_solid: true, ..base },
             "bomb" => Fixture { health: Some(30.), goes: true, blast: Some((100., 200.)), ..base },
             "switch" => Fixture { used: Use::Once, by_hand: true, answers: Some("click.wav"), ..base },
+            "lure" => Fixture { health: Some(30.), goes: true, sets_off: Some("lamp".into()), ..base },
             "lamp" => Fixture { used: Use::Swaps, by_hand: true, ..base },
             "jar" => Fixture { health: Some(30.), sound: Some("crash.wav"), wreck: Some(std::rc::Rc::new(crate::arena::script::fx::wreck::Wreck { sound: Some("shards.wav"), ..Default::default() })), ..base },
             _ => return None,
@@ -288,6 +293,15 @@ mod tests {
         assert_eq!((w.ents[ids[0]].removed, w.render_id(ids[0])), (true, None));
         w.do_harms(None);
         assert_eq!(ids.map(|i| w.ents[i].version), [Version::Broken, Version::Broken, Version::Whole]);
+    }
+
+    /// TC-5 (R-EF-003.C5): what breaking one sets off may be other than its target.
+    #[test]
+    fn breaking_one_may_set_off_something_else() {
+        let mut w = world(&[("lure", "it", AT), ("lamp", "lamp", "0 0 0"), ("lamp", "next", "0 90 0")]);
+        let ids = ["it", "lamp", "next"].map(|n| id(&w, n));
+        w.hurt_at(ids[0], 40., None, "bullet", None);
+        assert_eq!(ids[1..].iter().map(|&i| w.ents[i].version).collect::<Vec<_>>(), [Version::Used, Version::Whole]);
     }
 
     /// TC-6 (R-EF-003.C5): using one breaks it or changes it, as the game says, and not once broken.
