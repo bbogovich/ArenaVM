@@ -2,12 +2,12 @@
 id: R-EF-003
 title: Elite Force's models draw
 status: active
-version: 0.11.0
-rev: 3
+version: pending
+rev: 4
 page: HOME
 slot: requirements
 order: 60
-hash: 85b787ac5f82
+hash: 9c4899f367aa
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -21,5 +21,9 @@ C5: A placed model that is used or broken MUST show the version the data has for
   off what the map ties to it.
 C6: A saved game MUST keep which placed models are used or broken.
 C7: A turret and a cargo barrel, which name no model, MUST draw with the game's own.
+C8: A placed model, station, barrel or turret that breaks MUST show an explosion, unless its map
+  quiets it, and MUST throw the pieces its material or its model names, if any; the pieces MUST NOT
+  stop the player or shots, and MUST go away again.
 V1: A placed model is missing, untextured or apart from where the map puts it.
 V2: The player or a shot goes through a model that should be solid, or a broken one looks whole.
+V3: A thing breaks with nothing shown, or its pieces stay, or stand in the way.

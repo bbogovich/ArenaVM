@@ -15,4 +15,8 @@ A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be 
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
 doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
 R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
-where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
+where, that a barrel set off breaks. What breaks throws
+chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gone after two seconds, and shows the
+game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
+a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
+that a barrel only explodes.
