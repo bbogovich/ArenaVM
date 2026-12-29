@@ -57,6 +57,7 @@ against `arenavm` at `7f62fbd` (0.9.7); a commit or version named on a page says
 | Weapon sounds | 7 | `17f8def` | [weapon-sounds](weapon-sounds.md) |
 | Clip sounds and the tricorder's scan (clip `loopsound` loops, self-handing clips, late frame events, the item out on Use, inferred) | 6, 7 | `6eead51` (merged `e7d5ef8`) | [clip-sounds](clip-sounds.md) |
 | Weapon effects | 6, 7 | `b03b4dd` | [weapon-effects](weapon-effects.md) |
+| Tactical display: radar and identification frame | 7 | issue #47 | [tactical-display](tactical-display.md) |
 | Tricorder view modes | 7 | `ca3e78e`, saved since `33c204b`, full-screen tint `7d1539a` | [tricorder-view-modes](tricorder-view-modes.md) |
 | Night vision | 7 | `7d1539a` | [night-vision](night-vision.md) |
 | Puzzles and tricorder scanning | 5, 7 | `425d449` | [puzzles-scanning](puzzles-scanning.md) |

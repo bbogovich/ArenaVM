@@ -30,7 +30,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (14)
+## Implemented (15)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -43,6 +43,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |
 | R-EF2-005 | A death thread named too late still runs, once | 0.8.0 | 0.8.0 | 2026-12-28 | #38 |
 | R-EF2-006 | A character the player kept off its place goes there once they move | 0.9.0 | 0.9.0 | 2026-12-28 | #39 |
+| R-EF2-007 | The player's display shows the radar and marks what the player looks at | 0.10.7 | 0.10.7 | 2026-12-28 | #47 |
 | R-GEN-001 | Shared code names no game | 0.4.5 | 0.4.5 | 2026-12-28 | #35 |
 | R-GEN-004 | A restored level is as it was saved | 0.3.1 | 0.3.1 | 2026-12-28 | #14 |
 | R-GEN-006 | Maps and models are exported | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |

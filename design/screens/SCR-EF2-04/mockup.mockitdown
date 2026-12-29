@@ -1,6 +1,10 @@
 // ArenaVM's marks over the game in play
 VStack(spacing: 14) {
-  HStack { Text("Game saved").foregroundStyle(.yellow).id("E1"); Spacer() }
+  HStack {
+    Text("Game saved").foregroundStyle(.yellow).id("E1")
+    Spacer()
+    VStack { Image(systemName: "dot.radiowaves.left.and.right"); Text("Resonance beacon") }.id("E8")
+  }
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
@@ -9,7 +13,7 @@ VStack(spacing: 14) {
     }
   }
   .id("E2")
-  HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); Text("Scan description").foregroundStyle(.blue).id("E4") }
+  HStack { Spacer(); Text("-  +  -").id("E6"); Spacer(); HStack { Text("[  thing  ]"); Text("Its description") }.foregroundStyle(.cyan).id("E4") }
   ProgressView(value: 0.4).id("E5")
   Text("A spoken line, captioned while it plays.").id("E3")
   Text("(red tint over the view when hurt)").foregroundStyle(.red).id("E7")

@@ -124,5 +124,5 @@ flowchart TD
 `425d449` was checked this way. No unit test covers puzzles or the scan.
 
 Since `74d477e` the minigames play on their own screens; a drive holds Use instead unless
-`ARENAVM_PUZZLES=1`. Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): radar and the screen skins (`surface all +skin1`) do nothing. The view
+`ARENAVM_PUZZLES=1`. Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): the screen skins (`surface all +skin1`) do nothing. The scan's words are drawn by the [tactical display](tactical-display.md). The view
 modes of the tricorder's alternate fire are on [tricorder view modes](tricorder-view-modes.md).
