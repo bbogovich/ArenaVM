@@ -425,10 +425,6 @@ impl Scene<'_> {
                     self.put(by, Some(self.world.ents[to].origin), Some(turned), 0.);
                 }
             }
-            "func_usable" => {
-                self.world.use_toggled(id);
-                self.pass_on(id, delay);
-            }
             other => {
                 if other.starts_with("target_") {
                     undone(self.world, other.to_owned());

@@ -31,7 +31,7 @@ impl World {
         }
     }
     /// What firing does to a toggled brush, whoever fires it.
-    pub(crate) fn use_toggled(&mut self, id: usize) {
+    pub(super) fn use_toggled(&mut self, id: usize) {
         let Some(e) = self.ents.get(id) else { return };
         if toggled(self.rules.classes, &e.keys) && flags(&e.keys) & ALWAYS_THERE == 0 {
             let away = e.hidden;
