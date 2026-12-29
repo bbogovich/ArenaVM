@@ -1,6 +1,7 @@
 //! TC-1 (R-EF-007): weapons and items from made-up tables, and a census of the real ones.
 use super::*;
 use crate::arena::script::arms::{Arms, Stock};
+use crate::arena::script::fixtures::Version;
 use crate::arena::script::world::Ent;
 use crate::games::ef1::{display, ARMS, RULES};
 
@@ -205,6 +206,23 @@ fn stations_give_until_they_are_empty_or_the_player_is_full() {
     w.events.clear();
     step(&mut w, &mut a, true, 0.05);
     assert!(matches!(&w.events[..], [Event::Sound(s, _)] if s == EMPTY_SOUND));
+}
+
+/// TC-9 (R-EF-007.C5): a station with a used-up model shows it once it has nothing left.
+#[test]
+fn an_emptied_station_shows_that_it_is() {
+    let (mut w, mut a) = world();
+    let ammo = place(&mut w, "misc_model_borg_ammo", vec3(40., 0., 52.), "count=4");
+    let crystals = place(&mut w, "misc_model_dn_crystal_station", vec3(0., 0., 24.), "count=6");
+    let forge = place(&mut w, "misc_model_forge_ammo", vec3(400., 0., 52.), "count=4");
+    step(&mut w, &mut a, false, 0.05);
+    assert_eq!([ammo, forge].map(|i| w.ents[i].version), [Version::Whole; 2]);
+    assert_eq!(w.ents[crystals].version, Version::Used, "its crystals were taken by touch");
+    step(&mut w, &mut a, true, 0.05);
+    for _ in 0..10 {
+        step(&mut w, &mut a, false, 0.05);
+    }
+    assert_eq!(w.ents[ammo].version, Version::Used);
 }
 
 #[test]

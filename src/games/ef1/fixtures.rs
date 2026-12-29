@@ -76,6 +76,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 by_hand,
                 stays_solid: flags & STAYS_SOLID != 0,
                 goes: flags & GOES != 0,
+                empties: false,
                 blast,
                 sound: (flags & QUIET == 0).then_some(BREAKS),
             };
@@ -112,9 +113,28 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 "misc_model_plasma_filter" => (or(1.), true),
                 _ => (None, false),
             };
-            Some(Fixture { min, max, solid: true, health, goes, stays_solid: true, ..Default::default() })
+            Some(Fixture { min, max, solid: true, health, goes, stays_solid: true, empties: used_up(&class).is_some(), ..Default::default() })
         }
     }
+}
+
+/// The model a station shows once it has nothing left, which the game's program names by its class
+/// whatever model the map gives it. The others that restore something have none there.
+pub(super) fn used_up(class: &str) -> Option<&'static str> {
+    Some(match class.strip_prefix("misc_model_")? {
+        "borg_ammo" => "models/mapobjects/borg/plugin_in.md3",
+        "borg_health" => "models/mapobjects/borg/plugin2_in.md3",
+        "stasis_ammo" => "models/mapobjects/stasis/plugin_in.md3",
+        "stasis_health" => "models/mapobjects/stasis/plugin2_in.md3",
+        "stasis_ammo_floor" => "models/mapobjects/stasis/plugin_floor_in.md3",
+        "stasis_health_floor" => "models/mapobjects/stasis/plugin2_floor_in.md3",
+        "stasis_crystal_station" => "models/mapobjects/stasis/alien_ammo2_b.md3",
+        "borg_crystal_station" => "models/mapobjects/borg/alien_ammo2_b.md3",
+        "scav_crystal_station" => "models/mapobjects/scavenger/alien_ammo2_b.md3",
+        "dn_crystal_station" => "models/mapobjects/dn/alien_ammo2_b.md3",
+        "forge_mega_ammo" => "models/mapobjects/forge/power_up_bossoff.md3",
+        _ => return None,
+    })
 }
 
 /// The versions of itself besides the whole one that it can come to show, and their models.
@@ -122,6 +142,9 @@ pub(super) fn versions(e: &Keys, model: &str) -> Vec<(Version, String)> {
     let Some(fixture) = fixture(e) else { return Vec::new() };
     let Some(stem) = model.len().checked_sub(4).and_then(|end| model.get(..end)) else { return Vec::new() };
     let mut out = Vec::new();
+    if let Some(empty) = e.get("classname").and_then(|c| used_up(&c.to_ascii_lowercase())) {
+        out.push((Version::Used, empty.to_owned()));
+    }
     if fixture.used == Use::Swaps {
         out.push((Version::Used, format!("{stem}_u1.md3")));
     }
@@ -209,6 +232,22 @@ mod tests {
         assert_eq!(of("1"), [(Version::Broken, "models/a/Lamp_d1.md3".to_owned())]);
         assert_eq!(of("96"), [(Version::Used, "models/a/Lamp_u1.md3".to_owned()), (Version::Broken, "models/a/Lamp_d1.md3".to_owned())]);
         assert_eq!(of("9"), []);
+    }
+
+    /// TC-9 (R-EF-007.C5): a station's used-up model is the one its class has, whatever it stands as.
+    #[test]
+    fn a_station_has_a_used_up_model_by_its_class() {
+        let of = |class| {
+            let e = keys(class, &[]);
+            (fixture(&e).is_some_and(|f| f.changes()), versions(&e, "models/mapobjects/borg/plugin2.md3"))
+        };
+        let shows = |model: &str| (true, vec![(Version::Used, format!("models/mapobjects/{model}.md3"))]);
+        assert_eq!(of("misc_model_borg_health"), shows("borg/plugin2_in"));
+        assert_eq!(of("misc_model_borg_ammo"), shows("borg/plugin_in"));
+        assert_eq!(of("misc_model_stasis_health_floor"), shows("stasis/plugin2_floor_in"));
+        assert_eq!(of("misc_model_scav_crystal_station"), shows("scavenger/alien_ammo2_b"));
+        assert_eq!(of("misc_model_forge_mega_ammo"), shows("forge/power_up_bossoff"));
+        assert_eq!(of("misc_model_forge_ammo"), (false, vec![]));
     }
 
     /// TC-8 (R-EF-003.C7): a barrel and a turret name no model, and have theirs all the same.

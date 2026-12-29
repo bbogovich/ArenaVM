@@ -267,6 +267,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
                     let got = add_ammo(world, tables, 2, left);
                     if got > 0 {
                         set(&mut world.ents[id], LEFT, (left - got) as f32);
+                        drained(&mut world.ents[id], left - got);
                         heard(world, ENERGY_SOUND, at);
                     }
                 }
@@ -303,6 +304,13 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
     }
 }
 
+/// A station with nothing left shows the model it has for that.
+fn drained(e: &mut Ent, left: i32) {
+    if left <= 0 && super::fixtures::used_up(&e.class).is_some() {
+        e.version = Version::Used;
+    }
+}
+
 /// Use on a station: starts it, or stops it.
 fn switch(world: &mut World, tables: &Tables, id: usize, station: Station) {
     let e = &world.ents[id];
@@ -336,6 +344,7 @@ fn run(world: &mut World, tables: &Tables, id: usize, station: Station, feet: Ve
         }
         let e = &mut world.ents[id];
         set(e, LEFT, left as f32);
+        drained(e, left);
         if goes_on {
             set(e, NEXT, next + BEAT);
         } else {
