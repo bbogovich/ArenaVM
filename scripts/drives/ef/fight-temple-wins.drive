@@ -1,0 +1,9 @@
+# Elite Force's enemies fight (R-EF-008, TC-2): Klingons, and the player who wins.
+# ARENAVM_DRIVE=@scripts/drives/ef/fight-temple-wins.drive and ARENAVM_AIM=1 with Elite Force's data and the
+# map _holodeck_temple, about 4,000 frames. The Klingons come round the pillar one after the other; the
+# second report names five of them dead and the player alive.
+wary 1500
+wait 20
+report 30
+wait 20
+report 30

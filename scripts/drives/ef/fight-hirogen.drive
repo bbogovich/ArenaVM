@@ -1,0 +1,16 @@
+# Elite Force's enemies fight (R-EF-008, TC-2): Hirogen a trigger rouses, and a player who stands still.
+# ARENAVM_DRIVE=@scripts/drives/ef/fight-hirogen.drive with Elite Force's data and the map scav3b, about
+# 1,500 frames. The player walks into the trigger, five Hirogen shoot, and the player dies in some
+# seven seconds.
+wait 1
+tp -1456 -800 -56
+go -1456 -720
+wait 3
+report 40
+wait 8
+report 40
+wait 40
+report 40
+use
+wait 4
+report 3

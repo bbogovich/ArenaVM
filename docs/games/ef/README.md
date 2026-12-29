@@ -312,7 +312,8 @@ begin quiet, and look for a fight only when a script tells them to (**assumed**)
 has seen for 18 seconds is given up (**assumed**).
 
 **Coming.** They come by the map's waypoints; those joined by `target` to `target4` are joined both ways (**assumed**). One
-held up by a friend squeezes past it, but waits its turn near the player (**assumed**).
+held up by a friend squeezes past it, but near the player waits for those who are nearer (**assumed**). A trigger rouses
+those who are there from the start by their `npc_targetname`, as it does those a spawner brings.
 
 **Aim.** Four times a second to once in two seconds the aim strays anew, by up to (6 - `aim`) degrees each way, half of the
 time. `aggression` (3) of 4 is how often one attacks when it could. No one fires through its own side.

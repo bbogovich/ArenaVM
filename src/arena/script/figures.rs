@@ -380,10 +380,13 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
         let to = e.origin + step.extend(0.);
         // Held up by another away from the goal, it squeezes past (assumed): one may stand guard in a passage.
         let squeezes = e.origin.distance(walk.goal) > CROWD;
+        // Only one nearer the goal holds it up, so that of two one always goes on.
+        let before = |id: usize, at: Vec3| at.distance(walk.goal).total_cmp(&e.origin.distance(walk.goal)).then(id.cmp(&me)).is_lt();
         let full = walk.pursuit.is_some() && !(squeezes && walk.held_up >= IMPATIENCE) && others.iter().any(|&(id, at, half_width)| {
-            let off = |from: Vec3| (from - at).truncate().length();
-            // Two that already stand in each other may part.
-            id != me && (to.z - at.z).abs() < state.height && off(to) < (state.half_width + half_width).min(off(e.origin))
+            let (off, room) = (|from: Vec3| (from - at).truncate().length(), state.half_width + half_width);
+            // Once in another, away from the goal, it goes on through.
+            let through = squeezes && off(e.origin) < room;
+            id != me && !through && (to.z - at.z).abs() < state.height && off(to) < room && before(id, at)
         });
         let clear = !full && !(e.solid && crowds(e.origin, to, player)) && solid.is_none_or(|s| {
             let trace = sweep(s, state, e.origin, to, STEP);

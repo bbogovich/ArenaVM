@@ -171,15 +171,17 @@ fn two_in_each_other_come_apart() {
     }
 }
 
-/// C2: a friend standing in a passage doesn't keep one from coming.
+/// C2: a friend standing in a passage, or beside the way near the player, doesn't keep one from coming.
 #[test]
 fn one_squeezes_past_a_friend_in_its_way() {
-    let (mut world, solid) = place(vec3(-100., -300., 0.));
-    put(&mut world, vec3(-350., -300., 24.), someone("red", "blue", Fight { arm: None, sight: 1., ..fight() }));
-    let club = arm(Attack::Blow { damage: 0. }, 64.);
-    let id = put(&mut world, vec3(-400., -300., 24.), someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: Some(club), ..fight() }));
-    go(&mut world, &solid, 4.);
-    assert!(world.ents[id].origin.x > -180., "{}", world.ents[id].origin);
+    for friend in [vec3(-350., -300., 24.), vec3(-270., -320., 24.)] {
+        let (mut world, solid) = place(vec3(-100., -300., 0.));
+        put(&mut world, friend, someone("red", "blue", Fight { arm: None, sight: 1., ..fight() }));
+        let club = arm(Attack::Blow { damage: 0. }, 64.);
+        let id = put(&mut world, vec3(-400., -300., 24.), someone("red", "blue", Fight { stance: Stance::Chases, charges: true, arm: Some(club), ..fight() }));
+        go(&mut world, &solid, 2.2);
+        assert!(world.ents[id].origin.x > -180., "{friend}: {}", world.ents[id].origin);
+    }
 }
 
 /// C3: those of the player's side who fight shoot the enemy, and win.
