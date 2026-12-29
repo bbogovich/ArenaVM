@@ -75,10 +75,19 @@ pub trait Host {
     fn random(&mut self) -> f32;
     /// Do it, and say when it will be over: now, or earlier, for what is done at once.
     fn act(&mut self, me: usize, act: Act) -> f32;
+    /// What was just done has no end that is known yet: a number to ask `pending` about.
+    fn begun(&mut self) -> Option<u32> {
+        None
+    }
+    /// Whether what `me` began under this number is still going on.
+    fn pending(&self, _me: usize, _begun: u32) -> bool {
+        false
+    }
     /// Something is wrong with a script. The same is said once.
     fn wrong(&mut self, me: usize, what: String);
-    /// A command is about to run, for a log.
-    fn trace(&mut self, _me: usize, _op: &Op) {}
+    /// A command is about to run, for a log; `on` says that its script has run on without a pause
+    /// since before, and has been logged doing so.
+    fn trace(&mut self, _me: usize, _op: &Op, _on: bool) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -117,6 +126,9 @@ struct Task {
     start: usize,
     end: usize,
     until: f32,
+    /// What it began that has no known end; none in a save from before any had.
+    #[serde(default)]
+    pending: Vec<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -132,6 +144,9 @@ pub struct Machine {
     runners: BTreeMap<usize, Runner>,
     signals: BTreeSet<String>,
     variables: BTreeMap<String, Value>,
+    /// Those whose scripts ran on without a pause the last time.
+    #[serde(skip)]
+    running_on: BTreeSet<usize>,
 }
 
 /// Commands one entity runs before the others have their turn and time goes on: the game calls a
@@ -167,6 +182,12 @@ impl Machine {
     pub fn running(&self) -> usize {
         self.runners.values().filter(|r| !r.frames.is_empty()).count()
     }
+    /// Who still waits, in which script, at which command, and for what.
+    #[cfg(test)]
+    pub fn waiting(&self) -> Vec<(usize, String, usize, String)> {
+        let frames = self.runners.iter().flat_map(|(me, r)| r.frames.iter().map(move |f| (*me, f)));
+        frames.filter_map(|(me, f)| f.wait.as_ref().map(|w| (me, f.script.clone(), f.next, format!("{w:?}")))).collect()
+    }
     pub fn variable(&self, name: &str) -> Option<&Value> {
         self.variables.get(&name.to_ascii_lowercase())
     }
@@ -175,12 +196,14 @@ impl Machine {
     pub fn step(&mut self, host: &mut dyn Host) {
         let mut turn: VecDeque<usize> = self.runners.keys().copied().collect();
         let mut done = BTreeMap::<usize, usize>::new();
+        let mut running_on = BTreeSet::new();
         while let Some(me) = turn.pop_front() {
             let count = done.entry(me).or_default();
             while self.ready(host, me) {
                 if *count >= AT_ONCE {
                     let at = self.runners[&me].frames.last().map_or(String::new(), |f| f.script.clone());
                     host.wrong(me, format!("{at} runs on without a pause"));
+                    running_on.insert(me);
                     break;
                 }
                 *count += 1;
@@ -189,6 +212,7 @@ impl Machine {
                 }
             }
         }
+        self.running_on = running_on;
         self.runners.retain(|_, r| !(r.frames.is_empty() && r.tasks.is_empty()));
     }
 
@@ -200,7 +224,7 @@ impl Machine {
             let over = match &frame.wait {
                 None => true,
                 Some(Wait::Until(time)) => host.now() >= *time,
-                Some(Wait::Group(name)) => runner.tasks.get(name).is_none_or(|t| host.now() >= t.until),
+                Some(Wait::Group(name)) => runner.tasks.get(name).is_none_or(|t| host.now() >= t.until && !t.pending.iter().any(|&begun| host.pending(me, begun))),
                 Some(Wait::Signal(name)) => self.signals.remove(name),
             };
             if !over {
@@ -287,7 +311,7 @@ impl Machine {
         if *op == Op::End {
             return None;
         }
-        host.trace(me, op);
+        host.trace(me, op, self.running_on.contains(&me));
         let inner = |start: usize, end: usize, block: Block, task: Option<String>| Frame { script: name.clone(), next: start, end, block, task, wait: None };
         let mut act = None;
         match op {
@@ -332,7 +356,7 @@ impl Machine {
             // One without its `if`: passed over.
             Op::Else | Op::End => {}
             Op::Task(called) => {
-                let task = Task { script: name.clone(), start: at + 1, end, until: 0. };
+                let task = Task { script: name.clone(), start: at + 1, end, until: 0., pending: Vec::new() };
                 self.runners.get_mut(&me)?.tasks.insert(called.to_ascii_lowercase(), task);
             }
             Op::Do(called) => {
@@ -341,7 +365,7 @@ impl Machine {
                     host.wrong(me, format!("{name} has no task {called}"));
                     return None;
                 };
-                task.until = host.now();
+                (task.until, task.pending) = (host.now(), Vec::new());
                 let frame = Frame { script: task.script.clone(), next: task.start, end: task.end, block: Block::Task, task: Some(called), wait: None };
                 self.push(host, me, frame);
             }
@@ -438,9 +462,10 @@ impl Machine {
             Op::Play(kind, path) => act = Some(Act::Play { kind: kind.clone(), path: self.value(host, me, path)?.text() }),
         }
         if let Some(act) = act {
-            let until = host.act(me, act);
+            let (until, begun) = (host.act(me, act), host.begun());
             if let Some(task) = within.and_then(|t| self.runners.get_mut(&me)?.tasks.get_mut(&t)) {
                 task.until = task.until.max(until);
+                task.pending.extend(begun);
             }
         }
         None
@@ -491,6 +516,8 @@ mod tests {
         scripts: BTreeMap<String, Rc<Script>>,
         log: Vec<String>,
         wrong: Vec<String>,
+        /// Commands traced, but for those of a script known to run on.
+        traced: usize,
     }
     impl Host for Level {
         fn now(&self) -> f32 {
@@ -524,6 +551,9 @@ mod tests {
         }
         fn wrong(&mut self, _: usize, what: String) {
             self.wrong.push(what);
+        }
+        fn trace(&mut self, _: usize, _: &Op, on: bool) {
+            self.traced += usize::from(!on);
         }
     }
 
@@ -639,6 +669,9 @@ mod tests {
         let level = run(&[affect("kenn", 56.), wait(100.), print("kenn"), end(), (27, vec![number(-1.)]), say(46, &["x"]), end()], 1.);
         assert_eq!(level.log.len(), 1);
         assert!(!level.wrong.is_empty());
+        assert!(level.traced < 2 * AT_ONCE, "it is logged running on once: {}", level.traced);
+        // One that pauses is logged round after round.
+        assert_eq!(run(&[(27, vec![number(-1.)]), wait(100.), end()], 1.).traced, 1 + 10);
         run(&[(27, vec![number(-1.)]), end()], 1.);
     }
 

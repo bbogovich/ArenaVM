@@ -223,7 +223,11 @@ pub struct Body {
 impl Body {
     /// How long a clip takes once through.
     pub(super) fn length(&self, clip: &str) -> Option<f32> {
-        self.clips.get(clip).filter(|c| !c.looping).map(|c| c.count as f32 / c.speed.max(0.1))
+        self.once_through(clip).filter(|_| !self.clips[clip].looping)
+    }
+    /// The same, of one that goes round too; none for a clip it doesn't have.
+    pub fn once_through(&self, clip: &str) -> Option<f32> {
+        self.clips.get(clip).map(|c| c.count as f32 / c.speed.max(0.1))
     }
 }
 

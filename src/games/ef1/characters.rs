@@ -111,7 +111,6 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
                     playing.hold = hold;
                 }
             });
-            return Some(number.max(0.) / 1000.);
         }
         "SET_DYAW" => state.turning = Some(number).filter(|_| !state.dead),
         "SET_SOLID" => e.solid = yes && !state.dead,
