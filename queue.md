@@ -775,6 +775,15 @@ entries:
     queued-by: agent:claude
     started:
     finished:
+  - seq: 87
+    issue: 101
+    action: implement
+    state: waiting
+    run: vibe-20261228-002904
+    queued: 2026-12-29T17:45:40Z
+    queued-by: agent:claude
+    started:
+    finished:
 ---
 
 Written only by the issue client. See R-ISSUE-015.
