@@ -93,6 +93,14 @@ pub struct Shield {
     pub never: Vec<String>,
 }
 
+/// How often a hit makes one show pain, of 1: a small one, and one of `from` or more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Winces {
+    pub small: f32,
+    pub big: f32,
+    pub from: f32,
+}
+
 /// How one fights.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Fight {
@@ -114,6 +122,12 @@ pub struct Fight {
     pub charges: bool,
     pub arm: Option<Arm>,
     pub pains: Vec<String>,
+    /// How often it shows them; every time, if nothing says.
+    #[serde(default)]
+    pub winces: Option<Winces>,
+    /// How often one that fights somebody else turns on the player who hurts it.
+    #[serde(default)]
+    pub turns: f32,
     pub shield: Option<Shield>,
     pub ignores_enemies: bool,
     pub ignores_pain: bool,
@@ -686,7 +700,8 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
     if tell {
         mind.next_told = now + 1.;
     }
-    if !fight.ignores_pain && now >= mind.next_pain {
+    let shows = fight.winces.map_or(1., |w| if amount >= w.from { w.big } else { w.small });
+    if !fight.ignores_pain && now >= mind.next_pain && gen_range(0., 1.) < shows {
         if let Some(clip) = fight.pains.get((now * 7.) as usize % fight.pains.len().max(1)) {
             let playing = Playing { clip: clip.clone(), start: now, hold: Hold::Until(now + FLINCH) };
             if !state.moving() {
@@ -696,7 +711,7 @@ pub(super) fn harm(world: &mut World, id: usize, amount: f32, from: Option<usize
         }
         (mind.flinches, mind.next_pain, mind.blow) = (now + FLINCH, now + PAIN_AGAIN, None);
     }
-    if let Some(by) = angry.filter(|_| !fight.ignores_enemies && !fight.locked && (mind.enemy.is_none() || !mind.sees)) {
+    if let Some(by) = angry.filter(|_| !fight.ignores_enemies && !fight.locked && (mind.enemy.is_none() || !mind.sees || (by_player && gen_range(0., 1.) < fight.turns))) {
         mind.take(Some(by), now);
     }
     state.fight = Some(fight);

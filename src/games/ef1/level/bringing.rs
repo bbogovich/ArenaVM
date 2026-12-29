@@ -5,7 +5,7 @@ use super::{facing, flags, named, number, Later, Level, Scene};
 use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
-use crate::games::ef1::{characters, fighting};
+use crate::games::ef1::{characters, fighting, skill};
 use crate::games::ef1::icarus::Machine;
 use crate::games::ef1::people::{kinds, NOT_SOLID};
 
@@ -20,6 +20,7 @@ fn stand(world: &mut World, assets: &mut Assets, level: &mut Level, id: usize) {
     let kinds = kinds(&class, &named(world, id, "npc_type").unwrap_or_default(), flags);
     let kind = &kinds[((roll() * kinds.len() as f32) as usize).min(kinds.len() - 1)];
     level.kept.spawned.insert(id);
+    level.cast.skill = skill::of(world);
     let Some(state) = level.cast.state(assets, kind, &class, flags, number(world, id, "health"), roll()) else { return };
     let mut figure = Figure::new(state);
     figure.body = Some(level.cast.body(assets, &figure.state));

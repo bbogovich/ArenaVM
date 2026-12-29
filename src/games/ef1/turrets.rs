@@ -78,17 +78,17 @@ pub fn turret(e: &Keys) -> Turret {
         ..Turret::default()
     };
     if forge {
-        // One bolt in half a second, that bursts. Its harm is 2 to 4 by chance in the game, and 3
-        // here (assumed); `dmg` doesn't reach it.
+        // One bolt in half a second, that bursts. Its harm is the middle skill's, until the level
+        // gives it its own; `dmg` doesn't reach it.
         Turret {
             arm: vec3(14., 0., 4.),
             head: vec3(0., 0., 6.),
             shots: vec![(0., 0.)],
             cycle: 0.5,
-            round: "turret/forge".into(),
+            round: "turret/forge1".into(),
             look: FORGE_BOLT,
             speed: 500.,
-            damage: 3.,
+            damage: 5.,
             splash: 4.,
             splash_radius: 64.,
             fire_sound: "sound/enemies/turret/ffire.wav",

@@ -223,6 +223,7 @@ fn start(world: &mut World, assets: &mut Assets) {
     super::usable::prepare(world);
     level.kept.going = Some(going::setup(world));
     fighting::enlist(world);
+    super::by_skill::arm_turrets(world);
     // The map's own ambience, until a trigger says another.
     if let Some(set) = world.ents.iter().find(|e| e.class == "worldspawn").and_then(|e| e.key("soundset")).map(str::to_owned) {
         level.kept.playing.enter(world, &set);
@@ -268,6 +269,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
                 kept.going = world.stage.state.as_mut().and_then(|s| s.downcast_mut::<Level>()).and_then(|l| l.kept.going.take());
             }
             fighting::enlist(world);
+            super::by_skill::arm_turrets(world);
             world.frozen |= kept.locked;
             kept.uses.restore(world);
             let mut names = names(world);

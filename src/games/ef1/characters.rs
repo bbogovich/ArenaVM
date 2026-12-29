@@ -36,7 +36,7 @@ pub fn act(world: &mut World, id: usize, key: &str, value: &Value) -> f32 {
 /// What can be done, or none.
 fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
     world.ents[id].figure.as_ref()?;
-    let (now, text, number) = (world.time, value.text(), value.number());
+    let (now, text, number, skill) = (world.time, value.text(), value.number(), super::skill::of(world));
     let yes = matches!(text.to_ascii_lowercase().as_str(), "true" | "1");
     match key {
         "kill" | "SET_HEALTH" if key == "kill" || number <= 0. => {
@@ -99,7 +99,7 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
         "SET_PLAYER_TEAM" => state.team = fighting::team(&text),
         "SET_ENEMY_TEAM" => state.enemy_team = fighting::team(&text),
         "SET_WALKSPEED" => state.walk_speed = number.max(1.),
-        "SET_RUNSPEED" => state.run_speed = number.max(1.),
+        "SET_RUNSPEED" => state.run_speed = number.max(1.) + super::by_skill::hurry(state, skill),
         "SET_YAWSPEED" => state.yaw_speed = number.max(0.),
         "SET_WIDTH" => state.half_width = number.max(1.),
         "SET_HEIGHT" => state.height = number.max(1.),

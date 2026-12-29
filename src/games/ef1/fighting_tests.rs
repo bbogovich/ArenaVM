@@ -34,7 +34,7 @@ fn each_class_carries_its_weapon() {
 #[test]
 fn a_weapon_in_a_characters_hand_does_less() {
     let tables = tables();
-    let arm = |name: &str, single| arm(tables.weapons.iter().find(|d| d.name == name).unwrap(), single);
+    let arm = |name: &str, single| arm(tables.weapons.iter().find(|d| d.name == name).unwrap(), single, &State::default(), 1);
     let phaser = arm("phaser", false).unwrap();
     assert_eq!(phaser.attack, Attack::Ray { damage: 1., chance: 0.5, stray: 0. });
     assert_eq!(phaser.sound, "sound/made/zap.wav");
@@ -50,12 +50,12 @@ fn a_weapon_in_a_characters_hand_does_less() {
 #[test]
 fn one_sees_and_aims_as_the_list_says() {
     let entry: Entry = [("aim", "5"), ("hfov", "90"), ("reactions", "2")].map(|(k, v)| (k.to_owned(), v.to_owned())).into();
-    let borg = fight(&entry, &of("borg", "borgbig"), &clips(&["BOTH_PAIN1", "BOTH_PAIN3"]));
+    let borg = fight(&entry, &of("borg", "borgbig"), &clips(&["BOTH_PAIN1", "BOTH_PAIN3"]), 1);
     assert_eq!((borg.across, borg.up, borg.sight, borg.hearing, borg.error), (90., 45., 1024., 1024., 1.));
     assert_eq!((borg.reaction, borg.stance, borg.charges), (0.1, Stance::Chases, false));
     assert_eq!(borg.pains, ["BOTH_PAIN1", "BOTH_PAIN3"]);
     assert_eq!(borg.shield, Some(Shield { after: 10, sound: SHIELD_SOUND.into(), never: vec!["imod".into()] }));
-    let crew = fight(&Entry::new(), &of("starfleet", "security"), &clips(&[]));
+    let crew = fight(&Entry::new(), &of("starfleet", "security"), &clips(&[]), 1);
     assert_eq!((crew.stance, crew.error, crew.shield), (Stance::Quiet, 3., None));
 }
 
@@ -63,12 +63,12 @@ fn one_sees_and_aims_as_the_list_says() {
 #[test]
 fn a_weapon_is_given_and_taken_away() {
     let mut state = of("klingon", "klingon");
-    state.fight = Some(Box::new(fight(&Entry::new(), &state, &clips(&[]))));
-    give(&mut state, &weapon_named("WP_SCAVENGER"), false, &tables());
+    state.fight = Some(Box::new(fight(&Entry::new(), &state, &clips(&[]), 1)));
+    give(&mut state, &weapon_named("WP_SCAVENGER"), false, &tables(), 1);
     practise(&mut state, &clips(&["BOTH_ATTACK2", "BOTH_ATTACK3", "TORSO_WEAPONIDLE1"]));
     let arm = state.fight.as_ref().unwrap().arm.as_ref().unwrap();
     assert_eq!((state.holds.as_str(), arm.clips.as_slice(), arm.ready.as_deref()), ("scavenger_rifle", &["BOTH_ATTACK2".to_owned()][..], Some("TORSO_WEAPONIDLE1")));
-    give(&mut state, &weapon_named("WP_NONE"), false, &tables());
+    give(&mut state, &weapon_named("WP_NONE"), false, &tables(), 1);
     assert!(state.holds.is_empty() && state.fight.unwrap().arm.is_none());
 }
 
