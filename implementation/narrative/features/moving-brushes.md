@@ -52,7 +52,7 @@ Read from the maps and from the game's library without running it. The value whe
 
 - A train waits, without harm, for one in its way. No train of the campaign meets anybody on its path by design.
 - A bobbing brush harms by its `dmg` whom it goes into, and goes on. Turning and swinging ones harm nobody.
-- `dn4`'s one platform is named `startplat`, and no entity or script names it. It stays down, inside the floor, as its keys say.
+- `dn4`'s one platform is named `startplat`, and no entity or script names it. It stays down, out of sight below the floor, as its keys say, and the player starts 8 units lower than before.
 
 ## How to test
 

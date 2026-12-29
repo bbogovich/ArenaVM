@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.11.5
-rev: 12
+version: pending
+rev: 13
 page: HOME
 slot: requirements
 order: 70
-hash: cca7af3c1d5c
+hash: 1c5b14ed1595
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -38,4 +38,15 @@ C21: A character who can't be taken along MUST stay where they were, not put int
 C22: A film a script plays MUST be shown whole, with its sound, while the game stands still, and the script MUST go on after it; one that can't be read MUST be passed over with a word in the log, never stop the game.
 C23: A film a script gives a fade MUST take a second from black on its first picture, or a second to black on its last, and lose nothing of it.
 C24: The key that skips a scene MUST end a film, but not in its first 1.2 seconds.
-V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
+C25: A stasis door MUST fade away over a second when set off, let people, sight and sound through while open, and fade back,
+  solid at once, when nobody is near it; one nothing names MUST open for whoever comes up to it.
+C26: A stasis door that names another as its second target MUST keep it away, and once opened MUST go for good and leave the
+  opening to it.
+C27: A platform MUST start down, go up when stepped on or used and come down a second after it is left, or stay where a use
+  puts it if its flag says so, and MUST turn back from and harm whoever is in its way.
+C28: A train MUST go from corner to corner at the speeds, with the waits and the targets the corners name, and stop at one that
+  names no next.
+C29: A timer MUST fire its targets at its wait, give or take its random part, and be turned on and off by a use.
+C30: Bobbing, turning and swinging brushes MUST move by their keys, and take along whoever stands on them.
+C31: A saved game MUST keep where each of these is in what it does, and a script that moves one MUST have it to itself.
+V1: A script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load.
