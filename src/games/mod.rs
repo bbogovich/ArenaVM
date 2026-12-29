@@ -102,6 +102,8 @@ impl Rules {
 /// in it is put in `World::stage` for them, rather than fired by the shared code.
 #[derive(Debug)]
 pub struct LevelScripts {
+    /// What the game sets on the shared doors as a level is read.
+    pub movers: fn(&Bsp, &mut crate::arena::movers::Movers, &mut Assets),
     /// A level has been read: before anything in it moves.
     pub start: fn(&mut World, &mut Assets),
     /// Once a tick, before the level itself moves on.

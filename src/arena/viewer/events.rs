@@ -6,6 +6,8 @@ use macroquad::prelude::*;
 
 /// Loop voices for clips' own loops are numbered from here, apart from scripts' (1000 + entity).
 const CLIP_LOOP_IDS: usize = 1_000_000;
+/// And a door's on its way.
+const DOOR_LOOP_IDS: usize = 2_000_000;
 
 impl Game {
     /// Play the sounds and dialogue and do what else the last step asked.
@@ -50,6 +52,17 @@ impl Game {
                         println!("fires {:.2} door *{model}, {}", self.level.world.time, ["shut", "opening", "open", "closing"][state as usize]);
                     }
                     self.level.movers.fire(model, &mut fired_doors)
+                }
+                Event::MoveDoor(model, to, seconds) => {
+                    let mut start = None;
+                    if let Some(door) = self.level.movers.door_mut(model) {
+                        door.shift(to, seconds);
+                        start = door.sound_move.clone().filter(|_| door.moving()).map(|s| (s, (door.min + door.max) * 0.5 + door.offset()));
+                    }
+                    if let Some((sound, at)) = start {
+                        self.audio.world_effect_at(&sound, at);
+                    }
+                    self.level.world.collision_dirty = true;
                 }
                 Event::CloseDoor(model) => self.level.movers.close(model),
                 Event::LockDoor(model, locked) => {
@@ -140,14 +153,17 @@ impl Game {
         // A clip's own loop is a second voice at the entity, beside any loop its script set going.
         let script_loops = self.level.world.loops.iter().map(|(&id, path)| (1000 + id, id, path));
         let clip_loops = self.level.world.clip_loops.iter().map(|(&id, path)| (CLIP_LOOP_IDS + id, id, path));
-        for (cue_id, id, path) in script_loops.chain(clip_loops) {
-            let Some(e) = self.level.world.ents.get(id).filter(|e| !e.removed) else { continue };
+        let at = |id: usize| self.level.world.ents.get(id).filter(|e| !e.removed).map(|e| if self.level.world.rules.level_scripts.is_some() { self.level.world.sounds_from(id) } else { e.origin });
+        let entity_loops = script_loops.chain(clip_loops).filter_map(|(cue_id, id, path)| Some((cue_id, at(id)?, path)));
+        // A door on its way sounds where it has got to.
+        let door_loops = self.level.movers.doors.iter().enumerate().filter(|(_, d)| d.moving()).filter_map(|(slot, d)| Some((DOOR_LOOP_IDS + slot, (d.min + d.max) * 0.5 + d.offset(), d.sound_loop.as_ref()?)));
+        for (cue_id, origin, path) in entity_loops.chain(door_loops) {
             let name = *self.sounds.loop_names.entry(path.clone()).or_insert_with(|| Box::leak(path.clone().into_boxed_str()));
             // ARENAVM_TRACE_SOUND: print each loop as it starts and ends.
             if self.checks.trace_sound && !self.sounds.looping.iter().any(|(i, p)| *i == cue_id && *p == name) {
-                println!("loop  {:7.2} {path} at {:.0} {:.0} {:.0}", self.level.world.time, e.origin.x, e.origin.y, e.origin.z);
+                println!("loop  {:7.2} {path} at {:.0} {:.0} {:.0}", self.level.world.time, origin.x, origin.y, origin.z);
             }
-            cues.push(crate::audio::LoopCue { clock: None, id: cue_id, path: name, origin: e.origin });
+            cues.push(crate::audio::LoopCue { clock: None, id: cue_id, path: name, origin });
         }
         if self.checks.trace_sound {
             for (_, path) in self.sounds.looping.iter().filter(|(i, p)| !cues.iter().any(|c| c.id == *i && c.path == *p)) {

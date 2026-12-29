@@ -5,6 +5,10 @@
 //! The meaning of the entities' keys was read from the game's program without running it, and from
 //! its maps; what that left open is marked assumed.
 use super::characters::{self, undone};
+use super::sounds::{Playing, Sets};
+use super::usable::Uses;
+use crate::arena::script::stage::FACES;
+use crate::arena::script::world::Event;
 use super::ibi::{self, path_of, Op, Script, Shot};
 use super::icarus::{Act, Host, Machine, Value};
 use crate::arena::script::quake::Quake;
@@ -16,12 +20,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-pub static SCRIPTS: LevelScripts = LevelScripts { start, tick, save, restore, check: ibi::census };
+pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check: ibi::census };
 
 /// The class a trigger worked with the use key is given: in the maps that is only a flag.
 pub const USED_TRIGGER: &str = "trigger_button";
 /// Where a trigger's own flags are kept: the shared code reads others into `spawnflags`.
 const FLAGS: &str = "$flags";
+/// On a hurt trigger that is off.
+const OFF: &str = "$off";
 /// Left out at medium skill, which is assumed: the game's skill isn't asked for yet.
 const NOT_MEDIUM: u32 = 512;
 /// A place in the map is this far above the player's feet.
@@ -42,6 +48,10 @@ struct Kept {
     spawned: BTreeSet<usize>,
     camera: Camera,
     locked: bool,
+    #[serde(default)]
+    playing: Playing,
+    #[serde(default)]
+    uses: Uses,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -50,6 +60,8 @@ enum Later {
     Targets(usize),
     /// A script starts on an entity.
     Script(usize, String),
+    /// A moving brush with a sound set has got there.
+    Halt(usize),
 }
 
 /// The camera the scripts work.
@@ -90,6 +102,8 @@ struct Level {
     /// Entities by the names scripts call them.
     names: BTreeMap<String, Vec<usize>>,
     said: BTreeSet<String>,
+    /// The sound sets, once they have been read.
+    sets: Option<Rc<Sets>>,
 }
 
 /// The level the machine runs in.
@@ -141,9 +155,25 @@ fn start(world: &mut World, _: &mut Assets) {
             }
         }
         let wait = number(world, id, "wait");
+        let way = way_of(world, id);
         let e = &mut world.ents[id];
         match class.as_str() {
+            "trigger_hurt" => {
+                e.put_key(FLAGS, &flags.to_string());
+                // Its flags are its own: the shared code would read 8 and 4 as whom it answers.
+                e.put_key("spawnflags", "0");
+                let amount = e.key("dmg").and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(5.);
+                e.put_key("damage", &amount.to_string());
+                // Every frame of the game's, or each second, or by its own `wait`.
+                e.repeats_every(if has(16) { 1. } else { wait.filter(|w| *w > 0.).unwrap_or(0.1) });
+                if has(1) {
+                    e.put_key(OFF, "1");
+                }
+            }
             "trigger_once" | "trigger_multiple" => {
+                if let Some(way) = way.filter(|_| has(2)) {
+                    e.put_key(FACES, &format!("{} {} {}", way.x, way.y, way.z));
+                }
                 e.put_key(FLAGS, &flags.to_string());
                 // The shared code takes flag 1 for a trigger that nothing touches.
                 e.put_key("spawnflags", "0");
@@ -168,7 +198,28 @@ fn start(world: &mut World, _: &mut Assets) {
             }
         }
     }
+    super::usable::prepare(world);
+    // The map's own ambience, until a trigger says another.
+    if let Some(set) = world.ents.iter().find(|e| e.class == "worldspawn").and_then(|e| e.key("soundset")).map(str::to_owned) {
+        level.kept.playing.enter(world, &set);
+    }
     world.stage.state = Some(Box::new(level));
+}
+
+/// The way a trigger wants to be faced, from its `angle` or `angles`; all none says none.
+fn way_of(world: &World, id: usize) -> Option<Vec3> {
+    let angles = facing(world, id);
+    if angles == Vec3::ZERO {
+        return None;
+    }
+    Some(match angles.y {
+        yaw if yaw == -1. => Vec3::Z,
+        yaw if yaw == -2. => -Vec3::Z,
+        yaw => {
+            let (pitch, yaw) = (angles.x.to_radians(), yaw.to_radians());
+            vec3(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), -pitch.sin())
+        }
+    })
 }
 
 fn save(world: &World) -> Option<serde_json::Value> {
@@ -181,6 +232,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
         Ok(kept) => {
             world.stage.fired.clear();
             world.frozen |= kept.locked;
+            kept.uses.restore(world);
             let level = Level { kept, names: names(world), ..Level::default() };
             world.stage.state = Some(Box::new(level));
         }
@@ -193,6 +245,9 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
     if let Some(level) = state.downcast_mut::<Level>() {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
         let mut machine = std::mem::take(&mut level.kept.machine);
+        level.kept.uses.tick(world);
+        let sets = level.sets.get_or_insert_with(|| Rc::new(Sets::load(assets))).clone();
+        level.kept.playing.tick(world, &sets);
         let mut scene = Scene { world, assets, level, trace };
         scene.run(&mut machine);
         scene.show();
@@ -227,6 +282,7 @@ impl Scene<'_> {
             match what {
                 Later::Targets(id) => self.world.fire_plainly(id),
                 Later::Script(id, name) => self.start(machine, id, &name),
+                Later::Halt(id) => self.halt(id),
             }
         }
         let mut left = MOST_FIRED;
@@ -351,8 +407,23 @@ impl Scene<'_> {
             }
             return;
         }
-        if let Some(script) = script {
+        if class == "func_usable" {
+            if let Some(fire) = self.level.kept.uses.use_one(self.world, id) {
+                if let Some(script) = script {
+                    self.start(machine, id, &script);
+                }
+                if fire {
+                    let target = self.world.ents[id].target().to_owned();
+                    self.world.fire_named(&target, Some(by));
+                }
+            }
+            return;
+        }
+        if let Some(script) = script.filter(|_| class != "target_counter") {
             self.start(machine, id, &script);
+        }
+        if let Some(set) = named(self.world, id, "soundset").filter(|_| class.starts_with("trigger_")) {
+            self.level.kept.playing.enter(self.world, &set);
         }
         match class.as_str() {
             "trigger_once" | "trigger_multiple" | USED_TRIGGER => {
@@ -378,10 +449,31 @@ impl Scene<'_> {
                 self.pass_on(id, time.max(0.001));
             }
             "target_counter" => {
-                let count = key(self.world, "count").unwrap_or(2.) - 1.;
-                self.world.ents[id].put_key("count", &count.to_string());
+                let count = key(self.world, "count").unwrap_or(2.);
                 if count == 0. {
-                    self.pass_on(id, delay);
+                    return;
+                }
+                let count = count - 1.;
+                self.world.ents[id].put_key("count", &count.to_string());
+                if count != 0. {
+                    if let Some(other) = named(self.world, id, "target2") {
+                        self.world.fire_named(&other, Some(by));
+                    }
+                    return;
+                }
+                if let Some(script) = named(self.world, id, "usescript") {
+                    self.start(machine, id, &script);
+                }
+                self.pass_on(id, delay);
+            }
+            "trigger_hurt" => {
+                if flags & 2 != 0 {
+                    let e = &mut self.world.ents[id];
+                    if e.key(OFF).is_some() {
+                        e.drop_key(OFF);
+                    } else {
+                        e.put_key(OFF, "1");
+                    }
                 }
             }
             "target_activate" | "target_deactivate" => {
@@ -396,7 +488,17 @@ impl Scene<'_> {
                 }
             }
             "target_speaker" => {
-                if flags & 3 != 0 {
+                let group = named(self.world, id, "soundgroup");
+                if named(self.world, id, "soundset").is_some() {
+                    // It plays by its set wherever it is heard, and using it does nothing.
+                } else if let Some(group) = group {
+                    let count = key(self.world, "sounds").unwrap_or(1.).max(1.) as usize;
+                    if self.answers(id, wait.unwrap_or(0.)) {
+                        let n = 1 + ((self.random() * count as f32) as usize).min(count - 1);
+                        let origin = self.world.ents[id].origin;
+                        self.world.say_sound(sound_path(&group.replace("%d", &n.to_string())), origin, false);
+                    }
+                } else if flags & 3 != 0 {
                     let on = self.world.loops.contains_key(&id);
                     loop_sound(self.world, id, !on);
                 } else if let Some(noise) = named(self.world, id, "noise") {
@@ -404,8 +506,6 @@ impl Scene<'_> {
                     let from = if flags & 4 != 0 { self.world.player } else if flags & 8 != 0 { by } else { id };
                     let origin = self.world.ents[from].origin;
                     self.world.say_sound(sound_path(&noise), origin, false);
-                } else {
-                    undone(self.world, "target_speaker with a set of sounds".into());
                 }
             }
             "target_change_parm" => {
@@ -447,11 +547,45 @@ impl Scene<'_> {
         }
         if self.world.ents[id].class == "func_door" {
             // The shared doors keep their own place.
-            undone(self.world, "a door moved by a script".into());
+            let e = &self.world.ents[id];
+            if let (Some(model), Some(to)) = (e.model, to) {
+                self.world.events.push(Event::MoveDoor(model, to - e.origin, seconds));
+            }
+            if angles.is_some() {
+                undone(self.world, "a door turned by a script".into());
+            }
         } else {
+            if let (Some(to), true) = (to, seconds > 0.) {
+                self.sound_on_the_way(id, to, seconds);
+            }
             self.world.send(id, to, angles, seconds);
         }
         self.world.time + seconds.max(0.)
+    }
+
+    /// A moving brush with a sound set starts, goes round while it moves and stops by it.
+    fn sound_on_the_way(&mut self, id: usize, to: Vec3, seconds: f32) {
+        let Some(name) = named(self.world, id, "soundset") else { return };
+        let sets = self.level.sets.get_or_insert_with(|| Rc::new(Sets::load(self.assets))).clone();
+        let Some([start, moving, _]) = sets.movers.get(&name.to_ascii_lowercase()).map(|s| s.waves.as_slice()) else { return };
+        let e = &self.world.ents[id];
+        if e.origin.distance_squared(to) < 1. {
+            return;
+        }
+        let at = self.world.sounds_from(id);
+        self.world.say_sound(start.clone(), at, false);
+        self.world.loops.insert(id, moving.clone());
+        self.level.kept.later.push((self.world.time + seconds, Later::Halt(id)));
+    }
+
+    fn halt(&mut self, id: usize) {
+        self.world.loops.remove(&id);
+        let sets = self.level.sets.get_or_insert_with(|| Rc::new(Sets::load(self.assets))).clone();
+        let stop = named(self.world, id, "soundset").and_then(|n| sets.movers.get(&n.to_ascii_lowercase())).and_then(|s| s.waves.get(2).cloned());
+        if let Some(stop) = stop {
+            let at = self.world.sounds_from(id);
+            self.world.say_sound(stop, at, false);
+        }
     }
 
     fn set(&mut self, me: usize, key: &str, value: Value) -> f32 {
@@ -727,6 +861,10 @@ impl Host for Scene<'_> {
 }
 
 #[cfg(test)]
+#[path = "things_tests.rs"]
+mod things;
+
+#[cfg(test)]
 mod tests {
     use super::super::ibi::made::{self, affect, bytes, end, number, say, text, wait, word};
     use super::*;
@@ -735,10 +873,10 @@ mod tests {
     use crate::bsp::Bsp;
 
     /// A level of entities (each `key value` pairs) and scripts, with one 2-second line to say.
-    struct Play {
-        world: World,
+    pub(super) struct Play {
+        pub(super) world: World,
         assets: Assets,
-        feet: Vec3,
+        pub(super) feet: Vec3,
     }
     fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)]) -> Assets {
         use std::io::Write;
@@ -766,23 +904,23 @@ mod tests {
         World::new_by(&Bsp { entities, ..Bsp::two_boxes() }, &super::super::RULES)
     }
     impl Play {
-        fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
+        pub(super) fn new(name: &str, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<made::Block>)]) -> Self {
             let mut play = Self { world: world(entities), assets: folder(name, scripts), feet: vec3(1000., 0., 0.) };
             start(&mut play.world, &mut play.assets);
             play
         }
-        fn go(&mut self, seconds: f32) {
+        pub(super) fn go(&mut self, seconds: f32) {
             for _ in 0..(seconds * 20.).round() as usize {
                 tick(&mut self.world, &mut self.assets, 0.05);
                 self.world.tick(0.05, self.feet, false);
             }
         }
-        fn find(&self, name: &str) -> usize {
+        pub(super) fn find(&self, name: &str) -> usize {
             self.world.named(name)[0]
         }
     }
-    const START: &[(&str, &str)] = &[("classname", "info_player_start"), ("origin", "0 0 0"), ("target", "first")];
-    const RUNNER: &[(&str, &str)] = &[("classname", "target_scriptrunner"), ("targetname", "first"), ("usescript", "a")];
+    pub(super) const START: &[(&str, &str)] = &[("classname", "info_player_start"), ("origin", "0 0 0"), ("target", "first")];
+    pub(super) const RUNNER: &[(&str, &str)] = &[("classname", "target_scriptrunner"), ("targetname", "first"), ("usescript", "a")];
 
     /// TC-2 (R-EF-004.C2): the start's target runs a script, once, and one of the map's own comes first.
     #[test]

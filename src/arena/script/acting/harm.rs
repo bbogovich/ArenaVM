@@ -130,6 +130,10 @@ impl World {
         if scripted && self.ents[target].key(NO_SCRIPT_HARM).is_some() {
             return;
         }
+        if self.ents[target].key(crate::arena::script::stage::STRUCK).is_some() {
+            self.stage.struck.push((target, amount));
+            return;
+        }
         let thread = self.ents[target].on_damage.clone();
         if !thread.is_empty() && self.ents[target].is_script_object() {
             // What has gone off isn't set off again by an explosion a script placed, or its own

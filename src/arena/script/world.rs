@@ -305,6 +305,8 @@ pub enum Event {
     /// A door's stay-open time (negative: stays open) and its use sound, from scripts.
     DoorWait(usize, f32),
     DoorNoise(usize, String),
+    /// A script takes a door so far from where the map put it, in so many seconds.
+    MoveDoor(usize, Vec3, f32),
     Music(String),
     VertexClip(usize, String, bool),
     StopVoices,
@@ -628,6 +630,11 @@ impl Ent {
     /// character's model put up as a prop (`script_model`: m4l2b's flying chewers) is a thing.
     pub(super) fn on_rails(&self) -> bool {
         self.class.starts_with("script_") || self.actor.as_ref().is_none_or(|a| !a.rig.is_actor())
+    }
+    /// Whether whoever looks this way may set it off: one that wants a facing (`$faces`, set by a
+    /// game's level scripts) takes a look within 60 degrees of it.
+    fn faces_right(&self, look: Vec3) -> bool {
+        self.key(super::stage::FACES).and_then(crate::bsp::vector).is_none_or(|way| look.normalize_or_zero().dot(way) >= 0.5)
     }
     /// Whom a trigger answers to, as `PLAYERS`, `CHARACTERS` and `SCRIPT_OBJECTS` bits: each class
     /// has its own usual ones, and the map's `spawnflags` turn each over, so 4 on an ordinary
@@ -1909,7 +1916,7 @@ impl World {
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
             let answers = e.answers_to(self.rules.classes);
             let faced = uses && pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all());
-            let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced);
+            let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced) && e.faces_right(self.arsenal.forward);
             // A character's whole body counts too, as the player's does (a lurker thrown out of
             // its cubby crosses the thin trigger that breaks the cubby's grate in a frame or two).
             let touches = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_hurt");
@@ -1931,6 +1938,7 @@ impl World {
                 && ready
                 && gathered
                 && !e.triggers_on_death()
+                && e.key("$off").is_none()
                 && if uses { faced } else { !(matches!(e.class.as_str(), "trigger_push" | "trigger_teleport") || self.rules.classes.push_any.contains(&e.class.as_str()) || self.rules.classes.ladders.contains(&e.class.as_str())) };
             self.ents[id].inside = inside;
             if inside && !was_inside {
@@ -1967,7 +1975,11 @@ impl World {
                         }
                     }
                 }
-                self.fire(id);
+                // A game with scripts of its own takes a hurt trigger's targets for no part of
+                // its harm: firing it there turns it on and off.
+                if self.rules.level_scripts.is_none() || self.ents[id].class != "trigger_hurt" {
+                    self.fire(id);
+                }
             }
         }
         // A thing with no volume that a script gave a touch thread (`ontouch`), such as a weapon on
@@ -1992,6 +2004,9 @@ impl World {
         }
         // Anything with a use hook, such as a character or a console, answers from close by: only
         // the one the player faces, so a crowd doesn't all start talking at once.
+        if using && self.rules.level_scripts.is_some() {
+            self.stage.pressed = true;
+        }
         if using {
             let eye = feet + Vec3::Z * crate::games::active().eye;
             let facing = self.arsenal.forward.normalize_or_zero();
