@@ -407,6 +407,10 @@ VStack(alignment: .leading, spacing: 10) {
   Text("For map_one. Up/Down or wheel, Enter to start, Escape to go back").foregroundStyle(.secondary).id("E2")
   VStack(alignment: .leading, spacing: 12) {
     VStack(alignment: .leading) {
+      Text("EASY")
+      Text("FOR CADETS").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
       Text("NORMAL")
       Text("FOR BRIDGE CREW").foregroundStyle(.secondary)
     }
@@ -426,7 +430,7 @@ VStack(alignment: .leading, spacing: 10) {
 
 **States.**
 
-- populated: three skills, one of them selected
+- populated: four skills, one of them selected
 
 **Elements.**
 
@@ -434,8 +438,8 @@ VStack(alignment: .leading, spacing: 10) {
 |---|---|---|
 | heading | fixed | "Choose the skill" |
 | hint | fixed, with the map picked | "For <map>. Up/Down or wheel, Enter to start, Escape to go back" |
-| skills | the names and notes of the game's own button texts, "Easy", "Medium", "Hard" where the data has none | three rows, easiest first, each a name with its note under it |
-| selected skill | the skill played or chosen last, at first the second | its name in yellow, the others light grey |
+| skills | the names and notes of the game's own button texts, "Easy", "Medium", "Hard" where the data has none | four rows, easiest first (the cadet's choice where the data has it), each a name with its note under it |
+| selected skill | the choice played or made last, at first CHALLENGING | its name in yellow, the others light grey |
 
 **Entry and exit.**
 
@@ -502,13 +506,31 @@ ZStack(alignment: .topLeading) {
   RoundedRectangle(cornerRadius: 16).stroke(Color(red: 0.31, green: 0.27, blue: 0.38), lineWidth: 16).frame(width: 366, height: 208).offset(x: 104, y: 192)
   Text("map of the galaxy").foregroundStyle(.secondary).frame(width: 256, height: 208).border(.gray).offset(x: 168, y: 192).id("E4")
 }
+
+// The choice of skill after NEW GAME (S3)
+ZStack(alignment: .topLeading) {
+  Color.black.frame(width: 640, height: 480)
+  Text("NEW GAME").font(.title).foregroundStyle(.orange).offset(x: 500, y: 14)
+  RoundedRectangle(cornerRadius: 8).stroke(Color(red: 0.31, green: 0.27, blue: 0.38), lineWidth: 12).frame(width: 380, height: 196).offset(x: 100, y: 196)
+  Group {
+    Text("EASY").font(.caption).bold().foregroundStyle(.black).frame(width: 138, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.44, green: 0.34, blue: 0.6))).offset(x: 223, y: 208)
+    Text("FOR CADETS").font(.caption2).foregroundStyle(.yellow).frame(width: 336).offset(x: 120, y: 228)
+    Text("NORMAL").font(.caption).bold().foregroundStyle(.black).frame(width: 138, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.44, green: 0.34, blue: 0.6))).offset(x: 223, y: 256)
+    Text("FOR BRIDGE CREW").font(.caption2).foregroundStyle(.yellow).frame(width: 336).offset(x: 120, y: 276)
+    Text("CHALLENGING").font(.caption).bold().foregroundStyle(.black).frame(width: 138, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.44, green: 0.34, blue: 0.6))).offset(x: 223, y: 304)
+    Text("FOR SEASONED OFFICERS").font(.caption2).foregroundStyle(.yellow).frame(width: 336).offset(x: 120, y: 324)
+    Text("DIFFICULT").font(.caption).bold().foregroundStyle(.black).frame(width: 138, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.44, green: 0.34, blue: 0.6))).offset(x: 223, y: 352)
+    Text("ONLY FOR THE MOST EXPERIENCED VETERANS").font(.caption2).foregroundStyle(.yellow).frame(width: 336).offset(x: 120, y: 372)
+  }
+  Text("BACK").font(.caption).bold().foregroundStyle(.black).frame(width: 130, height: 18, alignment: .leading).background(Capsule().fill(Color(red: 0.44, green: 0.34, blue: 0.6))).offset(x: 129, y: 430)
+}
 ```
 
 **States.**
 
 - main: NEW GAME, LOAD GAME, CONFIGURE, EXIT PROGRAM, MAP LIST
 - in play: RESUME GAME, SAVE GAME, LOAD GAME, CONFIGURE, MAIN MENU, QUIT GAME, over the stopped level
-- skill: the game's three skill names as buttons, each with its note under it, and BACK
+- skill: the game's four skill names as buttons (EASY for cadets first), each with its note under it, and BACK
 
 **Elements.**
 

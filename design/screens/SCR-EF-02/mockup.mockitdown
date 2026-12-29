@@ -4,6 +4,10 @@ VStack(alignment: .leading, spacing: 10) {
   Text("For map_one. Up/Down or wheel, Enter to start, Escape to go back").foregroundStyle(.secondary).id("E2")
   VStack(alignment: .leading, spacing: 12) {
     VStack(alignment: .leading) {
+      Text("EASY")
+      Text("FOR CADETS").foregroundStyle(.secondary)
+    }
+    VStack(alignment: .leading) {
       Text("NORMAL")
       Text("FOR BRIDGE CREW").foregroundStyle(.secondary)
     }
