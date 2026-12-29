@@ -1,6 +1,7 @@
 //! Star Trek: Elite Force II: what is this game's own and not in its data. Everything its data does say
 //! (scripts, characters, weapons, menus) is run by `src/arena/`, which names no level or character.
 pub mod adapt;
+mod debris;
 pub mod controls;
 pub mod display;
 mod inventory;
@@ -36,7 +37,7 @@ pub const RULES: Rules = Rules {
     dissolving: Some(dissolving),
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),
-    adaptive: Some(&adapt::ADAPTIVE), display: Some(&display::DISPLAY), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
+    adaptive: Some(&adapt::ADAPTIVE), debris: Some(debris::thrown), display: Some(&display::DISPLAY), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
     files: &names::FILES,
     screens: &names::SCREENS,
     classes: &names::CLASSES,
