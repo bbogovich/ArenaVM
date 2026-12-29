@@ -697,7 +697,12 @@ impl Ent {
 
 impl World {
     pub fn new(map: &Bsp) -> Self {
+        Self::new_by(map, Default::default())
+    }
+    /// `new` by the given game's rules.
+    pub(super) fn new_by(map: &Bsp, rules: &'static crate::games::Rules) -> Self {
         let mut world = Self {
+            rules,
             nav: crate::arena::actors::nav::Nav::from_entities(&map.entities),
             player_health: 100.,
             letterbox: (0., 0., 0., 0.),
@@ -749,7 +754,7 @@ impl World {
             solid: !(matches!(class.as_str(), "script_object" | "script_model") && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0))
                 && flag("notsolid").is_none_or(|v| v == 0.),
             // So is `hide` (a light panel shown only once its door unlocks).
-            hidden: flag("hide").is_some_and(|v| v != 0.),
+            hidden: flag("hide").is_some_and(|v| v != 0.) || super::usables::starts_away(self.rules.classes, e),
             triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
             view_mode: view_mode_of(e),
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
@@ -1336,6 +1341,7 @@ impl World {
         if self.ents[id].breaks_when_fired(self.rules.classes) {
             self.break_apart(id);
         }
+        self.use_toggled(id);
         if let Some(explosive) = self.ents[id].explosive.clone() {
             self.blow_up(id, &explosive);
         }

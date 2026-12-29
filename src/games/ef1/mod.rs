@@ -3,7 +3,7 @@
 //! and where its maps begin.
 pub mod controls;
 pub mod start;
-use super::{GameId, Profile, Rules, QUAKE3_LANDING};
+use super::{Classes, GameId, Profile, Rules, QUAKE3_LANDING};
 use crate::assets::Assets;
 use crate::setup::{Listing, Sale};
 
@@ -17,7 +17,10 @@ pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Voy
 
 /// Its keys, and where a map opened from the list begins: what the shared code does without a rule
 /// is what this game gets for the rest.
-pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), ..Rules::NONE };
+pub const RULES: Rules = Rules { keys: controls::DEFAULTS, starts: Some(start::places), classes: &CLASSES, ..Rules::NONE };
+
+/// A `func_usable` is a brush that is there or not.
+const CLASSES: Classes = Classes { toggled: &["func_usable"], ..Classes::NONE };
 
 /// Whether stock-format data is this game's: it holds compiled level scripts in a folder of its own.
 pub fn is_data(assets: &Assets) -> bool {

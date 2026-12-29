@@ -186,6 +186,9 @@ pub struct Classes {
     pub call_volumes: &'static [&'static str],
     pub ladders: &'static [&'static str],
     pub entry_and_exit: &'static [&'static str],
+    /// Brush things that are there or not, and that each use turns over
+    /// (`arena::script::usables`).
+    pub toggled: &'static [&'static str],
     /// Things that break when fired.
     pub breaking: &'static [&'static str],
     /// Spawners that wait to be unseen.
@@ -201,7 +204,7 @@ pub struct Classes {
 }
 
 impl Classes {
-    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None };
+    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], toggled: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None };
 }
 
 /// Animation names. Where several are listed, the first a body has is played. Pairs are for a
@@ -446,7 +449,8 @@ mod tests {
     /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
     #[test]
     fn elite_force_declares_only_its_own() {
-        let ours = Rules { keys: &[], starts: None, ..ef1::RULES };
+        assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
+        let ours = Rules { keys: &[], starts: None, classes: Rules::NONE.classes, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];
