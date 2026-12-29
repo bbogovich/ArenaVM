@@ -79,7 +79,7 @@ mod tests {
         }
     }
 
-    /// TC-4 (R-EF-009.C4): it comes up to the one it follows, stands there, and goes on when they do.
+    /// TC-4 (R-EF-009.C4, C8): it comes up to the one it follows, stands there, and goes on when they do.
     #[test]
     fn it_keeps_near_the_one_it_follows() {
         let (mut world, id) = stage(vec3(600., 0., 24.));

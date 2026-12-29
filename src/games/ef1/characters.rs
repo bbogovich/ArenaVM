@@ -170,7 +170,7 @@ mod tests {
     use crate::arena::script::world::Ent;
     use crate::bsp::Bsp;
 
-    /// TC-4 (R-EF-009.C4): who joins the player's squad follows him and fights beside him, until
+    /// TC-4 (R-EF-009.C4, C8): who joins the player's squad follows him and fights beside him, until
     /// told to leave it or to do something else.
     #[test]
     fn who_joins_the_squad_follows() {

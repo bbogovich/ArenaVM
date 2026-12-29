@@ -239,7 +239,7 @@ fn a_trigger_fires_its_second_target_once_left_alone() {
     assert!(!play.world.ents[on].hidden);
 }
 
-/// TC-4 (R-EF-009.C6): a brush that breaks goes when its health is spent or something sets it off,
+/// TC-4 (R-EF-009.C9): a brush that breaks goes when its health is spent or something sets it off,
 /// sets its targets off once, and stays gone in a saved game.
 #[test]
 fn a_breakable_brush_breaks_by_hits_and_by_its_name() {

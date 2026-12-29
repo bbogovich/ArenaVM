@@ -1921,6 +1921,7 @@ mod tests {
         assert_eq!(out.patch_count, 0);
         assert!(World::actor_world(&map).unwrap().patch_count > 0, "characters keep them in either");
     }
+    // TC-4 (R-EF-009.C7)
     #[test]
     fn a_maps_ladder_brush_is_climbed_only_in_a_game_that_names_its_contents() {
         static LADDERS: Rules = Rules { ladder_contents: 0x80, ..Rules::NONE };
