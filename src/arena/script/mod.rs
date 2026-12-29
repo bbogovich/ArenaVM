@@ -19,6 +19,7 @@ pub mod remains;
 pub mod savestate;
 pub mod stage;
 pub mod talk;
+pub mod targeted;
 pub mod brain;
 mod commands;
 mod keys;

@@ -35,6 +35,7 @@ const NOTICES: Screens = Screens {
     speech_setting: "ui_dialogdisplaymode",
     levels: "global/leveldefs.txt",
     within_level: "sublevelLoading",
+    targeted: "targetedhud",
 };
 
 /// What gamex86.dll says of a thing taken; the `$$Key$$`s are the game's strings.
