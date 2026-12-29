@@ -234,3 +234,15 @@ fn a_weapon_stops_working_on_those_who_adapt() {
     }
     assert_eq!(state(&world, two[0]).health, 30.);
 }
+
+/// One told to leave everyone be, who has been roused by the player all the same, is against them.
+#[test]
+fn whoever_is_after_the_player_is_against_them() {
+    let (mut world, _) = place(FAR);
+    let id = put(&mut world, vec3(-200., -100., 24.), someone("red", "", fight()));
+    assert!(!against_player(&world, id));
+    let player = world.player;
+    let mind = &mut world.ents[id].figure.as_mut().unwrap().state.fight.as_mut().unwrap().mind;
+    mind.take(Some(player), 0.);
+    assert!(against_player(&world, id));
+}

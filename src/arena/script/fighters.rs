@@ -240,9 +240,11 @@ fn fights(world: &World, a: usize, b: usize) -> bool {
 fn together(world: &World, a: usize, b: usize) -> bool {
     side(world, a).zip(side(world, b)).is_some_and(|(a, b)| !a.0.is_empty() && a.0.eq_ignore_ascii_case(b.0))
 }
-/// Whether this is a living character whose side is against the player's.
+/// Whether this is a living character whose side is against the player's, or who is after the player
+/// though its side is told to leave everyone be.
 pub fn against_player(world: &World, id: usize) -> bool {
-    id != world.player && foe(world, id).is_some() && fights(world, id, world.player)
+    let after = |world: &World| world.ents[id].figure.as_ref().and_then(|f| f.state.fight.as_ref()).is_some_and(|f| f.mind.enemy == Some(world.player));
+    id != world.player && foe(world, id).is_some() && (fights(world, id, world.player) || after(world))
 }
 /// The player's body for a shot of a figure's or a turret's; nothing inside when it passes them by,
 /// and nothing at all when it is neither's.
