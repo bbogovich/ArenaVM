@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.18
+spec_version: 0.10.20
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -225,7 +225,7 @@ and passed over.
 
 As built (#55, #63), a door's `team` and `soundset`, a script's move of a door, the sound sets and sound groups of triggers, the world and
 speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` and a `func_usable`'s hand use, wait and health do as the
-maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
+maps' keys say. The hand and the facing are asked of the player only, and the
 brushes marked for the hand name nothing to run.
 
 As built (#57), objectives, tactical notes, mission text, a mission's failure, the music, the delayed script and slowed time follow
@@ -241,13 +241,22 @@ character who touches the volume round its team (120 units each side of the thin
 72 units of its middle who is going at it, or within 32. Speed is 400 and wait 2 s unless keyed (0 is 2, below 0 stays open; spawnflag
 8 stays open), damage 2; spawnflag 1 starts open, 4 crushes, 32 is locked. These are read from the game's library, not seen in the game;
 that spawnflag 32's security clearance is never held is assumed, as is that a name on any door of a team counts for all of it. Opening
-doors aren't held up by anyone, and a door's `delay`, `health`, `target`, `opentarget` and `closetarget` keys are not read. A counter's
-`bouncecount` isn't read by the game either, and no map has a `trigger_hurt` with `wait` below 0. A `trigger_multiple`'s `target2` and a
-door a script turns are still not done.
+doors aren't held up by anyone. A counter's
+`bouncecount` isn't read by the game either, and no map has a `trigger_hurt` with `wait` below 0.
+
+As built (#76, #77), a script's turn of a door turns its solid shape and what is drawn alike. A door's `target` is its team's first
+door's and is fired only as it opens from shut; `opentarget` and `closetarget` are fired by each leaf that has them. A `delay` is
+whole seconds (`.5` is none) and every call begins it again, so a delayed door with a volume of its own opens only that long after
+the volume is left. A `trigger_multiple` with a `target2` takes no notice of `wait`, and any touch while it waits puts it off; here
+a touch counts only where the trigger would count it (facing its way, or at it for one worked with the use key), where the game
+counts any. These rules are read from the game's library, not seen in the game. No door of any map has `health`, so it is not read;
+only the tour's maps have a door with spawnflag 32. The target of `_holodeck_proton`'s lift trigger is the lift; `forge5`'s
+`target2` names nothing in the map.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
+shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
 
 ---
 
@@ -443,6 +452,9 @@ comes from the game's files and static reading of the original program; MENUS.md
 **Rationale.** The user's test needs equipment for the player (SRC-5). `weapons.dat` and `items.dat` describe it.
 
 **Verification.** It fails when a weapon can't be fired or restocked.
+
+The times and distances of the seeking shot, and how fast and how far the scope closes, are read from the
+game's program. That the seeking shot's sideways step is taken level is assumed.
 
 ---
 
@@ -768,6 +780,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
+| 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
 | 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
@@ -807,6 +821,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
+| 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |
 | 0.10.17 | 2026-12-29 | as built (#71): Elite Force's doors open on approach, with this game's speed, wait, flags and harm |
 | 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
 | 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |

@@ -1,10 +1,8 @@
 ---
 id: TC-8
-title: A scene skipped
+title: A turned door
 verifies: [C14]
 ---
 
-Unit tests run a made-up scene that moves a lift and a player, waits, sets a level change and gives the camera back: skipped, it is
-hurried until the camera is given back and ends as the unskipped one does; asked again it goes on at its own speed; a scene that is
-lost is no longer hurried; and it goes at most a hundred times as fast. Drives play an opening skipped and unskipped and compare where
-the player and characters stand and what the objectives are.
+Unit tests have a made-up script turn a door and check it stands turned about its own point, and that a turned door's solid shape
+is where it is turned to. An unseen play of `voy7` opens the crew member's locker, seen in a capture.

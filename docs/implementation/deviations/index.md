@@ -172,7 +172,7 @@ there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 | Face easing and blinks | Weights ease at 14 a second (`MORPH_RATE`); a blink of 0.18 s every 2 to 7 s | `src/arena/actors/mod.rs` | 0.7.0 |
 | Opacity at which an entity is gone | Below 0.05: not drawn and not solid | `World::render_id`, `World::colliders` | before 0.8.6 |
 | Transporter beam strength | `sin(π·t)` over the 1.5 s effect: strongest half way | `World::beams`, `src/arena/script/world.rs` | `e24fcb9` |
-| Effect sprite size | The shader's first image's size times the effect's `scale`, in world units | `Scene::draw_effects`, `src/render.rs` | `b03b4dd` |
+| Effect sprite size | The shader's first image's size times the effect's `scale`, in world units | `Scene::draw_effects`, `src/render/effects.rs` | `b03b4dd` |
 | `scalerate` | Grows (or shrinks) the sprite by that fraction of its first size each second | `Particle::draw`, `src/arena/script/fx.rs` | `b03b4dd` |
 | `dofade t` | Fades the sprite out from t seconds into its life to the end of it (`fade`: from the start) | `Particle::draw`, `src/arena/script/fx.rs` | `b03b4dd` |
 | Impact mark life | 10 s, fading over the last 2; a random roll; twice `impactmarkradius` across | `fx::mark`, `src/arena/script/fx.rs` | `b03b4dd` |

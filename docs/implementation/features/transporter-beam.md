@@ -54,7 +54,7 @@ flowchart TD
 | `src/arena/script/world.rs` | `beam_shader`, `Ent::beam`, `World::beams`, `TRANSPORT_TIME`; `displayeffect` in `commands/entities.rs` |
 | `src/arena/viewer/draw.rs` | `prepare_beam` and `scene.beams` in `run` |
 | `src/arena/script/acting/carrying.rs`, `acting.rs` | `carry_weapon` (the holder's opacity, since `082c2ca`); `tick_all` (the weapon removed with its holder); test `a_held_weapon_fades_with_its_holder_and_goes_with_it` |
-| `src/render.rs` | `Scene::beams`, `Scene::beam_layers`, `Scene::prepare_beam`, `Layer::share`; the beam drawing in `Scene::draw` |
+| `src/render.rs`, `src/render/effects.rs`, `frame.rs` | `Scene::beams`, `Scene::beam_layers`, `Scene::prepare_beam`, `Layer::share`; the beam drawing in `Scene::draw` |
 
 ## Why
 

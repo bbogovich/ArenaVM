@@ -33,7 +33,7 @@ included, and the gate checks them. They are viewable; only part of that game is
 | Map format | `src/bsp.rs` | `EF2_20`, `Layout::detect`, `Bsp::parse`, `place_inline_models`, `shift_model`, `TERRAIN` |
 | Materials | `src/materials.rs`, `src/texture.rs` | `parse`, `condition`, `read_materials`, `resolve` |
 | Textures | `src/dds.rs` | `decode` |
-| Drawing | `src/render.rs` | `Scene::load`, `load_layers`, `world_stages` |
+| Drawing | `src/render/load.rs`, `surfaces.rs` | `Scene::load`, `load_layers`, `world_stages` |
 | Placed models | `src/decorations.rs`, `src/arena/models.rs` | `Catalog::load_placed`, `entity_model`, `class_index`, `baked_into_map` |
 
 ## Why

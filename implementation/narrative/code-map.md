@@ -98,7 +98,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
-| `render` (+ `render/`) | `src/render.rs` | What a game declares for drawing (`render/drawing.rs`), camera portals (`render/camera_portal.rs`), sky boxes (`render/sky_box.rs`); World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
+| `render` (+ `render/`) | `src/render.rs` | What a game declares for drawing (`render/drawing.rs`), camera portals (`render/camera_portal.rs`), sky boxes (`render/sky_box.rs`), loading (`render/load.rs`, `surfaces.rs`), drawing (`render/frame.rs`, `batch_draw.rs`, `effects.rs`, `live.rs`), pipelines and render checks (`render/pipelines.rs`, `checks.rs`); World batches, animated material layers, inline and placed models, models made in play (since `09d4e3d`), live characters, entity fades, sky pass with the script's sky camera and the sky room's entities, transporter beams, weapon effects, draw counts | yes |
 | `render_fx` | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry | — |
 | `lighting` | `src/lighting.rs` | Lights from declarations, occluded flares, contact shadows | — |
 | `environment` | `src/environment.rs` | Distance atmosphere and fog volumes | yes |

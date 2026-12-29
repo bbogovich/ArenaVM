@@ -12,7 +12,7 @@ FL-GEN-02 | flows | active | 0.0.1 r0 | - | Opening a map
 FL-GEN-03 | flows | active | 0.0.1 r0 | - | Exploring a map
 FL-GEN-04 | flows | active | 0.0.1 r0 | - | Exporting and checking
 FL-GEN-05 | flows | active | 0.1.0 r0 | - | Setting up a first game
-SCR-EF-01 | screens | active | 0.1.7 r1 | - | The display in play
+SCR-EF-01 | screens | active | 0.1.12 r2 | - | The display in play
 SCR-EF-02 | screens | active | 0.1.9 r0 | - | Choose the skill
 SCR-EF2-01 | screens | active | 0.0.1 r0 | - | Additions to the Controls screen
 SCR-EF2-02 | screens | active | 0.0.1 r0 | - | Additions to the Game Options screen

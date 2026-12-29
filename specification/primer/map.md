@@ -22,10 +22,10 @@ R-ALICE-001 | requirements | active | 0.3.2 r0 | HOME | Alice runs on her own ga
 R-EF-001 | requirements | active | 0.10.16 r1 | HOME | An Elite Force app opens on its maps
 R-EF-002 | requirements | active | 0.10.4 r3 | HOME | Every Elite Force map gives the player footing
 R-EF-003 | requirements | active | 0.10.10 r2 | HOME | Elite Force's models draw
-R-EF-004 | requirements | active | pending r7 | HOME | Elite Force's level scripts run
+R-EF-004 | requirements | active | 0.10.20 r8 | HOME | Elite Force's level scripts run
 R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
 R-EF-006 | requirements | active | 0.10.18 r2 | HOME | Elite Force's characters stand where the maps put them
-R-EF-007 | requirements | active | 0.10.8 r2 | HOME | Elite Force's player is equipped
+R-EF-007 | requirements | active | 0.10.19 r3 | HOME | Elite Force's player is equipped
 R-EF-008 | requirements | active | 0.10.18 r1 | HOME | Elite Force's enemies fight
 R-EF-009 | requirements | active | 0.10.0 r0 | HOME | Elite Force's campaign is played through
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable

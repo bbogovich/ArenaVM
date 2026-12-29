@@ -4,7 +4,7 @@ title: Behaviour is unchanged by the separation
 status: partial
 version: 0.4.5
 date: 2026-12-29
-issue: 26
+issue: 24
 ---
 
 # R-GEN-003 — Behaviour is unchanged by the separation
@@ -13,6 +13,7 @@ issue: 26
 
 | Version | Date | Status | Issue | Change in the code | Pages |
 |---|---|---|---|---|---|
+| 0.4.5 | 2026-12-29 | partial | #24 | The renderer was split into modules under src/render/ without a change of behaviour: six render checks, their 33 pictures and captures of five Alice, three Elite Force II and three Elite Force levels identical byte for byte; gate passed; later moves pending | [Materials and rendering](../narrative/architecture/rendering.md), [Code map](../narrative/code-map.md) |
 | 0.4.5 | 2026-12-29 | partial | #26 | Alice's check options became one table in checks.rs without a change of behaviour: option acceptance and output identical in 284 runs, quick checks and 24 windowed samples as before, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-29 | partial | #22 | The arrival scene the three towers repeated moved into levels/tower_arrival.rs without a change of behaviour: the tower checks' output and save files, 39 registry hashes and 15 renders identical, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |
 | 0.4.5 | 2026-12-28 | partial | #21 | What the two chess visits copied moved into levels/chess_visit.rs without a change of behaviour: 39 registry hashes, the chess checks' output and 24 renders identical, gate passed; later moves pending | [Inherited Alice code](../narrative/architecture/alice.md) |

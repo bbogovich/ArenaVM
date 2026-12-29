@@ -22,7 +22,7 @@ lights.
 |---|---|
 | `src/bsp.rs` | `LightGroups`, `LightVertices`, `add_light` |
 | `src/arena/script/lights.rs` | `named`, `STEP` |
-| `src/render.rs` | `light_groups` |
+| `src/render/frame.rs` | `light_groups` |
 | `src/lighting.rs` | Moving lights |
 
 ## Why

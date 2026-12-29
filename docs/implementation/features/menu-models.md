@@ -57,7 +57,7 @@ flowchart TD
 |---|---|
 | `src/arena/ui_model.rs` (new) | `View`, `Shown`, `Shown::load`, `Shown::draw`, `stage_image` |
 | `src/arena/ui.rs` | `Widget::view`, the `rendermodel*` keys and `triple` in `parse`, `Ui::models`, `Ui::draw_model`; the `rendermodel` branch in drawing |
-| `src/render.rs` | `upload`, now `pub(crate)`; `clear_view_depth` |
+| `src/render/pipelines.rs` | `upload`, now `pub(crate)`; `clear_view_depth` |
 | `src/arena/mod.rs` | `pub mod ui_model` |
 
 ## Why

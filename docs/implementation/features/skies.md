@@ -64,7 +64,7 @@ flowchart TD
 |---|---|
 | `src/arena/script/world.rs` | `World::sky_origin`, `World::farplane`, `World::sky_view`; `rendereffects`, `farplane`, `farplane_color` in `commands/level.rs` |
 | `src/arena/viewer/draw.rs` | Farplane fog and clear colour, `set_sky_view`, in `run` |
-| `src/render.rs` | `Scene::set_sky_view`, `Scene::sky_entities`, `Scene::sky_marker`; the sky pass in `Scene::draw` |
+| `src/render/frame.rs` | `Scene::set_sky_view`, `Scene::sky_entities`, `Scene::sky_marker`; the sky pass in `Scene::draw` |
 | `src/sky.rs` (inherited) | `sky::origin`: the load-time scan |
 | `src/arena/script/savestate.rs` | `Save::sky_origin`, `Save::farplane`; `capture`, `apply` |
 | `src/environment.rs` | `Atmosphere::distance` |

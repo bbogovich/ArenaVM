@@ -13,7 +13,15 @@ is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 | `src/materials.rs` | Parses `.shader` scripts into `MaterialSpec`: stages, blends, waves, `tcMod`, `deformVertexes`, sky, portals, fog, conditional blocks |
 | `src/texture.rs` | Reads every `.shader` file (`read_materials`), resolves a material to an image file (`resolve`), decodes images (`decode`), Alice's `.ftx` |
 | `src/dds.rs` | DirectDraw Surface decoding: DXT1, DXT3 and DXT5, top mip level only |
-| `src/render.rs` | `Scene`: world batches per material, lightmap atlas, inline and placed models, live characters, sky, overlays, weapon effects |
+| `src/render.rs` | `Scene` and the types it is made of (`Batch`, `Layer`, `DrawStats`); what the rest of the engine uses is re-exported here |
+| `src/render/load.rs` | Building a level's scene: lightmap atlas, world batches, ropes, placed models, materials |
+| `src/render/surfaces.rs` | A surface's sides, sorting, texture layers and sky pictures; a placed model's batches |
+| `src/render/frame.rs` | Drawing a frame: the sky view, light groups, batches in their order |
+| `src/render/batch_draw.rs` | Drawing one batch: culling and detail level, posing, shading and drawing its layers |
+| `src/render/effects.rs`, `live.rs` | Weapons over the view, beams, script effects; props, characters and rope swing added in play |
+| `src/render/pipelines.rs` | Shaders, blend pipelines, texture upload, depth handling |
+| `src/render/checks.rs`, `billboard_tests.rs` | The render checks and captures; unit tests of turning, sorting and layering |
+| `src/render/camera_portal.rs`, `sky_box.rs`, `parts.rs` | Linked views, sky boxes, models made of parts |
 | `src/render/drawing.rs` | `Drawing`, what a game does differently when its world is drawn; `Drawing::NONE` |
 | `src/games/alice/drawing.rs`, `map_props.rs` | Alice's `DRAWING`: her mirrors and portal figures, emitter opacity, placed models from level scripts |
 | `src/render_fx.rs` | One transparent queue for world, skin, pickup and effect geometry, sorted and drawn once per frame |
@@ -21,8 +29,6 @@ is a patched, vendored copy (`vendor/macroquad`). Plan phases:
 | `vendor/macroquad/` | macroquad 0.4.14 with `QuadGl::draw` writing each flush's geometry once ([DEV-13](../deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 
 **Items.** Realizes A-GEN-003.
-
-**Known debt.** `render.rs` is far over the file size limit (#24).
 
 ## Architecture Overview
 
@@ -95,7 +101,7 @@ Placed models are lit at full brightness; the map's light grid is not read yet (
 ### What a game declares for drawing
 
 `Rules::drawing` is a `&'static Drawing` (`src/render/drawing.rs`): flags and function pointers
-that `render.rs`, `render/camera_portal.rs`, `decorations.rs`, `tan.rs`, `environment.rs` and
+that `render.rs` and its modules, `render/camera_portal.rs`, `decorations.rs`, `tan.rs`, `environment.rs` and
 `particles.rs` read through `games::active()`. `Drawing::NONE` is what Elite Force II and the
 Quake 3 family declare; Alice declares `games::alice::drawing::DRAWING`.
 
@@ -266,7 +272,7 @@ Nothing in `Scene` changed: both are the camera it is handed.
 
 ### Culling and draw counts
 
-`draw_batch` culls a batch by the view frustum (its bounds, then each part's) and by the BSP
+`draw_batch` culls a batch (in `select_indices`) by the view frustum (its bounds, then each part's) and by the BSP
 visibility of the view's cluster. Since `daac0ba`, batches whose shader moves vertices
 (`Deform::moves_vertices`) are culled too, on bounds widened by the sum of `Deform::reach` over
 their deforms (unless the game declares `moving_never_culled`, as Alice does); only batches with `motion` skip culling, and moving batches still skip detail
@@ -300,27 +306,28 @@ and macOS's GL driver submitted its command buffer at each write. Feature page:
 | `texture::resolve`, `decode`, `read_materials` | `texture.rs` | Name → file → pixels |
 | `dds::decode` | `dds.rs` | DXT blocks to RGBA |
 | `Scene` | `render.rs` | Everything drawn for a map |
-| `Scene::load`, `from_parts` | `render.rs` | Build a scene from a map |
-| `load_layers`, `world_stages` | `render.rs` | Stage handling, late lightmap |
-| `Scene::draw`, `draw_overlay`, `add_live`, `play_vertex_clip`, `set_overlay` | `render.rs` | Per-frame drawing; live characters; the weapon viewmodel drawn on top |
-| `Scene::add_prop`, `placement_batches`, `Scene::ready_materials` | `render.rs` | A model with no skeleton made in play; one placed model's batches (level load and `add_prop`); blend pipelines built on demand (since `09d4e3d`) |
+| `Scene::load`, `from_parts` | `render/load.rs` | Build a scene from a map; `from_parts` calls `light_atlas`, `drawn_models`, `world_batches`, `rope_batches`, `placed_models`, `finish_batches`, `scene_materials` |
+| `load_layers`, `world_stages` | `render/surfaces.rs` | Stage handling, late lightmap |
+| `draw_batch` | `render/batch_draw.rs` | One batch: `select_indices`, `pose`, `face_sprites`, `drop_hidden_faces`, `sort_triangles`, then each layer by `shade_layer` and `fading_pass`, `effects_pass` or `draw_layer` |
+| `Scene::draw`, `draw_overlay`, `add_live`, `play_vertex_clip`, `set_overlay` | `render/frame.rs` (`draw`), `live.rs` (`add_live`), `effects.rs` (the rest) | Per-frame drawing; live characters; the weapon viewmodel drawn on top |
+| `Scene::add_prop`, `placement_batches`, `Scene::ready_materials` | `render/live.rs`, `surfaces.rs`, `effects.rs` | A model with no skeleton made in play; one placed model's batches (level load and `add_prop`); blend pipelines built on demand (since `09d4e3d`) |
 | `Placement::spawned`, `Model::load` | `decorations.rs` | A model made in play, posed and parented to its entity; a definition's resting model (since `09d4e3d`) |
 | `DrawStats` | `render.rs` | Batches, culled, triangles, detail saved, draw calls (`draws`), the view's `cluster` |
 | `Deform::reach`, `Deform::moves_vertices` | `materials.rs` | How far a deform moves a vertex, for widened cull bounds |
-| `Scene::set_sky_view`, `sky_entities`, `sky_marker`, `set_sky_origin` | `render.rs` | The sky camera chosen by the script; what stands in the sky room; the load-time origin |
-| `Scene::beams`, `prepare_beam`, `beam_layers`, `Layer::share` | `render.rs` | Transporter beams over characters |
-| `Scene::draw_effects`, `effect_layers` | `render.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
-| `Scene::has_shader` | `render.rs` | Whether the game's shaders define a name (the view-mode tint) |
+| `Scene::set_sky_view`, `sky_entities`, `sky_marker`, `set_sky_origin` | `render/frame.rs` | The sky camera chosen by the script; what stands in the sky room; the load-time origin |
+| `Scene::beams`, `prepare_beam`, `beam_layers`, `Layer::share` | `render/effects.rs`, `frame.rs`, `render.rs` | Transporter beams over characters |
+| `Scene::draw_effects`, `effect_layers` | `render/effects.rs` | Weapon effects' sprites and beams, batched per shader layer through `render_fx`; each effect shader's layers, loaded once |
+| `Scene::has_shader` | `render/effects.rs` | Whether the game's shaders define a name (the view-mode tint) |
 | `fx::Draw`, `fx::Shape` | `arena/script/fx.rs` | One effect to draw: shader, sprite, beam or (since `7d1539a`) `Quad` by its four corners, colour |
 | `player_fovy`, `lean_offset`, `lean_roll` (`Game`) | `arena/viewer/` (`draw.rs`, `player.rs`, `step.rs`) | The player's vertical fov eased to a weapon's zoom; the leaned eye and the roll of the camera's up (since `cda5733`) |
 | `World::shown_view_mode`, `World::full_bright` | `arena/script/world.rs` | The view mode showing; whether it draws the world unlit at full brightness (since `7d1539a`) |
-| `upload` (`pub(crate)`) | `render.rs` | An image to a tiling texture; also used by menu models |
+| `upload` (`pub(crate)`) | `render/pipelines.rs` | An image to a tiling texture; also used by menu models |
 | `Atmosphere` | `environment.rs` | Distance fog (`distance`: colour and distance), volumes, liquid |
 | `QuadGl::draw`, `FlushBuffers`, `frame_flushes` | `vendor/macroquad/src/quad_gl.rs` | One vertex and index buffer per flush, written once |
 | `Scene::fades`, `DrawContext::fade` | `render.rs` | Models part way through fading, by id; the opacity of the batch being drawn |
 | `render_fx::filter_fade` | `render_fx.rs` | How far a multiplying layer fades to neutral at an opacity |
 | `render_fx::begin_view`, `submit`, `finish`, `pass`, `register`, `skin` | `render_fx.rs` | The transparent queue |
-| `depth_read_only` | `render.rs` | Works round miniquad 0.4.8's depth-mask handling for transparent passes |
+| `depth_read_only` | `render/pipelines.rs` | Works round miniquad 0.4.8's depth-mask handling for transparent passes |
 
 ## API Reference
 

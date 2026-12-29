@@ -106,7 +106,7 @@ flowchart TD
 | `src/arena/script/arsenal.rs` | `shoot` (sets `Fx::shot`), `launch`, `Flying::id`, `Flying::shown`, `Round::mark`, `Round::explosion`, `tick_flying` |
 | `src/arena/script/brain.rs` | `fire` (calls `fx::weapon_fire`) |
 | `src/arena/script/world.rs` | `World::fx` |
-| `src/render.rs` | `Scene::draw_effects`, `Scene::effect_layers`, `Scene::has_shader` |
+| `src/render/effects.rs` | `Scene::draw_effects`, `Scene::effect_layers`, `Scene::has_shader` |
 | `src/arena/viewer/draw.rs` | `run`: effects drawn in the world and over the hands; lines and balls only for what nothing shows |
 
 ## Why
