@@ -478,7 +478,16 @@ impl Scene<'_> {
             }
             "target_activate" | "target_deactivate" => {
                 for other in self.world.named(&self.world.ents[id].target().to_owned()) {
-                    self.world.ents[other].triggerable = class == "target_activate";
+                    let e = &mut self.world.ents[other];
+                    e.triggerable = class == "target_activate";
+                    // One that starts off is switched on the same way.
+                    if e.class.eq_ignore_ascii_case("trigger_hurt") {
+                        if e.triggerable {
+                            e.drop_key(OFF);
+                        } else {
+                            e.put_key(OFF, "1");
+                        }
+                    }
                 }
             }
             "target_level_change" => {

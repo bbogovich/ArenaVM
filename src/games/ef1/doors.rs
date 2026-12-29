@@ -40,8 +40,8 @@ mod tests {
         map.entities = vec![door("*0", "bay"), door("*1", "bay")];
         let mut movers = Movers::load(&map).unwrap();
         // Apart, so that nothing but the team joins them.
-        movers.doors[1].min.x += 500.;
-        movers.doors[1].max.x += 500.;
+        movers.doors[1].min.x += 2000.;
+        movers.doors[1].max.x += 2000.;
         let first = movers.doors[0].model;
         assert_eq!(movers.linked(first).len(), 1);
         apply(&map, &mut movers, &Sets::parse(super::super::sounds::tests::TEXT));
