@@ -70,7 +70,7 @@ pub(super) fn menu_sounds(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, au
 /// The game's main menu, with no level behind it. A save that can't be read is said so on the list,
 /// which stays.
 pub(super) async fn main_menu(
-    ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
+    ui: &mut crate::arena::ui::Ui, assets: &mut Assets, audio: &mut crate::audio::Audio, maps: &[String], hooks: &mut Presses, capture: Option<&std::path::Path>,
 ) -> MenuChoice {
     crate::background::show_pointer(true);
     ui.stack.clear();
@@ -92,6 +92,7 @@ pub(super) async fn main_menu(
         }
         ui.draw_menus_only(assets, &crate::arena::ui::Stats::default());
         menu_sounds(ui, assets, audio);
+        crate::arena::options::sync(ui, &mut audio.settings);
         if let Some((name, false)) = save_screen(ui, assets, &input) {
             match load_save(maps, &name) {
                 Ok((found, save)) => {
@@ -284,7 +285,7 @@ impl Game {
         self.hands.look.release();
         self.audio.silence();
         self.audio.stop_over();
-        match main_menu(&mut self.ui, &mut self.assets, &self.audio, &self.maps, &mut self.checks.hooks, self.args.capture.as_deref()).await {
+        match main_menu(&mut self.ui, &mut self.assets, &mut self.audio, &self.maps, &mut self.checks.hooks, self.args.capture.as_deref()).await {
             MenuChoice::Quit => return Ok(true),
             MenuChoice::Map(found) => self.travel.pending = Some(found),
             MenuChoice::Load(found, save) => self.enter_save(found, &save).await?,

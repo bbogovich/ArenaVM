@@ -116,7 +116,7 @@ fn delete_save(name: &str) -> Option<String> {
 /// to save rather than load.
 pub(super) fn save_screen(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::input::Input) -> Option<(String, bool)> {
     if let Some(name) = ui.asked_about().map(str::to_owned) {
-        ui.draw_line(assets, &name, ASKED.0, ASKED.1, YELLOW);
+        ui.draw_listed(assets, &name, ASKED.0, ASKED.1, YELLOW);
     }
     let saving = ui.save_list()?;
     if let Some(name) = ui.rows.doomed() {
@@ -149,21 +149,21 @@ fn save_rows(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, input: &crate::
     let at = ui.rows.at();
     ui.rows.listed(names.len(), names.get(at).filter(|_| !(saving && at == 0)).cloned());
     if names.is_empty() {
-        ui.draw_line(assets, "No saved games", rows::LEFT, rows::TOP, WHITE);
+        ui.draw_listed(assets, "No saved games", rows::LEFT, rows::TOP, WHITE);
     }
     let showing = ui.rows.showing(names.len());
     if showing.len() < names.len() {
         let places = format!("{} to {} of {}", showing.start + 1, showing.end, names.len());
-        ui.draw_line(assets, &places, rows::LEFT, rows::TOP - rows::PITCH, LIGHTGRAY);
+        ui.draw_listed(assets, &places, rows::LEFT, rows::TOP - rows::PITCH, LIGHTGRAY);
     }
     for (line, at) in showing.enumerate() {
         let name = &names[at];
         let label = if saving && at == 0 { format!("New save: {name}") } else { name.clone() };
         let colour = if at == ui.rows.at() { YELLOW } else { WHITE };
-        ui.draw_line(assets, &label, rows::LEFT, rows::TOP + line as f32 * rows::PITCH, colour);
+        ui.draw_listed(assets, &label, rows::LEFT, rows::TOP + line as f32 * rows::PITCH, colour);
     }
     if let Some(said) = ui.rows.said.clone() {
-        ui.draw_line(assets, &said, rows::LEFT, rows::TOP + rows::SHOWN as f32 * rows::PITCH + 8., ORANGE);
+        ui.draw_listed(assets, &said, rows::LEFT, rows::TOP + rows::SHOWN as f32 * rows::PITCH + 8., ORANGE);
     }
     picked.map(|at| names[at].clone())
 }

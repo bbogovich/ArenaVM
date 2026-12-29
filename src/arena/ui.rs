@@ -58,6 +58,8 @@ pub struct Widget {
     pub server_thread: String,
     /// The setting a checkbox or slider shows and changes, and how.
     pub cvar: String,
+    /// How far the keys or a controller move a slider at a time; nothing for the mouse alone.
+    pub step: f32,
     pub checked_shader: String,
     pub unchecked_shader: String,
     pub checked_command: String,
@@ -332,6 +334,22 @@ struct Font {
     height: f32,
     index: Vec<i32>,
     glyphs: Vec<[f32; 4]>,
+    /// Its glyphs are told apart by character (up to U+00FF), not by the byte of the words as held.
+    by_char: bool,
+}
+
+impl Font {
+    fn codes(&self, text: &str) -> Vec<u8> {
+        if self.by_char {
+            text.chars().map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?')).collect()
+        } else {
+            text.bytes().collect()
+        }
+    }
+    fn has(&self, code: u8) -> bool {
+        let glyph = self.index.get(usize::from(code)).copied().unwrap_or(-1);
+        usize::try_from(glyph).ok().is_some_and(|i| self.glyphs.get(i).is_some_and(|g| g[2] > 0.))
+    }
 }
 
 /// A `.ritualfont`: which glyph each character uses, and where each glyph is on the sheet.
@@ -456,6 +474,8 @@ pub struct Ui {
     files: Option<BTreeMap<String, String>>,
     /// The game's settings (`cvars`) that screens show and change, kept between runs.
     pub settings: Settings,
+    /// What `options` keeps between frames, once a game with such screens is running.
+    pub kept: Option<crate::arena::options::Kept>,
     /// A slider being dragged.
     dragging: Option<usize>,
     /// Models shown in `RenderModel` widgets, by definition path.
@@ -479,6 +499,9 @@ pub struct Settings {
     path: Option<std::path::PathBuf>,
     /// What the game itself sets as it goes, over the saved ones and never saved.
     pub passing: BTreeMap<String, String>,
+    /// Settings kept elsewhere, shown and changed here: whoever keeps them puts them here and takes
+    /// what was changed. Never saved with these.
+    pub shared: BTreeMap<String, String>,
 }
 
 /// ArenaVM's own record of which collectibles `g_secretCount` has counted.
@@ -502,6 +525,7 @@ impl Settings {
         let name = name.to_ascii_lowercase();
         self.passing
             .get(&name)
+            .or_else(|| self.shared.get(&name))
             .or_else(|| self.values.get(&name))
             .cloned()
             .or_else(|| SETTING_DEFAULTS.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()))
@@ -531,6 +555,10 @@ impl Settings {
     }
     pub fn set(&mut self, name: &str, value: &str) {
         let name = name.to_ascii_lowercase();
+        if let Some(kept) = self.shared.get_mut(&name) {
+            value.clone_into(kept);
+            return;
+        }
         if self.values.get(&name).map(String::as_str) == Some(value) {
             return;
         }
@@ -629,7 +657,7 @@ impl Ui {
             let image = crate::texture::decode(assets, &l.picture).ok()?;
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
-            Some(Rc::new(Font { texture, height: l.height, index: l.index, glyphs: l.glyphs }))
+            Some(Rc::new(Font { texture, height: l.height, index: l.index, glyphs: l.glyphs, by_char: true }))
         });
         let font = own.or_else(|| {
             let bytes = assets.read(&format!("fonts/{name}.ritualfont")).ok()?;
@@ -638,7 +666,7 @@ impl Ui {
             let image = crate::texture::decode(assets, &format!("{folder}{name}.dds")).ok()?;
             let texture = Texture2D::from_rgba8(image.width, image.height, &image.pixels);
             texture.set_filter(FilterMode::Linear);
-            Some(Rc::new(Font { texture, height, index, glyphs }))
+            Some(Rc::new(Font { texture, height, index, glyphs, by_char: false }))
         });
         self.fonts.insert(name.to_owned(), font.clone());
         font
@@ -818,6 +846,13 @@ impl Ui {
     /// press with nothing chosen, lands on the first button.
     pub fn navigate(&mut self, dx: f32, dy: f32) {
         let Some(menu) = self.stack.last().cloned() else { return };
+        // Left and Right on a slider move it instead of leaving it.
+        if let Some(w) = self.focus.and_then(|f| menu.widgets.get(f)).filter(|w| dx != 0. && w.kind == "slider" && w.step > 0.) {
+            let (low, high) = w.range.unwrap_or((0., 1.));
+            let value = (self.settings.number(&w.cvar) + w.step * dx.signum()).clamp(low, high);
+            self.settings.set(&w.cvar, &format!("{value:.2}"));
+            return;
+        }
         let (from, mut others) = buttons(&menu, self.focus, &self.disabled, &self.settings);
         others.retain(|(i, _)| !self.idle(&menu.widgets[*i]));
         // Within a table, a move goes cell to cell, and leaves from its edge.
@@ -989,7 +1024,7 @@ impl Ui {
             return (text.len() as f32 * 8., 16.);
         };
         let mut pen = x;
-        for byte in text.bytes() {
+        for byte in font.codes(text) {
             let glyph = font.index.get(byte as usize).copied().unwrap_or(-1);
             let Some(g) = usize::try_from(glyph).ok().and_then(|i| font.glyphs.get(i)) else {
                 pen += font.height * 0.3 * sx;
@@ -1018,12 +1053,29 @@ impl Ui {
         let (sx, _) = self.page();
         let name = if font.is_empty() { fonts().0 } else { font };
         let Some(font) = self.font(assets, name) else { return text.len() as f32 * 8. };
-        text.bytes()
+        font.codes(text)
+            .into_iter()
             .map(|b| {
                 let glyph = font.index.get(b as usize).copied().unwrap_or(-1);
                 usize::try_from(glyph).ok().and_then(|i| font.glyphs.get(i)).map_or(font.height * 0.3 * sx, |g| g[2] * sx)
             })
             .sum()
+    }
+    /// Whether these letters are there and have every sign of the words.
+    pub(super) fn holds(&mut self, assets: &mut Assets, font: &str, text: &str) -> bool {
+        self.font(assets, font).is_some_and(|f| f.codes(text).into_iter().all(|c| c == b' ' || f.has(c)))
+    }
+    /// A line of one of the screens' lists, in the game's own letters where it has some for lists
+    /// and they hold every sign; else as `draw_line` draws it.
+    pub fn draw_listed(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
+        let letters = crate::games::active().rules.screens.list_letters;
+        match letters.filter(|font| self.holds(assets, font, text)) {
+            Some(font) => {
+                let (sx, sy) = self.page();
+                self.draw_text_at(assets, font, text, x * sx, y * sy, colour);
+            }
+            None => self.draw_line(assets, text, x, y, colour),
+        }
     }
     pub fn draw_line(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
         let (sx, sy) = self.page();

@@ -213,6 +213,10 @@ pub struct Screens {
     /// The loading screen; one for part of a map's name adds `-<part>`.
     pub loading: Option<&'static str>,
     pub saves: Option<&'static SaveScreens>,
+    /// Its screens have video and sound pages, which change ArenaVM's own settings.
+    pub options: bool,
+    /// The letters its lists of saves and maps are drawn in, where they have the signs.
+    pub list_letters: Option<&'static str>,
 }
 
 /// The screens that list the saved games, and the words their own buttons send.
@@ -230,7 +234,7 @@ pub struct SaveScreens {
 }
 
 impl Screens {
-    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, saves: None };
+    pub const NONE: Self = Self { health: None, weapons: None, zoom: None, boss: None, pause: None, level_exit: None, no_timer: None, pause_menu: None, failure: None, choice: None, loading: None, saves: None, options: false, list_letters: None };
 }
 
 /// Classes of map entities and items that a game has beyond the family's common ones.
@@ -518,7 +522,7 @@ mod tests {
         let ours = Rules { keys: &[], starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, built_menus: None, letters: None, screens: Rules::NONE.screens, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));
         // Its menu is its own, built from its data; of the screens others name it has a menu in play and saves.
-        let screens = Screens { pause_menu: None, saves: None, ..*ef1::RULES.screens };
+        let screens = Screens { pause_menu: None, saves: None, options: false, list_letters: None, ..*ef1::RULES.screens };
         assert_eq!(format!("{screens:?}"), format!("{:?}", Screens::NONE));
         assert_ne!(ef1::RULES.keys, ef2::RULES.keys);
         let slugs = [alice::PROFILE.slug, ef1::PROFILE.slug, ef2::PROFILE.slug, Q3.slug];
