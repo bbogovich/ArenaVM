@@ -95,6 +95,10 @@ became current as the mouse passed over it, which would have changed the choice 
   ([branching dialogue](branching-dialogue.md)), and the tricorder view modes made available and
   the one in use ([tricorder view modes](tricorder-view-modes.md)), and since `7d1539a` whether
   [night vision](night-vision.md) is on. The `playerbody` entity of a fixed-camera level is left out, like the viewmodel.
+- **Names given in play** (since issue #107): `savestate::apply` puts a name a script gave with `targetname` back
+  (`World::rename`), so that scripts find the entity by it after a load. Before, they found it by the map's name only.
+- **Where a fighter keeps facing** (since issue #107): `figures::State::facing` is kept in the save. Before, a character who
+  held a direction from a fight turned another way after a load. An older save has none, and its characters choose anew.
 - **Between levels** (`Carry`): health (at least 1), armour, weapons, the current weapon, ammunition
   pools, clips, `game.` variables and the secrets taken this game go with the player, on top of whatever the new level's
   script gives. See [game variables](game-variables.md).
@@ -137,6 +141,7 @@ became current as the mouse passed over it, which would have changed the choice 
 |---|---|
 | `arenavm --data <discs> --arena-save-check` | `N levels saved and restored; 0 differ` (84 levels of Elite Force II on 2026-12-28, 104 of the first on 2026-12-29), exit code 0. Each difference is named, and any makes it exit 1 and fail the gate ([testing](../testing.md)) |
 | Unit tests `a_character_the_level_already_has_keeps_its_size_and_what_it_was_told`, `a_thing_keeps_what_play_gave_it`, `cameras_go_on_along_their_paths`, `what_a_load_loses_is_named`, `a_save_without_the_newer_fields_still_loads` (R-GEN-004) | Pass |
+| Unit test `a_name_given_in_play_is_kept_in_a_save` (R-GEN-004) | Pass |
 | Unit tests `a_save_survives_being_written_out_and_read_back`, `game_variables_are_saved_and_old_saves_sort_theirs_by_name`, `with_no_camera_running_saving_is_allowed`, `a_waiting_choice_and_the_view_modes_are_saved` | Pass |
 | Unit tests in `src/arena/rows.rs` (eight: moving, scrolling, the wheel, a click, a double click, the screen's button, agreeing to a deletion, an empty list) | Pass |
 | `ARENAVM_PRESS="1 Right, 1.5 Right, 2 PadA, 3 Down, 4 capture, 5 Enter" arenavm --data <discs> --capture out.png` with saves in `ARENAVM_HOME` | `out-menu-004.0.png` shows the list with its second row yellow; that save's level then starts where it was saved |

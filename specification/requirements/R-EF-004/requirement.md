@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.11.17
-rev: 16
+version: 0.11.21
+rev: 17
 page: HOME
 slot: requirements
 order: 70
-hash: c3ec25b8fb83
+hash: 78ef4a089fa3
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -57,4 +57,8 @@ C34: Where the data's button texts have the cadet's choice, the choice of skill 
   meaning 100.
 C35: A script that sets an animation in a task and waits for the task MUST go on when the clip has gone once through, or its
   hold has run out, and MUST NOT be held up by one who lacks the clip, dies, is removed or plays something else.
-V1: A script of the game's data can't be read, or the cadet's choice isn't offered, or gives no higher limit, or loses it over a level change or a saved game, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end.
+C36: The character a trigger is for (`NPC_targetname`) MUST NOT be taken for the trigger's own name: a script that names that
+  character means the character.
+C37: A name MUST mean the same one of several after a load as before it, and one who waits to come until the player isn't looking
+  MUST come once.
+V1: A script of the game's data can't be read, or the cadet's choice isn't offered, or gives no higher limit, or loses it over a level change or a saved game, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end, or what a script asks of a character goes to a trigger, or to another of the name after a load, or one who waited unseen comes twice after a load.

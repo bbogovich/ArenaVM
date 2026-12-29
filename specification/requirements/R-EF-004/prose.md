@@ -83,6 +83,11 @@ played; and nothing for a clip the model lacks. Only a task waited for holds a s
 of 0 is over at once; a character without its model is waited for a second at most. A script that goes round without ever waiting
 still stops after 256 commands a tick, and its commands are no longer written down one by one until it waits again.
 
+As built (#107), 37 triggers in 13 maps say with `NPC_targetname` which character they are for (assumed from the data). They were
+called so themselves until then, so that a script's walk for the character went to the trigger and was over at once, but to the
+character after a load. Here the player still sets such a trigger off. A saved game holds who bears each name, in order, and who
+waits to come unseen; one without works both out as before.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
