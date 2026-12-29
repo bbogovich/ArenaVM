@@ -2,15 +2,16 @@
 id: R-EF-009
 title: Elite Force's campaign is played through
 status: active
-version: 0.11.13
-rev: 2
+version: 0.11.19
+rev: 3
 page: HOME
 slot: requirements
 order: 120
-hash: 5bb12d1d3d13
+hash: c17cc3de199c
 source: [F-EF-2]
 requires: [R-EF-004, R-EF-008]
 reverse_engineered: true
+refs: [SCR-EF-06, SCR-EF-07]
 ---
 
 C1: New Game MUST start the campaign at its first level on the chosen difficulty, from the game's own menu.
@@ -24,4 +25,6 @@ C8: A character who joins the player's squad MUST follow the player until it lea
   something else.
 C9: A brush that can break MUST break when hits have taken its health or when it is set off by name, and
   MUST then set off its targets.
+C10: The game's own menu MUST offer the video, sound and credits pages (SCR-EF-06, SCR-EF-07). A setting it shows
+  MUST take effect at once and be held over a restart, and it MUST offer no setting the engine can't obey.
 V1: A level can't be finished, or its exit leads nowhere.
