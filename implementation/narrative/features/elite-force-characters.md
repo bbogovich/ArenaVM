@@ -41,6 +41,12 @@ flowchart LR
 7. **What it holds** is a model at the torso's `tag_weapon`, named by `State::holds`. A script that
    gives another weapon drops the body, which is made again with the new one.
 
+8. **Who goes with the player.** `SET_SQUADNAME` puts a character in the squad (R-EF-009.C8). Then
+   `script/following.rs`, shared and naming no game, keeps it near the one in `State::follows`: it
+   sets out from 160 units, stops at 96 and runs from 260. For an enemy in sight it stays and
+   fights, unless it is 640 behind. A walk a script asks for comes first, and a behaviour a
+   script sets (`BS_*`) ends the following. All of these figures are **assumed**.
+
 ## Where
 
 | File | Symbols |
@@ -49,6 +55,7 @@ flowchart LR
 | `src/arena/viewer/figures.rs` | `Level::show_figures` |
 | `src/games/ef1/people.rs` | `Cast`, `kinds`, `census` |
 | `src/games/ef1/level/bringing.rs` | `first`, `Scene::bring`, `look_after` |
+| `src/arena/script/following.rs` | `tick` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `UNTIL_THERE` |
 
 ## Why

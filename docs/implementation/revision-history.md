@@ -4,6 +4,8 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #45 | Elite Force's first level plays from its start to its exit: ladders, followers, what breaks, who fights whom (R-EF-009). Updated: Elite Force's characters and fights, ladders, drive routes, compiled level scripts, saves, testing, code map, status |
+| 2026-12-29 | `arenavm` with issue #93 | Elite Force's stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys (R-EF-004). Added: moving brushes. Updated: compiled level scripts, code map, status |
 | 2026-12-29 | `arenavm` with issue #88 | Elite Force's characters go with the lifts, doors and things a script moves that they stand on (R-EF-004). Updated: lifts, compiled level scripts, code map, status |
 | 2026-12-29 | `arenavm` with issue #85 | A climber isn't held between two faces of a curved wall that nearly agree (R-EF2-009). Updated: ladders, collision and movement, testing, code map |
 | 2026-12-29 | `arenavm` with issue #84 | Elite Force's scenes can be skipped: run fast and unheard until the camera is given back (R-EF-004). Updated: scene skipping, drive routes, level scripts, compiled level scripts, status |

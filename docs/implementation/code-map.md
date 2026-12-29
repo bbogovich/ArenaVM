@@ -67,6 +67,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::viewer::hand` | `src/arena/viewer/hand.rs` | The weapon in the hand, made of rigid parts (issue #43) |
 | `arena::script::figures` | `src/arena/script/figures.rs` | Characters made of rigid parts: standing, turning, walking, harm, and all a saved game keeps of them (issue #42) |
 | `arena::viewer::figures` | `src/arena/viewer/figures.rs` | Draws them (issue #42) |
+| `arena::viewer::startfilm` | `src/arena/viewer/startfilm.rs` | The film a game shows at a player's start, before the list of maps (issue #94) |
 | `games::ef1::weapons`, `items`, `hand`, `display` | `src/games/ef1/` | Elite Force's weapons and items from their tables, its stations, the hand and the display ([feature](features/elite-force-weapons.md)) |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
@@ -77,6 +78,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::fighters` | `src/arena/script/fighters.rs` | Characters of rigid parts who fight: senses, sides, pursuit, attacks, shields, what is told to scripts |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
+| `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |
@@ -127,6 +129,8 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
+| `bink` (+ `bink/`) | `src/bink/mod.rs` | Bounded Bink reader, pictures and sound ([films](features/films.md)). | — |
+| `cinema` | `src/cinema.rs` | A film of either format, shown in step with its sound. | — |
 | `setup` | `src/setup.rs` | The configured data folder, the writing of private settings files, each game's set-up listing and the folder check behind the set-up window. | — |
 | `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | yes (rules) |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
@@ -255,6 +259,7 @@ are from each module's own header comment.
 | `tools/check_names.py`, `tools/test_check_names.py` | The gate's check that shared code names no one game's data, and its tests ([testing](testing.md#no-name-of-one-games-data)) |
 | `CLAUDE.md` | The project's rules for agents |
 | `scripts/drives/ef2/` | Drive routes for `ARENAVM_DRIVE`: training, every Enterprise visit and every level of missions 1 to 11 |
+| `scripts/drives/ef/` | The first Elite Force's: `borg1.drive` plays a level through, the others show one thing each |
 | `vendor/macroquad/` | macroquad 0.4.14, patched so each flush uploads its geometry once; used through `[patch.crates-io]` in `Cargo.toml` ([DEV-13](deviations/index.md#dev-13-a-modified-vendored-copy-of-macroquad)) |
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py`, `tools/test_build_bundle.py` | ArenaVM app builder, and its test with a stand-in engine, run in the gate ([packaging](build/packaging.md)) |

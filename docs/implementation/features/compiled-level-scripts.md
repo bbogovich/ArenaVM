@@ -38,6 +38,9 @@ it:
 | `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do |
 | `target_counter` `target2` | Fired by each count but the last |
 | `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
+| `func_breakable` | Breaks by hits that use up its `health` (none given: 10), or by being set off, and is gone: its targets go off, and it does `splashdamage` within `splashradius`. Flag 1: hits do nothing to it. Flag 64: being set off does nothing to it. What the flags mean, the 10 and which sound it makes are assumed |
+
+Stasis doors, platforms, trains, timers and brushes that bob, turn or swing: [brushes that move by themselves](moving-brushes.md).
 
 The five brushes the maps mark for the player's hand (flag 128) name neither a target nor a script, so a press on
 one only holds it for its wait.
@@ -81,7 +84,7 @@ one only holds it for its wait.
    `sp_ingametext.dat`), the music, the delayed script and the slowing of time; also the map's `music`, `target_play_music`,
    `target_print` and a trigger's `message`. It fills the shared objectives, centred text and time scale, and asks for music with an
    event the audio takes as a file name. An objective's state also goes into the game's variables, which the level change carries.
-9. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once. Films are Bink, which has no decoder.
+9. **Not done yet.** Each such command or key is counted in `World::deferred` and printed once. [Films](films.md) are shown.
 10. **Saving.** `Save::level_scripts` holds the machine, the delays, the camera with its track or flight, the things in flight and what has been set off. A script goes on in
    the middle of a wait or a line. A save from before this has none, and its level starts its scripts anew.
 
@@ -112,6 +115,7 @@ flowchart LR
 | `src/games/ef1/doors.rs` | `setup`, `apply`, `volumes` |
 | `src/arena/approach.rs` | `Manner`, `Visitor`, `Door::called`, `Door::meet`, `Door::shape`, `Door::under`, `turn_to`, `take`, `World::visitors` |
 | `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
+| `src/games/ef1/breakable.rs` | `health`, `set_off`, `shatter` |
 | `src/games/ef1/usable.rs` | `Uses`, `prepare` |
 | `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `undone` |

@@ -12,6 +12,10 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.8 | 2026-12-29 | `HOME` | Elite Force's first level plays from its start to its exit, with ladders, followers and what breaks (#45) |
+| 0.11.7 | 2026-12-29 | `HOME` | Elite Force's stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work (#93) |
+| 0.11.6 | 2026-12-29 | `HOME` | As built: the start film before the list of maps, film fades kept (#94) |
+| 0.11.5 | 2026-12-29 | `HOME` | Films a level's script plays are shown (#70) |
 | 0.11.4 | 2026-12-29 | `HOME` | Elite Force's characters go with the lifts, doors and things a script moves that they stand on; one who can't be taken stays clear of walls and floor |
 | 0.11.3 | 2026-12-29 | `HOME` | A climber isn't held between two faces of a curved wall that nearly agree (R-EF2-009) |
 | 0.11.2 | 2026-12-29 | `HOME` | What breaks explodes and throws pieces (#67) |

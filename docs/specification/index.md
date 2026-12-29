@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.4
+spec_version: 0.11.8
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -275,12 +275,34 @@ it couldn't carry up, or one under it as it comes down to open, who is not harme
 dead it passes. A mover a script is taking somewhere goes on, and may pass through a character it can't take. That the lift goes back
 from under without harm is assumed.
 
+As built (#70), the 21 films of the game's data are shown where the scripts ask for them, by ArenaVM's own reader of their
+format (Bink, the one version and size range these films have). The larger picture of the two the data has of each is used. The
+game stands still meanwhile, as in the original, and its sounds are silent. Of the two sound tracks `st_04` has, the first is played (assumed).
+Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 seconds are the original's. A fade set just after
+the film in the same step of a script counts for it. How the game plays its films is read from its programs, not seen in the game.
+
+As built (#94), a player's start of the first Elite Force shows `video/eflogo` before the list of maps, as the original does when
+it is given no command to carry out. New Game has no film of its own in the original: it goes to the first map, and `video/intro`
+is asked for by a script of `voy1`, which #70 covers. The fades are the two settings the original keeps for the whole session, so
+they hold over a change of level; that its saved games hold them is assumed. `ARENAVM_FILMS=1` shows the start film in a run that
+would not.
+
+As built (#93), stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes work, in the maps for several
+players too. All were solid and drawn before, and did nothing. What each key does, and its value when unset, is read from the game's
+library, not seen in the game. A stasis door looks every 2 s whether anyone is within 128 units of its middle before it comes back.
+Its `wait` and `angle` aren't read by the game either. Platforms go 200 units a second and harm by 2 unless keyed; trains 100;
+a bob takes 4 s and is 32 units; a turning brush does 100 degrees a second; a swing is 30 degrees either way, slower the longer the
+brush. Assumed: a train waits, without harm, for one in its way; a bobbing brush harms by its `dmg` and goes on; turning and swinging
+ones harm nobody. `dn4`'s one platform is named, and nothing in the map or its scripts names it, so it stays down, out of sight below the floor.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
 shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
 another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
 lift goes on into a living one.
+It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
+It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
 
 ---
 
@@ -523,6 +545,9 @@ training level is played over and over; the recorded routes with ladders and Ali
 **Rationale.** The user would like the campaign enabled (SRC-5). It is built level by level, first the opening mission, then the rest in order.
 
 **Verification.** It fails when a level can't be finished.
+
+C7 to C9 were found missing by playing the first levels, and are written as built. That a squad member
+stops following when told to do something else, and the health of a brush that names none (10), are assumed.
 
 ---
 
@@ -845,6 +870,10 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
+| 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
+| 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
+| 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
@@ -871,7 +900,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |
@@ -892,6 +921,10 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
+| 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
+| 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
+| 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
@@ -917,7 +950,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
 | 0.10.2 | 2026-12-28 | as built (#40): TC-1 names its two tests; full screen hides the Dock and menu bar while the pointer is held |
 | 0.10.1 | 2026-12-28 | as built (#7): a map opened from the list starts where play begins, passing over a start with no room or someone in it; borg5, dn2 and dn8 fail, their platforms not yet solid where they stand |
-| 0.10.0 | 2026-12-28 | New R-EF-009: Elite Force's campaign is played through; New R-EF-005: Elite Force's player moves as the game sets it |
+| 0.10.0 | 2026-12-28 | New R-EF-005: Elite Force's player moves as the game sets it |
 | 0.9.0 | 2026-12-28 | New R-EF2-006: A character the player kept off its place goes there once they move |
 | 0.8.0 | 2026-12-28 | New R-EF2-005: A death thread named too late still runs, once |
 | 0.7.0 | 2026-12-28 | New R-EF2-004: A round player is held by a curve only where they touch it |

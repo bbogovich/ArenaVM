@@ -69,7 +69,7 @@ File names in this table are under `src/games/alice/` unless the path says other
 | Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …); `levels/chess_visit.rs` holds what the two chess visits share and `levels/tower_arrival.rs` the arrival scene of the three towers |
 | Player | `character.rs`, `camera.rs`; shared: `src/movement.rs`, `src/traversal.rs`, `src/ledge.rs`, `src/rope.rs`, `src/water.rs` |
 | Combat and enemies | `combat.rs`, `weapons.rs` and `weapons/`, `npc.rs` and `npc/`, per-enemy modules (`ant.rs`, `cards.rs`, `chess.rs`, `magma.rs`, …) |
-| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader) |
+| Story and presentation | `story.rs`, `cinematic.rs`, `facial.rs`, `acting.rs` (Alice's, not `src/arena/script/acting.rs`); `movies.rs`; shared: `src/movie.rs` (the RoQ reader), `src/cinema.rs` (a film shown) |
 | Saves | `save.rs`, `save_preview.rs`, `recovery.rs` |
 | Sound | `sounds.rs` (aliases), `sound.rs` (what the shared mixer is told) |
 | Drawing | `drawing.rs` (what the shared renderer is told), `skies.rs` (the sky rules of her maps), `emitters.rs` (her emitter rules), `pickup_burst.rs`, `map_props.rs` (placed models from level scripts) |
