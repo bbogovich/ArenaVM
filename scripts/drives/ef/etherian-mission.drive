@@ -135,8 +135,10 @@ go -216 256
 climb -221 282 178
 go -160 270
 go -150 100
-go -100 0
-go -100 -285
+# between the pillars and the railing
+go -76 0
+go -76 -120
+go -76 -285
 go 100 -285
 go 108 -236
 face 150 -236 210
@@ -228,8 +230,7 @@ until foster -100 -2136 696 60
 go 0 -2240
 go -110 -2210
 until foster 236 -2028 696 80
-go -60 -2160
-go -60 -2100
+go -104 -2100
 go 60 -2100
 go 210 -2090
 # the thieves run for it; more beam in below
