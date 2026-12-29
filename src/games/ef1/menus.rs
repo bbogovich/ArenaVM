@@ -129,9 +129,9 @@ pub fn build(name: &str, parts: &Parts) -> Option<Menu> {
             page.frame();
             let first = parts.first_map?;
             for (at, skill) in parts.skills.iter().enumerate() {
-                let top = 214. + 56. * at as f32;
-                page.button((223., top), skill.name.clone(), &format!("set skill {at};map {first}"));
-                page.text([120., top + 22., 336., 16.], skill.note.clone(), "tiny", CREAM, Place::Centre);
+                let top = 208. + 48. * at as f32;
+                page.button((223., top), skill.name.clone(), &format!("set skill {};set handicap {};map {first}", skill.skill, skill.health));
+                page.text([120., top + 20., 336., 16.], skill.note.clone(), "tiny", CREAM, Place::Centre);
             }
             page.back((129., 430.));
         }
@@ -324,8 +324,9 @@ mod tests {
     use crate::arena::ui::Ui;
 
     fn parts() -> Parts {
-        let skill = |name: &str| Skill { name: name.into(), note: format!("for {name}") };
-        Parts { words: Words::default(), skills: vec![skill("ONE"), skill("TWO"), skill("THREE")], first_map: Some("borg1") }
+        let skill = |name: &str, skill, health| Skill { name: name.into(), note: format!("for {name}"), skill, health };
+        let skills = vec![skill("SOFT", 0, 200.), skill("ONE", 0, 100.), skill("TWO", 1, 100.), skill("THREE", 2, 100.)];
+        Parts { words: Words::default(), skills, first_map: Some("borg1") }
     }
 
     fn commands(menu: &Menu) -> Vec<&str> {
@@ -346,8 +347,9 @@ mod tests {
         let main = build("main", &parts()).unwrap();
         assert_eq!(commands(&main), ["pushmenu skill", "pushmenu loadgame", "pushmenu settings", "quit", "maps"]);
         let skill = build("skill", &parts()).unwrap();
-        assert_eq!(commands(&skill), ["set skill 0;map borg1", "set skill 1;map borg1", "set skill 2;map borg1", "popmenu"]);
-        assert_eq!(press("set skill 2;map borg1"), (vec!["map borg1".to_owned()], "2".to_owned()));
+        let chosen = [(0, 200), (0, 100), (1, 100), (2, 100)].map(|(skill, health)| format!("set skill {skill};set handicap {health};map borg1"));
+        assert_eq!(commands(&skill), [&chosen[0], &chosen[1], &chosen[2], &chosen[3], "popmenu"]);
+        assert_eq!(press(&chosen[3]), (vec!["map borg1".to_owned()], "2".to_owned()));
         assert_eq!(press("maps").0, ["maps"]);
         let without = Parts { first_map: None, ..parts() };
         assert_eq!(commands(&build("main", &without).unwrap())[0], "pushmenu loadgame", "data without the level");

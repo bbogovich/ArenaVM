@@ -225,7 +225,7 @@ impl Game {
         self.index = found;
         show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await;
         super::newgame::keep_skill(&mut self.ui.settings, save);
-        self.level = load_level(&mut self.assets, &self.maps[self.index], self.ui.settings.number(super::newgame::SKILL))?;
+        self.level = load_level(&mut self.assets, &self.maps[self.index], self.ui.settings.number(super::newgame::SKILL), self.ui.settings.number(super::newgame::HANDICAP))?;
         self.audio.load(&mut self.assets, &self.maps[self.index], &self.level.scene.map);
         restore(&mut self.level, &mut self.assets, save, &mut self.camera);
         self.travel.kept.clone_from(&save.kept);

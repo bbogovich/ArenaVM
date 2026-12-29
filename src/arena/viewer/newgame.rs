@@ -14,6 +14,8 @@ type Look<'a> = Option<(u64, Option<&'a Path>)>;
 
 /// The setting that holds the skill of the game being played.
 pub(super) const SKILL: &str = "skill";
+/// The setting that holds the health limit that came with it.
+pub(super) const HANDICAP: &str = "handicap";
 /// The skill of a save that has none: medium, what every level was played on before.
 const MEDIUM: f32 = 1.;
 const NEW_GAME: &str = "New Game";
@@ -55,15 +57,25 @@ pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, m
             None => choose_map(&rows, heads, row, look, back).await?,
         };
         let map = map_of(row, first);
-        match ask_skill(&skills, settings.number(SKILL), &maps[map], look).await {
-            Asked::Chosen(skill) => {
-                settings.set(SKILL, &skill.to_string());
+        match ask_skill(&skills, marked(&skills, settings.number(SKILL), settings.number(HANDICAP)), &maps[map], look).await {
+            Asked::Chosen(at) => {
+                if let Some(chosen) = skills.get(at) {
+                    settings.set(SKILL, &chosen.skill.to_string());
+                    settings.set(HANDICAP, &chosen.health.to_string());
+                }
                 return Some(map);
             }
             Asked::Back => {}
             Asked::Done => return None,
         }
     }
+}
+
+/// The choice the settings stand for, or else the first on their skill.
+fn marked(skills: &[Skill], skill: f32, health: f32) -> usize {
+    let on = |s: &&Skill| s.skill as f32 == skill.round();
+    let exact = skills.iter().position(|s| on(&s) && s.health == health);
+    exact.or_else(|| skills.iter().position(|s| on(&s))).unwrap_or(0)
 }
 
 enum Asked {
@@ -75,9 +87,9 @@ enum Asked {
 
 /// The skills, the present one marked: arrows or wheel move, Enter or click starts, Escape or
 /// Backspace goes back to the list.
-async fn ask_skill(skills: &[Skill], present: f32, map: &str, look: Look<'_>) -> Asked {
+async fn ask_skill(skills: &[Skill], present: usize, map: &str, look: Look<'_>) -> Asked {
     let last = skills.len().saturating_sub(1) as i32;
-    let mut at = (present.round() as i32).clamp(0, last);
+    let mut at = (present as i32).clamp(0, last);
     let mut frames = 0;
     loop {
         clear_background(Color::new(0.03, 0.04, 0.06, 1.));
@@ -124,6 +136,7 @@ async fn ask_skill(skills: &[Skill], present: f32, map: &str, look: Look<'_>) ->
 pub(super) fn keep_skill(settings: &mut Settings, save: &Save) {
     if crate::games::active().rules.new_game.is_some() {
         settings.set(SKILL, &saved_skill(save).to_string());
+        settings.set(HANDICAP, &save.handicap.unwrap_or(100.).to_string());
     }
 }
 
@@ -150,6 +163,14 @@ mod tests {
         let (rows_, first) = rows(&["one".to_owned()], Some(&NEW));
         assert_eq!((rows_, map_of(0, first)), (vec!["one".to_owned()], 0), "data without that map");
         assert_eq!(rows(&maps(), None), (maps(), None));
+    }
+
+    /// TC-19 (R-EF-004.C34): the choice made last is the one marked.
+    #[test]
+    fn the_choice_made_last_is_marked() {
+        let skills = [(0, 200.), (0, 100.), (1, 100.), (2, 100.)].map(|(skill, health)| Skill { name: String::new(), note: String::new(), skill, health });
+        let at = [(0., 200.), (0., 100.), (1., 100.), (1., 200.), (2., 100.)].map(|(s, h)| marked(&skills, s, h));
+        assert_eq!(at, [0, 1, 2, 2, 3]);
     }
 
     /// TC (R-EF-004): a save made before the skill was kept is a medium one.

@@ -301,6 +301,8 @@ pub fn give(world: &mut World, tables: &Tables, def: &Def) -> bool {
 /// What the player has on a map that nothing was carried into. What the campaign would have given
 /// by then isn't in the data the maps come with; this set is assumed, the same for every map.
 pub fn start(world: &mut World, assets: &mut Assets, solid: &Solid) {
+    // One who arrives with nothing has all the health the choice of skill allows.
+    world.player_health = super::skill::max_health(world);
     outfit(world, assets);
     if let Some(tables) = tables(world) {
         items::prepare(world, &tables, Some(solid));

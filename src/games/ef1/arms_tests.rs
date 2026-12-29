@@ -208,6 +208,19 @@ fn stations_give_until_they_are_empty_or_the_player_is_full() {
     assert!(matches!(&w.events[..], [Event::Sound(s, _)] if s == EMPTY_SOUND));
 }
 
+/// TC-19 (R-EF-004.C34): on the cadet's choice a station fills health and armour to 200.
+#[test]
+fn a_cadets_station_fills_to_two_hundred() {
+    let (mut w, mut a) = world();
+    (w.skill, w.handicap, w.player_health) = (0., 200., 190.);
+    place(&mut w, "misc_model_borg_health", vec3(40., 0., 52.), "count=250");
+    step(&mut w, &mut a, true, 0.05);
+    for _ in 0..200 {
+        step(&mut w, &mut a, false, 0.05);
+    }
+    assert_eq!((w.player_health, w.arsenal.armor), (200., 200.));
+}
+
 /// TC-5 (R-EF-007): a station with a used-up model shows it once it has nothing left.
 #[test]
 fn an_emptied_station_shows_that_it_is() {
