@@ -91,6 +91,9 @@ speed of 100 (`0x200be1a0` to `0x200be1b0`); they are not used. Characters other
 their own sizes and speeds in the game, which nothing here reads yet. Nothing has been compared with the
 original game running.
 
+The maps' ladders are brushes with the shader `common/ladder`, whose contents are 0x80 and stop nothing. The player
+climbs against one as in ArenaVM's other games, at 150 units a second (**assumed**).
+
 Flying (V) goes at one and a half times the running speed, 375, and at five times with Shift.
 
 Bindings, saves and the like that earlier builds wrote for this game are in the general folder, `q3`.
@@ -280,6 +283,9 @@ without running it, and from its maps):
   seconds after the last, `delay` seconds late; on whoever set it off with spawn flag 1.
 - `trigger_multiple` and `trigger_once`: flag 4 needs the use key; flag 128 is off until a `target_activate` (**assumed**).
 - `func_usable` comes and goes when used, unless flag 8 keeps it; flag 1 starts it gone.
+- `func_breakable` (`src/games/ef1/breakable.rs`) breaks by hits that use up its `health` (10 where the map gives none), or
+  when it is used, and is gone. Its targets go off, and `splashdamage` is done within `splashradius`. Flag 1: hits don't
+  harm it; flag 64: a use doesn't. The flags are worked out from how the maps use them; they, the 10 and the sounds are **assumed**.
 - `target_level_change` goes to `mapname`, at the start named `target`.
 - Spawn flags 256, 512 and 1024 leave an entity out on easy, medium and hard. Medium is **assumed** throughout.
 
@@ -307,6 +313,12 @@ fast time, so that everyone ends where the unskipped scene leaves them; and it p
 Not done, each printed once when a script asks for it: films (they are Bink, which ArenaVM can't decode), console commands,
 loading a game, the closing credits, the colours of texts, and doors turned by a script.
 
+### The order of the levels
+
+Followed from the exits (`target_level_change`, and scripts that load a map) in the data, from the game's first map
+`borg1`: 45 levels, ending at `voy20`. The opening mission is `borg1`, `borg2` and `holodeck`, whose last scene
+loads `voy1`.
+
 ## Characters
 
 `ext_data/NPCs.cfg` and the `*.npc` files beside it list the kinds: models and skins of legs, torso and head, what hangs on
@@ -322,6 +334,8 @@ without running it (`src/games/ef1/people.rs`, `level/bringing.rs`):
 - One without a name is there from the start. One with a name brings another like it each time it is set off, called by its
   `npc_targetname`: `count` times (once unless told, -1 for ever), `delay` seconds later. If someone stands there it tries again
   every `wait` seconds (0.5); a negative `wait` fires `target3` and gives up.
+- `SET_SQUADNAME` puts one in the player's squad: they go with the player, stop when near, run when left behind and stay to fight
+  an enemy in sight, until a script gives them another behaviour. Who counts as in the squad and all distances are **assumed**.
 - Spawn flag 64 makes one not solid, 128 leaves it where it is in the air.
 
 **Assumed**: turning speeds are twenty times the figure listed, in degrees a second; a walk ends within 6 units; one held up for three seconds is
