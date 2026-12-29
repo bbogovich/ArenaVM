@@ -99,11 +99,12 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
                 2 if turret => Some(PLACED_BASE * turrets::HEAD + id),
                 _ => moves.then_some(Version::Whole.drawn_as(id)),
             };
-            let mut place = |model, parent| out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent, cycles: None });
-            place(model, parent);
+            let mut place = |model, parent, cycles: Option<f32>| out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent, cycles, once: cycles.is_some() });
+            // A head's own frames are its barrels', gone through once for each round of firing.
+            place(model, parent, (turret && nth == 2).then_some(super::turrets::BARREL_FRAMES));
             if turret && nth == 0 {
                 if let Some(model) = load(super::turrets::models(e)[3]) {
-                    place(model, Some(Version::Broken.drawn_as(id)));
+                    place(model, Some(Version::Broken.drawn_as(id)), None);
                 }
             }
         }
@@ -127,7 +128,7 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
         // these take a transform.
         let own = (item.is_some() || moves) && !e.get("model").is_some_and(|m| m.starts_with('*'));
         let mut place = |model, version: Version, cycles| {
-            out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent: own.then_some(version.drawn_as(id)), cycles });
+            out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent: own.then_some(version.drawn_as(id)), cycles, once: false });
         };
         place(model, Version::Whole, cycles);
         // One whose other version the packs lack shows nothing then (assumed).

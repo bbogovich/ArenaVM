@@ -5,11 +5,14 @@
 //! shots or work like a usable brush's (assumed, all three).
 use crate::arena::script::quake::Harm;
 use crate::arena::script::world::World;
+use macroquad::prelude::Vec3;
 
 const UNHARMED: u32 = 1;
 const USE_KEEPS: u32 = 64;
 /// What one takes where the map doesn't say (assumed): many say nothing, and have targets.
 const HEALTH: f32 = 10.;
+/// How far above the feet the game takes a body's place to be.
+const BODY_ORIGIN: f32 = 24.;
 
 pub fn is(world: &World, id: usize) -> bool {
     world.ents[id].class.eq_ignore_ascii_case("func_breakable")
@@ -33,6 +36,16 @@ pub fn set_off(world: &mut World, id: usize, by: usize) {
     }
 }
 
+/// Its pieces, from the middle of its brushes and away from the one who broke it.
+fn throw_pieces(world: &mut World, id: usize, by: usize, blast: bool) {
+    let Some((low, high)) = world.bounds_of(id) else { return };
+    let middle = (low + high) * 0.5;
+    let away = (by == world.player).then(|| middle - world.ents[by].origin - Vec3::Z * BODY_ORIGIN).and_then(Vec3::try_normalize);
+    let material = number(world, id, "material").unwrap_or(0.) as u32;
+    let wreck = super::wreck::brush(material, (high - low).length(), away.unwrap_or(Vec3::Z), blast);
+    world.wreck(middle, wreck);
+}
+
 /// It breaks: its targets go off, and what it says of harm is done round it.
 pub fn shatter(world: &mut World, id: usize, by: usize) {
     if world.ents[id].removed {
@@ -46,13 +59,15 @@ pub fn shatter(world: &mut World, id: usize, by: usize) {
     e.count_hits(None);
     let (target, noise) = (e.target().to_owned(), e.key("noise").map(str::to_owned));
     world.collision_dirty = true;
-    if let Some((damage, radius)) = number(world, id, "splashdamage").zip(number(world, id, "splashradius")) {
+    let blast = number(world, id, "splashdamage").zip(number(world, id, "splashradius"));
+    if let Some((damage, radius)) = blast {
         world.harms.push(Harm { at, by: None, damage, radius, means: "explosion".into(), flat: false });
     }
     // Which sound goes with which material is assumed.
     let glass = matches!(number(world, id, "material").map(|n| n as u32), Some(1 | 2));
     let sound = noise.unwrap_or_else(|| if glass { "sound/weapons/explosions/glassbreak1.wav" } else { "sound/weapons/explosions/cargoexplode.wav" }.into());
     world.say_sound(sound, at, false);
+    throw_pieces(world, id, by, blast.is_some());
     if !target.is_empty() {
         world.fire_named(&target, Some(by));
     }

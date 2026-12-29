@@ -262,6 +262,8 @@ pub struct Placed {
     pub parent: Option<usize>,
     /// Frames a second, for one that goes round its frames all the time.
     pub cycles: Option<f32>,
+    /// Those frames go by once when asked for, and it rests on the first.
+    pub once: bool,
 }
 
 /// Load every such model, skin and clip list in the data, and report each that fails and each

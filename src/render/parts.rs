@@ -99,9 +99,11 @@ pub(super) fn placed_batches(
             let mut made = batch(surface, vertices, normals, spec, layers);
             made.model = placed.parent;
             if let Some((speed, shapes)) = &round {
-                let positions = shapes.iter().map(|s| s[index].positions.clone()).collect::<Vec<_>>();
+                // One that goes by once ends on its first frame, and waits there to be asked.
+                let back = placed.once.then(|| &shapes[0]);
+                let positions = shapes.iter().chain(back).map(|s| s[index].positions.clone()).collect::<Vec<_>>();
                 made.bounds = around(positions.iter().flatten().map(|p| at.point(*p * part.scale)));
-                made.animation = Some(crate::decorations::Frames { positions: Rc::new(positions), frame_time: 1. / speed, transform: at, scale: part.scale, start: 0., looping: true });
+                made.animation = Some(crate::decorations::Frames { positions: Rc::new(positions), frame_time: 1. / speed, transform: at, scale: part.scale, start: if placed.once { -1e6 } else { 0. }, looping: !placed.once });
             }
             out.push(made);
         }

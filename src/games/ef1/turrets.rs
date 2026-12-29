@@ -3,6 +3,7 @@
 //! `arena::script::turrets`.
 use super::fixtures::TURRET;
 use crate::arena::script::fixtures::{Fixture, Use};
+use crate::arena::script::shot_look::Part;
 use crate::arena::script::turrets::Turret;
 use macroquad::prelude::*;
 use std::collections::BTreeMap;
@@ -20,6 +21,8 @@ fn forge(e: &Keys) -> bool {
     number(e, "spawnflags").is_some_and(|f| f as u32 & FORGE != 0)
 }
 
+/// How fast a head's barrel frames play: one to each of the game's thinks while it fires.
+pub(super) const BARREL_FRAMES: f32 = 20.;
 /// The models of its base, arm and head, and of its base broken.
 pub(super) fn models(e: &Keys) -> [&'static str; 4] {
     if forge(e) {
@@ -29,6 +32,20 @@ pub(super) fn models(e: &Keys) -> [&'static str; 4] {
         ["models/mapobjects/dn/gunturret_base.md3", "models/mapobjects/dn/gunturret_arm.md3", "models/mapobjects/dn/gunturret_head.md3", "models/mapobjects/dn/gunturret_base.md3"]
     }
 }
+
+/// The bolts as the game draws them, afresh each frame (efgamex86.dll's missile functions). Which
+/// end of a tail's image leads, and that a width is the whole width, are assumed.
+const DREADNOUGHT_BOLT: &[Part] = &[
+    Part::Tail { shader: "gfx/misc/yellowtrail", length: 64., width: (1.5, 1.5), alpha: 0.4 },
+    Part::Sprite { shader: "gfx/misc/orangeparticle", radius: (24., 40.), alpha: (0.2, 0.4), tint: [1.; 3], rolls: false },
+    Part::Sprite { shader: "gfx/misc/yellowparticle", radius: (6., 6.), alpha: (1., 1.), tint: [1.; 3], rolls: false },
+];
+const FORGE_BOLT: &[Part] = &[
+    Part::Sprite { shader: "gfx/misc/sunny_flare", radius: (12., 28.), alpha: (0.6, 0.6), tint: [1.; 3], rolls: true },
+    Part::Sprite { shader: "gfx/misc/dkorangeparticle", radius: (1., 17.), alpha: (0.6, 0.6), tint: [1.; 3], rolls: true },
+    Part::Sprite { shader: "gfx/misc/whitering", radius: (38., 46.), alpha: (0.2, 0.2), tint: [1., 0.5, 0.2], rolls: false },
+    Part::Tail { shader: "gfx/misc/orangetrail", length: 64., width: (4., 5.), alpha: 0.7 },
+];
 
 pub fn turret(e: &Keys) -> Turret {
     let forge = forge(e);
@@ -52,6 +69,9 @@ pub fn turret(e: &Keys) -> Turret {
         splash_radius: 0.,
         wake_sound: "sound/enemies/turret/startup.wav",
         rest_sound: "sound/enemies/turret/shutdown.wav",
+        move_sound: "sound/enemies/turret/move.wav",
+        stop_sound: "sound/enemies/turret/stop.wav",
+        search_sound: "sound/enemies/turret/ping.wav",
         ready: 1.,
         memory: 5.,
         off,
@@ -66,6 +86,7 @@ pub fn turret(e: &Keys) -> Turret {
             shots: vec![(0., 0.)],
             cycle: 0.5,
             round: "turret/forge".into(),
+            look: FORGE_BOLT,
             speed: 500.,
             damage: 3.,
             splash: 4.,
@@ -82,6 +103,7 @@ pub fn turret(e: &Keys) -> Turret {
             shots: vec![(0., 6.), (0.2, -6.)],
             cycle: 0.55,
             round: format!("turret/dreadnought{damage}"),
+            look: DREADNOUGHT_BOLT,
             speed: 1100.,
             damage,
             fire_sound: "sound/enemies/turret/fire.wav",

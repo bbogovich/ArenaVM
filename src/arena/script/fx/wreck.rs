@@ -58,6 +58,16 @@ fn either(n: f32) -> Vec3 {
     vec3(between((-n, n)), between((-n, n)), between((-n, n)))
 }
 
+impl World {
+    /// Something has broken here: it is heard now, and given off at the next tick.
+    pub fn wreck(&mut self, at: Vec3, wreck: Rc<Wreck>) {
+        if let Some(sound) = wreck.sound {
+            self.say_sound(sound.to_owned(), at, false);
+        }
+        self.wrecks.push((at, wreck));
+    }
+}
+
 /// Give off a wreck at a place. `piece` answers what a model looks like, wearing the given
 /// material if that isn't empty.
 pub fn throw(world: &mut World, at: Vec3, wreck: &Wreck, mut piece: impl FnMut(&mut World, &str, &str) -> Option<Rc<Piece>>) {

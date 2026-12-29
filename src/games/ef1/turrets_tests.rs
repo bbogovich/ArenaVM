@@ -1,9 +1,9 @@
-//! TC-1 to TC-4 (R-EF-010): turrets, from made-up entities.
+//! TC-1 to TC-4, TC-6 and TC-7 (R-EF-010), TC-12 (R-EF-003): turrets, from made-up entities.
 use super::*;
 use crate::arena::script::fighters::{PLAYER_AGAINST, PLAYER_TEAM, PLAYER_UNSEEN};
 use crate::arena::script::fixtures::Version;
 use crate::arena::script::turrets::{tick, ARM, HEAD};
-use crate::arena::script::world::{Ent, World, PLACED_BASE};
+use crate::arena::script::world::{Ent, Event, World, PLACED_BASE};
 use crate::assets::Assets;
 use crate::games::ef1::RULES;
 
@@ -151,4 +151,55 @@ fn a_save_keeps_it_broken_or_as_it_stood() {
     assert_eq!(again.w.ents[again.turret].version, Version::Broken);
     again.run(3.);
     assert_eq!(again.shots(), 0);
+}
+
+/// TC-12 (R-EF-003.C10): a turret's shot has the images its game names for that weapon.
+#[test]
+fn its_shot_is_drawn_as_the_games_data_names_it() {
+    let mut r = room("", vec3(300., 0., -8.));
+    r.run(1.4);
+    let shot = &r.w.flying[0].round;
+    assert_eq!(shot.look.len(), 3);
+    assert!(matches!(shot.look[0], Part::Tail { shader: "gfx/misc/yellowtrail", .. }));
+    let forge = turret(&keys("spawnflags=2"));
+    assert!(forge.look.iter().any(|p| matches!(p, Part::Sprite { shader: "gfx/misc/sunny_flare", .. })));
+}
+
+impl Room {
+    /// The sounds made since last asked, by their file's name.
+    fn heard(&mut self) -> Vec<String> {
+        let name = |e: &Event| match e {
+            Event::Sound(sound, _) => sound.rsplit('/').next().map(str::to_owned),
+            _ => None,
+        };
+        let heard = self.w.events.iter().filter_map(name).collect();
+        self.w.events.clear();
+        heard
+    }
+}
+
+/// TC-6 (R-EF-010.C7): it is heard turning and coming to rest, and sounds its search.
+#[test]
+fn its_turning_and_its_search_are_heard() {
+    let mut r = room("", vec3(300., 100., -40.));
+    r.run(0.3);
+    assert_eq!(r.heard(), ["startup.wav", "move.wav"]);
+    r.run(1.5);
+    let heard = r.heard();
+    assert_eq!(heard.iter().filter(|s| *s == "stop.wav").count(), 1, "{heard:?}");
+    assert!(!heard.contains(&"move.wav".to_owned()), "{heard:?}");
+    r.w.player_health = 0.;
+    r.run(3.);
+    let pings = r.heard().iter().filter(|s| *s == "ping.wav").count();
+    assert!((3..=4).contains(&pings), "once a second: {pings}");
+}
+
+/// TC-7 (R-EF-010.C7): each round of firing plays its head's barrels once.
+#[test]
+fn a_round_of_firing_plays_its_barrels() {
+    let mut r = room("", vec3(300., 0., 0.));
+    r.run(2.);
+    let played = r.w.events.iter().filter(|e| matches!(e, Event::Replay(model) if *model == PLACED_BASE * HEAD + 7)).count();
+    assert_eq!(played, r.shots().div_ceil(2), "{} shots", r.shots());
+    assert!(played >= 1);
 }

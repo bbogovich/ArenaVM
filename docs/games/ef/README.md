@@ -168,6 +168,13 @@ and its head within 90, and first fires a second after noticing. The Dreadnought
 loses an enemy it can't see, and five seconds on turns back. It has `health` or 100, and broken it leaves its base
 (the Forge's its `_d1`), bursts as `splashDamage` and `splashRadius` say (10 within 25) and sets off its targets.
 
+It is heard starting and stopping turning (`turret/move.wav`, `stop.wav`) and, holding an enemy it has no shot
+at, once a second (`ping.wav`). The Dreadnought's head model has two cannons that draw back in turn over its 11
+frames, played once for each round; the Forge's head has one frame. Characters against a turret's side take it
+for an enemy while it is on. Each make's shot is drawn from what the game's program names for it: the
+Dreadnought's a `yellowtrail` tail 64 units long, an `orangeparticle` glow and a `yellowparticle` core; the
+Forge's `sunny_flare`, `dkorangeparticle` and `whitering` sprites and an `orangetrail` tail.
+
 **Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret aims only
 at the player and characters, harm to its base counts, its Forge shot harms 3 and leaves 24 units ahead of the
 head; one whose `_d1` model the packs lack shows nothing once broken. A used-up station is under
@@ -185,11 +192,16 @@ out, and the chunks are thrown all the same. A turret throws eight faster chunks
 or plasma tank is heard as it goes (`cargoexplode`).
 
 `target3` is not built: the game fires it only when something uses a breakable already broken, and no map
-sets it. A turret's shot is still a plain orange disc: which picture the game draws for it was not worked
-out. Breakable brushes throw no pieces yet.
+sets it.
+
+**Breakable brushes** (`func_breakable`, `src/games/ef1/breakable.rs`) break when their health is spent or
+something sets them off, set off their targets, do the harm `splashDamage` says within `splashRadius`, and throw
+chunks of their `material` away from whoever broke them, more and larger the longer the brushes are from corner
+to corner; material 2 gives only sparks. Flag 1: only being set off breaks it. Flag 64: being set off doesn't.
 
 **Assumed** of what breaking shows: the number, size, speed and life of pieces, sparks and smoke; that a
-barrel only explodes; how a turret's extra chunks fly.
+barrel only explodes; how a turret's extra chunks fly; what a breakable brush's flags mean, that one whose
+map gives no health takes 10, and that a switched-off turret is let be by characters.
 
 ## Weapons, items and stations
 

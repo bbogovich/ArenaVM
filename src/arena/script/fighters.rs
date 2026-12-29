@@ -192,6 +192,8 @@ pub(super) struct Foe<'a> {
     high: Vec3,
     pub(super) team: &'a str,
     pub(super) against: &'a str,
+    /// A gun that stands in a box of its own, which a line to it ends at.
+    stands: bool,
 }
 impl Foe<'_> {
     pub(super) fn middle(&self) -> Vec3 {
@@ -206,21 +208,27 @@ pub fn hostile((team, against): (&str, &str), (other, theirs): (&str, &str)) -> 
 }
 
 /// Anyone living who fights or can be fought, by the figure's state for one that is taken out of
-/// the world just now.
+/// the world just now; a gun that stands there too, while it is on (assumed: one switched off is
+/// let be).
 pub(super) fn foe(world: &World, id: usize) -> Option<Foe<'_>> {
     let e = world.ents.get(id)?;
     if id == world.player {
         let (low, high) = player_box(e.origin, crate::games::active().body);
         let key = |name| e.key(name).unwrap_or("");
         let there = world.player_health > 0. && e.key(PLAYER_UNSEEN).is_none();
-        return there.then(|| Foe { id, low, high, team: key(PLAYER_TEAM), against: key(PLAYER_AGAINST) });
+        return there.then(|| Foe { id, low, high, team: key(PLAYER_TEAM), against: key(PLAYER_AGAINST), stands: false });
+    }
+    if e.turret.is_some() {
+        let (low, high) = world.damage_bounds_of(e).filter(|_| !e.removed && !e.hidden && e.turret.as_ref().is_some_and(|aim| aim.on))?;
+        let (team, against) = super::turrets::side(e)?;
+        return Some(Foe { id, low, high, team, against, stands: true });
     }
     let state = &e.figure.as_ref()?.state;
     if e.removed || e.hidden || state.fight.as_ref().is_some_and(|f| f.unseen) {
         return None;
     }
     let (low, high) = figures::target(e)?;
-    Some(Foe { id, low, high, team: &state.team, against: &state.enemy_team })
+    Some(Foe { id, low, high, team: &state.team, against: &state.enemy_team, stands: false })
 }
 fn player_box(feet: Vec3, body: f32) -> (Vec3, Vec3) {
     let half = crate::games::active().half_width;
@@ -473,7 +481,13 @@ fn look(world: &World, solid: Option<&Solid>, (id, state): (usize, &State), figh
         // Its middle, its head or its feet may show.
         let points = [foe.middle(), foe.middle().with_z(foe.high.z - 4.), foe.middle().with_z(foe.low.z + 4.)];
         let up = |at: &Vec3| ((at.z - eye.z).atan2((*at - eye).truncate().length())).to_degrees().abs();
-        (whole || across <= fight.across) && points.iter().any(|at| (whole || up(at) <= fight.up) && clear(solid, eye, *at))
+        // The line to a gun ends short of its box, which would stand in it.
+        let end = |at: Vec3| {
+            let ahead = (at - eye).normalize_or_zero();
+            let into = ray_box(eye, ahead, foe.low, foe.high).filter(|_| foe.stands);
+            into.map_or(at, |into| eye + ahead * (into - 1.).max(0.))
+        };
+        (whole || across <= fight.across) && points.iter().any(|at| (whole || up(at) <= fight.up) && clear(solid, eye, end(*at)))
     };
     let mut kept = None;
     if let Some(enemy) = mind.enemy {

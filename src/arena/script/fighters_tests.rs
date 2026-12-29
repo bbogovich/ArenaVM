@@ -246,3 +246,22 @@ fn whoever_is_after_the_player_is_against_them() {
     mind.take(Some(player), 0.);
     assert!(against_player(&world, id));
 }
+
+/// TC-5 (R-EF-010.C6): a gun against its side is its enemy, seen for all that the gun's own box
+/// stands in the line, while it is on.
+#[test]
+fn one_fights_a_gun_that_stands_against_it() {
+    for on in [true, false] {
+        let (mut world, mut solid) = place(vec3(-600., -100., 0.));
+        world.ents[0].keys.insert(PLAYER_UNSEEN.into(), "1".into());
+        let gun = crate::arena::script::turrets::Turret { team: "red".into(), against: "blue".into(), off: !on, ..Default::default() };
+        let mut e = Ent { origin: vec3(-200., -100., 24.), ..Ent::default() };
+        e.fit(crate::arena::script::fixtures::Fixture { min: Vec3::splat(-16.), max: Vec3::splat(16.), solid: true, health: Some(100.), turret: Some(Box::new(gun)), ..Default::default() });
+        let turret = world.add_named(e);
+        let one = put(&mut world, vec3(-340., -100., 24.), someone("blue", "", fight()));
+        solid.set_dynamic(world.colliders());
+        go(&mut world, &solid, 2.);
+        assert_eq!(mind(&world, one).enemy, on.then_some(turret));
+        assert_eq!(world.ents[turret].durability.is_some_and(|left| left < 100.), on, "{:?}", world.ents[turret].durability);
+    }
+}

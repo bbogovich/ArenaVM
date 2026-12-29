@@ -3,6 +3,7 @@
 use super::fixtures::{key, number};
 use crate::arena::script::fx::wreck::{Scatter, Wreck};
 use macroquad::prelude::*;
+use macroquad::rand::gen_range;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -109,6 +110,28 @@ pub(super) fn broken(e: &Keys, half: f32, quiet: bool) -> Rc<Wreck> {
         scatter.extend(explosion());
     }
     Rc::new(Wreck { sound, scatter })
+}
+
+/// A `func_breakable` throws, away from who broke it, chunks of its `material` whose size and number
+/// go by the length from corner to corner of its brushes. One that does harm round it explodes too.
+/// Material 2 gives only sparks.
+pub(super) fn brush(material_of_it: u32, diagonal: f32, away: Vec3, blast: bool) -> Rc<Wreck> {
+    let (models, _) = material(material_of_it);
+    let size = diagonal / 64.;
+    let mut scatter = Vec::new();
+    if models.is_empty() {
+        scatter.push(sprites("gfx/misc/spark2", (8, 16), 300., 800., (0.3, 0.6), (2., 4.), 0.));
+    } else {
+        let least = (2. * size).ceil() as u32;
+        let scale = size.clamp(0.2, 1.);
+        let chunk = chunks(&Keys::new(), models, 0., gen_range(400., 600.), (least, least + 3));
+        scatter.push(Scatter { toward: away, size: (0.7 * scale, 1.3 * scale), ..chunk });
+    }
+    if blast {
+        scatter.extend(explosion());
+    }
+    // Its breaking is heard already (`breakable`).
+    Rc::new(Wreck { sound: None, scatter })
 }
 
 /// A turret throws the usual chunks and eight faster ones, and explodes.

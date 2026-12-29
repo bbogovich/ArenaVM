@@ -206,6 +206,8 @@ pub struct Round {
     pub on_ground: Option<(String, f32, f32)>,
     /// It looks for someone ahead and turns toward them.
     pub homing: Option<super::homing::Homing>,
+    /// What it is drawn as in flight, when its game says (`shot_look`).
+    pub look: &'static [super::shot_look::Part],
 }
 
 /// What a projectile bounces off (`bouncetouch`, `bouncetouch all`).

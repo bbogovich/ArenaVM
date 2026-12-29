@@ -143,10 +143,7 @@ impl World {
             self.say_sound(sound.to_owned(), at, false);
         }
         if let Some(wreck) = fixture.wreck {
-            if let Some(sound) = wreck.sound {
-                self.say_sound(sound.to_owned(), at, false);
-            }
-            self.wrecks.push((at, wreck));
+            self.wreck(at, wreck);
         }
         if !fixture.goes {
             self.tell_harmed(id, by, true);
