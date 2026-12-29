@@ -119,11 +119,11 @@ fn walk(world: &mut World, id: usize, to: &str) -> Option<f32> {
         "player" | "munro" => Some(world.ents[world.player].origin + Vec3::Z * ABOVE_FEET),
         _ => Some(world.named(to).into_iter().find(|&at| at != id && !world.ents[at].removed).map(|at| world.ents[at].origin)?),
     };
-    let points = world.ents.iter().filter(|e| e.class.starts_with("waypoint")).map(|e| e.origin).collect();
+    let ways = figures::ways(world);
     let state = &mut world.ents[id].figure.as_mut()?.state;
     match goal.filter(|_| !state.dead) {
         Some(goal) => {
-            state.go(goal, points);
+            state.go(goal, ways);
             Some(UNTIL_THERE)
         }
         None => {

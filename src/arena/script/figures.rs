@@ -60,12 +60,32 @@ pub struct Manner {
     pub run: String,
     pub die: String,
 }
+/// The places a map has for finding a way, and which of them it joins, by their numbers.
+pub type Ways = (Vec<Vec3>, Vec<(usize, usize)>);
+/// Those of this map: a waypoint is joined to the ones it targets (both ways, which is assumed).
+pub fn ways(world: &World) -> Ways {
+    let points: Vec<&Ent> = world.ents.iter().filter(|e| e.class.starts_with("waypoint")).collect();
+    let mut named = BTreeMap::<String, Vec<usize>>::new();
+    for (at, point) in points.iter().enumerate().filter(|(_, p)| !p.name.is_empty()) {
+        named.entry(point.name.to_ascii_lowercase()).or_default().push(at);
+    }
+    let mut links = Vec::new();
+    for (at, point) in points.iter().enumerate() {
+        for target in ["target", "target2", "target3", "target4"].iter().filter_map(|key| point.key(key)) {
+            links.extend(named.get(&target.to_ascii_lowercase()).into_iter().flatten().map(|other| (at, *other)));
+        }
+    }
+    (points.iter().map(|p| p.origin).collect(), links)
+}
 /// A walk under way.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Walk {
     pub goal: Vec3,
     /// Places the map has for finding a way, until the way is found.
     points: Vec<Vec3>,
+    /// Which of them the map itself joins.
+    #[serde(default)]
+    links: Vec<(usize, usize)>,
     /// What is left of the way, once it is.
     route: Option<Vec<Vec3>>,
     held_up: f32,
@@ -118,9 +138,9 @@ pub struct State {
     pub facing: Option<f32>,
 }
 impl State {
-    /// Go somewhere, by way of `points` if it isn't straight ahead.
-    pub fn go(&mut self, goal: Vec3, points: Vec<Vec3>) {
-        self.walk = Some(Walk { goal, points, route: None, held_up: 0., pursuit: None });
+    /// Go somewhere, by way of the map's points if it isn't straight ahead.
+    pub fn go(&mut self, goal: Vec3, (points, links): Ways) {
+        self.walk = Some(Walk { goal, points, links, route: None, held_up: 0., pursuit: None });
     }
     /// Whether it runs where it is going.
     fn running(&self) -> bool {
@@ -333,13 +353,13 @@ fn fall(e: &mut Ent, state: &mut State, solid: &Solid, dt: f32) {
 fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me, others): (usize, &[(usize, Vec3, f32)]), dt: f32) {
     let Some(mut walk) = state.walk.take() else { return };
     if walk.route.is_none() {
-        let route = way(solid, state, e.origin, walk.goal, &walk.points, if walk.pursuit.is_some() { TRIED_IN_PURSUIT } else { TRIED });
+        let route = way(solid, state, e.origin, walk.goal, (&walk.points, &walk.links), if walk.pursuit.is_some() { TRIED_IN_PURSUIT } else { TRIED });
         if route.is_none() && walk.pursuit.is_some() {
             return;
         }
         // Nowhere to go by: as if it were straight ahead, and `PATIENCE` does the rest.
         walk.route = Some(route.unwrap_or_else(|| vec![walk.goal]));
-        walk.points = Vec::new();
+        (walk.points, walk.links) = Ways::default();
     }
     let route = walk.route.as_mut().expect("just made");
     let mut left = if walk.pursuit.unwrap_or(state.runs) { state.run_speed } else { state.walk_speed } * dt;
@@ -385,8 +405,9 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me
 }
 
 /// The way from one place to another past the map's points: the shortest found, straight on when
-/// nothing is in between. Doors and other things that move aren't counted as in the way.
-fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec3], tried: usize) -> Option<Vec<Vec3>> {
+/// nothing is in between. Where the map joins two points it is taken at its word. Doors and other
+/// things that move aren't counted as in the way.
+fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, (points, links): (&[Vec3], &[(usize, usize)]), tried: usize) -> Option<Vec<Vec3>> {
     let clear = |a: Vec3, b: Vec3| {
         solid.is_none_or(|s| {
             let less = STEP;
@@ -420,6 +441,7 @@ fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec
             }
         }
     };
+    let joined = |at: usize| links.iter().filter_map(move |&(a, b)| (a == at).then_some(b).or((b == at).then_some(a)));
     look(from, 0., None, &mut open, &done, &mut best);
     while done.len() < tried {
         let guess = |i: &usize| best[i].0 + place(*i).distance(to);
@@ -436,6 +458,15 @@ fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec
             return Some(route);
         }
         done.insert(next);
+        for other in joined(next).filter(|other| !done.contains(other)) {
+            let length = best[&next].0 + place(next).distance(place(other));
+            if best.get(&other).is_none_or(|b| length < b.0) {
+                best.insert(other, (length, Some(next)));
+                if !open.contains(&other) {
+                    open.push(other);
+                }
+            }
+        }
         look(place(next), best[&next].0, Some(next), &mut open, &done, &mut best);
     }
     None
@@ -491,16 +522,32 @@ mod tests {
         go(&mut world, &solid, 0.05);
         assert!((world.ents[id].rotation * Vec3::X).y < -0.6 && state(&mut world, id).turning.is_some());
         let goal = vec3(32., 100., 24.);
-        state(&mut world, id).go(goal, vec![vec3(-60., -80., 24.), vec3(-60., 80., 24.), vec3(900., 0., 24.)]);
+        state(&mut world, id).go(goal, (vec![vec3(-60., -80., 24.), vec3(-60., 80., 24.), vec3(900., 0., 24.)], Vec::new()));
         go(&mut world, &solid, 1.);
         assert!(state(&mut world, id).moving() && world.ents[id].origin.x < -20., "{}", world.ents[id].origin);
         go(&mut world, &solid, 4.);
         assert!(state(&mut world, id).walk.is_none());
         assert!(world.ents[id].origin.distance(goal) < THERE + 1., "{}", world.ents[id].origin);
         // Nothing to go round by: it still gets there.
-        state(&mut world, id).go(vec3(32., -100., 24.), Vec::new());
+        state(&mut world, id).go(vec3(32., -100., 24.), Ways::default());
         go(&mut world, &solid, 9.);
         assert!(state(&mut world, id).walk.is_none() && world.ents[id].origin.y < -90.);
+    }
+
+    /// TC-2 (R-EF-008.C2): two points the map joins are a way, however far apart and whatever its
+    /// own look finds in between.
+    #[test]
+    fn a_way_the_map_joins_is_taken() {
+        let mut walled = Bsp::two_boxes();
+        walled.world_brushes = 0..2;
+        let solid = Solid::from_bsp(&walled).unwrap();
+        let (from, to) = (vec3(32., -100., 24.), vec3(32., 1020., 24.));
+        let points = [vec3(32., -90., 24.), vec3(32., 1000., 24.)];
+        let route = |links: &[(usize, usize)]| way(Some(&solid), &someone(), from, to, (&points, links), TRIED);
+        assert!(route(&[]).is_none());
+        for links in [[(0, 1)], [(1, 0)]] {
+            assert_eq!(route(&links), Some(vec![points[0], points[1], to]));
+        }
     }
 
     /// TC-2 (C2): its clips are its list's: standing by itself, and what is asked for as long as that is held.

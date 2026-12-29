@@ -534,8 +534,7 @@ fn pursue(world: &World, id: usize, state: &mut State, stance: Stance, charges: 
     *planned = true;
     mind.next_plan = now + PLAN;
     mind.planned = Some((goal, here));
-    let points = world.ents.iter().filter(|e| e.class.starts_with("waypoint")).map(|e| e.origin).collect();
-    state.go(goal, points);
+    state.go(goal, figures::ways(world));
     if let Some(walk) = &mut state.walk {
         walk.pursuit = Some(charges);
     }
