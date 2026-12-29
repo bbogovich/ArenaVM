@@ -73,6 +73,7 @@ pub const ARMS: Arms = Arms {
     tick: weapons::tick,
     command: weapons::command,
     fired: items::fired,
+    refill: items::refill,
     hand: hand::assemble,
     hold: hand::hold,
     display: display::pictures,

@@ -1,6 +1,6 @@
 //! TC-1 (R-EF-007): weapons and items from made-up tables, and a census of the real ones.
 use super::*;
-use crate::arena::script::arms::{Arms, Stock};
+use crate::arena::script::arms::{Arms, Refill, Stock};
 use crate::arena::script::fixtures::Version;
 use crate::arena::script::world::Ent;
 use crate::games::ef1::{display, ARMS, RULES};
@@ -243,6 +243,28 @@ fn a_mega_station_raises_what_can_be_carried() {
     assert_eq!(items::station_of("misc_model_forge_ammo", 0), Some(items::Station::Energy));
     assert_eq!(items::station_of("misc_model_dn_crystal_station", 0), Some(items::Station::Crystal));
     assert_eq!(items::station_of("misc_model_static", 0), None);
+}
+
+/// A drive is told what a station has for the player as they are, and that crystals are touched.
+#[test]
+fn a_station_says_what_it_has_for_the_player() {
+    let (mut w, mut a) = world();
+    let health = place(&mut w, "misc_model_forge_health", vec3(40., 0., 52.), "count=40");
+    let crystal = place(&mut w, "misc_model_dn_crystal_station", vec3(400., 0., 52.), "");
+    let other = place(&mut w, "misc_model_static", vec3(400., 0., 52.), "");
+    (w.arsenal.armor, w.player_health) = (100., 100.);
+    assert_eq!(items::refill(&w, health), Some(Refill::default()));
+    assert_eq!(items::refill(&w, other), None);
+    w.player_health = 60.;
+    assert_eq!(items::refill(&w, health), Some(Refill { short: true, more: true, ..Refill::default() }));
+    step(&mut w, &mut a, true, 0.05);
+    assert!(items::refill(&w, health).unwrap().running);
+    for _ in 0..40 {
+        step(&mut w, &mut a, false, 0.05);
+    }
+    assert_eq!((w.player_health, items::refill(&w, health)), (100., Some(Refill::default())));
+    w.arsenal.ammo.insert("alien".into(), 0);
+    assert!(items::refill(&w, crystal).unwrap().by_touch);
 }
 
 #[test]

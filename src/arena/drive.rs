@@ -34,6 +34,7 @@
 //! | `press name` | Work that button on the screen in front, as a click would |
 //! | `thread name` | Start that script thread, to see what a level does without playing up to it |
 //! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
+use crate::arena::script::arms::Refill;
 use crate::collision::player_slice;
 use macroquad::math::{vec2, Vec2, Vec3};
 use std::collections::BTreeMap;
@@ -726,13 +727,16 @@ impl Drive {
         if self.errand.is_none() && seen.grounded {
             let now = world.time;
             let near = |(id, e): (usize, &super::script::world::Ent)| {
-                let gives = e.dispenser.as_ref().is_some_and(|d| d.left >= 20. && wants(world, d, 80., 120));
+                let gives = station(world, id).filter(|s| s.short)?;
                 let called = self.called.get(&id).is_some_and(|&t| (0. ..30.).contains(&(now - t)));
                 let level = (0. ..110.).contains(&(e.origin.z - feet.z));
                 // In front of it, clear of the wall it is on.
-                let to = e.origin.truncate() + (e.rotation * Vec3::X).truncate().normalize_or_zero() * 44.;
-                let far = to.distance(feet.truncate());
-                (gives && !called && level && !e.removed && !e.hidden && far < 320. && walkable(seen, feet, to)).then_some((far, id, to))
+                let at = e.origin.truncate();
+                let front = if gives.by_touch { (feet.truncate() - at).normalize_or_zero() } else { (e.rotation * Vec3::X).truncate().normalize_or_zero() };
+                let by = at + front * 44.;
+                let far = by.distance(feet.truncate());
+                let to = if gives.by_touch { at } else { by };
+                (!called && level && !e.removed && !e.hidden && far < 320. && walkable(seen, feet, by)).then_some((far, id, to))
             };
             let found = world.ents.iter().enumerate().filter_map(near).min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, console, to)) = found {
@@ -747,12 +751,12 @@ impl Drive {
         let goal = if errand.back { errand.from } else { errand.to };
         let way = goal - feet.truncate();
         let console = world.ents.get(errand.console);
-        let more = console.and_then(|e| e.dispenser.as_ref()).is_some_and(|d| d.left > 0. && wants(world, d, 99., 390));
+        let has = station(world, errand.console).unwrap_or_default();
         if errand.back && (way.length() < 16. || errand.left <= 0.) {
             self.errand = None;
             return false;
         }
-        if !errand.back && (errand.left <= 0. || !more) {
+        if !errand.back && (errand.left <= 0. || !has.more) {
             (errand.back, errand.left) = (true, 4.);
         } else if way.length() >= 12. {
             out.wish = way.normalize();
@@ -760,7 +764,7 @@ impl Drive {
         } else if let Some(console) = console {
             let to = console.origin - seen.eye;
             out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
-            out.use_pressed = !console.dispenser.as_ref().is_some_and(|d| d.running);
+            out.use_pressed = !has.running;
             out.use_held = true;
         }
         true
@@ -1053,6 +1057,14 @@ struct Errand {
     from: Vec2,
     back: bool,
     left: f32,
+}
+
+/// What a console has for the player: one its definition describes, or one of the game's own.
+fn station(world: &crate::arena::script::world::World, id: usize) -> Option<Refill> {
+    match &world.ents.get(id)?.dispenser {
+        Some(d) => Some(Refill { short: d.left >= 20. && wants(world, d, 80., 120), more: d.left > 0. && wants(world, d, 99., 390), running: d.running, by_touch: false }),
+        None => world.rules.arms.and_then(|arms| (arms.refill)(world, id)),
+    }
 }
 
 /// Whether the player has less than so much of what a console gives, and a use for it.
