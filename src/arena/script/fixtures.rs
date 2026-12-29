@@ -17,6 +17,8 @@ pub enum Use {
     Breaks,
     /// It changes to its used version, and back.
     Swaps,
+    /// What `Fires` is, the first time only; it shows its used version from then on.
+    Once,
     /// A turret goes on, or off.
     Switches,
     Nothing,
@@ -44,6 +46,8 @@ pub struct Fixture {
     pub blast: Option<(f32, f32)>,
     /// What is heard as it breaks.
     pub sound: Option<&'static str>,
+    /// What is heard as it is used, where using it is done once.
+    pub answers: Option<&'static str>,
     /// What flies off it and shows where it was as it breaks.
     pub wreck: Option<std::rc::Rc<super::fx::wreck::Wreck>>,
     /// It is a gun that aims and fires (`super::turrets`).
@@ -114,6 +118,15 @@ impl World {
         match used {
             _ if e.version == Version::Broken => {}
             Use::Fires => return false,
+            Use::Once if e.version == Version::Used => {}
+            Use::Once => {
+                e.version = Version::Used;
+                let at = e.origin;
+                if let Some(sound) = e.fixture.as_ref().and_then(|f| f.answers) {
+                    self.say_sound(sound.to_owned(), at, false);
+                }
+                return false;
+            }
             Use::Nothing => {}
             Use::Switches => self.switch_turret(id),
             Use::Swaps => e.version = if e.version == Version::Used { Version::Whole } else { Version::Used },
@@ -159,7 +172,7 @@ impl World {
     /// The nearest fixture the player can use by hand within reach along a look.
     pub fn fixture_at_hand(&self, eye: Vec3, ahead: Vec3, reach: f32) -> Option<usize> {
         let near = self.ents.iter().enumerate().filter(|(_, e)| !e.removed && !e.hidden && e.version != Version::Broken).filter_map(|(id, e)| {
-            let f = e.fixture.as_ref().filter(|f| f.by_hand)?;
+            let f = e.fixture.as_ref().filter(|f| f.by_hand && !(f.used == Use::Once && e.version == Version::Used))?;
             super::arsenal::ray_box(eye, ahead, e.origin + f.min, e.origin + f.max).filter(|t| *t <= reach).map(|t| (t, id))
         });
         near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
@@ -183,6 +196,7 @@ mod tests {
             "web" => Fixture { health: Some(30.), solid: false, ..base },
             "post" => Fixture { health: Some(30.), stays_solid: true, ..base },
             "bomb" => Fixture { health: Some(30.), goes: true, blast: Some((100., 200.)), ..base },
+            "switch" => Fixture { used: Use::Once, by_hand: true, answers: Some("click.wav"), ..base },
             "lamp" => Fixture { used: Use::Swaps, by_hand: true, ..base },
             "jar" => Fixture { health: Some(30.), sound: Some("crash.wav"), wreck: Some(std::rc::Rc::new(crate::arena::script::fx::wreck::Wreck { sound: Some("shards.wav"), ..Default::default() })), ..base },
             _ => return None,
@@ -222,6 +236,19 @@ mod tests {
         assert_eq!(reach(&web).0, 1.);
         let (far, who) = trace(&web, Some(&solid(&web)), vec3(100., 200., 100.), Vec3::X, 200., usize::MAX);
         assert_eq!((far, who), (84., Some(id(&web, "it"))));
+    }
+
+    /// TC-5 (R-EF-003.C5): a switch sets off its targets the first time it is used, and never again.
+    #[test]
+    fn a_switch_works_once() {
+        let mut w = world(&[("switch", "it", AT), ("lamp", "next", "0 90 0")]);
+        let [switch, lamp] = ["it", "next"].map(|n| id(&w, n));
+        let hand = |w: &World| w.fixture_at_hand(vec3(150., 200., 100.), Vec3::X, 64.);
+        assert_eq!(hand(&w), Some(switch));
+        w.set_off_by(switch, w.player);
+        assert_eq!((w.ents[lamp].version, hand(&w)), (Version::Used, None));
+        w.set_off_by(switch, w.player);
+        assert_eq!(w.ents[lamp].version, Version::Used, "the lamp would have changed back");
     }
 
     #[test]
