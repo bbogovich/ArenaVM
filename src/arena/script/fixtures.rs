@@ -36,6 +36,8 @@ pub struct Fixture {
     pub stays_solid: bool,
     /// Broken, it is gone rather than showing its broken version.
     pub goes: bool,
+    /// It comes to show its used version when the game says it is used up.
+    pub empties: bool,
     /// The harm it does round it as it breaks, and how far.
     pub blast: Option<(f32, f32)>,
     /// What is heard as it breaks.
@@ -44,7 +46,7 @@ pub struct Fixture {
 impl Fixture {
     /// It can come to look other than it began.
     pub fn changes(&self) -> bool {
-        self.health.is_some() || matches!(self.used, Use::Breaks | Use::Swaps)
+        self.health.is_some() || self.empties || matches!(self.used, Use::Breaks | Use::Swaps)
     }
 }
 

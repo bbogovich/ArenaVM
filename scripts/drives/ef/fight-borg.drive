@@ -1,0 +1,15 @@
+# Elite Force's enemies fight (R-EF-008, TC-2): Borg, one of whom is shot and rouses the rest.
+# ARENAVM_DRIVE=@scripts/drives/ef/fight-borg.drive and ARENAVM_AIM=1 with Elite Force's data and the map
+# borg2, about 4,000 frames. Four Borg lie dead before the compression rifle does nothing to them any
+# more; the others come round the corner and strike. No two stand at one place.
+wait 1
+tp 370 320 32
+face 316 264 40
+wait 1
+fire 1
+report 30
+wary 900
+wait 20
+report 30
+wait 10
+report 30

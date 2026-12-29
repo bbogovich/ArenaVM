@@ -1598,6 +1598,7 @@ impl World {
                 a.live.iter().map(|l| l.borrow().max.z).fold(f32::NEG_INFINITY, f32::max)
             ));
         }
+        out.extend(super::fighters::report(self, if full { usize::MAX } else { 8 }));
         if full {
             out.push(format!("commands not implemented: {}", self.unknown.len()));
             for (name, count) in &self.unknown {

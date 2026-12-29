@@ -26,6 +26,12 @@ const THERE: f32 = 6.;
 /// A walker something holds up for this many seconds is put where it was going next, so that the
 /// scene waiting for it goes on (assumed).
 const PATIENCE: f32 = 3.;
+/// One going after somebody gives up sooner, and looks again later; and tries fewer points, as it
+/// may look often (assumed).
+const IMPATIENCE: f32 = 0.6;
+/// How near its goal one in pursuit waits behind the others rather than squeeze past them.
+const CROWD: f32 = 160.;
+const TRIED_IN_PURSUIT: usize = 80;
 /// Points one route tries before it is given up, how far apart two may be, and how many near ones
 /// each looks at (assumed).
 const TRIED: usize = 600;
@@ -56,15 +62,38 @@ pub struct Manner {
     pub run: String,
     pub die: String,
 }
+/// The places a map has for finding a way, and which of them it joins, by their numbers.
+pub type Ways = (Vec<Vec3>, Vec<(usize, usize)>);
+/// Those of this map: a waypoint is joined to the ones it targets (both ways, which is assumed).
+pub fn ways(world: &World) -> Ways {
+    let points: Vec<&Ent> = world.ents.iter().filter(|e| e.class.starts_with("waypoint")).collect();
+    let mut named = BTreeMap::<String, Vec<usize>>::new();
+    for (at, point) in points.iter().enumerate().filter(|(_, p)| !p.name.is_empty()) {
+        named.entry(point.name.to_ascii_lowercase()).or_default().push(at);
+    }
+    let mut links = Vec::new();
+    for (at, point) in points.iter().enumerate() {
+        for target in ["target", "target2", "target3", "target4"].iter().filter_map(|key| point.key(key)) {
+            links.extend(named.get(&target.to_ascii_lowercase()).into_iter().flatten().map(|other| (at, *other)));
+        }
+    }
+    (points.iter().map(|p| p.origin).collect(), links)
+}
 /// A walk under way.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Walk {
     pub goal: Vec3,
     /// Places the map has for finding a way, until the way is found.
     points: Vec<Vec3>,
+    /// Which of them the map itself joins.
+    #[serde(default)]
+    links: Vec<(usize, usize)>,
     /// What is left of the way, once it is.
     route: Option<Vec<Vec3>>,
     held_up: f32,
+    /// Its own idea, going after somebody, and whether it runs: no script waits for it.
+    #[serde(default)]
+    pub pursuit: Option<bool>,
 }
 
 /// What a character is and does, all of which a saved game keeps.
@@ -100,13 +129,26 @@ pub struct State {
     pub run_speed: f32,
     pub runs: bool,
     pub walk: Option<Walk>,
+    /// What it has in its hand, by the game's name.
+    #[serde(default)]
+    pub holds: String,
+    /// How it fights, for one that does.
+    #[serde(default)]
+    pub fight: Option<Box<super::fighters::Fight>>,
+    /// Where it keeps its face to for now, whatever way it goes.
+    #[serde(skip)]
+    pub facing: Option<f32>,
 }
 impl State {
-    /// Go somewhere, by way of `points` if it isn't straight ahead.
-    pub fn go(&mut self, goal: Vec3, points: Vec<Vec3>) {
-        self.walk = Some(Walk { goal, points, route: None, held_up: 0. });
+    /// Go somewhere, by way of the map's points if it isn't straight ahead.
+    pub fn go(&mut self, goal: Vec3, (points, links): Ways) {
+        self.walk = Some(Walk { goal, points, links, route: None, held_up: 0., pursuit: None });
     }
-    fn moving(&self) -> bool {
+    /// Whether it runs where it is going.
+    fn running(&self) -> bool {
+        self.walk.as_ref().and_then(|w| w.pursuit).unwrap_or(self.runs)
+    }
+    pub(super) fn moving(&self) -> bool {
         self.walk.as_ref().is_some_and(|w| w.route.is_some() && w.held_up == 0.)
     }
     pub fn half(&self) -> Vec3 {
@@ -120,13 +162,15 @@ pub struct Body {
     /// Which of the parts the legs' clips move, and which the torso's.
     pub legs: Vec<usize>,
     pub torso: Vec<usize>,
+    /// The part that is in its hand.
+    pub held: Option<usize>,
     pub clips: Rc<BTreeMap<String, Clip>>,
     /// This body and no other, so that the viewer sees when it is made anew.
     pub made: Rc<()>,
 }
 impl Body {
     /// How long a clip takes once through.
-    fn length(&self, clip: &str) -> Option<f32> {
+    pub(super) fn length(&self, clip: &str) -> Option<f32> {
         self.clips.get(clip).filter(|c| !c.looping).map(|c| c.count as f32 / c.speed.max(0.1))
     }
 }
@@ -146,7 +190,7 @@ impl Figure {
             return (playing.clip.clone(), now - playing.start);
         }
         let manner = &self.state.manner;
-        let clip = if !self.state.moving() { &manner.stand } else if self.state.runs { &manner.run } else { &manner.walk };
+        let clip = if !self.state.moving() { &manner.stand } else if self.state.running() { &manner.run } else { &manner.walk };
         // Those that stand together don't all sway together.
         (clip.clone(), now + id as f32 * 0.37)
     }
@@ -175,6 +219,16 @@ impl Figure {
             }
         }
     }
+}
+
+/// Where the shots of what it holds come from.
+pub(super) fn muzzle(e: &Ent, f: &Figure) -> Option<Vec3> {
+    let body = f.body.as_ref()?;
+    let held = body.held?;
+    let place = body.assembly.places().get(held).copied().flatten()?;
+    let part = &body.assembly.parts[held];
+    let tip = part.model.tag("tag_flash", part.pose).map_or(place.translation, |t| place.point(t.translation * part.scale));
+    Some(drawn_at(e, f) + e.rotation * tip)
 }
 
 /// The box round someone, for shots and for the player.
@@ -229,6 +283,10 @@ pub fn hurt(world: &mut World, id: usize, amount: f32) {
 /// other.
 pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     let (now, player) = (world.time, world.ents[world.player].origin);
+    // Those who go after somebody don't walk through each other.
+    let pursuit = |e: &Ent| e.figure.as_ref().is_some_and(|f| f.state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()));
+    let standing = |(id, e): (usize, &Ent)| e.figure.as_ref().filter(|f| !f.state.dead && e.solid && !e.hidden && !e.removed).map(|f| (id, e.origin, f.state.half_width));
+    let others: Vec<(usize, Vec3, f32)> = if world.ents.iter().any(pursuit) { world.ents.iter().enumerate().filter_map(standing).collect() } else { Vec::new() };
     for id in 0..world.ents.len() {
         let e = &mut world.ents[id];
         if e.removed {
@@ -239,7 +297,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
         // A script that moves it has it whole.
         if e.motion.is_none() {
             let state = &mut figure.state;
-            walk(e, state, solid, player, dt);
+            walk(e, state, solid, player, (id, &others), dt);
             turn(e, state, dt);
             if let Some(solid) = solid.filter(|_| state.falls || state.walk.is_some()) {
                 fall(e, state, solid, dt);
@@ -250,7 +308,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
 }
 
 fn turn(e: &mut Ent, state: &mut State, dt: f32) {
-    let Some(wanted) = state.turning else { return };
+    let Some(wanted) = state.facing.filter(|_| !state.dead).or(state.turning) else { return };
     let yaw = e.rotation.to_euler(EulerRot::ZYX).0.to_degrees();
     let off = (wanted - yaw + 180.).rem_euclid(360.) - 180.;
     // The lists give the turn for each of the 20 steps a second the game takes (assumed).
@@ -294,16 +352,19 @@ fn fall(e: &mut Ent, state: &mut State, solid: &Solid, dt: f32) {
     }
 }
 
-fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, dt: f32) {
+fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, (me, others): (usize, &[(usize, Vec3, f32)]), dt: f32) {
     let Some(mut walk) = state.walk.take() else { return };
     if walk.route.is_none() {
-        let route = way(solid, state, e.origin, walk.goal, &walk.points);
+        let route = way(solid, state, e.origin, walk.goal, (&walk.points, &walk.links), if walk.pursuit.is_some() { TRIED_IN_PURSUIT } else { TRIED });
+        if route.is_none() && walk.pursuit.is_some() {
+            return;
+        }
         // Nowhere to go by: as if it were straight ahead, and `PATIENCE` does the rest.
         walk.route = Some(route.unwrap_or_else(|| vec![walk.goal]));
-        walk.points = Vec::new();
+        (walk.points, walk.links) = Ways::default();
     }
     let route = walk.route.as_mut().expect("just made");
-    let mut left = if state.runs { state.run_speed } else { state.walk_speed } * dt;
+    let mut left = if walk.pursuit.unwrap_or(state.runs) { state.run_speed } else { state.walk_speed } * dt;
     while let Some(&next) = route.first() {
         let ahead = (next - e.origin).truncate();
         if ahead.length() <= if route.len() == 1 { THERE } else { state.half_width } {
@@ -317,7 +378,17 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, dt:
         left = 0.;
         state.turning = Some(ahead.y.atan2(ahead.x).to_degrees());
         let to = e.origin + step.extend(0.);
-        let clear = !(e.solid && crowds(e.origin, to, player)) && solid.is_none_or(|s| {
+        // Held up by another away from the goal, it squeezes past (assumed): one may stand guard in a passage.
+        let squeezes = e.origin.distance(walk.goal) > CROWD;
+        // Only one nearer the goal holds it up, so that of two one always goes on.
+        let before = |id: usize, at: Vec3| at.distance(walk.goal).total_cmp(&e.origin.distance(walk.goal)).then(id.cmp(&me)).is_lt();
+        let full = walk.pursuit.is_some() && !(squeezes && walk.held_up >= IMPATIENCE) && others.iter().any(|&(id, at, half_width)| {
+            let (off, room) = (|from: Vec3| (from - at).truncate().length(), state.half_width + half_width);
+            // Once in another, away from the goal, it goes on through.
+            let through = squeezes && off(e.origin) < room;
+            id != me && !through && (to.z - at.z).abs() < state.height && off(to) < room && before(id, at)
+        });
+        let clear = !full && !(e.solid && crowds(e.origin, to, player)) && solid.is_none_or(|s| {
             let trace = sweep(s, state, e.origin, to, STEP);
             trace.start_solid || trace.fraction >= 1.
         });
@@ -326,6 +397,9 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, dt:
             e.origin = to;
         } else {
             walk.held_up += dt;
+            if walk.pursuit.is_some() && walk.held_up >= IMPATIENCE && !(full && squeezes) {
+                return;
+            }
             if walk.held_up >= PATIENCE {
                 walk.held_up = 0.;
                 e.origin = next;
@@ -339,8 +413,9 @@ fn walk(e: &mut Ent, state: &mut State, solid: Option<&Solid>, player: Vec3, dt:
 }
 
 /// The way from one place to another past the map's points: the shortest found, straight on when
-/// nothing is in between. Doors and other things that move aren't counted as in the way.
-fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec3]) -> Option<Vec<Vec3>> {
+/// nothing is in between. Where the map joins two points it is taken at its word. Doors and other
+/// things that move aren't counted as in the way.
+fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, (points, links): (&[Vec3], &[(usize, usize)]), tried: usize) -> Option<Vec<Vec3>> {
     let clear = |a: Vec3, b: Vec3| {
         solid.is_none_or(|s| {
             let less = STEP;
@@ -374,8 +449,9 @@ fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec
             }
         }
     };
+    let joined = |at: usize| links.iter().filter_map(move |&(a, b)| (a == at).then_some(b).or((b == at).then_some(a)));
     look(from, 0., None, &mut open, &done, &mut best);
-    while done.len() < TRIED {
+    while done.len() < tried {
         let guess = |i: &usize| best[i].0 + place(*i).distance(to);
         let at = (0..open.len()).min_by(|a, b| guess(&open[*a]).total_cmp(&guess(&open[*b])))?;
         let next = open.swap_remove(at);
@@ -390,6 +466,15 @@ fn way(solid: Option<&Solid>, state: &State, from: Vec3, to: Vec3, points: &[Vec
             return Some(route);
         }
         done.insert(next);
+        for other in joined(next).filter(|other| !done.contains(other)) {
+            let length = best[&next].0 + place(next).distance(place(other));
+            if best.get(&other).is_none_or(|b| length < b.0) {
+                best.insert(other, (length, Some(next)));
+                if !open.contains(&other) {
+                    open.push(other);
+                }
+            }
+        }
         look(place(next), best[&next].0, Some(next), &mut open, &done, &mut best);
     }
     None
@@ -445,16 +530,32 @@ mod tests {
         go(&mut world, &solid, 0.05);
         assert!((world.ents[id].rotation * Vec3::X).y < -0.6 && state(&mut world, id).turning.is_some());
         let goal = vec3(32., 100., 24.);
-        state(&mut world, id).go(goal, vec![vec3(-60., -80., 24.), vec3(-60., 80., 24.), vec3(900., 0., 24.)]);
+        state(&mut world, id).go(goal, (vec![vec3(-60., -80., 24.), vec3(-60., 80., 24.), vec3(900., 0., 24.)], Vec::new()));
         go(&mut world, &solid, 1.);
         assert!(state(&mut world, id).moving() && world.ents[id].origin.x < -20., "{}", world.ents[id].origin);
         go(&mut world, &solid, 4.);
         assert!(state(&mut world, id).walk.is_none());
         assert!(world.ents[id].origin.distance(goal) < THERE + 1., "{}", world.ents[id].origin);
         // Nothing to go round by: it still gets there.
-        state(&mut world, id).go(vec3(32., -100., 24.), Vec::new());
+        state(&mut world, id).go(vec3(32., -100., 24.), Ways::default());
         go(&mut world, &solid, 9.);
         assert!(state(&mut world, id).walk.is_none() && world.ents[id].origin.y < -90.);
+    }
+
+    /// TC-2 (R-EF-008.C2): two points the map joins are a way, however far apart and whatever its
+    /// own look finds in between.
+    #[test]
+    fn a_way_the_map_joins_is_taken() {
+        let mut walled = Bsp::two_boxes();
+        walled.world_brushes = 0..2;
+        let solid = Solid::from_bsp(&walled).unwrap();
+        let (from, to) = (vec3(32., -100., 24.), vec3(32., 1020., 24.));
+        let points = [vec3(32., -90., 24.), vec3(32., 1000., 24.)];
+        let route = |links: &[(usize, usize)]| way(Some(&solid), &someone(), from, to, (&points, links), TRIED);
+        assert!(route(&[]).is_none());
+        for links in [[(0, 1)], [(1, 0)]] {
+            assert_eq!(route(&links), Some(vec![points[0], points[1], to]));
+        }
     }
 
     /// TC-2 (C2): its clips are its list's: standing by itself, and what is asked for as long as that is held.
@@ -466,7 +567,7 @@ mod tests {
         assembly.attach(0, "tag_torso", part()).unwrap();
         let clips = Rc::new(BTreeMap::from([("STAND".to_owned(), clip(0, true)), ("WAVE".to_owned(), clip(1, false))]));
         let (mut world, id) = stage(vec3(200., 0., 24.), someone());
-        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], clips, made: Rc::default() });
+        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], held: None, clips, made: Rc::default() });
         let solid = Solid::from_bsp(&Bsp::two_boxes()).unwrap();
         let shown = |world: &mut World| {
             let now = world.time;

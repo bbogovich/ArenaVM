@@ -14,8 +14,12 @@ pub struct Stage {
     pub pressed: bool,
     /// What the machine counts the hits on, and how hard each was (`Ent::count_hits`).
     pub struck: Vec<(usize, f32)>,
-    /// The fixtures harmed since then, and whether that broke each.
+    /// The fixtures and characters harmed since then, and whether that broke or killed each.
     pub harmed: Vec<(usize, bool)>,
+    /// What else has come to characters that a script may be waiting for (`fighters`).
+    pub told: Vec<(usize, super::fighters::Told)>,
+    /// How often each of the player's weapons has hit those who adapt to them.
+    pub adapted: std::collections::BTreeMap<String, u32>,
 }
 
 /// The key of a trigger's facing, as three numbers.
@@ -77,6 +81,10 @@ impl World {
     pub fn set_off_by(&mut self, id: usize, activator: usize) {
         self.ents[id].activator = Some(activator);
         self.fire(id);
+    }
+    /// Let targets find this one by another name than its own as well.
+    pub fn also_called(&mut self, id: usize, name: &str) {
+        self.by_name.entry(name.to_ascii_lowercase()).or_default().push(id);
     }
     pub fn named(&self, name: &str) -> Vec<usize> {
         if name.is_empty() { Vec::new() } else { self.all_named(name) }

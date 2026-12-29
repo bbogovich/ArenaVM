@@ -9,6 +9,8 @@ use super::sounds::{Playing, Sets};
 use super::usable::Uses;
 use super::ibi::{self, path_of, Op, Script};
 use super::icarus::{full_name, Act, Host, Machine, Value};
+use super::fighting;
+use crate::arena::script::fighters::Told;
 use crate::arena::script::fixtures::Version;
 use crate::arena::script::stage::FACES;
 use crate::arena::script::world::Event;
@@ -75,6 +77,11 @@ struct Kept {
     fired: Vec<usize>,
     #[serde(default)]
     harmed: Vec<(usize, bool)>,
+    #[serde(default)]
+    told: Vec<(usize, Told)>,
+    /// How often each weapon has hit those who adapt to it.
+    #[serde(default)]
+    adapted: BTreeMap<String, u32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -195,6 +202,7 @@ fn start(world: &mut World, assets: &mut Assets) {
     }
     level.kept.mission = mission::start(world);
     super::usable::prepare(world);
+    fighting::enlist(world);
     // The map's own ambience, until a trigger says another.
     if let Some(set) = world.ents.iter().find(|e| e.class == "worldspawn").and_then(|e| e.key("soundset")).map(str::to_owned) {
         level.kept.playing.enter(world, &set);
@@ -223,6 +231,8 @@ fn save(world: &World) -> Option<serde_json::Value> {
     let mut kept = serde_json::to_value(&level.kept).ok()?;
     kept["fired"] = serde_json::to_value(&world.stage.fired).ok()?;
     kept["harmed"] = serde_json::to_value(&world.stage.harmed).ok()?;
+    kept["told"] = serde_json::to_value(&world.stage.told).ok()?;
+    kept["adapted"] = serde_json::to_value(&world.stage.adapted).ok()?;
     Some(kept)
 }
 
@@ -230,6 +240,8 @@ fn restore(world: &mut World, state: &serde_json::Value) {
     match serde_json::from_value::<Kept>(state.clone()) {
         Ok(mut kept) => {
             (world.stage.fired, world.stage.harmed) = (std::mem::take(&mut kept.fired), std::mem::take(&mut kept.harmed));
+            (world.stage.told, world.stage.adapted) = (std::mem::take(&mut kept.told), std::mem::take(&mut kept.adapted));
+            fighting::enlist(world);
             world.frozen |= kept.locked;
             kept.uses.restore(world);
             let mut names = names(world);
@@ -297,6 +309,9 @@ impl Scene<'_> {
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
         }
+        for (id, what) in std::mem::take(&mut self.world.stage.told) {
+            self.told(machine, id, what);
+        }
         let mut left = MOST_FIRED;
         self.set_off_all(machine, &mut left);
         machine.step(self);
@@ -360,15 +375,39 @@ impl Scene<'_> {
         }
     }
 
-    /// A placed model was hurt, or broke: what it targets for that goes off, and its script starts.
-    /// What breaking sets off besides has gone off already.
+    /// A placed model or a character was hurt, or its end came: what it targets for that goes off,
+    /// and its script starts. What a model breaking sets off besides has gone off already.
     fn harmed(&mut self, machine: &mut Machine, id: usize, broke: bool) {
         if !broke {
             let target = named(self.world, id, "paintarget").unwrap_or_default();
             let by = self.world.ents[id].activator();
             self.world.fire_named(&target, by);
+        } else if characters::is(self.world, id) {
+            // Whoever the map placed names it as those who are brought do (assumed).
+            let target = named(self.world, id, "npc_target").or_else(|| named(self.world, id, "target")).unwrap_or_default();
+            let by = self.world.ents[id].activator().unwrap_or(self.world.player);
+            self.world.fire_named(&target, Some(by));
         }
         if let Some(script) = named(self.world, id, if broke { "deathscript" } else { "painscript" }) {
+            self.start(machine, id, &script);
+        }
+    }
+
+    /// Something happened in a character's fight that a script may wait for.
+    fn told(&mut self, machine: &mut Machine, id: usize, what: Told) {
+        let script = match what {
+            Told::Woken => "awakescript",
+            Told::Angered => "angerscript",
+            Told::Attacks => "attackscript",
+            Told::HurtByOwn => "ffirescript",
+            Told::KilledByOwn => "ffdeathscript",
+            Told::Adapted => {
+                let player = self.world.player;
+                self.world.fire_named("adapted", Some(player));
+                return;
+            }
+        };
+        if let Some(script) = named(self.world, id, script) {
             self.start(machine, id, &script);
         }
     }
@@ -426,6 +465,9 @@ impl Scene<'_> {
             return;
         }
         if self.to_come(id) {
+            if self.world.ents[id].name.is_empty() {
+                return; // It comes by itself, and until then nobody has its name.
+            }
             if delay > 0. {
                 self.level.kept.later.push((self.world.time + delay, Later::Character(id)));
             } else {
@@ -566,6 +608,8 @@ impl Scene<'_> {
                     self.put(by, Some(self.world.ents[to].origin), Some(turned), 0.);
                 }
             }
+            // What a character targets goes off when it dies, not when it is used (assumed).
+            _ if characters::is(self.world, id) => {}
             other => {
                 if other.starts_with("target_") && other != "target_give" {
                     undone(self.world, other.to_owned());
@@ -642,6 +686,8 @@ impl Scene<'_> {
         let yes = matches!(text.to_ascii_lowercase().as_str(), "true" | "1");
         let player = me == self.world.player;
         match key {
+            _ if player && fighting::set_player(self.world, key, &text) => {}
+            "SET_CLEAR_BORG_ADAPT" => self.world.stage.adapted.clear(),
             "SET_ORIGIN" | "SET_ANGLES" => match value.vector() {
                 Some(v) if key == "SET_ORIGIN" => return self.put(me, Some(v), None, 0.),
                 Some(v) => return self.put(me, None, Some(v), 0.),
@@ -664,6 +710,11 @@ impl Scene<'_> {
                 self.hold();
             }
             "SET_HEALTH" if player => self.world.player_health = value.number(),
+            "SET_ARMOR" | "SET_WEAPON" if player => {
+                if !super::script_arms::set(self.world, key, &value) {
+                    undone(self.world, format!("set {key} {text}"));
+                }
+            }
             "SET_HEALTH" if self.world.ents[me].class.eq_ignore_ascii_case("func_usable") => self.level.kept.uses.set_health(self.world, me, value.number()),
             "SET_COUNT" | "SET_PARM1" | "SET_PARM2" | "SET_PARM3" | "SET_PARM4" | "SET_PARM5" | "SET_PARM6" | "SET_PARM7" | "SET_PARM8" | "SET_WAIT" | "SET_TARGET" | "SET_TARGET2" | "SET_CAMERA_GROUP" => {
                 let name = key["SET_".len()..].to_ascii_lowercase().replace('_', "");
@@ -679,6 +730,7 @@ impl Scene<'_> {
             // The scripts it runs when used, hurt, killed...
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
                 self.world.ents[me].put_key(&key["SET_".len()..].to_ascii_lowercase(), &text);
+                fighting::waits(self.world, me, key);
             }
             _ if characters::is(self.world, me) => {
                 let seconds = characters::act(self.world, me, key, &value);
@@ -829,6 +881,9 @@ impl Host for Scene<'_> {
 #[cfg(test)]
 #[path = "things_tests.rs"]
 mod things;
+#[cfg(test)]
+#[path = "fights_tests.rs"]
+mod fights;
 
 #[cfg(test)]
 mod tests {
@@ -1083,7 +1138,7 @@ mod tests {
         assert_eq!(there.len(), 1, "one waits to be called, and one is for another skill");
         let e = &play.world.ents[there[0]];
         let state = &e.figure.as_ref().unwrap().state;
-        assert_eq!((state.health, state.height, state.team.as_str()), (7., 60., "TEAM_A"));
+        assert_eq!((state.health, state.height, state.team.as_str()), (7., 60., "a"));
         assert!((e.rotation * Vec3::X).y > 0.99);
         play.go(1.);
         let ann = play.find("ann");

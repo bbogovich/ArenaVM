@@ -1,0 +1,15 @@
+# Elite Force's enemies fight (R-EF-008, TC-2): Klingons, and a player who stands still and dies.
+# ARENAVM_DRIVE=@scripts/drives/ef/fight-temple-dies.drive with Elite Force's data and the map
+# _holodeck_temple, about 7,000 frames. The last report but one has the player without health; Use then
+# begins the level again, with full health at its start.
+wait 4
+report 30
+wait 6
+report 30
+wait 6
+report 30
+wait 60
+report 30
+use
+wait 3
+report 30
