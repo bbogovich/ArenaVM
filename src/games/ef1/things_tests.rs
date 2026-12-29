@@ -238,3 +238,34 @@ fn a_trigger_fires_its_second_target_once_left_alone() {
     play.go(0.1);
     assert!(!play.world.ents[on].hidden);
 }
+
+/// TC-5 (R-EF-003.C9): a brush that breaks goes when its health is spent or something sets it off,
+/// sets its targets off once, and is heard as its material.
+#[test]
+fn a_breakable_brush_breaks_by_hits_and_by_its_name() {
+    let pane = &[("classname", "func_breakable"), ("targetname", "pane"), ("model", "*1"), ("health", "10"), ("material", "1"), ("target", "field")][..];
+    let grate = &[("classname", "func_breakable"), ("targetname", "grate"), ("model", "*1"), ("spawnflags", "1"), ("health", "10")][..];
+    let kept = &[("classname", "func_breakable"), ("targetname", "kept"), ("model", "*1"), ("spawnflags", "64"), ("health", "10")][..];
+    let field = &[("classname", "func_usable"), ("targetname", "field")][..];
+    let mut play = Play::new("shatters", &[START, pane, grate, kept, field], &[]);
+    let [pane, grate, kept, field] = ["pane", "grate", "kept", "field"].map(|n| play.find(n));
+    play.go(0.1);
+    // The made maps have no brushes to take a box from.
+    play.world.ents[pane].volume = Some((vec3(0., 0., 0.), vec3(64., 8., 64.)));
+    let gone = |play: &Play, id: usize| (play.world.ents[id].removed, play.world.ents[id].solid);
+    for (hit, broke) in [(6., (false, true)), (6., (true, false))] {
+        play.world.stage.struck.push((pane, hit));
+        play.go(0.1);
+        assert_eq!(gone(&play, pane), broke);
+        assert_eq!(play.world.ents[field].hidden, broke.0, "its target goes off as it breaks");
+    }
+    assert!(play.world.events.iter().any(|e| matches!(e, Event::Sound(p, _) if p.contains("glassbreak"))));
+    assert!(play.world.ents[grate].durability.is_none(), "flag 1: no hit counts");
+    play.world.fire_named("grate", None);
+    play.world.fire_named("kept", None);
+    play.go(0.1);
+    assert_eq!((gone(&play, grate), gone(&play, kept)), ((true, false), (false, true)));
+    play.world.stage.struck.push((kept, 10.));
+    play.go(0.1);
+    assert_eq!(gone(&play, kept), (true, false), "flag 64: hits break it all the same");
+}

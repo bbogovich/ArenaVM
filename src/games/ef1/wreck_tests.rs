@@ -60,3 +60,24 @@ fn a_turret_throws_more_and_faster_and_shows_an_explosion() {
     assert!(thrown >= 16, "{thrown}");
     assert!(w.scatter.iter().any(|s| s.speed == 400.) && flashes(&w) > 0);
 }
+
+/// TC-6 (R-EF-003.C9): a brush throws its material's chunks away from whoever broke it, more and
+/// bigger ones the longer it is from corner to corner, and explodes only if it does harm.
+#[test]
+fn a_brush_throws_by_its_material_and_size() {
+    use macroquad::prelude::{vec3, Vec3};
+    let away = vec3(1., 0., 0.);
+    let of = |material, diagonal, blast| super::brush(material, diagonal, away, blast);
+    let w = of(1, 192., false);
+    let c = chunks(&w).unwrap();
+    assert!(c.models[0].contains("glchunks") && w.sound.unwrap().contains("glassbreak"));
+    assert_eq!((c.count, c.size, c.toward), ((6, 9), (0.7, 1.3), away));
+    assert!((400. ..=600.).contains(&c.speed) && flashes(&w) == 0);
+    let small = of(0, 6.4, true);
+    let c = chunks(&small).unwrap();
+    assert_eq!((c.count, c.size), ((1, 4), (0.7 * 0.2, 1.3 * 0.2)));
+    assert!(flashes(&small) > 0);
+    let sparks = of(2, 64., false);
+    assert!(chunks(&sparks).is_none() && sparks.scatter.iter().any(|s| s.shader.contains("spark")));
+    assert_eq!(super::brush(5, 64., Vec3::Z, false).sound, None);
+}

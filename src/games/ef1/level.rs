@@ -507,6 +507,10 @@ impl Scene<'_> {
             }
             return;
         }
+        if class == "func_breakable" {
+            super::breakable::set_off(self.world, id, by);
+            return;
+        }
         // Gone off, a trigger with a `target2` does nothing more until that has been fired.
         if self.level.kept.awaiting.contains_key(&id) {
             return;

@@ -18,6 +18,7 @@ pub mod script_arms;
 pub mod skill;
 pub mod sounds;
 pub mod start;
+pub mod breakable;
 mod turrets;
 pub mod usable;
 pub mod weapons;

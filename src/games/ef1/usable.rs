@@ -4,6 +4,7 @@
 //! the player may use it whatever its flags. Without flag 8 a use takes it away or puts it back,
 //! and only taking it away sets off its targets. One with `health` is used by every hit and takes
 //! no more after the one that uses it up.
+use super::breakable;
 use crate::arena::script::world::World;
 use macroquad::prelude::Vec3;
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,8 @@ pub fn prepare(world: &mut World) {
     for id in 0..world.ents.len() {
         if world.ents[id].class.eq_ignore_ascii_case("func_usable") && number(world, id, "health") > 0. {
             let health = number(world, id, "health");
+            world.ents[id].count_hits(Some(health));
+        } else if let Some(health) = breakable::health(world, id) {
             world.ents[id].count_hits(Some(health));
         }
     }
@@ -94,7 +97,7 @@ impl Uses {
     /// is the last it takes.
     pub fn struck(&mut self, world: &mut World) {
         for (id, amount) in std::mem::take(&mut world.stage.struck) {
-            let health = self.health.get(&id).copied().unwrap_or_else(|| number(world, id, "health"));
+            let health = self.health.get(&id).copied().unwrap_or_else(|| breakable::health(world, id).unwrap_or_else(|| number(world, id, "health")));
             if health <= 0. {
                 continue;
             }
@@ -102,7 +105,11 @@ impl Uses {
             if health - amount <= 0. {
                 world.ents[id].count_hits(None);
             }
-            world.set_off_by(id, world.player);
+            if !breakable::is(world, id) {
+                world.set_off_by(id, world.player);
+            } else if health - amount <= 0. {
+                breakable::shatter(world, id, world.player);
+            }
         }
     }
 
