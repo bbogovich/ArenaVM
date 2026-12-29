@@ -210,6 +210,9 @@ pub struct Save {
     /// Whether the next film comes up from black and goes down to it, as the scripts last asked.
     #[serde(default)]
     pub film_fades: [bool; 2],
+    /// Saved since a walk ends on its goal and not a frame's step short of it (`finish_walks`).
+    #[serde(default)]
+    pub walks_end_on_goals: bool,
     pub weapons: Vec<String>,
     pub current: Option<usize>,
     #[serde(default)]
@@ -461,6 +464,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         armor: world.arsenal.armor,
         skill: Some(world.skill),
         film_fades: world.stage.film_fades,
+        walks_end_on_goals: true,
         weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
         current: world.arsenal.current,
         holstered: world.arsenal.holstered,
@@ -751,6 +755,9 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     // Giving a body times an effect afresh, so this comes after.
     for (e, state) in world.ents.iter_mut().zip(&save.ents) {
         e.over_at = state.over_at.or(e.over_at);
+    }
+    if !save.walks_end_on_goals {
+        acting::finish_walks(world);
     }
     world.relay_paths();
     world.collision_dirty = true;
