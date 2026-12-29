@@ -19,7 +19,7 @@ a playable campaign is planned for Phase 9
 | Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Placed models are not solid | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
 | Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
-| Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them; they don't fight ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of five levels, 2026-12-29 |
+| Characters | The maps' people and creatures stand, idle, walk and are solid; scripts bring and direct them; they don't fight ([below](#characters)) | Unit tests, a census of every kind the maps place (in the gate), captures of six levels, 2026-12-29 |
 | Level scripts | All 1,918 read and run; what they ask that isn't done is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
 | Game rules, menus | Not started | |
 
@@ -205,6 +205,8 @@ without running it, and from its maps):
 
 - `spawnscript` runs as the level begins, or for a character with a name when it is first used; `usescript` whenever it is used. `script_targetname`
   and `npc_targetname` are the names scripts call entities by, before `targetname`.
+- `set` knows many keys with and without `SET_`, and some by a shorter name: `navgoal` is `SET_NAVGOAL`, `bState` is
+  `SET_BEHAVIOR_STATE`, `desiredYaw` is `SET_DYAW` (`icarus::full_name`).
 - `target_scriptrunner` runs its `usescript` as many times as `count` says (once unless told, -1 for ever), no sooner than `wait`
   seconds after the last, `delay` seconds late; on whoever set it off with spawn flag 1.
 - `trigger_multiple` and `trigger_once`: flag 4 needs the use key; flag 128 is off until a `target_activate` (**assumed**).
@@ -216,8 +218,7 @@ What scripts ask of [characters](#characters) that isn't done counts as over at 
 kind is printed. Characters' lines are heard, and scripts wait for them as long as they last. `ARENAVM_TRACE_SCRIPTS=1` prints each
 command as it runs.
 
-Not done yet, each printed once when a script asks for it: doors moved by a script, a camera
-led along a path or kept at a distance from what it follows, objectives and mission text, text looked up
+Not done yet, each printed once when a script asks for it: doors moved by a script, objectives and mission text, text looked up
 by a key, timescale, films, music tracks, sound sets, and a delay counter's second target.
 
 ## Characters
