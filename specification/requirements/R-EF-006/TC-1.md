@@ -4,4 +4,4 @@ title: Census of characters
 verifies: [C1, C4]
 ---
 
-A check over the campaign's maps finds an entry and a model for every placed kind, and reports the others.
+`--arena-level-script-check` makes every kind the maps place, once: 122 of 125 are whole, and what the others lack is named. The gate fails if it is fewer.

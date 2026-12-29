@@ -22,7 +22,7 @@ flowchart TD
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
-    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(all 104 maps),<br/>--arena-level-script-check<br/>(1918 of 1918 scripts)"]
+    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(all 104 maps),<br/>--arena-level-script-check<br/>(1918 of 1918 scripts,<br/>122 of 125 kinds of characters)"]
     U --> K["all ok: checks: passed"]
     N --> K
     G --> K
@@ -67,6 +67,11 @@ Elite Force's weapons have a census of the real tables, which the gate doesn't r
 `ARENAVM_EF_DATA=<BaseEF> cargo test real_tables -- --ignored`. The drive
 `scripts/drives/ef/firing-range.drive` fires and restocks in play, and `armoury.drive` beside it
 takes weapons off a rack by touch (R-EF-007, #43).
+
+The level script check also makes every kind of character the maps place, once, from the game's lists, and names
+what is missing (R-EF-006, #42): 122 of 125 are whole, and the other three hang a knife on a tag their legs don't have. Unit tests in `src/arena/script/figures.rs`, `src/games/ef1/people.rs` and
+`level.rs` cover standing, walking round a wall, harm, the lists, and characters that are called, sent
+somewhere and saved.
 
 ### Alice's checks and the `alice` stage
 

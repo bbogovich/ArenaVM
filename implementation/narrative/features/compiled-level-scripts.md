@@ -4,8 +4,8 @@
 
 The first Elite Force's levels are run by compiled scripts (`real_scripts/**/*.ibi`). ArenaVM reads every one
 and runs them as the level is played: tasks, waits, signals, loops, conditions and random choices, on the
-entities they name. Movers, switches, sounds, cameras, fades and the player follow them. Characters don't exist yet
-(#42), so what a script asks of one is counted and said once, and the script goes on. This is another language
+entities they name. Movers, switches, sounds, cameras, fades, the player and
+[characters](elite-force-characters.md) follow them. What isn't done yet is counted and said once, and the script goes on. This is another language
 than Elite Force II's [level scripts](../architecture/level-scripts.md), and shares no interpreter with them.
 
 Items: R-EF-004; A-EF-001.
@@ -14,7 +14,8 @@ Items: R-EF-004; A-EF-001.
 
 1. **Reading.** `ibi::Script::read` turns a file's blocks into a flat list of commands (`Op`). An unknown command, or members
    that don't fit it, is an error. `--arena-level-script-check` reads every script of the data and counts the commands and the
-   keys `set` is given; the gate runs it.
+   keys `set` is given, and makes every kind of character the maps place; the gate runs it. A script may write a key
+   without its `SET_`, and shorten a few further (`navgoal`, `bState`): `icarus::full_name` gives the one name used from there on.
 2. **Running.** `icarus::Machine` holds the sequencers, one for each entity that has a script, and their
    tasks, signals and variables. It knows no level: it asks a `Host` for names, values and time, and to do an `Act`.
    Everything it keeps can be saved.
@@ -23,8 +24,8 @@ Items: R-EF-004; A-EF-001.
 4. **What goes off.** With `Rules::level_scripts` declared, `World::fire` only notes what goes off (`World::stage`). `level.rs`
    decides what its class does, and hands movers and plain chains of targets back to the shared code (`fire_plainly`).
    At most 512 things go off in a tick.
-5. **Characters.** `characters::act` is the only way to them. A walk to a place and a pose held for a time count as one second
-   (**assumed**), and everything else as over at once, so no script hangs. A character's lines are heard, and waited for as
+5. **Characters.** `characters::act` is the only way to [them](elite-force-characters.md). A walk lasts until the character is there
+   (`Machine::arrived`); what isn't done yet counts as over at once, so no script hangs. A character's lines are heard, and waited for as
    long as they last.
 6. **The camera.** `level/camera.rs` keeps where it is, which way it is turned and how wide it sees, and moves it a little each frame:
     - *Move, pan, zoom* go evenly from one value to the next in the time given. A move takes the camera off its track or flight;
@@ -75,7 +76,7 @@ flowchart LR
 
 - **The queue in between.** Shared code fires targets from many places. Noting them and working them off in one place gives the game its own
   classes without naming them in shared code, and keeps a chain that sets itself off from recursing.
-- **One narrow way to characters.** #42 replaces the body of one function.
+- **One narrow way to characters.** Issue #42 put characters behind it and changed no caller.
 - **Not Elite Force II's camera path.** That one passes through its nodes on a smooth curve, at speeds counted in nodes. This one
   chases corners with a heading that lags, and its way depends on its speed, so the two share no code.
 - **Small fixed steps.** The heading is worked out in steps of at most a hundredth of a second, so the way hardly depends on the frame rate.
@@ -99,7 +100,7 @@ flowchart LR
 | Test | Expect |
 |---|---|
 | Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs` and `level/` | Pass |
-| `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole` and the number of commands |
+| `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |
 | The same with a drive that puts the player at 904 -1144 -30 in `dn4`, or at 638 -382 240 in `forge2` | `dn4`: the track, then a recorded flight at 13.7 s; `forge2`: `endtrack` at 60 s |

@@ -21,15 +21,14 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #22 |
 
-## Not started (3)
+## Not started (2)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-006 | Elite Force's characters stand where the maps put them | — | 0.10.0 |  |  |
 | R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (16)
+## Implemented (17)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -38,6 +37,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-003 | Elite Force's models draw | 0.10.10 | 0.10.10 | 2026-12-29 | #50 |
 | R-EF-004 | Elite Force's level scripts run | 0.10.9 | 0.10.9 | 2026-12-29 | #56 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
+| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.11 | 0.10.11 | 2026-12-29 | #42 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.8 | 0.10.8 | 2026-12-28 | #43 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |
