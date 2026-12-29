@@ -11,7 +11,7 @@ and passed over.
 
 As built (#55, #63), a door's `team` and `soundset`, a script's move of a door, the sound sets and sound groups of triggers, the world and
 speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` and a `func_usable`'s hand use, wait and health do as the
-maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
+maps' keys say. The hand and the facing are asked of the player only, and the
 brushes marked for the hand name nothing to run.
 
 As built (#57), objectives, tactical notes, mission text, a mission's failure, the music, the delayed script and slowed time follow
@@ -27,10 +27,31 @@ character who touches the volume round its team (120 units each side of the thin
 72 units of its middle who is going at it, or within 32. Speed is 400 and wait 2 s unless keyed (0 is 2, below 0 stays open; spawnflag
 8 stays open), damage 2; spawnflag 1 starts open, 4 crushes, 32 is locked. These are read from the game's library, not seen in the game;
 that spawnflag 32's security clearance is never held is assumed, as is that a name on any door of a team counts for all of it. Opening
-doors aren't held up by anyone, and a door's `delay`, `health`, `target`, `opentarget` and `closetarget` keys are not read. A counter's
-`bouncecount` isn't read by the game either, and no map has a `trigger_hurt` with `wait` below 0. A `trigger_multiple`'s `target2` and a
-door a script turns are still not done.
+doors aren't held up by anyone. A counter's
+`bouncecount` isn't read by the game either, and no map has a `trigger_hurt` with `wait` below 0.
+
+As built (#76, #77), a script's turn of a door turns its solid shape and what is drawn alike. A door's `target` is its team's first
+door's and is fired only as it opens from shut; `opentarget` and `closetarget` are fired by each leaf that has them. A `delay` is
+whole seconds (`.5` is none) and every call begins it again, so a delayed door with a volume of its own opens only that long after
+the volume is left. A `trigger_multiple` with a `target2` takes no notice of `wait`, and any touch while it waits puts it off; here
+a touch counts only where the trigger would count it (facing its way, or at it for one worked with the use key), where the game
+counts any. These rules are read from the game's library, not seen in the game. No door of any map has `health`, so it is not read;
+only the tour's maps have a door with spawnflag 32. The target of `_holodeck_proton`'s lift trigger is the lift; `forge5`'s
+`target2` names nothing in the map.
+
+As built (#84), Esc, a controller's Start or a drive's `skip` runs a scene fast, and once more sets it back to its own speed. The
+game does so on one of the player's buttons (probably Use, assumed), and neither plays nor waits for the voices of the skipped
+part; here they are waited for, in the fast time, so that the end is the unskipped scene's. Characters on an endless round are
+elsewhere on it, as the scene lasts a fraction of a second longer in its own time. Read from the game's library, not seen in the game.
+
+As built (#86), how far a door or lift goes is measured on its model's bounds, a unit wider each way, not on its solid brushes: a
+lift of which only the floor is solid now travels its whole height. A `lip` longer than the model is a distance below nothing, and
+the door goes the other way: `forge5`'s lift to `t62` starts open 176 units up. A change for this game only; the other games'
+movers still go by their solid parts. Whoever stands on a door or lift is moved with it, unless that would put them inside
+something; before, a lift going up passed through them. Read from the game's library and engine, not seen in the game.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
+shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
+another distance than its model's size asks, or a lift leaves behind whoever stands on it.

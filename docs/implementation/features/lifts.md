@@ -22,7 +22,9 @@ rates.
 3. The player moves by the same offset, then steps up one unit at a time (at most 64) out of any
    floor that rose faster than that. Rising motion clears any downward speed.
 4. Doors from the map's keys are handled separately by `Movers`; a door blocked by the player
-   stops.
+   stops. In a game that says so (Elite Force, since #86: `Door::carries`), the player on one
+   (`Door::under`) is moved by what it moved in the frame, unless the world would then hold them
+   (`work_doors`). Elite Force II's and Alice's movers don't take riders.
 5. Since `3947729` `World::tick` also moves characters standing on what moved
    (`World::carry_riders`, through `carried`), and a `moveto` given again while a move is under
    way is measured from where that move ends, so the lift doesn't go past its stop

@@ -46,6 +46,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
 | `arena::script::fixtures` | `src/arena/script/fixtures.rs` | Placed models with a box that stop the player or shots, break, or change when used, as a game says (`Rules::fixtures`): `Fixture`, `Version`, and what harm and use do ([collision and movement](architecture/collision-movement.md#fixtures), issue #50) |
+| `arena::script::turrets` | `src/arena/script/turrets.rs` | Fixtures that aim and fire, as a game says (`Fixture::turret`): whom they notice (as fighters do), turning arm and head, shots, on and off, saved (issue #66) |
 | `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
 | `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
 | `arena::script::lights` | `src/arena/script/lights.rs` | Named light groups that scripts switch ([lights](features/lights.md)) |
@@ -78,6 +79,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |
 | `games::ef1::fixtures` | `src/games/ef1/fixtures.rs` | Which of its maps' models are fixtures, from their flags; the names of their used and broken versions; the models of turrets and cargo barrels, which name none (issues #50, #51) |
+| `games::ef1::turrets` | `src/games/ef1/turrets.rs` | What its turrets are: the two makes' models, sides, reach, shots and health, from flags and keys (issue #66) |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
