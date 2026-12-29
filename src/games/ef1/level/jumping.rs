@@ -61,4 +61,16 @@ mod tests {
         assert_eq!(play.world.ents[one].origin, vec3(100., 0., 24.));
         assert_eq!(play.world.centerprint.as_ref().map(|p| p.0.as_str()), Some("there"));
     }
+
+    /// TC-2 (R-EF-009.C1): of two places that give the same name, the one already there is meant,
+    /// not the one whose place is still to bring them, whichever the map lists first.
+    #[test]
+    fn who_is_there_is_meant_before_who_is_to_come() {
+        let later = &[("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "guard"), ("targetname", "call"), ("origin", "900 0 24")][..];
+        let there = &[("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "guard"), ("origin", "300 0 24")][..];
+        let script = vec![affect("player", 56.), say(26, &["SET_COPY_ORIGIN", "guard"]), end()];
+        let mut play = Play::with("meant", &[START, RUNNER, later, there], &[("a", script)], &[("ext_data/npcs.cfg", "security\n{\n playerteam starfleet\n}\n")]);
+        play.go(0.5);
+        assert_eq!(play.world.player_warp.map(|to| to.x), Some(300.), "the player is where the one who is there stands");
+    }
 }

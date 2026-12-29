@@ -203,6 +203,13 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     names
 }
 
+/// Who has come is meant by a name before a place that is still to bring someone of that name.
+fn come_first(names: &mut BTreeMap<String, Vec<usize>>, spawned: &BTreeSet<usize>) {
+    for called in names.values_mut() {
+        called.sort_by_key(|id| !spawned.contains(id));
+    }
+}
+
 fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
     let mut teams = BTreeSet::new();
@@ -260,6 +267,7 @@ fn start(world: &mut World, assets: &mut Assets) {
             level.kept.later.push((0., Later::Script(id, script)));
         }
     }
+    come_first(&mut level.names, &level.kept.spawned);
     level.kept.mission = mission::start(world);
     super::usable::prepare(world);
     level.kept.going = Some(going::setup(world));
@@ -314,10 +322,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
             world.frozen |= kept.locked;
             kept.uses.restore(world);
             let mut names = names(world);
-            // Those who came are called before where they came from, as when they did.
-            for called in names.values_mut() {
-                called.sort_by_key(|id| !kept.spawned.contains(id));
-            }
+            come_first(&mut names, &kept.spawned);
             let level = Level { kept, names, ..Level::default() };
             world.stage.state = Some(Box::new(level));
         }
