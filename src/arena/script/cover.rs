@@ -1,7 +1,7 @@
-//! Fighters who use the places a map has for a fight (`point_combat`): one to shoot from, or, hurt or
+//! Fighters who use the places a map has for a fight: one to shoot from, or, hurt or
 //! now and then of its own accord, one the enemy can't see. No two go to the same one, and of those
 //! who fight together only one at a time goes after an enemy they have lost sight of. Which figures
-//! do is the game's to say: it gives a figure's fight a `Cover`.
+//! do, and what class the places are, is the game's to say: it gives a figure's fight a `Cover`.
 //!
 //! The rules and figures were read from Elite Force's program (`0x20052850`, `0x20052cc0`,
 //! `0x200532d0`, `0x20053d40`, `0x20093650`) without running it; what is assumed says so.
@@ -13,7 +13,6 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 
-pub const CLASS: &str = "point_combat";
 /// A map's flag on a place kept for an ambush.
 const AMBUSH: u32 = 8;
 /// How far off a place, and a friend, may be; and how near the enemy a place is none.
@@ -48,6 +47,8 @@ pub enum Doing {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Cover {
+    /// What the game calls such a place in a map.
+    class: String,
     pub doing: Doing,
     /// The place it has, or is going to, which is nobody else's.
     pub point: Option<usize>,
@@ -65,6 +66,10 @@ pub struct Cover {
     seen_at: Vec3,
 }
 impl Cover {
+    /// For one who uses the places of this class.
+    pub fn among(class: &str) -> Self {
+        Self { class: class.into(), ..Self::default() }
+    }
     /// Nobody to fight, or something else to do: its place is free again.
     pub fn leave(&mut self) {
         (self.doing, self.point) = (Doing::Fights, None);
@@ -124,7 +129,7 @@ pub(super) fn has_taken(world: &World, point: usize) -> bool {
 fn choose(world: &World, solid: Option<&Solid>, here: Vec3, state: &State, cover: &Cover, enemy: &Facing, hide: bool) -> Option<usize> {
     let toward = (enemy.middle - here).normalize_or_zero();
     let ambush = |id: usize| world.ents[id].key("spawnflags").and_then(|f| f.trim().parse::<u32>().ok()).unwrap_or(0) & AMBUSH != 0;
-    let mut near: Vec<(f32, usize)> = world.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.class == CLASS).map(|(id, e)| (e.origin.distance(here), id)).filter(|(far, _)| *far <= REACH).collect();
+    let mut near: Vec<(f32, usize)> = world.ents.iter().enumerate().filter(|(_, e)| !e.removed && e.class == cover.class).map(|(id, e)| (e.origin.distance(here), id)).filter(|(far, _)| *far <= REACH).collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     near.into_iter().map(|(_, id)| id).find(|&id| {
         let at = world.ents[id].origin;

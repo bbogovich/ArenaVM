@@ -5,6 +5,7 @@ use super::super::fighters::{Fight, Stance};
 use super::super::world::Ent;
 use super::*;
 
+const CLASS: &str = "place";
 /// The player's feet; a place they see, and one behind the slab.
 const PLAYER: Vec3 = vec3(32., 200., 0.);
 const OPEN: Vec3 = vec3(200., -150., 24.);
@@ -17,7 +18,7 @@ fn point(world: &mut World, at: Vec3, flags: &str) -> usize {
 }
 fn fighter(world: &mut World, at: Vec3) -> usize {
     let ahead = (PLAYER - at).truncate();
-    let fight = Fight { across: 180., stance: Stance::Chases, cover: Some(Cover::default()), charges: true, ..fight() };
+    let fight = Fight { across: 180., stance: Stance::Chases, cover: Some(Cover::among(CLASS)), charges: true, ..fight() };
     let id = put(world, at, someone("red", "blue", fight));
     world.ents[id].rotation = Quat::from_rotation_z(ahead.y.atan2(ahead.x));
     id

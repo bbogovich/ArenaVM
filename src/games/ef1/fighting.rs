@@ -246,7 +246,7 @@ pub fn fight(entry: &Entry, state: &State, clips: &BTreeMap<String, Clip>, skill
         pains,
         winces: Some(by_skill::winces(state, skill)),
         turns: by_skill::turns(skill),
-        cover: covers(state).then(Cover::default),
+        cover: covers(state).then(|| Cover::among("point_combat")),
         shield: (state.team == ADAPTS).then(shield),
         ..Fight::default()
     }
