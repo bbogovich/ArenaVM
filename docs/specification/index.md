@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.1
+spec_version: 0.11.3
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -204,7 +204,11 @@ A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be 
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
 doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
 R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
-where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
+where, that a barrel set off breaks. What breaks throws
+chunks of its `material`, or its own `_c1` piece, which fall, bounce and are gone after two seconds, and shows the
+game's explosion ball, sparks and smoke unless spawn flag 2048 quiets it. `target3`, which the game fires when
+a broken breakable is used, isn't built: no map sets it. Assumed: the number, size, speed and life of what is thrown;
+that a barrel only explodes.
 
 ---
 
@@ -467,6 +471,26 @@ comes from the game's files and static reading of the original program; MENUS.md
 
 The times and distances of the seeking shot, and how fast and how far the scope closes, are read from the
 game's program. That the seeking shot's sideways step is taken level is assumed.
+
+---
+
+### R-EF2-009 — A climber isn't held by a curved wall
+
+**Requires:** R-GEN-003
+
+**Requirement.** Whoever looks down a ladder and pushes gets down it, and up it likewise.
+
+**Rationale.** The movement keeps a list of the faces a move has met, and leaves out one that repeats a face already on
+it. Two neighbouring faces of a curve can agree to within half a degree: the second was taken for a repeat, though the
+move still went into it, and the body stopped. As the next move began at the same place with the same push, it stopped
+for good. The ladder down in `ent-training1` held about one player in six this way (issue #85), depending on where within a
+unit or so they took hold.
+
+**Example.** On that ladder a player pushing straight at the wall used to be able to hang at some thirty places; pushing another
+way freed them.
+
+**Verification.** A unit test climbs down a curved wall from many heights at several frame rates; the stretch of the
+training level is played over and over; the recorded routes with ladders and Alice's checks still pass.
 
 ---
 
@@ -813,6 +837,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
@@ -857,6 +883,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
+| 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |

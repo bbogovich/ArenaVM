@@ -46,6 +46,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
 | `arena::script::fixtures` | `src/arena/script/fixtures.rs` | Placed models with a box that stop the player or shots, break, or change when used, as a game says (`Rules::fixtures`): `Fixture`, `Version`, and what harm and use do ([collision and movement](architecture/collision-movement.md#fixtures), issue #50) |
+| `arena::script::fx::wreck` | `src/arena/script/fx/wreck.rs` | What a thing that breaks gives off: thrown pieces (models or sprites) that fall, bounce and go away, capped with the other particles; the game says what (`Fixture::wreck`) (issue #67) |
 | `arena::script::turrets` | `src/arena/script/turrets.rs` | Fixtures that aim and fire, as a game says (`Fixture::turret`): whom they notice (as fighters do), turning arm and head, shots, on and off, saved (issue #66) |
 | `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
 | `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
@@ -81,6 +82,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::placed` | `src/games/ef1/placed.rs` | The MD3 and MDR models that stand in its maps, and items lying on the floor, from `ext_data/items.dat` (since issue #8) |
 | `games::ef1::fixtures` | `src/games/ef1/fixtures.rs` | Which of its maps' models are fixtures, from their flags; the names of their used and broken versions; the models of turrets and cargo barrels, which name none (issues #50, #51) |
 | `games::ef1::turrets` | `src/games/ef1/turrets.rs` | What its turrets are: the two makes' models, sides, reach, shots and health, from flags and keys (issue #66) |
+| `games::ef1::wreck` | `src/games/ef1/wreck.rs` | The chunks, explosion, sparks and smoke its breaking models, stations, barrels and turrets give off, from the `material` key (issue #67) |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
@@ -108,7 +110,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `decorations` | `src/decorations.rs` | Placed models: from entities, or the game's own `placements`; models with no skeleton made in play (`Placement::spawned`, since `09d4e3d`) | yes |
 | `visibility` | `src/visibility.rs` | Leaf and PVS data; unknown viewpoints fail open | — |
 | `collision` (+ `collision/`) | `src/collision.rs` | Cached shapes for moving brushes (`collision/model_shape.rs`); Continuous box sweeps against brush and patch hulls and dynamic colliders; `shot_sweep`, which passes clip brushes that aren't solid (since `3b6cc31`); `Collider::placed`, a movable shape turned (since `9b80be6`); player and monster clips (`blocks`, `passes`, `for_characters`) and the rounding fix on tilted faces (since `5e4bff7`); a character the player is inside passed when moving away (since `cb55b46`, `31d1730`); `Collider::player_clip_only` (since `9c18211`); a round body measured from a curve piece's corners (issue #37); boxes that stop only shots (`Target`, `set_weapon_obstacles`) | yes (body height) |
-| `movement` | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
+| `movement` (+ `movement/ladder_tests.rs`) | `src/movement.rs` | Fixed-step player body: walking, jumping, stepping, swimming, ladders; a level's gravity (`Player::gravity`, since `ee84af6`) | yes (speeds, crouch jump) |
 | `skeletal` | `src/skeletal.rs` | SKL versions 2–4, SKAN 2–3 and 4 (named bones) | by version |
 | `parts` (+ `parts/`) | `src/parts.rs` | MD3 and MDR models, skins, clip lists, parts joined at tags ([models](architecture/models.md), since issue #8) | by format |
 | `light_grid` | `src/light_grid.rs` | The map's light for what isn't part of it (since issue #8) | by format |
