@@ -250,7 +250,7 @@ are from each module's own header comment.
 | `THIRD_PARTY_NOTICES.txt` | Licences of every dependency; notes the modified macroquad copy |
 | `tools/build_bundle.py`, `tools/test_build_bundle.py` | ArenaVM app builder, and its test with a stand-in engine, run in the gate ([packaging](build/packaging.md)) |
 | `tools/blender/arenavm_tools.py` | Blender add-on for extractor output |
-| `tools/build_macos.py`, `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
+| `tools/package_windows.py`, `tools/package_source.py`, `tools/check_source.py`, `tools/test_*.py`, `tools/windows_setup.ps1` | Looking Glass's build, packaging and source-boundary tools and their tests |
 | `tools/alice/` | Alice's inspection tools, checks, `ghidra/` scripts and level `launchers/` (moved by `bb6d158`) |
 | `.specitout/sdd.json` | Project manifest (VibeItOut prototype) |
 | `ARENAVM.md` | Status, checks, known gaps |

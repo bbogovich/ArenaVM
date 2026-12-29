@@ -25,6 +25,13 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
 - **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
+Only the script world acts on a level's push triggers. The collision world also builds pads from
+`trigger_push` entities, for Alice, whose maps store brush models about their origin; a level run by
+the script world takes them out as it is loaded (issue #64). Before, each `trigger_push` acted twice:
+with an `origin` (all 12 in Elite Force II) the second pad stood at twice the origin, away from the
+level, and without one (the first Elite Force's four, on `forge3` and `shipwrecked`) it stood on the
+trigger itself and replaced the throw with one computed from the world's origin.
+
 A player in a vehicle isn't pushed. Whether `m4l1a`'s decompression pushers (x -1344 to -912, up
 to 3000 units a second, blowing toward the breach) push the player in the original isn't known;
 the drive keeps east of them.
@@ -58,6 +65,7 @@ the drive keeps east of them.
 | `src/arena/script/acting/pushing.rs`, `acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
 | `src/arena/actors/mod.rs` | `Actor::thrown` (not saved) |
 | `src/arena/viewer/player.rs` | `run`: the push applied to the player, none in a vehicle |
+| `src/arena/script/pushes.rs`, `src/arena/viewer/level.rs` | `take_push_triggers`, run as a level is loaded; test `a_push_trigger_with_an_origin_acts_once_where_it_is_drawn` |
 
 ## Why
 

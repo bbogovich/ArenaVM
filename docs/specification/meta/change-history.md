@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.14 | 2026-12-29 | `HOME` | As built: tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | `HOME` | Elite Force's objectives, mission text, music, delayed script and slowed time follow the scripts (#57) |
 | 0.10.12 | 2026-12-29 | `HOME` | Elite Force: doors, sounds, triggers and usable brushes do what the maps' keys say (#55, #63) |
 | 0.10.11 | 2026-12-29 | `HOME` | Elite Force's characters: their health is the map's or their class's, and the test cases name what checks them (#42) |
