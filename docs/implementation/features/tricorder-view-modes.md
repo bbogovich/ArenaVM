@@ -99,5 +99,5 @@ The primary fire's scan works since `425d449`: [puzzles and tricorder scanning](
 Saving the modes is pinned by `a_waiting_choice_and_the_view_modes_are_saved`
 (`src/arena/script/savestate.rs`).
 
-Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): radar and the screen skins (`surface all +skin1`)
+Known gaps (`ARENAVM.md`, `KNOWN_ISSUES.md`): the screen skins (`surface all +skin1`)
 do nothing.

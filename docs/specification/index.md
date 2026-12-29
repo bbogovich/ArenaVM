@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.6
+spec_version: 0.10.7
 status: draft
 updated: 2026-12-28
 page_id: HOME
@@ -368,6 +368,20 @@ the door with the player where they kept Tuvok off his panel.
 
 ---
 
+### R-EF2-007 — The player's display shows the radar and marks what the player looks at
+
+**Requires:** R-GEN-003
+
+**Requirement.** The Tactical Eye Display has its radar and its identification overlay, as the training levels describe them.
+
+**Rationale.** The second and third training levels tell the player to look for them, and neither was drawn (issue #47). What
+shows, in which colour and with which words comes from the game's database; the distances and times from static reading of
+the original program.
+
+**Verification.** Unit tests hold where blips fall and who gets a frame; captures of the two training levels show both.
+
+---
+
 ### R-EF-007 — Elite Force's player is equipped
 
 **Requires:** R-EF-003, R-EF-005
@@ -702,6 +716,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.7 | 2026-12-28 | New R-EF2-007: The player's display shows the radar and marks what the player looks at |
 | 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
 | 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
 | 0.10.4 | 2026-12-28 | as built (#48): every Elite Force map gives footing; usable brushes are solid while there, and origin-brush models stand where they are drawn |
@@ -730,6 +745,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.6 | 2026-12-28 | Placed models as built: skins, first frame, or going round their frames where the map marks them (#8) |
 | 0.10.5 | 2026-12-28 | As built (#9): scripts run before there are characters or models, are never held up by a character, and go on after a load |
 | 0.10.4 | 2026-12-28 | as built (#48): every Elite Force map gives footing; usable brushes are solid while there, and origin-brush models stand where they are drawn |
 | 0.10.3 | 2026-12-28 | as built (#30): one set-up window for every game |
