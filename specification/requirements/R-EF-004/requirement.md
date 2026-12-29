@@ -2,7 +2,7 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: pending
+version: 0.11.17
 rev: 16
 page: HOME
 slot: requirements
