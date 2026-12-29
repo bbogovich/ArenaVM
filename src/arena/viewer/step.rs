@@ -310,14 +310,16 @@ impl Game {
         if changed || self.level.world.collision_dirty {
             apply_collision(&mut self.level);
         }
+        let mut carried = body;
         if ride != Vec3::ZERO {
             let tall = if self.stance.crouched { crate::games::active().crouched_body } else { crate::games::active().body };
             let solid = &self.level.scene.world;
             if let Some(player) = self.level.player.as_mut().filter(|p| !solid.held_at(p.feet + ride, tall)) {
                 player.feet += ride;
+                carried = Some(player.feet);
             }
         }
-        (body.map(|feet| feet + ride), listener)
+        (carried, listener)
     }
 
     /// The map's own teleporters and level exits.
