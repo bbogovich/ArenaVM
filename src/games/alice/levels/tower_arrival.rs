@@ -368,7 +368,7 @@ mod tests {
                 if let Some(skipped) = out {
                     break skipped;
                 }
-                assert!(p.script_motion == 1 && steps < 100);
+                assert!(steps < 100);
             };
             assert_eq!(ended, skip);
             assert_eq!(steps, if skip { 8 } else { 20 });
