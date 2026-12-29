@@ -50,8 +50,16 @@ the door goes the other way: `forge5`'s lift to `t62` starts open 176 units up. 
 movers still go by their solid parts. Whoever stands on a door or lift is moved with it, unless that would put them inside
 something; before, a lift going up passed through them. Read from the game's library and engine, not seen in the game.
 
+As built (#88), characters stand on a door, lift or script's mover as the player does: those on it as it starts to move are moved
+with it, several at once, the dead with them, and one who walks on or off it joins or leaves. A character the world is in the way of
+is tried straight up or down, and else stays. A door or lift going by itself goes back from a living character it would go into: one
+it couldn't carry up, or one under it as it comes down to open, who is not harmed; one that closes on a character does as before. The
+dead it passes. A mover a script is taking somewhere goes on, and may pass through a character it can't take. That the lift goes back
+from under without harm is assumed.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
 shuts or is left alone, when a delayed door opens at once, when a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself. It fails too when a skipped scene ends otherwise than the unskipped one. It fails when a door or lift goes
-another distance than its model's size asks, or a lift leaves behind whoever stands on it.
+another distance than its model's size asks, or a lift leaves behind whoever stands on it. It fails when a character a lift can't take is put into a wall or floor, or a
+lift goes on into a living one.
