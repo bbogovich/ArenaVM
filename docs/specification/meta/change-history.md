@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.0 | 2026-12-29 | `HOME` | Elite Force's turrets aim, fire and break (R-EF-010); R-EF-003 as built |
 | 0.10.21 | 2026-12-29 | `HOME` | As built (#84): a scene of Elite Force shown by a script's camera can be skipped |
 | 0.10.20 | 2026-12-29 | `HOME` | Elite Force's doors turned by a script, the door keys delay, target, opentarget and closetarget, and trigger_multiple's target2 (#76, #77) |
 | 0.10.19 | 2026-12-29 | `HOME` | #54: the seeking photon burst, the scope's zoom, used-up stations, and SET_ARMOR and SET_WEAPON |

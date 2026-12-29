@@ -15,29 +15,30 @@ Specification .. A requirement is **outdated** when the specification changed it
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-EF2-001 | Weak levels are survivable | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
-| R-EF2-002 | Remaining Elite Force II gaps are closed | 0.3.2 | 0.3.2 | 2026-12-28 | #12 |
+| R-EF2-002 | Remaining Elite Force II gaps are closed | 0.3.2 | 0.3.2 | 2026-12-29 | #73 |
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
-| R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #22 |
+| R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #24 |
 
-## Not started (2)
+## Not started (1)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (20)
+## Implemented (22)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
-| R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
+| R-EF-001 | An Elite Force app opens on its maps | 0.10.16 | 0.10.16 | 2026-12-29 | #58 |
 | R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
-| R-EF-003 | Elite Force's models draw | 0.10.10 | 0.10.10 | 2026-12-29 | #50 |
+| R-EF-003 | Elite Force's models draw | 0.11.0 | 0.11.0 | 2026-12-29 | #66 |
 | R-EF-004 | Elite Force's level scripts run | 0.10.21 | 0.10.21 | 2026-12-29 | #84 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
-| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.11 | 0.10.11 | 2026-12-29 | #42 |
-| R-EF-007 | Elite Force's player is equipped | 0.10.8 | 0.10.8 | 2026-12-28 | #43 |
+| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
+| R-EF-007 | Elite Force's player is equipped | 0.10.19 | 0.10.19 | 2026-12-29 | #54 |
+| R-EF-008 | Elite Force's enemies fight | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
+| R-EF-010 | Elite Force's turrets aim and fire | 0.11.0 | 0.11.0 | 2026-12-29 | #66 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |
 | R-EF2-005 | A death thread named too late still runs, once | 0.8.0 | 0.8.0 | 2026-12-28 | #38 |

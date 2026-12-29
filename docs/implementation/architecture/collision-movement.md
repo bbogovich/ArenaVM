@@ -140,6 +140,13 @@ saved game keeps the version with the entity's health and solidity; one written 
 every fixture whole. What a level's scripts do besides, on harm and on breaking, the game's own
 script machine reads from `Stage::harmed`.
 
+A fixture with a `turret` (`src/arena/script/turrets.rs`, since issue #66) also aims and fires: use
+switches it on and off (`Use::Switches`), and each tick it notices the enemy nearest it that it has a
+clear line to, with the sides fighters use, turns its arm and head within their swing and puts its
+shots among the weapons' projectiles. Its arm and head are drawn as parts of their own, moved as
+`World::transforms` gives; broken, they are gone. A save keeps whether it is on and where it looks.
+What the first Elite Force's turrets are is in `src/games/ef1/turrets.rs`.
+
 ### Where a player can shoot from
 
 `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` (`script::sight_check`, since

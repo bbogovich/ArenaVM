@@ -2,12 +2,12 @@
 id: R-EF-003
 title: Elite Force's models draw
 status: active
-version: 0.10.10
-rev: 2
+version: 0.11.0
+rev: 3
 page: HOME
 slot: requirements
 order: 60
-hash: 94b3415462ea
+hash: 85b787ac5f82
 source: [F-EF-2]
 requires: [R-EF-001]
 ---

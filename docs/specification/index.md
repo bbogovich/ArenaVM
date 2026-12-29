@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.21
+spec_version: 0.11.0
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -202,9 +202,9 @@ Placed models take the light the map keeps for things that aren't part of it.
 
 A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be harmed or used, and what is left of it: its
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
-doesn't have. The stations always stand in the way. A turret is drawn in three parts and stops nothing yet. The meanings
-were read from the game's program without running it. Assumed: which of three barrels stands where, that a barrel set off
-breaks, that a turret's arm and head look the way its base is turned. An explosion and flying pieces aren't drawn.
+doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
+R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
+where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
 
 ---
 
@@ -484,6 +484,27 @@ game's program. That the seeking shot's sideways step is taken level is assumed.
 **Rationale.** The user would like the campaign enabled (SRC-5). It is built level by level, first the opening mission, then the rest in order.
 
 **Verification.** It fails when a level can't be finished.
+
+---
+
+### R-EF-010 — Elite Force's turrets aim and fire
+
+**Requires:** R-EF-003, R-EF-008
+
+**Requirement.** Elite Force's turrets guard what the maps put them to guard.
+
+**Rationale.** Six of the campaign's maps have them (#66, left from #50).
+
+**Verification.** It fails when: a turret stands idle before the player; a switched off or broken one fires; its shots
+pass through the player or the walls; or it can't be broken.
+
+**As built.** A turret turns at its map's speed, 30 degrees a second without one, its arm no further than 60 degrees to
+either side of where the map turns its base and its head no further than 90 up or down. It reaches 512 units unless the
+map says otherwise. It waits a second before its first shot, and returns to rest five seconds after losing its enemy.
+The two makes differ: the Dreadnought's fires two barrels in turn, the Forge's one shot with a small burst. They were
+read from the game's program without running it. Assumed: that a turret aims only at the player and characters, how much
+a Forge shot harms (3), where the muzzle is, and that harm to the base counts as harm to the head. There is no
+explosion picture, barrel animation or sound of the turret moving.
 
 ## Architecture
 
@@ -785,6 +806,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
@@ -827,6 +849,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |
 | 0.10.20 | 2026-12-29 | as built (#76, #77): Elite Force's doors turn by script, wait their delay and fire their targets, and a trigger fires its target2; a door turned by a script is no longer skipped (#76) |
 | 0.10.19 | 2026-12-29 | as built (#54): the photon burst's second shot seeks, the scope zooms as the game's does, stations that run out show their used-up model, and level scripts set armour and the weapon held |
 | 0.10.18 | 2026-12-29 | as built (#44): what enemies come by and attack with, ten hits until the Borg adapt, the drives by name; characters hold their weapons; cover is #80 |

@@ -13,6 +13,6 @@ Placed models take the light the map keeps for things that aren't part of it.
 
 A `misc_model_breakable`'s spawn flags and keys say whether it is solid, can be harmed or used, and what is left of it: its
 version named `_d1`, or nothing. One that use changes would show a version named `_u1`, which no map asks for and the data
-doesn't have. The stations always stand in the way. A turret is drawn in three parts and stops nothing yet. The meanings
-were read from the game's program without running it. Assumed: which of three barrels stands where, that a barrel set off
-breaks, that a turret's arm and head look the way its base is turned. An explosion and flying pieces aren't drawn.
+doesn't have. The stations always stand in the way. A turret is drawn in three parts; how it aims, fires and breaks is
+R-EF-010. The meanings were read from the game's program without running it. Assumed: which of three barrels stands
+where, that a barrel set off breaks. An explosion and flying pieces aren't drawn.
