@@ -187,7 +187,7 @@ flowchart LR
 | `parts::Assembly`, `attach`, `places` | `parts.rs` | Parts joined at tags |
 | `Scene::add_parts`, `light_on`, `remove_parts`, `Drawn::pose` | `render/parts.rs` | An assembly drawn in play, at an entity's transform |
 | `LightGrid::at`, `Light::shade` | `light_grid.rs` | The map's light at a point, on a normal |
-| `games::ef1::placed::load` | `games/ef1/placed.rs` | What stands in one of Elite Force's maps |
+| `games::ef1::placed::load` | `games/ef1/placed.rs` | What stands in one of Elite Force's maps; each version of a model that can change is a batch of its own, and `Version::drawn_as` gives the one that shows (issue #50) |
 | `Gameplay`, `Gameplay::load`, `parse`, `object` | `arena/gameplay.rs` | Every `.gdb` under `global/`, merged by object name |
 | `Object`, `Object::text`, `number`, `child` | `arena/gameplay.rs` | One object: category, values (`N/A` gives `None`), child objects |
 | `brain::Hold`, `Hold::read` | `arena/script/brain.rs` | An actor weapon's `Hold<archetype>` object read for characters' fire (since `5940b9d`) |
