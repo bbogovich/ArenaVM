@@ -118,7 +118,7 @@ flowchart TD
 
 ### FL-GEN-02 Opening a map { #fl-gen-02 }
 
-Use case [UC-GEN-02](use-cases.md#uc-gen-02) · screens [SCR-GEN-01](screens.md#scr-gen-01), [SCR-GEN-02](screens.md#scr-gen-02)
+Use case [UC-GEN-02](use-cases.md#uc-gen-02) · screens [SCR-GEN-01](screens.md#scr-gen-01), [SCR-EF-02](screens.md#scr-ef-02), [SCR-GEN-02](screens.md#scr-gen-02)
 
 **Flow chart.**
 

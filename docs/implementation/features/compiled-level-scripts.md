@@ -19,6 +19,10 @@ it:
 |---|---|
 | `func_door` `team` | Doors of one team open and close together, touching or not |
 | `func_door` `soundset` | Its start, move (looped) and stop sounds, from the set of that name in `sound/sound.txt` |
+| `func_door` with no `targetname` or `health` on any of its team, without flag 128 | Opens for the player or a walking character who touches one volume round the team, 120 units out on each side of the thin way, and shuts `wait` seconds after; it waits while someone is there |
+| Flag 16 on such a door | Within that volume, only for one within 72 units of the team's middle who is going at it, or within 32 |
+| `func_door` `speed`, `wait`, `dmg`; flags 1, 4, 8, 32 | 400; 2 s (0 is 2, below 0 stays open); 2; starts open; harms on and doesn't reopen; stays open; locked |
+| A door on approach shutting on someone | `dmg` harm, and it opens again unless flag 4 |
 | A script's `move` on a door | The door glides there over the script's time, with the same sounds. Turning a door is counted as not done; angles of nought, which a move often carries, are no turn |
 | `soundset` on a trigger or the world | The ambience the player hears from then on |
 | `soundset` on a `target_speaker` | Looped, and waves now and then, within the set's radius |
@@ -95,7 +99,8 @@ flowchart LR
 | `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
 | `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
 | `src/audio.rs` | `track` |
-| `src/games/ef1/doors.rs` | `setup` |
+| `src/games/ef1/doors.rs` | `setup`, `apply`, `volumes` |
+| `src/arena/approach.rs` | `Manner`, `Visitor`, `Door::called`, `Door::meet`, `World::visitors` |
 | `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
 | `src/games/ef1/usable.rs` | `Uses`, `prepare` |
 | `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
@@ -117,7 +122,9 @@ flowchart LR
 
 ## Assumed
 
-- Medium skill: entities not meant for it are left out.
+- A door's clearance (flag 32) is never held, so it stays shut. A name or health on any door of a team counts for all of it;
+  its flags are the first door's. A character walking counts as going at a door.
+- A map opened without a choice plays on medium (the skill asked for: [skill levels](skill-levels.md#the-first-elite-force)).
 - There is one delayed script for the whole level.
 - A text stays a few seconds, a scrolling one moves a line every 1.5 s; which failure has which words.
 - Spawn flag 128 keeps a trigger off until something turns it on.
@@ -135,7 +142,8 @@ flowchart LR
 
 | Test | Expect |
 |---|---|
-| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs`, `level/`, `things_tests.rs`, `sounds.rs`, `doors.rs` | Pass |
+| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs`, `level/`, `things_tests.rs`, `sounds.rs`, `doors.rs`, `src/arena/approach.rs` | Pass |
+| The same data, `--map scav2`, a drive that faces and walks to the doors at 544 40 and 280 392 | They open as the player nears them and let him through |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |

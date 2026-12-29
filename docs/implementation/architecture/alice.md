@@ -11,7 +11,7 @@ which indexes her documents. Looking Glass's own project documents are in `docs/
 
 **Items.** Realizes A-ALICE-001; implements R-ALICE-001; her saves are M-ALICE-001.
 
-**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs` and the check options are over size (#25, #26).
+**Known debt.** Her checks are not all in the gate (#20), levels share copied code (#21, #22), and `viewer.rs` is over size (#25).
 
 ## Architecture Overview
 
@@ -62,7 +62,8 @@ File names in this table are under `src/games/alice/` unless the path says other
 
 | Piece | Where |
 |---|---|
-| Option parsing and modes (`view`, `validate`, dozens of checks) | `run` in `src/games/alice/mod.rs` |
+| Option parsing | `run` in `src/games/alice/mod.rs` |
+| Checks named on the command line (and `--list`, `--inspect`, `--movie`) | `checks.rs`: one entry each with flag, a line of help and the function, headless or windowed; a visit's own checks are `levels::Check` in `levels/mod.rs`. The table an entry is in says what must hold first: nothing, a complete `--audio-capture`, or also a known `--map` |
 | The game loop | `viewer.rs` (and `viewer/`) |
 | Level controller contract | `LevelController` in `level.rs`; one line per visit in `levels/mod.rs` |
 | Per-visit controllers | `levels/*.rs` and folders (`garden1`, `hedge2`, `qlair`, …), plus older typed controllers beside them (`school.rs`, `pool.rs`, `pandemonium.rs`, `duchess.rs`, `village.rs`, `fortress.rs`, `beyond.rs`, …); `levels/chess_visit.rs` holds what the two chess visits share and `levels/tower_arrival.rs` the arrival scene of the three towers |
@@ -105,6 +106,7 @@ Each is gated so Alice takes its original path:
 | Symbol | File | Role |
 |---|---|---|
 | `run`, `Options` | `src/games/alice/mod.rs` | Looking Glass's command line |
+| `Check`, `find` | `src/games/alice/checks.rs` | The table of Alice's check options |
 | `viewer::run` | `src/games/alice/viewer.rs` | Alice's loop |
 | `LevelController` | `src/games/alice/level.rs` | Contract for a visit's controller |
 | `games::active` | `src/games/mod.rs` | Returns Alice's profile (`PROFILE` in `src/games/alice/mod.rs`) unless another was activated |

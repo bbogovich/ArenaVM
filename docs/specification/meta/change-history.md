@@ -12,6 +12,8 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.10.17 | 2026-12-29 | `HOME` | Elite Force's doors open on approach (#71) |
+| 0.10.16 | 2026-12-29 | `HOME` | Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there (#58) |
 | 0.10.15 | 2026-12-29 | `HOME` | Elite Force II shows the item-picked-up, objectives-changed, speaker and within-level loading screens, and the radar view pull-down sets the way the full radar turns (#60) |
 | 0.10.14 | 2026-12-29 | `HOME` | As built: tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | `HOME` | Elite Force's objectives, mission text, music, delayed script and slowed time follow the scripts (#57) |
