@@ -6,7 +6,7 @@ The first Elite Force's characters notice whom their side is against, go after t
 they carry, feel pain and die. The player dies too, and goes back to the last save. Sides, senses,
 weapons and their figures, with what is assumed, are in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-008 (issues #44, #80, #81).
+Items: R-EF-008 (issues #44, #81).
 
 ## How
 
@@ -44,14 +44,6 @@ flowchart LR
    under the old name, so older saves still find theirs. `by_skill::arm_turrets` does the same for the level's turrets.
 9. **A shot that goes after someone** has `Round::pursues`: `homing::pursue` turns it toward its shooter's enemy.
 10. **The player's side** is kept in keys of the player's entity, so scripts can change it and saves keep it.
-11. **Places.** A `Fight` with a `Cover` uses the map's `point_combat` entities: `cover::step` runs before `pursue` and says
-    whether it has seen to this figure. `Doing` is what it is at (`Fights`, `ToHide`, `Hides`, `ToShoot`, `Hunts`), `point` the
-    place it has, which `choose` gives to nobody else. The dead, and those with nobody to fight, have none.
-12. **Spreading.** `spreading::place` gives one that finds a friend before it on its side of the enemy a goal on another side.
-13. **Leaders.** `leaders::set` keeps `State::leader` and turns it into `State::follows` while the behaviour asks for it, so
-    [following](elite-force-characters.md) does the walking; `State::keeps` is the distance.
-14. **Leaving.** `leaving::tick` takes out those marked `State::leaves`, once neither the player's eye nor the camera may see
-    their area (`Areas::may_see`, by the map's visibility).
 
 ## Where
 
@@ -61,10 +53,6 @@ flowchart LR
 | `src/games/ef1/fighting.rs` | `carries`, `arm`, `round`, `fight`, `stance`, `give`, `set`, `set_player` |
 | `src/games/ef1/by_skill.rs` | `harm`, `speed`, `pause`, `winces`, `turns`, `hurry`, `arm_turrets` |
 | `src/arena/script/homing.rs` | `pursue` |
-| `src/arena/script/cover.rs` | `Cover`, `Doing`, `step`, `choose`, `has_taken` |
-| `src/arena/script/spreading.rs` | `place` |
-| `src/arena/script/leaving.rs` | `tick` |
-| `src/games/ef1/leaders.rs` | `set` |
 | `src/games/ef1/level.rs` | what is told, to scripts |
 | `src/arena/viewer/saves.rs` | `may_begin_again` |
 
@@ -73,15 +61,12 @@ flowchart LR
 - **Beside the actors of the skeletal games, not in them.** Those fight through state machines in their
   data, which this game doesn't have. Noise, aim points, rounds and harm are the shared ones; Elite Force II's
   actors keep their own path unchanged.
-- **One choice of a place per tick.** It shares the turn with the plan of a pursuit, so a room full of fighters
-  costs no more than one trace of a few places at a time.
 
 ## Not done
 
-Medics who heal, and the kneeling of the foremost behind cover.
+Cover at `point_combat`, leaders and formations, `BS_REMOVE`, medics who heal, and attackers spreading round the player: they queue behind each other.
 
 ## Checked by
 
-Unit tests in `fighters_tests.rs`, `fighting_tests.rs`, `by_skill_tests.rs`, `fights_tests.rs`, `cover_tests.rs`,
-`spreading_tests.rs`, `leaving.rs` and `leaders.rs`; the drives `fight-*.drive` and `cover.drive`
-in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom, and from which place.
+Unit tests in `fighters_tests.rs`, `fighting_tests.rs`, `by_skill_tests.rs` and `fights_tests.rs`; the drives `fight-*.drive`
+in `scripts/drives/ef/`. `report 30` in a drive lists who fights whom.
