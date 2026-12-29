@@ -24,7 +24,7 @@ R-EF-002 | requirements | active | 0.10.4 r3 | HOME | Every Elite Force map give
 R-EF-003 | requirements | active | 0.11.9 r5 | HOME | Elite Force's models draw
 R-EF-004 | requirements | active | 0.11.7 r14 | HOME | Elite Force's level scripts run
 R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
-R-EF-006 | requirements | active | 0.10.18 r2 | HOME | Elite Force's characters stand where the maps put them
+R-EF-006 | requirements | active | 0.11.14 r3 | HOME | Elite Force's characters stand where the maps put them
 R-EF-007 | requirements | active | 0.10.19 r3 | HOME | Elite Force's player is equipped
 R-EF-008 | requirements | active | 0.11.12 r2 | HOME | Elite Force's enemies fight
 R-EF-009 | requirements | active | 0.11.13 r2 | HOME | Elite Force's campaign is played through
