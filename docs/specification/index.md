@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.15
+spec_version: 0.10.16
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -147,6 +147,10 @@ show goes through it.
 
 **Rationale.** It serves F-EF-1.
 
+As built (#58), the list's first row is "New Game", which starts `borg1`, and every start from the list asks for the skill. The names are
+those of `ext_data/sp_buttontext.dat`, paired with the three skills by their order (assumed). The data's fourth, "EASY, FOR CADETS",
+is not offered. `--map`, a loaded save and the developer list don't ask.
+
 **Verification.** It fails when: the app opens a map unasked, or shares a folder with another game.
 
 ---
@@ -227,6 +231,10 @@ brushes marked for the hand name nothing to run.
 As built (#57), objectives, tactical notes, mission text, a mission's failure, the music, the delayed script and slowed time follow
 the scripts, and Tab lists the objectives. The films are Bink, which ArenaVM can't decode yet: a script that plays one goes on without
 it. Console commands, loading a game, the closing credits and the colours of texts are said once and passed over.
+
+As built (#58), the skill is asked when a map is started (R-EF-001). The three flags of a map's entities that leave one out apply to
+every entity: placed models, characters and spawners, items and brushes. Over the 104 maps they leave out 600 entities on easy, 357
+on medium and 164 on hard. One level's scripts ask for the skill. How the skill changes damage and aim is not done here (#44).
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
@@ -751,6 +759,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.16 | 2026-12-29 | as built (#58): Elite Force asks for the skill when a map is started, New Game starts the first map, and the skill decides which entities are there |
 | 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
 | 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
@@ -786,8 +795,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
 | 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
@@ -822,5 +831,4 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.2 | 2026-12-28 | Specification audit (#15): test case names the tests and checks that exist; Specification audit (#15): acceptance brought in line with the feature's criteria; New R-GEN-006: Maps and models are exported; New R-ALICE-001: Alice runs on her own game code; New A-GEN-008: Extractor; New A-GEN-007: Script world and characters; New A-GEN-002: Game data and format readers; New M-GEN-002: Settings and key bindings; New M-GEN-003: Remembered data folder; New M-GEN-001: Saved game of the shared loop; New M-ALICE-001: Alice's saves and preferences |
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
-| 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |

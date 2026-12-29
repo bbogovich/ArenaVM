@@ -113,7 +113,9 @@ saved with `EntState`'s keys.
 Since `bde9ede` the `playerbody` entity drawn in fixed-camera levels is, like the viewmodel,
 saved as removed and without its actor; it is made again when needed
 ([fixed-camera levels](../features/fixed-camera-levels.md)). The secret count itself
-(`g_secretcount`) is a setting, not part of a save, as is the skill level (`skill`).
+(`g_secretcount`) is a setting, not part of a save, as is Elite Force II's skill level (`skill`).
+The first Elite Force's saves hold the skill (`Save::skill`, since #58), since the map is loaded for it
+([skill levels](../features/skill-levels.md#the-first-elite-force)).
 
 Since `33c204b` `apply` restores `World::branch`, so a conversation choice that was waiting is
 asked again: the game loop opens the choice screen whenever a choice waits and the screen isn't

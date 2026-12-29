@@ -304,7 +304,7 @@ list for its frames and ends with no level loaded (since issue #6).
 | `crash::install`, `crash::keep`, `crash_at`, `kept_at` | `crash.rs`, `viewer/startup.rs`, `viewer/report.rs` | The panic hook; the state kept each second; `ARENAVM_CRASH_AT` (since `22fdee4`) |
 | `state_report`, `draw_report`, `write_dump`, `Facts` (`frame_ms`) | `viewer/report.rs` | Overlay and dump, with the frame counters |
 | `show_loading` | `viewer/level.rs` | A level's loading screen for one frame before it loads |
-| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menus outside a level, the list of saves among them (since issue #19); the list of maps, for developer mode and games with no main menu |
+| `main_menu`, `choose_map`, `menu_pad`, `menu_sounds`, `MenuChoice` | `viewer/menus.rs` | Menus outside a level, the list of saves among them (since issue #19); the list of maps, for developer mode and games with no main menu; `viewer/newgame.rs` (since #58) adds "New Game" and the choice of skill to it for a game that asks |
 | `sweep`, `walk_check` | `viewer/sweep.rs` | `--arena-sweep`, `--arena-walk-check` |
 | `LADDER_SPEED` (150), `PAD_YAW` (3.2), `PAD_PITCH` (2.2) | `viewer/player.rs`, `viewer/input.rs` | Climb speed (a guess); stick turn rates in radians a second |
 | `LEAN_DISTANCE` (24), `LEAN_ANGLE` (12), `LEAN_TIME` (0.2) | `viewer/player.rs` | How far the eye moves and the view rolls at full lean, and how long it takes (all **assumed**; since `cda5733`) |

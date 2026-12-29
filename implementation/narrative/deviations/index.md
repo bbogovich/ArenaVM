@@ -166,6 +166,7 @@ there move to [values taken from the game DLL](#values-taken-from-the-game-dll).
 
 | Value | Assumed | Where | Since |
 |---|---|---|---|
+| The first Elite Force's skill screen | The names go with skills 0, 1, 2 by their order in the data; the skill played or chosen last is highlighted, the second at first; "Easy", "Medium", "Hard" where the data has no names | `src/games/ef1/skill.rs`, `viewer/newgame.rs` | #58 |
 | Transporter fade (`displayeffect TransportIn`/`TransportOut`) | 1.5 s; the training scripts wait about this long around the effect | `TRANSPORT_TIME`, `src/arena/script/world.rs` | `1473278` (before: 0.3 s in, nothing out) |
 | Letterbox bar height | 0.14 of the screen height, each bar | `letterbox` in `src/arena/script/commands/camera.rs` | 0.6.0; stated in `ARENAVM.md` since `4650e3f` |
 | Face easing and blinks | Weights ease at 14 a second (`MORPH_RATE`); a blink of 0.18 s every 2 to 7 s | `src/arena/actors/mod.rs` | 0.7.0 |
