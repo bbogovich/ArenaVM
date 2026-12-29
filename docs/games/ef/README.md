@@ -305,6 +305,8 @@ without running it, and from its maps):
 - `func_breakable` (`src/games/ef1/breakable.rs`) breaks by hits that use up its `health` (10 where the map gives none), or
   when it is used, and is gone. Its targets go off, and `splashdamage` is done within `splashradius`. Flag 1: hits don't
   harm it; flag 64: a use doesn't. The flags are worked out from how the maps use them; they, the 10 and the sounds are **assumed**.
+- `func_stasis_door`, `func_plat`, `func_train`, `func_timer`, `func_bobbing`, `func_rotating` and `func_pendulum` go by their keys
+  (`src/games/ef1/level/going.rs`), until a script moves one: then it is the script's.
 - `target_level_change` goes to `mapname`, at the start named `target`.
 - Spawn flags 256, 512 and 1024 leave an entity out on easy, medium and hard. Medium is **assumed** throughout.
 
