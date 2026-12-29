@@ -7,9 +7,24 @@ mod data;
 mod motion;
 mod save;
 mod scene;
-use super::{state, Check, Registration, Run};
-use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player}, skeletal::Transform};
-use crate::games::alice::{event::{Condition, Facts}, interaction::{Events, Interactions}, inventory::Stats, level::{LevelArt, LevelController, TriggerInfo}, story::{BeatSpec, Story}};
+use super::{
+    chess_visit::{self, Cast},
+    state, Check, Registration, Run,
+};
+use crate::games::alice::{
+    event::{Condition, Facts},
+    interaction::{Events, Interactions},
+    inventory::Stats,
+    level::{LevelArt, LevelController, TriggerInfo},
+    story::{BeatSpec, Story},
+};
+use crate::{
+    assets::Assets,
+    bsp::Bsp,
+    collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF},
+    movement::{Controls, Player},
+    skeletal::Transform,
+};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 pub use save::stage;
@@ -26,10 +41,11 @@ const ALICE: &[&str] = &[
     "ready",
 ];
 const KING: &[&str] = &["idle", "walk", "talk1", "talk2", "talk3", "talk4"];
-const EXIT: crate::games::alice::level::spec::ExitSpec = crate::games::alice::level::spec::ExitSpec {
-    map: "rchess1",
-    entrance: "rchess1_start1",
-};
+const EXIT: crate::games::alice::level::spec::ExitSpec =
+    crate::games::alice::level::spec::ExitSpec {
+        map: "rchess1",
+        entrance: "rchess1_start1",
+    };
 #[derive(Clone, Serialize, Deserialize)]
 struct Saved {
     version: u8,
@@ -409,18 +425,18 @@ impl LevelController for Castle {
         self.cast_targets()
     }
     fn hostile_target(&self, id: usize) -> bool {
-        self.saved.cast.iter().any(|a| a.id() == id && !a.white)
+        self.hostile_actor(id)
     }
     fn melee_target(&self, id: usize) -> bool {
-        self.saved
-            .cast
-            .iter()
-            .any(|a| a.id() == id && a.piece.kind != crate::games::alice::chess::Kind::Bishop)
+        self.melee_actor(id)
     }
     fn hit(&mut self, h: crate::games::alice::combat::Hit) -> Option<&'static str> {
         self.cast_hit(h)
     }
-    fn combat(&mut self, c: &mut crate::games::alice::level::Combat<'_>) -> crate::games::alice::combat::Feedback {
+    fn combat(
+        &mut self,
+        c: &mut crate::games::alice::level::Combat<'_>,
+    ) -> crate::games::alice::combat::Feedback {
         self.fight(c)
     }
     fn loot_sources(&self) -> Vec<crate::games::alice::loot::Source> {
@@ -487,19 +503,11 @@ impl LevelController for Castle {
     fn restore(&mut self, v: &serde_json::Value, map: &Bsp) -> Result<()> {
         let s: Saved = state::load(v, state::Visit { returning: false })?;
         ensure!(
-            s.cast.len() == self.saved.cast.len()
+            self.roster_matches(&s.cast)
                 && s.cast
                     .iter()
                     .zip(&self.saved.cast)
-                    .all(|(a, b)| a.entity == b.entity
-                        && a.instance == b.instance
-                        && a.source == b.source
-                        && a.counted == b.counted
-                        && a.model == b.model
-                        && a.name == b.name
-                        && a.white == b.white
-                        && a.floor == b.floor
-                        && a.piece.kind == b.piece.kind),
+                    .all(|(a, b)| a.source == b.source),
             "Castling roster mismatch"
         );
         ensure!(
