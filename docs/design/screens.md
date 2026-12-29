@@ -224,6 +224,16 @@ VStack(spacing: 14) {
     Spacer()
     VStack { Image(systemName: "dot.radiowaves.left.and.right"); Text("Resonance beacon") }.id("E8")
   }
+  HStack {
+    VStack { Image(systemName: "person.crop.square"); Text("speaker") }
+    Text("Spoken words, a part at a time").padding(8).border(.orange)
+  }
+  .id("E11")
+  HStack {
+    HStack { Image(systemName: "shield"); Text("Picked up 10 Shielding") }.id("E9")
+    Spacer()
+    HStack { Image(systemName: "list.bullet.clipboard"); Text("Objectives updated") }.id("E10")
+  }
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
@@ -243,20 +253,24 @@ VStack(spacing: 14) {
 **States.**
 
 - nothing to report: only the game's own HUD is over the view
-- scene: the marks of play (crosshair, flash) are not drawn
+- scene: the marks of play (crosshair, flash) and the game's screens E9 to E11 are not drawn
+- between maps of one level: the game's within-level loading screen
 
 **Elements.**
 
 | Element | Content source | Behaviour |
 |---|---|---|
-| notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)", or where a debug dump went |
+| notice | the last thing to report | one line in gold, top left, for a few seconds: controller connected or disconnected, "Game saved", "Can't save during a scene or a puzzle", "Save failed: <reason>", "No saved game to load", "Objectives updated  (Tab)" where the game has no objective screens of its own, or where a debug dump went |
 | objectives | the level's shown objectives | while Tab is held: the view darkened, "Objectives", a row each, "[done]" in green or "[failed]" in red before those that are |
-| caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays |
+| caption | the spoken line's text from the game's dialogue files | centred above the status panels, wrapped to most of the width, while the line plays; not where the game's own speaker screens show it (E11) |
 | identification frame | the player looks at a thing the game's database shows one for | the game's frame stretched round the thing, in its kind's colour, fading in and out; its description beside it, typed out, longer while the tricorder's fire is held |
 | hold bar | progress of a puzzle solved by holding | a blue bar below the centre |
 | crosshair | a weapon is out and no menu is open | four short white lines at the centre |
 | hit flash | the player is hurt | the view tinted red for a moment |
 | radar | playing | the game's own radar screen, top right: the full one with its frame and the chosen thing's name while the tricorder is in hand, else the plain one from above, with enemies only |
+| item taken | a thing is taken | the game's item screen at the left: its picture and "Picked up …", for two seconds |
+| objectives sign | a script gives an objective to show | the game's sign until the objectives are looked at, its words for two seconds |
+| speaker | someone speaks, as the dialog text setting says | the game's screens: the speaker's head top left, the words in their frame at the top, a part at a time if too long for it |
 
 **Entry and exit.**
 

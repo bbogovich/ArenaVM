@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.13
+spec_version: 0.10.15
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -403,6 +403,20 @@ the original program.
 
 ---
 
+### R-EF2-008 — The game's own screens tell what has happened
+
+**Requires:** R-GEN-003
+
+**Requirement.** The game tells the player on its own screens what was taken, that there are new objectives and who is speaking,
+and its options screen changes the radar's view.
+
+**Rationale.** The game has these screens and ArenaVM drew none of them (issue #60). Which screen shows what, and for how long,
+comes from the game's files and static reading of the original program; MENUS.md says which screens are not shown and why.
+
+**Verification.** Unit tests hold the timing, the settings and the words; captures of the levels show the screens.
+
+---
+
 ### R-EF-007 — Elite Force's player is equipped
 
 **Requires:** R-EF-003, R-EF-005
@@ -587,8 +601,8 @@ Elite Force's checks are its maps check and its walk check, which fails when few
 player footing. The app builder makes an app for `ef2`, `ef`, `alice` or `q3`.
 
 The gate runs `tools/test_check_boundaries.py`, `tools/test_check_names.py`, `tools/test_check.py` and
-`tools/test_build_bundle.py`; the other Python tests in `tools/` are not part of it. `tools/build_macos.py`,
-`package_windows.py` and the Windows setup are inherited from Looking Glass.
+`tools/test_build_bundle.py`; the other Python tests in `tools/` are not part of it. `package_windows.py` and the Windows setup are
+inherited from Looking Glass.
 
 Alice's checks are listed in `tools/alice_checks.py`: a quick headless set in the everyday gate, the slow and windowed
 ones in the `alice` stage, and the ones known to fail, which are not run but counted. `tools/alice_hashes.py` records
@@ -737,6 +751,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.15 | 2026-12-29 | New R-EF2-008: The game's own screens tell what has happened |
+| 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
 | 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
 | 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
@@ -772,6 +788,8 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.14 | 2026-12-29 | as built (#59): tools/build_macos.py is removed; build_bundle.py makes the apps |
+| 0.10.13 | 2026-12-29 | as built (#57): objectives, mission text, music, delayed script and slowed time follow the scripts |
 | 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
 | 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
 | 0.10.10 | 2026-12-29 | as built (#50): placed models are solid, break and are used, and turrets and cargo barrels are drawn |

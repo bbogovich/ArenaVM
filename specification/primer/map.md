@@ -13,7 +13,7 @@ A-GEN-005 | architecture | active | 0.4.2 r1 | HOME | Audio
 A-GEN-006 | architecture | active | 0.4.6 r1 | HOME | Shared game loop of the Quake III family
 A-GEN-007 | architecture | active | 0.3.2 r0 | HOME | Script world and characters
 A-GEN-008 | architecture | active | 0.3.2 r0 | HOME | Extractor
-A-GEN-009 | architecture | active | 0.6.0 r6 | HOME | Packaging and check tools
+A-GEN-009 | architecture | active | 0.10.14 r7 | HOME | Packaging and check tools
 M-ALICE-001 | model | active | 0.3.2 r0 | HOME | Alice's saves and preferences
 M-GEN-001 | model | active | 0.3.2 r0 | HOME | Saved game of the shared loop
 M-GEN-002 | model | active | 0.3.2 r0 | HOME | Settings and key bindings
@@ -35,6 +35,7 @@ R-EF2-004 | requirements | active | 0.7.0 r0 | HOME | A round player is held by 
 R-EF2-005 | requirements | active | 0.8.0 r0 | HOME | A death thread named too late still runs, once
 R-EF2-006 | requirements | active | 0.9.0 r0 | HOME | A character the player kept off its place goes there once they move
 R-EF2-007 | requirements | active | 0.10.7 r0 | HOME | The player's display shows the radar and marks what the player looks at
+R-EF2-008 | requirements | active | 0.10.15 r0 | HOME | The game's own screens tell what has happened
 R-GEN-001 | requirements | active | 0.4.5 r3 | HOME | Shared code names no game
 R-GEN-002 | requirements | active | 0.3.2 r1 | HOME | Elite Force II's rules are its own package
 R-GEN-003 | requirements | active | 0.4.5 r2 | HOME | Behaviour is unchanged by the separation
