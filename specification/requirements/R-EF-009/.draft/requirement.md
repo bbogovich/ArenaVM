@@ -24,5 +24,4 @@ C8: A character who joins the player's squad MUST follow the player until it lea
   something else.
 C9: A brush that can break MUST break when hits have taken its health or when it is set off by name, and
   MUST then set off its targets.
-C10: A train MUST go round the corners its path gives by itself, carrying whoever stands on it.
 V1: A level can't be finished, or its exit leads nowhere.
