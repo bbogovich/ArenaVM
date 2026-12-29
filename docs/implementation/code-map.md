@@ -39,6 +39,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::brain` | `src/arena/script/brain.rs` | Runs state machines: states, conditions, behaviours, firing (volleys from `Hold`, spread and hit box since `5940b9d`; `groupattack` since `574e002`); `PLAYER_IN_CALL_VOLUME`, `GotoLiftPosition`, `IN_THE_WAY`, `MoveFromConeOfFire` (since `be65fb2`, `bf08712`); `ARENAVM_TRACE_STATES`, `Brain::behavior_name` (since `37f91fa`); a new state ends the machine's walk (since `83c54d7`); `work_at_node` (`WORK_TIME`), `extend_patrol` (since `9c18211`); named flags, `OTHER_DIED`, the cone of fire (since `eaeb098`); `torsoAimAndFireWeapon`'s arguments (`VolleyArgs`, since `7a16948`); `Work`'s end (`NodeWork`, `WORK_TIME` removed, since `aa96a4e`); sight's field of view, range and recheck (`sees`, `in_view`, `line_clear`, since `2fc2c6c`) |
 | `arena::script::arsenal` | `src/arena/script/arsenal.rs` | Player weapons, the hands' clips (put away, raise, held and charged fire, reload), zoom stages and holstering (since `cda5733`), ammunition pools, clips, projectiles, tricorder view modes and scan, pickups (shields and secrets included), terminals (health, armour, ammunition); `useentity` (since `7f46d71`); `regenammo` (since `cb55b46`); `typeName`, `Arsenal::item_slot`, `work_puzzle` (since `6eead51`) |
 | `arena::script::fx` | `src/arena/script/fx.rs` | Sounds and effects from weapon, projectile and explosion definitions: `( ... )` blocks, emitters, sprites, beams, quads (view-mode screens), impact marks; numbered sound aliases; `event_sound`, one-shot loopsounds for projectiles and explosions (since `6eead51`) |
+| `arena::script::usables` | `src/arena/script/usables.rs` | Brush things that are there or not (`Classes::toggled`, the first Elite Force's `func_usable`, #48): `World::set_there` puts one there or away, a use turns it over; flag 1 starts it away, flag 8 keeps it (assumed) |
 | `arena::script::vehicle` | `src/arena/script/vehicle.rs` | A stationary vehicle (`useentity`): its view limits, weapon and `disableinventory` read from the model definition, the view clamped to them (since `7f46d71`), the model's turn for a view (`turned`, since `1380a29`) |
 | `arena::script::flare` | `src/arena/script/flare.rs` | Lens flares, from `global/lensflare1.txt` |
 | `arena::script::ground` | `src/arena/script/ground.rs` | A search over the ground, to plan a drive's way when the path nodes don't lead |
@@ -55,6 +56,11 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef2` | `src/games/ef2/mod.rs` | Elite Force II's profile and the few rules that are its own and not in its data |
 | `games::ef1` | `src/games/ef1/mod.rs` | Elite Force's profile, and how its data is told from other `IBSP` data |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
+| `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |
+| `games::ef1::icarus` | `src/games/ef1/icarus.rs` | Runs them: tasks, waits, signals, loops, conditions, variables; knows no level |
+| `games::ef1::level` | `src/games/ef1/level.rs` | What they and the map's targets do to the level (`Rules::level_scripts`) |
+| `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; counted until there are any |
+| `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
 | `games::ef1::start` | `src/games/ef1/start.rs` | Where a map opened from the list begins (`Rules::starts`): where its compiled opening scripts put the player after a cut scene begins, else the map's own starts; `games::with_room` passes over a start with no room |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
@@ -72,7 +78,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `main` | `src/main.rs` | Start-up order (a drive file's `@` path made absolute first, since `af83148`); Looking Glass's options and Alice modes, including `--validate-all` | — |
 | `background` | `src/background.rs` | `ARENAVM_BACKGROUND`: test runs in a window never put on screen (macOS); the one place that holds, hides or shows the pointer | — |
 | `assets` | `src/assets.rs` | Read-only `.pk3` mount; disc-layout discovery; a declared language folder's aliases | — |
-| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
+| `bsp` | `src/bsp.rs` | `FAKK` v42, `EF2!` v20 and `IBSP` v46 maps through one `Layout` table; an `IBSP` or `EF2!` model with an origin brush placed at its entity's `origin` as the map is read (#48); the skill a map is loaded for and which entities it leaves out (`Difficulty`) | by format |
 | `materials` | `src/materials.rs` | Shader scripts: stages, blends, waves, deforms (and how far they move a vertex), conditional blocks | by syntax |
 | `texture` | `src/texture.rs` | Material specs, image resolution and decoding, Alice's `.ftx` | — |
 | `dds` | `src/dds.rs` | DXT1/3/5 DirectDraw Surface textures, top mip only | — |
@@ -97,7 +103,7 @@ Looking Glass code used by both paths. "Game-aware" means it tests `games::activ
 | `ledge` | `src/ledge.rs` | Geometry-driven airborne catches. | yes (profile) |
 | `model_detail` | `src/model_detail.rs` | Source collapse maps, constrained by a conservative all-frame displacement bound. | — |
 | `movie` | `src/movie.rs` | Bounded RoQ video reader for the user's original movies. | — |
-| `setup` | `src/setup.rs` | The configured data folder and the writing of private settings files. | — |
+| `setup` | `src/setup.rs` | The configured data folder, the writing of private settings files, each game's set-up listing and the folder check behind the set-up window. | — |
 | `particles` (+ `particles/`) | `src/particles.rs` | Bounded declarative emitters from local TIKI definitions; light colours from images (`particles/light_style.rs`). | yes (rules) |
 | `rope` | `src/rope.rs` | Flexible presentation for the shared and controller-owned climbing ropes. | — |
 | `sky` | `src/sky.rs` | Portal viewpoints are data references, not executable map scripts. | — |
@@ -168,7 +174,7 @@ are from each module's own header comment.
 | `magma` (+ `magma/`) | Magma Man combat from supplied clip/cue data. |
 | `menu` (+ `menu/`) | Original archive menu art/layouts, with a small, explicit Rust action router. |
 | `movies` | Plays her movies and checks them (`--movie-check`); the RoQ reader is the shared `movie`. |
-| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. |
+| `npc` (+ `npc/`) | Placed, animated characters with bounded local reactions. Under `npc/`: `placement` (spawns from a map's entities), `loading` (a model's definition and clips), `model` (the posed mesh and its drawing), `puppet` (script-owned actors), `actor` (one placed character), `cast`, `cast_load`, `cast_save`, `cast_draw` (the running cast and its saves), `rigs` (what each kind of enemy asks of a model), `checks`; the other files serve one kind of enemy or its check. |
 | `pandemonium` (+ `pandemonium/`) | Reviewed Pandemonium traversal. |
 | `pandemonium_render` | Staged visual checks, separate from the normal-start movement proof. |
 | `pandemonium_route` | Live normal-start input route; authored cinematic transfers are counted explicitly. |
@@ -217,7 +223,7 @@ are from each module's own header comment.
 |---|---|
 | `build.rs` | Compiles the macOS Objective-C shim; Windows stack size |
 | `macos/shim/lg_platform.m` | Objective-C platform shim |
-| `macos/SetupHelper/` | Swift Setup app for Looking Glass's Alice app |
+| `macos/SetupHelper/` | The set-up window for every game (Swift) |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders and runs its stages ([testing](testing.md#the-gate)) |
 | `tools/alice_checks.py`, `tools/alice_hashes.py` | Alice's checks as the gate runs them, and the before-and-after comparison of the registry hashes ([testing](testing.md#alices-checks-and-the-alice-stage)) |

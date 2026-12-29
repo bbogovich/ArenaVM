@@ -33,7 +33,7 @@ Items: R-GEN-001, R-GEN-002, R-EF-001; A-GEN-001, A-EF2-001, A-EF-001.
 `Profile::rules` is a `&'static Rules`: plain data and function pointers, no trait and no
 registry. `Rules::NONE` declares nothing and the shared loop runs without the rule. Elite Force
 II declares `games::ef2::RULES`; Alice declares the two map facts, her drawing, collision, sounds and set-up;
-Elite Force declares its own keys, where its maps begin and, for drawing, what stands in them (`games::ef1::RULES`); the Quake 3 family declares
+Elite Force declares its own keys, where its maps begin, its level scripts and, for drawing, what stands in them (`games::ef1::RULES`); the Quake 3 family declares
 nothing but Elite Force II's default keys, which it already used.
 
 | Field | What it gives | With nothing declared |
@@ -60,6 +60,7 @@ nothing but Elite Force II's default keys, which it already used.
 | `drawing` | How the world is drawn differently ([rendering](../architecture/rendering.md#what-a-game-declares-for-drawing)) | `Drawing::NONE` |
 | `collision` | What its solids do differently ([collision](../architecture/collision-movement.md#what-a-game-declares-for-collision)) | `collision::Rules::NONE` |
 | `sounds` | What the mixer is told ([audio](../architecture/audio.md)) | `Sounds::NONE`: the script's soundtrack, no body sounds |
+| `level_scripts` | The game's own script machine: start, tick, save, restore and check ([compiled level scripts](compiled-level-scripts.md)). What goes off in the map is handed to it | The shared scripts and targets |
 | `setup_command` | The set-up commands a setup window drives, tried at start-up on the active game | No set-up commands |
 | `data_ready` | Whether the configured data folder is complete | Its `.pk3` files are enough |
 
@@ -81,8 +82,8 @@ script language, the shared model, menu and choice file formats define (command 
 
 Not settled: numbers and behaviour read from Elite Force II's game DLL (a switch's reach, a hurt
 trigger's interval, the actors' behaviour) still run in the shared loop. Which of them another game
-shares shows when a second game plays its levels: Elite Force has no level scripts running yet, so its maps
-don't show it. The Quake 3 family borrows Elite Force II's
+shares shows when a second game plays its levels: Elite Force's scripts run since issue #9, but its characters
+don't exist yet. The Quake 3 family borrows Elite Force II's
 default keys.
 
 ## Where the line was drawn
@@ -151,7 +152,7 @@ belongs on:
 |---|---|
 | Unit tests `the_player_has_the_games_own_figures` (`games/ef1/mod.rs`), `a_crouch_has_its_own_speed` (`movement.rs`), `flying_is_no_more_than_twice_the_run_unless_hurried` (`arena/viewer/player.rs`) | Pass |
 | `arenavm --data <discs> --arena-check` | Runs on the arena path (EF2 detected); `85 maps, 0 failed` |
-| `arenavm --data <BaseEF> --arena-walk-check` | Elite Force under its own profile; last line `92 of 104 maps: player stands and walks` |
+| `arenavm --data <BaseEF> --arena-walk-check` | Elite Force under its own profile; last line `104 of 104 maps: player stands and walks` |
 | Unit tests `elite_force_is_told_from_other_stock_format_data`, `elite_force_declares_only_its_own` (`src/games/mod.rs`) | Pass |
 | `arenavm --data <alice base> --validate-all` | Runs on the Alice path; last line `PASS:` |
 | `arenavm --data <discs> --arena-path-check "<map> x y z 1 0 jump 64"` | Jump height and distance from EF2's values |

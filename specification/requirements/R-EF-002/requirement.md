@@ -2,12 +2,12 @@
 id: R-EF-002
 title: Every Elite Force map gives the player footing
 status: active
-version: 0.10.1
-rev: 2
+version: 0.10.4
+rev: 3
 page: HOME
 slot: requirements
 order: 50
-hash: 6ddb746d5c2e
+hash: 94049c7da1c3
 source: [F-EF-1]
 requires: [R-EF-001]
 ---
