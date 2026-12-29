@@ -33,7 +33,7 @@ pub const RULES: Rules = Rules {
     dissolving: Some(dissolving),
     bleeding: Some(&BLEEDING),
     guard: Some(adapt::through_guard),
-    adaptive: Some(&adapt::ADAPTIVE), display: Some(&display::DISPLAY), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
+    adaptive: Some(&adapt::ADAPTIVE), display: Some(&display::DISPLAY), sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE,
     files: &names::FILES,
     screens: &names::SCREENS,
     classes: &names::CLASSES,

@@ -1,0 +1,20 @@
+# Elite Force's placed models stop the player, and break when shot (R-EF-003, TC-4 and TC-5):
+# ARENAVM_DRIVE=@scripts/drives/ef/breakables.drive with Elite Force's data and the map
+# _holodeck_highnoon. The first walk ends at a barrel; once it is shot, the second goes through where
+# it stood.
+wait 2
+tp 72 -520 172
+wait 1
+report
+go 72 -690
+report
+tp 72 -480 172
+face 72 -620 172
+weapon 1
+wait 1
+report
+fire 1
+wait 1
+report
+go 72 -690
+report

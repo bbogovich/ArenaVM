@@ -31,15 +31,19 @@ const QUIET: u32 = 2048;
 const REACH: f32 = 64.;
 const BREAKS: &str = "sound/weapons/explosions/cargoexplode.wav";
 
+/// A key, in whatever case the map has it.
+fn key<'a>(e: &'a Keys, name: &str) -> Option<&'a str> {
+    e.get(name).or_else(|| e.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).map(String::as_str)
+}
 fn number(e: &Keys, name: &str) -> f32 {
-    e.get(name).and_then(|v| v.trim().parse().ok()).unwrap_or(0.)
+    key(e, name).and_then(|v| v.trim().parse().ok()).unwrap_or(0.)
 }
 fn flags(e: &Keys) -> u32 {
     number(e, "spawnflags") as u32
 }
 /// Its box, which is this far each way where the map doesn't say.
 fn sized(e: &Keys, or: f32) -> (Vec3, Vec3) {
-    let corner = |key| e.get(key).and_then(|v| vector(v)).filter(|v| *v != Vec3::ZERO);
+    let corner = |name| key(e, name).and_then(vector).filter(|v| *v != Vec3::ZERO);
     (corner("mins").unwrap_or(Vec3::splat(-or)), corner("maxs").unwrap_or(Vec3::splat(or)))
 }
 fn some(n: f32) -> Option<f32> {
@@ -178,14 +182,14 @@ mod tests {
         more.iter().chain(&[("classname", class)]).map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
-    /// TC-9 (R-EF-003.C7): a map entity's flags say what stands in the way and what breaking does.
+    /// TC-5 (R-EF-003.C5): a map entity's flags say what stands in the way and what breaking does.
     #[test]
     fn flags_say_what_a_model_does() {
         let crate_ = |flags: &str, more: &[(&str, &str)]| fixture(&keys("misc_model_breakable", &[&[("spawnflags", flags)][..], more].concat()));
         assert_eq!(crate_("0", &[]), None, "scenery");
         let solid = crate_("1", &[("mins", "-8 -8 0"), ("maxs", "0 0 0")]).unwrap();
         assert_eq!((solid.solid, solid.min, solid.max, solid.changes()), (true, vec3(-8., -8., 0.), Vec3::splat(16.), false));
-        let breaks = crate_("5", &[("health", "40"), ("splashdamage", "10"), ("splashradius", "64")]).unwrap();
+        let breaks = crate_("5", &[("health", "40"), ("splashDamage", "10"), ("splashRadius", "64")]).unwrap();
         assert_eq!((breaks.health, breaks.stays_solid, breaks.goes, breaks.blast), (Some(40.), true, false, Some((10., 64.))));
         let quiet = crate_("2057", &[("health", "40"), ("splashdamage", "10"), ("splashradius", "64")]).unwrap();
         assert_eq!((quiet.goes, quiet.blast, quiet.sound), (true, None, None));
@@ -198,7 +202,7 @@ mod tests {
         assert_eq!(fixture(&keys("misc_model", &[])), None);
     }
 
-    /// TC-9 (R-EF-003.C7): a changed model's file is named after the whole one's.
+    /// TC-5 (R-EF-003.C5): a changed model's file is named after the whole one's.
     #[test]
     fn versions_are_named_after_the_whole_model() {
         let of = |flags: &str| versions(&keys("misc_model_breakable", &[("spawnflags", flags), ("health", "5"), ("targetname", "it")]), "models/a/Lamp.md3");
@@ -207,7 +211,7 @@ mod tests {
         assert_eq!(of("9"), []);
     }
 
-    /// TC-12 (R-EF-003.C9): a barrel and a turret name no model, and have theirs all the same.
+    /// TC-8 (R-EF-003.C7): a barrel and a turret name no model, and have theirs all the same.
     #[test]
     fn what_names_no_model_has_one() {
         let of = |class, flags| models(&keys(class, &[("spawnflags", flags)]), 4);

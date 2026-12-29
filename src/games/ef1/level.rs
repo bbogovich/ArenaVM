@@ -922,7 +922,7 @@ mod tests {
         assert_eq!(play.world.next_level.as_deref(), Some("borg1$lift"));
     }
 
-    /// TC-10, TC-11 (R-EF-003.C7, C8): harm to a placed model, its end and its use each start their
+    /// TC-6, TC-7 (R-EF-003.C5, C6): harm to a placed model, its end and its use each start their
     /// script and set off what they name, once; saved before the scripts have looked, it still does.
     #[test]
     fn what_breaks_sets_off_its_targets_and_scripts() {

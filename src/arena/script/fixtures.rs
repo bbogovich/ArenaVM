@@ -197,7 +197,7 @@ mod tests {
         (solid.sweep(from, to, Vec3::splat(4.)).fraction, solid.shot_sweep(from, to, Vec3::ZERO).fraction)
     }
 
-    /// TC-8 (R-EF-003.C6): a placed model with a box stops the player and shots.
+    /// TC-4 (R-EF-003.C4): a placed model with a box stops the player and shots.
     #[test]
     fn its_box_stops_the_player_and_shots() {
         let (body, shot) = reach(&world(&[("rock", "it", AT)]));
@@ -210,7 +210,7 @@ mod tests {
         assert_eq!((far, who), (84., Some(id(&web, "it"))));
     }
 
-    /// TC-9 (R-EF-003.C7): broken, it shows its broken version, once, and lets the player by.
+    /// TC-5 (R-EF-003.C5): broken, it shows its broken version, once, and lets the player by.
     #[test]
     fn a_broken_one_shows_its_broken_version() {
         let mut w = world(&[("vase", "it", AT), ("post", "post", "0 0 0")]);
@@ -226,7 +226,7 @@ mod tests {
         assert!(w.ents[post].solid && w.ents[post].version == Version::Broken);
     }
 
-    /// TC-9 (R-EF-003.C7): one with no broken version goes, with its blast.
+    /// TC-5 (R-EF-003.C5): one with no broken version goes, with its blast.
     #[test]
     fn one_that_goes_takes_its_neighbours_with_it() {
         let mut w = world(&[("bomb", "it", AT), ("vase", "near", "260 200 100"), ("vase", "far", "900 200 100")]);
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(ids.map(|i| w.ents[i].version), [Version::Broken, Version::Broken, Version::Whole]);
     }
 
-    /// TC-10 (R-EF-003.C7): using one breaks it or changes it, as the game says, and not once broken.
+    /// TC-6 (R-EF-003.C5): using one breaks it or changes it, as the game says, and not once broken.
     #[test]
     fn using_one_breaks_or_changes_it() {
         let mut w = world(&[("vase", "it", AT), ("lamp", "lamp", "0 0 0"), ("lamp", "next", "0 90 0")]);
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(w.fixture_at_hand(vec3(-90., 0., 0.), Vec3::X, 64.), None);
     }
 
-    /// TC-11 (R-EF-003.C8): a saved game keeps what is broken and what is changed.
+    /// TC-7 (R-EF-003.C6): a saved game keeps what is broken and what is changed.
     #[test]
     fn a_saved_game_keeps_what_is_broken() {
         let level = || world(&[("vase", "it", AT), ("lamp", "lamp", "0 0 0"), ("vase", "whole", "0 90 0")]);
