@@ -991,7 +991,10 @@ mod tests {
     }
     fn folder(name: &str, scripts: &[(&str, Vec<made::Block>)], texts: &[(&str, &str)]) -> Assets {
         use std::io::Write;
-        let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}", std::process::id()));
+        // Tests run side by side, and two may use the same name.
+        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let nth = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("arenavm-level-{name}-{}-{nth}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut pack = zip::ZipWriter::new(std::fs::File::create(dir.join("pak0.pk3")).unwrap());
         let mut line = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
