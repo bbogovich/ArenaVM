@@ -1,4 +1,4 @@
-//! TC-15 (R-EF-004.C21): a film is decoded whole, and one that is damaged is refused.
+//! TC-14 (R-EF-004.C21): a film is decoded whole, and one that is damaged is refused.
 use super::{made, Film};
 
 #[test]

@@ -131,12 +131,15 @@ impl Showing {
 mod tests {
     use super::*;
     use crate::bink::made;
+    use rodio::Source;
 
-    /// TC-15 (R-EF-004.C21): the picture is the one for the time, and the last one is the end.
+    /// TC-14 (R-EF-004.C21): the picture is the one for the time, and the last one is the end.
     #[test]
     fn pictures_go_by_the_time() {
         let mut film = Pictures::open(made::film(30)).unwrap();
-        assert!(film.sound().unwrap().is_some());
+        let sound = film.sound().unwrap().unwrap();
+        assert_eq!((sound.channels(), sound.sample_rate()), (2, 44100));
+        assert!((sound.total_duration().unwrap().as_secs_f64() - 2.).abs() < 1e-4);
         for (seconds, picture) in [(0., 1), (0.05, 1), (0.07, 2), (1., 16), (0.5, 16), (1.99, 30)] {
             assert!(film.seek(seconds).unwrap());
             assert_eq!(film.decoded(), picture, "{seconds}");
@@ -144,7 +147,7 @@ mod tests {
         assert!(!film.seek(2.01).unwrap());
     }
 
-    /// TC-15: what is no film is an error, not a stop.
+    /// TC-14: what is no film is an error, not a stop.
     #[test]
     fn what_is_no_film_is_refused() {
         for data in [&b""[..], b"BIK", b"BIKi", b"RIFF and more that is no film at all"] {

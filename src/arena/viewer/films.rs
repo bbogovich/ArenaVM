@@ -137,7 +137,7 @@ mod tests {
         }
     }
 
-    /// TC-15 (R-EF-004.C22): the fades are a second each, before the film's pictures move and
+    /// TC-14 (R-EF-004.C22): the fades are a second each, before the film's pictures move and
     /// after they have, and take nothing of it away.
     #[test]
     fn a_film_fades_on_its_first_and_last_picture() {
@@ -149,7 +149,7 @@ mod tests {
         assert!(lights.last().is_some_and(|&light| light < 0.1));
     }
 
-    /// TC-15 (R-EF-004.C23): not in its first moments, so that a key pressed before it is no skip.
+    /// TC-14 (R-EF-004.C23): not in its first moments, so that a key pressed before it is no skip.
     #[test]
     fn a_film_is_skipped_only_after_a_moment() {
         let mut course = Course::new([true, false]);

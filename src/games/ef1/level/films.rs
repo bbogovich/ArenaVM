@@ -1,4 +1,4 @@
-//! A level script shows a film (TC-15, R-EF-004.C21 to C23).
+//! A level script shows a film (TC-14, R-EF-004.C21 to C23).
 use super::tests::{Play, RUNNER, START};
 use crate::games::ef1::ibi::made::{number, say, wait, Block};
 
