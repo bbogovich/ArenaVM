@@ -242,7 +242,7 @@ impl Cast {
         for name in &state.worn {
             self.hang(assets, &mut assembly, &at, name, state);
         }
-        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), clips, made: Rc::default() }
+        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), held: None, clips, made: Rc::default() }
     }
     fn attached(&mut self, assembly: &mut Assembly, on: usize, tag: &str, part: Part, kind: &str) -> Option<usize> {
         match assembly.attach(on, tag, part) {

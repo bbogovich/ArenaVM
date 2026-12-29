@@ -153,7 +153,7 @@ impl World {
         let script_object = self.ents[target].is_script_object();
         let Some(mut actor) = self.ents[target].actor.take() else {
             self.bleed(target, amount, 0., from, means, point);
-            crate::arena::script::figures::hurt(self, target, amount);
+            crate::arena::script::fighters::harm(self, target, amount, from, means);
             if self.hurt_fixture(target, amount, from) {
                 return;
             }
@@ -251,7 +251,7 @@ impl World {
 
     /// For drives: the nearest live enemy within `reach` with a clear line from `eye`, but for `spared` ones.
     pub fn foe_in_sight(&self, solid: Option<&Solid>, eye: Vec3, reach: f32, spared: &[usize]) -> Option<usize> {
-        let foe = |id: usize, e: &Ent| e.solid && !spared.contains(&id) && e.actor.as_ref().is_some_and(|a| a.ai);
+        let foe = |id: usize, e: &Ent| e.solid && !spared.contains(&id) && (e.actor.as_ref().is_some_and(|a| a.ai) || super::super::fighters::against_player(self, id));
         self.in_sight(solid, eye, reach, foe).map(|(id, _)| id)
     }
 
@@ -263,6 +263,7 @@ impl World {
             .filter(|(id, e)| !e.removed && !e.hidden && wanted(*id, e))
             .filter_map(|(id, e)| match &e.actor {
                 Some(a) if a.actor_type == "enemy" && a.health > 0. && !a.invulnerable => Some((id, e.origin + Vec3::Z * 48.)),
+                None if super::super::fighters::against_player(self, id) => super::super::figures::target(e).map(|(min, max)| (id, (min + max) * 0.5)),
                 None if !e.on_damage.is_empty() || e.triggers_on_death() => self.damage_bounds_of(e).map(|(min, max)| (id, (min + max) * 0.5)),
                 _ => None,
             })

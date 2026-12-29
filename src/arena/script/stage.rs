@@ -14,8 +14,12 @@ pub struct Stage {
     pub pressed: bool,
     /// What the machine counts the hits on, and how hard each was (`Ent::count_hits`).
     pub struck: Vec<(usize, f32)>,
-    /// The fixtures harmed since then, and whether that broke each.
+    /// The fixtures and characters harmed since then, and whether that broke or killed each.
     pub harmed: Vec<(usize, bool)>,
+    /// What else has come to characters that a script may be waiting for (`fighters`).
+    pub told: Vec<(usize, super::fighters::Told)>,
+    /// How often each of the player's weapons has hit those who adapt to them.
+    pub adapted: std::collections::BTreeMap<String, u32>,
 }
 
 /// The key of a trigger's facing, as three numbers.
