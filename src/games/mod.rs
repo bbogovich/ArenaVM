@@ -398,7 +398,8 @@ pub struct Profile {
     /// has no such states or clips.
     pub grabs_ledges: bool,
     /// Whether a surface shows only the side its material's `cull` says, as the original draws it:
-    /// m8l1a's scene films Korban from behind a wall console. Not tried with Alice's data.
+    /// m8l1a's scene films Korban from behind a wall console, stasis3's last one the Etherian from
+    /// behind a curved trim. Not tried with Alice's data.
     pub one_sided: bool,
     /// Falling damage: landing speeds and what each costs, hardest first. Empty means none here.
     pub hard_landing: &'static [(f32, f32)],
