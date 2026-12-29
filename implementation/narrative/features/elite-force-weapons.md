@@ -22,7 +22,7 @@ that declares none keeps the shared behaviour, untouched.
 | `fire` | The trigger is held on one way of firing | `weapons::fire`: cost, rate, sounds, then the shared `arsenal::shoot` |
 | `tick` | Each frame that isn't paused | `weapons::tick`: pick-ups and stations (`items::tick`), the weapon coming out, power coming back |
 | `command` | One of its own commands was pressed | `weapons::command`: weapon by number, next, previous |
-| `fired` | An entity is set off | `items::fired`: `target_give` and items that wait |
+| `fired` | An entity is set off | `items::fired`: `target_give` and items that wait. What goes off reaches it through the [level scripts](compiled-level-scripts.md) |
 | `hand`, `hold` | The weapon held changed; each frame | `hand::assemble`, `hand::hold` |
 | `display` | The display is drawn | `display::pictures`, on a page 640 by 480 |
 
