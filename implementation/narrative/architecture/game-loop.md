@@ -295,7 +295,7 @@ list for its frames and ends with no level loaded (since issue #6).
 | `Level`, `Level::arrival`, `load_level`, `start`, `apply_collision`, `dress_new_bodies` | `viewer/level.rs` | Per-map state; where the player arrived; the camera at arrival; `apply_collision` also runs before `acting::tick` when anything moved (since `c8c725d`); `dress_new_bodies` builds characters and (since `09d4e3d`) models made in play |
 | `night_vision_at` | `viewer/checks.rs`, `viewer/step.rs` | `ARENAVM_NIGHTVISION`: the time of play at which night vision is switched on, once (since `7d1539a`) |
 | `Camera` | `viewer.rs` | Position, yaw, pitch |
-| `crate::render::save_capture` | `src/render.rs` | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
+| `crate::render::save_capture` | `src/render/checks.rs` | Writes a capture; the loop calls it every `ARENAVM_CAPTURE_EVERY` frames as `<stem>-<frame, six digits>.png` |
 | `Carry` | `viewer/level.rs` | What travels between levels; `secrets` since `1bedc2a` |
 | `Subtitles`, `PlayerVoice` | `viewer/hud.rs`, `viewer/player.rs` | Spoken lines as text; the player's own pain and landing sounds |
 | `write_save`, `capture`, `load_save`, `restore`, `save_screen`, `save_rows`, `delete_save` | `viewer/saves.rs` | Saves glue; `write_save` writes the kept levels and flags, `capture` makes a `Save` (since `c0ccc52`) |
