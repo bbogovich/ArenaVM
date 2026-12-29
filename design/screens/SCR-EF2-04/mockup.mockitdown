@@ -5,6 +5,16 @@ VStack(spacing: 14) {
     Spacer()
     VStack { Image(systemName: "dot.radiowaves.left.and.right"); Text("Resonance beacon") }.id("E8")
   }
+  HStack {
+    VStack { Image(systemName: "person.crop.square"); Text("speaker") }
+    Text("Spoken words, a part at a time").padding(8).border(.orange)
+  }
+  .id("E11")
+  HStack {
+    HStack { Image(systemName: "shield"); Text("Picked up 10 Shielding") }.id("E9")
+    Spacer()
+    HStack { Image(systemName: "list.bullet.clipboard"); Text("Objectives updated") }.id("E10")
+  }
   Card("Objectives") {
     VStack(alignment: .leading, spacing: 6) {
       Text("[done] An objective").foregroundStyle(.green)
