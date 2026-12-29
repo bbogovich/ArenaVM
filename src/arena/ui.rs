@@ -740,6 +740,11 @@ impl Ui {
                 || self.rows.nothing_to_delete() && c.get(1).is_some_and(|name| name.eq_ignore_ascii_case(saves.delete))
         })
     }
+    /// A screen of the heads-up display is never pushed, so its moving widgets count from here:
+    /// the first time it is asked for.
+    pub(super) fn start_moves(&mut self, name: &str) {
+        self.opened.entry(name.to_owned()).or_insert_with(clock);
+    }
     pub fn push(&mut self, assets: &mut Assets, name: &str) -> bool {
         match self.menu(assets, name) {
             Some(menu) => {
@@ -1841,6 +1846,17 @@ mod tests {
         assert!(!ui.open());
         ui.run(&mut assets, "map ent-training1", &mut out);
         assert_eq!(out, [vec!["map".to_owned(), "ent-training1".to_owned()]]);
+    }
+
+    #[test]
+    fn a_moving_hud_counts_from_when_it_first_went_up() {
+        let mut ui = Ui::default();
+        ui.start_moves("targetedhud");
+        let first = ui.opened["targetedhud"];
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        ui.start_moves("targetedhud");
+        assert_eq!(ui.opened["targetedhud"], first);
+        assert!(clock() > first);
     }
 
     #[test]

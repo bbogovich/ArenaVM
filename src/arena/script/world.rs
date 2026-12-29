@@ -1463,6 +1463,9 @@ impl World {
             Some(_) => {}
             None => self.arsenal.cycle(by),
         }
+        if !self.arsenal.weapons.is_empty() && !self.arsenal.locked {
+            self.notices.bar = Some((self.time, true));
+        }
     }
     /// Get out of the vehicle the player is in: its weapon is put back and the one held before
     /// taken up again.

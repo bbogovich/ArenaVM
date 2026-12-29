@@ -30,6 +30,8 @@ pub struct Screens {
     /// another of the same level.
     pub levels: &'static str,
     pub within_level: &'static str,
+    /// The warning that someone is taking aim at the player.
+    pub targeted: &'static str,
 }
 
 /// Whether two maps are of one level, in a list of `level <name>` lines, each with its
@@ -70,6 +72,10 @@ pub struct State {
     pub objective_sign: bool,
     /// Their words are wanted: from when they are first seen, `None` until then.
     pub objective_words: Option<Option<f32>>,
+    /// When the player last changed weapon, while the selection bar shows it, and whether the
+    /// change is still to be heard; and the bar's list of weapons, once read.
+    pub bar: Option<(f32, bool)>,
+    pub bar_list: Option<std::rc::Rc<Vec<super::weapon_bar::Group>>>,
 }
 
 impl State {

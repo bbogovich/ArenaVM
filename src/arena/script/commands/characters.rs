@@ -74,6 +74,13 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
             }
             done
         }
+        // Puts the warning that it takes aim up, or takes it down (gamex86.dll `0x1010116b`).
+        "setenemytargeted" => {
+            if let Some(brain) = world.ents[id].actor.as_mut().and_then(|a| a.brain.as_mut()) {
+                brain.marked = Some(float(a) != 0.);
+            }
+            done
+        }
         "maxhealth" | "maxbosshealth" | "updatebosshealth" => {
             if let Some(actor) = &mut world.ents[id].actor {
                 match name {
