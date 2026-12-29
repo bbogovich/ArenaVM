@@ -259,6 +259,9 @@ impl Game {
         }
         // Whoever comes to one door of a team comes to all of it.
         let approached: Vec<String> = self.level.movers.doors.iter().filter(|d| d.team.is_some() && (near(listener, d.min, d.max, 96.) || self.level.world.walker_near(d.min, d.max))).filter_map(|d| d.team.clone()).collect();
+        let reach = listener + self.camera.forward() * 96.;
+        let doors = &self.level.movers.doors;
+        let faced = if using { self.level.movers.faced_with(&doors.iter().map(|d| d.shape().touches(listener, reach, Vec3::ZERO)).collect::<Vec<_>>()) } else { vec![false; doors.len()] };
         for (slot, door) in self.level.movers.doors.iter_mut().enumerate() {
             if let Some(e) = self.level.world.door(door.model) {
                 if e.removed {
@@ -269,13 +272,11 @@ impl Game {
             }
             let center = (door.min + door.max) * 0.5;
             let close = near(listener, door.min, door.max, 96.) || self.level.world.walker_near(door.min, door.max) || door.team.as_ref().is_some_and(|t| approached.contains(t));
-            if using && close {
-                if let Some(noise) = &door.noise {
+            if using && (close || faced[slot]) {
+                if let Some(noise) = door.noise.as_ref().filter(|_| close) {
                     self.audio.world_effect_at(noise, center);
                 }
-                let reach = listener + self.camera.forward() * 96.;
-                let faced = door.shape().touches(listener, reach, Vec3::ZERO);
-                if door.used(faced) == crate::arena::movers::Used::Shut && door.noise.is_none() {
+                if door.used(faced[slot]) == crate::arena::movers::Used::Shut && door.noise.is_none() {
                     if let Some(sound) = crate::games::active().rules.door_shut_sound {
                         self.audio.world_effect_at(sound, center);
                     }
