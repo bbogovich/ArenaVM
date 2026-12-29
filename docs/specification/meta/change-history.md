@@ -12,6 +12,9 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.17 | 2026-12-29 | `HOME` | Elite Force's scripts wait for the animations they ask for |
+| 0.11.16 | 2026-12-29 | `HOME` | Elite Force's enemies fight from cover, come from different sides and follow a leader |
+| 0.11.15 | 2026-12-29 | `HOME` | Elite Force has the fourth skill, EASY FOR CADETS, with a health limit of 200 (#78) |
 | 0.11.14 | 2026-12-29 | `HOME` | Elite Force: what scripts ask of characters: look, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | `HOME` | Elite Force: the game's own main menu and settings screens (#97) |
 | 0.11.12 | 2026-12-29 | `HOME` | Elite Force's enemies fight by the skill the player chose (#81) |

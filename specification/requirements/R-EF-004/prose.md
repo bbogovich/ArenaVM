@@ -77,6 +77,12 @@ a bob takes 4 s and is 32 units; a turning brush does 100 degrees a second; a sw
 brush. Assumed: a train waits, without harm, for one in its way; a bobbing brush harms by its `dmg` and goes on; turning and swinging
 ones harm nobody. `dn4`'s one platform is named, and nothing in the map or its scripts names it, so it stays down, out of sight below the floor.
 
+As built (#104), what a script waits for when it sets an animation is what the game's library counts, read there and not seen in the
+game: the clip once through, also one that goes round; a hold set after it in place of the clip, one below 0 until something else is
+played; and nothing for a clip the model lacks. Only a task waited for holds a script up, never the setting itself. Assumed: a hold
+of 0 is over at once; a character without its model is waited for a second at most. A script that goes round without ever waiting
+still stops after 256 commands a tick, and its commands are no longer written down one by one until it waits again.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
@@ -85,3 +91,4 @@ another distance than its model's size asks, or a lift leaves behind whoever sta
 lift goes on into a living one.
 It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
 It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
+It fails when a script goes on before the animation it waits for is over, or waits for ever for one that can't end.
