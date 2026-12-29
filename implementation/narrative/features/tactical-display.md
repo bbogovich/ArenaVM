@@ -10,8 +10,8 @@ training levels tell the player about both.
   ground, fan of view, frame, the name of the thing looked at. Otherwise the plain one, seen from above, with only the kinds
   that show there (`ShowInSimpleMode`: enemies).
 - **Blips.** Things whose kind has `ShowInRadar`, in the kind's colour, up to 1200 units away, fading with height; living
-  characters by their model's archetype, placed things by their own or their definition's (a wall terminal's). A thing a script gave the `missionobjective` command shows as an objective at any
-  distance: a gold ring, or an arrow beyond the radar.
+  characters by their model's archetype, placed things by their own or their definition's (a wall terminal's).
+  A thing a script gave the `missionobjective` command shows as an objective at any distance: a gold ring, or an arrow beyond the radar.
 - **Frame.** The first thing with an archetype along the view, before a wall, within 1200 units: always for kinds with
   `AlwaysShowReticle`, for the others with a scanner in hand. With a scanner its description is typed out beside it; holding
   fire tells more.
@@ -42,10 +42,11 @@ Before, `missionobjective`, `radardescription` and `ui_radarmode` did nothing, a
 
 ## Why
 
-- **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning. The camera
-  stands twice the file's `range` from the radar's middle, a blip at the radar's reach is `groundmodelboundingsize` from it,
+- **From static reading of the original**: the distances and times, the plain radar without a tricorder, the default way of turning.
+  The camera stands twice the file's `range` from the radar's middle, a blip at the radar's reach is `groundmodelboundingsize` from it,
   and the models are drawn at their own size.
 - **Assumed**: the words are white; a character's frame is a box 32 units wide and 80 high; the dead aren't on the radar.
+- **Cost**: 0.2 ms a frame in `secret1` with the tricorder in hand (median frame 9.7 ms, as before; two runs of 1300 frames each).
 
 ## How to test
 
