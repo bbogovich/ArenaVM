@@ -1,4 +1,5 @@
 //! Loading a level and changing to another, and what is true of the one being played.
+use super::newgame::SKILL;
 use super::saves::{capture, return_to, write_save};
 use super::{Camera, Game};
 use crate::arena::movers::Movers;
@@ -16,8 +17,11 @@ pub(super) fn arrival_camera(level: &Level) -> Camera {
     Camera { position, yaw, pitch: 0. }
 }
 
-fn load(assets: &mut Assets, name: &str) -> Result<Scene> {
-    Scene::load(assets, name).with_context(|| format!("Loading map {name}"))
+/// The map as played on this skill, in a game that asks for one.
+fn load(assets: &mut Assets, name: &str, skill: f32) -> Result<Scene> {
+    let asked = crate::games::active().rules.new_game.is_some();
+    let difficulty = if asked { crate::bsp::Difficulty::for_skill(skill) } else { Default::default() };
+    Scene::load_for(assets, name, difficulty).with_context(|| format!("Loading map {name}"))
 }
 
 /// What is true of the map being played, replaced whole on a level change.
@@ -87,10 +91,10 @@ pub(super) fn seed_random(level: &mut Level) {
 }
 
 /// Load a level for the player to arrive in. `name` may end in `$spot`, the player start to
-/// arrive at.
-pub(super) fn load_level(assets: &mut Assets, name: &str) -> Result<Level> {
+/// arrive at. `skill` counts in a game that asks for one.
+pub(super) fn load_level(assets: &mut Assets, name: &str, skill: f32) -> Result<Level> {
     let (name, spot) = name.split_once('$').unwrap_or((name, ""));
-    let scene = load(assets, name)?;
+    let scene = load(assets, name, skill)?;
     let mut movers = Movers::load(&scene.map)?;
     if let Some(scripts) = crate::games::active().rules.level_scripts {
         (scripts.movers)(&scene.map, &mut movers, assets);
@@ -178,7 +182,7 @@ impl Game {
             let held = self.travel.carry.take();
             let spot = std::mem::take(&mut self.travel.arrive_at);
             show_loading(&mut self.ui, &mut self.assets, &self.maps[self.index]).await;
-            self.level = load_level(&mut self.assets, &if spot.is_empty() { self.maps[self.index].clone() } else { format!("{}${spot}", self.maps[self.index]) })?;
+            self.level = load_level(&mut self.assets, &if spot.is_empty() { self.maps[self.index].clone() } else { format!("{}${spot}", self.maps[self.index]) }, self.ui.settings.number(SKILL))?;
             if let Some(save) = self.travel.kept.remove(&self.maps[self.index]) {
                 return_to(&mut self.level, &mut self.assets, &save, &mut self.camera);
                 println!("Back to {} as it was left", self.maps[self.index]);

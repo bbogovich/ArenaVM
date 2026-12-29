@@ -127,9 +127,6 @@ pub fn fired(world: &mut World, id: usize) -> bool {
 const SCAVENGER_AMMO: [i32; 3] = [40, 30, 20];
 /// What a crystal gives whose place on the map doesn't say.
 const CRYSTAL: i32 = 75;
-fn skill(world: &World) -> usize {
-    (world.skill as usize).min(2)
-}
 
 /// Give the player an item, if it does them any good.
 fn take(world: &mut World, tables: &Tables, id: usize, item: &Item) -> bool {
@@ -138,7 +135,7 @@ fn take(world: &mut World, tables: &Tables, id: usize, item: &Item) -> bool {
         Kind::Weapon(name) => {
             let Some(def) = tables.weapons.iter().find(|d| d.name == *name) else { return false };
             let new = give(world, tables, def);
-            let amount = if name == "scavenger_rifle" { SCAVENGER_AMMO[skill(world)] } else { placed.unwrap_or(if item.count > 0 { item.count } else { 50 }) };
+            let amount = if name == "scavenger_rifle" { SCAVENGER_AMMO[super::skill::of(world)] } else { placed.unwrap_or(if item.count > 0 { item.count } else { 50 }) };
             let added = def.ammo > 0 && add_ammo(world, tables, def.ammo, amount) > 0;
             // A new weapon comes out, unless the player is firing or it is a tool (assumed).
             if new && world.arms.pulled.is_none() && world.arsenal.weapons.iter().any(|w| w.name == *name && !w.tool) {
@@ -262,7 +259,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
             let (min, max) = bounds(e);
             let at = e.origin;
             if station == Station::Crystal {
-                let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, skill(world))), |n| n as i32);
+                let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, super::skill::of(world))), |n| n as i32);
                 if left > 0 && touching(feet, at, min, max) {
                     let got = add_ammo(world, tables, 2, left);
                     if got > 0 {
@@ -307,7 +304,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
 fn switch(world: &mut World, tables: &Tables, id: usize, station: Station) {
     let e = &world.ents[id];
     let at = e.origin;
-    let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, skill(world))), |n| n as i32);
+    let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, super::skill::of(world))), |n| n as i32);
     if number(e, NEXT).is_some() {
         world.ents[id].vars.remove(NEXT);
         return;

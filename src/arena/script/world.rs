@@ -737,6 +737,9 @@ impl World {
             lights: super::lights::Lights::new(&map.light_groups.names),
             ..Default::default()
         };
+        if rules.new_game.is_some() {
+            world.skill = map.difficulty.skill();
+        }
         for (index, e) in map.entities.iter().enumerate() {
             world.add_map_entity(map, index, e);
         }
@@ -797,10 +800,13 @@ impl World {
             fov: 75.,
             ..Default::default()
         };
+        let out = !map.difficulty.allows(flag("spawnflags").unwrap_or(0.) as u32);
         if let Some(fixture) = self.rules.fixtures.and_then(|fixture| fixture(e)) {
             ent.fit(fixture);
-            ent.removed = !map.difficulty.allows(flag("spawnflags").unwrap_or(0.) as u32);
+            ent.removed = out;
         }
+        // In a game whose skill is asked for, whatever its flags leave out isn't there.
+        ent.removed |= out && self.rules.new_game.is_some();
         self.add(ent);
     }
     pub(super) fn add(&mut self, mut ent: Ent) -> usize {

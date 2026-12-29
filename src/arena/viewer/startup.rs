@@ -1,7 +1,8 @@
 //! Start-up: the map or saved game asked for, or the main menu's choice, and its level loaded.
 use super::checks::{Checks, Presses};
 use super::level::{arrival_camera, load_level, show_loading};
-use super::menus::{choose_map, main_menu, MenuChoice, MAIN_MENU};
+use super::menus::{main_menu, MenuChoice, MAIN_MENU};
+use super::newgame::{choose_start, keep_skill, SKILL};
 use super::saves::{load_save, restore};
 use super::{Camera, Game, Hands, Screen, Sounds, Stance, Travel};
 use crate::arena::Args;
@@ -61,7 +62,7 @@ impl Game {
             Some(index) => index,
             None => match opening(args.frames, ui.menu(&mut assets, MAIN_MENU).is_some()) {
                 Opening::FirstMap => 0,
-                Opening::ListFor(frames) => match choose_map(&maps, 0, Some((frames, args.capture.as_deref()))).await {
+                Opening::ListFor(frames) => match choose_start(&mut assets, &mut ui.settings, &maps, Some((frames, args.capture.as_deref()))).await {
                     Some(index) => index,
                     None => return Ok(None),
                 },
@@ -77,7 +78,14 @@ impl Game {
         };
         show_loading(&mut ui, &mut assets, &maps[index]).await;
         let name = if arrive_at.is_empty() { maps[index].clone() } else { format!("{}${arrive_at}", maps[index]) };
-        let mut level = load_level(&mut assets, &name)?;
+        // `ARENAVM_SKILL=0` to `2` plays this run on that skill and keeps nothing, for checks.
+        if let Ok(skill) = std::env::var("ARENAVM_SKILL") {
+            ui.settings.passing.insert(SKILL.into(), skill.trim().to_owned());
+        }
+        if let Some(save) = &start_save {
+            keep_skill(&mut ui.settings, save);
+        }
+        let mut level = load_level(&mut assets, &name, ui.settings.number(SKILL))?;
         audio.load(&mut assets, &maps[index], &level.scene.map);
         let mut camera = arrival_camera(&level);
         let mut flying = level.player.is_none() || args.fly;
