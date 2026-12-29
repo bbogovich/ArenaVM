@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.2
+spec_version: 0.11.3
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -474,6 +474,26 @@ game's program. That the seeking shot's sideways step is taken level is assumed.
 
 ---
 
+### R-EF2-009 — A climber isn't held by a curved wall
+
+**Requires:** R-GEN-003
+
+**Requirement.** Whoever looks down a ladder and pushes gets down it, and up it likewise.
+
+**Rationale.** The movement keeps a list of the faces a move has met, and leaves out one that repeats a face already on
+it. Two neighbouring faces of a curve can agree to within half a degree: the second was taken for a repeat, though the
+move still went into it, and the body stopped. As the next move began at the same place with the same push, it stopped
+for good. The ladder down in `ent-training1` held about one player in six this way (issue #85), depending on where within a
+unit or so they took hold.
+
+**Example.** On that ladder a player pushing straight at the wall used to be able to hang at some thirty places; pushing another
+way freed them.
+
+**Verification.** A unit test climbs down a curved wall from many heights at several frame rates; the stretch of the
+training level is played over and over; the recorded routes with ladders and Alice's checks still pass.
+
+---
+
 ### R-EF-008 — Elite Force's enemies fight
 
 **Requires:** R-EF-006, R-EF-007
@@ -817,6 +837,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
@@ -862,6 +883,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | as built (#86): an Elite Force door or lift goes by its model's bounds a unit wider each way, not its solid brushes, the other way if the lip is longer, and takes the player on it with it |
 | 0.11.0 | 2026-12-29 | as built (#66): turrets aim and fire as R-EF-010 says; New R-EF-010: Elite Force's turrets aim and fire |
 | 0.10.21 | 2026-12-29 | as built (#84): a scene shown by a script's camera can be skipped; it is run fast and unheard until the camera is given back |

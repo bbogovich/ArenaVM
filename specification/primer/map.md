@@ -37,6 +37,7 @@ R-EF2-005 | requirements | active | 0.8.0 r0 | HOME | A death thread named too l
 R-EF2-006 | requirements | active | 0.9.0 r0 | HOME | A character the player kept off its place goes there once they move
 R-EF2-007 | requirements | active | 0.10.7 r0 | HOME | The player's display shows the radar and marks what the player looks at
 R-EF2-008 | requirements | active | 0.10.15 r0 | HOME | The game's own screens tell what has happened
+R-EF2-009 | requirements | active | 0.11.3 r1 | HOME | A climber isn't held by a curved wall
 R-GEN-001 | requirements | active | 0.4.5 r3 | HOME | Shared code names no game
 R-GEN-002 | requirements | active | 0.3.2 r1 | HOME | Elite Force II's rules are its own package
 R-GEN-003 | requirements | active | 0.4.5 r2 | HOME | Behaviour is unchanged by the separation

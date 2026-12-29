@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.3 | 2026-12-29 | `HOME` | A climber isn't held between two faces of a curved wall that nearly agree (R-EF2-009) |
 | 0.11.2 | 2026-12-29 | `HOME` | What breaks explodes and throws pieces (#67) |
 | 0.11.1 | 2026-12-29 | `HOME` | Elite Force doors and lifts go by their model's bounds and take the player with them (#86) |
 | 0.11.0 | 2026-12-29 | `HOME` | Elite Force's turrets aim, fire and break (R-EF-010); R-EF-003 as built |
