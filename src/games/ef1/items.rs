@@ -188,7 +188,6 @@ fn holds(station: Station, skill: usize) -> i32 {
         Station::Mega => 1,
     }
 }
-const MAX_HEALTH: f32 = 100.;
 /// How far ahead Use reaches, and how far from a station the player may go before it stops
 /// (the second assumed).
 const REACH: f32 = 96.;
@@ -210,7 +209,7 @@ fn bounds(e: &Ent) -> (Vec3, Vec3) {
 /// Whether a station has anything for the player as they are.
 fn needed(world: &World, tables: &Tables, station: Station) -> bool {
     match station {
-        Station::Health => world.player_health < MAX_HEALTH || world.arsenal.armor < MAX_HEALTH,
+        Station::Health => world.player_health < super::skill::max_health(world) || world.arsenal.armor < super::skill::max_health(world),
         Station::Energy => held(world, 1) < most(world, tables, 1),
         Station::Mega => true,
         Station::Crystal => held(world, 2) < most(world, tables, 2),
@@ -221,8 +220,9 @@ fn needed(world: &World, tables: &Tables, station: Station) -> bool {
 fn give_beat(world: &mut World, tables: &Tables, station: Station, left: i32) -> (i32, bool) {
     match station {
         Station::Health => {
-            let missing = (MAX_HEALTH - world.player_health).max(0.);
-            let bare = (MAX_HEALTH - world.arsenal.armor).max(0.);
+            let max = super::skill::max_health(world);
+            let missing = (max - world.player_health).max(0.);
+            let bare = (max - world.arsenal.armor).max(0.);
             let by = if missing > 0. { missing } else { bare }.min(3.).min(left as f32);
             if missing > 0. {
                 world.player_health += by;

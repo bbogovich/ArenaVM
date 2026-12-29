@@ -207,6 +207,9 @@ pub struct Save {
     /// The skill it is played on. Saves made before it was kept have none.
     #[serde(default)]
     pub skill: Option<f32>,
+    /// The health limit the choice of skill set, likewise.
+    #[serde(default)]
+    pub handicap: Option<f32>,
     /// Whether the next film comes up from black and goes down to it, as the scripts last asked.
     #[serde(default)]
     pub film_fades: [bool; 2],
@@ -463,6 +466,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
         health: world.player_health,
         armor: world.arsenal.armor,
         skill: Some(world.skill),
+        handicap: Some(world.handicap),
         film_fades: world.stage.film_fades,
         walks_end_on_goals: true,
         weapons: world.arsenal.weapons.iter().map(|w| w.path.clone()).collect(),
@@ -525,6 +529,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
     // thread of the freshly loaded level.
     world.start_threads.clone_from(&save.start_threads);
     world.player_health = save.health;
+    world.handicap = save.handicap.unwrap_or(100.);
     world.cinematic = save.cinematic;
     world.frozen = save.frozen;
     world.vehicle.clone_from(&save.vehicle);

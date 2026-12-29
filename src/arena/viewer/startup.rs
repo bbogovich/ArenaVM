@@ -2,7 +2,7 @@
 use super::checks::{Checks, Presses};
 use super::level::{arrival_camera, load_level, show_loading};
 use super::menus::{main_menu, MenuChoice, MAIN_MENU};
-use super::newgame::{choose_start, keep_skill, SKILL};
+use super::newgame::{choose_start, keep_skill, HANDICAP, SKILL};
 use super::saves::{load_save, restore};
 use super::{Camera, Game, Hands, Screen, Sounds, Stance, Travel};
 use crate::arena::Args;
@@ -80,13 +80,15 @@ impl Game {
         show_loading(&mut ui, &mut assets, &maps[index]).await;
         let name = if arrive_at.is_empty() { maps[index].clone() } else { format!("{}${arrive_at}", maps[index]) };
         // `ARENAVM_SKILL=0` to `2` plays this run on that skill and keeps nothing, for checks.
-        if let Ok(skill) = std::env::var("ARENAVM_SKILL") {
-            ui.settings.passing.insert(SKILL.into(), skill.trim().to_owned());
+        for (name, variable) in [(SKILL, "ARENAVM_SKILL"), (HANDICAP, "ARENAVM_HANDICAP")] {
+            if let Ok(value) = std::env::var(variable) {
+                ui.settings.passing.insert(name.into(), value.trim().to_owned());
+            }
         }
         if let Some(save) = &start_save {
             keep_skill(&mut ui.settings, save);
         }
-        let mut level = load_level(&mut assets, &name, ui.settings.number(SKILL))?;
+        let mut level = load_level(&mut assets, &name, ui.settings.number(SKILL), ui.settings.number(HANDICAP))?;
         audio.load(&mut assets, &maps[index], &level.scene.map);
         let mut camera = arrival_camera(&level);
         let mut flying = level.player.is_none() || args.fly;
