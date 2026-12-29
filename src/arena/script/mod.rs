@@ -22,6 +22,7 @@ pub mod savestate;
 pub mod stage;
 pub mod talk;
 pub mod targeted;
+pub mod turrets;
 pub mod brain;
 mod commands;
 mod keys;

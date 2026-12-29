@@ -183,15 +183,15 @@ pub enum Told {
 }
 
 /// Someone who can be fought.
-struct Foe<'a> {
-    id: usize,
+pub(super) struct Foe<'a> {
+    pub(super) id: usize,
     low: Vec3,
     high: Vec3,
-    team: &'a str,
-    against: &'a str,
+    pub(super) team: &'a str,
+    pub(super) against: &'a str,
 }
 impl Foe<'_> {
-    fn middle(&self) -> Vec3 {
+    pub(super) fn middle(&self) -> Vec3 {
         (self.low + self.high) * 0.5
     }
 }
@@ -204,7 +204,7 @@ pub fn hostile((team, against): (&str, &str), (other, theirs): (&str, &str)) -> 
 
 /// Anyone living who fights or can be fought, by the figure's state for one that is taken out of
 /// the world just now.
-fn foe(world: &World, id: usize) -> Option<Foe<'_>> {
+pub(super) fn foe(world: &World, id: usize) -> Option<Foe<'_>> {
     let e = world.ents.get(id)?;
     if id == world.player {
         let (low, high) = player_box(e.origin, crate::games::active().body);
@@ -228,7 +228,7 @@ fn side(world: &World, id: usize) -> Option<(&str, &str)> {
     if id == world.player {
         return Some((e.key(PLAYER_TEAM).unwrap_or(""), e.key(PLAYER_AGAINST).unwrap_or("")));
     }
-    e.figure.as_ref().map(|f| (f.state.team.as_str(), f.state.enemy_team.as_str()))
+    e.figure.as_ref().map(|f| (f.state.team.as_str(), f.state.enemy_team.as_str())).or_else(|| super::turrets::side(e))
 }
 /// Whether two in the world are on sides that fight, and whether they are on one side.
 fn fights(world: &World, a: usize, b: usize) -> bool {
@@ -241,10 +241,10 @@ fn together(world: &World, a: usize, b: usize) -> bool {
 pub fn against_player(world: &World, id: usize) -> bool {
     id != world.player && foe(world, id).is_some() && fights(world, id, world.player)
 }
-/// The player's body for a shot of a figure's; nothing inside when it passes them by, and nothing at
-/// all when it isn't a figure's.
+/// The player's body for a shot of a figure's or a turret's; nothing inside when it passes them by,
+/// and nothing at all when it is neither's.
 pub(super) fn body_for(world: &World, owner: usize) -> Option<Option<(Vec3, Vec3)>> {
-    world.ents.get(owner)?.figure.as_ref()?;
+    side(world, owner).filter(|_| owner != world.player)?;
     let feet = world.ents.get(world.player)?.origin;
     Some((!together(world, owner, world.player)).then(|| player_box(feet, crate::games::active().body)))
 }
@@ -315,7 +315,7 @@ fn round_to(from: f32, to: f32) -> f32 {
 fn yaw_of(way: Vec3) -> f32 {
     way.y.atan2(way.x).to_degrees()
 }
-fn clear(solid: Option<&Solid>, from: Vec3, to: Vec3) -> bool {
+pub(super) fn clear(solid: Option<&Solid>, from: Vec3, to: Vec3) -> bool {
     solid.is_none_or(|s| s.shot_sweep(from, to, Vec3::ZERO).fraction >= 1.)
 }
 

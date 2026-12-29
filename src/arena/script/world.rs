@@ -153,6 +153,8 @@ pub struct Ent {
     /// What the game says of a placed model that is more than scenery, and how that looks now.
     pub fixture: Option<Box<super::fixtures::Fixture>>,
     pub version: super::fixtures::Version,
+    /// What a fixture that is a turret is doing.
+    pub turret: Option<super::turrets::Aim>,
     /// A model with no skeleton, created in play, that the renderer draws as a placed model.
     pub prop: bool,
     /// A terminal that hands out health or armour while used.
@@ -896,6 +898,7 @@ impl World {
             let slide = e.model.map_or(Vec3::ZERO, door_offset);
             out.push((id, e.origin - e.rotation * e.start_origin + slide, e.rotation));
         }
+        self.turret_transforms(&mut out);
         out.sort_by_key(|t| t.0);
         out
     }

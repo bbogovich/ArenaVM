@@ -157,6 +157,8 @@ pub struct EntState {
     #[serde(default)]
     pub version: super::fixtures::Version,
     #[serde(default)]
+    pub turret: Option<super::turrets::Aim>,
+    #[serde(default)]
     pub pickup: Option<(super::arsenal::Pickup, String)>,
     #[serde(default)]
     pub alpha_fade: Option<(f32, f32, f32, f32)>,
@@ -379,6 +381,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 alpha: e.alpha,
                 size: e.size,
                 version: e.version,
+                turret: e.turret.clone(),
                 pickup: e.pickup.clone(),
                 alpha_fade: e.alpha_fade,
                 beam: e.beam.clone(),
@@ -623,6 +626,10 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.alpha = state.alpha;
         e.size = state.size;
         e.version = state.version;
+        // A save from before turrets did anything has what the map gives.
+        if state.turret.is_some() {
+            e.turret.clone_from(&state.turret);
+        }
         e.alpha_fade = state.alpha_fade;
         e.beam.clone_from(&state.beam);
         e.next_fire = state.next_fire;

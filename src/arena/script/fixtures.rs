@@ -17,6 +17,8 @@ pub enum Use {
     Breaks,
     /// It changes to its used version, and back.
     Swaps,
+    /// A turret goes on, or off.
+    Switches,
     Nothing,
 }
 
@@ -42,6 +44,8 @@ pub struct Fixture {
     pub blast: Option<(f32, f32)>,
     /// What is heard as it breaks.
     pub sound: Option<&'static str>,
+    /// It is a gun that aims and fires (`super::turrets`).
+    pub turret: Option<Box<super::turrets::Turret>>,
 }
 impl Fixture {
     /// It can come to look other than it began.
@@ -73,7 +77,8 @@ impl Ent {
         Some((self.origin + fixture.min, self.origin + fixture.max))
     }
     /// Make it the fixture the game says it is.
-    pub(super) fn fit(&mut self, fixture: Fixture) {
+    pub(crate) fn fit(&mut self, fixture: Fixture) {
+        self.turret = fixture.turret.as_ref().map(|t| super::turrets::Aim { on: !t.off, ..Default::default() });
         self.collider = Some(Collider::box_bounds(self.origin + fixture.min, self.origin + fixture.max));
         self.solid = fixture.solid;
         self.durability = fixture.health;
@@ -108,6 +113,7 @@ impl World {
             _ if e.version == Version::Broken => {}
             Use::Fires => return false,
             Use::Nothing => {}
+            Use::Switches => self.switch_turret(id),
             Use::Swaps => e.version = if e.version == Version::Used { Version::Whole } else { Version::Used },
             Use::Breaks => {
                 let by = e.activator;
