@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #45, second part | Elite Force's opening mission plays in one go, borg1 to voy1, and the gate follows the order of the campaign's levels (R-EF-009). Updated: drive routes, implementation status, testing, code map |
 | 2026-12-29 | `arenavm` with issue #45 | Elite Force's first level plays from its start to its exit: ladders, followers, what breaks, who fights whom (R-EF-009). Updated: Elite Force's characters and fights, ladders, drive routes, compiled level scripts, saves, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #93 | Elite Force's stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys (R-EF-004). Added: moving brushes. Updated: compiled level scripts, code map, status |
 | 2026-12-29 | `arenavm` with issue #88 | Elite Force's characters go with the lifts, doors and things a script moves that they stand on (R-EF-004). Updated: lifts, compiled level scripts, code map, status |
