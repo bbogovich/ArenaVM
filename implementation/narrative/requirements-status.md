@@ -4,11 +4,10 @@
 
 Specification .. A requirement is **outdated** when the specification changed it after the version recorded here; `vio-docs ledger diff <ID>` shows the clauses to apply.
 
-## Changes pending (3)
+## Changes pending (2)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-002 | Every Elite Force map gives the player footing | 0.10.1 | 0.10.4 | 2026-12-28 | #48 |
 | R-GEN-005 | A game is played from the player's own copy | 0.3.2 | 0.10.3 | 2026-12-28 | #30 |
 | R-GEN-007 | Setup covers every game | 0.4.0 | 0.10.3 | 2026-12-28 | #30 |
 
@@ -28,14 +27,15 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-008 | Elite Force's enemies fight | — | 0.10.0 |  |  |
 | R-EF-009 | Elite Force's campaign is played through | — | 0.10.0 |  |  |
 
-## Implemented (17)
+## Implemented (18)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
 | R-ALICE-001 | Alice runs on her own game code | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-EF-001 | An Elite Force app opens on its maps | 0.2.0 | 0.2.0 | 2026-12-28 | #6 |
+| R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
 | R-EF-003 | Elite Force's models draw | 0.10.10 | 0.10.10 | 2026-12-29 | #50 |
-| R-EF-004 | Elite Force's level scripts run | 0.10.9 | 0.10.9 | 2026-12-29 | #56 |
+| R-EF-004 | Elite Force's level scripts run | 0.10.12 | 0.10.12 | 2026-12-29 | #55 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.11 | 0.10.11 | 2026-12-29 | #42 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.8 | 0.10.8 | 2026-12-28 | #43 |

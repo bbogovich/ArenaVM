@@ -9,6 +9,11 @@ As built (#56), cameras also go along tracks of the map's corners, keep their di
 things fly recorded flights too. One flight a script names, `forgeboss/roff/seed_falling1`, isn't in the game's data: it is said
 and passed over.
 
+As built (#55, #63), a door's `team` and `soundset`, a script's move of a door, the sound sets and sound groups of triggers, the world and
+speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` and a `func_usable`'s hand use, wait and health do as the
+maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
+brushes marked for the hand name nothing to run.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys.

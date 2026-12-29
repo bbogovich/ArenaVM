@@ -10,6 +10,27 @@ than Elite Force II's [level scripts](../architecture/level-scripts.md), and sha
 
 Items: R-EF-004; A-EF-001.
 
+## Doors, sounds, triggers and usable brushes
+
+What the maps' keys ask of these, past the scripts, read from the maps and from the game's program without running
+it:
+
+| Thing | What it does |
+|---|---|
+| `func_door` `team` | Doors of one team open and close together, touching or not |
+| `func_door` `soundset` | Its start, move (looped) and stop sounds, from the set of that name in `sound/sound.txt` |
+| A script's `move` on a door | The door glides there over the script's time, with the same sounds. Turning a door is counted as not done; angles of nought, which a move often carries, are no turn |
+| `soundset` on a trigger or the world | The ambience the player hears from then on |
+| `soundset` on a `target_speaker` | Looped, and waves now and then, within the set's radius |
+| `soundgroup` on a `target_speaker` | One of `sounds` files at random, not again within `wait` |
+| Trigger spawn flag 2 | Only for a player who faces the trigger's `angle` |
+| `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do |
+| `target_counter` `target2` | Fired by each count but the last |
+| `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
+
+The five brushes the maps mark for the player's hand (flag 128) name neither a target nor a script, so a press on
+one only holds it for its wait.
+
 ## How
 
 1. **Reading.** `ibi::Script::read` turns a file's blocks into a flat list of commands (`Op`). An unknown command, or members
@@ -67,8 +88,12 @@ flowchart LR
 | `src/games/ef1/level.rs` | `SCRIPTS`, `Scene`, `USED_TRIGGER` |
 | `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
 | `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
+| `src/games/ef1/doors.rs` | `setup` |
+| `src/games/ef1/sounds.rs` | `Sets`, `Playing` |
+| `src/games/ef1/usable.rs` | `Uses`, `prepare` |
+| `src/arena/movers.rs` | `Door::team`, `Glide`, `Door::shift` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `undone` |
-| `src/games/mod.rs` | `LevelScripts`, `Rules::level_scripts` |
+| `src/games/mod.rs` | `LevelScripts` (`movers`), `Rules::level_scripts` |
 | `src/arena/script/stage.rs` | `Stage`; `World::fire_named`, `fire_plainly`, `send`, `look_from`, `fade_over`, `say_sound` |
 | `src/arena/script/savestate.rs` | `Save::level_scripts` |
 
@@ -93,13 +118,15 @@ flowchart LR
 - Whom a camera follows stands still below 3 units a second; its distance is then left as it is.
 - A flight that turns the camera adds its turns to the way the camera faced.
 - A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
+- A facing trigger and a use by hand are for the player only; nobody else is asked which way they face.
+- The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
 - One script names a `set` key by asking for its value; the key itself is meant.
 
 ## How to test
 
 | Test | Expect |
 |---|---|
-| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs` and `level/` | Pass |
+| Unit tests in `src/games/ef1/ibi.rs`, `icarus.rs`, `level.rs`, `level/`, `things_tests.rs`, `sounds.rs`, `doors.rs` | Pass |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | The same data, `ARENAVM_TRACE_SCRIPTS=1`, `--map tutorial` | Each command as it runs, with its time and entity |
 | The same with `borg1` and `voy5` (their scenes begin by themselves; `borg1`'s track comes 105 s in) | `the camera reaches …` for `intro_path1` to `6`, and `camera1_t1` to `4`; captures show the shot going along |

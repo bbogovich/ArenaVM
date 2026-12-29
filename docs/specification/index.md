@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.10.11
+spec_version: 0.10.12
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -219,9 +219,14 @@ As built (#56), cameras also go along tracks of the map's corners, keep their di
 things fly recorded flights too. One flight a script names, `forgeboss/roff/seed_falling1`, isn't in the game's data: it is said
 and passed over.
 
+As built (#55, #63), a door's `team` and `soundset`, a script's move of a door, the sound sets and sound groups of triggers, the world and
+speakers, a trigger's facing flag, `trigger_hurt`'s keys, a counter's `target2` and a `func_usable`'s hand use, wait and health do as the
+maps' keys say. A door turned by a script is still reported and skipped. The hand and the facing are asked of the player only, and the
+brushes marked for the hand name nothing to run.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
-for good at a wait or after a load.
+for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys.
 
 ---
 
@@ -728,6 +733,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.12 | 2026-12-29 | As built (#55): doors, sounds, triggers and usable brushes do what the maps' keys say |
 | 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
 | 0.10.10 | 2026-12-29 | as built (#50): placed models are solid, break and are used, and turrets and cargo barrels are drawn |
 | 0.10.9 | 2026-12-29 | As built (#56): cameras go along tracks, keep their distance and fly recorded flights; a scene can be saved |
@@ -761,6 +767,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.2.0 | 2026-12-28 | New R-EF-001: An Elite Force app opens on its maps |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.10.11 | 2026-12-29 | Characters' health is the map's or their class's, not the lists'; the test cases name the census and what the unit tests do (#42) |
 | 0.10.10 | 2026-12-29 | as built (#50): placed models are solid, break and are used, and turrets and cargo barrels are drawn |
 | 0.10.9 | 2026-12-29 | As built (#56): cameras go along tracks, keep their distance and fly recorded flights; a scene can be saved |
 | 0.10.8 | 2026-12-28 | as built (#43): consoles give a little at a time, saves keep what was taken, an empty weapon gives way; as built (#43): four files the tables name are missing from the data |
