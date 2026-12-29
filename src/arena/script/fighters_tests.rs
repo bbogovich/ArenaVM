@@ -309,3 +309,22 @@ fn a_shot_may_go_after_its_shooters_enemy() {
     super::super::homing::pursue(&world, 0.1, &mut shot);
     assert!(shot.velocity.y > 40. && (shot.velocity.length() - 100.).abs() < 0.1, "{}", shot.velocity);
 }
+
+/// TC-1 (R-EF-008): what a check aims at on one behind low cover is the head that shows over it.
+#[test]
+fn a_head_over_cover_can_be_aimed_at() {
+    let (mut world, _) = place(Vec3::ZERO);
+    let id = put(&mut world, vec3(200., 0., 24.), someone("red", "blue", fight()));
+    let eye = vec3(0., 0., 50.);
+    let at = |world: &World| world.foe_in_sight(None, eye, 1024., &[]).zip(world.aim_point(None, eye, 1024.));
+    let (first, middle) = at(&world).unwrap();
+    assert_eq!(first, id);
+    let (low, high) = figures::target(&world.ents[id]).unwrap();
+    assert_eq!(middle, (low + high) * 0.5);
+    put(&mut world, vec3(160., 0., 24.), State { height: 40., ..someone("blue", "", fight()) });
+    let (second, head) = at(&world).unwrap();
+    assert_eq!((second, head.z), (id, high.z - 6.));
+    // Nothing of it shows.
+    put(&mut world, vec3(120., 0., 24.), State { height: 90., ..someone("blue", "", fight()) });
+    assert_eq!(at(&world), None);
+}
