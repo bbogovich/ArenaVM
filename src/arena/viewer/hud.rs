@@ -69,8 +69,31 @@ fn wrap(text: &str, limit: f32, width_of: impl Fn(&str) -> f32) -> Vec<String> {
 }
 
 impl Game {
+    /// The frame round what the player looks at, under the screens, and what the radar is to show.
+    fn show_display(&mut self, view: &Camera3D) {
+        use crate::arena::script::display;
+        let Some(rules) = self.level.world.rules.display else { return };
+        let world = &self.level.world;
+        let full = world.arsenal.weapon().is_some_and(|w| w.radar) && !world.arsenal.holstered;
+        self.ui.radar.blips = display::blips(world);
+        self.ui.radar.look = world.player_look;
+        self.ui.radar.full = full;
+        self.ui.radar.turning = self.ui.settings.number(rules.radar_view) as i32;
+        self.ui.settings.passing.insert(rules.radar_on.to_owned(), if full { "1" } else { "0" }.to_owned());
+        if !self.ui.huds.iter().any(|h| h == rules.radar) {
+            self.ui.huds.push(rules.radar.to_owned());
+        }
+        if self.ui.open() {
+            return;
+        }
+        if let Some((bounds, colour, keys)) = display::framed(world) {
+            let words = keys.iter().map(|k| self.ui.say(&format!("$${k}$$"))).collect::<Vec<_>>().join("\n");
+            self.ui.draw_frame(&mut self.assets, view, bounds, (rules.frame, colour), &words, (world.looked.shown, world.looked.written));
+        }
+    }
+
     /// Draw everything that goes over the world. `scripted` says a script's camera has it.
-    pub(super) fn draw_interface(&mut self, frame: &Frame, scripted: bool, zoom: f32, lost: bool) {
+    pub(super) fn draw_interface(&mut self, frame: &Frame, scripted: bool, zoom: f32, lost: bool, view: &Camera3D) {
         let Frame { paused, .. } = *frame;
         set_default_camera();
         // Bars and fades go over the world, under the developer text.
@@ -122,6 +145,7 @@ impl Game {
             if zoom > 0. {
                 self.ui.huds.extend(screens.zoom.map(str::to_owned));
             }
+            self.show_display(view);
         }
         let arsenal = &self.level.world.arsenal;
         let (shots, ammo) = (arsenal.loaded() as f32, arsenal.weapon().map_or(0., |w| arsenal.ammo.get(&w.modes[0].ammo).copied().unwrap_or(0) as f32));
@@ -159,17 +183,6 @@ impl Game {
         // The save and load screens: the game's frame, listing what's on this computer.
         if let Some((name, saving)) = save_screen(&mut self.ui, &mut self.assets, &self.hands.input) {
             self.ui.commands.push(format!("{} \"{name}\"", if saving { "ui_save" } else { "ui_load" }));
-        }
-        if let Some(id) = self.level.world.scanned {
-            // The scanned thing's descriptions from the gameplay database, in the game's words.
-            let mut y = 300.;
-            for key in self.level.world.scan_lines(id) {
-                for line in self.ui.say(&format!("$${key}$$")).replace("\\n", "\n").lines() {
-                    self.ui.draw_line(&mut self.assets, line, 340., y, Color::new(0.6, 0.85, 1., 1.));
-                    y += 16.;
-                }
-                y += 6.;
-            }
         }
         if let Some(progress) = self.level.world.puzzle_progress().filter(|_| self.level.world.puzzle_shows_timer()) {
             let (w, h) = (screen_width() * 0.3, 10.);

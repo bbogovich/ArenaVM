@@ -197,8 +197,9 @@ pub async fn run(mut assets: Assets, args: Args) -> Result<()> {
         game.change_level().await?;
         let shot: Shot = game.shot(&frame, lean, shake);
         let (scripted, zoom) = (shot.scene_view.is_some(), shot.zoom);
+        let view = Camera3D { position: shot.view.position, target: shot.view.target, up: shot.view.up, fovy: shot.view.fovy, ..Default::default() };
         let (sim_done, world_done) = game.draw_world(&frame, shot);
-        game.draw_interface(&frame, scripted, zoom, lost);
+        game.draw_interface(&frame, scripted, zoom, lost, &view);
         if game.end_frame(&frame, sim_done, world_done)? {
             return Ok(());
         }

@@ -36,6 +36,7 @@ impl Game {
         self.level.world.player_look = self.camera.forward();
         // The tricorder's scan: what it is on solves puzzles held long enough, and shows captions.
         self.level.world.scanned = if paused { None } else { crate::arena::script::arsenal::scan_target(&self.level.world, Some(&self.level.scene.world)) };
+        crate::arena::script::display::tick(&mut self.level.world, Some(&self.level.scene.world), world_dt);
         let scanned = self.level.world.scanned;
         self.level.world.tick_puzzle(world_dt, feet, using, holding, scanned);
         if !paused {

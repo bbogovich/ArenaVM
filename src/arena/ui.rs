@@ -66,6 +66,8 @@ pub struct Widget {
     pub shown_with: String,
     /// A `RenderModel` widget's model and camera.
     pub view: super::ui_model::View,
+    /// A `RadarDialog`'s parts.
+    pub dial: super::radar::Dial,
     /// `cvarvisibility`: shown only while a setting compares so. `cvarcheckdisable`: greyed out
     /// in `disabledfgcolor`, and not chosen, while a setting compares so.
     pub shown_if: Option<Condition>,
@@ -125,7 +127,7 @@ pub struct Menu {
 }
 
 /// The game's own letters, the usual and the small; where it has none, the plain ones are drawn.
-fn fonts() -> (&'static str, &'static str) {
+pub(super) fn fonts() -> (&'static str, &'static str) {
     crate::games::active().rules.fonts.unwrap_or_default()
 }
 
@@ -298,7 +300,9 @@ pub fn parse(text: &str, read: &mut dyn FnMut(&str) -> Option<String>) -> Menu {
             "cvarvisibility" => widget.shown_if = Condition::read(&parts),
             "cvarcheckdisable" => widget.disabled_if = Condition::read(&parts),
             "disabledfgcolor" => widget.disabled_fg = Some(colour(&parts)),
-            _ => {}
+            // Words another widget has, as the radar's of what is chosen on it.
+            "stringproperty" => widget.words_of = parts.get(2).cloned().unwrap_or_default().to_ascii_lowercase(),
+            _ => widget.dial.read(&key, &value, colour(&parts)),
         }
     }
     menu
@@ -403,7 +407,7 @@ impl Stats {
 
 #[derive(Default)]
 pub struct Ui {
-    specs: BTreeMap<String, MaterialSpec>,
+    pub(super) specs: BTreeMap<String, MaterialSpec>,
     images: BTreeMap<String, Option<Texture2D>>,
     fonts: BTreeMap<String, Option<Rc<Font>>>,
     pub strings: BTreeMap<String, String>,
@@ -446,7 +450,9 @@ pub struct Ui {
     /// A slider being dragged.
     dragging: Option<usize>,
     /// Models shown in `RenderModel` widgets, by definition path.
-    models: BTreeMap<String, Option<super::ui_model::Shown>>,
+    pub(super) models: BTreeMap<String, Option<super::ui_model::Shown>>,
+    /// What the radar shows.
+    pub radar: super::radar::Radar,
 }
 
 /// Settings the menus change, by their cvar names, saved to `<home>/<game>/settings.cfg`.
@@ -454,6 +460,8 @@ pub struct Ui {
 pub struct Settings {
     values: BTreeMap<String, String>,
     path: Option<std::path::PathBuf>,
+    /// What the game itself sets as it goes, over the saved ones and never saved.
+    pub passing: BTreeMap<String, String>,
 }
 
 /// ArenaVM's own record of which collectibles `g_secretCount` has counted.
@@ -471,12 +479,13 @@ impl Settings {
                 values.insert(name.trim().to_ascii_lowercase(), value.trim().to_owned());
             }
         }
-        Self { values, path: Some(path) }
+        Self { values, path: Some(path), ..Self::default() }
     }
     pub fn get(&self, name: &str) -> String {
         let name = name.to_ascii_lowercase();
-        self.values
+        self.passing
             .get(&name)
+            .or_else(|| self.values.get(&name))
             .cloned()
             .or_else(|| SETTING_DEFAULTS.iter().find(|(n, _)| *n == name).map(|(_, v)| (*v).to_owned()))
             .unwrap_or_default()
@@ -559,7 +568,7 @@ impl Ui {
             self.draw_line(assets, words, 320. - width * 0.5, 160. + 16. * line as f32, WHITE);
         }
     }
-    fn image(&mut self, assets: &mut Assets, shader: &str) -> Option<Texture2D> {
+    pub(super) fn image(&mut self, assets: &mut Assets, shader: &str) -> Option<Texture2D> {
         if let Some(found) = self.images.get(shader) {
             return found.clone();
         }
@@ -936,10 +945,10 @@ impl Ui {
             }
         }
     }
-    fn page(&self) -> (f32, f32) {
+    pub(super) fn page(&self) -> (f32, f32) {
         (screen_width() / 640., screen_height() / 480.)
     }
-    fn draw_text_at(&mut self, assets: &mut Assets, font: &str, text: &str, x: f32, y: f32, colour: Color) -> (f32, f32) {
+    pub(super) fn draw_text_at(&mut self, assets: &mut Assets, font: &str, text: &str, x: f32, y: f32, colour: Color) -> (f32, f32) {
         let (sx, sy) = self.page();
         let name = if font.is_empty() { fonts().0 } else { font };
         let Some(font) = self.font(assets, name) else {
@@ -967,6 +976,10 @@ impl Ui {
             pen += g[2] * sx;
         }
         (pen - x, font.height * sy)
+    }
+    /// How high a line of these letters is, in the window.
+    pub(super) fn line_height(&mut self, assets: &mut Assets, font: &str) -> f32 {
+        self.font(assets, font).map_or(12., |f| f.height) * self.page().1
     }
     fn measure(&mut self, assets: &mut Assets, font: &str, text: &str) -> f32 {
         let (sx, _) = self.page();
@@ -1070,6 +1083,9 @@ impl Ui {
             if w.kind == "rendermodel" {
                 self.draw_model(assets, w, (x, y, width, height));
             }
+            if w.kind == "radardialog" {
+                self.draw_radar(assets, w, (x, y, width, height));
+            }
             let pressing = inside && is_mouse_button_down(MouseButton::Left);
             let shader = if pressing && !w.pressed_shader.is_empty() {
                 &w.pressed_shader
@@ -1134,6 +1150,8 @@ impl Ui {
             }
             let text = if w.words_of == "bossnameindex" {
                 stats.boss_name.clone()
+            } else if w.words_of == "radarstring" {
+                self.radar.words()
             } else if w.bar.is_none() && !w.stat.is_empty() {
                 format!("{value:.0}")
             } else if w.title.is_empty() && !w.cvar.is_empty() && w.kind != "rendermodel" {
@@ -1308,7 +1326,7 @@ impl Ui {
         }
     }
     /// Words split into lines no wider than the room, breaking between words where it can.
-    fn wrap(&mut self, assets: &mut Assets, font: &str, text: &str, room: f32) -> Vec<String> {
+    pub(super) fn wrap(&mut self, assets: &mut Assets, font: &str, text: &str, room: f32) -> Vec<String> {
         if room <= 0. || self.measure(assets, font, text) <= room {
             return vec![text.to_owned()];
         }
@@ -1550,7 +1568,7 @@ fn tiles(from: f32, to: f32) -> Vec<(f32, f32, f32, f32)> {
 
 /// Seconds since the interface first asked, for widgets that move. Not the window's clock, so
 /// it works without a window.
-fn clock() -> f64 {
+pub(super) fn clock() -> f64 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
 }
