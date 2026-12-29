@@ -4,8 +4,8 @@ use super::bits::Bits;
 use anyhow::Result;
 use std::sync::OnceLock;
 
-/// How long the code of each place in the sixteen codes is; the codes follow from the lengths.
-/// (The first code, four bits each, is the number itself.)
+/// How long the code of each place in the sixteen codes is; the codes follow from the lengths
+/// (see `lookup`).
 const LENGTHS: [[u8; 16]; 16] = [
     [4; 16],
     [1, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
@@ -34,15 +34,19 @@ fn lookup() -> &'static Lookup {
     static TABLE: OnceLock<Box<Lookup>> = OnceLock::new();
     TABLE.get_or_init(|| {
         let mut table = Box::new([[(0, 0); 1 << LONGEST]; 16]);
-        for (lengths, entries) in LENGTHS.iter().zip(table.iter_mut()) {
-            // Codes count up in order of length, written from their highest bit.
+        for (which, (lengths, entries)) in LENGTHS.iter().zip(table.iter_mut()).enumerate() {
+            // Codes count up in order of length, written from their highest bit; but in the first
+            // two each place takes the lowest value still free.
             let mut code = 0_u32;
             let mut before = lengths[0] as u32;
             for (place, &length) in lengths.iter().enumerate() {
                 let length = length as u32;
                 code <<= length - before;
                 before = length;
-                let first = code.reverse_bits() >> (32 - length);
+                let first = match which {
+                    0 | 1 => entries.iter().position(|&(_, taken)| taken == 0).unwrap_or(0) as u32,
+                    _ => code.reverse_bits() >> (32 - length),
+                };
                 for rest in 0..1_u32 << (LONGEST - length) {
                     entries[(first | rest << length) as usize] = (place as u8, length as u8);
                 }
@@ -65,8 +69,7 @@ impl Tree {
         let code = bits.take(4)? as usize;
         let mut numbers: [u8; 16] = std::array::from_fn(|n| n as u8);
         if code == 0 {
-            // The number itself, lowest bit first.
-            return Ok(Self { code, numbers: std::array::from_fn(|n| (n as u8).reverse_bits() >> 4) });
+            return Ok(Self { code, numbers });
         }
         if bits.flag()? {
             // The first few by name, then the others as they come.
@@ -127,6 +130,15 @@ mod tests {
         for lengths in LENGTHS {
             assert_eq!(lengths.iter().map(|l| 128 >> l).sum::<u32>(), 128);
         }
+    }
+
+    #[test]
+    fn the_first_two_codes_count_in_plain_order() {
+        let of = |code: usize, bits: usize| lookup()[code][bits];
+        assert!((0..16).all(|n| of(0, n) == (n as u8, 4)));
+        assert_eq!([0, 1, 17, 3, 5, 15, 19, 31].map(|bits| of(1, bits).0), [0, 1, 1, 2, 3, 8, 9, 15]);
+        // The others from their highest bit.
+        assert_eq!([0, 2, 1, 9, 5, 21].map(|bits| of(2, bits).0), [0, 1, 2, 3, 4, 5]);
     }
 
     #[test]
