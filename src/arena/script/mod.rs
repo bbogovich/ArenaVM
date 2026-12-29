@@ -20,6 +20,7 @@ pub mod quake;
 pub mod remains;
 pub mod riding;
 pub mod savestate;
+pub mod shot_look;
 pub mod stage;
 pub mod talk;
 pub mod targeted;

@@ -120,6 +120,9 @@ impl Game {
         let tall = (fovy * 0.5).tan();
         let lens = crate::arena::script::flare::Lens { eye, forward: facing, up: view.up, half: vec2(tall * screen_width() / screen_height().max(1.), tall) };
         effects.extend(crate::arena::script::fx::flares(&mut self.level.world, Some(&self.level.scene.world), &lens, real_dt));
+        for shot in &self.level.world.flying {
+            crate::arena::script::shot_look::draw(shot.round.look, shot.at, shot.velocity, &mut effects);
+        }
         self.level.scene.draw_effects(&mut self.assets, eye, facing, self.time, &effects);
         // Transparent surfaces queue up during the pass and are drawn, sorted, here.
         crate::render_fx::finish();
@@ -129,7 +132,7 @@ impl Game {
         for (from, to, _) in &self.level.world.tracers {
             draw_line_3d(*from, *to, Color::new(1., 0.8, 0.4, 1.));
         }
-        for shot in self.level.world.flying.iter().filter(|s| !s.shown) {
+        for shot in self.level.world.flying.iter().filter(|s| !s.shown && s.round.look.is_empty()) {
             draw_sphere(shot.at, 3., None, Color::new(1., 0.7, 0.3, 1.));
         }
         // A view mode (night vision, or the tricorder's) covers the whole view with its `hud/`

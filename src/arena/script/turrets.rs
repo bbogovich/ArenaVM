@@ -47,6 +47,8 @@ pub struct Turret {
     pub splash: f32,
     pub splash_radius: f32,
     pub means: String,
+    /// What its shot is drawn as.
+    pub look: &'static [super::shot_look::Part],
     pub fire_sound: &'static str,
     pub wake_sound: &'static str,
     pub rest_sound: &'static str,
@@ -90,7 +92,7 @@ impl Turret {
         Posed { arm: (arm, arm_turn), head: (head, arm_turn * Quat::from_rotation_y(-pitch.to_radians())) }
     }
     fn flight(&self) -> Round {
-        Round { speed: self.speed, direct: self.damage, splash: self.splash, radius: self.splash_radius, means: self.means.clone(), life: Some(10.), ..Round::default() }
+        Round { speed: self.speed, direct: self.damage, splash: self.splash, radius: self.splash_radius, means: self.means.clone(), life: Some(10.), look: self.look, ..Round::default() }
     }
 }
 

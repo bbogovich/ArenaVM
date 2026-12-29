@@ -152,3 +152,14 @@ fn a_save_keeps_it_broken_or_as_it_stood() {
     again.run(3.);
     assert_eq!(again.shots(), 0);
 }
+
+#[test]
+fn its_shot_is_drawn_as_the_games_data_names_it() {
+    let mut r = room("", vec3(300., 0., -8.));
+    r.run(1.4);
+    let shot = &r.w.flying[0].round;
+    assert_eq!(shot.look.len(), 3);
+    assert!(matches!(shot.look[0], Part::Tail { shader: "gfx/misc/yellowtrail", .. }));
+    let forge = turret(&keys("spawnflags=2"));
+    assert!(forge.look.iter().any(|p| matches!(p, Part::Sprite { shader: "gfx/misc/sunny_flare", .. })));
+}
