@@ -1,58 +1,22 @@
-use super::*;
-use crate::skeletal::{Animation, Definition, Skeleton};
-use crate::games::alice::{ant::Timing, cinematic::Track, fortress::spline::Spline};
+use super::{
+    chess_visit::{at, Pad},
+    *,
+};
+use crate::games::alice::{ant::Timing, fortress::spline::Spline};
 use std::collections::BTreeMap;
 
-pub(super) fn at(e: &super::super::Entity) -> Transform {
-    Transform {
-        translation: e
-            .get("origin")
-            .and_then(|s| crate::bsp::vector(s))
-            .unwrap_or_default(),
-        rotation: Quat::from_rotation_z(
-            e.get("angle")
-                .and_then(|s| s.parse::<f32>().ok())
-                .unwrap_or(0.)
-                .to_radians(),
-        ),
-    }
-}
-pub(super) struct Pad {
-    pub id: usize,
-    pub volume: Collider,
-    pub velocity: Vec3,
-}
 pub(super) struct Data {
     pub pads: Vec<Pad>,
     pub lever_duration: f32,
     pub points: BTreeMap<String, Transform>,
     pub cameras: BTreeMap<String, Spline>,
     pub volumes: BTreeMap<String, Collider>,
-    pub clips: BTreeMap<String, (f32, f32, f32)>,
+    pub clips: chess_visit::Clips,
     pub difficulty: crate::games::alice::powerups::Difficulty,
 }
 impl Data {
     pub fn load(a: &mut Assets, map: &Bsp) -> Result<Self> {
-        let mut points = BTreeMap::new();
-        let mut volumes = BTreeMap::new();
-        for e in &map.entities {
-            if let Some(n) = e.get("targetname") {
-                // Duplicate instructor marker: first BSP entity (#293), stable map order.
-                points.entry(n.clone()).or_insert_with(|| at(e));
-                if let Some(m) = e
-                    .get("model")
-                    .and_then(|m| m.strip_prefix('*'))
-                    .and_then(|m| m.parse().ok())
-                {
-                    if e.get("classname").is_some_and(|c| c.starts_with("trigger")) {
-                        volumes.insert(
-                            n.clone(),
-                            Collider::model(map, m, at(e).translation, Quat::IDENTITY, false)?,
-                        );
-                    }
-                }
-            }
-        }
+        let (mut points, mut volumes) = chess_visit::markers(map)?;
         for (kind, count) in [("bishop", 34), ("knight", 31)] {
             for i in 1..=count {
                 for suffix in ["", "_path"] {
@@ -95,35 +59,26 @@ impl Data {
                 }
             }
         }
-        let mut cameras = BTreeMap::new();
-        for n in [
-            "gate_camera1",
-            "gate_camera2",
-            "bishop_camera1a",
-            "bishop_camera1b",
-            "bishop_camera1c",
-            "bishop_camera2",
-            "quad_camera1",
-            "knight_camera1",
-            "knight_camera2",
-            "water_camera1",
-            "water_camera2",
-        ] {
-            cameras.insert(
-                n.into(),
-                Spline::camera_track(
-                    Track::load(a, &format!("wchess1_{n}"))?
-                        .controls()
-                        .collect(),
-                ),
-            );
-        }
+        let cameras = chess_visit::tracks(
+            a,
+            "wchess1_",
+            &[
+                "gate_camera1",
+                "gate_camera2",
+                "bishop_camera1a",
+                "bishop_camera1b",
+                "bishop_camera1c",
+                "bishop_camera2",
+                "quad_camera1",
+                "knight_camera1",
+                "knight_camera2",
+                "water_camera1",
+                "water_camera2",
+            ],
+        )?;
         let mut clips = BTreeMap::new();
-        for kind in crate::games::alice::chess::Kind::ALL {
-            Self::clips(a, kind.model(), kind.clips(), &mut clips)?;
-        }
-        Self::clips(a, "c_chess_red_rook", &["twitchc"], &mut clips)?;
-        Self::clips(a, "alice", &["idle", "walk", "run"], &mut clips)?;
+        chess_visit::piece_clips(a, &mut clips)?;
+        chess_visit::clips(a, "alice", &["idle", "walk", "run"], &mut clips)?;
         let lever = crate::tan::Model::parse(&a.read("models/lever1/pull.tan")?)?;
         let lever_duration = lever.frame_time * lever.surfaces[0].frames.len() as f32;
         Ok(Self {
@@ -136,31 +91,6 @@ impl Data {
             difficulty: map.difficulty,
         })
     }
-    fn clips(
-        a: &mut Assets,
-        model: &str,
-        names: &[&str],
-        into: &mut BTreeMap<String, (f32, f32, f32)>,
-    ) -> Result<()> {
-        let d = Definition::load(a, &format!("models/{model}.tik"))?;
-        let rig = Skeleton::parse(&a.read(&format!("{}/{}", d.path, d.model))?)?;
-        for n in names {
-            let file = d
-                .animations
-                .get(*n)
-                .with_context(|| format!("Missing chess clip {model}/{n}"))?;
-            let anim = Animation::parse(&a.read(&format!("{}/{file}", d.path))?, rig.bones.len())?;
-            into.insert(
-                format!("{model}/{n}"),
-                (
-                    anim.duration(),
-                    anim.frame_time,
-                    anim.distance * d.scale / anim.duration(),
-                ),
-            );
-        }
-        Ok(())
-    }
     pub fn point(&self, n: &str) -> Transform {
         self.points[n]
     }
@@ -170,7 +100,10 @@ impl Data {
     }
     pub fn camera(&self, n: &str, t: f32) -> crate::games::alice::cinematic::Camera {
         let p = self.cameras[n].sample(t.max(0.), false);
-        crate::games::alice::cinematic::Camera::look(p.translation, p.translation + p.rotation * Vec3::X)
+        crate::games::alice::cinematic::Camera::look(
+            p.translation,
+            p.translation + p.rotation * Vec3::X,
+        )
     }
 }
 impl Timing for Data {

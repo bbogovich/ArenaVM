@@ -10,9 +10,24 @@ mod save;
 mod scene;
 mod sound;
 mod tests;
-use super::{state, Check, Registration, Run};
-use crate::{assets::Assets, bsp::Bsp, collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF}, movement::{Controls, Player}, skeletal::Transform};
-use crate::games::alice::{event::{Condition, Facts}, interaction::{Events, Interactions}, inventory::Stats, level::{LevelArt, LevelController, TriggerInfo}, story::Story};
+use super::{
+    chess_visit::{self, Cast},
+    state, Check, Registration, Run,
+};
+use crate::games::alice::{
+    event::{Condition, Facts},
+    interaction::{Events, Interactions},
+    inventory::Stats,
+    level::{LevelArt, LevelController, TriggerInfo},
+    story::Story,
+};
+use crate::{
+    assets::Assets,
+    bsp::Bsp,
+    collision::{Collider, World, PLAYER_CENTER, PLAYER_HALF},
+    movement::{Controls, Player},
+    skeletal::Transform,
+};
 use anyhow::{ensure, Context, Result};
 use macroquad::prelude::*;
 pub use save::stage;
@@ -452,12 +467,18 @@ impl LevelController for Realm {
             .into_iter()
             .collect()
     }
-    fn rules(&self, ctx: &crate::games::alice::level::RuleContext<'_>) -> Vec<crate::games::alice::event::Rule> {
+    fn rules(
+        &self,
+        ctx: &crate::games::alice::level::RuleContext<'_>,
+    ) -> Vec<crate::games::alice::event::Rule> {
         self.receivers(ctx.registry)
             .into_iter()
             .map(|id| crate::games::alice::event::Rule {
                 key: format!("wchess1/actor/{}", id.0),
-                event: crate::games::alice::event::Event::Entity(id, crate::games::alice::event::Input::Activate),
+                event: crate::games::alice::event::Event::Entity(
+                    id,
+                    crate::games::alice::event::Input::Activate,
+                ),
                 condition: Condition::Always,
                 once: true,
                 cooldown: 0.,
@@ -692,18 +713,18 @@ impl LevelController for Realm {
         self.cast_targets()
     }
     fn hostile_target(&self, id: usize) -> bool {
-        self.saved.cast.iter().any(|a| a.id() == id && !a.white)
+        self.hostile_actor(id)
     }
     fn melee_target(&self, id: usize) -> bool {
-        self.saved
-            .cast
-            .iter()
-            .any(|a| a.id() == id && a.piece.kind != crate::games::alice::chess::Kind::Bishop)
+        self.melee_actor(id)
     }
     fn hit(&mut self, h: crate::games::alice::combat::Hit) -> Option<&'static str> {
         self.cast_hit(h)
     }
-    fn combat(&mut self, c: &mut crate::games::alice::level::Combat<'_>) -> crate::games::alice::combat::Feedback {
+    fn combat(
+        &mut self,
+        c: &mut crate::games::alice::level::Combat<'_>,
+    ) -> crate::games::alice::combat::Feedback {
         self.fight(c)
     }
     fn loot_sources(&self) -> Vec<crate::games::alice::loot::Source> {
@@ -781,21 +802,7 @@ impl LevelController for Realm {
     }
     fn restore(&mut self, v: &serde_json::Value, map: &Bsp) -> Result<()> {
         let s: Saved = state::load(v, state::Visit { returning: false })?;
-        ensure!(
-            s.cast.len() == self.saved.cast.len()
-                && s.cast
-                    .iter()
-                    .zip(&self.saved.cast)
-                    .all(|(a, b)| a.entity == b.entity
-                        && a.instance == b.instance
-                        && a.model == b.model
-                        && a.name == b.name
-                        && a.white == b.white
-                        && a.floor == b.floor
-                        && a.counted == b.counted
-                        && a.piece.kind == b.piece.kind),
-            "Chess roster mismatch"
-        );
+        ensure!(self.roster_matches(&s.cast), "Chess roster mismatch");
         self.saved = s;
         self.rebuild(map)
     }
