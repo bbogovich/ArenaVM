@@ -254,6 +254,7 @@ are from each module's own header comment.
 | `macos/SetupHelper/` | The set-up window for every game (Swift) |
 | `macos/icon/make_icon.swift` | Icon generator |
 | `scripts/check.sh`, `tools/test_check.py` | The gate, and the test of how it finds its data folders and runs its stages ([testing](testing.md#the-gate)) |
+| `tools/ef_level_order.py` | Follows the first Elite Force's campaign from exit to exit in its data, and prints the order of the levels |
 | `tools/alice_checks.py`, `tools/alice_hashes.py` | Alice's checks as the gate runs them, and the before-and-after comparison of the registry hashes ([testing](testing.md#alices-checks-and-the-alice-stage)) |
 | `tools/check_boundaries.py`, `tools/test_check_boundaries.py` | The gate's check that shared code names no game, and its tests ([testing](testing.md#shared-code-names-no-game)) |
 | `tools/check_names.py`, `tools/test_check_names.py` | The gate's check that shared code names no one game's data, and its tests ([testing](testing.md#no-name-of-one-games-data)) |

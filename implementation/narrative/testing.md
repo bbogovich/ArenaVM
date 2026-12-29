@@ -22,7 +22,7 @@ flowchart TD
     P --> D["EF2 data (ARENAVM_EF2):<br/>--arena-check, --arena-save-check"]
     P --> F["EF2 data: ARENAVM_VISIT_FIGHT=1 --arena-visit-check<br/>ent-training1 to 4, m0-intro, credits<br/>last line must say 'reached its exit'"]
     P --> A["Alice data (ARENAVM_ALICE):<br/>--validate-all, last line starts PASS,<br/>and the quick headless checks (tools/alice_checks.py)"]
-    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(all 104 maps),<br/>--arena-level-script-check<br/>(1918 of 1918 scripts,<br/>122 of 125 kinds of characters)"]
+    P --> E["Elite Force data (ARENAVM_EF1):<br/>--arena-check, --arena-walk-check<br/>(all 104 maps),<br/>--arena-level-script-check<br/>(1918 of 1918 scripts,<br/>122 of 125 kinds of characters),<br/>tools/ef_level_order.py<br/>(45 levels in order)"]
     U --> K["all ok: checks: passed"]
     N --> K
     G --> K
@@ -57,7 +57,8 @@ prints the end of its log. The Alice check runs by default since `1913af0` (`../
 Force's maps are checked since `8a9744c` (default `../games/EliteForce/gog/BaseEF`). Since issue #6 the
 gate also walks them and fails unless all 104 give the player footing where the map begins
 (R-EF-002; 101 until #48). Since issue #9 it also reads every compiled level script of the game and fails unless all
-1,918 are read whole (R-EF-004). The script
+1,918 are read whole (R-EF-004). Since issue #45 `tools/ef_level_order.py` follows the campaign's exits in the data
+from `borg1` and fails unless they lead, level by level, to `voy20` (R-EF-009). The script
 sets `ARENAVM_BACKGROUND=1`, so no game window comes up over your own.
 
 `grep -rh '#\[test\]' src | wc -l` counts the unit tests. For what a change was checked with,
