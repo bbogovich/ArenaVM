@@ -147,6 +147,12 @@ shots among the weapons' projectiles. Its arm and head are drawn as parts of the
 `World::transforms` gives; broken, they are gone. A save keeps whether it is on and where it looks.
 What the first Elite Force's turrets are is in `src/games/ef1/turrets.rs`.
 
+Since issue #67 a fixture may also carry a `Wreck` (`src/arena/script/fx/wreck.rs`): the sound it is
+heard with and what it throws, each a `Scatter` of models or sprites with a count, speed, gravity,
+bounce, life and size. Breaking queues it on `World`, and the next tick makes particles of it: they are
+drawn and capped with the other effects, stop nothing, and go after their life. What each game's things
+give off is the game's to say (`src/games/ef1/wreck.rs`).
+
 ### Where a player can shoot from
 
 `--arena-sight-check "map x y z radius [hx hy hz] [cell]"` (`script::sight_check`, since
