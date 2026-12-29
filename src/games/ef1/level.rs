@@ -7,6 +7,7 @@
 use super::characters::{self, undone};
 use super::ibi::{self, path_of, Op, Script};
 use super::icarus::{Act, Host, Machine, Value};
+use crate::arena::script::fixtures::Version;
 use crate::arena::script::world::{sound_length, sound_path, World};
 use crate::assets::Assets;
 use crate::games::LevelScripts;
@@ -48,6 +49,11 @@ struct Kept {
     #[serde(default)]
     flights: Vec<(usize, flight::Flight)>,
     locked: bool,
+    /// What the level set off and harmed after the scripts last looked: only in a saved game.
+    #[serde(default)]
+    fired: Vec<usize>,
+    #[serde(default)]
+    harmed: Vec<(usize, bool)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -151,13 +157,16 @@ fn start(world: &mut World, _: &mut Assets) {
 
 fn save(world: &World) -> Option<serde_json::Value> {
     let level = world.stage.state.as_ref()?.downcast_ref::<Level>()?;
-    serde_json::to_value(&level.kept).ok()
+    let mut kept = serde_json::to_value(&level.kept).ok()?;
+    kept["fired"] = serde_json::to_value(&world.stage.fired).ok()?;
+    kept["harmed"] = serde_json::to_value(&world.stage.harmed).ok()?;
+    Some(kept)
 }
 
 fn restore(world: &mut World, state: &serde_json::Value) {
     match serde_json::from_value::<Kept>(state.clone()) {
-        Ok(kept) => {
-            world.stage.fired.clear();
+        Ok(mut kept) => {
+            (world.stage.fired, world.stage.harmed) = (std::mem::take(&mut kept.fired), std::mem::take(&mut kept.harmed));
             world.frozen |= kept.locked;
             let level = Level { kept, names: names(world), ..Level::default() };
             world.stage.state = Some(Box::new(level));
@@ -207,6 +216,9 @@ impl Scene<'_> {
                 Later::Targets(id) => self.world.fire_plainly(id),
                 Later::Script(id, name) => self.start(machine, id, &name),
             }
+        }
+        for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
+            self.harmed(machine, id, broke);
         }
         let mut left = MOST_FIRED;
         self.set_off_all(machine, &mut left);
@@ -271,6 +283,19 @@ impl Scene<'_> {
         }
     }
 
+    /// A placed model was hurt, or broke: what it targets for that goes off, and its script starts.
+    /// What breaking sets off besides has gone off already.
+    fn harmed(&mut self, machine: &mut Machine, id: usize, broke: bool) {
+        if !broke {
+            let target = named(self.world, id, "paintarget").unwrap_or_default();
+            let by = self.world.ents[id].activator();
+            self.world.fire_named(&target, by);
+        }
+        if let Some(script) = named(self.world, id, if broke { "deathscript" } else { "painscript" }) {
+            self.start(machine, id, &script);
+        }
+    }
+
     /// Its targets, now or after a while.
     fn pass_on(&mut self, id: usize, delay: f32) {
         if delay > 0. {
@@ -328,6 +353,9 @@ impl Scene<'_> {
             if let Some(script) = named(self.world, id, "spawnscript") {
                 self.start(machine, id, &script);
             }
+            return;
+        }
+        if self.world.ents[id].version == Version::Broken {
             return;
         }
         if let Some(script) = script {
@@ -776,6 +804,39 @@ mod tests {
         assert!(play.world.ents[off].triggerable && play.world.next_level.is_none());
         play.go(0.6);
         assert_eq!(play.world.next_level.as_deref(), Some("borg1$lift"));
+    }
+
+    /// TC-6, TC-7 (R-EF-003.C5, C6): harm to a placed model, its end and its use each start their
+    /// script and set off what they name, once; saved before the scripts have looked, it still does.
+    #[test]
+    fn what_breaks_sets_off_its_targets_and_scripts() {
+        let vase = [("classname", "misc_model_breakable"), ("targetname", "vase"), ("origin", "0 0 9"), ("spawnflags", "1"), ("health", "20"), ("target", "end"), ("paintarget", "ouch"), ("painscript", "pain"), ("deathscript", "death"), ("usescript", "use")];
+        let entities = [&vase[..], &[("classname", "target_counter"), ("targetname", "ouch"), ("count", "9")], &[("classname", "target_counter"), ("targetname", "end"), ("count", "9")]];
+        let hidden = |name| vec![say(29, &[name])];
+        let scripts = || [("pain", hidden("hurt")), ("death", hidden("broken")), ("use", hidden("used"))];
+        let said = |play: &mut Play| {
+            play.go(0.1);
+            play.world.centerprint.take().map(|p| p.0)
+        };
+        let left = |play: &Play, name| play.world.ents[play.find(name)].key("count").map(str::to_owned).unwrap();
+        let mut play = Play::new("breaks", &entities, &scripts());
+        let vase = play.find("vase");
+        play.world.hurt_at(vase, 5., None, "bullet", None);
+        assert_eq!((said(&mut play).as_deref(), left(&play, "ouch").as_str(), left(&play, "end").as_str()), (Some("hurt"), "8", "9"));
+        play.world.hurt_at(vase, 50., None, "bullet", None);
+        let kept = serde_json::to_string(&savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
+        let mut back = Play::new("breaks-back", &entities, &scripts());
+        savestate::apply(&serde_json::from_str(&kept).unwrap(), &mut back.world, None, &mut back.assets);
+        for play in [&mut play, &mut back] {
+            assert_eq!((said(play).as_deref(), left(play, "end").as_str()), (Some("broken"), "8"));
+            play.world.hurt_at(vase, 50., None, "bullet", None);
+            play.world.fire_named("vase", None);
+            assert_eq!((said(play), left(play, "end").as_str(), left(play, "ouch").as_str()), (None, "8", "8"));
+        }
+        let mut used = Play::new("breaks-used", &entities, &scripts());
+        used.world.fire_named("vase", None);
+        assert!(said(&mut used).is_some());
+        assert_eq!((used.world.ents[vase].version, left(&used, "end").as_str()), (Version::Broken, "8"));
     }
 
     /// TC-2 (C2): a level saved in the middle of a script goes on from there.

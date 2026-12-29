@@ -10,6 +10,8 @@ pub struct Stage {
     pub state: Option<Box<dyn std::any::Any>>,
     /// What has been set off since it last looked, in that order.
     pub fired: Vec<usize>,
+    /// The fixtures harmed since then, and whether that broke each.
+    pub harmed: Vec<(usize, bool)>,
 }
 
 impl Ent {

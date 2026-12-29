@@ -151,6 +151,9 @@ pub struct EntState {
     // What play gave it. Saves from before these have none, and it starts afresh.
     #[serde(default)]
     pub size: Option<(Vec3, Vec3)>,
+    /// Saves from before a placed model could change have every one whole.
+    #[serde(default)]
+    pub version: super::fixtures::Version,
     #[serde(default)]
     pub pickup: Option<(super::arsenal::Pickup, String)>,
     #[serde(default)]
@@ -366,6 +369,7 @@ pub fn capture(world: &World, vm: Option<&Vm>, map: &str, feet: Vec3, yaw: f32, 
                 durability: e.durability,
                 alpha: e.alpha,
                 size: e.size,
+                version: e.version,
                 pickup: e.pickup.clone(),
                 alpha_fade: e.alpha_fade,
                 beam: e.beam.clone(),
@@ -606,6 +610,7 @@ pub fn apply(save: &Save, world: &mut World, vm: Option<&mut Vm>, assets: &mut A
         e.durability = state.durability.or(e.durability);
         e.alpha = state.alpha;
         e.size = state.size;
+        e.version = state.version;
         e.alpha_fade = state.alpha_fade;
         e.beam.clone_from(&state.beam);
         e.next_fire = state.next_fire;

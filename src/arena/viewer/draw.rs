@@ -88,8 +88,7 @@ impl Game {
         let mut transforms = self.level.world.transforms(&|model| movers.slide(model));
         let hand = if scene_view.is_none() { self.level.show_hand(&mut self.assets, &view) } else { None };
         let in_hand = hand.is_some();
-        // In order: its number is past all others.
-        transforms.extend(hand);
+        hand.into_iter().for_each(|hand| super::hand::among(&mut transforms, hand));
         self.level.scene.fades = self.level.world.fades();
         self.level.scene.light_groups(&self.level.world.lights.levels());
         let beams = self.level.world.beams();

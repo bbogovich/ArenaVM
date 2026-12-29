@@ -16,7 +16,8 @@ a playable campaign is planned for Phase 9
 | Footing | The player stands where the map begins and walks on all 104 | `--arena-walk-check` (in the gate, which fails below 104), 2026-12-28 |
 | Materials | Every one a surface uses has its script or image | Data. About 800 names that no image resolves for are unused, or tool and sky surfaces |
 | Skies | `skyparms` boxes and cloud layers draw | Captured frames |
-| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters are not placed yet, and placed models are not solid | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
+| Models | Every MD3 (716) and MDR (201) is read; objects and items the single player maps name are drawn with their skins, in the map's light. Characters are not placed yet | `--arena-check` over the data (2026-12-28); captures of scav5, `tour/deck08`, voy1, voy17 and stasis1 |
+| Things that stop, break or are used | Placed models with a box stop the player and shots; those that can break or be used do, and show the version the data has ([below](#placed-models)) | Unit tests; `breakables.drive` in `scripts/drives/ef/`; captures |
 | Weapons, items, stations | The nine weapons fire both ways; items are picked up and stations restock the player ([below](#weapons-items-and-stations)) | Unit tests; a census of the real tables; `firing-range.drive` and `armoury.drive` in `scripts/drives/ef/` |
 | Display | Health, armour, ammunition and the weapon carried, in the game's own pictures | Captured frames |
 | Level scripts | All 1,918 read and run; what they ask of characters is counted and passed over ([below](#level-scripts)) | `--arena-level-script-check` (in the gate), unit tests, and the tutorial's opening played unseen, 2026-12-28 |
@@ -118,6 +119,46 @@ single-player game starts with this file is assumed.
 The file's other commands (zoom, mission information, chat and votes) have no key here, since nothing
 acts on them yet; nor has its third key for moving forward, the right mouse button. Its `[` and `]` for the
 weapons are left out as well: ArenaVM keeps those keys for itself.
+
+## Placed models
+
+What an entity's keys mean was read from the game's `efgamex86.dll` without running it (addresses are
+the library's own, from 0x20000000); how many use each is from the maps. The code is
+`src/games/ef1/fixtures.rs`; the general part, for any game, is `src/arena/script/fixtures.rs`.
+
+**`misc_model_breakable`** (0x2005a870, 1,916 in all maps) stands in its box: `mins` and `maxs`, or 16
+units each way. The box doesn't turn with the model. Spawn flags:
+
+| Flag | Meaning |
+|---|---|
+| 1 | It stops the player. One without it that has health is met by shots alone |
+| 2 | It goes round its frames |
+| 4 | Broken, it still stops the player |
+| 8 | It has no broken version, and goes |
+| 32 | It has a used version, which each use changes to and back. No map has one, nor do the packs hold a `_u1` model |
+| 64 | Using it doesn't break it |
+| 128 | The player can use it by hand, within 64 units |
+| 2048 | It breaks without its blast and its sound |
+
+One with `health` (487) can be harmed. Harm sets off `paintarget` and runs `painscript`. When the health is
+gone, or something uses it without flag 64, it breaks: `target` goes off, `splashDamage` is done within
+`splashRadius`, the sound is heard, and it shows the model whose name ends in `_d1` (40 in the packs) or
+goes. `deathscript` runs only if it stays. A use runs `usescript`; a broken one answers nothing.
+
+**Stations** (`misc_model_*`, 0x2006bf30) all stop the player, and still do when broken. Harm ends two:
+the Borg distribution node (40 health, with a broken version) and the plasma tank (1 health, which goes).
+
+**Cargo barrels** (`object_cargo_barrel1`, 0x2006a6d0, 45) name no model. Flag 8 is the wooden one, flag 2 the
+scavengers', and the rest are one of three; flag 1 makes the box small. They have 20 health, and break
+with 100 harm within 200 units, unless the map says otherwise.
+
+**Turrets** (`misc_turret`, 0x20080fa0, 45) are drawn, in three parts: the base 8 units back from the entity's place, the arm on
+it and the head on that; the Forge's with flag 2, else the Dreadnought's. They don't stop anything, aim or
+fire yet.
+
+**Assumed**: a barrel that breaks or is used goes; which of the three barrels stands where; a turret's arm and
+head look the way its base is turned; one whose `_d1` model the packs lack shows nothing once broken. The explosion
+and the pieces that fly off (`_c1` models) are not drawn, and how a used-up station looks is not done.
 
 ## Weapons, items and stations
 

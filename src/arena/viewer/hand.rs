@@ -7,7 +7,7 @@ use crate::render::Drawn;
 use crate::skeletal::Transform;
 use macroquad::prelude::*;
 
-/// Its number among what the renderer moves, past any entity's.
+/// Its number among what the renderer moves, past any entity's whole model.
 const ID: usize = 900_000;
 
 pub(super) struct Hand {
@@ -38,5 +38,26 @@ impl Level {
         let light = self.scene.light_on(assembly, Transform { rotation: turn, translation: view.position });
         drawn.pose(assembly, turn, &light);
         Some((PLACED_BASE + ID, view.position, turn))
+    }
+}
+
+/// Put what the hand holds in its place in the list, which the renderer searches by id.
+pub(super) fn among(transforms: &mut Vec<(usize, Vec3, Quat)>, hand: (usize, Vec3, Quat)) {
+    transforms.insert(transforms.partition_point(|t| t.0 < hand.0), hand);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::script::fixtures::Version;
+
+    /// TC-5 (R-EF-003.C5): with something in the hand, a broken model is still found and drawn.
+    #[test]
+    fn the_hand_keeps_the_list_in_order() {
+        let at = |id| (id, Vec3::ZERO, Quat::IDENTITY);
+        let mut list = [Version::Whole, Version::Used, Version::Broken].map(|v| at(v.drawn_as(7))).to_vec();
+        among(&mut list, at(PLACED_BASE + ID));
+        assert_eq!(list.len(), 4);
+        assert!(list.is_sorted_by_key(|t| t.0));
     }
 }
