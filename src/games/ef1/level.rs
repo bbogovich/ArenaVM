@@ -22,6 +22,7 @@ use std::rc::Rc;
 mod bringing;
 mod camera;
 mod flight;
+mod mission;
 use camera::{Camera, Glide};
 
 pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check };
@@ -66,6 +67,8 @@ struct Kept {
     flights: Vec<(usize, flight::Flight)>,
     locked: bool,
     #[serde(default)]
+    mission: mission::Mission,
+    #[serde(default)]
     playing: Playing,
     #[serde(default)]
     uses: Uses,
@@ -98,6 +101,7 @@ struct Level {
     /// Entities by the names scripts call them.
     names: BTreeMap<String, Vec<usize>>,
     said: BTreeSet<String>,
+    told: mission::Told,
     /// The sound sets, once they have been read.
     sets: Option<Rc<Sets>>,
     cast: super::people::Cast,
@@ -193,6 +197,7 @@ fn start(world: &mut World, assets: &mut Assets) {
             level.kept.later.push((0., Later::Script(id, script)));
         }
     }
+    level.kept.mission = mission::start(world);
     super::usable::prepare(world);
     // The map's own ambience, until a trigger says another.
     if let Some(set) = world.ents.iter().find(|e| e.class == "worldspawn").and_then(|e| e.key("soundset")).map(str::to_owned) {
@@ -252,7 +257,9 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
         let sets = level.sets.get_or_insert_with(|| Rc::new(Sets::load(assets))).clone();
         level.kept.playing.tick(world, &sets);
         let mut scene = Scene { world, assets, level, trace };
+        scene.recall();
         scene.run(&mut machine);
+        scene.tell(&mut machine);
         scene.fly();
         scene.show();
         level.kept.machine = machine;
@@ -457,8 +464,11 @@ impl Scene<'_> {
                     // It answers nobody while its targets wait.
                     self.world.ents[id].triggerable = false;
                 }
+                mission::message(self.world, id);
                 self.pass_on(id, delay);
             }
+            "target_print" => mission::message(self.world, id),
+            "target_play_music" => self.play_music(id),
             "target_relay" => {
                 if wait.is_some_and(|w| w < 0.) {
                     // Once only.
@@ -669,6 +679,7 @@ impl Scene<'_> {
                 };
                 self.world.ents[me].put_key(&name, &text);
             }
+            _ if mission::takes(key) => self.mission(me, key, &text),
             // The scripts it runs when used, hurt, killed...
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
                 self.world.ents[me].put_key(&key["SET_".len()..].to_ascii_lowercase(), &text);
@@ -772,7 +783,11 @@ impl Host for Scene<'_> {
             Act::Move { to, angles, time } => return self.put(me, Some(to), angles, time),
             Act::Rotate { angles, time } => return self.put(me, None, Some(angles), time),
             Act::Set { key, value } => return self.set(me, &key, value),
-            Act::Print(text) => self.world.centerprint = Some((text, now + 4.)),
+            Act::Print(text) => {
+                if let Some(text) = self.worded(me, &text) {
+                    self.world.centerprint = Some((text, now + 4.));
+                }
+            }
             Act::Use(name) => {
                 let mut found = self.world.named(&name);
                 if found.is_empty() {
