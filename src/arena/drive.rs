@@ -23,7 +23,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s) |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
@@ -579,7 +579,7 @@ impl Drive {
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
             Step::Until(name, at, r) => {
-                let mut named = seen.world.ents.iter().filter(|e| !e.removed && e.name == *name).peekable();
+                let mut named = seen.world.ents.iter().filter(|e| !e.removed && called(&e.name, e.model, name)).peekable();
                 let missing = named.peek().is_none();
                 let there = named.any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 self.was_on |= !there;
@@ -1007,6 +1007,14 @@ fn parse(line: &str) -> Option<Step> {
     })
 }
 
+/// Whether a route's name for a thing is its own: its targetname, or the brush model it is.
+fn called(own: &str, model: Option<usize>, name: &str) -> bool {
+    match name.strip_prefix('*') {
+        Some(number) => model.is_some() && number.parse().ok() == model,
+        None => own == name,
+    }
+}
+
 /// When, within two seconds, and where a thing thrown so comes down to that height.
 fn lands(at: Vec3, velocity: Vec3, gravity: f32, floor: f32) -> Option<(f32, Vec2)> {
     let (up, over) = (velocity.z, at.z - floor);
@@ -1196,6 +1204,12 @@ mod tests {
         assert!(matches!(parse("loop"), Some(Step::Loop)));
         assert!(matches!(parse("again PreventBombs"), Some(Step::Again(o)) if o == "PreventBombs"));
         assert!(parse("again").is_none());
+    }
+
+    #[test]
+    fn a_thing_without_a_name_goes_by_its_brush_model() {
+        assert!(called("lift", Some(4), "lift") && called("", Some(4), "*4"));
+        assert!(!called("", Some(4), "*5") && !called("", None, "*4") && !called("", None, "*x") && !called("lift", Some(4), "door"));
     }
 
     #[test]

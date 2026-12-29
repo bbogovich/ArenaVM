@@ -29,6 +29,7 @@ mod flight;
 mod mission;
 #[cfg(test)]
 mod skipping;
+mod trains;
 mod ways;
 use ways::{awaits, door_targets};
 use camera::{Camera, Glide};
@@ -78,6 +79,8 @@ struct Kept {
     playing: Playing,
     #[serde(default)]
     uses: Uses,
+    #[serde(default)]
+    trains: trains::Trains,
     /// What the level set off and harmed after the scripts last looked: only in a saved game.
     #[serde(default)]
     fired: Vec<usize>,
@@ -279,6 +282,9 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
         let mut machine = std::mem::take(&mut level.kept.machine);
         level.kept.uses.tick(world);
+        for (id, train) in level.kept.trains.tick(world) {
+            world.set_off_by(id, train);
+        }
         let sets = level.sets.get_or_insert_with(|| Rc::new(Sets::load(assets))).clone();
         level.kept.playing.tick(world, &sets);
         let mut scene = Scene { world, assets, level, trace };
