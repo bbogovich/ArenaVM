@@ -65,7 +65,7 @@ impl Game {
             Some(index) => index,
             None => match opening(args.frames, ui.menu(&mut assets, MAIN_MENU).is_some()) {
                 Opening::FirstMap => 0,
-                Opening::ListFor(frames) => match choose_start(&mut assets, &mut ui.settings, &maps, Some((frames, args.capture.as_deref())), false).await {
+                Opening::ListFor(frames) => match choose_start(&mut assets, &mut ui, &maps, Some((frames, args.capture.as_deref())), false).await {
                     Some(index) => index,
                     None => return Ok(None),
                 },

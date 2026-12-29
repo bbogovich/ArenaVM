@@ -3,7 +3,7 @@
 //! A game that doesn't ask gets the list of maps alone.
 use super::menus::choose_map;
 use crate::arena::script::savestate::Save;
-use crate::arena::ui::Settings;
+use crate::arena::ui::{Settings, Ui};
 use crate::assets::Assets;
 use crate::games::{NewGame, Skill};
 use macroquad::prelude::*;
@@ -41,8 +41,8 @@ fn map_of(row: usize, first: Option<usize>) -> usize {
 ///
 /// `ARENAVM_CHOOSE=<map>` or `=new` picks that row without the list, so that a counted run can show
 /// the choice of skill.
-pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, maps: &[String], look: Look<'_>, back: bool) -> Option<usize> {
-    let Some(new) = crate::games::active().rules.new_game else { return choose_map(maps, 0, 0, look, back).await };
+pub(super) async fn choose_start(assets: &mut Assets, ui: &mut Ui, maps: &[String], look: Look<'_>, back: bool) -> Option<usize> {
+    let Some(new) = crate::games::active().rules.new_game else { return choose_map(ui, assets, maps, 0, 0, look, back).await };
     let skills = (new.skills)(assets);
     let (rows, first) = rows(maps, Some(new));
     let heads = usize::from(first.is_some());
@@ -54,14 +54,14 @@ pub(super) async fn choose_start(assets: &mut Assets, settings: &mut Settings, m
     loop {
         row = match named.take() {
             Some(row) => row,
-            None => choose_map(&rows, heads, row, look, back).await?,
+            None => choose_map(ui, assets, &rows, heads, row, look, back).await?,
         };
         let map = map_of(row, first);
-        match ask_skill(&skills, marked(&skills, settings.number(SKILL), settings.number(HANDICAP)), &maps[map], look).await {
+        match ask_skill(&skills, marked(&skills, ui.settings.number(SKILL), ui.settings.number(HANDICAP)), &maps[map], look).await {
             Asked::Chosen(at) => {
                 if let Some(chosen) = skills.get(at) {
-                    settings.set(SKILL, &chosen.skill.to_string());
-                    settings.set(HANDICAP, &chosen.health.to_string());
+                    ui.settings.set(SKILL, &chosen.skill.to_string());
+                    ui.settings.set(HANDICAP, &chosen.health.to_string());
                 }
                 return Some(map);
             }

@@ -76,7 +76,7 @@ pub(super) async fn main_menu(
     ui.stack.clear();
     ui.clear_focus();
     if !ui.push(assets, MAIN_MENU) {
-        return choose_start(assets, &mut ui.settings, maps, None, false).await.map_or(MenuChoice::Quit, MenuChoice::Map);
+        return choose_start(assets, ui, maps, None, false).await.map_or(MenuChoice::Quit, MenuChoice::Map);
     }
     let prefs = crate::preferences::Preferences::default();
     let mut input = crate::input::Input::default();
@@ -119,7 +119,7 @@ pub(super) async fn main_menu(
                 "maps" => {
                     // The key or click that asked for it is still down in this frame.
                     next_frame().await;
-                    if let Some(found) = choose_start(assets, &mut ui.settings, maps, None, true).await {
+                    if let Some(found) = choose_start(assets, ui, maps, None, true).await {
                         ui.stack.clear();
                         return MenuChoice::Map(found);
                     }
@@ -148,8 +148,8 @@ pub(super) async fn main_menu(
 
 /// A plain list: arrows or wheel move, Enter or click opens. Typing narrows it by name. A counted run
 /// ends it after that many frames with nothing chosen, on the frame `look` saves a picture of. The
-/// first `heads` rows are not maps.
-pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>, back: bool) -> Option<usize> {
+/// first `heads` rows are not maps. The rows are in the game's letters where it has some for lists.
+pub(super) async fn choose_map(ui: &mut crate::arena::ui::Ui, assets: &mut Assets, maps: &[String], heads: usize, start: usize, look: Option<(u64, Option<&std::path::Path>)>, back: bool) -> Option<usize> {
     let mut frames = 0;
     let mut selected = start;
     let mut filter = String::new();
@@ -190,16 +190,17 @@ pub(super) async fn choose_map(maps: &[String], heads: usize, start: usize, look
             &format!("Up/Down or wheel, Enter to open, type to filter: {filter}"),
             30., 72., 20., GRAY,
         );
-        let rows = ((screen_height() - 110.) / 24.).max(1.) as i32;
+        let pitch = ui.list_pitch(assets).max(24.);
+        let rows = ((screen_height() - 110.) / pitch).max(1.) as i32;
         let first = (at - rows / 2).clamp(0, (shown.len() as i32 - rows).max(0));
         for (row, &i) in shown.iter().skip(first as usize).take(rows as usize).enumerate() {
-            let y = 104. + row as f32 * 24.;
-            let hit = mouse_position().1 > y - 18. && mouse_position().1 <= y + 6.;
+            let y = 104. + row as f32 * pitch;
+            let hit = mouse_position().1 > y - pitch * 0.75 && mouse_position().1 <= y + pitch * 0.25;
             if hit && is_mouse_button_pressed(MouseButton::Left) {
                 return Some(i);
             }
             let colour = if i == selected { YELLOW } else { LIGHTGRAY };
-            draw_text(&maps[i], 42., y, 22., colour);
+            ui.draw_row(assets, &maps[i], 42., y, colour);
         }
         if is_key_pressed(KeyCode::Enter) && !shown.is_empty() {
             return Some(selected);

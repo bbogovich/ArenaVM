@@ -1068,13 +1068,34 @@ impl Ui {
     /// A line of one of the screens' lists, in the game's own letters where it has some for lists
     /// and they hold every sign; else as `draw_line` draws it.
     pub fn draw_listed(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
-        let letters = crate::games::active().rules.screens.list_letters;
-        match letters.filter(|font| self.holds(assets, font, text)) {
+        match self.listed(assets, text) {
             Some(font) => {
                 let (sx, sy) = self.page();
                 self.draw_text_at(assets, font, text, x * sx, y * sy, colour);
             }
             None => self.draw_line(assets, text, x, y, colour),
+        }
+    }
+    /// The font of the running game's lists, if it has one that holds these words.
+    fn listed(&mut self, assets: &mut Assets, text: &str) -> Option<&'static str> {
+        crate::games::active().rules.screens.list_letters.filter(|font| self.holds(assets, font, text))
+    }
+    /// How far apart rows of `draw_row` stand; nothing where they are plain.
+    pub(super) fn list_pitch(&mut self, assets: &mut Assets) -> f32 {
+        let Some(font) = crate::games::active().rules.screens.list_letters else { return 0. };
+        let sy = self.page().1;
+        self.font(assets, font).map_or(0., |f| (f.height + 2.) * sy)
+    }
+    /// A row of a list drawn over the whole window, its foot at `y` in the window's own pixels.
+    pub(super) fn draw_row(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
+        match self.listed(assets, text) {
+            Some(font) => {
+                let top = y - self.list_pitch(assets) * 0.7;
+                self.draw_text_at(assets, font, text, x, top, colour);
+            }
+            None => {
+                draw_text(text, x, y, 22., colour);
+            }
         }
     }
     pub fn draw_line(&mut self, assets: &mut Assets, text: &str, x: f32, y: f32, colour: Color) {
@@ -1304,6 +1325,10 @@ impl Ui {
         if let Some(index) = pointed.filter(|_| clicked || pressed) {
             self.focus = self.focus.filter(|_| menu.widgets[index].kind == "checkbox");
             self.choose(menu, index);
+            // A slider is dragged by the mouse; a key on it mustn't take it to wherever the pointer is.
+            if !clicked {
+                self.dragging = None;
+            }
         }
     }
     /// A widget chosen with a click or a controller: its commands, its sound, and what it changes.
@@ -1423,6 +1448,10 @@ impl Ui {
         draw_line(x, middle, x + width, middle, 2., Color::new(colour.r, colour.g, colour.b, 0.5));
         let mark = x + width * fraction;
         draw_rectangle(mark - 3., y + 2., 6., height - 4., if inside { colour } else { Color::new(colour.r, colour.g, colour.b, 0.8) });
+        // Where the keys move it, it shows that they are on it.
+        if inside && w.step > 0. {
+            draw_rectangle_lines(x - 6., y, width + 12., height, 2., colour);
+        }
     }
     /// A widget's words, broken at `\n` and wrapped to its width, placed as it asks.
     fn draw_block(&mut self, assets: &mut Assets, w: &Widget, text: &str, (x, y, width, height): (f32, f32, f32, f32), fg: [f32; 4]) {
@@ -1837,6 +1866,27 @@ mod tests {
     fn menu() -> Menu {
         let mut read = |p: &str| (p == "a.inc").then(|| "resource\nLabel\n{\nname \"Shared\"\nordernumber 1\nplayerstat health\nstatbar horizontal 0 100\nstatbar_shader \"hud/bar\"\n}\n".to_owned());
         parse(SAMPLE, &mut read)
+    }
+
+    /// TC-6 (R-EF-009.C10): Left and Right move a slider by its step, and pressing it doesn't hand
+    /// it to the pointer.
+    #[test]
+    fn the_keys_move_a_stepped_slider() {
+        let mut ui = Ui::default();
+        let slider = Widget { kind: "slider".into(), rect: [100., 100., 100., 16.], cvar: "volume".into(), range: Some((0., 1.)), step: 0.1, ..Widget::default() };
+        ui.put(Menu { name: "sound".into(), widgets: vec![slider], ..Menu::default() });
+        ui.stack.push(ui.menus["sound"].clone().unwrap());
+        ui.settings.shared.insert("volume".into(), "0.50".into());
+        ui.navigate(0., 1.);
+        ui.navigate(1., 0.);
+        assert_eq!(ui.settings.get("volume"), "0.60");
+        for _ in 0..9 {
+            ui.navigate(-1., 0.);
+        }
+        assert_eq!(ui.settings.get("volume"), "0.00");
+        ui.press();
+        ui.work_pressed();
+        assert_eq!((ui.dragging, ui.settings.get("volume").as_str()), (None, "0.00"));
     }
 
     #[test]
