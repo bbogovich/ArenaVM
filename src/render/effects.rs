@@ -24,6 +24,13 @@ impl Scene {
         }
         true
     }
+    /// Play once more, from `time`, the frames a placed model goes through.
+    pub fn replay(&mut self, id: usize, time: f32) {
+        let model = Some(crate::arena::script::world::PLACED_BASE + id);
+        for animation in self.batches.iter_mut().filter(|b| b.model == model).filter_map(|b| b.animation.as_mut()) {
+            animation.start = time;
+        }
+    }
     /// Mark one entity's surfaces as drawn over everything.
     pub fn set_overlay(&mut self, id: usize) {
         let model = Some(crate::arena::script::world::PLACED_BASE + id);

@@ -316,6 +316,8 @@ pub enum Event {
     MoveDoor(usize, Vec3, f32),
     Music(String),
     VertexClip(usize, String, bool),
+    /// Play once more what the model of that renderer id holds, from its start.
+    Replay(usize),
     StopVoices,
 }
 

@@ -21,6 +21,8 @@ fn forge(e: &Keys) -> bool {
     number(e, "spawnflags").is_some_and(|f| f as u32 & FORGE != 0)
 }
 
+/// How fast a head's barrel frames play: one to each of the game's thinks while it fires.
+pub(super) const BARREL_FRAMES: f32 = 20.;
 /// The models of its base, arm and head, and of its base broken.
 pub(super) fn models(e: &Keys) -> [&'static str; 4] {
     if forge(e) {
@@ -67,6 +69,9 @@ pub fn turret(e: &Keys) -> Turret {
         splash_radius: 0.,
         wake_sound: "sound/enemies/turret/startup.wav",
         rest_sound: "sound/enemies/turret/shutdown.wav",
+        move_sound: "sound/enemies/turret/move.wav",
+        stop_sound: "sound/enemies/turret/stop.wav",
+        search_sound: "sound/enemies/turret/ping.wav",
         ready: 1.,
         memory: 5.,
         off,

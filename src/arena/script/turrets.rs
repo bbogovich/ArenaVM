@@ -52,6 +52,10 @@ pub struct Turret {
     pub fire_sound: &'static str,
     pub wake_sound: &'static str,
     pub rest_sound: &'static str,
+    /// As it begins and ends turning; and each second while it looks for whom it has lost.
+    pub move_sound: &'static str,
+    pub stop_sound: &'static str,
+    pub search_sound: &'static str,
     /// Seconds from noticing someone, after a rest, to the first shot; and how long after it last
     /// had someone it turns back.
     pub ready: f32,
@@ -75,6 +79,11 @@ pub struct Aim {
     pub look_at: f32,
     pub began: f32,
     pub fired: usize,
+    /// Whether it was turning when it last moved, and when it next sounds its search.
+    #[serde(default)]
+    pub turning: bool,
+    #[serde(default)]
+    pub search_at: f32,
 }
 
 /// Where the arm and head are and how they are turned.
@@ -204,13 +213,24 @@ fn work(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, id: usize
             let way = base.inverse() * (target - posed.head.0);
             (way.y.atan2(way.x).to_degrees(), way.z.atan2(way.truncate().length()).to_degrees())
         }
-        None if now < aim.holds_until => return,
+        None if now < aim.holds_until => {
+            if now >= aim.search_at {
+                aim.search_at = now + 1.;
+                say(world, turret.search_sound);
+            }
+            return;
+        }
         None => (0., 0.),
     };
     let most = turret.turn * dt;
     let toward = |from: f32, to: f32, limit: f32| (from + round_to(from, to.clamp(-limit, limit)).clamp(-most, most)).clamp(-limit, limit);
+    let was = vec2(aim.yaw, aim.pitch);
     aim.yaw = toward(aim.yaw, yaw, turret.swing);
     aim.pitch = toward(aim.pitch, pitch, turret.tip);
+    let turning = vec2(aim.yaw, aim.pitch).distance(was) > 0.01;
+    if turning != std::mem::replace(&mut aim.turning, turning) {
+        say(world, if turning { turret.move_sound } else { turret.stop_sound });
+    }
     if target.is_some() && now >= aim.ready_at {
         fire(world, assets, id, turret, aim, origin, rotation);
     }
@@ -225,6 +245,9 @@ fn fire(world: &mut World, assets: &mut Assets, id: usize, turret: &Turret, aim:
     let Some(&(when, side)) = turret.shots.get(aim.fired) else { return };
     if aim.fired == 0 {
         aim.began = now;
+        if let Some(index) = world.ents[id].map_index {
+            world.events.push(Event::Replay(PLACED_BASE * HEAD + index));
+        }
     } else if now < aim.began + when {
         return;
     }

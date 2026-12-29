@@ -49,6 +49,7 @@ impl Game {
                 Event::VertexClip(id, clip, repeats) => {
                     self.level.scene.play_vertex_clip(&mut self.assets, id, &clip, self.time, repeats);
                 }
+                Event::Replay(id) => self.level.scene.replay(id - crate::arena::script::world::PLACED_BASE, self.time),
                 Event::Music(mood) => {
                     if let Err(error) = self.audio.mood(&mut self.assets, &mood) {
                         println!("Music {mood}: {error:#}");
