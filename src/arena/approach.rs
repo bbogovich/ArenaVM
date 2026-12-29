@@ -5,7 +5,7 @@ use super::script::world::World;
 use macroquad::prelude::*;
 
 /// Further off than this a door that asks for heading takes no notice; nearer than `AT_IT` it
-/// opens whichever way they go (the game's figures: `games/ef1/doors.rs`).
+/// opens whichever way they go (the game gives the figures).
 const IN_REACH: f32 = 72.;
 const AT_IT: f32 = 32.;
 /// How closely they have to be going for it: the cosine of the angle off.
