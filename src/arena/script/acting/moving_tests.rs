@@ -163,6 +163,72 @@ fn a_follower_stops_at_the_player_rather_than_walking_into_them() {
     assert_eq!(body_clip(&w, id), "idle", "and it stands there");
 }
 
+#[test]
+fn a_walk_ends_on_its_goal_however_long_a_frame_is() {
+    let open = Solid::fixture(&[]);
+    let clips = [("idle", 4), ("walk", 10)];
+    for dt in [1. / 144., 1. / 60., 0.05, 0.1] {
+        for name in ["walkto", "runto"] {
+            let (mut w, mut assets) = world();
+            w.ents[0].origin = vec3(-1000., 0., 0.);
+            let id = cast(&mut w, &mut assets, &[clips[0], clips[1], ("run", 10)], "teammate", None);
+            // 104 is no whole number of steps at any of these.
+            command(&mut Binding { world: &mut w, assets: &mut assets }, id, name, &[Value::Vector(vec3(104., 3., 0.))]);
+            for _ in 0..(3. / dt) as usize {
+                w.time += dt;
+                tick(&mut w, &mut assets, Some(&open), Vec3::ZERO, dt);
+            }
+            let at = w.ents[id].origin;
+            assert!(at.distance(vec3(104., 3., 0.)) < 0.1, "{name} in frames of {dt}: {at}");
+            assert!(!busy(&w.ents[id]), "and it is there");
+            assert_eq!(body_clip(&w, id), "idle");
+        }
+    }
+}
+
+#[test]
+fn the_last_little_way_does_not_turn_a_character() {
+    let open = Solid::fixture(&[]);
+    let (mut w, mut assets) = world();
+    w.ents[0].origin = vec3(-1000., 0., 0.);
+    let id = cast(&mut w, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", None);
+    // Told to walk to where it all but stands.
+    command(&mut Binding { world: &mut w, assets: &mut assets }, id, "walkto", &[Value::Vector(vec3(-3., 0., 0.))]);
+    run(&mut w, &mut assets, Some(&open), 1.);
+    let actor = w.ents[id].actor.as_ref().unwrap();
+    assert_eq!((actor.facing, actor.walk.is_none(), w.ents[id].origin.x), (0., true, -3.));
+}
+
+/// Saved before walks ended on their goals: m6-deck8's Tuvok, whom a script sent to the panel
+/// beside his door, stands 11 units short of it, where the player can't get past him.
+#[test]
+fn an_old_save_has_one_sent_to_a_node_go_the_rest_of_the_way() {
+    use crate::arena::script::savestate::{apply, capture};
+    let open = Solid::fixture(&[]);
+    let node = [("classname", "info_pathnode"), ("origin", "200 0 0")].iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+    let (mut world, mut assets) = world();
+    let id = cast(&mut world, &mut assets, &[("idle", 4), ("walk", 10)], "teammate", None);
+    world.nav = crate::arena::actors::nav::Nav::from_entities(&[node]);
+    world.ents[0].origin = Vec3::X * 1000.;
+    let mut after = |old: bool, ai: bool, from: f32, at: f32| {
+        let e = &mut world.ents[id];
+        (e.start_origin, e.origin) = (Vec3::X * from, Vec3::X * at);
+        let actor = e.actor.as_mut().unwrap();
+        (actor.ai, actor.short, actor.walk) = (ai, None, None);
+        actor.play(&mut assets, "idle", true);
+        let mut save = capture(&world, None, "m1", Vec3::ZERO, 0., 0., vec![]);
+        save.walks_end_on_goals = !old;
+        apply(&save, &mut world, None, &mut assets);
+        run(&mut world, &mut assets, Some(&open), 2.);
+        world.ents[id].origin.x
+    };
+    assert!((after(true, false, 0., 211.2) - 200.).abs() < 0.1, "a scripted one goes there");
+    assert_eq!(after(false, false, 0., 211.2), 211.2, "in a new save it stands where it means to");
+    assert_eq!(after(true, true, 0., 211.2), 211.2, "one that thinks for itself stays");
+    assert_eq!(after(true, false, 211.2, 211.2), 211.2, "and one still where the map put it");
+    assert_eq!(after(true, false, 0., 230.), 230., "and one further off than a step");
+}
+
 /// A character sent to a node at 200, with the player standing 31 past it (m6-deck8's Tuvok, at the
 /// panel by his door): it stops short of the node, and its machine goes on.
 fn stopped_short_of_its_node(open: &Solid) -> (World, Assets, usize) {
