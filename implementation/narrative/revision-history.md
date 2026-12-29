@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #105 | Elite Force's characters glow as they arrive and leave, scripts' events and the Borg's eye beam show, and the player speaks before he is answered (R-EF-006). Updated: Elite Force's characters, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #104 | Elite Force's scripts wait until an animation they asked for is over (R-EF-004). Updated: compiled level scripts, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #80 | Elite Force's fighters use a map's combat points, come from different sides, keep to their leader and are taken away out of sight (R-EF-008). Updated: Elite Force's fights, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #81 | Elite Force's fights follow the skill the player chose (R-EF-008). Updated: Elite Force's fights, testing, status |

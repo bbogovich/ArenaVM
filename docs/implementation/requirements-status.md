@@ -4,11 +4,10 @@
 
 Specification .. A requirement is **outdated** when the specification changed it after the version recorded here; `vio-docs ledger diff <ID>` shows the clauses to apply.
 
-## Changes pending (2)
+## Changes pending (1)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.11.14 | 2026-12-29 | #44 |
 | R-GEN-007 | Setup covers every game | 0.4.0 | 0.10.3 | 2026-12-28 | #30 |
 
 ## Partly implemented (5)
@@ -21,7 +20,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #24 |
 
-## Implemented (24)
+## Implemented (25)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -31,6 +30,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-003 | Elite Force's models draw | 0.11.9 | 0.11.9 | 2026-12-29 | #91 |
 | R-EF-004 | Elite Force's level scripts run | 0.11.17 | 0.11.17 | 2026-12-29 | #104 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
+| R-EF-006 | Elite Force's characters stand where the maps put them | 0.11.18 | 0.11.18 | 2026-12-29 | #105 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.19 | 0.10.19 | 2026-12-29 | #54 |
 | R-EF-008 | Elite Force's enemies fight | 0.11.16 | 0.11.16 | 2026-12-29 | #80 |
 | R-EF-010 | Elite Force's turrets aim and fire | 0.11.9 | 0.11.9 | 2026-12-29 | #87 |
