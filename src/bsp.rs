@@ -304,7 +304,7 @@ impl Bsp {
     /// A model with an origin brush is stored about its entity's `origin`. `IBSP` and `EF2!` maps'
     /// are brought into world space here, so that nothing else has to know; a `FAKK` map's stay as
     /// stored, for its game places them itself (`render::Drawing::brushes_about_origin`).
-    fn place_by_format(&mut self, magic: &[u8]) {
+    pub(crate) fn place_by_format(&mut self, magic: &[u8]) {
         if matches!(magic, b"IBSP" | b"EF2!") {
             self.place_inline_models();
         }

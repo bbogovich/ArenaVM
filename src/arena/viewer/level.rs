@@ -17,7 +17,9 @@ pub(super) fn arrival_camera(level: &Level) -> Camera {
 }
 
 fn load(assets: &mut Assets, name: &str) -> Result<Scene> {
-    Scene::load(assets, name).with_context(|| format!("Loading map {name}"))
+    let mut scene = Scene::load(assets, name).with_context(|| format!("Loading map {name}"))?;
+    crate::arena::script::pushes::take_push_triggers(&mut scene.world);
+    Ok(scene)
 }
 
 /// What is true of the map being played, replaced whole on a level change.
