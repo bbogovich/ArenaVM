@@ -1,10 +1,11 @@
 //! Star Trek: Voyager – Elite Force: what is this game's own and not in its data. Its maps can be
 //! explored with the game's weapons in hand; its level scripts run (`level`); the models its maps name
-//! stand in them (`placed`), and so do its characters (`people`), who don't fight yet.
+//! stand in them (`placed`), and so do its characters (`people`), who fight (`fighting`).
 pub mod characters;
 pub mod controls;
 pub mod display;
 pub mod doors;
+pub mod fighting;
 pub mod fixtures;
 pub mod hand;
 pub mod ibi;

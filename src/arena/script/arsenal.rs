@@ -1404,6 +1404,9 @@ pub fn swing_reaches(world: &World, solid: Option<&Solid>, who: usize) -> bool {
 pub(super) fn reaches_player(world: &World, owner: usize, at: Vec3, direction: Vec3) -> Option<f32> {
     let ours = owner == world.player || world.ents.get(owner).and_then(|e| e.actor.as_ref()).is_some_and(|a| matches!(a.actor_type.as_str(), "teammate" | "friend"));
     let feet = world.ents.get(world.player)?.origin;
+    if let Some(body) = super::fighters::body_for(world, owner) {
+        return body.and_then(|(lo, hi)| ray_box(at, direction, lo, hi));
+    }
     let (lo, hi) = super::brain::TARGET_BOX;
     (!ours).then(|| ray_box(at, direction, feet + lo, feet + hi)).flatten()
 }

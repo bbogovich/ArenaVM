@@ -1,0 +1,14 @@
+# Elite Force's crew fight beside the player (R-EF-008.C3): one shot wakes a Borg in its alcove.
+# ARENAVM_DRIVE=@scripts/drives/ef/fight-crew.drive with Elite Force's data and the map borg3, about 3,000
+# frames. The Borg hurts the player and Chang; Chang shoots back, and the last reports name it dead with
+# one shot of the player's.
+wait 12
+report 30
+face -110 1216 440
+fire 0.3
+wait 4
+report 30
+wait 6
+report 30
+wait 10
+report 30

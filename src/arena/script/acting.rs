@@ -113,6 +113,7 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
         solid.for_characters(true);
     }
     tick_all(world, assets, solid, camera, dt);
+    super::fighters::tick(world, assets, solid);
     super::figures::tick(world, solid, dt);
     if let Some(solid) = solid {
         solid.bodies_off.set(false);

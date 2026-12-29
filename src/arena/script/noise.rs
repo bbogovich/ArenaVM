@@ -128,6 +128,7 @@ impl World {
         /// About a character's ears, so that feet on a floor's plane aren't taken for the ground.
         const EARS: Vec3 = vec3(0., 0., 48.);
         for noise in std::mem::take(&mut self.noises) {
+            super::fighters::hear(self, &noise);
             let betrayed = |id: usize| self.ents[id].actor.as_ref().is_some_and(|a| a.flag("notarget"));
             if noise.maker.is_some_and(betrayed) {
                 continue;
