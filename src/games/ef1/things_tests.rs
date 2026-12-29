@@ -267,3 +267,25 @@ fn a_breakable_brush_breaks_by_hits_and_by_its_name() {
     play.go(0.1);
     assert_eq!(gone(&play, kept), (true, false), "flag 64: hits break it all the same");
 }
+
+/// TC-1 (R-EF-009.C1, C2): from the level New Game starts, each level's exits name levels the data
+/// has, and lead to the last. Side ways, to the brig and the holodeck programs, begin with `_`.
+#[test]
+#[ignore = "Requires ARENAVM_EF_DATA pointing to the user's Elite Force BaseEF folder"]
+fn every_exit_leads_on_to_the_last_level() {
+    let mut assets = crate::assets::Assets::open(std::path::Path::new(&std::env::var("ARENAVM_EF_DATA").unwrap())).unwrap();
+    let mut order = Vec::new();
+    let mut next = vec![super::super::skill::NEW_GAME.first_map.to_owned()];
+    while let Some(name) = next.pop() {
+        if order.contains(&name) {
+            continue;
+        }
+        let bytes = assets.read(&format!("maps/{name}.bsp")).unwrap_or_else(|_| panic!("{name}, after {order:?}"));
+        let level = crate::bsp::Bsp::parse(&bytes).unwrap();
+        order.push(name);
+        let exits = level.entities.iter().filter(|e| e.get("classname").is_some_and(|c| c == "target_level_change"));
+        next.extend(exits.filter_map(|e| e.get("mapname")).map(|n| n.to_ascii_lowercase()).filter(|n| !n.starts_with('_') && n != "brig"));
+    }
+    println!("{order:?}");
+    assert_eq!((order.len(), order[3].as_str(), order.last().map(String::as_str)), (41, "voy1", Some("voy20")));
+}
