@@ -20,6 +20,10 @@ in `46c4db7`). None of them was on a drive's route.
   arrived and stood short of it for good. In `m6-deck8` Tuvok, sent to the panel beside his door,
   stopped 16 to 24 units short, before the door's opening, and since he can't be pushed nobody could
   pass. Now it walks the rest of the way once the player is out of it, and stands turned as it stood.
+- **A walk ends on its goal** (#92, R-EF2-010). A walk was over once the character was within a frame's step (or 4 units)
+  of its goal, and it stood where it then was: up to 10 units short and more at a run in a slow frame. In
+  `m6-deck8_redalert` Tuvok, at his node by the hatch, then left the player less than their 44 units between him and the
+  open leaf, for good. Now the last step ends on the goal, or against what blocks it, and doesn't turn him.
 - **Pushed teammates step sideways** (`83c54d7`). A teammate the player walked into was pushed
   straight on at walking speed, so in a corridor the player drove it 500 units ahead. Now it steps
   off the player's line, to its own side, at the player's speed, and straight on only when the side
@@ -64,7 +68,8 @@ their mode and repeat flags and end 16 units short of what is clear (`693d296`, 
 1. **Personal space.** `crowds(from, to, player)` (`src/arena/script/acting/pushing.rs`) says whether a
    step closes in to within `PERSONAL_SPACE` (40) of the player; only steps that close in count,
    so one already too near can step away. In `think`, a character's own walk that would crowd the
-   player ends there, arriving when the goal was the player's spot.
+   player ends there, arriving when the goal was the player's spot. Places on the way are passed within a step (at
+   least 4 units); the last one is walked to itself, the last step cut to what is left.
    A goal that is a node is kept in `Actor::short` (saved): `go_on` walks it there once the
    straight way is clear of the map and of the player's space, and the character is at rest where
    it stopped. Another walk, being moved, or dying ends it; a scripted clip only puts it off.

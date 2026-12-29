@@ -79,6 +79,10 @@ became current as the mouse passed over it, which would have changed the choice 
   `pushable` flag ([level gravity](gravity.md), [turrets](turrets.md),
   [pushing characters aside](pushing-characters.md)). A save made before `4fb4bb2` keeps the door
   and clip state of its time ([doors](doors.md)).
+- **Walks that ended short** (since issue #92, `walks_end_on_goals`): a save from before walks ended on their goals may hold
+  a scripted character up to a step short of its node. On loading, one with no mind of its own, moved since the level
+  began, at rest and 4 to 16 units from a node goes there (`acting::finish_walks`; that it was sent there is
+  **assumed**), as one the player kept off its node does ([AI movement](ai-movement.md)).
 - **Cinematics made in play** (since `9060cfa`): a cinematic object made by a script's
   `createcinematic` is saved by its name only (`cinematic:<name>`). `savestate::apply` now reads
   the `.cin` again from that name (`World::read_cinematic`, the same reader `createcinematic`

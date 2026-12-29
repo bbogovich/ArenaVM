@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.9
+spec_version: 0.11.10
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -545,6 +545,25 @@ training level is played over and over; the recorded routes with ladders and Ali
 
 ---
 
+### R-EF2-010 — A character sent somewhere stops there
+
+**Requires:** R-EF2-002
+
+**Requirement.** A character who is sent somewhere stands there when it arrives, as the level's maker placed it.
+
+**Rationale.** A walk used to be over as soon as the character was within one frame's step of its goal, where it then stood. At a
+run and a slow frame that is 10 units and more. In `m6-deck8_redalert` Tuvok runs to a node beside a hatch and opens it, and
+the script makes him impossible to push. More than 8 units short, he and the open leaf left less room than the player's 44
+units, and the way on was closed for good (issue #92).
+
+**Example.** Tuvok's node is at x -13544. In a game saved with him at -13532.8 the player could not pass in 14 plays of 14; with him at
+-13541.9 always.
+
+**Verification.** Unit tests walk a character to a place at four frame rates and load an old save; the red alert level is played
+from both saved games and over its whole route.
+
+---
+
 ### R-EF-009 — Elite Force's campaign is played through
 
 **Requires:** R-EF-004, R-EF-008
@@ -883,6 +902,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.10 | 2026-12-29 | New R-EF2-010: A character sent somewhere stops there |
 | 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
@@ -935,6 +955,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.9 | 2026-12-29 | #90, #91: breakable brushes break and throw pieces (C9), a turret's shot drawn from the data's images (C10); #87: the crew fight turrets (C6); turrets are heard turning and their barrels move (C7) |
 | 0.11.8 | 2026-12-29 | Ladders, followers and what breaks, found by playing the first levels |
 | 0.11.7 | 2026-12-29 | as built (#93): stasis doors, platforms, trains, timers and bobbing, turning and swinging brushes go by their keys |
 | 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
