@@ -2,13 +2,14 @@
 id: SCR-EF-04
 title: The main menu
 status: active
-version: 0.1.15
-rev: 0
+version: pending
+rev: 1
 maturity: stub
 area: EF
 serves: [F-EF-1]
-hash: 6cd355b2a052
+hash: ddb8eb1be644
 pins: [definition@0.6.1]
+refs: [SCR-EF-05, SCR-GEN-01]
 ---
 
 E1: title | fixed | the game's own "ELITE FORCE : MAIN MENU" lettering, big, at the top right
@@ -18,7 +19,7 @@ E4: map | the game's picture of the galaxy | 256 by 256 inside the bracket
 E5: map list button | fixed, "MAP LIST", ArenaVM's own | opens the list of maps (SCR-GEN-01), for testing
 S1: main: NEW GAME, LOAD GAME, CONFIGURE, EXIT PROGRAM, MAP LIST
 S2: in play: RESUME GAME, SAVE GAME, LOAD GAME, CONFIGURE, MAIN MENU, QUIT GAME, over the stopped level
-S3: skill: the game's three skill names as buttons, each with its note under it, and BACK
+S3: skill: the game's four skill names as buttons (EASY for cadets first), each with its note under it, and BACK
 I1: entry: the start film's end, or MAIN MENU in play (S1); Escape or the controller's Start in play (S2)
 I2: NEW GAME → S3; a skill there → the campaign's first level on that skill
 I3: LOAD GAME, SAVE GAME, CONFIGURE → SCR-EF-05
