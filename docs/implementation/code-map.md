@@ -67,6 +67,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::viewer::hand` | `src/arena/viewer/hand.rs` | The weapon in the hand, made of rigid parts (issue #43) |
 | `arena::script::figures` | `src/arena/script/figures.rs` | Characters made of rigid parts: standing, turning, walking, harm, and all a saved game keeps of them (issue #42) |
 | `arena::viewer::figures` | `src/arena/viewer/figures.rs` | Draws them (issue #42) |
+| `arena::viewer::startfilm` | `src/arena/viewer/startfilm.rs` | The film a game shows at a player's start, before the list of maps (issue #94) |
 | `games::ef1::weapons`, `items`, `hand`, `display` | `src/games/ef1/` | Elite Force's weapons and items from their tables, its stations, the hand and the display ([feature](features/elite-force-weapons.md)) |
 | `games::ef1::controls` | `src/games/ef1/controls.rs` | The keys its `default.cfg` binds, for the commands ArenaVM acts on |
 | `games::ef1::ibi` | `src/games/ef1/ibi.rs` | Reads compiled level scripts, and counts what they hold (`--arena-level-script-check`) |

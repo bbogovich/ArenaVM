@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.5
+spec_version: 0.11.6
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -279,8 +279,13 @@ As built (#70), the 21 films of the game's data are shown where the scripts ask 
 format (Bink, the one version and size range these films have). The larger picture of the two the data has of each is used. The
 game stands still meanwhile, as in the original, and its sounds are silent. Of the two sound tracks `st_04` has, the first is played (assumed).
 Esc or a controller's Start skips a film, as it does a scene (assumed); the 1.2 seconds are the original's. A fade set just after
-the film in the same step of a script counts for it. The film the original shows as it starts, and fades kept over a level change or a saved game, are not done.
-How the game plays its films is read from its programs, not seen in the game.
+the film in the same step of a script counts for it. How the game plays its films is read from its programs, not seen in the game.
+
+As built (#94), a player's start of the first Elite Force shows `video/eflogo` before the list of maps, as the original does when
+it is given no command to carry out. New Game has no film of its own in the original: it goes to the first map, and `video/intro`
+is asked for by a script of `voy1`, which #70 covers. The fades are the two settings the original keeps for the whole session, so
+they hold over a change of level; that its saved games hold them is assumed. `ARENAVM_FILMS=1` shows the start film in a run that
+would not.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
@@ -853,6 +858,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.6 | 2026-12-29 | as built (#94): the start film eflogo plays once at a player's start before the list of maps (not for --map, a save or a counted run unless ARENAVM_FILMS=1); New Game plays no film; intro.bik is the scripts' (#70); film fades are kept over a level change and in a save |
 | 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
@@ -901,6 +907,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.5 | 2026-12-29 | as built (#70): a script's films are shown, with their fades, and skipped |
 | 0.11.4 | 2026-12-29 | characters stand on a door, lift or script's mover as the player does, and one it can't take is not put into the world (#88) |
 | 0.11.3 | 2026-12-29 | New: a climber isn't held by a curved wall (#85) |
 | 0.11.2 | 2026-12-29 | what breaks explodes and throws pieces (#67) |
