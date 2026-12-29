@@ -4,23 +4,24 @@
 
 Specification .. A requirement is **outdated** when the specification changed it after the version recorded here; `vio-docs ledger diff <ID>` shows the clauses to apply.
 
-## Changes pending (1)
+## Changes pending (2)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
+| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.11.14 | 2026-12-29 | #44 |
 | R-GEN-007 | Setup covers every game | 0.4.0 | 0.10.3 | 2026-12-28 | #30 |
 
 ## Partly implemented (5)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
-| R-EF-009 | Elite Force's campaign is played through | 0.11.8 | 0.11.8 | 2026-12-29 | #45 |
+| R-EF-009 | Elite Force's campaign is played through | 0.11.13 | 0.11.13 | 2026-12-29 | #97 |
 | R-EF2-001 | Weak levels are survivable | 0.3.2 | 0.3.2 | 2026-12-28 | #15 |
 | R-EF2-002 | Remaining Elite Force II gaps are closed | 0.3.2 | 0.3.2 | 2026-12-29 | #73 |
 | R-GEN-002 | Elite Force II's rules are its own package | 0.3.2 | 0.3.2 | 2026-12-28 | #35 |
 | R-GEN-003 | Behaviour is unchanged by the separation | 0.4.5 | 0.4.5 | 2026-12-29 | #24 |
 
-## Implemented (25)
+## Implemented (24)
 
 | Requirement | Title | Implemented | Specification | Date | Issue |
 |---|---|---|---|---|---|
@@ -28,11 +29,10 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-001 | An Elite Force app opens on its maps | 0.10.16 | 0.10.16 | 2026-12-29 | #58 |
 | R-EF-002 | Every Elite Force map gives the player footing | 0.10.4 | 0.10.4 | 2026-12-29 | #63 |
 | R-EF-003 | Elite Force's models draw | 0.11.9 | 0.11.9 | 2026-12-29 | #91 |
-| R-EF-004 | Elite Force's level scripts run | 0.11.7 | 0.11.7 | 2026-12-29 | #93 |
+| R-EF-004 | Elite Force's level scripts run | 0.11.15 | 0.11.15 | 2026-12-29 | #78 |
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
-| R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.19 | 0.10.19 | 2026-12-29 | #54 |
-| R-EF-008 | Elite Force's enemies fight | 0.11.12 | 0.11.12 | 2026-12-29 | #81 |
+| R-EF-008 | Elite Force's enemies fight | 0.11.16 | 0.11.16 | 2026-12-29 | #80 |
 | R-EF-010 | Elite Force's turrets aim and fire | 0.11.9 | 0.11.9 | 2026-12-29 | #87 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |

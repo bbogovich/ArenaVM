@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.15
+spec_version: 0.11.16
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -539,7 +539,7 @@ training level is played over and over; the recorded routes with ladders and Ali
 
 **Requirement.** Enemies see, move, fight and die.
 
-**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by; the combat points, which are places to take cover, are not used yet (#80).
+**Rationale.** This makes the maps worth testing by hand (SRC-5). The campaign's maps hold about 9,000 waypoints and combat points to move by; the combat points are places to shoot from and to take cover (#80).
 
 **Verification.** It fails when an enemy in plain sight does nothing.
 
@@ -918,6 +918,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
 | 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |
@@ -976,6 +977,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |
 | 0.11.12 | 2026-12-29 | as built (#81): fights follow the skill the player chose (C7, V2); the infinity modulator is excepted from the Borg's adapting (C6) |

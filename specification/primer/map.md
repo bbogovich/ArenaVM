@@ -26,7 +26,7 @@ R-EF-004 | requirements | active | 0.11.15 r15 | HOME | Elite Force's level scri
 R-EF-005 | requirements | active | 0.10.0 r0 | HOME | Elite Force's player moves as the game sets it
 R-EF-006 | requirements | active | 0.11.14 r3 | HOME | Elite Force's characters stand where the maps put them
 R-EF-007 | requirements | active | 0.10.19 r3 | HOME | Elite Force's player is equipped
-R-EF-008 | requirements | active | 0.11.12 r2 | HOME | Elite Force's enemies fight
+R-EF-008 | requirements | active | 0.11.16 r3 | HOME | Elite Force's enemies fight
 R-EF-009 | requirements | active | 0.11.13 r2 | HOME | Elite Force's campaign is played through
 R-EF-010 | requirements | active | 0.11.9 r1 | HOME | Elite Force's turrets aim and fire
 R-EF2-001 | requirements | active | 0.3.2 r1 | HOME | Weak levels are survivable

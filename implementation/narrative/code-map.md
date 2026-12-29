@@ -77,7 +77,11 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::characters` | `src/games/ef1/characters.rs` | What they ask of characters; what isn't done is counted (issues #9, #42) |
 | `games::ef1::people` | `src/games/ef1/people.rs` | Who a map's characters are, from the game's lists: size, health, parts, clips; the census of them ([feature](features/elite-force-characters.md)) |
 | `arena::script::fighters` | `src/arena/script/fighters.rs` | Characters of rigid parts who fight: senses, sides, pursuit, attacks, shields, what is told to scripts; a turret that is on is someone to fight (issue #87) |
+| `arena::script::cover` | `src/arena/script/cover.rs` | The places a map has for a fight: which one a fighter takes to shoot from or to hide at, when it leaves, who goes to look for an enemy out of sight (issue #80) |
+| `arena::script::spreading` | `src/arena/script/spreading.rs` | From which side each of those who go after the same enemy comes (issue #80) |
+| `arena::script::leaving` | `src/arena/script/leaving.rs` | Takes a character away once the player can't see where it is (issue #80) |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
+| `games::ef1::leaders` | `src/games/ef1/leaders.rs` | Characters told to follow a leader or to go away: the script settings and behaviours that say so (issue #80) |
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `arena::script::stage` | `src/arena/script/stage.rs` | What a game's own script machine may ask of the shared level |
