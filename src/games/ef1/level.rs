@@ -24,6 +24,7 @@ use std::rc::Rc;
 mod bringing;
 mod camera;
 mod flight;
+mod going;
 mod mission;
 #[cfg(test)]
 mod skipping;
@@ -91,6 +92,9 @@ struct Kept {
     /// How often each weapon has hit those who adapt to it.
     #[serde(default)]
     adapted: BTreeMap<String, u32>,
+    /// What goes by itself; none in a save from before any did.
+    #[serde(default)]
+    going: Option<going::All>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -215,6 +219,7 @@ fn start(world: &mut World, assets: &mut Assets) {
     }
     level.kept.mission = mission::start(world);
     super::usable::prepare(world);
+    level.kept.going = Some(going::setup(world));
     fighting::enlist(world);
     // The map's own ambience, until a trigger says another.
     if let Some(set) = world.ents.iter().find(|e| e.class == "worldspawn").and_then(|e| e.key("soundset")).map(str::to_owned) {
@@ -256,6 +261,10 @@ fn restore(world: &mut World, state: &serde_json::Value) {
             (world.stage.fired, world.stage.harmed) = (std::mem::take(&mut kept.fired), std::mem::take(&mut kept.harmed));
             world.stage.doors = std::mem::take(&mut kept.doors);
             (world.stage.told, world.stage.adapted) = (std::mem::take(&mut kept.told), std::mem::take(&mut kept.adapted));
+            if kept.going.is_none() {
+                // It starts as in a level just begun.
+                kept.going = world.stage.state.as_mut().and_then(|s| s.downcast_mut::<Level>()).and_then(|l| l.kept.going.take());
+            }
             fighting::enlist(world);
             world.frozen |= kept.locked;
             kept.uses.restore(world);
@@ -271,7 +280,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
     }
 }
 
-fn tick(world: &mut World, assets: &mut Assets, _: f32) {
+fn tick(world: &mut World, assets: &mut Assets, dt: f32) {
     let Some(mut state) = world.stage.state.take() else { return };
     if let Some(level) = state.downcast_mut::<Level>() {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
@@ -281,7 +290,7 @@ fn tick(world: &mut World, assets: &mut Assets, _: f32) {
         level.kept.playing.tick(world, &sets);
         let mut scene = Scene { world, assets, level, trace };
         scene.recall();
-        scene.run(&mut machine);
+        scene.run(&mut machine, dt);
         scene.tell(&mut machine);
         scene.fly();
         scene.show();
@@ -303,7 +312,7 @@ fn loop_sound(world: &mut World, id: usize, on: bool) {
 }
 
 impl Scene<'_> {
-    fn run(&mut self, machine: &mut Machine) {
+    fn run(&mut self, machine: &mut Machine, dt: f32) {
         // The first tick puts the player where he is.
         if !self.level.kept.begun && self.world.time > 0. {
             self.level.kept.begun = true;
@@ -321,6 +330,7 @@ impl Scene<'_> {
             }
         }
         self.look_after(machine);
+        self.go_on(dt);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
         }
@@ -530,6 +540,9 @@ impl Scene<'_> {
                     self.level.kept.awaiting.insert(id, due);
                 }
             }
+            class if going::CLASSES.contains(&class) => self.use_going(id),
+            // A train passing one sets off the next, which only says where it goes.
+            "path_corner" => {}
             "target_print" => mission::message(self.world, id),
             "target_play_music" => self.play_music(id),
             "target_relay" => {
@@ -676,16 +689,23 @@ impl Scene<'_> {
                     figure.state.walk = None;
                 }
             }
+            self.taken_over(id);
             self.world.send(id, to, angles, seconds);
         }
         self.world.time + seconds.max(0.)
     }
 
+    /// What a brush's sound set has for starting, going and stopping.
+    fn mover_waves(&mut self, id: usize) -> Option<Vec<String>> {
+        let name = named(self.world, id, "soundset")?;
+        let sets = self.level.sets.get_or_insert_with(|| Rc::new(Sets::load(self.assets)));
+        sets.movers.get(&name.to_ascii_lowercase()).map(|s| s.waves.clone())
+    }
+
     /// A moving brush with a sound set starts, goes round while it moves and stops by it.
     fn sound_on_the_way(&mut self, id: usize, to: Vec3, seconds: f32) {
-        let Some(name) = named(self.world, id, "soundset") else { return };
-        let sets = self.level.sets.get_or_insert_with(|| Rc::new(Sets::load(self.assets))).clone();
-        let Some([start, moving, _]) = sets.movers.get(&name.to_ascii_lowercase()).map(|s| s.waves.as_slice()) else { return };
+        let Some(waves) = self.mover_waves(id) else { return };
+        let [start, moving, _] = waves.as_slice() else { return };
         let e = &self.world.ents[id];
         if e.origin.distance_squared(to) < 1. {
             return;
@@ -698,9 +718,7 @@ impl Scene<'_> {
 
     fn halt(&mut self, id: usize) {
         self.world.loops.remove(&id);
-        let sets = self.level.sets.get_or_insert_with(|| Rc::new(Sets::load(self.assets))).clone();
-        let stop = named(self.world, id, "soundset").and_then(|n| sets.movers.get(&n.to_ascii_lowercase())).and_then(|s| s.waves.get(2).cloned());
-        if let Some(stop) = stop {
+        if let Some(stop) = self.mover_waves(id).and_then(|waves| waves.get(2).cloned()) {
             let at = self.world.sounds_from(id);
             self.world.say_sound(stop, at, false);
         }
@@ -910,6 +928,9 @@ mod things;
 #[cfg(test)]
 #[path = "fights_tests.rs"]
 mod fights;
+#[cfg(test)]
+#[path = "going_tests.rs"]
+mod going_tests;
 
 #[cfg(test)]
 mod tests {
