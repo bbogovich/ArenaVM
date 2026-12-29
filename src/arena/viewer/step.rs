@@ -233,6 +233,8 @@ impl Game {
         let body = self.level.player.as_ref().filter(|_| !self.flying).map(|p| p.feet);
         let listener = self.camera.position;
         let mut changed = false;
+        // How far the floor under the player goes this frame, to take them with it.
+        let mut ride = Vec3::ZERO;
         // A door with a volume of its own answers whoever touches it: the player and characters.
         let mut visitors = vec![];
         let mut struck = vec![];
@@ -288,6 +290,7 @@ impl Game {
                 None => blocked,
             };
             let was = door.offset();
+            let under = door.carries && body.is_some_and(|feet| door.under(feet, crate::games::active().half_width));
             if let Some(sound) = door.tick(dt, wanted, blocked).map(str::to_owned) {
                 self.audio.world_effect_at(&sound, center);
             }
@@ -297,6 +300,9 @@ impl Game {
             }
             self.level.world.areas.set_open(slot, door.offset() != Vec3::ZERO || door.turned());
             changed |= door.offset() != was;
+            if under && ride == Vec3::ZERO {
+                ride = door.offset() - was;
+            }
         }
         for (who, amount) in struck {
             self.level.world.hurt_at(who, amount, None, "crush", None);
@@ -304,7 +310,16 @@ impl Game {
         if changed || self.level.world.collision_dirty {
             apply_collision(&mut self.level);
         }
-        (body, listener)
+        let mut carried = body;
+        if ride != Vec3::ZERO {
+            let tall = if self.stance.crouched { crate::games::active().crouched_body } else { crate::games::active().body };
+            let solid = &self.level.scene.world;
+            if let Some(player) = self.level.player.as_mut().filter(|p| !solid.held_at(p.feet + ride, tall)) {
+                player.feet += ride;
+                carried = Some(player.feet);
+            }
+        }
+        (carried, listener)
     }
 
     /// The map's own teleporters and level exits.

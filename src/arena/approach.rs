@@ -119,6 +119,12 @@ impl Door {
         }
     }
 
+    /// Whether it is the floor under a body that wide each way whose feet are there.
+    pub fn under(&self, feet: Vec3, half_width: f32) -> bool {
+        let t = self.shape().trace(feet + Vec3::Z * 2., feet - Vec3::Z * 5., vec3(half_width, half_width, 1.));
+        !t.start_solid && t.fraction < 1. && t.normal.z > 0.7
+    }
+
     /// Turn it about a point of the map; says whether that moved it.
     pub fn turn_to(&mut self, pivot: Vec3, rotation: Quat) -> bool {
         let Some(manner) = self.manner.as_mut() else { return false };
