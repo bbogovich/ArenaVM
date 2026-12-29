@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.16
+spec_version: 0.11.17
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -304,6 +304,12 @@ a bob takes 4 s and is 32 units; a turning brush does 100 degrees a second; a sw
 brush. Assumed: a train waits, without harm, for one in its way; a bobbing brush harms by its `dmg` and goes on; turning and swinging
 ones harm nobody. `dn4`'s one platform is named, and nothing in the map or its scripts names it, so it stays down, out of sight below the floor.
 
+As built (#104), what a script waits for when it sets an animation is what the game's library counts, read there and not seen in the
+game: the clip once through, also one that goes round; a hold set after it in place of the clip, one below 0 until something else is
+played; and nothing for a clip the model lacks. Only a task waited for holds a script up, never the setting itself. Assumed: a hold
+of 0 is over at once; a character without its model is waited for a second at most. A script that goes round without ever waiting
+still stops after 256 commands a tick, and its commands are no longer written down one by one until it waits again.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
@@ -312,6 +318,7 @@ another distance than its model's size asks, or a lift leaves behind whoever sta
 lift goes on into a living one.
 It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
 It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
+It fails when a script goes on before the animation it waits for is over, or waits for ever for one that can't end.
 
 ---
 
@@ -918,6 +925,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.17 | 2026-12-29 | as built (#104): scripts wait until an animation they asked for has ended |
 | 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
 | 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
@@ -977,6 +985,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.16 | 2026-12-29 | as built (#80): characters use the map's combat points, spread round the enemy, follow a leader and leave out of sight |
 | 0.11.15 | 2026-12-29 | The skill page offers four choices, the cadet's first (#78) |
 | 0.11.14 | 2026-12-29 | what scripts ask of characters: look and view, crouch and move, beam in, unseen wait, use key (#69) |
 | 0.11.13 | 2026-12-29 | TC-5 verifies that the first Elite Force's own menu starts the campaign, saves, loads and leaves (#97) |

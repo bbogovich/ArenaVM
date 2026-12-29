@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #104 | Elite Force's scripts wait until an animation they asked for is over (R-EF-004). Updated: compiled level scripts, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #80 | Elite Force's fighters use a map's combat points, come from different sides, keep to their leader and are taken away out of sight (R-EF-008). Updated: Elite Force's fights, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #81 | Elite Force's fights follow the skill the player chose (R-EF-008). Updated: Elite Force's fights, testing, status |
 | 2026-12-29 | `arenavm` with issue #45, second part | Elite Force's opening mission plays in one go, borg1 to voy1, and the gate follows the order of the campaign's levels (R-EF-009). Updated: drive routes, implementation status, testing, code map |
