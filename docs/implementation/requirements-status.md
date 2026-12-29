@@ -32,7 +32,7 @@ Specification .. A requirement is **outdated** when the specification changed it
 | R-EF-005 | Elite Force's player moves as the game sets it | 0.10.0 | 0.10.0 | 2026-12-28 | #41 |
 | R-EF-006 | Elite Force's characters stand where the maps put them | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
 | R-EF-007 | Elite Force's player is equipped | 0.10.19 | 0.10.19 | 2026-12-29 | #54 |
-| R-EF-008 | Elite Force's enemies fight | 0.10.18 | 0.10.18 | 2026-12-29 | #44 |
+| R-EF-008 | Elite Force's enemies fight | 0.11.12 | 0.11.12 | 2026-12-29 | #81 |
 | R-EF-010 | Elite Force's turrets aim and fire | 0.11.9 | 0.11.9 | 2026-12-29 | #87 |
 | R-EF2-003 | Elite Force II's menus, controls and settings | 0.4.10 | 0.4.10 | 2026-12-28 | #33 |
 | R-EF2-004 | A round player is held by a curve only where they touch it | 0.7.0 | 0.7.0 | 2026-12-28 | #37 |
