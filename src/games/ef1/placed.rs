@@ -111,7 +111,7 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
         if fixtures::names_none(e) {
             continue;
         }
-        let Some(name) = item.map(|i| i.model.as_str()).or_else(|| model_of(e)) else { continue };
+        let Some(name) = item.map(|i| i.model.as_str()).or_else(|| fixtures::own_model(e)).or_else(|| model_of(e)) else { continue };
         let Some(model) = load(name) else {
             out.deferred.push((id, name.to_owned()));
             continue;

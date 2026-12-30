@@ -8,6 +8,7 @@
 //! `0x2006fc50`, swinging `0x2006fdc0`), and from its maps. What that left open is marked assumed.
 use super::fixits::{self, Mends};
 use super::fliers::{self, Flies};
+use super::mines::{self, Mine};
 use super::{facing, flags, named, number, Host, Scene};
 use crate::arena::approach::Visitor;
 use crate::arena::script::world::World;
@@ -17,7 +18,7 @@ use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
 /// The classes that are done here.
-pub(super) const CLASSES: [&str; 9] = [super::fixits::CLASS, super::fliers::CLASS, "func_stasis_door", "func_plat", "func_train", "func_timer", "func_bobbing", "func_rotating", "func_pendulum"];
+pub(super) const CLASSES: [&str; 10] = [super::mines::CLASS, super::fixits::CLASS, super::fliers::CLASS, "func_stasis_door", "func_plat", "func_train", "func_timer", "func_bobbing", "func_rotating", "func_pendulum"];
 
 /// How long a stasis door fades, coming and going, and how often an open one looks round.
 const FADE: f32 = 1.;
@@ -57,6 +58,7 @@ pub(super) enum Going {
     Swings { base: Vec3, angle: f32, often: f32, phase: f32, clock: f32 },
     Flies(Flies),
     Mends(Mends),
+    Mine(Mine),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -224,6 +226,7 @@ pub(super) fn setup(world: &mut World) -> All {
             }
             fliers::CLASS => Going::Flies(Flies::begin(world, id)),
             fixits::CLASS => Going::Mends(Mends::begin(world, id)),
+            mines::CLASS => Going::Mine(Mine::begin(world, id)),
             _ => continue,
         };
         all.insert(id, going);
@@ -317,6 +320,7 @@ impl Scene<'_> {
                     flies.go(self.world, id, fliers::SPEED, dt);
                 }
                 Going::Mends(mends) => self.mend(id, mends, dt),
+                Going::Mine(mine) => self.mine(id, mine, &bodies, dt),
                 Going::Turns { base, speed, clock } => {
                     *clock += dt;
                     let at = self.world.ents[id].origin;
@@ -369,7 +373,7 @@ impl Scene<'_> {
             },
             // It keeps its place in its cycle.
             Going::Bobs(bobs) => bobs.going = !bobs.going,
-            Going::Train(_) | Going::Turns { .. } | Going::Swings { .. } | Going::Flies(_) | Going::Mends(_) => {}
+            Going::Train(_) | Going::Turns { .. } | Going::Swings { .. } | Going::Flies(_) | Going::Mends(_) | Going::Mine(_) => {}
         }
         if self.trace {
             println!("going  {now:8.2} {} is used", self.called(id));

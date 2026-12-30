@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 type Keys = BTreeMap<String, String>;
 
+use super::level::mines;
+
 pub(super) const BREAKABLE: &str = "misc_model_breakable";
 const BARREL: &str = "object_cargo_barrel1";
 /// The Etherians' switch (its spawn at 0x2006c730, its use at 0x2006b480).
@@ -59,6 +61,7 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
     match class.as_str() {
         TURRET => Some(super::turrets::fixture(e)),
         super::level::fliers::CLASS => Some(super::level::fliers::fixture(e)),
+        mines::CLASS => Some(mines::fixture(e)),
         super::level::fixits::CLASS => Some(super::level::fixits::fixture(e)),
         BREAKABLE => {
             let (min, max) = sized(e, 16.);
@@ -161,6 +164,10 @@ pub(super) fn used_up(class: &str) -> Option<&'static str> {
 
 /// The versions of itself besides the whole one that it can come to show, and their models.
 pub(super) fn versions(e: &Keys, model: &str) -> Vec<(Version, String)> {
+    // A mine that has been shot is seen until it goes off.
+    if e.get("classname").is_some_and(|c| c.eq_ignore_ascii_case(mines::CLASS)) {
+        return vec![(Version::Broken, model.to_owned())];
+    }
     let Some(fixture) = fixture(e) else { return Vec::new() };
     let Some(stem) = model.len().checked_sub(4).and_then(|end| model.get(..end)) else { return Vec::new() };
     let mut out = Vec::new();
@@ -177,6 +184,11 @@ pub(super) fn versions(e: &Keys, model: &str) -> Vec<(Version, String)> {
         out.push((Version::Broken, format!("{stem}_d1.md3")));
     }
     out
+}
+
+/// The model of an entity whose class alone says what it is, and that may show versions of it.
+pub(super) fn own_model(e: &Keys) -> Option<&'static str> {
+    e.get("classname").filter(|c| c.eq_ignore_ascii_case(mines::CLASS)).map(|_| mines::MODEL)
 }
 
 /// Its class says what it is drawn as, whatever model the map names.

@@ -28,6 +28,7 @@ mod camera;
 mod films;
 pub(super) mod fixits;
 pub(super) mod fliers;
+pub(super) mod mines;
 mod flight;
 mod going;
 mod jumping;
