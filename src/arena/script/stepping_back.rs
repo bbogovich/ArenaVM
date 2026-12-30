@@ -171,6 +171,16 @@ mod tests {
         assert_eq!(world.ents[friend].origin.x, 272.);
     }
 
+    /// TC-5 (C10): with its leader on its head it walks out from under them.
+    #[test]
+    fn stepping_back_from_under_its_leader() {
+        let (mut world, solid, id) = stage(vec3(205., -146., 24.), true);
+        let player = world.player;
+        world.ents[player].origin.z = 58.;
+        go(&mut world, &solid, 3.);
+        assert!(off(&world, id) > 60., "{}", world.ents[id].origin);
+    }
+
     /// TC-5 (C10): it goes round what is behind it, not into it, and not onto a friend.
     #[test]
     fn stepping_back_finds_room() {
