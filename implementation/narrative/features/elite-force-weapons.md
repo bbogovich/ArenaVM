@@ -56,7 +56,9 @@ a character that can be hurt is hurt by these weapons with nothing added here.
 7. **Used-up consoles.** `fixtures::used_up` names each class's empty model as its `Used` version, and
    `items::drained` sets it when nothing is left. A crystal station is
    solid, so its touch box is a unit wider than the model.
-8. **Level scripts.** `script_arms::set` answers `SET_ARMOR` and `SET_WEAPON`.
+8. **Level scripts.** `script_arms::set` answers `SET_ARMOR` and `SET_WEAPON`. A character told to
+   `drop` throws the weapon down (`level/dropping.rs`): an item like the map's own, kept in saves, whose
+   taking sets off the character's `opentarget`. It stops where it lands (assumed: no bounce).
 
 ## Checked by
 
