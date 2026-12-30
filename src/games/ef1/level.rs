@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 mod bringing;
 mod camera;
+mod dropping;
 #[cfg(test)]
 mod films;
 pub(super) mod fixits;
@@ -117,6 +118,9 @@ struct Kept {
     voices: BTreeMap<usize, f32>,
     #[serde(default)]
     hailed: BTreeMap<usize, f32>,
+    /// Weapons thrown down, and how those still falling go.
+    #[serde(default)]
+    dropped: BTreeMap<usize, Option<Vec3>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -400,6 +404,7 @@ impl Scene<'_> {
         self.look_after(machine);
         self.jump_waiting(machine);
         self.go_on(dt);
+        self.drop_on(dt);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
         }
@@ -849,6 +854,10 @@ impl Scene<'_> {
                 if !super::script_arms::set(self.world, key, &value) {
                     undone(self.world, format!("set {key} {text}"));
                 }
+            }
+            "SET_WEAPON" if text.eq_ignore_ascii_case("drop") => {
+                self.drop_weapon(me);
+                fighting::set(self.world, me, key, &text, 0.);
             }
             "SET_HEALTH" if self.world.ents[me].class.eq_ignore_ascii_case("func_usable") => self.level.kept.uses.set_health(self.world, me, value.number()),
             "SET_COUNT" | "SET_PARM1" | "SET_PARM2" | "SET_PARM3" | "SET_PARM4" | "SET_PARM5" | "SET_PARM6" | "SET_PARM7" | "SET_PARM8" | "SET_WAIT" | "SET_TARGET" | "SET_TARGET2" | "SET_CAMERA_GROUP" => {

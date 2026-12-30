@@ -8,7 +8,8 @@ use crate::arena::script::world::World;
 ///
 /// `SET_WEAPON`, as the program reads it (`Q3_SetWeapon`): a weapon is added to those carried, its
 /// ammunition filled and it is taken out. `WP_NONE`, a name it doesn't know and `drop` leave the
-/// hands empty. (That `drop` throws the weapon away isn't done; assumed to matter to no script.)
+/// hands empty. (The program's `drop` throws the weapon down; no
+/// script asks that of the player, so for them it isn't done. Characters do: `level::dropping`.)
 pub fn set(world: &mut World, key: &str, value: &Value) -> bool {
     match key {
         "SET_ARMOR" => world.arsenal.armor = value.number().max(0.),
