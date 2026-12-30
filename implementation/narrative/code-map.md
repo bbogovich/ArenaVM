@@ -85,6 +85,9 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::spreading` | `src/arena/script/spreading.rs` | From which side each of those who go after the same enemy comes (issue #80) |
 | `arena::script::leaving` | `src/arena/script/leaving.rs` | Takes a character away once the player can't see where it is (issue #80) |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
+| `arena::script::healing` | `src/arena/script/healing.rs` | Medics: whom one treats, how it comes up to them, and how much it gives (issue #106) |
+| `arena::script::stepping_back` | `src/arena/script/stepping_back.rs` | A follower makes room for a leader who comes up too near (issue #106) |
+| `games::ef1::medics` | `src/games/ef1/medics.rs` | The behaviours that make a character a medic, and its figures by skill (issue #106) |
 | `games::ef1::leaders` | `src/games/ef1/leaders.rs` | Characters told to follow a leader or to go away: the script settings and behaviours that say so (issue #80) |
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
