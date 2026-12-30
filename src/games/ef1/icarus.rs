@@ -83,6 +83,10 @@ pub trait Host {
     fn pending(&self, _me: usize, _begun: u32) -> bool {
         false
     }
+    /// Whether it is still to come, and what it is told waits for that.
+    fn to_come(&self, _me: usize) -> bool {
+        false
+    }
     /// Something is wrong with a script. The same is said once.
     fn wrong(&mut self, me: usize, what: String);
     /// A command is about to run, for a log; `on` says that its script has run on without a pause
@@ -136,6 +140,9 @@ struct Runner {
     /// The last is the one being run.
     frames: Vec<Frame>,
     tasks: BTreeMap<String, Task>,
+    /// What it was told last drops all it did before.
+    #[serde(default)]
+    afresh: bool,
 }
 
 /// Everything about a level's scripts that a saved game has to keep.
@@ -169,6 +176,17 @@ impl Machine {
     }
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
+    }
+    /// What one was told while still to come is for another, who has. Says whether there was any.
+    pub fn hand_over(&mut self, from: usize, to: usize) -> bool {
+        let Some(told) = self.runners.remove(&from) else { return false };
+        let runner = self.runners.entry(to).or_default();
+        if told.afresh {
+            runner.frames.clear();
+        }
+        runner.frames.extend(told.frames);
+        runner.tasks.extend(told.tasks);
+        true
     }
     /// The same for everyone of whom this is so.
     pub fn stop_all(&mut self, of: impl Fn(usize) -> bool) {
@@ -222,6 +240,9 @@ impl Machine {
 
     /// Whether the entity has a command to run now: ends what is over on the way.
     fn ready(&mut self, host: &mut dyn Host, me: usize) -> bool {
+        if host.to_come(me) {
+            return false;
+        }
         loop {
             let Some(runner) = self.runners.get_mut(&me) else { return false };
             let Some(frame) = runner.frames.last_mut() else { return false };
@@ -329,6 +350,7 @@ impl Machine {
                 // What it was doing is dropped, but not the rest of this very script (assumed).
                 if *flush && other != me {
                     runner.frames.clear();
+                    runner.afresh = true;
                 }
                 if runner.frames.len() < DEEPEST {
                     runner.frames.push(inner(at + 1, end, Block::Whole, None));

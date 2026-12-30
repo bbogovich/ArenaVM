@@ -165,6 +165,8 @@ struct Level {
     cast: super::people::Cast,
     /// What the command just run began, for the machine to ask after.
     begun: Option<u32>,
+    /// The places that have just brought someone, and whom.
+    brought: Vec<(usize, usize)>,
 }
 
 /// The level the machine runs in.
@@ -432,6 +434,9 @@ impl Scene<'_> {
         // What the scripts set off goes off in the same tick, and what that starts begins in it.
         if !self.world.stage.fired.is_empty() {
             self.set_off_all(machine, &mut left);
+            machine.step(self);
+        }
+        if self.hand_over(machine) {
             machine.step(self);
         }
     }
@@ -978,6 +983,9 @@ impl Host for Scene<'_> {
             _ => self.level.names.get(&name)?.iter().copied().find(|&id| !self.world.ents[id].removed),
         }
     }
+    fn to_come(&self, me: usize) -> bool {
+        Scene::to_come(self, me)
+    }
     fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3> {
         let tag = self.world.ents.iter().position(|e| e.class == "ref_tag" && e.name.eq_ignore_ascii_case(name.trim()))?;
         Some(if angles { facing(self.world, tag) } else { self.world.ents[tag].origin })
@@ -1175,7 +1183,7 @@ mod tests {
     }
 
     /// TC-2 (C2, C3): a script moves the player, fades the screen, opens a way and speaks; what
-    /// waits for the line waits as long as it lasts, though nobody is there to say it.
+    /// waits for the line waits as long as it lasts.
     #[test]
     fn a_scene_does_what_its_script_says() {
         let world = [
@@ -1191,6 +1199,7 @@ mod tests {
             (26, vec![text("SET_ORIGIN"), word(49), text("here"), number(54.)]),
             (26, vec![text("SET_ANGLES"), word(49), text("here"), number(53.)]),
             end(),
+            say(30, &["later"]),
             affect("tuvok", 56.),
             say(41, &["line"]),
             say(20, &["CHAN_VOICE", "sound/voice/line.wav"]),

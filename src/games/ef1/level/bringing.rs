@@ -122,6 +122,7 @@ impl Scene<'_> {
                 self.world.ents[id].put_key("count", &(count - 1.).to_string());
             }
             let who = self.new_from(id);
+            self.level.brought.push((id, who));
             stand(self.world, self.assets, self.level, who, true);
             if last {
                 self.used_up(id, who);
@@ -131,6 +132,15 @@ impl Scene<'_> {
         if let Some(script) = named(self.world, who, "spawnscript") {
             self.start(machine, who, &script);
         }
+    }
+
+    /// What scripts told one before it came is done by who came, after what its own script does at once:
+    /// the original brings it as it is used (`0x2009c9bf`), and the next command already finds it.
+    ///
+    /// Assumed: one told something long before it comes does it then; in the original nobody would.
+    pub(super) fn hand_over(&mut self, machine: &mut Machine) -> bool {
+        let brought = std::mem::take(&mut self.level.brought);
+        brought.into_iter().fold(false, |any, (from, who)| machine.hand_over(from, who) || any)
     }
 
     /// A place that has brought its last fires its `target`, and its last sets off its
@@ -200,3 +210,7 @@ impl Scene<'_> {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "handing_tests.rs"]
+mod tests;
