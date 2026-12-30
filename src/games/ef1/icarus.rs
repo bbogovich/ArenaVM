@@ -170,6 +170,10 @@ impl Machine {
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
     }
+    /// The same for everyone of whom this is so.
+    pub fn stop_all(&mut self, of: impl Fn(usize) -> bool) {
+        self.runners.retain(|&me, _| !of(me));
+    }
     /// Someone sent off has got there, or won't: what waited for that is over.
     pub fn arrived(&mut self, me: usize, now: f32) {
         for task in self.runners.get_mut(&me).into_iter().flat_map(|r| r.tasks.values_mut()) {

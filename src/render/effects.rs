@@ -39,6 +39,13 @@ impl Scene {
             animation.start = time;
         }
     }
+    /// Take a placed model from one of its frames to another, where it stays.
+    pub fn hold_frame(&mut self, id: usize, from: usize, to: usize, time: f32) {
+        let model = Some(crate::arena::script::world::PLACED_BASE + id);
+        for animation in self.batches.iter_mut().filter(|b| b.model == model).filter_map(|b| b.animation.as_mut()) {
+            animation.held = Some((from, to, time));
+        }
+    }
     /// Mark one entity's surfaces as drawn over everything.
     pub fn set_overlay(&mut self, id: usize) {
         let model = Some(crate::arena::script::world::PLACED_BASE + id);

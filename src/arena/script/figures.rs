@@ -175,6 +175,15 @@ pub struct State {
     /// Its eye gives off the beam its game has for that.
     #[serde(default)]
     pub beam: bool,
+    /// How far up it holds its head while it looks at nothing, in degrees.
+    #[serde(default)]
+    pub tilt: f32,
+    /// The legs' clips of leaning to a side, standing and crouched, and since when.
+    #[serde(default)]
+    pub leaning: Option<([String; 2], f32)>,
+    /// What its face shows.
+    #[serde(default)]
+    pub face: super::faces::Face,
 }
 impl State {
     /// Go somewhere, by way of the map's points if it isn't straight ahead.
@@ -203,6 +212,17 @@ impl State {
             let once = Playing { clip: clip.clone(), start: now, hold: Hold::Whole };
             (self.legs, self.torso) = (Some(once.clone()), Some(once));
         }
+    }
+    /// Lean it to a side, by these clips, or straighten it. One already leaning so goes on.
+    pub fn lean(&mut self, clips: Option<[String; 2]>, now: f32) {
+        if self.leaning.as_ref().map(|l| &l.0) != clips.as_ref() {
+            self.leaning = clips.map(|clips| (clips, now));
+        }
+    }
+    /// The clip of its legs that leans it, unless it does something else.
+    fn leans(&self) -> Option<Playing> {
+        let ([up, low], start) = self.leaning.as_ref().filter(|_| !self.dead && !self.moving())?;
+        Some(Playing { clip: if self.crouched { low } else { up }.clone(), start: *start, hold: Hold::Forever })
     }
     pub fn half(&self) -> Vec3 {
         vec3(self.half_width, self.half_width, self.height * 0.5)
@@ -259,7 +279,8 @@ impl Figure {
     }
     /// Put its parts in the poses of this moment.
     pub fn pose(&mut self, now: f32, id: usize) {
-        let (legs, torso) = (self.showing(self.state.legs.as_ref(), now, id), self.showing(self.state.torso.as_ref(), now, id));
+        let leans = self.state.leans();
+        let (legs, torso) = (self.showing(self.state.legs.as_ref().or(leans.as_ref()), now, id), self.showing(self.state.torso.as_ref(), now, id));
         let Some(body) = &mut self.body else { return };
         if let Some(joint) = body.head.and_then(|head| body.assembly.parts[head].joint.as_mut()) {
             joint.turn = super::looking::turned(self.state.head);

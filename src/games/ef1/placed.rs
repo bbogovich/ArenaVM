@@ -19,6 +19,14 @@ const CYCLE: f32 = 10.;
 /// A `misc_model_breakable` with this spawn flag goes round its frames: of those whose models have
 /// several, 108 have it and 81 don't.
 const ANIMATED: u32 = 2;
+/// Frames a second of one that only a script takes through its frames: it rests until then.
+const SCRIPTED: f32 = 20.;
+/// Whether scripts may take a thing through its model's frames: those with a name for scripts or a
+/// script of their own, and that don't go round by themselves.
+pub(super) fn scripted(e: &BTreeMap<String, String>) -> bool {
+    let flags = e.get("spawnflags").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+    e.get("classname").is_some_and(|c| c.eq_ignore_ascii_case(fixtures::BREAKABLE)) && flags & ANIMATED == 0 && ["targetname", "script_targetname", "usescript", "spawnscript"].iter().any(|key| e.contains_key(*key))
+}
 /// An item with this one hangs where it is, as in the stock format's game (assumed).
 pub(super) const SUSPENDED: u32 = 1;
 
@@ -123,18 +131,19 @@ pub fn load(assets: &mut Assets, map: &Bsp, _name: &str) -> Result<Catalog> {
             origin = dropped(world.as_ref().unwrap(), origin, item);
         }
         let cycles = (class == fixtures::BREAKABLE && flags & ANIMATED != 0 && model.frames() > 1).then_some(CYCLE);
+        let told = scripted(e) && model.frames() > 1;
         let at = Transform { translation: origin, rotation: rotation(e) };
         // Named ones can be hidden and moved by scripts, items are picked up and some change, so
         // these take a transform.
-        let own = (item.is_some() || moves) && !e.get("model").is_some_and(|m| m.starts_with('*'));
-        let mut place = |model, version: Version, cycles| {
-            out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent: own.then_some(version.drawn_as(id)), cycles, once: false });
+        let own = (item.is_some() || moves || told) && !e.get("model").is_some_and(|m| m.starts_with('*'));
+        let mut place = |model, version: Version, cycles, once| {
+            out.parts.push(Placed { entity: id, assembly: Assembly::single(Part::new(model, Skin::default())), at, parent: own.then_some(version.drawn_as(id)), cycles, once });
         };
-        place(model, Version::Whole, cycles);
+        place(model, Version::Whole, cycles.or(told.then_some(SCRIPTED)), told);
         // One whose other version the packs lack shows nothing then (assumed).
         for (version, name) in fixtures::versions(e, name) {
             if let Some(model) = load(&name) {
-                place(model, version, None);
+                place(model, version, None, false);
             }
         }
     }

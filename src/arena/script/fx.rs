@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 pub mod debris;
 pub mod beaming;
+pub mod tubes;
 pub mod wreck;
 
 #[derive(Default)]
@@ -23,6 +24,7 @@ pub struct Fx {
     pieces: BTreeMap<String, Option<Rc<Piece>>>,
     pub particles: Vec<Particle>,
     pub beams: Vec<Beam>,
+    pub tubes: Vec<tubes::Tube>,
     emitters: Vec<Emitter>,
     glints: Vec<Glint>,
     /// The game's kinds of lens flare, once one is asked for.
@@ -1196,6 +1198,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     }
     world.fx.emitters = emitters;
     world.fx.beams.retain(|b| b.dies > now);
+    world.fx.tubes.retain(|t| t.dies > now);
     let mut particles = std::mem::take(&mut world.fx.particles);
     for p in particles.iter_mut().filter(|p| p.dies > now) {
         let Some(piece) = p.piece.clone() else { continue };
@@ -1304,6 +1307,7 @@ pub fn draws(world: &World) -> (Vec<Draw>, Vec<Draw>) {
         let alpha = if b.fade { 1. - ((now - b.born) / (b.dies - b.born).max(0.001)).clamp(0., 1.) } else { 1. };
         scene.push(Draw { shader: b.shader.clone(), shape: Shape::Beam { from: b.from, to: b.to, width: b.width }, color: [255, 255, 255, (alpha * 255.) as u8] });
     }
+    world.fx.tubes.iter().for_each(|t| t.draw(&mut scene));
     super::weather::draws(world, &mut scene);
     (scene, over)
 }
