@@ -841,11 +841,11 @@ entries:
   - seq: 94
     issue: 113
     action: implement
-    state: waiting
+    state: in-progress
     run: vibe-20261228-002904
     queued: 2026-12-30T04:42:07Z
     queued-by: agent:claude
-    started:
+    started: 2026-12-30T04:42:44Z
     finished:
 ---
 
