@@ -89,7 +89,7 @@ go -984 128 crouch
 go -960 80 crouch
 go -952 -248 crouch
 go -884 -340
-climb -884 -390 200
+climb -884 -420 200
 go -930 -340
 go -974 -262
 face -1010 -262 240
