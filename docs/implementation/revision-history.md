@@ -4,6 +4,7 @@ The site's own change log. Code history is on the `arenavm` branch (`git log are
 
 | Date | Code checked against | Change |
 |---|---|---|
+| 2026-12-29 | `arenavm` with issue #111 | Elite Force's triggers go off for whom they are: the player, any character, one side or one named character (R-EF-004). Updated: compiled level scripts, testing, code map |
 | 2026-12-29 | `arenavm` with issue #98, first part | Elite Force's second mission plays in one go, voy1 to voy6: ladders and steps in the air, tags that face a target, the squad steps aside, waves and what they fire, what fixits mend, stasis teleporters (R-EF-002, R-EF-003, R-EF-008, R-EF-009). Updated: compiled level scripts, ladders, player body, dispensers, Elite Force's characters and fights, drive routes, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #105 | Elite Force's characters glow as they arrive and leave, scripts' events and the Borg's eye beam show, and the player speaks before he is answered (R-EF-006). Updated: Elite Force's characters, testing, code map, status |
 | 2026-12-29 | `arenavm` with issue #104 | Elite Force's scripts wait until an animation they asked for is over (R-EF-004). Updated: compiled level scripts, testing, code map, status |
