@@ -59,7 +59,7 @@ pub fn breaks(keys: &BTreeMap<String, String>, bounds: (Vec3, Vec3)) -> Breaks {
         wait: number("wait", WAIT),
         jitter: if flags & UNEVEN != 0 { number("random", JITTER) } else { 0. },
         lasts: number("duration", LASTS).min(LONGEST),
-        quake: (number("explodeobject_useearthquake", 0.) != 0.).then_some(QUAKE),
+        quake: (number("explodeObject_useEarthquake", 0.) != 0.).then_some(QUAKE),
         flight: None,
     }
 }
@@ -84,7 +84,7 @@ mod tests {
         let b = of(&[("classname", "func_explodeobject")]);
         let blast = Blast { effect: "fx_explosion.tik".into(), damage: 120., radius: 0., size: (1., 1.) };
         assert_eq!(b, Breaks { unseen: true, blast: Some(blast), wait: 0.25, lasts: 1., ..Default::default() });
-        let b = of(&[("spawnflags", "142"), ("doexplosion", "fx\\a.tik"), ("scale", "2"), ("random", ".75"), ("duration", ".5"), ("dmg", "0"), ("explodeobject_useearthquake", "1")]);
+        let b = of(&[("spawnflags", "142"), ("doexplosion", "fx\\a.tik"), ("scale", "2"), ("random", ".75"), ("duration", ".5"), ("dmg", "0"), ("explodeObject_useEarthquake", "1")]);
         assert_eq!(b.blast, Some(Blast { effect: "fx/a.tik".into(), damage: 0., radius: 0., size: (0.5, 2.) }));
         assert_eq!((b.unseen, b.jitter, b.lasts, b.quake), (false, 0.75, 0.5, Some((1., 1., 500.))));
         assert_eq!(of(&[("spawnflags", "20")]).blast, None);
