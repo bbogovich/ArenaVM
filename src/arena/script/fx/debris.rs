@@ -9,6 +9,8 @@ pub struct Debris {
     /// One is taken at random for each piece.
     pub models: Vec<String>,
     pub count: u32,
+    /// Where the first starts, if not just anywhere as the others do.
+    pub first: Option<Vec3>,
     /// The box each starts somewhere in.
     pub bounds: (Vec3, Vec3),
     pub velocity: (Vec3, Vec3),
@@ -38,12 +40,13 @@ fn among((low, high): (Vec3, Vec3)) -> Vec3 {
 /// from there, if anything does.
 pub fn throw(world: &mut World, debris: &Debris, mut look: impl FnMut(&mut World, &str, Vec3) -> Option<Rc<Piece>>) {
     let now = world.time;
+    let mut first = debris.first;
     for _ in 0..debris.count {
         if debris.models.is_empty() {
             return;
         }
         let model = &debris.models[gen_range(0, debris.models.len())];
-        let at = among(debris.bounds);
+        let at = first.take().unwrap_or_else(|| among(debris.bounds));
         let Some(piece) = look(world, model, at) else { continue };
         world.fx.particles.push(Particle {
             shader: String::new(),
@@ -109,9 +112,9 @@ mod tests {
     #[test]
     fn pieces_start_in_the_box_and_go_in_time() {
         let mut w = World::new(&crate::bsp::Bsp::two_boxes());
-        let debris = Debris { models: vec!["a".into()], count: 6, bounds: (vec3(1., 2., 3.), vec3(5., 6., 7.)), velocity: (vec3(-100., -100., 200.), vec3(100., 100., 300.)), spin: (0., 600.), scale: (1., 1.), gravity: 800., bounce: 0.4, stays: 8., fades: 1. };
+        let debris = Debris { models: vec!["a".into()], count: 6, first: Some(vec3(1., 2., 7.)), bounds: (vec3(1., 2., 3.), vec3(5., 6., 7.)), velocity: (vec3(-100., -100., 200.), vec3(100., 100., 300.)), spin: (0., 600.), scale: (1., 1.), gravity: 800., bounce: 0.4, stays: 8., fades: 1. };
         throw(&mut w, &debris, |_, _, _| Some(Rc::default()));
-        assert_eq!(w.fx.particles.len(), 6);
+        assert_eq!((w.fx.particles.len(), w.fx.particles[0].at), (6, vec3(1., 2., 7.)));
         for p in &w.fx.particles {
             assert!(p.at.cmpge(debris.bounds.0).all() && p.at.cmple(debris.bounds.1).all());
             assert!(p.velocity.cmpge(debris.velocity.0).all() && p.velocity.cmple(debris.velocity.1).all());

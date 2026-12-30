@@ -5,8 +5,7 @@ use crate::arena::script::fx::debris::Debris;
 use macroquad::prelude::*;
 use std::collections::BTreeMap;
 
-/// Spawn flags: pieces of any size, and the metal or else the rock pieces of the game's own.
-const SIZED_AT_RANDOM: u32 = 0x8;
+/// Spawn flags: the metal or else the rock pieces of the game's own.
 const METAL: u32 = 0x20;
 const ROCK: u32 = 0x40;
 const PIECES: f32 = 2.;
@@ -39,14 +38,14 @@ pub fn thrown(keys: &BTreeMap<String, String>, bounds: (Vec3, Vec3)) -> Option<D
     let severity = number("severity", 1.).max(0.);
     let sideways = (SIDEWAYS * severity).min(MOST_SIDEWAYS);
     let up = |speed: f32| (speed * severity).clamp(UP.0, MOST_UP);
-    let scale = if flags & SIZED_AT_RANDOM != 0 { (0., 0.75 * number("scale", 1.)) } else { (1., 1.) };
     Some(Debris {
         models,
         count: number("amount", PIECES).clamp(0., MOST_PIECES) as u32,
+        first: None,
         bounds,
         velocity: (vec3(-sideways, -sideways, up(UP.0)), vec3(sideways, sideways, up(UP.1))),
         spin: (0., SPIN),
-        scale,
+        scale: super::breaks::size(keys, flags),
         gravity: GRAVITY,
         bounce: BOUNCE,
         stays: STAYS,
@@ -70,7 +69,7 @@ mod tests {
         assert_eq!((d.models.as_slice(), d.count, d.scale), (["efx/a.tik".to_owned(), "efx/b.tik".to_owned()].as_slice(), 2, (1., 1.)));
         assert_eq!(d.velocity, (vec3(-100., -100., 200.), vec3(100., 100., 300.)));
         let d = thrown(&keys(&[("debrismodel", "efx/a.tik"), ("amount", "8"), ("severity", "5"), ("spawnflags", "8")]), bounds).unwrap();
-        assert_eq!((d.count, d.velocity, d.scale), (8, (vec3(-400., -400., 600.), vec3(400., 400., 600.)), (0., 0.75)));
+        assert_eq!((d.count, d.velocity, d.scale), (8, (vec3(-400., -400., 600.), vec3(400., 400., 600.)), (0.25, 1.)));
         let d = thrown(&keys(&[("spawnflags", "164"), ("severity", "0.5")]), bounds).unwrap();
         assert_eq!(d.models, ["fx/fx_debris_metal1.tik", "fx/fx_debris_metal2.tik", "fx/fx_debris_metal3.tik"]);
         assert_eq!(d.velocity, (vec3(-50., -50., 200.), vec3(50., 50., 200.)));

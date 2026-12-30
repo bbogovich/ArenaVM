@@ -419,7 +419,8 @@ pub struct World {
     pub(super) bursts: Vec<(String, Vec3)>,
     /// What has broken and not yet given off its pieces, with where (`fx::wreck`).
     pub(super) wrecks: Vec<(Vec3, std::rc::Rc<super::fx::wreck::Wreck>)>,
-    /// What breaking brushes have still to throw (`fx::debris`).
+    /// Brushes going off or flying (`breaking`), and what they have still to throw (`fx::debris`).
+    pub(super) breaking: super::breaking::Breaking,
     pub(super) debris: Vec<super::fx::debris::Debris>,
     /// What the Borg have learnt of the player's weapons, and the shields to show for it.
     pub adaption: super::adaption::Adaption,
@@ -780,6 +781,7 @@ impl World {
             .filter(|_| !trigger && class != "func_door")
             .and_then(|i| Collider::model_and_patches(map, i).ok());
         let flag = |key: &str| e.get(key).and_then(|v| v.parse::<f32>().ok());
+        let breaks = self.rules.breaks.filter(|_| self.rules.classes.breaking.contains(&class.as_str())).map(|breaks| breaks(e, (origin, origin)));
         let mut ent = Ent {
             name: e.get("targetname").map(|n| n.to_ascii_lowercase()).unwrap_or_default(),
             class: class.clone(),
@@ -802,7 +804,7 @@ impl World {
             solid: !(matches!(class.as_str(), "script_object" | "script_model") && flag("spawnflags").is_some_and(|f| f as u32 & 1 != 0))
                 && flag("notsolid").is_none_or(|v| v == 0.),
             // So is `hide` (a light panel shown only once its door unlocks).
-            hidden: flag("hide").is_some_and(|v| v != 0.) || super::usables::starts_away(self.rules.classes, e),
+            hidden: flag("hide").is_some_and(|v| v != 0.) || super::usables::starts_away(self.rules.classes, e) || breaks.as_ref().is_some_and(|b| b.unseen),
             triggerable: flag("nottriggerable").is_none_or(|v| v == 0.),
             view_mode: view_mode_of(e),
             volume: model.filter(|_| trigger).map(|i| (map.models[i].min, map.models[i].max)),
@@ -814,6 +816,7 @@ impl World {
             keys: e.clone(),
             platform: model.and_then(|i| super::platforms::Platform::of(&class, e, origin, map.models[i].max - map.models[i].min)),
             move_time: 1.,
+            durability: breaks.and_then(|b| b.flight).map(|f| f.needs),
             collider,
             fov: 75.,
             ..Default::default()
@@ -1096,21 +1099,6 @@ impl World {
                     .collect(),
             })
             .collect()
-    }
-
-    /// A brush that breaks: it is gone, solid no more, and its `doexplosion` effect plays at
-    /// its middle, and it throws what its game says it does. Its `dmg` and earthquake aren't done.
-    pub(super) fn break_apart(&mut self, id: usize) {
-        let e = &self.ents[id];
-        if let Some(effect) = e.key("doexplosion").filter(|f| !f.is_empty()) {
-            let at = self.box_at(id, e.origin).map_or(e.origin, |(lo, hi)| (lo + hi) * 0.5);
-            self.bursts.push((effect.replace('\\', "/"), at));
-        }
-        if let Some(debris) = self.rules.debris.zip(self.bounds_of(id)).and_then(|(thrown, bounds)| thrown(&self.ents[id].keys, bounds)) {
-            self.debris.push(debris);
-        }
-        self.ents[id].removed = true;
-        self.collision_dirty = true;
     }
 
     /// The door a brush model belongs to. How it slides is `Movers`' business; whether it is
@@ -2793,23 +2781,6 @@ pub(in crate::arena::script) mod tests {
         assert!(!get("clip").solid && !get("clip").hidden);
         assert!(get("light").hidden && get("light").solid);
         assert!(get("wall").solid && !get("wall").hidden);
-    }
-    /// Issue #95: the map gives a brush's bounds where it is drawn, its origin already in them.
-    #[test]
-    fn a_brush_breaks_where_it_is_drawn() {
-        let mut map = Bsp::two_boxes();
-        map.entities = vec![[("classname", "func_explodeobject"), ("targetname", "wall"), ("model", "*1"), ("origin", "1000 0 0"), ("doexplosion", "fx/bang.tik")]
-            .map(|(k, v)| (k.to_owned(), v.to_owned()))
-            .into()];
-        map.place_by_format(b"EF2!");
-        let mut w = World::new(&map);
-        let wall = w.all_named("wall")[0];
-        w.break_apart(wall);
-        assert_eq!(w.bursts, [("fx/bang.tik".to_owned(), vec3(1032., 0., 48.))], "where the map put it");
-        w.bursts.clear();
-        w.ents[wall].origin.y += 200.;
-        w.break_apart(wall);
-        assert_eq!(w.bursts[0].1, vec3(1032., 200., 48.), "where a script has taken it since");
     }
     #[test]
     fn spawn_flag_1_starts_script_objects_and_models_not_solid() {

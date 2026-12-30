@@ -73,8 +73,8 @@ pub struct Rules {
     pub eye_beam: Option<&'static crate::arena::script::fx::beaming::EyeBeam>,
     /// The frame round what the player looks at, and the radar.
     pub display: Option<&'static crate::arena::script::display::Display>,
-    /// What a breaking brush throws, by its keys and the box it filled.
-    pub debris: Option<fn(&std::collections::BTreeMap<String, String>, (macroquad::math::Vec3, macroquad::math::Vec3)) -> Option<crate::arena::script::fx::debris::Debris>>,
+    /// What a breaking brush does, by its keys and the box it filled.
+    pub breaks: Option<fn(&std::collections::BTreeMap<String, String>, (macroquad::math::Vec3, macroquad::math::Vec3)) -> crate::arena::script::breaking::Breaks>,
     /// What the mixer is told about the game's sounds.
     pub sounds: &'static crate::audio::Sounds,
     /// What the game does differently when its world is drawn.
@@ -110,7 +110,7 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, built_menus: None, letters: None, dissolving: None, bleeding: None, guard: None, adaptive: None, debris: None, eye_beam: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
+    pub const NONE: Self = Self { plays_elsewhere: false, fog_in_map: false, keys: &[], commands: &[], door_shut_sound: None, stand_in_model: None, check_weapon: None, effect_kind: None, rain_splashes: None, fonts: None, click_sound: None, add_to_menu: None, built_menus: None, letters: None, dissolving: None, bleeding: None, guard: None, adaptive: None, breaks: None, eye_beam: None, display: None, sounds: &crate::audio::Sounds::NONE, setup_command: None, data_ready: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, drawing: &crate::render::Drawing::NONE, collision: &crate::collision::Rules::NONE, files: &Files::NONE, screens: &Screens::NONE, classes: &Classes::NONE, clips: &Clips::NONE };
 }
 
 /// A sheet of letters: its picture, the line's height, which glyph each byte has (less than nothing

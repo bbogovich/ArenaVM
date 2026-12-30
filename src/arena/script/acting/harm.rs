@@ -166,6 +166,9 @@ impl World {
                 }
                 return;
             }
+            if self.shrugs_off(target, amount) {
+                return;
+            }
             if let Some(left) = &mut self.ents[target].durability {
                 *left -= amount;
                 if *left <= 0. {
@@ -180,7 +183,7 @@ impl World {
                         let thread = self.ents[target].thread.clone();
                         self.start_thread(&thread, Some(target));
                     }
-                    self.ents[target].removed = true;
+                    self.ents[target].removed = !self.is_flying_off(target);
                 }
             }
             return;

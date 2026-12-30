@@ -33,6 +33,7 @@ pub mod talk;
 pub mod targeted;
 pub mod turrets;
 pub mod brain;
+pub mod breaking;
 mod commands;
 mod keys;
 pub mod lang;

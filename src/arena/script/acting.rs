@@ -119,6 +119,7 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     super::leaving::tick(world, camera);
     super::turrets::tick(world, assets, solid, dt);
     super::figures::tick(world, solid, dt);
+    super::breaking::tick(world, assets, solid, dt);
     if let Some(solid) = solid {
         solid.bodies_off.set(false);
         solid.for_characters(false);
