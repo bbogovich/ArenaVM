@@ -9,7 +9,7 @@ use super::sounds::{Playing, Sets};
 use super::usable::Uses;
 use super::whereabouts;
 use super::ibi::{self, path_of, Op, Script};
-use super::icarus::{full_name, Act, Host, Machine, Value};
+use super::icarus::{full_name, Act, Host, Machine, There, Value};
 use super::fighting;
 use crate::arena::script::fighters::Told;
 use crate::arena::script::fixtures::Version;
@@ -439,6 +439,10 @@ impl Scene<'_> {
         }
         if self.hand_over(machine) {
             machine.step(self);
+        }
+        // One called only now comes in the next tick.
+        if self.world.stage.fired.is_empty() {
+            machine.nobody_came();
         }
     }
 
@@ -984,8 +988,8 @@ impl Host for Scene<'_> {
             _ => self.level.names.get(&name)?.iter().copied().find(|&id| !self.world.ents[id].removed),
         }
     }
-    fn to_come(&self, me: usize) -> bool {
-        Scene::to_come(self, me)
+    fn there(&self, me: usize, name: &str) -> There {
+        self.is_there(me, name)
     }
     fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3> {
         let tag = self.world.ents.iter().position(|e| e.class == "ref_tag" && e.name.eq_ignore_ascii_case(name.trim()))?;

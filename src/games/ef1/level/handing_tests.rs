@@ -33,13 +33,24 @@ fn who_is_called_does_what_they_are_told_next() {
 }
 
 #[test]
-fn who_is_yet_to_come_waits_with_it() {
+fn who_is_told_before_being_called_does_not_hear_it() {
     let mut play = told("early", 56., false);
     play.go(3.);
     play.world.fire_named("call", None);
-    play.go(0.2);
+    play.go(4.);
     let id = ann(&play);
-    assert_eq!(play.world.ents[id].key("parm2"), None);
-    play.go(2.2);
-    assert_eq!(play.world.ents[id].key("parm2"), Some("done"));
+    let state = &play.world.ents[id].figure.as_ref().unwrap().state;
+    assert_eq!((play.world.ents[id].key("parm2"), state.health), (None, 55.));
+    assert_eq!(play.world.ents[id].key("parm1"), Some("own"), "her own script goes on");
+}
+
+/// The place has a name too, and does what it is told by that; a place that brings its last is gone.
+#[test]
+fn a_place_with_the_name_does_it_itself() {
+    let place: Vec<(&str, &str)> = ANN.iter().map(|&(k, v)| (k, if k == "targetname" { "ann" } else { v })).collect();
+    let tells = vec![affect("ann", 56.), wait(1000.), say(26, &["SET_PARM2", "place"]), end()];
+    let mut play = Play::with("same", &[START, RUNNER, &place], &[("a", tells), ("own", vec![end()])], LISTS);
+    let id = play.world.ents.iter().position(|e| e.name == "ann").unwrap();
+    play.go(2.);
+    assert_eq!(play.world.ents[id].key("parm2"), Some("place"));
 }

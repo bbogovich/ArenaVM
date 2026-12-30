@@ -62,6 +62,15 @@ pub enum Act {
     Play { kind: String, path: String },
 }
 
+/// Whether one that a script speaks to is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum There {
+    Yes,
+    /// It may have been called just now, and then is there before this tick is over.
+    Soon,
+    No,
+}
+
 /// The level the scripts run in.
 pub trait Host {
     fn now(&self) -> f32;
@@ -83,9 +92,9 @@ pub trait Host {
     fn pending(&self, _me: usize, _begun: u32) -> bool {
         false
     }
-    /// Whether it is still to come, and what it is told waits for that.
-    fn to_come(&self, _me: usize) -> bool {
-        false
+    /// Whether the one a script calls by this name is there to be told something.
+    fn there(&self, _me: usize, _name: &str) -> There {
+        There::Yes
     }
     /// Something is wrong with a script. The same is said once.
     fn wrong(&mut self, me: usize, what: String);
@@ -140,8 +149,13 @@ struct Runner {
     /// The last is the one being run.
     frames: Vec<Frame>,
     tasks: BTreeMap<String, Task>,
-    /// What it was told last drops all it did before.
-    #[serde(default)]
+}
+
+/// What one is told that may have been called just now.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Told {
+    frames: Vec<Frame>,
+    /// It drops all that one did before.
     afresh: bool,
 }
 
@@ -151,6 +165,9 @@ pub struct Machine {
     runners: BTreeMap<usize, Runner>,
     signals: BTreeSet<String>,
     variables: BTreeMap<String, Value>,
+    /// By the place where who is told comes from.
+    #[serde(default)]
+    told: BTreeMap<usize, Told>,
     /// Those whose scripts ran on without a pause the last time.
     #[serde(skip)]
     running_on: BTreeSet<usize>,
@@ -177,16 +194,19 @@ impl Machine {
     pub fn stop(&mut self, me: usize) {
         self.runners.remove(&me);
     }
-    /// What one was told while still to come is for another, who has. Says whether there was any.
+    /// What was told to who comes from a place is for the one who has. Says whether there was any.
     pub fn hand_over(&mut self, from: usize, to: usize) -> bool {
-        let Some(told) = self.runners.remove(&from) else { return false };
+        let Some(told) = self.told.remove(&from) else { return false };
         let runner = self.runners.entry(to).or_default();
         if told.afresh {
             runner.frames.clear();
         }
         runner.frames.extend(told.frames);
-        runner.tasks.extend(told.tasks);
         true
+    }
+    /// Nobody came after all: what they were told is lost.
+    pub fn nobody_came(&mut self) {
+        self.told.clear();
     }
     /// The same for everyone of whom this is so.
     pub fn stop_all(&mut self, of: impl Fn(usize) -> bool) {
@@ -240,9 +260,6 @@ impl Machine {
 
     /// Whether the entity has a command to run now: ends what is over on the way.
     fn ready(&mut self, host: &mut dyn Host, me: usize) -> bool {
-        if host.to_come(me) {
-            return false;
-        }
         loop {
             let Some(runner) = self.runners.get_mut(&me) else { return false };
             let Some(frame) = runner.frames.last_mut() else { return false };
@@ -342,15 +359,26 @@ impl Machine {
         match op {
             Op::Affect(who, flush) => {
                 let who = self.value(host, me, who)?.text();
-                let Some(other) = host.find(&who, me) else {
+                let found = host.find(&who, me);
+                let there = found.map_or(There::No, |other| host.there(other, &who));
+                let Some(other) = found.filter(|_| there != There::No) else {
                     host.wrong(me, format!("{name} affects {who}, who isn't there"));
                     return None;
                 };
+                if there == There::Soon {
+                    let told = self.told.entry(other).or_default();
+                    if *flush {
+                        *told = Told { frames: Vec::new(), afresh: true };
+                    }
+                    if told.frames.len() < DEEPEST {
+                        told.frames.push(inner(at + 1, end, Block::Whole, None));
+                    }
+                    return None;
+                }
                 let runner = self.runners.entry(other).or_default();
                 // What it was doing is dropped, but not the rest of this very script (assumed).
                 if *flush && other != me {
                     runner.frames.clear();
-                    runner.afresh = true;
                 }
                 if runner.frames.len() < DEEPEST {
                     runner.frames.push(inner(at + 1, end, Block::Whole, None));

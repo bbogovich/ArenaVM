@@ -12,7 +12,7 @@ use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
 use crate::games::ef1::{arriving, characters, fighting, skill};
-use crate::games::ef1::icarus::Machine;
+use crate::games::ef1::icarus::{Machine, There};
 use crate::games::ef1::people::{kinds, NOT_SOLID};
 
 /// How long one waits to come where someone else stands, in seconds, unless it says.
@@ -134,10 +134,8 @@ impl Scene<'_> {
         }
     }
 
-    /// What scripts told one before it came is done by who came, after what its own script does at once:
-    /// the original brings it as it is used (`0x2009c9bf`), and the next command already finds it.
-    ///
-    /// Assumed: one told something long before it comes does it then; in the original nobody would.
+    /// What a script told one right after calling it is done by who came, after what its own script does at
+    /// once: the original brings it as it is used (`0x2009c9bf`), and the next command already finds it.
     pub(super) fn hand_over(&mut self, machine: &mut Machine) -> bool {
         let brought = std::mem::take(&mut self.level.brought);
         brought.into_iter().fold(false, |any, (from, who)| machine.hand_over(from, who) || any)
@@ -186,6 +184,18 @@ impl Scene<'_> {
     /// Whether a character is yet to come, so that setting it off brings it.
     pub(super) fn to_come(&self, id: usize) -> bool {
         characters::is(self.world, id) && !self.level.kept.spawned.contains(&id)
+    }
+
+    /// Whether a script that calls this name finds it: a place where someone comes from has a name of its
+    /// own (`0x20064450`), and nobody has that of who is yet to come.
+    pub(super) fn is_there(&self, id: usize, name: &str) -> There {
+        let own = named(self.world, id, "script_targetname").or_else(|| named(self.world, id, "targetname"));
+        let brings = named(self.world, id, "npc_targetname").is_some_and(|n| n.eq_ignore_ascii_case(name.trim()));
+        match self.to_come(id) {
+            true if brings && !self.world.stage.fired.is_empty() => There::Soon,
+            true if !own.is_some_and(|n| n.eq_ignore_ascii_case(name.trim())) => There::No,
+            _ => There::Yes,
+        }
     }
 
     /// Give those who have none something to be drawn with, and tell the scripts who has got where
