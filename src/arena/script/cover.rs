@@ -2,6 +2,8 @@
 //! now and then of its own accord, one the enemy can't see. No two go to the same one, and of those
 //! who fight together only one at a time goes after an enemy they have lost sight of. Which figures
 //! do, and what class the places are, is the game's to say: it gives a figure's fight a `Cover`.
+//! At its place one kneels for a while, and so does the one of them nearest the enemy, over whom the
+//! others can shoot.
 //!
 //! The rules and figures were read from Elite Force's program (`0x20052850`, `0x20052cc0`,
 //! `0x200532d0`, `0x20053d40`, `0x20093650`) without running it; what is assumed says so.
@@ -24,6 +26,11 @@ const TOWARD: f32 = 0.75;
 const ROAMS: (f32, f32) = (4., 6.);
 const HIDES: (f32, f32) = (3., 4.5);
 const STICKS: (f32, f32) = (2., 4.);
+/// Seconds down on its heels: hiding, or being the foremost; and having come to a place.
+const KNEELS: (f32, f32) = (3., 5.);
+const KNEELS_THERE: (f32, f32) = (2., 4.);
+/// How often one looks whether it is the foremost, in seconds (assumed).
+const LOOKS_ROUND: f32 = 0.3;
 /// One move in so many is to hide, if no more than one friend does.
 const HIDES_ONCE_IN: u32 = 6;
 /// One hurt while others are before it hides once in so many times.
@@ -64,6 +71,14 @@ pub struct Cover {
     sticks: f32,
     /// Where it last saw its enemy.
     seen_at: Vec3,
+    /// Until when it kneels, once it stands still; whether it is down for that; and when it looks
+    /// next whether it is the foremost.
+    #[serde(default)]
+    kneels: f32,
+    #[serde(default)]
+    down: bool,
+    #[serde(default)]
+    counts: f32,
 }
 impl Cover {
     /// For one who uses the places of this class.
@@ -72,7 +87,7 @@ impl Cover {
     }
     /// Nobody to fight, or something else to do: its place is free again.
     pub fn leave(&mut self) {
-        (self.doing, self.point) = (Doing::Fights, None);
+        (self.doing, self.point, self.kneels) = (Doing::Fights, None, 0.);
     }
 }
 
@@ -97,6 +112,7 @@ struct Friends {
     hiding: usize,
     shooting: usize,
     hunting: bool,
+    kneeling: bool,
 }
 fn friends(world: &World, here: Vec3, state: &State, enemy: Vec3) -> Friends {
     let mut found = Friends::default();
@@ -109,6 +125,7 @@ fn friends(world: &World, here: Vec3, state: &State, enemy: Vec3) -> Friends {
         let toward = (e.origin - here).normalize_or_zero().dot((enemy - here).normalize_or_zero());
         found.before += usize::from(toward > 0.707 && e.origin.distance(enemy) < here.distance(enemy));
         let Some(cover) = other.fight.as_ref().and_then(|f| f.cover.as_ref()) else { continue };
+        found.kneeling |= cover.down;
         match cover.doing {
             Doing::ToHide | Doing::Hides => found.hiding += 1,
             Doing::ToShoot => found.shooting += 1,
@@ -193,8 +210,10 @@ pub(super) fn step(world: &World, solid: Option<&Solid>, id: usize, state: &mut 
             cover.leave();
         } else if cover.doing == Doing::ToHide {
             (cover.doing, cover.until) = (Doing::Hides, now + gen_range(HIDES.0, HIDES.1));
+            cover.kneels = now + gen_range(KNEELS_THERE.0, KNEELS_THERE.1);
         } else {
             (cover.doing, cover.roams) = (Doing::Fights, now + gen_range(ROAMS.0, ROAMS.1));
+            cover.kneels = now + gen_range(KNEELS_THERE.0, KNEELS_THERE.1);
         }
     }
     if cover.doing == Doing::Hides {
@@ -218,6 +237,28 @@ pub(super) fn step(world: &World, solid: Option<&Solid>, id: usize, state: &mut 
                 return true;
             }
         }
+    }
+    // The foremost of them goes down where it is and stays there, so that the others shoot over it.
+    if enemy.sees && enemy.reaches && now >= cover.kneels && now >= cover.counts && low(state) {
+        cover.counts = now + LOOKS_ROUND;
+        let eye = here + Vec3::Z * (state.crouch_height * 0.88 - ABOVE_FEET);
+        let group = friends(world, here, state, enemy.middle);
+        // Not where it would see nothing from down there (assumed).
+        if group.near > 0 && group.before == 0 && !group.kneeling && (clear(solid, eye, enemy.middle) || clear(solid, eye, enemy.head)) {
+            cover.kneels = now + gen_range(KNEELS.0, KNEELS.1);
+            if cover.doing == Doing::Hunts {
+                cover.doing = Doing::Fights;
+            }
+            if state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
+                state.walk = None;
+            }
+        }
+    }
+    if now < cover.kneels && state.walk.is_none() && low(state) {
+        if !enemy.sees {
+            turn(state, cover.seen_at);
+        }
+        return true;
     }
     if enemy.sees {
         if cover.doing == Doing::Hunts {
@@ -248,6 +289,28 @@ pub(super) fn step(world: &World, solid: Option<&Solid>, id: usize, state: &mut 
     cover.leave();
     (cover.doing, cover.until) = (Doing::Hunts, now + LOOKS_AGAIN);
     false
+}
+
+/// Whether it can get down on its heels.
+fn low(state: &State) -> bool {
+    state.crouch_height > 0. && !state.manner.crouch[0].is_empty()
+}
+/// Let one down or up as its place asks. One a script made crouch is left as it is.
+pub(super) fn kneel(state: &mut State, cover: &mut Cover, now: f32) {
+    let down = now < cover.kneels && state.walk.is_none() && low(state);
+    if down != cover.down && (cover.down || !state.crouched) {
+        state.crouch(down, now);
+        cover.down = down;
+        if state.walk.is_some() {
+            // It gets up as it goes.
+            state.legs = None;
+        }
+    }
+}
+/// A scene begins, or it has nobody left to fight: it gets up.
+pub(super) fn stand(state: &mut State, cover: &mut Cover, now: f32) {
+    cover.kneels = 0.;
+    kneel(state, cover, now);
 }
 
 #[cfg(test)]

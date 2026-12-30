@@ -149,6 +149,12 @@ pub struct State {
     /// How far it lets the one it follows get, if somebody said.
     #[serde(default)]
     pub keeps: Option<f32>,
+    /// Whether it makes room for the one it follows.
+    #[serde(default)]
+    pub room: super::stepping_back::Room,
+    /// How it heals, for one that does.
+    #[serde(default)]
+    pub heals: Option<super::healing::Healing>,
     /// It is taken away as soon as the player can't see it.
     #[serde(default)]
     pub leaves: bool,

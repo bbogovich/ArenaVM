@@ -335,7 +335,8 @@ pub fn report(world: &World, most: usize) -> Vec<String> {
         let fights = state.fight.as_ref().map_or(String::new(), |f| {
             let enemy = f.mind.enemy.map_or(String::new(), |enemy| format!(" after #{enemy}{}", if f.mind.sees { ", seen" } else { "" }));
             let place = f.cover.as_ref().map_or(String::new(), |c| format!(" {:?}{}", c.doing, c.point.map_or(String::new(), |p| format!(" at place #{p}"))));
-            format!(" {:?}{enemy}{place}", f.stance)
+            let kneels = if state.crouched { " kneeling" } else { "" };
+            format!(" {:?}{enemy}{place}{kneels}", f.stance)
         });
         let clip = |p: &Option<Playing>| p.as_ref().map_or("-".to_owned(), |p| p.clip.clone());
         Some(format!("  #{id} {} {} of {} health {:.0} holds {}{fights} clips {}/{}{}{} {far:.0} away at {:.0}", e.class, state.kind, state.team, state.health, if state.holds.is_empty() { "-" } else { &state.holds }, clip(&state.legs), clip(&state.torso), if state.dead { " dead" } else { "" }, if e.hidden { " hidden" } else { "" }, e.origin))
@@ -357,7 +358,7 @@ pub(super) fn clear(solid: Option<&Solid>, from: Vec3, to: Vec3) -> bool {
 fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, fight: &mut Fight, planned: &mut bool, told: &mut Vec<Told>) -> Option<Deed> {
     let Figure { state, body } = figure;
     let (now, e) = (world.time, &world.ents[id]);
-    let eye = e.origin + Vec3::Z * (state.height * 0.88 - ABOVE_FEET);
+    let eye = e.origin + Vec3::Z * (state.tall() * 0.88 - ABOVE_FEET);
     let faces = yaw_of(e.rotation * Vec3::X);
     // While a scene is shown everyone in it does as the scripts say.
     let idle = world.scripts_look();
@@ -374,8 +375,9 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
         (mind.blow, mind.planned) = (None, None);
         if let Some(cover) = cover {
             cover.leave();
+            cover::kneel(state, cover, now);
         }
-        if state.follows.is_none() && state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
+        if state.follows.is_none() && state.heals.is_none() && state.walk.as_ref().is_some_and(|w| w.pursuit.is_some()) {
             state.walk = None;
         }
         if let Some((at, until)) = mind.wary {
@@ -391,6 +393,9 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
     let enemy = enemy?;
     told.extend([Told::Woken, Told::Angered]);
     if idle {
+        if let Some(cover) = cover {
+            cover::stand(state, cover, now);
+        }
         return None;
     }
     let aim = enemy.low.lerp(enemy.high, 0.6).with_x(enemy.middle().x).with_y(enemy.middle().y);
@@ -408,6 +413,7 @@ fn think(world: &World, solid: Option<&Solid>, id: usize, figure: &mut Figure, f
         } else {
             cover.leave();
         }
+        cover::kneel(state, cover, now);
     }
     if seen_to {
         mind.planned = None;
@@ -487,7 +493,7 @@ fn past_player(world: &World, state: &State, enemy: &Foe, from: Vec3, ahead: Vec
 /// Show a clip of its own on its arms, and on its legs too while it stands.
 fn show(state: &mut State, body: Option<&Body>, clip: &str, alike: &[String], now: f32) {
     let length = body.and_then(|b| b.length(clip)).unwrap_or(0.5).min(2.);
-    let standing = !state.moving();
+    let standing = !state.moving() && !state.crouched;
     let tracks = [Some(&mut state.torso), Some(&mut state.legs).filter(|_| standing)];
     for track in tracks.into_iter().flatten() {
         match track {

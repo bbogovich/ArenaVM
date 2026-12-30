@@ -29,6 +29,9 @@ pub fn tick(world: &mut World) {
     for id in 0..world.ents.len() {
         let e = &world.ents[id];
         let Some(state) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead && s.follows.is_some()) else { continue };
+        if super::stepping_back::under_way(state) {
+            continue;
+        }
         let sent = state.walk.as_ref().is_some_and(|w| w.pursuit.is_none());
         let Some(leader) = state.follows.and_then(|l| world.ents.get(l)).filter(|l| !l.removed && !l.figure.as_ref().is_some_and(|f| f.state.dead) && !sent && !e.removed && !e.hidden && e.motion.is_none()) else { continue };
         // A character's place is over its feet, the player's at them.

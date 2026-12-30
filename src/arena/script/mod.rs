@@ -12,6 +12,8 @@ pub mod figures;
 pub mod fixtures;
 pub mod flare;
 pub mod following;
+pub mod healing;
+pub mod stepping_back;
 pub mod fx;
 pub mod homing;
 pub mod ground;

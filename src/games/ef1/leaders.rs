@@ -2,6 +2,7 @@
 //! `SET_LEADER`, `SET_FOLLOWDIST` and the behaviours `BS_FORMATION`, `BS_FOLLOW_LEADER` and
 //! `BS_REMOVE` (efgamex86.dll `0x20090a60`). `following` and `leaving` do the rest.
 use crate::arena::script::fighters::Stance;
+use crate::arena::script::stepping_back::Room;
 use crate::arena::script::world::World;
 
 /// How far one told only to follow its leader lets them get.
@@ -27,6 +28,7 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str, number: f32) -> 
         "SET_BEHAVIOR_STATE" => {
             let behaviour = text.trim().to_ascii_uppercase();
             state.leaves = behaviour == "BS_REMOVE";
+            state.room = Room::makes(behaviour == "BS_FORMATION");
             let with_leader = matches!(behaviour.as_str(), "BS_FORMATION" | "BS_FOLLOW_LEADER");
             if state.leader.is_some() && with_leader {
                 state.follows = state.leader;
@@ -89,6 +91,7 @@ mod tests {
         assert_eq!(told("SET_FOLLOWDIST", "200").2, Some(200.));
         assert_eq!(told("SET_BEHAVIOR_STATE", "BS_FOLLOW_LEADER").2, Some(200.));
         assert_eq!(told("SET_BEHAVIOR_STATE", "BS_DEFAULT").0, None);
+        told("SET_BEHAVIOR_STATE", "BS_FORMATION");
         assert!(told("SET_BEHAVIOR_STATE", "BS_REMOVE").3 && !told("SET_BEHAVIOR_STATE", "BS_IDLE").3);
     }
 }

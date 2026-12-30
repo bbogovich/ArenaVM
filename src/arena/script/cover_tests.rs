@@ -149,3 +149,76 @@ fn one_of_them_hunts() {
     its.fight.as_mut().unwrap().cover.as_mut().unwrap().until = 0.;
     assert!(!held(&world));
 }
+
+/// One that can get down on its heels.
+fn kneeler(world: &mut World, at: Vec3) -> usize {
+    let id = fighter(world, at);
+    let its = &mut world.ents[id].figure.as_mut().unwrap().state;
+    (its.crouch_height, its.manner.crouch) = (40., ["DOWN", "LOW", "LOWWALK", "UP"].map(String::from));
+    id
+}
+
+/// TC-5 (C2): the foremost of those who fight together kneels, so that the one behind shoots over it;
+/// one alone doesn't, and with nobody left to fight it gets up.
+#[test]
+fn the_foremost_kneels() {
+    let (mut world, solid) = place(PLAYER);
+    world.player_health = 1e6;
+    let front = kneeler(&mut world, vec3(200., 0., 24.));
+    go(&mut world, &solid, 1.);
+    assert!(!state(&world, front).crouched, "nobody is behind it");
+    let back = kneeler(&mut world, vec3(260., -80., 24.));
+    until(&mut world, &solid, 3., |w| state(w, front).crouched);
+    assert!(state(&world, front).tall() == 40. && !state(&world, back).crouched);
+    let stood = world.ents[front].origin.truncate();
+    go(&mut world, &solid, 2.);
+    assert_eq!(world.ents[front].origin.truncate(), stood);
+    // The one behind hits the player all the while.
+    let before = world.player_health;
+    world.ents[front].figure.as_mut().unwrap().state.fight.as_mut().unwrap().holds_fire = true;
+    until(&mut world, &solid, 10., |w| w.player_health < before);
+    world.player_health = 0.;
+    until(&mut world, &solid, 1., |w| !state(w, front).crouched);
+}
+
+/// TC-5 (C2): at a place it kneels too, and gets up again.
+#[test]
+fn one_kneels_at_its_place() {
+    let (mut world, solid) = place(PLAYER);
+    world.player_health = 1e6;
+    let id = kneeler(&mut world, vec3(200., 0., 24.));
+    let open = point(&mut world, OPEN, "0");
+    until(&mut world, &solid, 60., |w| state(w, id).crouched);
+    assert!(cover(&world, id).point == Some(open) && world.ents[id].origin.distance(OPEN) <= THERE);
+    until(&mut world, &solid, KNEELS_THERE.1 + 0.2, |w| !state(w, id).crouched);
+}
+
+/// TC-5 (C2): one that a script made crouch isn't made to stand.
+#[test]
+fn one_told_to_crouch_stays_down() {
+    let (mut world, solid) = place(PLAYER);
+    let id = kneeler(&mut world, vec3(200., 0., 24.));
+    world.ents[id].figure.as_mut().unwrap().state.crouch(true, 0.);
+    world.player_health = 0.;
+    go(&mut world, &solid, 1.);
+    assert!(state(&world, id).crouched);
+}
+
+/// TC-5 (C2): who strikes with a blade takes no place, nor kneels, but goes for the enemy.
+#[test]
+fn one_with_a_blade_uses_no_place() {
+    let (mut world, solid) = place(PLAYER);
+    world.player_health = 1e6;
+    let pair = [kneeler(&mut world, vec3(200., 0., 24.)), kneeler(&mut world, vec3(260., -80., 24.))];
+    point(&mut world, OPEN, "0");
+    point(&mut world, BEHIND, "0");
+    for id in pair {
+        let its = &mut world.ents[id].figure.as_mut().unwrap().state;
+        its.fight.as_mut().unwrap().arm = Some(super::super::fighters::tests::arm(super::super::fighters::Attack::Blow { damage: 3. }, 64.));
+    }
+    for _ in 0..200 {
+        go(&mut world, &solid, 0.05);
+        assert!(pair.iter().all(|&id| cover(&world, id).point.is_none() && !state(&world, id).crouched));
+    }
+    assert!(pair.iter().any(|&id| world.ents[id].origin.distance(PLAYER) < 100.));
+}

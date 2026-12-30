@@ -5,6 +5,7 @@ pub mod arriving;
 pub mod asked;
 mod by_skill;
 mod leaders;
+mod medics;
 pub mod characters;
 pub mod controls;
 pub mod credits;

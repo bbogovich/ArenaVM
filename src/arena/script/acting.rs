@@ -115,6 +115,8 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, camer
     tick_all(world, assets, solid, camera, dt);
     super::fighters::tick(world, assets, solid);
     super::following::tick(world);
+    super::stepping_back::tick(world, solid);
+    super::healing::tick(world, solid);
     super::yielding::tick(world, solid, dt);
     super::leaving::tick(world, camera);
     super::turrets::tick(world, assets, solid, dt);
