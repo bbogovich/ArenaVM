@@ -132,7 +132,7 @@ fn a_model_that_is_missing_holds_nobody_up_for_long() {
         let mut machine = Machine::default();
         let mut state = play.world.stage.state.take().unwrap();
         let level = state.downcast_mut::<Level>().unwrap();
-        Scene { world: &mut play.world, assets: &mut play.assets, level, trace: false }.look_after(&mut machine);
+        Scene { world: &mut play.world, assets: &mut play.assets, level, solid: None, trace: false }.look_after(&mut machine);
         play.world.stage.state = Some(state);
         dress(play, id);
     });

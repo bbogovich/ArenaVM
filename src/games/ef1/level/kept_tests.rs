@@ -28,7 +28,7 @@ fn read_back(play: &Play, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<Bl
 fn meant(play: &mut Play, name: &str) -> Option<usize> {
     let mut state = play.world.stage.state.take().unwrap();
     let level = state.downcast_mut::<Level>().unwrap();
-    let found = Scene { world: &mut play.world, assets: &mut play.assets, level, trace: false }.find(name, 0);
+    let found = Scene { world: &mut play.world, assets: &mut play.assets, level, solid: None, trace: false }.find(name, 0);
     play.world.stage.state = Some(state);
     found
 }
@@ -75,6 +75,22 @@ fn a_name_means_the_same_one_after_a_load() {
     assert_eq!(meant(&mut back, "ann"), ann);
     // A save from before the names were kept is still read.
     assert!(meant(&mut read_back(&play, &entities, &[], &["names"]), "ann").is_some());
+}
+
+/// TC-2 (R-EF-009.C1): one who is there is meant before one of the name still to come, whichever the
+/// map has first, in unbroken play as after a load.
+#[test]
+fn one_there_is_meant_before_one_to_come_after_a_load_too() {
+    let to_come = who(&[("npc_targetname", "ann"), ("targetname", "call"), ("origin", "-200 -300 24")]);
+    let there = who(&[("npc_targetname", "ann"), ("origin", "-200 0 24")]);
+    let entities = [START, &to_come[..], &there];
+    let mut play = Play::with("ann-to-come", &entities, &[], LISTS);
+    play.go(0.2);
+    let ann = meant(&mut play, "ann");
+    assert!(ann.is_some_and(|id| play.world.ents[id].origin.y == 0.), "the one there");
+    for lacks in [&[][..], &["names"]] {
+        assert_eq!(meant(&mut read_back(&play, &entities, &[], lacks), "ann"), ann);
+    }
 }
 
 /// TC (R-EF-004.C5): who waits to come unseen comes once after a load, set off again meanwhile or not.

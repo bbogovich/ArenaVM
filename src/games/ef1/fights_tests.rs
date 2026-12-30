@@ -114,3 +114,27 @@ fn a_trigger_rouses_those_there_from_the_start() {
     savestate::apply(&serde_json::from_str(&kept).unwrap(), &mut back.world, None, &mut back.assets);
     assert_eq!(said(&mut back).as_deref(), Some("angry"));
 }
+
+/// TC-1 (R-EF-008.C4): each one brought sets off the place's `npc_target` as it falls, which brings
+/// the next; as the last comes, the place's `target` goes off, and what the last one sets off is the
+/// place's `closetarget`.
+#[test]
+fn the_last_one_brought_sets_off_the_closetarget() {
+    let place = &[("classname", "NPC_Borg"), ("npc_type", "borg"), ("targetname", "more"), ("npc_target", "more"), ("closetarget", "end"), ("target", "came"), ("count", "2"), ("origin", "0 0 24"), ("spawnflags", "32"), ("health", "40")][..];
+    let came = &[("classname", "target_counter"), ("targetname", "came"), ("count", "9")][..];
+    let mut play = play("last", &[START, place, END, came]);
+    play.feet = vec3(0., 5000., 0.);
+    play.world.fire_named("more", None);
+    let left = |play: &Play| ["came", "end"].map(|name| play.world.ents[play.find(name)].key("count").unwrap().parse::<f32>().unwrap());
+    let mut seen = vec![];
+    for _ in 0..2 {
+        fight(&mut play, 1.);
+        seen.push(left(&play));
+        let one = play.world.ents.iter().position(|e| !e.removed && e.figure.as_ref().is_some_and(|f| !f.state.dead)).unwrap();
+        let player = play.world.player;
+        play.world.hurt_at(one, 90., Some(player), "bullet", None);
+    }
+    fight(&mut play, 1.);
+    seen.push(left(&play));
+    assert_eq!(seen, [[9., 9.], [8., 9.], [8., 8.]]);
+}

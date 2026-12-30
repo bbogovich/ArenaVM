@@ -6,6 +6,8 @@
 //! Read from the game's program without running it (efgamex86.dll: stasis doors `0x20070500`,
 //! platforms `0x2006f390`, trains `0x2006f950`, timers `0x2007f910`, turning `0x2006faf0`, bobbing
 //! `0x2006fc50`, swinging `0x2006fdc0`), and from its maps. What that left open is marked assumed.
+use super::fixits::{self, Mends};
+use super::fliers::{self, Flies};
 use super::{facing, flags, named, number, Host, Scene};
 use crate::arena::approach::Visitor;
 use crate::arena::script::world::World;
@@ -15,7 +17,7 @@ use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
 /// The classes that are done here.
-pub(super) const CLASSES: [&str; 7] = ["func_stasis_door", "func_plat", "func_train", "func_timer", "func_bobbing", "func_rotating", "func_pendulum"];
+pub(super) const CLASSES: [&str; 9] = [super::fixits::CLASS, super::fliers::CLASS, "func_stasis_door", "func_plat", "func_train", "func_timer", "func_bobbing", "func_rotating", "func_pendulum"];
 
 /// How long a stasis door fades, coming and going, and how often an open one looks round.
 const FADE: f32 = 1.;
@@ -53,6 +55,8 @@ pub(super) enum Going {
     Bobs(Bobs),
     Turns { base: Vec3, speed: Vec3, clock: f32 },
     Swings { base: Vec3, angle: f32, often: f32, phase: f32, clock: f32 },
+    Flies(Flies),
+    Mends(Mends),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -140,7 +144,7 @@ fn some(world: &World, id: usize, key: &str) -> Option<f32> {
 fn around(world: &World, id: usize, at: Vec3) -> (Vec3, Vec3) {
     world.box_at(id, at).map_or((at, at), |(low, high)| (low - Vec3::ONE, high + Vec3::ONE))
 }
-fn corner(world: &World, name: &str) -> Option<usize> {
+pub(super) fn corner(world: &World, name: &str) -> Option<usize> {
     world.named(name).into_iter().find(|&id| world.ents[id].class.eq_ignore_ascii_case("path_corner"))
 }
 
@@ -218,6 +222,8 @@ pub(super) fn setup(world: &mut World) -> All {
                 world.ents[id].turns_riders = true;
                 Going::Swings { base: facing(world, id), angle: some(world, id, "speed").unwrap_or(30.), often, phase, clock: 0. }
             }
+            fliers::CLASS => Going::Flies(Flies::begin(world, id)),
+            fixits::CLASS => Going::Mends(Mends::begin(world, id)),
             _ => continue,
         };
         all.insert(id, going);
@@ -279,6 +285,7 @@ impl Scene<'_> {
         let mut opened = vec![];
         all.retain(|&id, going| {
             if self.world.ents.get(id).is_none_or(|e| e.removed) {
+                self.world.loops.remove(&id);
                 return false;
             }
             match going {
@@ -305,6 +312,11 @@ impl Scene<'_> {
                     self.stand(id, to, None);
                 }
                 Going::Bobs(_) => {}
+                Going::Flies(flies) => {
+                    self.swarm_hums(id, &fliers::SOUND);
+                    flies.go(self.world, id, fliers::SPEED, dt);
+                }
+                Going::Mends(mends) => self.mend(id, mends, dt),
                 Going::Turns { base, speed, clock } => {
                     *clock += dt;
                     let at = self.world.ents[id].origin;
@@ -357,7 +369,7 @@ impl Scene<'_> {
             },
             // It keeps its place in its cycle.
             Going::Bobs(bobs) => bobs.going = !bobs.going,
-            Going::Train(_) | Going::Turns { .. } | Going::Swings { .. } => {}
+            Going::Train(_) | Going::Turns { .. } | Going::Swings { .. } | Going::Flies(_) | Going::Mends(_) => {}
         }
         if self.trace {
             println!("going  {now:8.2} {} is used", self.called(id));

@@ -67,7 +67,7 @@ fn step(world: &mut World, assets: &mut Assets, solid: Option<&crate::collision:
     for unseen in world.watched.values_mut() {
         *unseen = false;
     }
-    tick(world, assets, STEP);
+    tick(world, assets, None, STEP);
     world.tick(STEP, feet, false);
     acting::tick(world, assets, solid, feet, STEP);
     world.new_bodies.clear();

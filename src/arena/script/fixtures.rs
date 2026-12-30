@@ -17,6 +17,8 @@ pub enum Use {
     Breaks,
     /// It changes to its used version, and back.
     Swaps,
+    /// What `Fires` is, the first time only; it shows its used version from then on.
+    Once,
     /// A turret goes on, or off.
     Switches,
     Nothing,
@@ -44,8 +46,16 @@ pub struct Fixture {
     pub blast: Option<(f32, f32)>,
     /// What is heard as it breaks.
     pub sound: Option<&'static str>,
+    /// What is heard as it is used, where using it is done once.
+    pub answers: Option<&'static str>,
     /// What flies off it and shows where it was as it breaks.
     pub wreck: Option<std::rc::Rc<super::fx::wreck::Wreck>>,
+    /// What breaking it sets off, where that isn't its target.
+    pub sets_off: Option<String>,
+    /// Broken, it can be mended, and this is what that sets off.
+    pub mended: Option<String>,
+    /// It has no model, and is seen as lights.
+    pub lights: Option<super::shot_look::Lights>,
     /// It is a gun that aims and fires (`super::turrets`).
     pub turret: Option<Box<super::turrets::Turret>>,
 }
@@ -114,6 +124,15 @@ impl World {
         match used {
             _ if e.version == Version::Broken => {}
             Use::Fires => return false,
+            Use::Once if e.version == Version::Used => {}
+            Use::Once => {
+                e.version = Version::Used;
+                let at = e.origin;
+                if let Some(sound) = e.fixture.as_ref().and_then(|f| f.answers) {
+                    self.say_sound(sound.to_owned(), at, false);
+                }
+                return false;
+            }
             Use::Nothing => {}
             Use::Switches => self.switch_turret(id),
             Use::Swaps => e.version = if e.version == Version::Used { Version::Whole } else { Version::Used },
@@ -132,7 +151,7 @@ impl World {
         e.durability = e.durability.map(|_| 0.);
         e.solid &= fixture.stays_solid;
         e.removed = fixture.goes;
-        let (at, target) = (e.origin, e.target.clone());
+        let (at, target) = (e.origin, fixture.sets_off.clone().unwrap_or_else(|| e.target.clone()));
         self.collision_dirty = true;
         self.fire_named(&target, by);
         if let Some((damage, radius)) = fixture.blast {
@@ -149,6 +168,23 @@ impl World {
             self.tell_harmed(id, by, true);
         }
     }
+    /// It is broken, and could be made whole.
+    pub fn can_be_mended(&self, id: usize) -> bool {
+        self.ents.get(id).is_some_and(|e| !e.removed && e.version == Version::Broken && e.fixture.as_ref().is_some_and(|f| f.mended.is_some()))
+    }
+    /// A broken one is as it was, and can be broken again.
+    pub fn mend_fixture(&mut self, id: usize, by: Option<usize>) {
+        if !self.can_be_mended(id) {
+            return;
+        }
+        let e = &mut self.ents[id];
+        let Some(fixture) = e.fixture.clone() else { return };
+        e.version = Version::Whole;
+        e.durability = fixture.health;
+        e.solid = fixture.solid;
+        self.collision_dirty = true;
+        self.fire_named(fixture.mended.as_deref().unwrap_or_default(), by);
+    }
     /// The level's own scripts answer for what else follows.
     fn tell_harmed(&mut self, id: usize, by: Option<usize>, broke: bool) {
         self.ents[id].activator = by;
@@ -159,7 +195,7 @@ impl World {
     /// The nearest fixture the player can use by hand within reach along a look.
     pub fn fixture_at_hand(&self, eye: Vec3, ahead: Vec3, reach: f32) -> Option<usize> {
         let near = self.ents.iter().enumerate().filter(|(_, e)| !e.removed && !e.hidden && e.version != Version::Broken).filter_map(|(id, e)| {
-            let f = e.fixture.as_ref().filter(|f| f.by_hand)?;
+            let f = e.fixture.as_ref().filter(|f| f.by_hand && !(f.used == Use::Once && e.version == Version::Used))?;
             super::arsenal::ray_box(eye, ahead, e.origin + f.min, e.origin + f.max).filter(|t| *t <= reach).map(|t| (t, id))
         });
         near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
@@ -183,6 +219,8 @@ mod tests {
             "web" => Fixture { health: Some(30.), solid: false, ..base },
             "post" => Fixture { health: Some(30.), stays_solid: true, ..base },
             "bomb" => Fixture { health: Some(30.), goes: true, blast: Some((100., 200.)), ..base },
+            "switch" => Fixture { used: Use::Once, by_hand: true, answers: Some("click.wav"), ..base },
+            "lure" => Fixture { health: Some(30.), goes: true, sets_off: Some("lamp".into()), ..base },
             "lamp" => Fixture { used: Use::Swaps, by_hand: true, ..base },
             "jar" => Fixture { health: Some(30.), sound: Some("crash.wav"), wreck: Some(std::rc::Rc::new(crate::arena::script::fx::wreck::Wreck { sound: Some("shards.wav"), ..Default::default() })), ..base },
             _ => return None,
@@ -224,6 +262,19 @@ mod tests {
         assert_eq!((far, who), (84., Some(id(&web, "it"))));
     }
 
+    /// TC-5 (R-EF-003.C5): a switch sets off its targets the first time it is used, and never again.
+    #[test]
+    fn a_switch_works_once() {
+        let mut w = world(&[("switch", "it", AT), ("lamp", "next", "0 90 0")]);
+        let [switch, lamp] = ["it", "next"].map(|n| id(&w, n));
+        let hand = |w: &World| w.fixture_at_hand(vec3(150., 200., 100.), Vec3::X, 64.);
+        assert_eq!(hand(&w), Some(switch));
+        w.set_off_by(switch, w.player);
+        assert_eq!((w.ents[lamp].version, hand(&w)), (Version::Used, None));
+        w.set_off_by(switch, w.player);
+        assert_eq!(w.ents[lamp].version, Version::Used, "the lamp would have changed back");
+    }
+
     #[test]
     fn what_breaks_leaves_its_wreck_to_be_given_off_once() {
         let mut w = world(&[("jar", "it", AT)]);
@@ -261,6 +312,15 @@ mod tests {
         assert_eq!((w.ents[ids[0]].removed, w.render_id(ids[0])), (true, None));
         w.do_harms(None);
         assert_eq!(ids.map(|i| w.ents[i].version), [Version::Broken, Version::Broken, Version::Whole]);
+    }
+
+    /// TC-5 (R-EF-003.C5): what breaking one sets off may be other than its target.
+    #[test]
+    fn breaking_one_may_set_off_something_else() {
+        let mut w = world(&[("lure", "it", AT), ("lamp", "lamp", "0 0 0"), ("lamp", "next", "0 90 0")]);
+        let ids = ["it", "lamp", "next"].map(|n| id(&w, n));
+        w.hurt_at(ids[0], 40., None, "bullet", None);
+        assert_eq!(ids[1..].iter().map(|&i| w.ents[i].version).collect::<Vec<_>>(), [Version::Used, Version::Whole]);
     }
 
     /// TC-6 (R-EF-003.C5): using one breaks it or changes it, as the game says, and not once broken.

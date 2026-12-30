@@ -149,7 +149,7 @@ pub struct LevelScripts {
     /// A level has been read: before anything in it moves.
     pub start: fn(&mut World, &mut Assets),
     /// Once a tick, before the level itself moves on.
-    pub tick: fn(&mut World, &mut Assets, f32),
+    pub tick: fn(&mut World, &mut Assets, Option<&crate::collision::World>, f32),
     /// What a saved game has to keep of them, and that put back into the level just read again.
     pub save: fn(&World) -> Option<serde_json::Value>,
     pub restore: fn(&mut World, &serde_json::Value),
@@ -273,10 +273,13 @@ pub struct Classes {
     pub secret_items: &'static [&'static str],
     /// The armour that makes its wearer guard himself.
     pub shield_armor: Option<&'static str>,
+    /// Where a teleporter's destination says where a body's origin goes and which way it faces:
+    /// how far that is above the feet.
+    pub teleport_origin: Option<f32>,
 }
 
 impl Classes {
-    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], toggled: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None };
+    pub const NONE: Self = Self { helper_nodes: &[], used: &[], secrets: &[], once: &[], push_any: &[], call_volumes: &[], ladders: &[], entry_and_exit: &[], toggled: &[], breaking: &[], spawn_unseen: &[], puzzles: &[], armor: &[], secret_items: &[], shield_armor: None, teleport_origin: None };
 }
 
 /// Animation names. Where several are listed, the first a body has is played. Pairs are for a
@@ -378,6 +381,8 @@ pub struct Profile {
     pub crouch_jump: f32,
     /// How high the player steps up onto something in the way, each height tried in turn.
     pub steps: &'static [f32],
+    /// Whether a player in the air, no longer rising or with ground a step below, steps up too.
+    pub steps_in_air: bool,
     /// Height of the player's body standing and crouched. Equal means no crouching.
     pub body: f32,
     pub crouched_body: f32,
@@ -393,7 +398,8 @@ pub struct Profile {
     /// has no such states or clips.
     pub grabs_ledges: bool,
     /// Whether a surface shows only the side its material's `cull` says, as the original draws it:
-    /// m8l1a's scene films Korban from behind a wall console. Not tried with Alice's data.
+    /// m8l1a's scene films Korban from behind a wall console, stasis3's last one the Etherian from
+    /// behind a curved trim. Not tried with Alice's data.
     pub one_sided: bool,
     /// Falling damage: landing speeds and what each costs, hardest first. Empty means none here.
     pub hard_landing: &'static [(f32, f32)],
@@ -408,7 +414,7 @@ const QUAKE3_LANDING: &[(f32, f32)] = &[(775., 10.), (633., 5.)];
 /// Stock-format data of no game known here has no rules of its own. It is given Elite Force II's keys, the only
 /// defaults there are to walk with.
 const Q3_RULES: Rules = Rules { keys: ef2::controls::DEFAULTS, ..Rules::NONE };
-const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., crouch_speed: 160., jump_speed: 270., crouch_jump: 0., steps: &[18.], body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
+const Q3: Profile = Profile { id: GameId::Quake3Family, slug: "q3", label: "Quake 3 family data", walk_speed: 160., run_speed: 320., crouch_speed: 160., jump_speed: 270., crouch_jump: 0., steps: &[18.], steps_in_air: false, body: 56., crouched_body: 56., half_width: 15., round_body: false, eye: 56., crouched_eye: 56., grabs_ledges: false, one_sided: false, hard_landing: QUAKE3_LANDING, rules: &Q3_RULES };
 
 /// The first map in the data decides the profile, from the map format alone.
 pub fn detect(assets: &mut Assets) -> Result<Profile> {
@@ -521,7 +527,7 @@ mod tests {
     /// R-EF-001 C3: nothing of another game's is in its profile, and no two games share a folder.
     #[test]
     fn elite_force_declares_only_its_own() {
-        assert_eq!(ef1::RULES.classes.toggled, ["func_usable"]);
+        assert_eq!(ef1::RULES.classes.toggled, ["func_usable", "func_wall"]);
         assert_eq!(ef1::RULES.collision.ladder_contents, 0x80);
         let ours = Rules { keys: &[], eye_beam: None, starts: None, arms: None, level_scripts: None, fixtures: None, new_game: None, start_film: None, built_menus: None, letters: None, screens: Rules::NONE.screens, classes: Rules::NONE.classes, drawing: Rules::NONE.drawing, collision: Rules::NONE.collision, ..ef1::RULES };
         assert_eq!(format!("{ours:?}"), format!("{:?}", Rules::NONE));

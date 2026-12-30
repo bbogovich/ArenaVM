@@ -120,6 +120,7 @@ impl Game {
         let tall = (fovy * 0.5).tan();
         let lens = crate::arena::script::flare::Lens { eye, forward: facing, up: view.up, half: vec2(tall * screen_width() / screen_height().max(1.), tall) };
         effects.extend(crate::arena::script::fx::flares(&mut self.level.world, Some(&self.level.scene.world), &lens, real_dt));
+        crate::arena::script::shot_look::lights(&self.level.world, &mut effects);
         for shot in &self.level.world.flying {
             crate::arena::script::shot_look::draw(shot.round.look, shot.at, shot.velocity, &mut effects);
         }

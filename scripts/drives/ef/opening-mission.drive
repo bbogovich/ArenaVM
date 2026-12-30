@@ -262,7 +262,8 @@ wait 3
 go 1000 -960
 go 900 -1040
 go 810 -1010
-until *50 792 -936 184 6
+# A round of the lift, if it was set off on the way.
+wait 10
 go 780 -880
 wait 4
 go 680 -900
@@ -270,11 +271,14 @@ go 620 -1050
 go 672 -1130
 face 672 -1200 60
 use
+# The lift is down for a few seconds only: no turning aside.
+wary 0
 wait 3
 go 500 -1300
 go 340 -1304
 wait 1
 until *47 392 -1336 184 6
+wary 1000
 go 450 -1310
 go 480 -1380
 go 530 -1448

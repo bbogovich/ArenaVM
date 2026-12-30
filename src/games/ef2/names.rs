@@ -54,6 +54,7 @@ pub const CLASSES: Classes = Classes {
     armor: &["shieldarmor", "basicarmor"],
     secret_items: &["secretitem"],
     shield_armor: Some("ShieldArmor"),
+    teleport_origin: None,
 };
 
 pub const CLIPS: Clips = Clips {

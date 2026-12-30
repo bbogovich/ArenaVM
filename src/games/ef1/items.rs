@@ -1,7 +1,7 @@
 //! What Elite Force's maps place for the player: weapons and ammunition to pick up, from
 //! `ext_data/items.dat`, and the stations that restore health, armour and ammunition.
 use super::weapons::{add_ammo, blocks, give, heard, held, most, raise_most, Tables, EMPTY_SOUND};
-use crate::arena::script::arms::Moment;
+use crate::arena::script::arms::{Moment, Refill};
 use crate::arena::script::fixtures::Version;
 use crate::arena::script::arsenal::ray_box;
 use crate::arena::script::lang::Value;
@@ -216,6 +216,28 @@ fn needed(world: &World, tables: &Tables, station: Station) -> bool {
     }
 }
 
+/// How much a station has left.
+fn left_in(world: &World, e: &Ent, station: Station) -> i32 {
+    number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, super::skill::of(world))), |n| n as i32)
+}
+
+/// What a station has for the player as they are (`Arms::refill`). One that raises how much can be
+/// carried is not asked for: it is used once, and a route says when.
+pub fn refill(world: &World, id: usize) -> Option<Refill> {
+    let e = &world.ents[id];
+    let station = station_of(&e.class, flags(e)).filter(|s| *s != Station::Mega && e.version != Version::Broken)?;
+    let tables = super::weapons::tables(world)?;
+    let left = left_in(world, e, station);
+    let low = |pool: usize| held(world, pool) * 3 < most(world, &tables, pool);
+    let short = match station {
+        Station::Health => world.player_health < 80.,
+        Station::Energy => low(1),
+        _ => low(2),
+    };
+    let more = left > 0 && needed(world, &tables, station);
+    Some(Refill { short: short && left >= 20, more, running: number(e, NEXT).is_some(), by_touch: station == Station::Crystal })
+}
+
 /// One beat of a running station. What it has left, and whether it goes on.
 fn give_beat(world: &mut World, tables: &Tables, station: Station, left: i32) -> (i32, bool) {
     match station {
@@ -259,7 +281,7 @@ pub fn tick(world: &mut World, tables: &Tables, moment: &Moment) {
             let (min, max) = bounds(e);
             let at = e.origin;
             if station == Station::Crystal {
-                let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, super::skill::of(world))), |n| n as i32);
+                let left = left_in(world, e, station);
                 // The station is solid: the player stops at its side, or stands on it.
                 if left > 0 && touching(feet, at, min - Vec3::ONE, max + Vec3::ONE) {
                     let got = add_ammo(world, tables, 2, left);
@@ -313,7 +335,7 @@ fn drained(e: &mut Ent, left: i32) {
 fn switch(world: &mut World, tables: &Tables, id: usize, station: Station) {
     let e = &world.ents[id];
     let at = e.origin;
-    let left = number(e, LEFT).map_or_else(|| count_key(e).unwrap_or_else(|| holds(station, super::skill::of(world))), |n| n as i32);
+    let left = left_in(world, e, station);
     if number(e, NEXT).is_some() {
         world.ents[id].vars.remove(NEXT);
         return;

@@ -2,6 +2,14 @@
 //! beams and the scripts' effects.
 use super::*;
 
+/// Whether an effect's picture, with no shader to say how it is drawn, is light on black, added to
+/// what is behind it: one of a kind that holds no alpha has no other way to leave its ground out
+/// (assumed).
+fn is_light(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    path.ends_with(".jpg") || path.ends_with(".jpeg")
+}
+
 impl Scene {
     /// A script told a prop with vertex animation to play a clip.
     pub fn play_vertex_clip(&mut self, assets: &mut Assets, id: usize, clip: &str, time: f32, looping: bool) -> bool {
@@ -121,7 +129,11 @@ impl Scene {
             if !self.effect_layers.contains_key(&shader) {
                 let layers = self.bank.as_mut().and_then(|bank| {
                     let spec = bank.specs.get(&shader).cloned();
-                    let layers = load_layers(assets, &shader, spec.as_ref(), &bank.specs, &mut bank.cache, &bank.fallback, &bank.white, &mut self.missing).ok()?;
+                    let mut layers = load_layers(assets, &shader, spec.as_ref(), &bank.specs, &mut bank.cache, &bank.fallback, &bank.white, &mut self.missing).ok()?;
+                    let flat = !matches!(draws[group[0]].shape, Shape::Piece { .. });
+                    if spec.is_none() && flat && texture::resolve(assets, &shader, &BTreeMap::new()).is_some_and(|path| is_light(&path)) {
+                        layers.iter_mut().for_each(|l| l.spec.blend = Blend::Add);
+                    }
                     // A shader with no image found at all draws nothing rather than a grey square.
                     (spec.is_some() || !self.missing.last().is_some_and(|m| *m == shader)).then_some(layers)
                 });
@@ -245,5 +257,14 @@ impl Scene {
             }
         }
         fresh
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_picture_without_alpha_or_shader_is_light() {
+        assert!(super::is_light("gfx/misc/Glow.JPG"));
+        assert!(!super::is_light("gfx/misc/smoke.tga"));
     }
 }

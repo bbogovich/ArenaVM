@@ -7,6 +7,7 @@
 use super::characters::{self, undone};
 use super::sounds::{Playing, Sets};
 use super::usable::Uses;
+use super::whereabouts;
 use super::ibi::{self, path_of, Op, Script};
 use super::icarus::{full_name, Act, Host, Machine, Value};
 use super::fighting;
@@ -25,8 +26,11 @@ mod bringing;
 mod camera;
 #[cfg(test)]
 mod films;
+pub(super) mod fixits;
+pub(super) mod fliers;
 mod flight;
 mod going;
+mod jumping;
 mod greeting;
 mod mission;
 #[cfg(test)]
@@ -51,7 +55,7 @@ const FLAGS: &str = "$flags";
 /// On a hurt trigger that is off.
 const OFF: &str = "$off";
 /// A place in the map is this far above the player's feet.
-const ORIGIN_ABOVE_FEET: f32 = 24.;
+pub const ORIGIN_ABOVE_FEET: f32 = 24.;
 /// Things set off in one tick, in case they set each other off for ever.
 const MOST_FIRED: usize = 512;
 
@@ -69,6 +73,9 @@ struct Kept {
     /// Those on their way somewhere.
     #[serde(default)]
     walking: BTreeSet<usize>,
+    /// Those waiting for a place to be free, to be there at once.
+    #[serde(default)]
+    jumping: BTreeMap<usize, Vec3>,
     camera: Camera,
     /// Things a recorded flight is played on.
     #[serde(default)]
@@ -152,6 +159,7 @@ struct Level {
 struct Scene<'a> {
     world: &'a mut World,
     assets: &'a mut Assets,
+    solid: Option<&'a crate::collision::World>,
     level: &'a mut Level,
     trace: bool,
 }
@@ -171,6 +179,21 @@ fn facing(world: &World, id: usize) -> Vec3 {
     world.ents[id].key("angles").and_then(crate::bsp::vector).unwrap_or_else(|| vec3(0., number(world, id, "angle").unwrap_or(0.), 0.))
 }
 
+/// A tag with a target faces it, whatever its own angles say.
+fn aim_tags(world: &mut World) {
+    for id in 0..world.ents.len() {
+        if !world.ents[id].class.eq_ignore_ascii_case("ref_tag") {
+            continue;
+        }
+        let Some(target) = named(world, id, "target") else { continue };
+        let at = world.ents.iter().find(|e| e.key("targetname").is_some_and(|n| n.trim().eq_ignore_ascii_case(&target))).map(|e| e.origin);
+        if let Some(way) = at.map(|at| at - world.ents[id].origin) {
+            let (pitch, yaw) = (-way.z.atan2(way.truncate().length()).to_degrees(), way.y.atan2(way.x).to_degrees());
+            world.ents[id].put_key("angles", &format!("{pitch} {yaw} 0"));
+        }
+    }
+}
+
 fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     let mut names = BTreeMap::<String, Vec<usize>>::new();
     // One the map gives for scripts counts before one its triggers use.
@@ -186,9 +209,17 @@ fn names(world: &World) -> BTreeMap<String, Vec<usize>> {
     names
 }
 
+/// Who has come is meant by a name before a place that is still to bring someone of that name.
+fn come_first(names: &mut BTreeMap<String, Vec<usize>>, spawned: &BTreeSet<usize>) {
+    for called in names.values_mut() {
+        called.sort_by_key(|id| !spawned.contains(id));
+    }
+}
+
 fn start(world: &mut World, assets: &mut Assets) {
     let mut level = Level { names: names(world), ..Level::default() };
     let mut teams = BTreeSet::new();
+    aim_tags(world);
     for id in 0..world.ents.len() {
         // Left out on this skill.
         if world.ents[id].removed {
@@ -232,7 +263,7 @@ fn start(world: &mut World, assets: &mut Assets) {
                 }
             }
             "func_door" => door_targets(e, &mut teams),
-            "target_scriptrunner" => e.triggerable &= !has(128),
+            "target_scriptrunner" | "trigger_teleport" => e.triggerable &= !has(128),
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
         }
@@ -242,6 +273,7 @@ fn start(world: &mut World, assets: &mut Assets) {
             level.kept.later.push((0., Later::Script(id, script)));
         }
     }
+    come_first(&mut level.names, &level.kept.spawned);
     level.kept.mission = mission::start(world);
     super::usable::prepare(world);
     level.kept.going = Some(going::setup(world));
@@ -299,10 +331,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
             let mut names = std::mem::take(&mut kept.names);
             if names.is_empty() {
                 names = self::names(world);
-                // Those who came are called before where they came from, as when they did.
-                for called in names.values_mut() {
-                    called.sort_by_key(|id| !kept.spawned.contains(id));
-                }
+                come_first(&mut names, &kept.spawned);
             }
             // Those who wait to be unseen, and not those who did as the level began.
             world.watched = kept.later.iter().filter_map(|(_, what)| if let Later::Unseen(id) = what { Some((*id, true)) } else { None }).collect();
@@ -313,7 +342,7 @@ fn restore(world: &mut World, state: &serde_json::Value) {
     }
 }
 
-fn tick(world: &mut World, assets: &mut Assets, dt: f32) {
+fn tick(world: &mut World, assets: &mut Assets, solid: Option<&crate::collision::World>, dt: f32) {
     let Some(mut state) = world.stage.state.take() else { return };
     if let Some(level) = state.downcast_mut::<Level>() {
         let trace = std::env::var_os("ARENAVM_TRACE_SCRIPTS").is_some();
@@ -321,7 +350,7 @@ fn tick(world: &mut World, assets: &mut Assets, dt: f32) {
         level.kept.uses.tick(world);
         let sets = level.sets.get_or_insert_with(|| Rc::new(Sets::load(assets))).clone();
         level.kept.playing.tick(world, &sets);
-        let mut scene = Scene { world, assets, level, trace };
+        let mut scene = Scene { world, assets, solid, level, trace };
         scene.recall();
         scene.run(&mut machine, dt);
         scene.tell(&mut machine);
@@ -369,6 +398,7 @@ impl Scene<'_> {
             self.hail(id);
         }
         self.look_after(machine);
+        self.jump_waiting(machine);
         self.go_on(dt);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
@@ -621,6 +651,13 @@ impl Scene<'_> {
                 }
                 self.pass_on(id, delay);
             }
+            whereabouts::RANDOM => {
+                let thrown = self.random();
+                if let Some(other) = whereabouts::chosen(self.world, id, thrown) {
+                    self.world.ents[id].triggerable = flags & 1 == 0;
+                    self.world.set_off_by(other, by);
+                }
+            }
             "trigger_hurt" => {
                 if flags & 2 != 0 {
                     let e = &mut self.world.ents[id];
@@ -787,6 +824,10 @@ impl Scene<'_> {
                 Some(v) => return self.put(me, None, Some(v), 0.),
                 None => self.wrong(me, format!("{key} is given {text}")),
             },
+            "SET_TELEPORT_DEST" => match value.vector() {
+                Some(to) => return self.jump(me, to),
+                None => self.wrong(me, format!("{key} is given {text}")),
+            },
             "SET_COPY_ORIGIN" => match self.find(&text, me) {
                 Some(other) => {
                     let (at, turned) = (self.place(other), facing(self.world, other));
@@ -924,6 +965,7 @@ impl Host for Scene<'_> {
             "SET_HEALTH" if player => Some(Value::Number(self.world.player_health)),
             "SET_SKILL" => Some(Value::Number(super::skill::of(self.world) as f32)),
             "SET_ORIGIN" => Some(Value::Vector(self.place(me))),
+            "SET_LOCATION" => Some(Value::Text(whereabouts::place(self.world, me, &super::PROFILE, ORIGIN_ABOVE_FEET))),
             "SET_ANGLES" if player => {
                 let look = self.world.player_look;
                 Some(Value::Vector(vec3(-look.z.atan2(look.truncate().length()).to_degrees(), look.y.atan2(look.x).to_degrees(), 0.)))
@@ -1076,7 +1118,7 @@ mod tests {
         }
         pub fn go(&mut self, seconds: f32) {
             for _ in 0..(seconds * 20.).round() as usize {
-                tick(&mut self.world, &mut self.assets, 0.05);
+                tick(&mut self.world, &mut self.assets, None, 0.05);
                 self.world.tick(0.05, self.feet, false);
                 crate::arena::script::figures::tick(&mut self.world, None, 0.05);
             }
@@ -1171,6 +1213,21 @@ mod tests {
         assert!(play.world.frozen && play.world.fade().is_some_and(|(dark, _)| (0.1..0.9).contains(&dark)));
         play.go(1.5);
         assert!(play.world.view().is_none() && !play.world.frozen);
+    }
+
+    /// TC-2 (C3): a tag with a target faces it, and one whose target the map lacks keeps its angle.
+    #[test]
+    fn a_tag_faces_its_target() {
+        let world = [
+            START,
+            &[("classname", "ref_tag"), ("targetname", "close"), ("origin", "100 0 0"), ("angle", "10"), ("target", "mark")][..],
+            &[("classname", "info_null"), ("targetname", "mark"), ("origin", "100 50 50")],
+            &[("classname", "ref_tag"), ("targetname", "lone"), ("angle", "10"), ("target", "none")],
+        ];
+        let play = Play::new("tags", &world, &[]);
+        let turned = facing(&play.world, play.find("close"));
+        assert!((turned - vec3(-45., 90., 0.)).length() < 0.01, "{turned:?}");
+        assert_eq!(facing(&play.world, play.find("lone")), vec3(0., 10., 0.));
     }
 
     /// TC-2 (C2): what triggers set off passes on through relays, counters and switches.
@@ -1321,7 +1378,7 @@ mod tests {
             assert_eq!(super::super::skill::of(&world), skill);
             let player = world.player;
             let mut assets = folder("skill", &[], &[]);
-            let told = Scene { world: &mut world, assets: &mut assets, level: &mut Level::default(), trace: false }.get(player, "SET_SKILL");
+            let told = Scene { world: &mut world, assets: &mut assets, solid: None, level: &mut Level::default(), trace: false }.get(player, "SET_SKILL");
             assert!(matches!(told, Some(Value::Number(n)) if n == skill as f32));
             let kept = serde_json::to_string(&savestate::capture(&world, None, "m", Vec3::ZERO, 0., 0., Vec::new())).unwrap();
             assert_eq!(serde_json::from_str::<savestate::Save>(&kept).unwrap().skill, Some(skill as f32));

@@ -274,7 +274,10 @@ impl World {
             .into_iter()
             .find_map(|(id, chest)| {
                 // One firing over cover shows only his head.
-                let head = self.ents[id].actor.is_some().then_some(chest + Vec3::Z * 20.);
+                let head = match super::super::figures::target(&self.ents[id]) {
+                    Some((_, max)) if self.ents[id].actor.is_none() => Some(chest.with_z(max.z - 6.)),
+                    _ => self.ents[id].actor.is_some().then_some(chest + Vec3::Z * 20.),
+                };
                 // And one as large as a house has its chest elsewhere.
                 let body = self.ents[id].actor.as_ref().and_then(|a| a.drawn_bounds()).map(|(lo, hi)| self.ents[id].origin + self.ents[id].rotation * ((lo + hi) * 0.5));
                 let clear = |p: &Vec3| arsenal::trace(self, solid, eye, (*p - eye).normalize_or_zero(), reach, self.player).1 == Some(id);

@@ -1,0 +1,733 @@
+# Elite Force's first mission away from the ship, from Voyager's bridge to the return: voy1 to voy5, stasis1 to
+# stasis3, whose last scene loads voy6 (R-EF-009.C2, C3, C4, C6).
+# ARENAVM_DRIVE=@scripts/drives/ef/etherian-mission.drive and ARENAVM_AIM=1 with Elite Force's data and --map voy1;
+# 450,000 frames are enough. The scenes play in full. The player can die, and refills at the levels' own stations.
+level voy1
+free 300
+wait 1
+go -60 200
+go -50 280
+go -48 348
+face -24 324 590
+wait 0.5
+use
+level voy2 60
+wait 20
+free 60
+go -1470 1552
+go -1440 1552
+go -1136 1576
+go -1096 1632
+go -1104 1968
+go -1232 2080
+go -1224 2352
+go -1096 2456
+go -1096 2700
+go -1070 2800
+go -1056 2852
+wait 9
+face -1056 2884 40
+wait 0.5
+use
+wait 1
+go -1200 2824
+go -1688 2860
+go -1688 2896 jump
+go -1688 2930
+wait 4
+go -1688 2880
+go -1690 2790
+go -1690 2720
+go -1684 2725
+climb -1720 2725 150
+go -1688 2754
+go -1688 2752
+wait 0.5
+go -1688 2800 crouch
+go -1688 2980 crouch
+go -1688 3040 crouch
+go -1688 3100
+go -1688 3140
+go -1688 3200 crouch
+go -1688 3380 crouch
+go -1688 3448 crouch
+go -1728 3545
+face -1770 3545 24
+wait 0.5
+use
+wait 3
+go -1696 3464
+go -1688 3440 jump
+go -1688 3400 crouch
+go -1688 3160 crouch
+go -1688 3096
+go -1688 3050 jump
+go -1688 3015
+go -1688 2985
+go -1688 2920 crouch
+go -1688 2790 crouch
+go -1688 2720
+go -1688 2790
+go -1808 2864
+go -2232 2872
+go -2272 2928
+go -2264 3536
+go -2208 3576
+go -2064 3616
+go -2048 3640
+go -2048 3700
+go -2048 3830
+climb -2048 3860 -180
+level voy3 60
+wait 2
+wait 1
+go -1304 136
+go -1248 136 crouch
+go -1100 136 crouch
+go -992 136 crouch
+go -984 128 crouch
+go -960 80 crouch
+go -952 -248 crouch
+go -884 -340
+climb -884 -420 200
+go -930 -340
+go -974 -262
+face -1010 -262 240
+wait 0.5
+use
+wait 3
+go -930 -340
+go -880 -340
+go -880 -256
+go -860 -230
+go -765 -230
+go -765 -95
+go -718 -95
+face -690 -120 60
+wait 0.5
+use
+wait 3
+go -632 -80
+go -576 -464
+go -528 -488
+go -262 -512 scene
+wait 2
+free 200
+go 0 -200
+go 60 10
+go 250 10
+go 305 -6
+face 335 -36 40
+wait 0.5
+use
+wait 1
+go 200 10
+go 0 -60
+go -118 -115
+face -160 -115 40
+wait 0.5
+use
+wait 1
+# half a minute: up the ladder in the west, over the platforms to the other panel
+go -72 -80
+go -32 64
+go -216 256
+climb -221 282 178
+go -160 270
+go -150 100
+# between the pillars and the railing
+go -76 0
+go -76 -120
+go -76 -285
+go 100 -285
+go 108 -236
+face 150 -236 210
+wait 0.5
+use
+wait 2
+free 120
+go 0 -232
+go 0 -380
+go 0 -500
+go -520 -510
+go -604 -545
+go -604 -640
+# the lift is his once the alert has been called
+wait 12
+face -660 -625 60
+wait 0.5
+use
+level voy4 60
+wait 2
+# voy4: the scavengers in the cargo bays
+free 60
+wary 1500
+dodge
+# the phaser is handed over; into the first room, where Foster says to come
+go 864 -2700
+go 830 -2600
+go 782 -2590
+go 640 -2600
+wait 2
+# the big doors open on the bay
+until foster 484 -2592 416 60
+go 560 -2604
+go 470 -2604
+go 440 -2660
+# a rifle lies behind the first crates: the phaser doesn't reach the far end
+go 412 -2905
+wait 1
+weapon 2
+go 296 -2600
+go 258 -2612
+wait 3
+# from the way in, where their shots come late
+go 500 -2660
+fell daphne dildo velma sheckles shaggy 40
+go 420 -2660
+fell daphne dildo velma sheckles shaggy 40
+go 300 -2700
+wait 10
+fell daphne dildo velma sheckles shaggy secondwave sw1 sw2 enemyofbox 60
+go 100 -2760
+fell daphne dildo velma sheckles shaggy secondwave sw1 sw2 enemyofbox ambushguy rushnattack 60
+# over the middle of the bay the ambush is sprung
+go -200 -2760
+go -300 -2760
+wait 5
+fell amb1 amb2 amb3 amb4 daphne dildo velma sheckles shaggy secondwave sw1 sw2 enemyofbox 60
+# one keeps up on the gantry, his head over its lip: his fall brings more, met from the way in
+go -20 -2700
+fire 5 at -464 -2424 634
+go 60 -2700
+fell flyguy 20
+wait 8
+fell extrawave1 60
+wait 3
+fell extrawave2 60
+go -200 -2760
+go -400 -2760
+fell extrawave1 extrawave2 60
+wait 3
+go -560 -2760
+fell extrawave2 30
+# Foster waits on the lift, for half a minute
+go -300 -2960
+go 0 -2960
+go 60 -2985
+go 56 -3050
+wait 8
+until foster 292 -3072 696 60
+go 110 -3140
+go 292 -3060
+until foster 284 -2264 696 60
+go 292 -2900
+fell yomama 20
+go 292 -2640
+go 292 -2330
+go 240 -2260
+until foster -100 -2136 696 60
+go 0 -2240
+go -110 -2210
+until foster 236 -2028 696 80
+go -104 -2100
+go 60 -2100
+go 210 -2090
+# the thieves run for it; more beam in below
+wait 5
+fell steal2 steal3 so1 so2 60
+# the small lift down to the hold
+go 270 -2060 scene
+go 276 -2042 scene
+face 276 -2000 700
+wait 0.3
+use
+wait 0.3
+go 212 -2050 scene
+go 212 -1990 scene
+wait 8
+fell so1 so2 60
+wait 3
+fell os1 os2 os3 os4 os5 os6 os7 40
+wait 3
+fell os1 os2 os3 os4 os5 os6 os7 40
+wait 3
+fell os1 os2 os3 os4 os5 os6 os7 40
+wait 3
+fell os1 os2 os3 os4 os5 os6 os7 40
+level voy5 200
+wait 2
+# voy5: the briefing, the lounge, the armoury, the transporter
+free 400
+go 144 144
+go 160 -48
+go 160 -104
+wait 2
+go 184 -112
+wait 1
+go 248 -112
+go 448 -240
+go 456 -296
+go 512 -344
+go 1152 -344
+go 1280 -376
+go 1304 -416
+go 1352 -752
+wait 1
+go 1376 -760
+wait 1
+go 1430 -760
+wait 30
+go 1376 -760
+wait 1
+go 1336 -712
+go 1296 -392
+go 1144 -344
+go 128 -368
+go 0 -392
+wait 1
+go 0 -472
+go 168 -592
+go 176 -600
+go -168 -528
+go -8 -448
+go 0 -392
+go 32 -368
+go 616 -376
+wait 1
+go 632 -392
+go 632 -472
+go 700 -540
+until foster_script 850 -562 92 60
+until telsia_script 880 -516 92 60
+until chell_script 880 -620 92 60
+wait 15
+go 888 -560
+level stasis1 60
+wait 2
+# stasis1: the Etherians' ship
+free 60
+wary 1500
+dodge
+# they are attacked where they arrive, then Chell opens the door
+# (a wait fights whoever comes, an until doesn't)
+wait 130
+until blueguy -92 -1158 24 60
+wait 4
+go -56 -1176
+wait 3
+go -56 -1300
+go -88 -1488
+go -216 -1928
+go -136 -2184
+go 312 -2200
+go 760 -2200
+# over the bent bridge, where the first teleporter is
+go 780 -2240
+go 944 -2250
+go 1040 -2290
+free 90
+go 1200 -2330
+go 1290 -2340
+go 1348 -2336 scene
+wait 1
+go 1260 -1892
+go 1360 -1800
+go 1424 -1740
+go 1440 -1652
+go 1408 -1400
+go 1408 -1336
+wait 3
+go 1480 -1080
+go 1208 -952
+go 944 -856
+go 832 -784
+go 696 -784
+go 384 -816
+go 324 -816
+go -16 -812
+go -474 -810
+go -560 -768 scene
+wait 1
+go -584 -864
+go -856 -872
+go -896 -976
+go -944 -1248
+wait 2
+go -950 -1330
+climb -950 -1400 200
+go -1025 -1345
+go -1022 -1250
+go -1010 -1110
+go -980 -1070
+go -920 -1064
+face -915 -1027 208
+wait 1
+use
+wait 2
+free 60
+go -930 -1130
+go -940 -1264
+go -992 -1400
+go -976 -1640
+go -920 -1888
+go -896 -2152
+go -472 -2184
+go 248 -2184
+go 456 -2176
+go 520 -1936
+go 408 -1544
+go 376 -1224
+go 160 -1192
+go 136 -1240
+go 150 -1296 scene
+wait 1
+go 152 216
+go 128 344
+go -32 552
+go -156 596
+go -212 660
+go -220 756
+go -200 828
+go -132 900
+go -28 920
+go 64 888
+go 112 832
+go 128 740
+go 112 656
+go 24 588
+go -100 572
+go -196 508
+go -248 416
+go -232 336
+go -232 188
+go -278 116
+go -278 70
+go -232 70 scene
+wait 1
+go 152 1984
+wait 2
+free 200
+go 200 2112
+go 448 2176
+go 472 2264
+go 448 2352
+go 352 2496
+go 200 2528
+go 96 2600
+go 200 2528
+go 352 2656
+go 352 2496
+go 200 2528
+go 96 2600
+wait 10
+go 96 2464
+go -88 2312
+go -328 2312
+level stasis2 20
+wait 2
+# stasis2: to the ship's core
+free 60
+wary 1500
+dodge
+go -3032 640
+go -2992 640
+wait 4
+go -2560 640
+go -2560 136
+go -2536 856
+go -2520 920
+go -2336 984
+go -2480 1032
+go -2488 1320
+go -2384 1344
+go -1920 1312
+go -1896 1304
+wait 1
+free 240
+wait 2
+# the pod keeps the floor live: shot, the way over is open until the fixits mend it
+fire 4 at -1352 928 104
+go -1504 1128
+go -1232 920 scene
+wait 1
+go 120 256
+go 192 176
+go 316 -270
+face 318 -340 20
+wait 1
+use
+wait 2
+go 256 -336
+go 256 -384
+go 16 -776 scene
+wait 1
+# the hall of the map: four consoles
+go 1136 16
+until chell 1316 -244 -24 60
+go 1216 -8
+go 1329 -59
+go 1650 -290
+face 1720 -294 0
+wait 1
+use
+wait 1
+go 1848 -248
+go 2052 -260
+go 2052 -292
+face 2004 -294 0
+wait 1
+use
+wait 1
+go 2032 -340
+go 1918 -450
+face 1914 -406 0
+wait 1
+use
+wait 1
+go 1990 -400
+go 1970 -160
+go 1920 -140
+face 1918 -186 0
+wait 1
+use
+wait 1
+until chell 1628 -540 -24 60
+until chell 1676 -508 -24 60
+go 1912 -80
+go 1848 -248
+go 1650 -290
+go 1329 -59
+go 1208 -8
+go 1168 120
+go 1064 304
+go 768 520
+go 512 1240
+go 456 1264
+go 112 1256
+go 88 1150
+go 88 1080
+go 88 952
+go 48 700
+go 48 448
+# the fireflies in the hall, shot down, bring out those who guard it
+go 48 280
+shoot #18 60
+wait 90
+fell *10 120
+go 48 -272
+go 48 -888
+go 56 -992
+go 112 -1192
+go 616 -1280
+go 760 -1290
+go 936 -1240
+# a pillar hides the pod that keeps this field up: the pad by the other wall leads to the far side, where it shows
+go 936 -940
+go 936 -856 scene
+go 936 -2440
+go 936 -2230
+shoot #113 20
+wait 1
+go 1000 -2100
+go 1200 -1860
+go 1360 -1736
+go 1480 -1728
+go 1680 -1672
+go 1768 -952
+go 1848 -792
+go 1848 -648
+go 1848 -620
+go 1720 -480
+go 1590 -470
+go 1584 -292
+wait 6
+go 1584 -292
+face 1534 -294 192
+use
+wait 2
+go 1600 -130
+go 1760 -120
+go 1856 -80
+wait 6
+go 1856 -80
+face 1857 -14 192
+use
+face 1857 -14 192
+use
+wait 5
+level stasis3 120
+wait 2
+# stasis3: the ship's heart, to the way home
+free 120
+wary 1500
+dodge
+go 2680 -880
+# what the ship has for the weapons stands behind the first of its stations
+go 2630 -1080
+go 2630 -1176
+go 2620 -1230
+go 2620 -1080
+go 2620 -900
+go 2408 -888
+go 2216 -712
+go 1680 -696
+go 1480 -1048
+go 1440 -1088
+go 1432 -1088 jump
+go 1336 -1120
+go 1240 -1130
+go 1130 -1140
+go 1130 -1000
+go 720 -990
+go 1130 -1000
+go 1240 -1130
+# the teleporter is off till the fireflies have mended what feeds it. They mend what they see, and stay there:
+# the console by the way in brings them where they see the other two, and from those the plate
+fell teleporter_spawner1s teleporter_spawner2s teleporter_spawner3s teleporter_spawner4s 90
+shoot #1019 20
+fire 2 at 1092 -1196 284
+fire 2 at 1028 -1132 284
+wait 45
+go 1062 -460 scene
+wait 1
+go 1216 -808
+go 1296 -832
+go 1360 -832
+go 1350 -870
+go 1360 -832
+go 1368 -736
+go 1480 -712
+wait 30
+go 1584 -848
+go 1656 -864
+go 1736 -832
+go 1744 -392
+wait 20
+go 1680 -300
+go 1620 -270
+go 1590 -110
+go 1620 -270
+go 1744 -330
+shoot #892 60
+wait 20
+go 1944 -260
+# the seventh fall in the fight wakes the trigger here: Chell goes to the panel and holds the field off
+go 1924 -120
+fight chell 1980 -96 416 60
+wait 45
+go 1944 -260
+go 2040 -260
+go 2120 -180
+go 2150 -60
+go 2060 10
+go 1900 40
+free 60
+wait 30
+go 1520 60
+go 1456 88
+go 1029 159
+go 992 120
+go 530 34 scene
+wait 1
+go 850 24
+go 880 120
+go 880 200
+go 925 280
+go 965 360
+go 965 440
+go 1000 510
+go 1100 555
+go 1180 580
+go 1230 620
+go 1288 648 scene
+wait 1
+# upstairs again: the live field, off while its generator is broken
+go 3424 -1890
+wait 5
+# Foster is found, and says where to go
+go 3420 -1760
+# the menders live beside the generator and have it whole in two seconds: a broken console back here draws them away first
+shoot #142 20
+until #135 3400 -1616 870 40
+shoot #140 10
+# "jump" keeps it from turning aside to the station while on the field
+go 3480 -600 jump
+go 3600 -590
+go 3600 -470
+go 3620 -300
+go 3560 60
+go 3420 280
+go 3420 600
+go 3130 620
+go 3100 800
+go 3076 900
+wait 5
+free 120
+wait 20
+go 3040 920
+go 2944 904
+go 2792 808
+go 2416 744
+go 2400 384
+go 2228 300
+go 1816 280
+go 1760 168
+go 1760 -60
+go 1824 -552
+go 1952 -616
+go 2456 -688
+go 2700 -800
+wait 30
+go 3008 -1200
+go 3000 -1304
+go 2850 -1440
+wait 60
+free 120
+go 2832 -1600
+go 2832 -1824
+go 2776 -1944
+go 2240 -2030
+wait 10
+go 2480 -1960
+go 2590 -1950
+go 2590 -1970
+go 2300 -2030
+wait 10
+go 2480 -1960
+go 2590 -1950
+go 2590 -1970
+go 2900 -1970
+go 2960 -1970
+go 2300 -2030
+wait 10
+go 2480 -1960
+go 2590 -1950
+go 2590 -1970
+go 2300 -2030
+wait 10
+go 2480 -1960
+go 2590 -1950
+go 2590 -1970
+go 2900 -1970
+go 2960 -1970
+go 2300 -2030
+wait 10
+go 2480 -1960
+go 2590 -1950
+go 2590 -1970
+go 2300 -2030
+free 120
+go 1800 -2030
+go 1650 -2040
+go 1640 -2200
+go 1640 -2900
+go 1660 -3040
+go 1900 -3070
+go 2006 -3080 scene
+wait 1
+go 2104 -2560
+wait 2
+free 240
+level voy6 240
+wait 2

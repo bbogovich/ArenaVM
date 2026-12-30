@@ -43,6 +43,7 @@ pub mod weather;
 pub mod pushes;
 pub mod usables;
 pub mod world;
+pub mod yielding;
 use crate::assets::Assets;
 use crate::bsp::Bsp;
 use anyhow::{Context, Result};
@@ -256,7 +257,7 @@ pub fn save_check(assets: &mut Assets) -> Result<()> {
                     step(vm, world, assets, 0.05);
                 }
                 if let Some(scripts) = world.rules.level_scripts {
-                    (scripts.tick)(world, assets, 0.05);
+                    (scripts.tick)(world, assets, solid.as_ref(), 0.05);
                 }
                 world.tick(0.05, feet, false);
                 acting::tick(world, assets, solid.as_ref(), feet, 0.05);

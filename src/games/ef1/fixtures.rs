@@ -13,6 +13,8 @@ type Keys = BTreeMap<String, String>;
 
 pub(super) const BREAKABLE: &str = "misc_model_breakable";
 const BARREL: &str = "object_cargo_barrel1";
+/// The Etherians' switch (its spawn at 0x2006c730, its use at 0x2006b480).
+const STASIS_SWITCH: &str = "misc_model_stasis_control_switch";
 pub(super) const TURRET: &str = "misc_turret";
 
 /// A `misc_model_breakable`'s spawn flags.
@@ -56,6 +58,8 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
     let flags = flags(e);
     match class.as_str() {
         TURRET => Some(super::turrets::fixture(e)),
+        super::level::fliers::CLASS => Some(super::level::fliers::fixture(e)),
+        super::level::fixits::CLASS => Some(super::level::fixits::fixture(e)),
         BREAKABLE => {
             let (min, max) = sized(e, 16.);
             let by_hand = flags & BY_HAND != 0;
@@ -81,9 +85,20 @@ pub fn fixture(e: &Keys) -> Option<Fixture> {
                 blast,
                 sound: (flags & QUIET == 0).then_some(BREAKS),
                 turret: None,
+                sets_off: None,
+                mended: (flags & GOES == 0).then(|| key(e, "target2").unwrap_or_default().to_owned()),
+                lights: None,
+                answers: None,
                 wreck: Some(super::wreck::broken(e, (max - min).max_element() * 0.5, flags & QUIET != 0)),
             };
             (fixture.solid || by_hand || fixture.changes()).then_some(fixture)
+        }
+        STASIS_SWITCH => {
+            let (min, max) = sized(e, 15.);
+            // One with the first flag answers to anything but the player's hand; the second says
+            // which way it is thrown. That it stops moving once used isn't shown.
+            let answers = if flags & 2 != 0 { "sound/movers/switches/stasisopen.wav" } else { "sound/movers/switches/stasispos.wav" };
+            Some(Fixture { min, max, solid: true, used: Use::Once, by_hand: flags & 1 == 0, answers: Some(answers), ..Default::default() })
         }
         BARREL => {
             let (min, max) = if flags & 1 != 0 { (vec3(-8., -8., -16.), Vec3::splat(8.)) } else { (Vec3::splat(-16.), vec3(16., 16., 29.)) };
@@ -151,6 +166,9 @@ pub(super) fn versions(e: &Keys, model: &str) -> Vec<(Version, String)> {
     let mut out = Vec::new();
     if let Some(empty) = e.get("classname").and_then(|c| used_up(&c.to_ascii_lowercase())) {
         out.push((Version::Used, empty.to_owned()));
+    }
+    if fixture.used == Use::Once {
+        out.push((Version::Used, model.to_owned()));
     }
     if fixture.used == Use::Swaps {
         out.push((Version::Used, format!("{stem}_u1.md3")));
@@ -221,6 +239,8 @@ mod tests {
         assert_eq!((station.solid, station.health, station.used), (true, None, Use::Fires));
         assert_eq!(fixture(&keys("misc_model_borg_disnode", &[("health", "20")])).unwrap().health, Some(20.));
         assert_eq!(fixture(&keys("misc_model", &[])), None);
+        let switch = |flags| fixture(&keys(STASIS_SWITCH, &[("spawnflags", flags), ("mins", "-12 -9 -10")])).unwrap();
+        assert_eq!((switch("0").by_hand, switch("1").by_hand, switch("0").used, switch("0").min), (true, false, Use::Once, vec3(-12., -9., -10.)));
     }
 
     /// TC-5 (R-EF-003.C5): a changed model's file is named after the whole one's.

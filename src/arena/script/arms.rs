@@ -30,12 +30,27 @@ pub struct Arms {
     pub command: fn(&mut World, &str),
     /// An entity is set off. True when that is all there is to it, and its targets aren't fired.
     pub fired: fn(&mut World, usize) -> bool,
+    /// What an entity still has to give a player who uses or touches it, for drives.
+    pub refill: fn(&World, usize) -> Option<Refill>,
     /// What is drawn in the hand for the weapon held, asked when that changes, and how it is held
     /// at each moment. The parts stay the same in number and order.
     pub hand: fn(&World, &mut Assets) -> Option<Assembly>,
     pub hold: fn(&World, &mut Assembly),
     /// The display over the view, back to front.
     pub display: fn(&World) -> Vec<Picture>,
+}
+
+/// What a station that restores something has for the player as they are.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Refill {
+    /// The player is badly off for it: worth a few steps out of the way.
+    pub short: bool,
+    /// It has some left and the player isn't full.
+    pub more: bool,
+    /// It has been started, and gives of itself.
+    pub running: bool,
+    /// It gives by touch, not by use.
+    pub by_touch: bool,
 }
 
 /// What the game loop knows of the player this frame.

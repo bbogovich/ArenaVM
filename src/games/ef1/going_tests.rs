@@ -288,3 +288,79 @@ fn a_script_uses_a_stasis_door() {
     play.go(1.4);
     assert!(!solid(&play, id));
 }
+
+const FLIES: Keys = &[("classname", "ambient_etherian_fliers"), ("target", "one"), ("target2", "field"), ("origin", "0 0 0")];
+
+/// TC-4 (R-EF-009.C3): the fireflies fly round their path, a saved game goes on with them, and shot
+/// down they set off what waits for that rather than the corner they fly to.
+#[test]
+fn fireflies_fly_round_their_path_and_set_off_what_waits_for_their_end() {
+    let entities: &[Keys] = &[START, FLIES, ONE, TWO, FIELD];
+    let mut play = Play::new("flies", entities, &[]);
+    let (id, field) = (of(&play, "ambient_etherian_fliers"), of(&play, "func_usable"));
+    let near = |play: &mut Play, to: Vec3| {
+        (0..100).any(|_| {
+            play.go(0.05);
+            play.world.ents[id].origin.distance(to) < 24.
+        })
+    };
+    assert!(near(&mut play, vec3(0., 0., -100.)) && near(&mut play, vec3(200., 0., -100.)));
+    assert_eq!(play.world.loops.get(&id).map(|s| s.contains("firefly")), Some(true));
+    let mut back = again("flies2", &play, entities);
+    for play in [&mut play, &mut back] {
+        assert!(near(play, vec3(0., 0., -100.)), "round again: {}", play.world.ents[id].origin);
+        play.world.hurt_at(id, 30., None, "bullet", None);
+        play.go(0.1);
+        assert!(!play.world.ents[id].removed, "it takes more than that");
+        let was = play.world.ents[field].hidden;
+        play.world.hurt_at(id, 30., None, "bullet", None);
+        play.go(0.2);
+        assert!(play.world.ents[id].removed && play.world.ents[field].hidden != was);
+        assert!(!play.world.loops.contains_key(&id));
+    }
+}
+
+/// Those with no path stay about their place.
+#[test]
+fn fireflies_without_a_path_stay_where_they_are() {
+    let lone: Keys = &[("classname", "ambient_etherian_fliers"), ("origin", "0 0 0")];
+    let mut play = Play::new("lone", &[START, lone], &[]);
+    let id = of(&play, "ambient_etherian_fliers");
+    for _ in 0..200 {
+        play.go(0.05);
+        assert!(play.world.ents[id].origin.length() < 80.);
+    }
+}
+
+/// TC-4 (R-EF-009.C3): the menders fly to what is broken and make it whole, which sets off its
+/// second target; it can be broken again, and those told to stay by it do. A saved game goes on with them.
+#[test]
+fn menders_make_what_is_broken_whole_again() {
+    let menders: Keys = &[("classname", "ambient_etherian_fixits"), ("spawnflags", "1"), ("origin", "0 0 0")];
+    let post: Keys = &[("classname", "misc_model_breakable"), ("targetname", "post"), ("origin", "300 0 0"), ("spawnflags", "5"), ("health", "5"), ("target", "off"), ("target2", "on")];
+    let far: Keys = &[("classname", "misc_model_breakable"), ("targetname", "far"), ("origin", "3000 0 0"), ("spawnflags", "5"), ("health", "5")];
+    let off: Keys = &[("classname", "target_counter"), ("targetname", "off"), ("count", "9")];
+    let on: Keys = &[("classname", "target_counter"), ("targetname", "on"), ("count", "9")];
+    let entities: &[Keys] = &[START, menders, post, far, off, on];
+    let mut play = Play::new("mends", entities, &[]);
+    let (id, post, far) = (of(&play, "ambient_etherian_fixits"), play.find("post"), play.find("far"));
+    let left = |play: &Play, name| play.world.ents[play.find(name)].key("count").map(str::to_owned).unwrap();
+    play.go(3.);
+    assert!(play.world.ents[id].origin.length() < 80., "nothing is broken yet");
+    play.world.fire_named("far", None);
+    play.world.fire_named("post", None);
+    play.go(1.);
+    assert!(play.world.can_be_mended(post) && left(&play, "off") == "8" && left(&play, "on") == "9");
+    let mut back = again("mends2", &play, entities);
+    for play in [&mut play, &mut back] {
+        play.go(8.);
+        assert!(!play.world.can_be_mended(post) && play.world.ents[post].solid && left(play, "on") == "8");
+        assert!(play.world.can_be_mended(far), "too far to be seen");
+        play.go(4.);
+        assert!(play.world.ents[id].origin.distance(vec3(300., 0., 0.)) < 80., "they stay by it");
+        play.world.hurt_at(post, 9., None, "bullet", None);
+        assert!(play.world.can_be_mended(post));
+        play.go(4.);
+        assert_eq!((left(play, "off").as_str(), left(play, "on").as_str()), ("7", "7"));
+    }
+}

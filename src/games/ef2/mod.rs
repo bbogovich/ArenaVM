@@ -13,7 +13,7 @@ use crate::setup::{Listing, Sale};
 /// gamex86.dll's step code (`0x101879d0`) tries 33 units, then 16.5, and keeps what gets farther.
 pub const STEPS: &[f32] = &[33., 16.5];
 /// What the engine has to know about it.
-pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., crouch_speed: 160., jump_speed: 325., crouch_jump: 45., steps: STEPS, body: 96., crouched_body: 49., half_width: 22., round_body: true, eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING, rules: &RULES };
+pub const PROFILE: Profile = Profile { id: GameId::EliteForce2, slug: "ef2", label: "EF2 data", walk_speed: 160., run_speed: 300., crouch_speed: 160., jump_speed: 325., crouch_jump: 45., steps: STEPS, steps_in_air: false, body: 96., crouched_body: 49., half_width: 22., round_body: true, eye: 85., crouched_eye: 43., grabs_ledges: false, one_sided: true, hard_landing: QUAKE3_LANDING, rules: &RULES };
 
 /// Its row in the set-up window.
 pub const LISTING: Listing = Listing { slug: PROFILE.slug, name: "Star Trek: Elite Force II", playable: "single player, still experimental", sale: Sale::Shop("https://www.gog.com/en/game/star_trek_elite_force_ii"), download: false, check: None };

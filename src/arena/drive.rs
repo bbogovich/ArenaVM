@@ -1,11 +1,12 @@
 //! `ARENAVM_DRIVE`: steps that play a level through the real game loop with no hands on the
 //! controls. Each step is a player's action (walk to a point, press Use, crouch, jump, fire), so
 //! the level's triggers, doors, lifts and puzzles answer as they would to a player. Steps run in
-//! order, separated by `;` or new lines; `@file` reads them from a file. `#` starts a comment.
+//! order, separated by `;` or new lines; `@file` reads them from a file. `#` starts a comment,
+//! unless a number follows it.
 //!
 //! | Step | Does |
 //! |---|---|
-//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes |
+//! | `go x y [z] [jump\|crouch] [scene]` | Walk to the point (within 20 units), facing it (and up or down to z), going round the frame of a doorway it is caught on, crouching, jumping or crouch-jumping past what else holds it up (and content to stand beside a point too near a wall for the body), and with `ARENAVM_AIM` shooting an enemy who does; gives up after 30 s of free play. With `scene`, also done when a scene takes hold of the player on the way, so a `skip` can follow, or the level changes, or a teleporter on the way puts the player elsewhere |
 //! | `face x y z` | Turn to look at the point |
 //! | `aim name` | Turn to look at the centre of the entity with that targetname (the box a shot can hit, its model, or a character's chest), and keep the view on it through the steps after until one turns the view |
 //! | `climb x y z` | Push towards x y looking up (or down) until the feet are at height z: ladders |
@@ -23,7 +24,7 @@
 //! | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
 //! | `wait s` | Do nothing for s seconds |
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
+//! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12`, or by its number among the entities of the map, `#12`; this holds for `shoot`, `fell` and `fight` too |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
@@ -33,6 +34,7 @@
 //! | `press name` | Work that button on the screen in front, as a click would |
 //! | `thread name` | Start that script thread, to see what a level does without playing up to it |
 //! | `save name` | Save the game under that name, to start a later run from (`ARENAVM_LOAD`) |
+use crate::arena::script::arms::Refill;
 use crate::collision::player_slice;
 use macroquad::math::{vec2, Vec2, Vec3};
 use std::collections::BTreeMap;
@@ -173,6 +175,8 @@ pub struct Drive {
     tracking: Option<String>,
 }
 
+/// Further in one frame than anyone runs or falls: a teleporter's doing.
+const ELSEWHERE: f32 = 100.;
 /// How near an enemy stops a wary player's `hold`.
 const STRUCK: f32 = 200.;
 /// How near an enemy can strike: a lurker's or chewer's swing reaches 192 units, and both have width.
@@ -194,7 +198,7 @@ impl Drive {
         };
         let mut steps = Vec::new();
         // A comment runs to the end of its line, `;` in it included.
-        for line in text.lines().flat_map(|l| l.split('#').next().unwrap_or("").split(';')) {
+        for line in text.lines().flat_map(|l| without_comment(l).split(';')) {
             let line = line.trim();
             if line.is_empty() {
                 continue;
@@ -339,7 +343,7 @@ impl Drive {
                     self.held += dt;
                     // A point too close to a wall for the body to stand on: beside it will do.
                     let beside = self.held > 1. && to.length() < crate::games::active().half_width + 8.;
-                    if to.length() < 20. || beside || (*until_scene && (seen.frozen || *seen.map != *self.began_in)) {
+                    if to.length() < 20. || beside || (*until_scene && (seen.frozen || *seen.map != *self.began_in || self.feet_before.is_some_and(|b| b.distance(feet) > ELSEWHERE))) {
                         true
                     } else if self.free > 30. {
                         println!("drive: gave up on '{text}' at {where_}, {:.0} units short", to.length());
@@ -478,7 +482,7 @@ impl Drive {
                 let standing = |names: &'_ [String]| {
                     names
                         .iter()
-                        .filter_map(|name| Some((name.clone(), world.ents.iter().position(|e| !e.removed && e.name == *name)?)))
+                        .filter_map(|name| Some((name.clone(), find(world, name).next()?)))
                         .filter(|&(_, id)| life(id).is_none_or(|l| l > 0.))
                         .collect::<Vec<_>>()
                 };
@@ -493,7 +497,8 @@ impl Drive {
                 out.fire_blind = true;
                 out.holds_view = true;
                 let mut shown = left.iter().chain(&others).filter(|(_, id)| !world.ents[*id].hidden).filter_map(|&(ref name, id)| {
-                    let to = world.aim_centre(name)?.0 - seen.eye;
+                    let middle = if name.starts_with('#') { world.damage_bounds_of(&world.ents[id]).map(|(a, b)| (a + b) * 0.5) } else { world.aim_centre(name).map(|c| c.0) };
+                    let to = middle? - seen.eye;
                     let (yaw, pitch) = (to.y.atan2(to.x), to.z.atan2(to.truncate().length()));
                     let (yaw, pitch) = world.vehicle.as_ref().map_or((yaw, pitch), |v| v.clamp_view(yaw, pitch));
                     let ahead = Vec3::new(yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), pitch.sin());
@@ -520,8 +525,12 @@ impl Drive {
                 over || left.is_empty()
             }
             Step::Fell(names, s) => {
-                let lives = |e: &super::script::world::Ent| !e.removed && e.actor.as_ref().map(|a| a.health).or(e.durability).is_none_or(|l| l > 0.);
-                let left = seen.world.ents.iter().filter(|e| names.contains(&e.name) && lives(e)).map(|e| &e.name).collect::<Vec<_>>();
+                let world = seen.world;
+                let lives = |e: &super::script::world::Ent| match &e.figure {
+                    Some(f) => !f.state.dead && !e.hidden,
+                    None => e.actor.as_ref().map(|a| a.health).or(e.durability).is_none_or(|l| l > 0.),
+                };
+                let left = names.iter().filter(|name| find(world, name).any(|id| lives(&world.ents[id]))).collect::<Vec<_>>();
                 let over = self.elapsed > *s;
                 if over && !left.is_empty() {
                     println!("drive: still standing after {s} s: {left:?}");
@@ -579,7 +588,7 @@ impl Drive {
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
             Step::Until(name, at, r) => {
-                let mut named = seen.world.ents.iter().filter(|e| !e.removed && called(&e.name, e.model, name)).peekable();
+                let mut named = find(seen.world, name).map(|id| &seen.world.ents[id]).peekable();
                 let missing = named.peek().is_none();
                 let there = named.any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 self.was_on |= !there;
@@ -591,7 +600,7 @@ impl Drive {
             }
             Step::Fight(name, at, r) => {
                 out.fire = Some(0);
-                let there = seen.world.ents.iter().any(|e| !e.removed && !e.hidden && e.name == *name && e.origin.distance(*at) <= *r);
+                let there = find(seen.world, name).map(|id| &seen.world.ents[id]).any(|e| !e.hidden && e.origin.distance(*at) <= *r);
                 let over = self.elapsed > 120.;
                 if over && !there {
                     println!("drive: '{name}' didn't come in 120 s of fighting");
@@ -718,13 +727,23 @@ impl Drive {
         if self.errand.is_none() && seen.grounded {
             let now = world.time;
             let near = |(id, e): (usize, &super::script::world::Ent)| {
-                let gives = e.dispenser.as_ref().is_some_and(|d| d.left >= 20. && wants(world, d, 80., 120));
+                let gives = station(world, id).filter(|s| s.short)?;
                 let called = self.called.get(&id).is_some_and(|&t| (0. ..30.).contains(&(now - t)));
-                let level = (0. ..110.).contains(&(e.origin.z - feet.z));
-                // In front of it, clear of the wall it is on.
-                let to = e.origin.truncate() + (e.rotation * Vec3::X).truncate().normalize_or_zero() * 44.;
-                let far = to.distance(feet.truncate());
-                (gives && !called && level && !e.removed && !e.hidden && far < 320. && walkable(seen, feet, to)).then_some((far, id, to))
+                let level = (-16. ..110.).contains(&(e.origin.z - feet.z));
+                let there = !called && level && !e.removed && !e.hidden && e.origin.truncate().distance(feet.truncate()) < 364.;
+                if !there {
+                    return None;
+                }
+                // In front of it, clear of the wall it is on. Not every model looks the way its angle says:
+                // then from the side that can be walked to.
+                let at = e.origin.truncate();
+                let front = (e.rotation * Vec3::X).truncate().normalize_or_zero();
+                let toward = (feet.truncate() - at).normalize_or_zero();
+                let sides = if gives.by_touch { vec![toward] } else { vec![front, front.perp(), -front.perp(), -front] };
+                // One that is walked into may be wider than it is deep: seen to from a step further off.
+                let off = if gives.by_touch { 60. } else { 44. };
+                let by = sides.into_iter().map(|side| at + side * off).find(|&by| by.distance(feet.truncate()) < 320. && walkable(seen, feet, by))?;
+                Some((by.distance(feet.truncate()), id, if gives.by_touch { at } else { by }))
             };
             let found = world.ents.iter().enumerate().filter_map(near).min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, console, to)) = found {
@@ -739,12 +758,12 @@ impl Drive {
         let goal = if errand.back { errand.from } else { errand.to };
         let way = goal - feet.truncate();
         let console = world.ents.get(errand.console);
-        let more = console.and_then(|e| e.dispenser.as_ref()).is_some_and(|d| d.left > 0. && wants(world, d, 99., 390));
+        let has = station(world, errand.console).unwrap_or_default();
         if errand.back && (way.length() < 16. || errand.left <= 0.) {
             self.errand = None;
             return false;
         }
-        if !errand.back && (errand.left <= 0. || !more) {
+        if !errand.back && (errand.left <= 0. || !has.more) {
             (errand.back, errand.left) = (true, 4.);
         } else if way.length() >= 12. {
             out.wish = way.normalize();
@@ -752,7 +771,7 @@ impl Drive {
         } else if let Some(console) = console {
             let to = console.origin - seen.eye;
             out.face = Some((to.y.atan2(to.x), to.z.atan2(to.truncate().length())));
-            out.use_pressed = !console.dispenser.as_ref().is_some_and(|d| d.running);
+            out.use_pressed = !has.running;
             out.use_held = true;
         }
         true
@@ -947,6 +966,12 @@ fn threat(at: Vec3, velocity: Vec3, feet: Vec3) -> Option<(f32, Vec2)> {
     Some((time, if off.truncate().dot(across) < 0. { -across } else { across }))
 }
 
+/// A line up to its comment: a `#` with no number right after it, which would name an entity (`#12`).
+fn without_comment(line: &str) -> &str {
+    let starts = |&(at, _): &(usize, &str)| !line[at + 1..].starts_with(|c: char| c.is_ascii_digit());
+    line.match_indices('#').find(starts).map_or(line, |(at, _)| &line[..at])
+}
+
 fn parse(line: &str) -> Option<Step> {
     let words = line.split_whitespace().collect::<Vec<_>>();
     let n = |i: usize| words.get(i).and_then(|w| w.parse::<f32>().ok());
@@ -1007,6 +1032,15 @@ fn parse(line: &str) -> Option<Step> {
     })
 }
 
+/// The things there that a route means by a name: what they are called, in whatever case, or go by
+/// besides; or the one that has none, by its number among the map's entities (`#12`) or its model's.
+fn find<'a>(world: &'a super::script::world::World, name: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let number = name.strip_prefix('#').map(|n| n.parse::<usize>().ok());
+    let also = world.all_named(name);
+    let ids = world.ents.iter().enumerate();
+    ids.filter(move |(id, e)| !e.removed && number.map_or_else(|| called(&e.name, e.model, name) || also.contains(id), |n| n.is_some() && e.map_index == n)).map(|(id, _)| id)
+}
+
 /// Whether a route's name for a thing is its own: its targetname, or the brush model it is.
 fn called(own: &str, model: Option<usize>, name: &str) -> bool {
     match name.strip_prefix('*') {
@@ -1032,6 +1066,14 @@ struct Errand {
     left: f32,
 }
 
+/// What a console has for the player: one its definition describes, or one of the game's own.
+fn station(world: &crate::arena::script::world::World, id: usize) -> Option<Refill> {
+    match &world.ents.get(id)?.dispenser {
+        Some(d) => Some(Refill { short: d.left >= 20. && wants(world, d, 80., 120), more: d.left > 0. && wants(world, d, 99., 390), running: d.running, by_touch: false }),
+        None => world.rules.arms.and_then(|arms| (arms.refill)(world, id)),
+    }
+}
+
 /// Whether the player has less than so much of what a console gives, and a use for it.
 fn wants(world: &crate::arena::script::world::World, d: &crate::arena::script::arsenal::Dispenser, health: f32, rounds: i32) -> bool {
     let arsenal = &world.arsenal;
@@ -1046,7 +1088,10 @@ fn wants(world: &crate::arena::script::world::World, d: &crate::arena::script::a
 fn walkable(seen: &Seen, feet: Vec3, to: Vec2) -> bool {
     let way = to - feet.truncate();
     let on = way.normalize_or_zero();
-    (0..(way.length() / 24.).ceil() as usize).all(|i| room(seen, feet + (on * 24. * i as f32).extend(0.), on))
+    (0..(way.length() / 24.).ceil() as usize).all(|i| {
+        let gone = 24. * i as f32;
+        room_for(seen, feet + (on * gone).extend(0.), on, (way.length() - gone).min(24.))
+    })
 }
 
 /// From the nearest of those foes to someone there, if it is within reach and not a storey above or below.
@@ -1083,7 +1128,12 @@ fn lasts(sweep: impl Fn(Vec3, Vec3, crate::collision::Size) -> f32, feet: Vec3, 
 
 /// Whether there is room for the player to step that way, and floor to stand on there that does no harm.
 fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
-    let to = feet + (way * 24.).extend(0.);
+    room_for(seen, feet, way, 24.)
+}
+
+/// `room`, for a step so long.
+fn room_for(seen: &Seen, feet: Vec3, way: Vec2, step: f32) -> bool {
+    let to = feet + (way * step).extend(0.);
     seen.solid.is_none_or(|solid| {
         let (middle, half) = (Vec3::Z * 57., player_slice(37.));
         let clear = solid.sweep(feet + middle, to + middle, half).fraction >= 1.;
@@ -1095,6 +1145,13 @@ fn room(seen: &Seen, feet: Vec3, way: Vec2) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comment_starts_at_a_hash_with_no_number_after_it() {
+        assert_eq!(without_comment("shoot #18 60 # the fireflies"), "shoot #18 60 ");
+        assert_eq!(without_comment("# all of it; and this"), "");
+        assert_eq!(without_comment("wait 1"), "wait 1");
+    }
 
     #[test]
     fn a_doorway_s_frame_is_gone_round_before_turning_for_the_goal() {
