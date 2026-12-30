@@ -86,7 +86,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::leaving` | `src/arena/script/leaving.rs` | Takes a character away once the player can't see where it is (issue #80) |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
 | `games::ef1::leaders` | `src/games/ef1/leaders.rs` | Characters told to follow a leader or to go away: the script settings and behaviours that say so (issue #80) |
-| `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
+| `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, what they were told as they were called (issue #113), and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `games::ef1::level::fixits`, `fliers` | `src/games/ef1/level/` | The Etherians' menders and fireflies (issue #98) |
 | `games::ef1::level::jumping` | `src/games/ef1/level/jumping.rs` | A character put at a place at once (issue #98) |

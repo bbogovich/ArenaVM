@@ -120,6 +120,12 @@ one only holds it for its wait.
 12. **The dead and the gone** (`level/ending.rs`; issues #113, #115). As in the game's library, whoever dies runs its `deathscript`, and one the
     player's side killed its `ffdeathscript`; with neither, all its scripts end there and then. Those of a character who is taken away
     always end. Until then the scripts of the dead ran on.
+13. **Called and told in one step** (`Machine::hand_over`, `level/bringing.rs`; issue #113). A script that uses the place where a character
+    comes from often tells the character something in the next command. The library brings one who has no delay within the use
+    (`0x2009c9bf`), so the next command finds the character. Here the character comes a little later in the same tick, so what it is told
+    waits with the place (`Host::to_come`) and passes to the character, after what its own script does at once. Told anew (`flush`),
+    it drops the rest of its own script. Before, the place ran those commands itself, and most had no effect. **Assumed**: one told
+    something long before it comes does it then; in the library nobody is found by that name yet.
 
 ```mermaid
 flowchart LR
