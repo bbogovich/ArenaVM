@@ -158,6 +158,8 @@ pub struct LevelScripts {
     /// A scene is skipped by running it fast till it gives the camera back: the scripts have no
     /// thread of their own for that.
     pub hurries_scenes: bool,
+    /// Whether a volume (the first) answers someone in it: the player or a living character.
+    pub answers: fn(&World, usize, usize) -> bool,
 }
 
 /// Of a game's places for the player, the first with room for a body there or a little above, and

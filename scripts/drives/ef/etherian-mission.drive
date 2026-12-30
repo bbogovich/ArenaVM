@@ -629,8 +629,9 @@ go 1456 88
 go 1029 159
 go 992 120
 go 530 34 scene
+# off at once: the way back down is two steps from here, and a fight would dodge into it
+go 850 24 scene
 wait 1
-go 850 24
 go 880 120
 go 880 200
 go 925 280
