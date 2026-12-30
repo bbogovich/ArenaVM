@@ -9,7 +9,7 @@ use super::sounds::{Playing, Sets};
 use super::usable::Uses;
 use super::whereabouts;
 use super::ibi::{self, path_of, Op, Script};
-use super::icarus::{full_name, Act, Host, Machine, Value};
+use super::icarus::{full_name, Act, Host, Machine, There, Value};
 use super::fighting;
 use crate::arena::script::fighters::Told;
 use crate::arena::script::fixtures::Version;
@@ -24,19 +24,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 mod bringing;
 mod camera;
+mod devices;
+mod ending;
 #[cfg(test)]
 mod films;
 pub(super) mod fixits;
 pub(super) mod fliers;
 mod flight;
+mod frames;
 mod going;
 mod jumping;
-mod greeting;
+pub(super) mod greeting;
 mod mission;
 #[cfg(test)]
 mod skipping;
 mod touching;
 mod ways;
+mod widening;
 use ways::{awaits, door_targets};
 use camera::{Camera, Glide};
 
@@ -77,6 +81,14 @@ struct Kept {
     /// Those waiting for a place to be free, to be there at once.
     #[serde(default)]
     jumping: BTreeMap<usize, Vec3>,
+    /// Those waiting for room to be so wide.
+    #[serde(default)]
+    widening: BTreeMap<usize, f32>,
+    /// Things whose frames scripts name.
+    #[serde(default)]
+    frames: frames::All,
+    #[serde(default)]
+    devices: devices::All,
     camera: Camera,
     /// Things a recorded flight is played on.
     #[serde(default)]
@@ -154,6 +166,8 @@ struct Level {
     cast: super::people::Cast,
     /// What the command just run began, for the machine to ask after.
     begun: Option<u32>,
+    /// The places that have just brought someone, and whom.
+    brought: Vec<(usize, usize)>,
 }
 
 /// The level the machine runs in.
@@ -278,6 +292,8 @@ fn start(world: &mut World, assets: &mut Assets) {
     level.kept.mission = mission::start(world);
     super::usable::prepare(world);
     level.kept.going = Some(going::setup(world));
+    level.kept.devices = devices::setup(world);
+    frames::prepare(world);
     fighting::enlist(world);
     super::by_skill::arm_turrets(world);
     // The map's own ambience, until a trigger says another.
@@ -400,6 +416,9 @@ impl Scene<'_> {
         }
         self.look_after(machine);
         self.jump_waiting(machine);
+        self.widen_waiting(machine);
+        self.step_frames(machine);
+        self.work_devices();
         self.go_on(dt);
         for (id, broke) in std::mem::take(&mut self.world.stage.harmed) {
             self.harmed(machine, id, broke);
@@ -409,6 +428,7 @@ impl Scene<'_> {
         for (id, what) in std::mem::take(&mut self.world.stage.told) {
             self.told(machine, id, what);
         }
+        self.bury(machine);
         let mut left = MOST_FIRED;
         self.set_off_all(machine, &mut left);
         machine.step(self);
@@ -416,6 +436,13 @@ impl Scene<'_> {
         if !self.world.stage.fired.is_empty() {
             self.set_off_all(machine, &mut left);
             machine.step(self);
+        }
+        if self.hand_over(machine) {
+            machine.step(self);
+        }
+        // One called only now comes in the next tick.
+        if self.world.stage.fired.is_empty() {
+            machine.nobody_came();
         }
     }
 
@@ -484,6 +511,7 @@ impl Scene<'_> {
             let target = named(self.world, id, "npc_target").or_else(|| named(self.world, id, "target")).unwrap_or_default();
             let by = self.world.ents[id].activator().unwrap_or(self.world.player);
             self.world.fire_named(&target, Some(by));
+            self.died(machine, id);
         }
         if let Some(script) = named(self.world, id, if broke { "deathscript" } else { "painscript" }) {
             self.start(machine, id, &script);
@@ -614,6 +642,7 @@ impl Scene<'_> {
                     self.level.kept.awaiting.insert(id, due);
                 }
             }
+            class if devices::CLASSES.contains(&class) => self.use_device(id),
             class if going::CLASSES.contains(&class) => self.use_going(id),
             // A train passing one sets off the next, which only says where it goes.
             "path_corner" => {}
@@ -871,6 +900,8 @@ impl Scene<'_> {
             },
             // The squad's members follow as soon as they join it.
             "SET_CREATEFORMATION" => {}
+            "SET_WIDTH" | "SET_PLAYER_WIDTH" => return self.widen(me, value.number()),
+            _ if frames::takes(key) => return self.set_frames(me, key, value.number(), yes),
             _ if mission::takes(key) => self.mission(me, key, &text),
             // The scripts it runs when used, hurt, killed...
             _ if key.starts_with("SET_") && key.ends_with("SCRIPT") && key != "SET_DELAYEDSCRIPT" => {
@@ -885,6 +916,8 @@ impl Scene<'_> {
                 self.level.begun = self.level.kept.poses.asked(self.world, me, key, value.number());
                 return now + seconds;
             }
+            // Nobody else takes notice of what is for characters.
+            _ if characters::for_them_only(key) => {}
             _ => undone(self.world, format!("set {key}")),
         }
         now
@@ -954,6 +987,9 @@ impl Host for Scene<'_> {
             "self" => Some(me),
             _ => self.level.names.get(&name)?.iter().copied().find(|&id| !self.world.ents[id].removed),
         }
+    }
+    fn there(&self, me: usize, name: &str) -> There {
+        self.is_there(me, name)
     }
     fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3> {
         let tag = self.world.ents.iter().position(|e| e.class == "ref_tag" && e.name.eq_ignore_ascii_case(name.trim()))?;
@@ -1058,6 +1094,8 @@ mod asked_tests;
 #[path = "beams_tests.rs"]
 mod beams_tests;
 #[cfg(test)]
+mod bearing_tests;
+#[cfg(test)]
 #[path = "posing_tests.rs"]
 mod posing_tests;
 #[cfg(test)]
@@ -1150,7 +1188,7 @@ mod tests {
     }
 
     /// TC-2 (C2, C3): a script moves the player, fades the screen, opens a way and speaks; what
-    /// waits for the line waits as long as it lasts, though nobody is there to say it.
+    /// waits for the line waits as long as it lasts.
     #[test]
     fn a_scene_does_what_its_script_says() {
         let world = [
@@ -1166,6 +1204,7 @@ mod tests {
             (26, vec![text("SET_ORIGIN"), word(49), text("here"), number(54.)]),
             (26, vec![text("SET_ANGLES"), word(49), text("here"), number(53.)]),
             end(),
+            say(30, &["later"]),
             affect("tuvok", 56.),
             say(41, &["line"]),
             say(20, &["CHAN_VOICE", "sound/voice/line.wav"]),

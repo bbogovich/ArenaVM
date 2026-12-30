@@ -320,6 +320,8 @@ pub enum Event {
     VertexClip(usize, String, bool),
     /// Play once more what the model of that renderer id holds, from its start.
     Replay(usize),
+    /// The model of that renderer id goes from one of its frames to another and stays there.
+    Frame(usize, usize, usize),
     StopVoices,
 }
 

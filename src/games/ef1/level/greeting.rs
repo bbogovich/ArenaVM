@@ -9,6 +9,9 @@ const HEEDLESS: f32 = 1.;
 /// How long until the character answers, and how often it looks whether the player has done.
 const ANSWERS: f32 = 0.5;
 
+/// The key a script puts on one whom the player isn't to talk to (`0x200a89e0`).
+pub(in crate::games::ef1) const SILENT: &str = "$silent";
+
 const ANYBODY: [&str; 4] = ["hey1", "hey2", "excuseme1", "excuseme2"];
 /// What the player calls those he knows.
 const KNOWN: [(&str, &str); 25] = [
@@ -82,7 +85,8 @@ impl Scene<'_> {
             }
             return;
         }
-        if !answers && fights {
+        // One with something to do when used answers all the same.
+        if !answers && (fights || named(self.world, id, SILENT).is_some()) {
             return;
         }
         let rank = self.level.cast.rank(self.assets, &kind);

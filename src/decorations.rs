@@ -19,10 +19,18 @@ pub struct Frames {
     /// When this clip began, and whether it goes round or stops on its last frame.
     pub start: f32,
     pub looping: bool,
+    /// It rests on a frame, the second of these, having gone there from the first since that time.
+    pub held: Option<(usize, usize, f32)>,
 }
+/// How long one takes from a frame it was held on to the next.
+const HELD: f32 = 0.05;
 impl Frames {
     pub fn position(&self, vertex: usize, time: f32) -> Vec3 {
         let count = self.positions.len();
+        if let Some((from, to, since)) = self.held {
+            let shape = |frame: usize| self.positions[frame.min(count - 1)][vertex];
+            return self.transform.point(shape(from).lerp(shape(to), ((time - since) / HELD).clamp(0., 1.)) * self.scale);
+        }
         let raw = (time - self.start).max(0.) / self.frame_time;
         let frame = if self.looping { raw.rem_euclid(count as f32) } else { raw.min((count - 1) as f32) };
         let a = (frame.floor() as usize).min(count - 1);
@@ -435,10 +443,30 @@ mod tests {
             scale: 1.,
             start: 10.,
             looping: false,
+            held: None,
         };
         assert_eq!(frames.position(0, 5.), Vec3::ZERO, "not begun");
         assert_eq!(frames.position(0, 10.25), Vec3::X);
         assert_eq!(frames.position(0, 99.), Vec3::X * 2., "holds");
+    }
+
+    #[test]
+    fn a_held_frame_is_gone_to_and_stays() {
+        let frames = Frames {
+            positions: std::rc::Rc::new(vec![vec![Vec3::ZERO], vec![Vec3::X * 2.], vec![Vec3::X * 6.]]),
+            frame_time: 0.5,
+            transform: crate::skeletal::Transform {
+                translation: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+            },
+            scale: 1.,
+            start: 0.,
+            looping: true,
+            held: Some((1, 2, 10.)),
+        };
+        assert_eq!(frames.position(0, 10.), Vec3::X * 2.);
+        assert!((frames.position(0, 10. + HELD * 0.5).x - 4.).abs() < 0.01);
+        assert_eq!(frames.position(0, 99.), Vec3::X * 6.);
     }
 
     #[test]
@@ -453,6 +481,7 @@ mod tests {
             scale: 1.,
             start: 0.,
             looping: true,
+            held: None,
         };
         assert_eq!(frames.position(0, 0.25), Vec3::X);
         assert_eq!(frames.position(0, 0.75), Vec3::X);

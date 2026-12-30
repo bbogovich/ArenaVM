@@ -10,6 +10,7 @@ pub mod controls;
 pub mod credits;
 pub mod display;
 pub mod doors;
+mod faces;
 pub mod fighting;
 pub mod fixtures;
 pub mod hand;

@@ -3,6 +3,7 @@
 //! is all that is asked of one who hasn't come yet.
 use super::fighting;
 use super::icarus::Value;
+use super::level::greeting::SILENT;
 use crate::arena::script::fighters::Stance;
 use crate::arena::script::figures::{self, Hold, Playing, ABOVE_FEET};
 use crate::arena::script::world::World;
@@ -17,6 +18,12 @@ pub const UNTIL_THERE: f32 = 1e9;
 /// Whether an entity is a character, or what makes one.
 pub fn is(world: &World, id: usize) -> bool {
     world.ents[id].class.to_ascii_lowercase().starts_with("npc_")
+}
+
+/// Whether a script's `set` key is only for characters, so that the game itself does nothing with it
+/// on anything else.
+pub fn for_them_only(key: &str) -> bool {
+    matches!(key, "SET_DPITCH" | "SET_DYAW" | "SET_LEAN" | "SET_NO_RESPONSE") || super::faces::takes(key)
 }
 
 /// Do something with a character: a script's `set` key, or `kill`. Says how many seconds that takes.
@@ -68,6 +75,15 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
             world.ents[id].put_key(super::asked::USABLE, if yes { "1" } else { "0" });
             return Some(0.);
         }
+        "SET_NO_RESPONSE" => {
+            let e = &mut world.ents[id];
+            if yes {
+                e.put_key(SILENT, "1");
+            } else {
+                e.drop_key(SILENT);
+            }
+            return Some(0.);
+        }
         "SET_SQUADNAME" => {
             // Who joins somebody's squad goes with them. The player's bears his name.
             let leader = match text.trim().to_ascii_lowercase().as_str() {
@@ -112,7 +128,17 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
                 }
             });
         }
+        // One who fights turns to whom they fight and to nothing else (`0x200a6f00`).
+        "SET_DYAW" if state.fight.as_ref().is_some_and(|f| f.mind.enemy.is_some()) => {}
         "SET_DYAW" => state.turning = Some(number).filter(|_| !state.dead),
+        // How far the head is down (`0x200a6e10`; assumed: the head does all of it).
+        "SET_DPITCH" => state.tilt = -number,
+        "SET_LEAN" => {
+            let to = ["LEFT", "RIGHT"].into_iter().find(|to| text.trim().eq_ignore_ascii_case(to));
+            let clip = |low: &str| to.map(|to| format!("LEGS_{low}LEAN_{to}1"));
+            state.lean(clip("").map(|up| [up, clip("CR").unwrap_or_default()]), now);
+        }
+        _ if super::faces::takes(key) => super::faces::told(&mut state.face, key, number, now),
         "SET_SOLID" => e.solid = yes && !state.dead,
         "SET_INVISIBLE" => e.hidden = yes,
         "SET_HEALTH" => state.health = number,

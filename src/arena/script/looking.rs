@@ -34,11 +34,17 @@ fn wanted(world: &World, id: usize, state: &State) -> Option<(f32, f32)> {
     Some((yaw, pitch))
 }
 
+/// How far up one who looks at nothing holds its head, as it was told to.
+fn tilted(state: &State) -> f32 {
+    let [_, _, up, down] = state.neck.unwrap_or(NECK);
+    if state.dead { 0. } else { state.tilt.clamp(-down, up) }
+}
+
 /// Bring every head on towards where it wants to be.
 pub fn tick(world: &mut World, dt: f32) {
     for id in 0..world.ents.len() {
         let Some(figure) = world.ents[id].figure.as_ref() else { continue };
-        let (yaw, pitch) = wanted(world, id, &figure.state).unwrap_or_default();
+        let (yaw, pitch) = wanted(world, id, &figure.state).unwrap_or_else(|| (0., tilted(&figure.state)));
         let near = |now: f32, to: f32| now + (to - now).clamp(-SPEED * dt, SPEED * dt);
         if let Some(figure) = world.ents[id].figure.as_mut() {
             let head = &mut figure.state.head;

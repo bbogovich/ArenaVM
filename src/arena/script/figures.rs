@@ -175,6 +175,15 @@ pub struct State {
     /// Its eye gives off the beam its game has for that.
     #[serde(default)]
     pub beam: bool,
+    /// How far up it holds its head while it looks at nothing, in degrees.
+    #[serde(default)]
+    pub tilt: f32,
+    /// The legs' clips of leaning to a side, standing and crouched, and since when.
+    #[serde(default)]
+    pub leaning: Option<([String; 2], f32)>,
+    /// What its face shows.
+    #[serde(default)]
+    pub face: super::faces::Face,
 }
 impl State {
     /// Go somewhere, by way of the map's points if it isn't straight ahead.
@@ -204,6 +213,17 @@ impl State {
             (self.legs, self.torso) = (Some(once.clone()), Some(once));
         }
     }
+    /// Lean it to a side, by these clips, or straighten it. One already leaning so goes on.
+    pub fn lean(&mut self, clips: Option<[String; 2]>, now: f32) {
+        if self.leaning.as_ref().map(|l| &l.0) != clips.as_ref() {
+            self.leaning = clips.map(|clips| (clips, now));
+        }
+    }
+    /// The clip of its legs that leans it, unless it does something else.
+    fn leans(&self) -> Option<Playing> {
+        let ([up, low], start) = self.leaning.as_ref().filter(|_| !self.dead && !self.moving())?;
+        Some(Playing { clip: if self.crouched { low } else { up }.clone(), start: *start, hold: Hold::Forever })
+    }
     pub fn half(&self) -> Vec3 {
         vec3(self.half_width, self.half_width, self.height * 0.5)
     }
@@ -217,6 +237,8 @@ pub struct Body {
     pub torso: Vec<usize>,
     /// The part that looks round.
     pub head: Option<usize>,
+    /// The parts with the looks of its face, plain first, of which one shows: see [`super::faces`].
+    pub faces: Vec<Option<usize>>,
     /// The part that is in its hand.
     pub held: Option<usize>,
     pub clips: Rc<BTreeMap<String, Clip>>,
@@ -259,10 +281,19 @@ impl Figure {
     }
     /// Put its parts in the poses of this moment.
     pub fn pose(&mut self, now: f32, id: usize) {
-        let (legs, torso) = (self.showing(self.state.legs.as_ref(), now, id), self.showing(self.state.torso.as_ref(), now, id));
+        let leans = self.state.leans();
+        let (legs, torso) = (self.showing(self.state.legs.as_ref().or(leans.as_ref()), now, id), self.showing(self.state.torso.as_ref(), now, id));
         let Some(body) = &mut self.body else { return };
-        if let Some(joint) = body.head.and_then(|head| body.assembly.parts[head].joint.as_mut()) {
-            joint.turn = super::looking::turned(self.state.head);
+        for head in body.head.into_iter().chain(body.faces.iter().copied().flatten()) {
+            if let Some(joint) = body.assembly.parts[head].joint.as_mut() {
+                joint.turn = super::looking::turned(self.state.head);
+            }
+        }
+        let look = self.state.face.shows(now, self.state.dead);
+        // One without that look keeps its plain one.
+        let shows = body.faces.get(look).copied().flatten().or(body.faces.first().copied().flatten());
+        for face in body.faces.iter().copied().flatten() {
+            body.assembly.parts[face].shown = Some(face) == shows;
         }
         for (parts, (clip, time)) in [(&body.legs, legs), (&body.torso, torso)] {
             let pose = body.clips.get(&clip).map_or(Pose::default(), |c| c.pose(time));
@@ -374,6 +405,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>, dt: f32) {
     }
     super::unseen::tick(world, solid);
     super::looking::tick(world, dt);
+    super::faces::tick(world);
 }
 
 fn turn(e: &mut Ent, state: &mut State, dt: f32) {
@@ -636,7 +668,7 @@ mod tests {
         assembly.attach(0, "tag_torso", part()).unwrap();
         let clips = Rc::new(BTreeMap::from([("STAND".to_owned(), clip(0, true)), ("WAVE".to_owned(), clip(1, false))]));
         let (mut world, id) = stage(vec3(200., 0., 24.), someone());
-        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], head: None, held: None, clips, made: Rc::default() });
+        world.ents[id].figure.as_mut().unwrap().body = Some(Body { assembly, legs: vec![0], torso: vec![1], head: None, faces: vec![], held: None, clips, made: Rc::default() });
         let solid = Solid::from_bsp(&Bsp::two_boxes()).unwrap();
         let shown = |world: &mut World| {
             let now = world.time;

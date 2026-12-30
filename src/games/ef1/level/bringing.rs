@@ -12,7 +12,7 @@ use crate::arena::script::figures::{self, Figure};
 use crate::arena::script::world::{Ent, World};
 use crate::assets::Assets;
 use crate::games::ef1::{arriving, characters, fighting, skill};
-use crate::games::ef1::icarus::Machine;
+use crate::games::ef1::icarus::{Machine, There};
 use crate::games::ef1::people::{kinds, NOT_SOLID};
 
 /// How long one waits to come where someone else stands, in seconds, unless it says.
@@ -122,6 +122,7 @@ impl Scene<'_> {
                 self.world.ents[id].put_key("count", &(count - 1.).to_string());
             }
             let who = self.new_from(id);
+            self.level.brought.push((id, who));
             stand(self.world, self.assets, self.level, who, true);
             if last {
                 self.used_up(id, who);
@@ -131,6 +132,13 @@ impl Scene<'_> {
         if let Some(script) = named(self.world, who, "spawnscript") {
             self.start(machine, who, &script);
         }
+    }
+
+    /// What a script told one right after calling it is done by who came, after what its own script does at
+    /// once: the original brings it as it is used (`0x2009c9bf`), and the next command already finds it.
+    pub(super) fn hand_over(&mut self, machine: &mut Machine) -> bool {
+        let brought = std::mem::take(&mut self.level.brought);
+        brought.into_iter().fold(false, |any, (from, who)| machine.hand_over(from, who) || any)
     }
 
     /// A place that has brought its last fires its `target`, and its last sets off its
@@ -178,6 +186,18 @@ impl Scene<'_> {
         characters::is(self.world, id) && !self.level.kept.spawned.contains(&id)
     }
 
+    /// Whether a script that calls this name finds it: a place where someone comes from has a name of its
+    /// own (`0x20064450`), and nobody has that of who is yet to come.
+    pub(super) fn is_there(&self, id: usize, name: &str) -> There {
+        let own = named(self.world, id, "script_targetname").or_else(|| named(self.world, id, "targetname"));
+        let brings = named(self.world, id, "npc_targetname").is_some_and(|n| n.eq_ignore_ascii_case(name.trim()));
+        match self.to_come(id) {
+            true if brings && !self.world.stage.fired.is_empty() => There::Soon,
+            true if !own.is_some_and(|n| n.eq_ignore_ascii_case(name.trim())) => There::No,
+            _ => There::Yes,
+        }
+    }
+
     /// Give those who have none something to be drawn with, and tell the scripts who has got where
     /// they were sent.
     pub(super) fn look_after(&mut self, machine: &mut Machine) {
@@ -200,3 +220,7 @@ impl Scene<'_> {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "handing_tests.rs"]
+mod tests;

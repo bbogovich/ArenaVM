@@ -103,7 +103,7 @@ pub(super) fn placed_batches(
                 let back = placed.once.then(|| &shapes[0]);
                 let positions = shapes.iter().chain(back).map(|s| s[index].positions.clone()).collect::<Vec<_>>();
                 made.bounds = around(positions.iter().flatten().map(|p| at.point(*p * part.scale)));
-                made.animation = Some(crate::decorations::Frames { positions: Rc::new(positions), frame_time: 1. / speed, transform: at, scale: part.scale, start: if placed.once { -1e6 } else { 0. }, looping: !placed.once });
+                made.animation = Some(crate::decorations::Frames { positions: Rc::new(positions), frame_time: 1. / speed, transform: at, scale: part.scale, start: if placed.once { -1e6 } else { 0. }, looping: !placed.once, held: None });
             }
             out.push(made);
         }

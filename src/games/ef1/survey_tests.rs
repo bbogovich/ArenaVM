@@ -168,6 +168,9 @@ fn survey(assets: &mut Assets, name: &str, seed: u64, (saves, apart, twins): (Op
         let how = if e.removed { "removed" } else if e.figure.as_ref().is_some_and(|f| f.state.dead) { "dead" } else { "there" };
         writeln!(out, "{name}\tWAITS\t{script}\t{at}\t{wait}\t{} {how}", e.name).unwrap();
     }
+    for (what, count) in &world.deferred {
+        writeln!(out, "{name}\tUNDONE\t{count}\t{what}").unwrap();
+    }
     writeln!(out, "{name}\tEND\t{}\t{:.0}", triggers.len(), world.time).unwrap();
     out.flush().unwrap();
 }

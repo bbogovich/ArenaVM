@@ -30,6 +30,9 @@ pub const EYE: EyeBeam = EyeBeam {
     at_end: (1., 3., 0.9),
 };
 
+/// What is heard as the stasis creatures come and go.
+pub(super) const STASIS: &str = "sound/movers/stasistransporter.mp3";
+
 /// How long the transporter takes, in seconds, and for how much of it the body is not seen.
 const BEAM: f32 = 4.;
 const UNSEEN: f32 = 2.;
@@ -43,7 +46,7 @@ pub fn arrive(world: &mut World, id: usize, team: &str) {
         "starfleet" => transport(world, id, true),
         "borg" => borg(world, id),
         "scavengers" | "klingon" | "malon" | "hirogen" | "imperial" => scavenge(world, id),
-        "stasis" => lights(world, id, "sound/movers/stasistransporter.mp3"),
+        "stasis" => lights(world, id, STASIS),
         "species8472" => {
             lights(world, id, "sound/enemies/species8472/8472in.wav");
             beaming::appear(world, id, true, 0., FADE);
@@ -80,7 +83,7 @@ pub fn event(world: &mut World, id: usize, name: &str) -> Option<Option<f32>> {
         "SCAV_TELEPORT" => scavenge(world, id),
         "DISINTEGRATE" => glow(world, id, "powerups/disrupt", 2.),
         // The rest are for characters only.
-        "STASIS_BEAM_IN" | "STASIS_BEAM_OUT" if person => lights(world, id, "sound/movers/stasistransporter.mp3"),
+        "STASIS_BEAM_IN" | "STASIS_BEAM_OUT" if person => lights(world, id, STASIS),
         "BORG_TELEPORT_FX" if person => borg(world, id),
         "8472_BEAM_OUT" if person => beaming::appear(world, id, false, 0., FADE),
         "STASIS_BEAM_IN" | "STASIS_BEAM_OUT" | "BORG_TELEPORT_FX" | "8472_BEAM_OUT" => {}
@@ -102,7 +105,7 @@ fn glow(world: &mut World, id: usize, shader: &str, seconds: f32) {
 
 /// The transporter: a sound, two pairs of flares half a second apart that part above and below, and
 /// the glow over whoever comes or goes.
-fn transport(world: &mut World, id: usize, arriving: bool) {
+pub(super) fn transport(world: &mut World, id: usize, arriving: bool) {
     let at = middle(world, id);
     world.say_sound("sound/world/transporter.wav".into(), at, false);
     for (after, shader, radius, growth) in [(0., "gfx/misc/trans1", 3., 6.), (0.5, "gfx/misc/trans2", 5., 26.)] {
@@ -123,7 +126,7 @@ fn scavenge(world: &mut World, id: usize) {
 }
 
 /// For a second flares rush up from below and down from above, round a shaft that fades.
-fn borg(world: &mut World, id: usize) {
+pub(super) fn borg(world: &mut World, id: usize) {
     const FLARE: &str = "gfx/misc/borgflare";
     let at = middle(world, id);
     world.say_sound("sound/enemies/borg/borgbeam.wav".into(), at, false);
@@ -141,7 +144,7 @@ fn borg(world: &mut World, id: usize) {
 }
 
 /// Lights that hang about the body for a while.
-fn lights(world: &mut World, id: usize, sound: &str) {
+pub(super) fn lights(world: &mut World, id: usize, sound: &str) {
     let at = middle(world, id);
     world.say_sound(sound.to_owned(), at, false);
     let half = world.ents[id].figure.as_ref().map_or(vec3(14., 14., 28.), |f| f.state.half());

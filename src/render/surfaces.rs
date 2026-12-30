@@ -112,6 +112,7 @@ pub(super) fn placement_batches(
                 scale: placement.scale,
                 start: 0.,
                 looping: true,
+                held: None,
             }),
             center,
             base: vertices.clone(),

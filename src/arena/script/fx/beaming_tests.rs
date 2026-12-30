@@ -104,7 +104,7 @@ const EYES: Rules = Rules { eye_beam: Some(&EyeBeam { side: "red", tag: "tag_eye
 fn an_eyes_beam_starts_at_the_heads_tag() {
     let head = |tag: &str| {
         let model = Rc::new(Model::parse(&crate::parts::tests::small_md3(tag, "a"), "head").unwrap());
-        figures::Body { assembly: Assembly::single(Part::new(model, Skin::default())), legs: vec![], torso: vec![], head: Some(0), held: None, clips: Default::default(), made: Rc::new(()) }
+        figures::Body { assembly: Assembly::single(Part::new(model, Skin::default())), legs: vec![], torso: vec![], head: Some(0), faces: vec![], held: None, clips: Default::default(), made: Rc::new(()) }
     };
     let beam = |tag: &str, change: fn(&mut Figure)| {
         let mut world = World { rules: &EYES, ..Default::default() };
