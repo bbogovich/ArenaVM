@@ -187,6 +187,22 @@ fn a_script_gives_a_used_up_brush_its_health_back() {
     assert!(!play.world.deferred.keys().any(|k| k.contains("SET_HEALTH")), "{:?}", play.world.deferred);
 }
 
+/// TC-3 (R-EF-007.C13): what a script gives the player stops at the most the player may have.
+#[test]
+fn a_script_gives_the_player_no_more_than_they_may_have() {
+    let given = |key: &str, amount: f32| vec![wait(200.), affect("munro", 56.), (26, vec![text(key), number(amount)]), end(), wait(100.)];
+    let mut play = Play::new("doctor", &[START, RUNNER], &[("a", given("SET_HEALTH", 999.))]);
+    play.world.player_health = 40.;
+    play.go(0.5);
+    assert_eq!(play.world.player_health, 100.);
+    let mut play = Play::new("less", &[START, RUNNER], &[("a", given("SET_HEALTH", 50.))]);
+    play.go(0.5);
+    assert_eq!(play.world.player_health, 50.);
+    let mut play = Play::new("vest", &[START, RUNNER], &[("a", given("SET_ARMOR", 200.))]);
+    play.go(0.5);
+    assert_eq!(play.world.arsenal.armor, 100.);
+}
+
 /// TC-8 (R-EF-004.C14): a script turns a door about its own point, and back again.
 #[test]
 fn a_script_turns_a_door() {

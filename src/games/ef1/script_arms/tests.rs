@@ -56,7 +56,10 @@ fn a_weapon_there_is_no_table_for_is_said_not_done() {
 fn armour_is_set() {
     let mut w = world();
     assert!(set(&mut w, "SET_ARMOR", &Value::Number(200.)));
-    assert_eq!(w.arsenal.armor, 200.);
+    assert_eq!(w.arsenal.armor, 100., "no more than the player may have");
+    (w.skill, w.handicap) = (0., 200.);
+    assert!(set(&mut w, "SET_ARMOR", &Value::Number(200.)));
+    assert_eq!(w.arsenal.armor, 200., "which is more on the easiest choice");
     assert!(say(&mut w, "SET_ARMOR", "0"));
     assert_eq!(w.arsenal.armor, 0.);
     assert!(!say(&mut w, "SET_HEALTH", "5"));

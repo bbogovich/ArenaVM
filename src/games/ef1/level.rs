@@ -853,7 +853,7 @@ impl Scene<'_> {
                 self.level.kept.locked = yes;
                 self.hold();
             }
-            "SET_HEALTH" if player => self.world.player_health = value.number(),
+            "SET_HEALTH" if player => self.world.player_health = value.number().min(super::skill::max_health(self.world)),
             "SET_ARMOR" | "SET_WEAPON" if player => {
                 if !super::script_arms::set(self.world, key, &value) {
                     undone(self.world, format!("set {key} {text}"));
