@@ -83,8 +83,8 @@ ran, how often and when first, and what still waits at the end (issue #104). It 
 the union of a few seeds before a change with the same after it. Since issue #107 the random choices of each step are begun anew from the seed and the
 step's number, so one choice more or less changes nothing later, and a run with saves can be compared with one without. `ARENAVM_SURVEY_TWINS=<seconds>`
 plays a copy, saved and read back every so often, beside the level, and writes only what the two do differently: `LOST` and `NEW` commands, and `STATE` for what
-differs in the end. The survey isn't play: it cuts into long scenes, opens no doors, calls no lifts, and lets anyone set off a trigger
-made for one character. For issue #104, 131 maps and 3 seeds: 39,229 commands before, 39,169 after, and with the
+differs in the end. The survey isn't play: it cuts into long scenes, opens no doors, calls no lifts, and sets off by hand
+those triggers too that aren't for the player. For issue #104, 131 maps and 3 seeds: 39,229 commands before, 39,169 after, and with the
 triggers 120 s apart none lost in the four maps whose long scenes had been cut into.
 
 ### Alice's checks and the `alice` stage

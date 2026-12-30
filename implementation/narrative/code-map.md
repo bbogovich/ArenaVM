@@ -89,6 +89,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, what they were told as they were called (issue #113), and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `games::ef1::level::fixits`, `fliers` | `src/games/ef1/level/` | The Etherians' menders and fireflies (issue #98) |
+| `games::ef1::level::touching` | `src/games/ef1/level/touching.rs` | Whom a trigger is for (issue #111) |
 | `games::ef1::level::jumping` | `src/games/ef1/level/jumping.rs` | A character put at a place at once (issue #98) |
 | `games::ef1::level::devices`, `frames` | `src/games/ef1/level/` | Teleporters' glow, beams without anybody, hidden guns, and the frames of placed models ([feature](features/things-switched-by-scripts.md), issue #113) |
 | `games::ef1::level::ending`, `widening` | `src/games/ef1/level/` | The scripts of the dead and the gone end; characters as wide as a script says (issues #113, #115) |
