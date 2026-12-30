@@ -36,6 +36,7 @@ mod greeting;
 mod mission;
 #[cfg(test)]
 mod skipping;
+mod telling;
 mod touching;
 mod ways;
 use ways::{awaits, door_targets};
@@ -966,6 +967,9 @@ impl Host for Scene<'_> {
             "self" => Some(me),
             _ => self.level.names.get(&name)?.iter().copied().find(|&id| !self.world.ents[id].removed),
         }
+    }
+    fn hearer(&mut self, name: &str, me: usize) -> Option<usize> {
+        self.who_is_told(name, me)
     }
     fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3> {
         let tag = self.world.ents.iter().position(|e| e.class == "ref_tag" && e.name.eq_ignore_ascii_case(name.trim()))?;

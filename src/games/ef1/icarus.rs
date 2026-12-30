@@ -68,6 +68,10 @@ pub trait Host {
     fn script(&mut self, name: &str) -> Option<Rc<Script>>;
     /// The entity a script calls by this name; `me` runs the script.
     fn find(&mut self, name: &str, me: usize) -> Option<usize>;
+    /// The one by this name whom `affect` reaches: not everyone who can be found still has a script.
+    fn hearer(&mut self, name: &str, me: usize) -> Option<usize> {
+        self.find(name, me)
+    }
     fn tag(&mut self, name: &str, angles: bool) -> Option<Vec3>;
     /// Something the game knows about the one running the script.
     fn get(&mut self, me: usize, name: &str) -> Option<Value>;
@@ -317,7 +321,7 @@ impl Machine {
         match op {
             Op::Affect(who, flush) => {
                 let who = self.value(host, me, who)?.text();
-                let Some(other) = host.find(&who, me) else {
+                let Some(other) = host.hearer(&who, me) else {
                     host.wrong(me, format!("{name} affects {who}, who isn't there"));
                     return None;
                 };
