@@ -36,11 +36,12 @@ mod greeting;
 mod mission;
 #[cfg(test)]
 mod skipping;
+mod touching;
 mod ways;
 use ways::{awaits, door_targets};
 use camera::{Camera, Glide};
 
-pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check, hurries_scenes: true };
+pub static SCRIPTS: LevelScripts = LevelScripts { movers: super::doors::setup, start, tick, save, restore, check, hurries_scenes: true, answers: touching::answers };
 
 fn check(assets: &mut Assets) -> anyhow::Result<()> {
     let people = format!("{}; {}", super::skill::census(assets)?, super::people::census(assets)?);
