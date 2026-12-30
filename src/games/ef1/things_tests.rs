@@ -70,6 +70,19 @@ fn a_hurt_brush_that_starts_off_is_switched_on_by_an_activator() {
 }
 
 #[test]
+fn a_trigger_with_flag_128_waits_for_an_activator_whatever_it_does() {
+    let hurt = &[("classname", "trigger_hurt"), ("model", "*1"), ("targetname", "beam"), ("dmg", "7"), ("spawnflags", "128")][..];
+    let on = &[("classname", "target_activate"), ("targetname", "on"), ("target", "beam")][..];
+    let mut play = Play::new("inactive", &[START, hurt, on], &[]);
+    play.feet = INSIDE;
+    play.go(0.3);
+    assert_eq!(play.world.player_health, 100.);
+    play.world.fire_named("on", None);
+    play.go(0.3);
+    assert!(play.world.player_health < 100.);
+}
+
+#[test]
 fn a_speaker_with_a_group_says_one_of_it() {
     let speaker = &[("classname", "target_speaker"), ("targetname", "talk"), ("soundgroup", "sound/voice/talk%d.wav"), ("sounds", "3"), ("wait", "5")][..];
     let mut play = Play::new("group", &[START, speaker], &[]);

@@ -248,6 +248,9 @@ fn start(world: &mut World, assets: &mut Assets) {
                 if has(1) {
                     e.put_key(OFF, "1");
                 }
+                // Asleep until an activator wakes it, as any trigger with 128 is
+                // (efgamex86.dll `0x2007e68f`, `0x2007f666`).
+                e.triggerable &= !has(128);
             }
             "trigger_once" | "trigger_multiple" => {
                 if let Some(way) = way.filter(|_| has(2)) {
@@ -256,7 +259,7 @@ fn start(world: &mut World, assets: &mut Assets) {
                 e.put_key(FLAGS, &flags.to_string());
                 // The shared code takes flag 1 for a trigger that nothing touches.
                 e.put_key("spawnflags", "0");
-                // Off until something turns it on (assumed).
+                // Off until something turns it on.
                 e.triggerable &= !has(128);
                 if has(4) {
                     e.class = USED_TRIGGER.into();
@@ -267,7 +270,7 @@ fn start(world: &mut World, assets: &mut Assets) {
                 }
             }
             "func_door" => door_targets(e, &mut teams),
-            "target_scriptrunner" | "trigger_teleport" => e.triggerable &= !has(128),
+            "target_scriptrunner" | "trigger_teleport" | "trigger_push" => e.triggerable &= !has(128),
             "target_speaker" if has(1) => loop_sound(world, id, true),
             _ => {}
         }
