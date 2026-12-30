@@ -8,6 +8,7 @@ pub mod display;
 mod driven;
 pub mod unseen;
 pub mod fighters;
+pub mod faces;
 pub mod figures;
 pub mod fixtures;
 pub mod flare;

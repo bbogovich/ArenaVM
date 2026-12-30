@@ -138,7 +138,7 @@ fn done(world: &mut World, id: usize, key: &str, value: &Value) -> Option<f32> {
             let clip = |low: &str| to.map(|to| format!("LEGS_{low}LEAN_{to}1"));
             state.lean(clip("").map(|up| [up, clip("CR").unwrap_or_default()]), now);
         }
-        _ if super::faces::takes(key) => state.face.told(key, number, now, |low, high| macroquad::rand::gen_range(low, high)),
+        _ if super::faces::takes(key) => super::faces::told(&mut state.face, key, number, now),
         "SET_SOLID" => e.solid = yes && !state.dead,
         "SET_INVISIBLE" => e.hidden = yes,
         "SET_HEALTH" => state.health = number,

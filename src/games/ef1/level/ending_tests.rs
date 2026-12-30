@@ -1,5 +1,5 @@
 //! TC (R-EF-004): the scripts of the dead and the gone end, but for those that are about it.
-use super::super::super::ibi::made::{end, number, say, text, Block};
+use super::super::super::ibi::made::{number, say, text, Block};
 use super::super::tests::{Play, START};
 use crate::arena::script::fighters::Told;
 
@@ -9,8 +9,8 @@ const LISTS: &[(&str, &str)] = &[("ext_data/npcs.cfg", "security\n{\n playerteam
 fn one(name: &str, dies: &[(&str, &str)]) -> (Play, usize) {
     let mut who = vec![("classname", "NPC_Starfleet"), ("npc_type", "security"), ("npc_targetname", "ann"), ("origin", "300 0 24"), ("spawnscript", "goes")];
     who.extend(dies);
-    let goes: Vec<Block> = vec![(23, vec![number(1000.)]), say(29, &["on"]), end()];
-    let last: Vec<Block> = vec![(26, vec![text("SET_PARM1"), text("last")]), end()];
+    let goes: Vec<Block> = vec![(23, vec![number(1000.)]), say(29, &["on"])];
+    let last: Vec<Block> = vec![(26, vec![text("SET_PARM1"), text("last")])];
     let mut play = Play::with(name, &[START, &who], &[("goes", goes), ("last", last)], LISTS);
     play.go(0.2);
     let id = play.find("ann");

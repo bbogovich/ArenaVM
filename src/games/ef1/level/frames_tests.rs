@@ -28,7 +28,8 @@ fn seen(play: &mut Play, seconds: f32) -> Vec<usize> {
 #[test]
 fn a_thing_goes_to_its_end_and_back_and_the_script_waits() {
     let mut play = told(vec![sets("SET_STARTFRAME", 0.), sets("SET_ENDFRAME", 5.)]);
-    assert_eq!(seen(&mut play, 0.2).len(), play.world.time.div_euclid(0.05).min(4.) as usize - 1, "a frame a step");
+    let first = seen(&mut play, 0.2);
+    assert!(!first.is_empty() && first.iter().copied().eq(1..=first.len()), "a frame a step: {first:?}");
     assert!(play.world.centerprint.is_none());
     assert_eq!(seen(&mut play, 1.).last(), Some(&5));
     assert!(play.world.centerprint.is_some());

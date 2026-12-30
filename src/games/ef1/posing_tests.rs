@@ -87,14 +87,13 @@ fn a_hold_is_waited_for_instead_of_its_clip() {
     }
 }
 
-/// TC-20 (R-EF-004.C35): whoever dies, is taken away or is given something else to play holds no
-/// script up, however long it was to wait.
+/// TC-20 (R-EF-004.C35): whoever dies or is given something else to play holds no script up,
+/// however long it was to wait. The scripts of one who is taken away end with them.
 #[test]
 fn nobody_who_does_something_else_holds_a_script_up() {
     type Then = fn(&mut Play, usize);
-    let cases: [(&str, Then); 6] = [
+    let cases: [(&str, Then); 5] = [
         ("dies", |play, id| figures::hurt(&mut play.world, id, f32::MAX)),
-        ("goes", |play, id| play.world.ents[id].removed = true),
         ("no-figure", |play, id| play.world.ents[id].figure = None),
         ("crouches", |play, id| {
             let state = &mut play.world.ents[id].figure.as_mut().unwrap().state;
@@ -115,6 +114,8 @@ fn nobody_who_does_something_else_holds_a_script_up() {
         let found = over(&mut ann(name, &[set("BOTH", "WAVE"), hold("BOTH", -1.)]), then);
         assert!(is(found, 1.), "{name}: {found:?}");
     }
+    let mut gone = ann("goes", &[set("BOTH", "WAVE"), hold("BOTH", -1.)]);
+    assert_eq!(over(&mut gone, |play, id| play.world.ents[id].removed = true), None);
     // The dead are given nothing more to play.
     let mut play = ann("dead", &[set("BOTH", "WAVE"), hold("BOTH", -1.)]);
     let id = play.find("ann");

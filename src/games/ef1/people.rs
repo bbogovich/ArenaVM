@@ -249,7 +249,7 @@ impl Cast {
         let looks = [look(&entry, "legsmodel", "hazard"), look(&entry, "torsomodel", "hazard"), look(&entry, "headmodel", "munro")];
         let clips = self.clips_of(assets, &looks[0], &looks[1]);
         let mut assembly = Assembly::default();
-        let mut at = [None; 3];
+        let (mut at, mut faces) = ([None; 3], Vec::new());
         for (i, (part, tag)) in [("lower", "tag_legs"), ("upper", "tag_torso"), ("head", "tag_head")].into_iter().enumerate() {
             let (folder, skin) = &looks[i];
             if folder == "none" {
@@ -258,8 +258,9 @@ impl Cast {
             let stem = format!("models/players/{folder}/{part}");
             let name = if assets.contains(&format!("{stem}.mdr")) { format!("{stem}.mdr") } else { format!("{stem}.md3") };
             let Some(model) = self.model(assets, &name) else { continue };
-            let skin = self.skin(assets, &format!("{stem}_{skin}.skin"));
-            let mut part = Part::new(model, skin);
+            let worn = format!("{stem}_{skin}");
+            let skin = self.skin(assets, &format!("{worn}.skin"));
+            let mut part = Part::new(model.clone(), skin);
             part.scale = state.scale;
             let on = at[..i].iter().rev().flatten().next().copied();
             at[i] = match on {
@@ -269,12 +270,15 @@ impl Cast {
                 }
                 Some(on) => self.attached(&mut assembly, on, tag, part, &state.kind),
             };
+            if let (2, Some(on), Some(head)) = (i, on, at[i]) {
+                faces = super::faces::fit(assets, &mut assembly, head, on, &model, &worn, state);
+            }
         }
         for name in &state.worn {
             self.hang(assets, &mut assembly, &at, name, state);
         }
         let held = at[1].and_then(|torso| self.held(assets, &mut assembly, torso, state));
-        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), head: at[2], held, clips, made: Rc::default() }
+        Body { assembly, legs: at[0].into_iter().collect(), torso: at[1].into_iter().collect(), head: at[2], faces, held, clips, made: Rc::default() }
     }
     /// Put its weapon in its hand, if that is one that shows.
     fn held(&mut self, assets: &mut Assets, assembly: &mut Assembly, torso: usize, state: &State) -> Option<usize> {

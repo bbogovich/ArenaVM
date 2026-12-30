@@ -1081,6 +1081,8 @@ mod asked_tests;
 #[path = "beams_tests.rs"]
 mod beams_tests;
 #[cfg(test)]
+mod bearing_tests;
+#[cfg(test)]
 #[path = "posing_tests.rs"]
 mod posing_tests;
 #[cfg(test)]

@@ -115,3 +115,19 @@ fn the_dead_do_not_answer_and_a_script_needs_no_line() {
     assert!(play.world.centerprint.is_some());
     assert!(!play.world.events.iter().any(|e| matches!(e, Event::Dialog(path, _) if path.contains("/munro/"))));
 }
+
+/// One a script has told not to be spoken to isn't, unless they have something to do.
+#[test]
+fn one_may_be_left_in_peace() {
+    use crate::games::ef1::characters;
+    let silent = |play: &mut Play, id, on: bool| characters::act(&mut play.world, id, "SET_NO_RESPONSE", &crate::games::ef1::icarus::Value::Text(if on { "true" } else { "false" }.into()));
+    let (mut play, id) = met("hail-peace", "security", "");
+    silent(&mut play, id, true);
+    assert_eq!(press(&mut play, 1.2), (vec![], false));
+    silent(&mut play, id, false);
+    assert_eq!(press(&mut play, 0.3).0.len(), 1);
+    let (mut play, id) = met("hail-anyway", "security", "heal");
+    silent(&mut play, id, true);
+    let (lines, answered) = press(&mut play, 0.8);
+    assert!(lines.len() == 1 && answered);
+}
