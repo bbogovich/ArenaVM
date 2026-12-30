@@ -2,12 +2,12 @@
 id: R-EF-004
 title: Elite Force's level scripts run
 status: active
-version: 0.11.21
-rev: 17
+version: pending
+rev: 18
 page: HOME
 slot: requirements
 order: 70
-hash: 78ef4a089fa3
+hash: 16f08e8fddb4
 source: [F-EF-2]
 requires: [R-EF-001]
 ---
@@ -61,4 +61,7 @@ C36: The character a trigger is for (`NPC_targetname`) MUST NOT be taken for the
   character means the character.
 C37: A name MUST mean the same one of several after a load as before it, and one who waits to come until the player isn't looking
   MUST come once.
-V1: A script of the game's data can't be read, or the cadet's choice isn't offered, or gives no higher limit, or loses it over a level change or a saved game, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end, or what a script asks of a character goes to a trigger, or to another of the name after a load, or one who waited unseen comes twice after a load.
+C38: A trigger MUST go off for whoever comes into it, the player or a living character, walking or standing, unless it says whom it is
+  for: the player (flag 1), characters (flag 16), one side (`team`) or, without flag 1, the one it names (`NPC_targetname`, letter
+  case ignored). For anyone else it MUST NOT go off.
+V1: A script of the game's data can't be read, or the cadet's choice isn't offered, or gives no higher limit, or loses it over a level change or a saved game, or a scripted door or scene doesn't happen, or a scene is shown from elsewhere than its script says, or a script stops for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change, or a script's turn leaves a door as it was, or a door or a trigger doesn't fire what its keys name as it opens, shuts or is left alone, or a delayed door opens at once, or a door meant to open on approach doesn't, or a locked door or one a trigger, button or script opens opens by itself, or a skipped scene ends otherwise than the unskipped one, or a door or lift goes another distance than its model's size asks, or a lift leaves behind whoever stands on it, or puts a character it can't take into a wall or floor, or goes on into a living one, or a film isn't shown to its end or holds its script up for good, or a damaged one stops the game, or the start film holds up a run that didn't ask for it or is shown twice in one, or a fade is lost over a level change or a save, or a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still or does other than its keys say, or is elsewhere after a load, or a script goes on before an animation it waits for is over, or waits for ever for one that can't end, or what a script asks of a character goes to a trigger, or to another of the name after a load, or one who waited unseen comes twice after a load, or a trigger goes off for one it isn't for, or not for one it is for.
