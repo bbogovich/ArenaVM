@@ -26,6 +26,7 @@
 //! | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
 //! | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12`, or by its number among the entities of the map, `#12`; this holds for `shoot`, `fell` and `fight` too |
 //! | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
+//! | `take class` | Walk to the nearest thing of that class, wherever it lies, and be done once it is gone: a weapon someone dropped. Waits for one to be there (at most 60 s of free play in all) |
 //! | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
 //! | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
 //! | `free [s]` | Wait until no scene holds the player (at most s seconds, 240 by default) |
@@ -43,6 +44,8 @@ enum Step {
     Loop,
     Again(String),
     Go(Vec2, Option<f32>, Gait, bool),
+    /// Of this class; `was_on` once one has been seen.
+    Take(String),
     Face(Vec3),
     Aim(String),
     Climb(Vec3),
@@ -587,6 +590,24 @@ impl Drive {
                 }
                 on.is_none() || over || (self.was_on && on == Some(false))
             }
+            Step::Take(class) => {
+                let feet = seen.feet.unwrap_or(seen.eye);
+                let lying = nearest(seen.world.ents.iter().filter(|e| !e.removed && !e.hidden && e.class.eq_ignore_ascii_case(class)).map(|e| e.origin), feet);
+                self.was_on |= lying.is_some();
+                let over = self.free > 60.;
+                if over {
+                    println!("drive: no '{class}' was taken in 60 s");
+                }
+                if let Some(at) = lying {
+                    let to = at.truncate() - feet.truncate();
+                    out.wish = to.normalize_or_zero();
+                    out.face = Some((to.y.atan2(to.x), 0.));
+                    if !seen.frozen {
+                        self.unstick(dt, feet, seen, &mut out);
+                    }
+                }
+                over || (self.was_on && lying.is_none())
+            }
             Step::Until(name, at, r) => {
                 let mut named = find(seen.world, name).map(|id| &seen.world.ents[id]).peekable();
                 let missing = named.peek().is_none();
@@ -989,6 +1010,7 @@ fn parse(line: &str) -> Option<Step> {
             Step::Go(vec2(n(1)?, n(2)?), n(3), gait, has("scene"))
         }
         "face" => Step::Face(point(1)?),
+        "take" => Step::Take(words.get(1)?.to_string()),
         "aim" => Step::Aim(words.get(1)?.to_string()),
         "climb" => Step::Climb(point(1)?),
         "tp" => Step::Teleport(point(1)?),
@@ -1039,6 +1061,11 @@ fn find<'a>(world: &'a super::script::world::World, name: &'a str) -> impl Itera
     let also = world.all_named(name);
     let ids = world.ents.iter().enumerate();
     ids.filter(move |(id, e)| !e.removed && number.map_or_else(|| called(&e.name, e.model, name) || also.contains(id), |n| n.is_some() && e.map_index == n)).map(|(id, _)| id)
+}
+
+/// The one of these places nearest by.
+fn nearest(places: impl Iterator<Item = Vec3>, feet: Vec3) -> Option<Vec3> {
+    places.min_by(|a, b| a.distance_squared(feet).total_cmp(&b.distance_squared(feet)))
 }
 
 /// Whether a route's name for a thing is its own: its targetname, or the brush model it is.
@@ -1267,6 +1294,13 @@ mod tests {
     fn a_thing_without_a_name_goes_by_its_brush_model() {
         assert!(called("lift", Some(4), "lift") && called("", Some(4), "*4"));
         assert!(!called("", Some(4), "*5") && !called("", None, "*4") && !called("", None, "*x") && !called("lift", Some(4), "door"));
+    }
+
+    #[test]
+    fn a_take_step_goes_to_the_nearest() {
+        assert!(matches!(parse("take weapon_x"), Some(Step::Take(class)) if class == "weapon_x") && parse("take").is_none());
+        assert_eq!(nearest([Vec3::X * 90., Vec3::Y * 40.].into_iter(), Vec3::ZERO), Some(Vec3::Y * 40.));
+        assert_eq!(nearest([].into_iter(), Vec3::ZERO), None);
     }
 
     #[test]
