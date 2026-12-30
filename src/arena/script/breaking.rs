@@ -229,10 +229,11 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{bsp::Bsp, games::Rules};
+    use crate::{bsp::Bsp, games::{Classes, Rules}};
     use std::collections::BTreeMap;
 
-    static RULES: Rules = Rules { breaks: Some(as_told), ..Rules::NONE };
+    static CLASSES: Classes = Classes { breaking: &["func_explodeobject", "func_explodingwall"], ..Classes::NONE };
+    static RULES: Rules = Rules { classes: &CLASSES, breaks: Some(as_told), ..Rules::NONE };
 
     /// Five explosions with their pieces in a second, or a wall thrown one way, with what the
     /// brush's keys change of that.
