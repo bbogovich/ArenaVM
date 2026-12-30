@@ -53,6 +53,11 @@ pub(super) fn entity(binding: &mut Binding, id: usize, name: &str, args: &[Value
             world.harms.push(harm);
             done
         }
+        // Another effect for what is to break than its map gave it.
+        "doexplosion" => {
+            world.ents[id].keys.insert("doexplosion".into(), text(a));
+            done
+        }
         "health" => {
             world.ents[id].durability = Some(float(a));
             done

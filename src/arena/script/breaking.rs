@@ -239,7 +239,7 @@ mod tests {
     /// brush's keys change of that.
     fn as_told(keys: &BTreeMap<String, String>, _: (Vec3, Vec3)) -> Breaks {
         let number = |name: &str, or: f32| keys.get(name).map_or(or, |v| v.parse().unwrap());
-        let blast = Blast { effect: "bang.tik".into(), damage: number("dmg", 120.), radius: 0., size: (1., 1.) };
+        let blast = Blast { effect: keys.get("doexplosion").map_or("bang.tik", |e| e).into(), damage: number("dmg", 120.), radius: 0., size: (1., 1.) };
         if let Some(way) = keys.get("base_velocity") {
             let way = crate::bsp::vector(way).unwrap();
             let flight = Flight { needs: 60., velocity: (way - 140., way + 140.), spin: (0., 600.), gravity: 800., harm: 10. };
@@ -303,6 +303,15 @@ mod tests {
         w.ents[it].origin.y += 200.;
         w.fire(it);
         assert!((over(&mut w, 0.)[0].1 - vec3(1032., 200., 48.)).abs().cmple(vec3(32.1, 32.1, 48.1)).all());
+    }
+    #[test]
+    fn a_script_gives_a_brush_another_explosion() {
+        use crate::arena::script::{commands::Binding, lang::Value, vm::Host};
+        let mut assets = Assets::fixture();
+        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("doexplosion", "small.tik")]);
+        Binding { world: &mut w, assets: &mut assets }.command(None, Some(it), "doexplosion", &[Value::Str("large.tik".into())]);
+        w.fire(it);
+        assert_eq!(fire(&mut w)[0].0, "large.tik");
     }
     #[test]
     fn a_brush_told_to_does_no_harm_or_makes_no_explosion() {
