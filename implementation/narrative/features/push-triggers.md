@@ -28,7 +28,7 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
   speed (**assumed**).
 - **Going off again** (#110). A `func_explodeobject` goes off every `wait` seconds (0.25) until `duration` (1) is over, each time from another
   place in its box, with effect, pieces and `dmg` (120 unless the map says; most say 0). Whoever set it off is answerable, through the trigger that fired it,
-  and takes half. One brush, in `m11l3a`, also shakes the view. One without spawnflag 4 isn't there until it breaks, unless it has `health`.
+  and takes half. Whoever rides `m4l1a`'s cart on into the door dies in the blast of `bodyBlow` (200). One brush, in `m11l3a`, also shakes the view. One without spawnflag 4 isn't there until it breaks, unless it has `health`.
 - **Exploding walls** (#110). A `func_explodingwall` (`secret3`; the 13 of `m1l2c` burst and are taken away by the script at once) comes off when fired or hit for 60 at once, flies and turns, hurts what it
   touches and explodes on the level. What no map uses is listed with R-EF2-011.
 - **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
