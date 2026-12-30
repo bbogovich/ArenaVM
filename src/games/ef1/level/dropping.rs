@@ -94,7 +94,7 @@ mod tests {
         weapons::equip(&mut play.world, weapons::Tables { weapons, ammo_max, items: read_items(ITEMS) });
     }
 
-    /// TC-7 (R-EF-009.C7): what a character is told to drop lies there to be taken, after a load too,
+    /// TC-7 (R-EF-009.C14): what a character is told to drop lies there to be taken, after a load too,
     /// and taking it sets off the character's `opentarget`, once.
     #[test]
     fn a_dropped_weapon_is_taken_and_sets_off_what_follows() {
@@ -127,7 +127,7 @@ mod tests {
         }
     }
 
-    /// TC-7 (R-EF-009.C7): it goes the way it is thrown, comes down and lies on the floor.
+    /// TC-7 (R-EF-009.C14): it goes the way it is thrown, comes down and lies on the floor.
     #[test]
     fn a_dropped_weapon_comes_to_lie_on_the_floor() {
         let solid = Solid::from_bsp(&Bsp::two_boxes()).unwrap();
