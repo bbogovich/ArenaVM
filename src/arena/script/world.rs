@@ -1634,6 +1634,7 @@ impl World {
             .enumerate()
             .filter(|(_, e)| !e.removed && e.triggerable && e.volume.is_some() && !e.triggers_on_death())
             .filter(|(_, e)| matches!(e.class.as_str(), "trigger_once" | "trigger_multiple") || self.rules.classes.used.contains(&e.class.as_str()))
+            .filter(|&(id, _)| self.rules.level_scripts.is_none_or(|own| (own.answers)(self, id, self.player)))
             .map(|(id, e)| {
                 let (min, max) = e.volume.unwrap();
                 let shift = e.origin - e.start_origin;
@@ -1933,6 +1934,14 @@ impl World {
         for e in self.ents.iter_mut().filter(|e| e.actor.is_some()) {
             e.stood_at = Some(e.origin);
         }
+        // Figures touch them standing too; the game's own rules say which ones.
+        let own = self.rules.level_scripts;
+        let figures = if own.is_some() {
+            let there = |e: &Ent| if e.removed || e.hidden { None } else { super::figures::target(e) };
+            self.ents.iter().enumerate().filter_map(|(id, e)| there(e).map(|(lo, hi)| (id, lo, hi))).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         // Script objects that were told to touch triggers, as boxes: their brushes, or 16 units
         // round a placed model (assumed).
         let objects = self
@@ -1963,7 +1972,8 @@ impl World {
             let within = |at: Vec3, reach: f32| at.x + reach >= min.x && at.x - reach <= max.x && at.y + reach >= min.y && at.y - reach <= max.y && at.z + height >= min.z && at.z <= max.z;
             let answers = e.answers_to(self.rules.classes);
             let faced = uses && pressed.is_some_and(|(lo, hi)| min.cmple(hi).all() && max.cmpge(lo).all());
-            let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced) && e.faces_right(self.arsenal.forward);
+            let says = |who: usize| own.is_none_or(|own| (own.answers)(self, id, who));
+            let player_in = answers & PLAYERS != 0 && (within(feet, reach) || faced) && e.faces_right(self.arsenal.forward) && says(self.player);
             // A character's whole body counts too, as the player's does (a lurker thrown out of
             // its cubby crosses the thin trigger that breaks the cubby's grate in a frame or two).
             let touches = matches!(e.class.as_str(), "trigger_once" | "trigger_multiple" | "trigger_hurt");
@@ -1973,7 +1983,9 @@ impl World {
             } else {
                 None
             };
-            let walker = walker.or(object);
+            let meets = |lo: Vec3, hi: Vec3| lo.cmple(max).all() && hi.cmpge(min).all();
+            let figure = || figures.iter().find(|&&(f, lo, hi)| meets(lo, hi) && e.faces_right(self.ents[f].rotation * Vec3::X) && says(f)).map(|f| f.0);
+            let walker = walker.or(object).or_else(figure);
             let inside = player_in || walker.is_some();
             let was_inside = e.inside;
             let in_and_out = self.rules.classes.entry_and_exit.iter().any(|class| e.class.eq_ignore_ascii_case(class));
