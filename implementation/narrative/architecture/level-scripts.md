@@ -222,7 +222,7 @@ Since `5e4bff7` (driving `m4l1a`'s shuttle bay) push triggers and breakable brus
 | Entity | What happens | Where |
 |---|---|---|
 | `trigger_push`, `trigger_pushany` | `World::push_at(feet, height)` gives a `Push`: `Throw` toward the `target` (an arc topping out there with no `speed`, as Quake 3's jump pads; else straight at it), or `Blow` along the `angles`; speed 1000 without one (**assumed**); spawnflags not read. The game loop applies it to the player (`run`), `acting::pushed_by_triggers` to characters (`Actor::thrown`, not saved) | `world.rs`, `acting.rs`, `viewer/player.rs` |
-| `func_explodeobject`, `func_explodingwall` | Fired, or shot past their health: `World::break_apart` removes the brush, rebuilds collision and queues its `doexplosion` in `World::bursts`, at the middle of `World::box_at`, played by `tick_all`. Debris, `dmg` and earthquake not done | `world.rs`, `acting.rs` |
+| `func_explodeobject`, `func_explodingwall` | Fired, or shot past their health: `World::break_apart` removes the brush, or lets a wall fly, rebuilds collision and queues what the game's `Rules::breaks` says it does; `breaking::tick` plays it over its time (#110) | `breaking.rs`, `src/games/ef2/breaks.rs` |
 | Touch triggers flagged for characters (8) | A character sets one off with its whole body, 15 units round its origin (the player uses 22) | `World::tick` |
 
 Scripts also gained three ways to do harm: `suicide` (a character command, `ad05f01`), and `hurt
@@ -557,7 +557,7 @@ step from `acting::tick` (with any check, or in the game loop).
 | `start_level`, `step`, `compile_script` | `mod.rs` | Entry points |
 | `check`, `save_check`, `fight_check`, `visit_check`, `visit_level`, `path_check`, `floor_map`, `sight_check`, `route_check` | `mod.rs` | Headless checks; `floor_map` since `425d449`, `sight_check` since `df6b579`, `route_check` since `463cf5b` |
 | `Parser::do_statement` | `lang.rs` | `do … while` |
-| `Push`, `World::push_at`, `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts` | `world.rs` | Push triggers and breakable brushes (since `5e4bff7`) |
+| `Push`, `World::push_at`, `Ent::breaks_when_fired`, `World::break_apart` | `world.rs`, `breaking.rs` | Push triggers and breakable brushes (since `5e4bff7`) |
 | `Motion::bound_from` | `world.rs` | A bound entity's own move made on its parent (since `ad05f01`) |
 | `hurt`, `kill` arms of `commands/damage.rs`; `suicide` | `commands/damage.rs`; `acting.rs` | Harm from a script (since `e99c0bd`, `ad05f01`) |
 | `Objectives`, `parse_list` | `objectives.rs` | Objectives |

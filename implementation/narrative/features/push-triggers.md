@@ -21,11 +21,16 @@ the lurkers stayed in their cubbies (an open question at 0.9.4, now resolved).
   since `715578e` those blown off the ground keep their speed past the trigger.
 - **The whole body** of a character is what a push trigger feels, not its middle (`7bdbadc`).
 - **Breakable brushes** break when fired, or when shot past their `health`: they go, stop being
-  solid, and their `doexplosion` effect plays at their middle, wherever the brush then stands (R-EF2-011, #95;
+  solid, and their `doexplosion` effect plays inside the box they fill, wherever the brush then stands (R-EF2-011, #95;
   before, one with an `origin` burst at twice its distance from the level's zero point). In Elite Force II a brush also throws the pieces its map lists (R-EF2-011, #102): the models of
   `debrismodel`, plus metal or rock pieces by its `spawnflags`, `amount` of each (2), from within its box and harder the higher
   `severity` is (`gamex86.dll` `0x101fa9ac`, `0x101fa728`). A piece lies 8 s, fades over 1 s, falls at 800 and bounces at 0.4 of its
-  speed (**assumed**). `dmg`, the repeats over `duration` and the earthquake aren't done, nor the `tagspawn` parts of a piece's effect.
+  speed (**assumed**).
+- **Going off again** (#110). A `func_explodeobject` goes off every `wait` seconds (0.25) until `duration` (1) is over, each time from another
+  place in its box, with effect, pieces and `dmg` (120 unless the map says; most say 0). Whoever set it off is answerable, through the trigger that fired it,
+  and takes half. One brush, in `m11l3a`, also shakes the view. One without spawnflag 4 isn't there until it breaks, unless it has `health`.
+- **Exploding walls** (#110). A `func_explodingwall` (`m1l2c`, `secret3`) comes off when fired or hit for 60 at once, flies and turns, hurts what it
+  touches and explodes on the level. What no map uses is listed with R-EF2-011.
 - **Characters set off touch triggers with their whole body** (15 units round their origin; the player uses 22 since `f0e9d43`; as
   the player), so a character flying through a thin trigger in a frame or two isn't missed.
 
@@ -55,10 +60,10 @@ the drive keeps east of them.
    a throw sets `Actor::thrown`, and the character then flies by sweeps under gravity until it
    meets a floor (normal z above 0.7) or, hitting a wall, falls from there. `thrown` isn't saved.
 4. **Breaking.** `World::fire` on a brush whose `breaks_when_fired` is true calls
-   `World::break_apart`: the entity is removed, collision is rebuilt, and its `doexplosion` is
-   queued in `World::bursts` at the middle of `World::box_at` (a brush's bounds are in the level's own
-   coordinates, not about its origin), which `tick_all` plays through `fx::burst`. A shot that takes a
-   breakable brush's health fires it the same way.
+   `World::break_apart`: it asks the game what the brush does (`Rules::breaks`, a `Breaks`), removes the entity unless it
+   flies, rebuilds collision and queues a firing over the box of `World::bounds_of` (a brush's bounds are in the level's own
+   coordinates, not about its origin). `breaking::tick` plays each firing as it falls due and moves what flies. A shot that takes a
+   breakable brush's health fires it the same way. Firings and flights aren't saved: the brush is gone in the save.
 5. **Characters' touch.** `World::tick` tests touch triggers that answer to characters
    against each walker's origin within 15 units (the player's half width is now 22).
 
@@ -66,11 +71,12 @@ the drive keeps east of them.
 
 | File | Symbols |
 |---|---|
-| `src/arena/script/world.rs` | `Push`, `World::push_at`; `Ent::breaks_when_fired`, `World::break_apart`, `World::bursts`; characters' 15-unit touch in `World::tick`; test `push_triggers_throw_toward_their_target_or_blow_along_their_angles` |
-| `src/arena/script/acting/pushing.rs`, `acting.rs` | `pushed_by_triggers` (from `tick_all`); bursts played in `tick_all`; a shot past a breakable brush's health fires it |
+| `src/arena/script/world.rs` | `Push`, `World::push_at`; `Ent::breaks_when_fired`; characters' 15-unit touch in `World::tick`; test `push_triggers_throw_toward_their_target_or_blow_along_their_angles` |
+| `src/arena/script/acting/pushing.rs`, `acting.rs` | `pushed_by_triggers` (from `tick_all`); a shot past a breakable brush's health fires it |
 | `src/arena/actors/mod.rs` | `Actor::thrown` (not saved) |
 | `src/arena/viewer/player.rs` | `run`: the push applied to the player, none in a vehicle |
-| `src/arena/script/fx/debris.rs`, `src/games/ef2/debris.rs` | `Debris`, `throw`, `tick`; `thrown`, reached by `Rules::debris`; tests `pieces_start_in_the_box_and_go_in_time`, `a_brush_throws_what_its_map_lists` |
+| `src/arena/script/breaking.rs`, `src/games/ef2/breaks.rs` | `Breaks`, `Flight`, `World::break_apart`, `tick`; `breaks`, reached by `Rules::breaks`, with their tests |
+| `src/arena/script/fx/debris.rs`, `src/games/ef2/debris.rs` | `Debris`, `throw`, `tick`; `thrown`, called by `breaks`; tests `pieces_start_in_the_box_and_go_in_time`, `a_brush_throws_what_its_map_lists` |
 | `src/arena/script/pushes.rs`, `src/arena/viewer/level.rs` | `take_push_triggers`, run as a level is loaded; test `a_push_trigger_with_an_origin_acts_once_where_it_is_drawn` |
 
 ## Why
@@ -94,6 +100,6 @@ the drive keeps east of them.
 | `scripts/drives/ef2/m4l1a-attrexian_station.drive` | The bay fight, the decompression (the drive keeps east of the pushers) and the rest of the level to the lift into `m4l1b` (at `35fee47`) |
 | `scripts/check.sh` | Passes (`5e4bff7`) |
 
-Known gaps: the default speed is assumed; `dmg` of breakable brushes isn't done; a character's throw isn't saved. See [character clips and
+Known gaps: the default speed is assumed; a `func_explodeobject` with no health and shown blocks the way here, though it probably doesn't in the original; its `delay` key (two maps) isn't read; what a flying wall touches isn't pushed; a character's throw isn't saved. See [character clips and
 bodies](character-clips.md), [level scripts](../architecture/level-scripts.md#push-triggers-and-breakable-brushes)
 and [deviations](../deviations/index.md).
