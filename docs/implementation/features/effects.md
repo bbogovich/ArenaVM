@@ -8,6 +8,7 @@
 | Map effects | About 900 steam, spark, fire and beam effects placed in maps now run; scripts hide and show them; those out of view rest | `ee077b4` |
 | Chunks | Drawn as their models, tumbling, with their own emitters; `bouncedecal` leaves splats in the colour of what left them | `d43a6b2`, `5a2f58d` |
 | Lens flares | Glows on Borg eyepieces, tripwires and scanners, from `global/lensflare1.txt`; walls hide them | `4631303` |
+| A flat picture with no shader, of a kind that holds no alpha (`.jpg`) | Added to what is behind it as light (`render/effects.rs`, `is_light`; **assumed**): the fireflies of Elite Force's alien ship were black squares | #98 |
 | Fades of brightening effects | Plasma balls and bursts fade though their blend ignores alpha | `ee1e605` |
 | Attached models and blood | `attachmodel`, `removeattachedmodel`, `attachanim`, `attach`, `ghost`, `setbloodmodel` with `bloodmodel`, `playerviewangles` (T-28). `attachmodel`'s times and wall blood splashes aren't done | `f758b30` |
 | Transporters and fades | `displayeffect` reads times, shader, sparkle and sound from the gameplay database; `FadeIn` and `FadeOut` work | `9d2d7e5` |

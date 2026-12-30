@@ -17,11 +17,12 @@ campaign hasn't been played in one go. No route is in the gate.
 
 The first Elite Force's routes are in `scripts/drives/ef/`. `opening-mission.drive`
 plays borg1, borg2 and the holodeck in one go, from New Game's start to voy1, without a teleport
-(#45); the others show one thing each.
+(#45). `etherian-mission.drive` goes on from there: voy1 to voy5 and stasis1 to stasis3, up to the arrival
+in voy6 (#98). The others show one thing each.
 
 Since `0.9.6` the drive also plays the way a player fights: it dodges (`dodge`), stops to shoot
 what has a clear line to it (`wary`), shoots named things until they are gone (`shoot`, `fell`),
-holds fire for a moment when an enemy appears, changes a dry gun, steps over to a console when
+aims at a head that shows over cover, holds fire for a moment when an enemy appears, changes a dry gun, steps over to a console when
 hurt or short, walks out of fire and from under lobbed shells, and searches the ground when the
 path nodes don't lead.
 
@@ -42,7 +43,7 @@ only by the staged visit check, which teleports to triggers and kills targets di
    working folder (an app's binary moves to its per-game folder,
    `~/Library/Application Support/ArenaVM/<game>`; [packaging](../build/packaging.md#how-the-app-finds-its-data)).
    A file that can't be read prints `drive: can't read <path>: <error>` and runs no drive. The text
-   is cut line by line: `#` ends each line's step text (a comment runs to the end of its line, `;`
+   is cut line by line: `#` with no number right after it ends each line's step text (a comment runs to the end of its line, `;`
    included), then `;` splits what is left into steps. A step that can't be read is printed
    (`drive: can't read step '…'`) and left out. Before `af83148` a relative path was read from the
    moved working folder and silently ran no drive, and `;` split the text before comments were
@@ -65,11 +66,11 @@ only by the staged visit check, which teleports to triggers and kills targets di
     | `shoot name… [and other…] [s]` | Follow whichever of the things of those names shows with the view, and fire while the shot would land on it, until all are destroyed or gone (at most s seconds, 60 by default). Those after `and` are shot when none of the first can be hit, and needn't fall; `shots` there means projectiles in the air |
     | `fell name… [s]` | Hold fire with the game's own aim until all of those names are dead or gone, and not a moment longer (at most s seconds, 60 by default) |
     | `dodge [r]` | From here on, while a `fell`, `fire`, `fight` or `shoot` stands and shoots, step out of the way of shots about to hit, out from under shells, and back from an enemy near enough to strike, up to r units (64) from where the step began and never over an edge; `dodge 0` ends it |
-    | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console within 320 units and back. A `hold` it stops only for one within 200 units, and begins again after. Not on a ladder or in a jump, nor between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
+    | `wary [r]` | From here on, stop on a `go` or in a `wait` to draw a gun, shoot and dodge while a live enemy within r units (1500) has a clear line to the player; one that takes no harm in 8 s is let be. Hurt or short of ammunition, the player also steps over to a console or station within 320 units and back (a crystal is walked into). A `hold` it stops only for one within 200 units, and begins again after. Not on a ladder or in a jump, nor between a `use` or `hold` and the end of the next `go`. `wary 0` ends it |
     | `weapon n` | Change to the nth weapon carried, counting from 1. One that runs dry while firing is changed for the next that can fire |
     | `wait s` | Do nothing for s seconds |
     | `off name` | Wait until the trigger of that name is next turned off (a flame jet's harm, a steam vent's; at most 30 s) |
-    | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12` |
+    | `until name x y z [r]` | Wait until something of that name next comes within r (16) units of the point: a lift or a pod on its round, or a light that comes on, as a hidden thing isn't there (at most 60 s). One without a name goes by its brush model, `*12`, or its number among the map's entities, `#12`, here and in `shoot`, `fell` and `fight` |
     | `fight name x y z [r]` | Hold fire until the thing of that name is there, as `until` but satisfied at once if it already is (a door the last enemy's death opens; at most 120 s) |
     | `loop`, `again objective` | Repeat the steps between the two until the objective of that name is done (at most 40 rounds) |
     | `skip` | Skip the scene, as Esc does, once there is one that can be skipped: its script has given a `skipthread`, or its game runs scenes fast (waits up to 60 s) |
@@ -173,7 +174,7 @@ flowchart LR
 | `src/arena/script/world.rs` | `World::tick`: touch triggers characters set off (since `8f87d91`); `triggerondamage` (since `8a7088c`) |
 | `src/arena/script/ground.rs` | The search over the ground that plans a way when the path nodes don't lead |
 | `scripts/drives/ef2/` | One `.drive` file a level or Enterprise visit; each header says how to run it |
-| `scripts/drives/ef/` | The first Elite Force: `opening-mission.drive` plays the first three levels through, the others show one thing (fights, turrets, items, what breaks) |
+| `scripts/drives/ef/` | The first Elite Force: `opening-mission.drive` plays the first three levels through and `etherian-mission.drive` the next eight, the others show one thing (fights, turrets, items, what breaks) |
 
 ## Why
 
@@ -404,6 +405,7 @@ flowchart LR
 | Test | Expect |
 |---|---|
 | `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef/opening-mission.drive arenavm --data <Elite Force's BaseEF> --map borg1 --frames 70000` | No teleport and no step given up; the I-MOD is taken and `obj_reclaim_imod` done; the level changes to `borg2`, `holodeck` and `voy1`, and health, weapons and ammunition are still the player's in `borg2` and `holodeck` |
+| `ARENAVM_AIM=1 ARENAVM_DRIVE=@scripts/drives/ef/etherian-mission.drive arenavm --data <Elite Force's BaseEF> --map voy1 --frames 450000` | No teleport and the player lives; the level changes to `voy2`, `voy3`, `voy4`, `voy5`, `stasis1`, `stasis2`, `stasis3` and `voy6` |
 | `ARENAVM_DRIVE=@scripts/drives/ef2/ent-training1.drive arenavm --data <discs> --map ent-training1 --frames 200000` | No teleports and no step given up; every lesson's objective shown and done, `crouchjumpt1` included; the level changes to `ent-training2` (about 115 s in `425d449`'s run) |
 | The same with `ent-training2` | No teleports; every objective done; the level changes to `ent-training3` (at 75 s) |
 | The same with `ent-training3` | No teleports; the console, the crystal scan, the modulation console, the conduit and the five cracks complete their objectives; the level changes to `ent-training4` |

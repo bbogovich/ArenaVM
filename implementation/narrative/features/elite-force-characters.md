@@ -46,8 +46,10 @@ flowchart LR
    sets out from 160 units, stops at 96 and runs from 260. For an enemy in sight it stays and
    fights, unless it is 640 behind. A walk a script asks for comes first, and a behaviour a
    script sets (`BS_*`) ends the following. All of these figures are **assumed**.
-
-9. **Coming and going** (`arriving.rs`, figures read in `efgamex86.dll`). One brought in during play without
+9. **Getting out of the way.** `script/yielding.rs`: one in the squad whom the player walks into steps
+   aside at the player's speed, to the side they are on, else round, so that nobody shuts the player in
+   (R-EF-009.C4). One a script has sent somewhere stays put. How they do it is **assumed**.
+10. **Coming and going** (`arriving.rs`, figures read in `efgamex86.dll`). One brought in during play without
    spawn flag 32 arrives in the way of its side, and a script's `SET_EVENT` shows the same on a character
    or, where the game allows it, on a thing:
 
@@ -63,15 +65,15 @@ flowchart LR
     Each event also has the short name the original's table gives it (`beamdown`, `borgteleport`, …).
     What draws them is shared and names no game: `script/fx/beaming.rs` (`puff`, `shaft`, `glow`, `appear`).
     A glow is a `TransportBeam` that is steady, and `World::beams` gives those of figures too.
-10. **The Borg's eye** (`SET_BEAM`). `beaming::eyes` draws, each frame, a flickering red line from the head's
+11. **The Borg's eye** (`SET_BEAM`). `beaming::eyes` draws, each frame, a flickering red line from the head's
     `tag_ear`, which every Borg's head has at its eye, up to 1024 units to the first solid thing, with a flare
     at both ends. `Rules::eye_beam` says how it looks and that only the Borg's side has it.
     Its flicker takes nothing from the level's random numbers.
-11. **The use key** (`asked.rs`, `level/greeting.rs`). It reaches a living character that a script has made
+12. **The use key** (`asked.rs`, `level/greeting.rs`). It reaches a living character that a script has made
     usable. To one of his own side the player first says a line that suits who it is, and the use script runs
     half a second later, or once he has done talking; a further press within a second is not heeded. One of
     another side, or one who is talking, answers at once, as does whomever a script uses.
-12. **Looking, crouching, being driven, waiting to be unseen** are in `characters::act`, `figures.rs` and
+13. **Looking, crouching, being driven, waiting to be unseen** are in `characters::act`, `figures.rs` and
     `level/bringing.rs` (issue #69); a script can say how high one is while crouched (`SET_CROUCHHEIGHT`).
 
 ## Where
@@ -83,6 +85,7 @@ flowchart LR
 | `src/games/ef1/people.rs` | `Cast`, `kinds`, `census` |
 | `src/games/ef1/level/bringing.rs` | `first`, `Scene::bring`, `look_after` |
 | `src/arena/script/following.rs` | `tick` |
+| `src/arena/script/yielding.rs` | `tick` |
 | `src/arena/script/fx/beaming.rs` | `puff`, `shaft`, `glow`, `appear`, `EyeBeam`, `eyes` |
 | `src/games/ef1/arriving.rs` | `arrive`, `event`, `EYE` |
 | `src/games/ef1/level/greeting.rs` | `line`, `Scene::hail`, `Scene::answer` |

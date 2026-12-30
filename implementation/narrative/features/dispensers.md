@@ -52,6 +52,10 @@ flowchart TD
     ST -->|yes| OFF["stop"]
 ```
 
+A game whose stations are its own says what one has for the player through `Arms::refill` (`Refill`: whether the player is
+short of it, whether there is more, whether it runs, whether it gives by touch). Only [drives](drive-routes.md) ask: they step over to a station
+when hurt or short, in the first Elite Force too (`src/games/ef1/items.rs`, #98).
+
 ## Where
 
 | File | Symbols |

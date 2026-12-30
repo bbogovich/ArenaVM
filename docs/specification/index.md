@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.21
+spec_version: 0.11.22
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -181,6 +181,9 @@ in any full-screen app. Cmd+Tab works in both.
 
 **Verification.** It fails when: `--arena-walk-check` lists, with no cause of its own written down, a map for lack of room at every start, for a player who ends away from where play begins, or for leaving the map.
 
+**As built.** A `func_usable` and a `func_wall` are brushes that are there or not: spawn flag 1 starts one away, and a
+use turns it over (read from the game's program without running it).
+
 ---
 
 ### R-EF-003 — Elite Force's models draw
@@ -218,6 +221,12 @@ use them. Assumed: the flags, the health without a key, and the number, size and
 A turret's shot is drawn from the images the game's program names for its make: sprites made anew each frame and a tail
 back along its flight. They were read without running it. Assumed: how sizes and brightness that the program picks at
 random spread between frames.
+
+A `misc_model_stasis_control_switch` answers the player's hand once, unless spawn flag 1 leaves it to be set off by
+name. Menders (`ambient_etherian_fixits`) are fireflies that rest about their place, fly to what is broken within 1,024
+units and in sight, and make it whole after a second and a half; that sets off its `target2`. Fireflies on a path
+(`ambient_etherian_fliers`) set off their `target2` when shot. All read from the game's program without running
+it. Assumed: how the lights look and move, and that fireflies leave alone a player who shoots at them.
 
 ---
 
@@ -555,6 +564,9 @@ training level is played over and over; the recorded routes with ladders and Ali
 
 **Verification.** It fails when an enemy in plain sight does nothing.
 
+**As built.** A spawner that has brought its last character sets off its `target`, and that character's death sets off
+the spawner's `closetarget` in place of its own target (read from the game's program without running it).
+
 ---
 
 ### R-EF2-010 — A character sent somewhere stops there
@@ -608,6 +620,11 @@ falls and how it bounces are **assumed**.
 
 C7 to C9 were found missing by playing the first levels, and are written as built. That a squad member
 stops following when told to do something else, and the health of a brush that names none (10), are assumed.
+
+**As built, from voy1 on (#98).** A ladder is climbed only while the middle of the body is in it (C7), so one can
+crawl off its side. A `ref_tag` with a target faces it, which is how most cameras of the scenes are aimed. A character sent
+to a place at once waits while someone stands there. Read from the game's program without running it, except that a companion
+steps out of the player's way, and how, which is assumed.
 
 ---
 
@@ -934,6 +951,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
@@ -997,6 +1015,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |

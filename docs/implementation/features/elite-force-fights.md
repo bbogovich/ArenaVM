@@ -52,6 +52,9 @@ flowchart LR
     [following](elite-force-characters.md) does the walking; `State::keeps` is the distance.
 14. **Leaving.** `leaving::tick` takes out those marked `State::leaves`, once neither the player's eye nor the camera may see
     their area (`Areas::may_see`, by the map's visibility).
+15. **The last of a place.** Who a place brings sets off its `npc_target` on falling. The last one it brings
+    carries the place's `closetarget` instead, which is how a level knows that a wave is over
+    (`level/bringing.rs`; R-EF-008.C4; `0x2009c724` in the game's DLL).
 
 ## Where
 
@@ -66,6 +69,7 @@ flowchart LR
 | `src/arena/script/leaving.rs` | `tick` |
 | `src/games/ef1/leaders.rs` | `set` |
 | `src/games/ef1/level.rs` | what is told, to scripts |
+| `src/games/ef1/level/bringing.rs` | `closetarget` |
 | `src/arena/viewer/saves.rs` | `may_begin_again` |
 
 ## Why

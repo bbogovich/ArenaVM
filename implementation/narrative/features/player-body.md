@@ -11,6 +11,10 @@
 | Use | Reaches along the view as `Player::DoUse` does, presses only the switch faced, and reaches a hidden thing that is still solid | `f0e9d43`, `f97ebcf`, `b143f54` |
 | Doors | Use opens only doors nothing else is to open ([doors](doors.md)) | `ecc82b8` |
 
+The first Elite Force's player also steps up in the air, by the same heights, once no longer rising or while there is
+ground within 18 units below: that is how a jump reaches a ledge a little higher than it carries
+(`Profile::steps_in_air`, `steps_from_the_air` and `step_over` in `src/movement.rs`, read from efgamex86.dll `0x20014dc0`; #98).
+
 These replace the assumed 92 and 54 and the half width of 15 used before.
 
 ## How

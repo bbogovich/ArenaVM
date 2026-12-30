@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.22 | 2026-12-29 | `HOME` | Elite Force's campaign plays on from voy1 through the first mission away from the ship |
 | 0.11.21 | 2026-12-29 | `HOME` | A save made in the middle of a scene keeps what its scripts need (#107) |
 | 0.11.20 | 2026-12-29 | `HOME` | A breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | `HOME` | The first Elite Force's menu offers video, sound and credits pages; a shown setting takes effect at once and holds, and the lists are in the game's letters (#103) |
