@@ -35,7 +35,7 @@ it:
 | `soundset` on a `target_speaker` | Looped, and waves now and then, within the set's radius |
 | `soundgroup` on a `target_speaker` | One of `sounds` files at random, not again within `wait` |
 | Trigger spawn flag 2 | Only for a player who faces the trigger's `angle` |
-| `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do |
+| `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do. Flag 128, as on every trigger, has it asleep until an activator wakes it (`efgamex86.dll` `0x2007e68f`) |
 | `target_counter` `target2` | Fired by each count but the last |
 | `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
 | `func_breakable` | Breaks by hits that use up its `health` (none given: 10), or by being set off, and is gone: its targets go off, and it does `splashdamage` within `splashradius`. Flag 1: hits do nothing to it. Flag 64: being set off does nothing to it. What the flags mean, the 10 and which sound it makes are assumed |
@@ -181,7 +181,6 @@ flowchart LR
 - A map opened without a choice plays on medium (the skill asked for: [skill levels](skill-levels.md#the-first-elite-force)).
 - There is one delayed script for the whole level.
 - A text stays a few seconds, a scrolling one moves a line every 1.5 s; which failure has which words.
-- Spawn flag 128 keeps a trigger off until something turns it on.
 - `target_change_parm` gives its values to whoever set it off.
 - A pan's direction counts by its sign.
 - Characters' eyes are as high as the player's when a camera follows them.

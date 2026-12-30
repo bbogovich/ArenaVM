@@ -39,7 +39,10 @@ flowchart LR
    `figures::hurt`: it loses health, and at none plays its dying clip and is solid no more.
 
 7. **What it holds** is a model at the torso's `tag_weapon`, named by `State::holds`. A script that
-   gives another weapon drops the body, which is made again with the new one.
+   gives another weapon drops the body, which is made again with the new one. One told to drop their
+   weapon throws it down (`level/dropping.rs`, speeds read in `efgamex86.dll`): it lies there as an item
+   does, saved games keep it, and taking it sets off what the character's `opentarget` names
+   (R-EF-009.C14). It stops where it first lands (**assumed**).
 
 8. **Who goes with the player.** `SET_SQUADNAME` puts a character in the squad (R-EF-009.C8). Then
    `script/following.rs`, shared and naming no game, keeps it near the one in `State::follows`: it
