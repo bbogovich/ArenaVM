@@ -525,7 +525,11 @@ go 936 -1240
 # a pillar hides the pod that keeps this field up: the pad by the other wall leads to the far side, where it shows
 go 936 -940
 go 936 -856 scene
-go 936 -2440
+# mines fill the way on past the pad: set them off from here and step back onto the pad home before they go
+shoot #895 5
+go 936 -2520 scene
+wait 5
+go 936 -856 scene
 go 936 -2230
 shoot #113 20
 wait 1
