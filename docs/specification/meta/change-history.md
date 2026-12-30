@@ -12,6 +12,7 @@ Every version, newest first, with every page it changed. Generated from `changes
 
 | Version | Date | Pages | Summary |
 |---|---|---|---|
+| 0.11.23 | 2026-12-30 | `HOME` | Elite Force's triggers go off for whom they are: the player, characters, one side or one character |
 | 0.11.22 | 2026-12-29 | `HOME` | Elite Force's campaign plays on from voy1 through the first mission away from the ship |
 | 0.11.21 | 2026-12-29 | `HOME` | A save made in the middle of a scene keeps what its scripts need (#107) |
 | 0.11.20 | 2026-12-29 | `HOME` | A breaking brush throws the pieces its map lists |

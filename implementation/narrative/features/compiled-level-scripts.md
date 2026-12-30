@@ -34,7 +34,8 @@ it:
 | `soundset` on a trigger or the world | The ambience the player hears from then on |
 | `soundset` on a `target_speaker` | Looped, and waves now and then, within the set's radius |
 | `soundgroup` on a `target_speaker` | One of `sounds` files at random, not again within `wait` |
-| Trigger spawn flag 2 | Only for a player who faces the trigger's `angle` |
+| Trigger spawn flag 2 | Only for one who faces the trigger's `angle` |
+| Trigger spawn flags 1, 16; `team`; `NPC_targetname` | For the player only; for characters only; for that side; for the one called so. None of them: for the player and every living character |
 | `trigger_hurt` | `dmg` (5) each second with flag 16, else each `wait` (0.1 s). Flag 1 starts it off; flag 2 lets a use switch it, and `target_activate` and `target_deactivate` do |
 | `target_counter` `target2` | Fired by each count but the last |
 | `func_usable` | Flag 128: the player's Use, 64 units ahead, uses it. Flag 8: it stays, its use runs `usescript` and fires its targets, and it answers no more for `wait` seconds (none: ever). Without 8 a use takes it away or puts it back. With `health`, every hit uses it until the health is gone; a script's `SET_HEALTH` gives it health again |
@@ -114,9 +115,11 @@ one only holds it for its wait.
     Since issue #107 it also holds whom each name means (`Kept::names`, in order, as a script means the first who has come), and
     who waits to come unseen is told the world again (`World::watched`), so that such a one comes once. For a save
     without names, `names()` works them out from the map, those who have come first.
-11. **Whom a trigger is for.** 37 triggers in 13 maps have an `NPC_targetname`: the character meant to set it off (**assumed**). `names()`
-    leaves it out for classes that begin with `trigger_`. Taken for the trigger's own name, it had scripts send the trigger instead
-    of the character, and the walk was over at once; after a load the character was sent. The player still sets such a trigger off (#111).
+11. **Whom a trigger is for.** `World::tick` finds who is in a `trigger_once` or `trigger_multiple`: the player, and with level scripts
+    every living figure, by its box, walking or standing. Whether it is for them the game says (`LevelScripts::answers`,
+    `level/touching.rs`): flag 1 the player only, 16 characters only, `team` one side, `NPC_targetname` the one called so (37 triggers in
+    13 maps), and else anyone. `names()` leaves that key out for classes that begin with `trigger_`: a script that names the
+    character means the character. Whoever touched it is its activator.
 
 ```mermaid
 flowchart LR
@@ -142,6 +145,7 @@ flowchart LR
 | `src/games/ef1/level/camera.rs` | `Camera`, `Track`, `Follow`, `Distance`; `Scene::camera`, `show` |
 | `src/games/ef1/level/flight.rs` | `Recording`, `Flight`; `Scene::play`, `fly` |
 | `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
+| `src/games/ef1/level/touching.rs` | `answers` |
 | `src/games/ef1/level/jumping.rs` | `Scene::jump`, `jump_waiting` |
 | `src/games/ef1/level/fixits.rs`, `fliers.rs` | `Mends`, `Flies`, `CLASS`, `fixture` |
 | `src/games/ef1/whereabouts.rs` | `place`, `chosen` |
@@ -173,8 +177,8 @@ flowchart LR
 
 - How menders' and fireflies' lights look and move, and that fireflies leave alone a player who shoots at them.
 - A door's clearance (flag 32) is never held, so it stays shut (only the multiplayer tour's doors carry it).
-- A second target is put off only by a player the trigger would count (its facing and use-button flags); the game
-  counts any touching player.
+- A second target is put off only by a player the trigger would count (its facing and use-button flags) or by a character it is for; the game
+  counts anyone touching.
 - No map's door has `health`, so it is not read.
 - A name or health on any door of a team counts for all of it;
   its flags are the first door's. A character walking counts as going at a door.
@@ -188,7 +192,8 @@ flowchart LR
 - Whom a camera follows stands still below 3 units a second; its distance is then left as it is.
 - A flight that turns the camera adds its turns to the way the camera faced.
 - A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
-- A facing trigger and a use by hand are for the player only; nobody else is asked which way they face.
+- A use by hand is for the player only, and so is a trigger to be fired in (flag 8), which goes off for the player by walking in:
+  the game asks that they fire.
 - The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
 - An animation's hold of 0 is over at once. A character without its model is waited for a second at most.
 - One script names a `set` key by asking for its value; the key itself is meant.
@@ -208,6 +213,7 @@ flowchart LR
 | Unit tests in `src/arena/teleports.rs`, `src/games/ef1/going_tests.rs`, `whereabouts.rs`, `level/jumping.rs` | Pass |
 | `arenavm --data <BaseEF> --arena-level-script-check` | Last line `1918 of 1918 level scripts read whole`, the number of commands, and `122 of 125 kinds of characters whole` |
 | `src/games/ef1/level/kept_tests.rs` | Pass: what a save in the middle of a script keeps, and whom a name means |
+| `src/games/ef1/level/touching_tests.rs` | Pass: whom a trigger goes off for |
 | `src/games/ef1/posing_tests.rs` | Pass: each rule of what is waited for |
 | The [survey of the scripts](../testing.md#survey-of-elite-forces-scripts), before and after a change | No script stops where it went on before, but `voy1/seven` and `voy2/crew1_working` stay at a hold below 0 that nothing ends, as in the game's program |
 | `--map voy2`, its first scenes, with `ARENAVM_TRACE_SCRIPTS=1` | `garren` starts `BOTH_CONSOLE2` again every 3.3 s, its clip's 33 frames at 10 a second |
