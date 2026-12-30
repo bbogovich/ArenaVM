@@ -1,8 +1,8 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.22
+spec_version: 0.11.23
 status: draft
-updated: 2026-12-29
+updated: 2026-12-30
 page_id: HOME
 ---
 
@@ -319,10 +319,17 @@ played; and nothing for a clip the model lacks. Only a task waited for holds a s
 of 0 is over at once; a character without its model is waited for a second at most. A script that goes round without ever waiting
 still stops after 256 commands a tick, and its commands are no longer written down one by one until it waits again.
 
-As built (#107), 37 triggers in 13 maps say with `NPC_targetname` which character they are for (assumed from the data). They were
+As built (#107), 37 triggers in 13 maps say with `NPC_targetname` which character they are for. They were
 called so themselves until then, so that a script's walk for the character went to the trigger and was over at once, but to the
-character after a load. Here the player still sets such a trigger off. A saved game holds who bears each name, in order, and who
+character after a load. Whom each lets set it off is told under #111. A saved game holds who bears each name, in order, and who
 waits to come unseen; one without works both out as before.
+
+As built (#111), a `trigger_once` or `trigger_multiple` answers whom the game's library lets set it off, read there and not seen in the
+game. Living characters set triggers off as the player does, standing too, and most triggers of the maps say nothing of whom they
+are for. The player goes by the name `Munro`. The side is looked at first; with flag 1 the name isn't looked at. One that wants to be faced
+looks at which way the character faces. Assumed: a character never sets off a trigger worked with the use key (flag 4) or by
+firing in it (flag 8, which isn't honoured for the player either: he only has to walk in). Two triggers with a second target are the player's alone, and here
+only he puts it off, where the game counts anyone. Other volumes, such as `trigger_hurt` and `trigger_teleport`, still answer the player alone.
 
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
@@ -951,6 +958,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.23 | 2026-12-30 | as built (#111): a trigger goes off for whom its flags, side and name say, player or character |
 | 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
@@ -1015,6 +1023,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
