@@ -115,9 +115,10 @@ fn nobody_who_does_something_else_holds_a_script_up() {
         let found = over(&mut ann(name, &[set("BOTH", "WAVE"), hold("BOTH", -1.)]), then);
         assert!(is(found, 1.), "{name}: {found:?}");
     }
-    // The dead are given nothing more to play.
+    // The dead are given nothing more to play, those a script can still tell.
     let mut play = ann("dead", &[set("BOTH", "WAVE"), hold("BOTH", -1.)]);
     let id = play.find("ann");
+    play.world.ents[id].keys.insert("deathscript".into(), "none".into());
     figures::hurt(&mut play.world, id, f32::MAX);
     assert!(is(over(&mut play, |_, _| {}), 0.));
 }
