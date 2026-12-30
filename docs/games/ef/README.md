@@ -517,8 +517,11 @@ goes to the nearest free one within 512 units from where it can shoot; one time 
 to one the enemy can't see, for 3 to 4.5 seconds. One that is hurt hides too if it is the foremost of its friends, else one time in
 17. A place nearer the enemy than 128 units, or in their direction, isn't gone to, nor one with flag 8, which is kept for an
 ambush (only `borg5` has some). No two have the same place. When the enemy is out of sight, one waits 2 to 4 seconds and then one at
-a time goes after them. That one badly hurt (under 35 % of its health) gets away once is **assumed**; the program lets
-the foremost kneel, which isn't shown.
+a time goes after them. That one badly hurt (under 35 % of its health) gets away once is **assumed**.
+
+**Kneeling.** One that comes to such a place kneels there for 2 to 4 seconds, and shoots from there if it can. The foremost
+of those within 512 units of each other, who sees its enemy, stops and kneels for 3 to 5 seconds, one of them at a time;
+that it must still see its enemy from down there is **assumed**.
 
 **Spreading.** Those who go after the same enemy come from different sides, where there is room (**assumed** altogether).
 
@@ -528,7 +531,14 @@ leader who dies is followed no longer (**assumed**). `BS_REMOVE` takes a charact
 the part of the map it is in, and sets off its `target3`; that a scene's camera counts as the player's eye is **assumed**.
 No script uses `BS_POINT_COMBAT`.
 
-Not done: medics, who in the game heal 12, 8 or 4 by skill.
+**Making room.** One in formation whose leader stands within 42 units of it steps back to 128 units, or a little less than it
+lets them get if that is nearer. Which way it goes, and that it waits half a second between tries, is **assumed**. Those
+under `BS_FOLLOW_LEADER` stay where they are.
+
+**Medics.** `BS_MEDIC`, `BS_MEDIC_COMBAT` and `BS_MEDIC_HIDE` make one. It treats the player only, and itself: the program
+knows no other patient. Ten times a second it gives 12, 8 or 4 health by the skill, from 96 units off or nearer, until the
+player is one short of the most. The last two behaviours treat only a player who is worse off than the medic, and a medic with 25
+health or less looks after itself alone. It comes up to one farther off while it has no enemy; that it runs is **assumed**.
 
 ## Its app
 
