@@ -86,11 +86,15 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::leaving` | `src/arena/script/leaving.rs` | Takes a character away once the player can't see where it is (issue #80) |
 | `games::ef1::fighting` | `src/games/ef1/fighting.rs` | What each of Elite Force's kinds carries, what it does in their hands, their senses, and what scripts set of it ([feature](features/elite-force-fights.md)) |
 | `games::ef1::leaders` | `src/games/ef1/leaders.rs` | Characters told to follow a leader or to go away: the script settings and behaviours that say so (issue #80) |
-| `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
+| `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, what they were told as they were called (issue #113), and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `games::ef1::level::fixits`, `fliers` | `src/games/ef1/level/` | The Etherians' menders and fireflies (issue #98) |
 | `games::ef1::level::touching` | `src/games/ef1/level/touching.rs` | Whom a trigger is for (issue #111) |
 | `games::ef1::level::jumping` | `src/games/ef1/level/jumping.rs` | A character put at a place at once (issue #98) |
+| `games::ef1::level::devices`, `frames` | `src/games/ef1/level/` | Teleporters' glow, beams without anybody, hidden guns, and the frames of placed models ([feature](features/things-switched-by-scripts.md), issue #113) |
+| `games::ef1::level::ending`, `widening` | `src/games/ef1/level/` | The scripts of the dead and the gone end; characters as wide as a script says (issues #113, #115) |
+| `arena::script::faces`, `games::ef1::faces` | `src/arena/script/faces.rs`, `src/games/ef1/faces.rs` | Faces that blink and frown, by themselves or as a script says (issue #113) |
+| `arena::script::fx::tubes` | `src/arena/script/fx/tubes.rs` | An open tube of light that widens (issue #113) |
 | `games::ef1::whereabouts` | `src/games/ef1/whereabouts.rs` | The map's named places, and targets picked by chance (issue #98) |
 | `arena::teleports` | `src/arena/teleports.rs` | Which of the map's teleporters takes the player, where, and facing which way (issue #98) |
 | `arena::script::yielding` | `src/arena/script/yielding.rs` | Companions step out of the player's way (issue #98) |

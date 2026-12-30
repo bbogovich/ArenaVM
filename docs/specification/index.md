@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.23
+spec_version: 0.11.24
 status: draft
 updated: 2026-12-30
 page_id: HOME
@@ -331,6 +331,15 @@ looks at which way the character faces. Assumed: a character never sets off a tr
 firing in it (flag 8, which isn't honoured for the player either: he only has to walk in). Two triggers with a second target are the player's alone, and here
 only he puts it off, where the game counts anyone. Other volumes, such as `trigger_hurt` and `trigger_teleport`, still answer the player alone.
 
+As built (#113, #115), what follows is read in the game's library, not seen in the game. Whoever dies without a script for it ends
+all their scripts; until then the scripts of the dead ran on. A face has up to four looks beside the plain one (eyes shut, frowning,
+both, a third) where the data has skins for them, and a script gives their time in seconds. `SET_WIDTH` and `SET_PLAYER_WIDTH` are the
+same. `SET_DYAW` is refused by one who has an enemy. `SET_STARTFRAME`, `SET_ENDFRAME` and `SET_LOOP_ANIM` do nothing to a character.
+`SET_NO_RESPONSE` keeps back only the player's line, since nobody without a script answers yet; the game also moves one who leans to
+the side, which isn't done, and moves mouths with the voice (#117). Assumed: the colours and the shape's growth of a teleporter's
+glow, the look and the start of the hidden gun's shot, a twentieth of a second for a frame, and that the head alone tilts. One told
+something before they are called never hears it, as in the game.
+
 **Verification.** It fails when: a script of the game's data can't be read, or a scripted door or scene doesn't happen, or a scene is shown from
 elsewhere than its script says, or a script stops
 for good at a wait or after a load, or a door, sound, trigger or usable brush of a map ignores its keys, or an objective a script sets isn't listed or is lost over a save or a level change. It also fails when a script's turn leaves a door as it was, when a door or a trigger doesn't fire what its keys name as it opens,
@@ -340,6 +349,7 @@ lift goes on into a living one.
 It fails when a film isn't shown to its end or holds its script up for good, or a damaged one stops the game.
 It fails when a stasis door, platform, train, timer, or bobbing, turning or swinging brush stays still, does other than its keys say, or is elsewhere after a load.
 It fails when a script goes on before the animation it waits for is over, or waits for ever for one that can't end.
+It fails when the dead go on with their scripts, or a face, a lean, a width, a teleporter's glow, a beam, a hidden gun or a model's frames don't do as they are told.
 
 ---
 
@@ -958,6 +968,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.24 | 2026-12-30 | as built (#113): scripts end with their character, faces, bearing, width, frames, teleporters, beams and hidden guns; #115 settled |
 | 0.11.23 | 2026-12-30 | as built (#111): a trigger goes off for whom its flags, side and name say, player or character |
 | 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
@@ -1023,6 +1034,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.23 | 2026-12-30 | as built (#111): a trigger goes off for whom its flags, side and name say, player or character |
 | 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |

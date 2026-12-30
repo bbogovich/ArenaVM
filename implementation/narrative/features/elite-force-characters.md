@@ -7,7 +7,7 @@ solid, moved by their own clips. The levels' scripts bring them, turn them, anim
 somewhere and take them away. How they fight is in [Elite Force's fights](elite-force-fights.md). Which figures are the game's and
 which are assumed is in the engine's `docs/games/ef/README.md`.
 
-Items: R-EF-006 (issues #42, #68, #69, #105).
+Items: R-EF-006 (issues #42, #68, #69, #105), R-EF-004 (issue #113).
 
 ## How
 
@@ -75,6 +75,16 @@ flowchart LR
     another side, or one who is talking, answers at once, as does whomever a script uses.
 13. **Looking, crouching, being driven, waiting to be unseen** are in `characters::act`, `figures.rs` and
     `level/bringing.rs` (issue #69); a script can say how high one is while crouched (`SET_CROUCHHEIGHT`).
+14. **Faces** (`script/faces.rs`, `games/ef1/faces.rs`; issue #113). A head may have further skins, `head_<skin>-1` to `-4`: eyes shut,
+    frowning, both, and a third look that hides the others. `faces::fit` gives the body a part for each, with only what differs from the
+    plain head, and one shows at a time. By itself a face blinks for 0.2 s each 3 to 5 s, and now and then frowns or has its third look for
+    3 s. `SET_FACEBLINK`, `SET_FACEFROWN`, `SET_FACEBLINKFROWN` hold a look for so many seconds, `SET_FACENORMAL` ends them, as
+    nothing or less does. The dead have eyes shut and a frown. The skins of a mouth that speaks (5 to 8) aren't used yet.
+15. **Bearing** (`characters::act`; issue #113). `SET_DPITCH` tilts the head, all of it (**assumed**), and `SET_DYAW` is refused while one has an enemy.
+    `SET_LEAN` plays the leaning clip until told otherwise; the game's shift to the side isn't made. `SET_NO_RESPONSE` keeps the player's
+    line and any answer from one who is used without a script for it.
+16. **Width** (`level/widening.rs`; issue #113). `SET_WIDTH` and `SET_PLAYER_WIDTH` are one: a character gets so wide each way once there is
+    room, and the script waits until then. The player's own width stays (**assumed**).
 
 ## Where
 
@@ -91,6 +101,8 @@ flowchart LR
 | `src/games/ef1/level/greeting.rs` | `line`, `Scene::hail`, `Scene::answer` |
 | `src/games/ef1/asked.rs` | `by_hand` |
 | `src/games/ef1/characters.rs` | `is`, `act`, `UNTIL_THERE` |
+| `src/arena/script/faces.rs`, `src/games/ef1/faces.rs` | `Face`, `LOOKS`, `tick`; `takes`, `told`, `fit` |
+| `src/games/ef1/level/widening.rs` | `Scene::widen` |
 
 ## Why
 

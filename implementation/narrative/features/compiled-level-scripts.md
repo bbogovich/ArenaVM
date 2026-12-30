@@ -120,6 +120,15 @@ one only holds it for its wait.
     `level/touching.rs`): flag 1 the player only, 16 characters only, `team` one side, `NPC_targetname` the one called so (37 triggers in
     13 maps), and else anyone. `names()` leaves that key out for classes that begin with `trigger_`: a script that names the
     character means the character. Whoever touched it is its activator.
+12. **The dead and the gone** (`level/ending.rs`; issues #113, #115). As in the game's library, whoever dies runs its `deathscript`, and one the
+    player's side killed its `ffdeathscript`; with neither, all its scripts end there and then. Those of a character who is taken away
+    always end. Until then the scripts of the dead ran on.
+13. **Called and told in one step** (`Machine::hand_over`, `level/bringing.rs`; issue #113). A script that uses the place where a character
+    comes from often tells the character something in the next command. The library brings one who has no delay within the use
+    (`0x2009c9bf`), so the next command finds the character. Here the character comes a little later in the same tick, so what it is told
+    waits with the place (`Host::there` says `There::Soon`) and passes to the character, after what its own script does at once. Told
+    anew (`flush`), it drops the rest of its own script. What is told before the call reaches nobody and is lost, as in the library,
+    where nobody goes by that name yet; a place that has a name of its own runs what it is told by that name.
 
 ```mermaid
 flowchart LR
@@ -148,6 +157,7 @@ flowchart LR
 | `src/games/ef1/level/touching.rs` | `answers` |
 | `src/games/ef1/level/jumping.rs` | `Scene::jump`, `jump_waiting` |
 | `src/games/ef1/level/fixits.rs`, `fliers.rs` | `Mends`, `Flies`, `CLASS`, `fixture` |
+| `src/games/ef1/level/ending.rs` | `Scene::died`, `bury` |
 | `src/games/ef1/whereabouts.rs` | `place`, `chosen` |
 | `src/arena/teleports.rs` | `Teleport`, `taken` |
 | `src/audio.rs` | `track` |
@@ -195,6 +205,7 @@ flowchart LR
 - A use by hand is for the player only, and so is a trigger to be fired in (flag 8), which goes off for the player by walking in:
   the game asks that they fire.
 - The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
+- One killed or removed by its own script lets that go on to where it next waits.
 - An animation's hold of 0 is over at once. A character without its model is waited for a second at most.
 - One script names a `set` key by asking for its value; the key itself is meant.
 
