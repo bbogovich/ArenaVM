@@ -63,7 +63,10 @@ flowchart LR
     treats ten times a second: 12, 8 or 4 health by the skill, to the player of its side within 96 units, or to itself. It
     comes up to one farther off while it has no enemy. The game's program knows no other patient.
 18. **Stepping back.** One in formation has a `Room`. `stepping_back::tick` sends it to a free spot 128 units off when it stands
-    and its leader is within 42 units; `following` waits until it is there.
+    and its leader is within 42 units; `following` waits until it is there. The spot is within 80 degrees of straight away
+    (`crowds` refuses a step that comes nearer the player) and nobody stands on the way.
+19. **No way there.** Looking for a way costs several milliseconds, so one that found none, or gave up, looks again after half
+    a second: `State::sets_out_from` for followers, and the same pause for medics and for those stepping back.
 
 ## Where
 
