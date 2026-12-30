@@ -2,7 +2,7 @@
 id: R-EF-003.CR-6
 target: R-EF-003
 kind: revision
-version: pending
+version: 0.11.22
 date: 2026-12-29
 issue: "#98"
 summary: "Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98)"

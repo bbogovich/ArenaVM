@@ -1,6 +1,6 @@
 ---
 title: ArenaVM Specification
-spec_version: 0.11.21
+spec_version: 0.11.22
 status: draft
 updated: 2026-12-29
 page_id: HOME
@@ -951,6 +951,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 
 | Version | Date | Change |
 |---|---|---|
+| 0.11.22 | 2026-12-29 | Elite Force's first mission away from the ship plays from voy1 to its return: teleporters, fixits, fliers, stations, stepping in the air (#98) |
 | 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
@@ -1014,6 +1015,7 @@ Looking Glass's own formats, unchanged. The save folder is `private/saves` in th
 | 0.3.1 | 2026-12-28 | as built (#14): C4 names the levels the check can run |
 | 0.2.1 | 2026-12-28 | as built (#1): the entry point exception is src/main.rs calling a game's run; C4, the listed counts may only shrink |
 | 0.1.0 | 2026-01-01 | Initialized |
+| 0.11.21 | 2026-12-29 | as built (#107): a trigger's character isn't its own name, and a save keeps whom names mean and who waits unseen |
 | 0.11.20 | 2026-12-29 | as built (#102): a breaking brush throws the pieces its map lists |
 | 0.11.19 | 2026-12-29 | The menu offers video, sound and credits pages; a shown setting takes effect at once and holds (#103) |
 | 0.11.18 | 2026-12-29 | as built (#105): the player's line to a usable character, the transporter's glow, scripts' events, the eye's beam and the crouched height |

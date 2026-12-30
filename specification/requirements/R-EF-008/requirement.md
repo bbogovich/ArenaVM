@@ -2,7 +2,7 @@
 id: R-EF-008
 title: Elite Force's enemies fight
 status: active
-version: pending
+version: 0.11.22
 rev: 4
 page: HOME
 slot: requirements

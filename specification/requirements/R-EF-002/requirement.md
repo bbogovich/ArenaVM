@@ -2,7 +2,7 @@
 id: R-EF-002
 title: Every Elite Force map gives the player footing
 status: active
-version: pending
+version: 0.11.22
 rev: 4
 page: HOME
 slot: requirements

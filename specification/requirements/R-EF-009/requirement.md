@@ -2,7 +2,7 @@
 id: R-EF-009
 title: Elite Force's campaign is played through
 status: active
-version: pending
+version: 0.11.22
 rev: 4
 page: HOME
 slot: requirements

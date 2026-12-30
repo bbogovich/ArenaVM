@@ -2,7 +2,7 @@
 id: R-EF-003
 title: Elite Force's models draw
 status: active
-version: pending
+version: 0.11.22
 rev: 6
 page: HOME
 slot: requirements
