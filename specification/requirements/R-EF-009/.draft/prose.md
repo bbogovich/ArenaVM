@@ -14,3 +14,6 @@ steps out of the player's way, and how, which is assumed.
 
 A dropped weapon (C14) is thrown a little ahead and up, as the game's program does it; that it stops where it first
 lands, without a bounce, is assumed. A character asked to drop one that has no weapon drops nothing.
+
+Any trigger with flag 128 sleeps until a `target_activate` wakes it, one that hurts, pushes or teleports as well as one that
+sets things off; read from the game's program.
