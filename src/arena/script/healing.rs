@@ -33,6 +33,11 @@ pub struct Healing {
     patient: bool,
     next: f32,
 }
+impl Healing {
+    pub fn new((gives, most): (f32, f32), worse_off: bool, [treats, own]: [&str; 2]) -> Self {
+        Self { gives, most, worse_off, treats: treats.into(), own: own.into(), ..Self::default() }
+    }
+}
 
 /// Let those who heal do so. After `fighters::tick`, before `figures::tick`.
 pub fn tick(world: &mut World, solid: Option<&Solid>) {
@@ -109,7 +114,7 @@ mod tests {
         let (mut world, solid) = place(vec3(200., -150., 0.));
         let player = world.player;
         world.ents[player].put_key(PLAYER_TEAM, "blue");
-        let heals = Healing { gives: 8., most: 100., worse_off, treats: "TREATS".into(), own: "OWN".into(), ..Healing::default() };
+        let heals = Healing::new((8., 100.), worse_off, ["TREATS", "OWN"]);
         let id = put(&mut world, at, State { heals: Some(heals), ..someone("blue", "red", fight()) });
         (world, solid, id)
     }

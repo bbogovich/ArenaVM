@@ -21,7 +21,7 @@ pub fn set(world: &mut World, id: usize, key: &str, text: &str) -> bool {
     let (gives, most) = (GIVES[skill::of(world)], skill::max_health(world));
     let Some(state) = world.ents[id].figure.as_mut().map(|f| &mut f.state) else { return false };
     let medic = matches!(behaviour.as_str(), "BS_MEDIC" | "BS_MEDIC_COMBAT" | "BS_MEDIC_HIDE");
-    state.heals = medic.then(|| Healing { gives, most, worse_off: behaviour != "BS_MEDIC", treats: TREATS.into(), own: OWN.into(), ..Healing::default() });
+    state.heals = medic.then(|| Healing::new((gives, most), behaviour != "BS_MEDIC", [TREATS, OWN]));
     if let Some(fight) = state.fight.as_mut().filter(|_| medic) {
         // One that hides doesn't shoot; the others do at whom they see, from where they stand (assumed).
         fight.stance = if behaviour == "BS_MEDIC_HIDE" { Stance::Quiet } else { Stance::Stands };
@@ -44,7 +44,9 @@ mod tests {
     fn a_medic_is_made_by_its_behaviour() {
         let mut world = World::new(&Bsp::two_boxes());
         let state = State { fight: Some(Box::new(Fight::default())), ..State::default() };
-        let id = world.add_named(Ent { figure: Some(Figure::new(state)), ..Ent::default() });
+        let mut medic = Ent::default();
+        medic.figure = Some(Figure::new(state));
+        let id = world.add_named(medic);
         let mut told = |skill: f32, text: &str| {
             world.skill = skill;
             characters::act(&mut world, id, "SET_BEHAVIOR_STATE", &Value::Text(text.into()));
