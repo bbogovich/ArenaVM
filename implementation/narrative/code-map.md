@@ -55,6 +55,7 @@ Modules are grouped by who wrote them and who uses them:
 | `arena::script::lights` | `src/arena/script/lights.rs` | Named light groups that scripts switch ([lights](features/lights.md)) |
 | `arena::script::noise` | `src/arena/script/noise.rs` | Noises that characters hear ([hearing and alarms](features/noise-alarms.md)) |
 | `arena::script::platforms` | `src/arena/script/platforms.rs` | Tipping and sinking platforms ([platforms](features/platforms.md)) |
+| `arena::script::breaking` | `src/arena/script/breaking.rs` | What a brush does as it breaks: explosions over a time with their harm and pieces, the shake, walls that fly off ([level scripts](architecture/level-scripts.md), since issue #110) |
 | `arena::script::quake` | `src/arena/script/quake.rs` | Earthquakes and blasts ([blasts](features/blasts-quakes.md)) |
 | `arena::script::remains` | `src/arena/script/remains.rs` | What becomes of the dead ([remains](features/remains.md)) |
 | `arena::script::riding` | `src/arena/script/riding.rs` | Characters riding lifts, doors and what scripts move ([feature](features/lifts.md)) |
@@ -101,6 +102,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::breakable` | `src/games/ef1/breakable.rs` | `func_breakable`: what breaks it, what it sets off and harms, and the pieces it throws (issue #90) |
 | `games::ef1::wreck` | `src/games/ef1/wreck.rs` | The chunks, explosion, sparks and smoke its breaking models, stations, barrels and turrets and breaking brushes give off, from the `material` key (issues #67, #90) |
 | `games::ef2::adapt` | `src/games/ef2/adapt.rs` | Adaptive armour, from the game DLL ([adaptive armour](features/adaptive-armour.md)) |
+| `games::ef2::breaks` | `src/games/ef2/breaks.rs` | What `func_explodeobject` and `func_explodingwall` do, with the game DLL's figures (issue #110) |
 | `games::ef2::names` | `src/games/ef2/names.rs` | EF2's data file, screen, entity class and animation names |
 | `games::ef2::menus` | `src/games/ef2/menus.rs` | EF2's menu fonts and click, and ArenaVM's widgets on its screens |
 | `arena::script::adaption` | `src/arena/script/adaption.rs` | Learnt adaptive armour and the shield effect, as data a game's rules fill |
