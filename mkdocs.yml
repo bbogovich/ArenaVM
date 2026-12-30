@@ -132,6 +132,7 @@ nav:
           - "Branching dialogue": implementation/features/branching-dialogue.md
           - "Compiled level scripts": implementation/features/compiled-level-scripts.md
           - "Brushes that move by themselves": implementation/features/moving-brushes.md
+          - "Things scripts switch and step through": implementation/features/things-switched-by-scripts.md
           - "Script cameras": implementation/features/script-cameras.md
           - "Performance and draw batching": implementation/features/performance.md
           - "Skies and sky cameras": implementation/features/skies.md

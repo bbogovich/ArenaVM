@@ -117,6 +117,9 @@ one only holds it for its wait.
 11. **Whom a trigger is for.** 37 triggers in 13 maps have an `NPC_targetname`: the character meant to set it off (**assumed**). `names()`
     leaves it out for classes that begin with `trigger_`. Taken for the trigger's own name, it had scripts send the trigger instead
     of the character, and the walk was over at once; after a load the character was sent. The player still sets such a trigger off (#111).
+12. **The dead and the gone** (`level/ending.rs`; issues #113, #115). As in the game's library, whoever dies runs its `deathscript`, and one the
+    player's side killed its `ffdeathscript`; with neither, all its scripts end there and then. Those of a character who is taken away
+    always end. Until then the scripts of the dead ran on.
 
 ```mermaid
 flowchart LR
@@ -144,6 +147,7 @@ flowchart LR
 | `src/games/ef1/level/mission.rs` | `Mission`, `Told`; `Scene::mission`, `tell`, `recall`, `music` |
 | `src/games/ef1/level/jumping.rs` | `Scene::jump`, `jump_waiting` |
 | `src/games/ef1/level/fixits.rs`, `fliers.rs` | `Mends`, `Flies`, `CLASS`, `fixture` |
+| `src/games/ef1/level/ending.rs` | `Scene::died`, `bury` |
 | `src/games/ef1/whereabouts.rs` | `place`, `chosen` |
 | `src/arena/teleports.rs` | `Teleport`, `taken` |
 | `src/audio.rs` | `track` |
@@ -190,6 +194,7 @@ flowchart LR
 - A camera's shake is felt at full strength for its whole time, as many degrees either way as its number.
 - A facing trigger and a use by hand are for the player only; nobody else is asked which way they face.
 - The order of a door set's waves (start, move, stop), and how often a speaker's set plays its random waves.
+- One killed or removed by its own script lets that go on to where it next waits.
 - An animation's hold of 0 is over at once. A character without its model is waited for a second at most.
 - One script names a `set` key by asking for its value; the key itself is meant.
 
