@@ -229,15 +229,38 @@ pub fn tick(world: &mut World, assets: &mut Assets, solid: Option<&Solid>, dt: f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bsp::Bsp;
+    use crate::{bsp::Bsp, games::Rules};
+    use std::collections::BTreeMap;
 
-    /// A world of Elite Force II's with one brush, 64 by 64 by 96 round (1032, 0, 48), named `it`.
+    static RULES: Rules = Rules { breaks: Some(as_told), ..Rules::NONE };
+
+    /// Five explosions with their pieces in a second, or a wall thrown one way, with what the
+    /// brush's keys change of that.
+    fn as_told(keys: &BTreeMap<String, String>, _: (Vec3, Vec3)) -> Breaks {
+        let number = |name: &str, or: f32| keys.get(name).map_or(or, |v| v.parse().unwrap());
+        let blast = Blast { effect: "bang.tik".into(), damage: number("dmg", 120.), radius: 0., size: (1., 1.) };
+        if let Some(way) = keys.get("base_velocity") {
+            let way = crate::bsp::vector(way).unwrap();
+            let flight = Flight { needs: 60., velocity: (way - 140., way + 140.), spin: (0., 600.), gravity: 800., harm: 10. };
+            return Breaks { blast: Some(blast), flight: Some(flight), ..Default::default() };
+        }
+        let piece = Debris { models: vec!["a.tik".into()], count: 2, ..Default::default() };
+        Breaks {
+            blast: (!keys.contains_key("quiet")).then_some(blast),
+            debris: Some(piece),
+            wait: 0.25,
+            lasts: number("duration", 1.),
+            quake: keys.contains_key("shakes").then_some((1., 1., 500.)),
+            ..Default::default()
+        }
+    }
+    /// A world with one brush, 64 by 64 by 96 round (1032, 0, 48), named `it`.
     fn broken(pairs: &[(&str, &str)]) -> (World, usize) {
         let mut map = Bsp::two_boxes();
         let keys = [("targetname", "it"), ("model", "*1"), ("origin", "1000 0 0")].iter().chain(pairs);
         map.entities = vec![keys.map(|(k, v)| (k.to_string(), v.to_string())).collect()];
         map.place_by_format(b"EF2!");
-        let w = World::new_by(&map, &crate::games::ef2::RULES);
+        let w = World::new_by(&map, &RULES);
         let id = w.all_named("it")[0];
         (w, id)
     }
@@ -256,7 +279,7 @@ mod tests {
     /// somewhere in the box, each with its harm and its pieces.
     #[test]
     fn a_brush_goes_off_again_until_its_time_is_over() {
-        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("spawnflags", "4"), ("debrismodel", "a.tik"), ("dmg", "150")]);
+        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("dmg", "150")]);
         w.ents[it].activator = Some(w.player);
         w.fire(it);
         assert!(w.ents[it].removed && w.collision_dirty);
@@ -275,7 +298,7 @@ mod tests {
     /// a script may have taken it elsewhere since.
     #[test]
     fn a_brush_breaks_where_it_is() {
-        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("doexplosion", "fx/bang.tik")]);
+        let (mut w, it) = broken(&[("classname", "func_explodeobject")]);
         w.ents[it].origin.y += 200.;
         w.fire(it);
         assert!((over(&mut w, 0.)[0].1 - vec3(1032., 200., 48.)).abs().cmple(vec3(32.1, 32.1, 48.1)).all());
@@ -285,13 +308,13 @@ mod tests {
         let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("dmg", "0"), ("duration", "0")]);
         w.fire(it);
         assert_eq!((over(&mut w, 1.).len(), w.harms.len()), (1, 0));
-        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("spawnflags", "20"), ("debrismodel", "a.tik")]);
+        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("quiet", "1")]);
         w.fire(it);
         assert_eq!((over(&mut w, 1.).len(), w.harms.len(), w.debris.len()), (0, 0, 5));
     }
     #[test]
     fn a_brush_shakes_the_view_once_if_its_map_asks() {
-        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("explodeobject_useearthquake", "1")]);
+        let (mut w, it) = broken(&[("classname", "func_explodeobject"), ("shakes", "1")]);
         w.fire(it);
         over(&mut w, 1.5);
         assert_eq!(w.quakes.iter().map(|q| (q.magnitude, q.duration, q.distance)).collect::<Vec<_>>(), [(1., 1., 500.)]);
@@ -299,7 +322,7 @@ mod tests {
     /// One hit of its health, not several lesser ones, sends a wall flying.
     #[test]
     fn an_exploding_wall_flies_until_it_meets_the_world() {
-        let (mut w, it) = broken(&[("classname", "func_explodingwall"), ("spawnflags", "7"), ("base_velocity", "-400 0 0")]);
+        let (mut w, it) = broken(&[("classname", "func_explodingwall"), ("base_velocity", "-400 0 0")]);
         w.ents[it].durability = Some(60.);
         for _ in 0..3 {
             w.hurt_at(it, 59., None, "", None);

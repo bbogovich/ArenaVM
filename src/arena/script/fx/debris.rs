@@ -4,7 +4,7 @@ use super::*;
 use macroquad::rand::gen_range;
 
 /// The pieces of one break. A pair is a least and a most, chosen between for each.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Debris {
     /// One is taken at random for each piece.
     pub models: Vec<String>,
