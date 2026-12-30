@@ -6,14 +6,14 @@ use super::{Level, Scene};
 use crate::arena::script::savestate;
 use macroquad::prelude::Vec3;
 
-const LISTS: &[(&str, &str)] = &[("ext_data/npcs.cfg", "MadeUp\n{\n height 60\n playerteam TEAM_A\n}\n")];
+pub(super) const LISTS: &[(&str, &str)] = &[("ext_data/npcs.cfg", "MadeUp\n{\n height 60\n playerteam TEAM_A\n}\n")];
 const WHO: [(&str, &str); 3] = [("classname", "NPC_Kind"), ("npc_type", "madeup"), ("spawnflags", "32")];
 
-fn who(more: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+pub(super) fn who(more: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
     WHO.iter().chain(more).copied().collect()
 }
 /// The same level begun anew with a save of this one read into it, less what older saves lack.
-fn read_back(play: &Play, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<Block>)], lacks: &[&str]) -> Play {
+pub(super) fn read_back(play: &Play, entities: &[&[(&str, &str)]], scripts: &[(&str, Vec<Block>)], lacks: &[&str]) -> Play {
     let mut save = serde_json::to_value(savestate::capture(&play.world, None, "m", play.feet, 0., 0., Vec::new())).unwrap();
     for key in lacks {
         assert!(save["level_scripts"].as_object_mut().unwrap().remove(*key).is_some(), "{key}");
