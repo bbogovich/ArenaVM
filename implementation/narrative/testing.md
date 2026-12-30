@@ -85,7 +85,9 @@ step's number, so one choice more or less changes nothing later, and a run with 
 plays a copy, saved and read back every so often, beside the level, and writes only what the two do differently: `LOST` and `NEW` commands, and `STATE` for what
 differs in the end. The survey isn't play: it cuts into long scenes, opens no doors, calls no lifts, and sets off by hand
 those triggers too that aren't for the player. For issue #104, 131 maps and 3 seeds: 39,229 commands before, 39,169 after, and with the
-triggers 120 s apart none lost in the four maps whose long scenes had been cut into.
+triggers 120 s apart none lost in the four maps whose long scenes had been cut into. For issue #113, 104 maps and one seed: 39,491
+lines before, 38,408 after. Most of what is gone was told to people nobody had called yet, which is lost in the game too: in play they are called first, but the
+survey sets scripts off in its own order (in `forge3` Tuvok is told at 189 s and called at 209 s).
 
 ### Alice's checks and the `alice` stage
 
