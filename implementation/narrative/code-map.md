@@ -89,6 +89,7 @@ Modules are grouped by who wrote them and who uses them:
 | `games::ef1::level::bringing` | `src/games/ef1/level/bringing.rs` | How characters come into a level, and scripts learn that a walk is over (issue #42) |
 | `games::ef1::level::going` | `src/games/ef1/level/going.rs` | Stasis doors, platforms, trains, timers and brushes that bob, turn or swing ([feature](features/moving-brushes.md)) |
 | `games::ef1::level::fixits`, `fliers` | `src/games/ef1/level/` | The Etherians' menders and fireflies (issue #98) |
+| `games::ef1::level::mines` | `src/games/ef1/level/` | The Etherians' floating mines: drift, chase, going off (issue #112); tests in `src/games/ef1/mines_tests.rs` |
 | `games::ef1::level::jumping` | `src/games/ef1/level/jumping.rs` | A character put at a place at once (issue #98) |
 | `games::ef1::whereabouts` | `src/games/ef1/whereabouts.rs` | The map's named places, and targets picked by chance (issue #98) |
 | `arena::teleports` | `src/arena/teleports.rs` | Which of the map's teleporters takes the player, where, and facing which way (issue #98) |

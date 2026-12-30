@@ -2,12 +2,12 @@
 id: R-EF-009
 title: Elite Force's campaign is played through
 status: active
-version: 0.11.22
-rev: 4
+version: pending
+rev: 5
 page: HOME
 slot: requirements
 order: 120
-hash: e75c5d21618d
+hash: a6970ce2897e
 source: [F-EF-2]
 requires: [R-EF-004, R-EF-008]
 reverse_engineered: true
@@ -32,4 +32,6 @@ C11: The maps' teleporters MUST take the player where they lead, facing the way 
 C12: A script that puts a character at a place at once, asks where a character is, or picks one of several targets by
   chance MUST get what the game would give it, and a name MUST mean one who is there before one still to come.
 C13: In the air the player MUST step onto a ledge a step higher once no longer rising, as the game does.
+C14: A mine the maps float MUST drift by its place, go after one of the Starfleet who comes near, and go off when
+  touched or shot, harming those round it.
 V1: A level can't be finished, or its exit leads nowhere.

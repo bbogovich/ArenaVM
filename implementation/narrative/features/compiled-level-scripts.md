@@ -45,6 +45,7 @@ it:
 | `misc_model_breakable` without flag 8, once broken | Can be mended: it is whole again, and its `target2` goes off |
 | `ambient_etherian_fixits` | Menders. They rest about their place, fly at `speed` (100) to what is broken within 1,024 units and in sight, and mend it in 1.5 s |
 | `ambient_etherian_fliers` | Fireflies that fly along their path. A shot scatters them, which sets off their `target2` |
+| `ambient_etherian_mine` | Floating mines. They drift by their place, go after one of the Starfleet within 160 units of them and of their place at 40 units/s, and go off when touched or shot (30 harm within 64 units unless the map says), setting off their `target` (`level/mines.rs`, #112). The Etherians don't set them off. **Assumed**: what blocks a mine turns it back like a wall |
 | `target_random` | Uses one of the things its target names, each as likely as the next; with flag 1 only once |
 | `trigger_location` | Does nothing by itself: its `message` is what `SET_LOCATION` answers for a character inside it |
 | `ref_tag` with a `target` | Faces it, whatever its own angles say. Most of the scenes' cameras are aimed so |
