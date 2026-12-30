@@ -16,6 +16,8 @@ const HURRIES: f32 = 260.;
 const LEAVES: f32 = 640.;
 /// How far they must have gone on for it to look for the way again.
 const GONE_ON: f32 = 64.;
+/// Seconds from one look for a way to the next, when the first came to nothing: each takes long.
+pub(super) const LOOKS_AGAIN: f32 = 0.5;
 /// For one told how far to let them get, how near it comes and from where it runs, of that.
 const COMES: f32 = 0.83;
 const RUNS: f32 = 1.33;
@@ -25,7 +27,7 @@ pub fn tick(world: &mut World) {
     if world.scripts_look() {
         return;
     }
-    let mut looked = false;
+    let (now, mut looked) = (world.time, false);
     for id in 0..world.ents.len() {
         let e = &world.ents[id];
         let Some(state) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead && s.follows.is_some()) else { continue };
@@ -42,7 +44,7 @@ pub fn tick(world: &mut World) {
         let on = state.walk.as_ref().map(|w| w.goal);
         let next = if far <= near || (fights && far < LEAVES) {
             None
-        } else if on.map_or(far < sets_out, |g| g.distance(goal) < GONE_ON) || looked {
+        } else if on.map_or(far < sets_out, |g| g.distance(goal) < GONE_ON) || looked || (on.is_none() && now < state.sets_out_from) {
             continue;
         } else {
             Some(goal)
@@ -56,6 +58,7 @@ pub fn tick(world: &mut World) {
         match next.zip(ways) {
             Some((goal, ways)) => {
                 state.go(goal, ways);
+                state.sets_out_from = now + LOOKS_AGAIN;
                 if let Some(walk) = &mut state.walk {
                     walk.pursuit = Some(far > hurries);
                 }
@@ -83,6 +86,7 @@ mod tests {
     }
     fn go(world: &mut World, seconds: f32) {
         for _ in 0..(seconds * 20.) as usize {
+            world.time += 0.05;
             tick(world);
             figures::tick(world, None, 0.05);
         }
@@ -102,6 +106,25 @@ mod tests {
         world.ents[player].origin.y = 900.;
         go(&mut world, 8.);
         assert!(near(&world) < 120., "{}", near(&world));
+    }
+    /// TC-4 (C4): one that can't get to them looks for a way now and then, not all the time.
+    #[test]
+    fn it_looks_for_a_way_now_and_then() {
+        // The slab as part of the world: a wall, and no points to go round it by.
+        let mut walled = Bsp::two_boxes();
+        walled.world_brushes = 0..2;
+        let solid = crate::collision::World::from_bsp(&walled).unwrap();
+        let (mut world, id) = stage(vec3(32., -100., 24.));
+        let player = world.player;
+        world.ents[player].origin = vec3(32., 200., 0.);
+        let mut looks = 0;
+        for _ in 0..40 {
+            world.time += 0.05;
+            tick(&mut world);
+            looks += world.ents[id].figure.as_ref().unwrap().state.walk.is_some() as usize;
+            figures::tick(&mut world, Some(&solid), 0.05);
+        }
+        assert!(world.ents[id].origin.y < 0. && (3..=5).contains(&looks), "{looks}");
     }
     /// TC-4 (C4): what a script sends it to do comes first, and nobody follows once told not to.
     #[test]

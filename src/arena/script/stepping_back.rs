@@ -3,6 +3,7 @@
 //! (`0x20097750`, `0x20095c20`, read without running it); that they go straight away from them, or
 //! as near to that as there is room, is assumed. A script's errand comes first.
 use super::figures::{self, State};
+use super::following::LOOKS_AGAIN;
 use super::world::World;
 use crate::collision::World as Solid;
 use macroquad::prelude::*;
@@ -11,11 +12,11 @@ use serde::{Deserialize, Serialize};
 /// Nearer than this is too near, and this is how far off it goes.
 const TOO_NEAR: f32 = 42.;
 const OFF: f32 = 128.;
-/// With less room than that it goes so far, and with none it looks again in so many seconds (assumed).
+/// With less room than that it goes so far (assumed); with none, or held up, it looks again later.
 const AT_LEAST: f32 = 72.;
-const LOOKS_AGAIN: f32 = 0.5;
-/// The ways it tries, in degrees from straight away.
-const WAYS: [f32; 7] = [0., 45., -45., 90., -90., 135., -135.];
+/// The ways it tries, in degrees from straight away: none that first brings it nearer still, which
+/// nobody walks (`crowds`).
+const WAYS: [f32; 7] = [0., 30., -30., 55., -55., 80., -80.];
 
 /// Whether one makes room for the one it follows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -48,7 +49,7 @@ pub fn tick(world: &mut World, solid: Option<&Solid>) {
         let e = &world.ents[id];
         let Some(state) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead && s.room != Room::Never) else { continue };
         let next = match state.room {
-            Room::Making if !under_way(state) => Some((Room::makes(true), None)),
+            Room::Making if !under_way(state) => Some((Room::Makes { again: now + LOOKS_AGAIN }, None)),
             Room::Makes { again } if now >= again && state.walk.is_none() && !e.removed && !e.hidden && e.motion.is_none() => {
                 let leader = state.follows.and_then(|l| world.ents.get(l)).filter(|l| !l.removed && !l.figure.as_ref().is_some_and(|f| f.state.dead));
                 let near = leader.map(|l| l.origin).filter(|at| (e.origin - *at).truncate().length() < TOO_NEAR && (e.origin.z - at.z).abs() < state.height);
@@ -77,13 +78,30 @@ pub fn tick(world: &mut World, solid: Option<&Solid>) {
 fn spot(world: &World, solid: Option<&Solid>, state: &State, here: Vec3, leader: Vec3) -> Option<Vec3> {
     // Not so far that it would set out after them again.
     let off = state.keeps.map_or(OFF, |keeps| OFF.min(keeps * 0.9));
-    let straight = (here - leader).truncate().try_normalize().unwrap_or(Vec2::X);
+    let away = (here - leader).truncate();
+    let straight = away.try_normalize().unwrap_or(Vec2::X);
     [off, off.min(AT_LEAST)].into_iter().find_map(|off| {
         WAYS.iter().find_map(|way| {
-            let to = (leader.truncate() + Vec2::from_angle(way.to_radians()).rotate(straight) * off).extend(here.z);
-            let free = !figures::taken(world, to, state.half_width, state.height) && solid.is_none_or(|s| figures::passes(s, state, here, to));
+            let way = Vec2::from_angle(way.to_radians()).rotate(straight);
+            // So far that way that it is `off` from them.
+            let along = away.dot(way);
+            let far = (along * along + off * off - away.length_squared()).max(0.).sqrt() - along;
+            let to = here + (way * far).extend(0.);
+            let free = !figures::taken(world, to, state.half_width, state.height) && !barred(world, state, here, to) && solid.is_none_or(|s| figures::passes(s, state, here, to));
             free.then_some(to)
         })
+    })
+}
+
+/// Whether somebody else stands between two places, whom a walker would come up against.
+fn barred(world: &World, state: &State, from: Vec3, to: Vec3) -> bool {
+    let along = (to - from).truncate();
+    world.ents.iter().filter(|e| e.solid && !e.removed && !e.hidden).any(|e| {
+        let Some(other) = e.figure.as_ref().map(|f| &f.state).filter(|s| !s.dead) else { return false };
+        let off = (e.origin - from).truncate();
+        let ahead = off.dot(along);
+        let nearest = along * (ahead / along.length_squared().max(1.)).min(1.);
+        ahead > 0. && (e.origin.z - from.z).abs() < state.height && off.distance(nearest) < state.half_width + other.half_width
     })
 }
 
@@ -141,6 +159,16 @@ mod tests {
         world.ents[id].figure.as_mut().unwrap().state.go(goal, Default::default());
         go(&mut world, &solid, 4.);
         assert!(world.ents[id].origin.distance(goal) < 40., "{}", world.ents[id].origin);
+    }
+
+    /// TC-5 (C10): with somebody right behind it, it doesn't try to push through them but goes aside.
+    #[test]
+    fn stepping_back_goes_past_a_friend() {
+        let (mut world, solid, id) = stage(vec3(235., -150., 24.), true);
+        let friend = put(&mut world, vec3(272., -150., 24.), someone("blue", "red", fight()));
+        go(&mut world, &solid, 2.);
+        assert!(off(&world, id) > 60., "{}", world.ents[id].origin);
+        assert_eq!(world.ents[friend].origin.x, 272.);
     }
 
     /// TC-5 (C10): it goes round what is behind it, not into it, and not onto a friend.

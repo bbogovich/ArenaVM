@@ -3,6 +3,7 @@
 //! how near they come were read from its program (`0x2008e9d0`, `0x2008eb20`, `0x2008ee10`,
 //! `0x2008efd0`, `0x2008f350`) without running it. It never makes a patient of anybody else.
 use super::fighters::{clear, PLAYER_TEAM};
+use super::following::LOOKS_AGAIN;
 use super::figures::{self, Hold, Playing, ABOVE_FEET};
 use super::world::World;
 use crate::collision::World as Solid;
@@ -32,6 +33,9 @@ pub struct Healing {
     /// It has a patient, and heals next at this time.
     patient: bool,
     next: f32,
+    /// It found no way to them: it looks again from this time.
+    #[serde(default)]
+    looks: f32,
 }
 impl Healing {
     pub fn new((gives, most): (f32, f32), worse_off: bool, [treats, own]: [&str; 2]) -> Self {
@@ -68,7 +72,10 @@ pub fn tick(world: &mut World, solid: Option<&Solid>) {
         let fights = state.fight.as_ref().is_some_and(|f| f.mind.enemy.is_some());
         let near = to.distance(e.origin) < REACH;
         let treats = healing.patient && near && !sent && sees();
-        let goes = healing.patient && !near && !sent && !fights && on.is_none_or(|g| g.distance(to) >= GONE_ON);
+        let goes = healing.patient && !near && !sent && !fights && on.map_or(now >= healing.looks, |g| g.distance(to) >= GONE_ON);
+        if goes {
+            healing.looks = now + LOOKS_AGAIN;
+        }
         let stops = on.is_some() && !fights && (near || !healing.patient);
         let ways = goes.then(|| figures::ways(world));
         if treats {

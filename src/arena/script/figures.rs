@@ -149,6 +149,9 @@ pub struct State {
     /// How far it lets the one it follows get, if somebody said.
     #[serde(default)]
     pub keeps: Option<f32>,
+    /// It found no way to them, or got there: it looks for one again from this time.
+    #[serde(default)]
+    pub(crate) sets_out_from: f32,
     /// Whether it makes room for the one it follows.
     #[serde(default)]
     pub room: super::stepping_back::Room,
